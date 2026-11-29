@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Info;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
@@ -29,7 +30,7 @@ public sealed class LevelInfoSummaryTests
   public void Build_WithoutWorld_ShowsStatusAndExplanation(EnGenResult result, string explanation)
   {
     // Act: Build rows without a world.
-    IReadOnlyList<LevelInfoRow> rows = LevelInfoSummary.Build(result, null, null);
+    IReadOnlyList<LevelInfoRow> rows = LevelInfoSummary.Build(result, [], null);
 
     // Assert: Status row followed by the explanation.
     Assert.Equal(
@@ -47,7 +48,7 @@ public sealed class LevelInfoSummaryTests
     var facts = new LevelWorldFacts(EnPhase.Completed, -8341167147440548823L, TimeSpan.FromMilliseconds(1520.6), 1234L);
 
     // Act: Build rows.
-    IReadOnlyList<LevelInfoRow> rows = LevelInfoSummary.Build(EnGenResult.Finished, null, facts);
+    IReadOnlyList<LevelInfoRow> rows = LevelInfoSummary.Build(EnGenResult.Finished, [], facts);
 
     // Assert: Status, phase, numeric seed, elapsed time (whole ms) and steps in display order.
     Assert.Equal(
@@ -62,35 +63,78 @@ public sealed class LevelInfoSummaryTests
   }
 
   /// <summary>
-  /// Verifies the failure reason row is added after the status when present.
+  /// Verifies validation issues become Error/Warning rows, colored by severity, right after the status, in reporting order.
   /// </summary>
   [Fact]
-  public void Build_WithFailureReason_AddsReasonRow()
+  public void Build_WithIssues_AddsIssueRowsAfterStatus()
   {
-    // Arrange: Facts of a world that failed validation.
+    // Arrange: Facts of a world that failed validation, with an error and a warning.
     var facts = new LevelWorldFacts(EnPhase.Map, 7L, TimeSpan.FromMilliseconds(5), 10L);
+    LilIssue[] issues =
+    [
+      new(EnIssueSeverity.Error, EnIssueCode.ExitUnreachable, "Exit is unreachable."),
+      new(EnIssueSeverity.Warning, EnIssueCode.DebugWarning, "Debug warning."),
+    ];
 
-    // Act: Build rows with a reason.
-    IReadOnlyList<LevelInfoRow> rows = LevelInfoSummary.Build(EnGenResult.ValidationError, "Too few rooms.", facts);
+    // Act: Build rows with the issues.
+    IReadOnlyList<LevelInfoRow> rows = LevelInfoSummary.Build(EnGenResult.ValidationError, issues, facts);
 
-    // Assert: Reason row follows the status row.
-    Assert.Equal(new LevelInfoRow("Reason:", "Too few rooms."), rows[1]);
-    Assert.Equal(6, rows.Count);
+    // Assert: Issue rows follow the status row; world rows follow them.
+    Assert.Equal(new LevelInfoRow("Status:", "ValidationError"), rows[0]);
+    Assert.Equal(new LevelInfoRow("Error:", "ExitUnreachable: Exit is unreachable.", EnStatusSeverity.Error), rows[1]);
+    Assert.Equal(new LevelInfoRow("Warning:", "DebugWarning: Debug warning.", EnStatusSeverity.Warning), rows[2]);
+    Assert.Equal(new LevelInfoRow("Phase:", "Map"), rows[3]);
+    Assert.Equal(7, rows.Count);
   }
 
   /// <summary>
-  /// Verifies a blank failure reason does not add a row.
+  /// Verifies that more issues than fit are capped and summarized in one overflow row.
   /// </summary>
-  [Theory]
-  [InlineData("")]
-  [InlineData("   ")]
-  public void Build_WithBlankFailureReason_OmitsReasonRow(string reason)
+  [Fact]
+  public void Build_WithTooManyIssues_CapsRowsAndAddsOverflowRow()
   {
-    // Act: Build rows with a blank reason.
-    IReadOnlyList<LevelInfoRow> rows = LevelInfoSummary.Build(EnGenResult.Cancelled, reason, null);
+    // Arrange: Three issues more than the cap.
+    const int extra = 3;
+    LilIssue[] issues = Enumerable.Range(0, LevelInfoSummary.MaxIssueRows + extra)
+      .Select(index => new LilIssue(EnIssueSeverity.Error, EnIssueCode.NodeIdEmpty, $"Issue {index}."))
+      .ToArray();
 
-    // Assert: No reason row.
-    Assert.DoesNotContain(rows, row => row.Label == "Reason:");
+    // Act: Build rows without a world.
+    IReadOnlyList<LevelInfoRow> rows = LevelInfoSummary.Build(EnGenResult.ValidationError, issues, null);
+
+    // Assert: Status, capped issue rows, overflow row, explanation.
+    Assert.Equal(LevelInfoSummary.MaxIssueRows, rows.Count(row => row.Label == "Error:"));
+    Assert.Equal(new LevelInfoRow("Error:", "NodeIdEmpty: Issue 0.", EnStatusSeverity.Error), rows[1]);
+    Assert.Equal(
+      new LevelInfoRow(LevelInfoSummary.IssuesOverflowLabel, LevelInfoSummary.MoreIssuesText(extra)),
+      rows[LevelInfoSummary.MaxIssueRows + 1]);
+    Assert.Equal("+3 more", LevelInfoSummary.MoreIssuesText(extra));
+    Assert.Equal(LevelInfoSummary.MaxIssueRows + 3, rows.Count);
+  }
+
+  /// <summary>
+  /// Verifies that no issues add no issue rows.
+  /// </summary>
+  [Fact]
+  public void Build_WithoutIssues_OmitsIssueRows()
+  {
+    // Act: Build rows without issues.
+    IReadOnlyList<LevelInfoRow> rows = LevelInfoSummary.Build(EnGenResult.Cancelled, [], null);
+
+    // Assert: Only status and explanation.
+    Assert.Equal(
+      [new LevelInfoRow("Status:", "Cancelled"), new LevelInfoRow("Level:", LevelInfoSummary.NoLevelAvailable)],
+      rows);
+  }
+
+  /// <summary>
+  /// Verifies a null issue list is rejected.
+  /// </summary>
+  [Fact]
+  public void Build_WithNullIssues_Throws()
+  {
+    // Act & Assert: Null issues throw (null! deliberately breaks the non-null contract under test).
+    Assert.Throws<ArgumentNullException>(() => LevelInfoSummary.Build(EnGenResult.Finished, null!, null));
   }
 
   #endregion

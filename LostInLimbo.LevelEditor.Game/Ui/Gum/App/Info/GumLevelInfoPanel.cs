@@ -281,7 +281,7 @@ public sealed class GumLevelInfoPanel : IOverlayView, IDisposable
       _shownGraphSource = graphSource;
     }
 
-    _statusColumn?.Show(LevelInfoSummary.Build(status.Result, status.FailureReason, facts));
+    _statusColumn?.Show(LevelInfoSummary.Build(status.Result, status.ValidationIssues, facts));
     _propertiesColumn?.Show(LevelInfoSummary.Properties(runInputs?.Props));
     _configurationColumn?.Show(LevelInfoSummary.Configuration(runInputs?.Config));
   }
@@ -390,7 +390,10 @@ public sealed class GumLevelInfoPanel : IOverlayView, IDisposable
 
       foreach (LevelInfoRow row in rows)
       {
-        Label value = GumUiFactory.CreateLabel(row.Value, EditorTheme.Palette.TextPrimary);
+        UiRgba color = row.Severity is { } severity
+          ? EditorTheme.Palette.ForSeverity(severity)
+          : EditorTheme.Palette.TextPrimary;
+        Label value = GumUiFactory.CreateLabel(row.Value, color);
         StackPanel rowPanel = GumUiFactory.CreateFormRow(row.Label, value, _labelWidth);
         _rowsContainer.AddChild(rowPanel);
         _rowPanels.Add(rowPanel);

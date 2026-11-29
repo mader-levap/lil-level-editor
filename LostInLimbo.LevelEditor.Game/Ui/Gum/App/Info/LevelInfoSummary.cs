@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result.Stats;
@@ -14,7 +15,11 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Info;
 /// </summary>
 /// <param name="Label">Row label, for example <c>"Status:"</c>.</param>
 /// <param name="Value">Row value.</param>
-public sealed record LevelInfoRow(string Label, string Value);
+/// <param name="Severity">
+/// Severity that colors the value (for example a validation warning or error); null means the
+/// normal text color.
+/// </param>
+public sealed record LevelInfoRow(string Label, string Value, EnStatusSeverity? Severity = null);
 
 /// <summary>
 /// The facts about a generated world that the information card shows. Extracted from the
@@ -59,24 +64,33 @@ public static class LevelInfoSummary
   /// <summary>Text for a false flag.</summary>
   public const string No = "No";
 
+  /// <summary>Most validation issues shown as rows; the rest are summarized in one overflow row.</summary>
+  public const int MaxIssueRows = 5;
+
+  /// <summary>Label of the overflow row that counts issues not shown.</summary>
+  public const string IssuesOverflowLabel = "Issues:";
+
   /// <summary>
   /// Builds the status column rows for the current generation state.
   /// </summary>
   /// <param name="result">Current generation result.</param>
-  /// <param name="failureReason">Failure description, if any; shown as an extra row when not blank.</param>
+  /// <param name="issues">
+  /// Validation issues of the run in reporting order; each becomes an <c>Error:</c> or
+  /// <c>Warning:</c> row after the status (at most <see cref="MaxIssueRows"/>, then an overflow row).
+  /// </param>
   /// <param name="world">Facts about the available world, or null if no world is available.</param>
   /// <returns>Rows in display order.</returns>
-  public static IReadOnlyList<LevelInfoRow> Build(EnGenResult result, string? failureReason, LevelWorldFacts? world)
+  /// <exception cref="ArgumentNullException"><paramref name="issues"/> is null.</exception>
+  public static IReadOnlyList<LevelInfoRow> Build(EnGenResult result, IReadOnlyList<LilIssue> issues, LevelWorldFacts? world)
   {
+    ArgumentNullException.ThrowIfNull(issues);
+
     var rows = new List<LevelInfoRow>
     {
       new("Status:", result.ToString()),
     };
 
-    if (!string.IsNullOrWhiteSpace(failureReason))
-    {
-      rows.Add(new("Reason:", failureReason));
-    }
+    AddIssueRows(rows, issues);
 
     if (world == null)
     {
@@ -129,6 +143,36 @@ public static class LevelInfoSummary
       new("Builder:", config.Graph.GraphBuilder.Builder.ToString()),
     ];
   }
+
+  /// <summary>
+  /// Adds one row per issue (capped at <see cref="MaxIssueRows"/>) and an overflow row for the rest.
+  /// </summary>
+  /// <param name="rows">Rows to add to.</param>
+  /// <param name="issues">Issues in reporting order.</param>
+  private static void AddIssueRows(List<LevelInfoRow> rows, IReadOnlyList<LilIssue> issues)
+  {
+    int shown = Math.Min(issues.Count, MaxIssueRows);
+    for (int index = 0; index < shown; index++)
+    {
+      LilIssue issue = issues[index];
+      rows.Add(issue.IsError
+        ? new("Error:", $"{issue.Code}: {issue.Message}", EnStatusSeverity.Error)
+        : new("Warning:", $"{issue.Code}: {issue.Message}", EnStatusSeverity.Warning));
+    }
+
+    int hidden = issues.Count - shown;
+    if (hidden > 0)
+    {
+      rows.Add(new(IssuesOverflowLabel, MoreIssuesText(hidden)));
+    }
+  }
+
+  /// <summary>
+  /// Text of the overflow row.
+  /// </summary>
+  /// <param name="hidden">Number of issues not shown.</param>
+  /// <returns>For example <c>"+3 more"</c>.</returns>
+  public static string MoreIssuesText(int hidden) => $"+{hidden.ToString(CultureInfo.InvariantCulture)} more";
 
   /// <summary>
   /// Explains why no world is shown.

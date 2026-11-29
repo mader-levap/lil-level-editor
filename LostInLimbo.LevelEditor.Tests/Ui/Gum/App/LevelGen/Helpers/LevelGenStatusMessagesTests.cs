@@ -41,16 +41,16 @@ public sealed class LevelGenStatusMessagesTests
     TimeSpan elapsed = TimeSpan.FromMilliseconds(1520.6);
 
     // Act: Build messages for each kind of outcome.
-    StatusEntry finished = LevelGenStatusMessages.ForOutcome(EnGenResult.Finished, "mordor", 5, 4, 12, null, elapsed);
-    StatusEntry invalid = LevelGenStatusMessages.ForOutcome(EnGenResult.ValidationError, "007", 1, 0, 3, null, elapsed);
-    StatusEntry error = LevelGenStatusMessages.ForOutcome(EnGenResult.Error, "mordor", 0, 0, 0, "boom", elapsed);
-    StatusEntry cancelled = LevelGenStatusMessages.ForOutcome(EnGenResult.Cancelled, "mordor", 0, 0, 0, null, elapsed);
-    StatusEntry timeSeeded = LevelGenStatusMessages.ForOutcome(EnGenResult.Finished, "", 5, 4, 12, null, elapsed);
-    StatusEntry nullSeed = LevelGenStatusMessages.ForOutcome(EnGenResult.Paused, null, 0, 0, 0, null, elapsed);
+    StatusEntry finished = LevelGenStatusMessages.ForOutcome(EnGenResult.Finished, "mordor", 5, 4, 12, null, elapsed, 0, 0);
+    StatusEntry invalid = LevelGenStatusMessages.ForOutcome(EnGenResult.ValidationError, "007", 1, 0, 3, null, elapsed, 0, 0);
+    StatusEntry error = LevelGenStatusMessages.ForOutcome(EnGenResult.Error, "mordor", 0, 0, 0, "boom", elapsed, 0, 0);
+    StatusEntry cancelled = LevelGenStatusMessages.ForOutcome(EnGenResult.Cancelled, "mordor", 0, 0, 0, null, elapsed, 0, 0);
+    StatusEntry timeSeeded = LevelGenStatusMessages.ForOutcome(EnGenResult.Finished, "", 5, 4, 12, null, elapsed, 0, 0);
+    StatusEntry nullSeed = LevelGenStatusMessages.ForOutcome(EnGenResult.Paused, null, 0, 0, 0, null, elapsed, 0, 0);
 
     // Assert: Texts (with quoted seed and time) and severities.
     Assert.Equal(new StatusEntry("LevelGen: seed \"mordor\" Finished (1521 ms). Graph: nodes=5, edges=4. Map: steps=12.", EnStatusSeverity.Success), finished);
-    Assert.Equal(new StatusEntry("LevelGen: seed \"007\" ValidationError (1521 ms). Graph: nodes=1, edges=0. Map: steps=3.", EnStatusSeverity.Warning), invalid);
+    Assert.Equal(new StatusEntry("LevelGen: seed \"007\" ValidationError (1521 ms). Graph: nodes=1, edges=0. Map: steps=3.", EnStatusSeverity.Error), invalid);
     Assert.Equal(new StatusEntry("LevelGen: seed \"mordor\" Error (1521 ms) - boom", EnStatusSeverity.Error), error);
     Assert.Equal(new StatusEntry("LevelGen: seed \"mordor\" Cancelled (1521 ms).", EnStatusSeverity.Debug), cancelled);
     Assert.Equal(new StatusEntry("LevelGen: seed \"\" (current time) Finished (1521 ms). Graph: nodes=5, edges=4. Map: steps=12.", EnStatusSeverity.Success), timeSeeded);
@@ -69,9 +69,9 @@ public sealed class LevelGenStatusMessagesTests
 
     // Act: Build each loop message.
     StatusEntry start = LevelGenStatusMessages.ForLoopStart("5");
-    StatusEntry iteration = LevelGenStatusMessages.ForLoopIteration("5", 5, 4, 12, elapsed);
-    StatusEntry invalid = LevelGenStatusMessages.ForLoopFailure("6", EnGenResult.ValidationError, null, elapsed);
-    StatusEntry error = LevelGenStatusMessages.ForLoopFailure("7", EnGenResult.Error, "boom", elapsed);
+    StatusEntry iteration = LevelGenStatusMessages.ForLoopIteration("5", 5, 4, 12, elapsed, 0, 0);
+    StatusEntry invalid = LevelGenStatusMessages.ForLoopFailure("6", EnGenResult.ValidationError, null, elapsed, 0, 0);
+    StatusEntry error = LevelGenStatusMessages.ForLoopFailure("7", EnGenResult.Error, "boom", elapsed, 0, 0);
     StatusEntry startFailed = LevelGenStatusMessages.ForLoopStartFailed("8");
 
     // Assert: Texts and severities.
@@ -81,6 +81,29 @@ public sealed class LevelGenStatusMessagesTests
     Assert.Equal(new StatusEntry("Loop: seed \"7\" ended with Error (42 ms) - boom. Loop stopped.", EnStatusSeverity.Error), error);
     Assert.Equal(new StatusEntry("Loop: failed to start generation with seed \"8\". Loop stopped.", EnStatusSeverity.Error), startFailed);
     Assert.Equal(new StatusEntry("Loop: stopped by user.", EnStatusSeverity.Info), LevelGenStatusMessages.LoopStopped);
+  }
+
+  /// <summary>
+  /// Verifies validation issue counts are appended to run-ending messages, and that a finished
+  /// run with warnings is reported as a warning.
+  /// </summary>
+  [Fact]
+  public void RunEndMessages_WithIssues_AppendIssueCounts()
+  {
+    // Arrange: Generation time.
+    TimeSpan elapsed = TimeSpan.FromMilliseconds(42);
+
+    // Act: Build run-ending messages with issue counts.
+    StatusEntry finished = LevelGenStatusMessages.ForOutcome(EnGenResult.Finished, "mordor", 5, 4, 12, null, elapsed, 0, 2);
+    StatusEntry invalid = LevelGenStatusMessages.ForOutcome(EnGenResult.ValidationError, "007", 1, 0, 3, null, elapsed, 3, 1);
+    StatusEntry iteration = LevelGenStatusMessages.ForLoopIteration("5", 5, 4, 12, elapsed, 0, 1);
+    StatusEntry loopInvalid = LevelGenStatusMessages.ForLoopFailure("6", EnGenResult.ValidationError, null, elapsed, 2, 0);
+
+    // Assert: Counts follow the existing text; finished runs with warnings become warnings.
+    Assert.Equal(new StatusEntry("LevelGen: seed \"mordor\" Finished (42 ms). Graph: nodes=5, edges=4. Map: steps=12. Issues: errors=0, warnings=2.", EnStatusSeverity.Warning), finished);
+    Assert.Equal(new StatusEntry("LevelGen: seed \"007\" ValidationError (42 ms). Graph: nodes=1, edges=0. Map: steps=3. Issues: errors=3, warnings=1.", EnStatusSeverity.Error), invalid);
+    Assert.Equal(new StatusEntry("Loop: seed \"5\" Finished (42 ms). Graph: nodes=5, edges=4. Map: steps=12. Issues: errors=0, warnings=1.", EnStatusSeverity.Warning), iteration);
+    Assert.Equal(new StatusEntry("Loop: seed \"6\" ended with ValidationError (42 ms). Issues: errors=2, warnings=0. Loop stopped.", EnStatusSeverity.Error), loopInvalid);
   }
 
   /// <summary>

@@ -239,6 +239,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
     ApplyUiState(LevelGenUiState.For(status.Result));
 
     LilWorld? world = _levelGenService.World();
+    (int errorCount, int warningCount) = CountIssues(status);
     _statusLog.Add(LevelGenStatusMessages.ForOutcome(
       status.Result,
       _levelGenService.RunInputs()?.Props.TextSeed,
@@ -246,7 +247,25 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
       world?.Graph.Edges.Count ?? 0,
       world?.Stats.Steps ?? 0,
       status.Error?.ToString(),
-      status.Elapsed));
+      status.Elapsed,
+      errorCount,
+      warningCount));
+  }
+
+  /// <summary>
+  /// Counts the validation errors and warnings of a run.
+  /// </summary>
+  /// <param name="status">Status of the run.</param>
+  /// <returns>Number of error and warning issues.</returns>
+  private static (int Errors, int Warnings) CountIssues(GenerationStatus status)
+  {
+    int errors = 0;
+    foreach (LilIssue issue in status.ValidationIssues)
+    {
+      if (issue.IsError) errors++;
+    }
+
+    return (errors, status.ValidationIssues.Count - errors);
   }
 
   /// <summary>
@@ -546,6 +565,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   {
     string seed = _loop.CurrentSeed; // seed of the run that just ended (advanced on success)
     LilWorld? world = _levelGenService.World();
+    (int errorCount, int warningCount) = CountIssues(status);
 
     switch (_loop.OnRunEnded(status.Result))
     {
@@ -555,11 +575,14 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
           world?.Graph.Nodes.Count ?? 0,
           world?.Graph.Edges.Count ?? 0,
           world?.Stats.Steps ?? 0,
-          status.Elapsed));
+          status.Elapsed,
+          errorCount,
+          warningCount));
         StartLoopIteration();
         break;
       case EnLoopDecision.Failed:
-        _statusLog.Add(LevelGenStatusMessages.ForLoopFailure(seed, status.Result, status.Error?.ToString(), status.Elapsed));
+        _statusLog.Add(LevelGenStatusMessages.ForLoopFailure(
+          seed, status.Result, status.Error?.ToString(), status.Elapsed, errorCount, warningCount));
         EndLoop();
         break;
     }

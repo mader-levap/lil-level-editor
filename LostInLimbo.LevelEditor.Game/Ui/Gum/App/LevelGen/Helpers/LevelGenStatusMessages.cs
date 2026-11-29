@@ -56,17 +56,24 @@ public static class LevelGenStatusMessages
   /// <param name="steps">Map generation steps (0 if no world).</param>
   /// <param name="error">Error description for <see cref="EnGenResult.Error"/>; may be null.</param>
   /// <param name="elapsed">Generation time the library reported for the run.</param>
+  /// <param name="errorCount">Number of validation errors; shown for finished and validation-error runs.</param>
+  /// <param name="warningCount">
+  /// Number of validation warnings; shown for finished and validation-error runs. A finished run
+  /// with warnings is reported as a warning instead of a success.
+  /// </param>
   /// <returns>Status entry.</returns>
   public static StatusEntry ForOutcome(
-    EnGenResult result, string? seedText, int nodes, int edges, long steps, string? error, TimeSpan elapsed)
+    EnGenResult result, string? seedText, int nodes, int edges, long steps, string? error, TimeSpan elapsed,
+    int errorCount, int warningCount)
   {
     string counts = Counts(nodes, edges, steps);
     string prefix = $"LevelGen: {SeedLabel(seedText)}";
     string time = Time(elapsed);
+    string issues = Issues(errorCount, warningCount);
     return result switch
     {
-      EnGenResult.Finished => new($"{prefix} Finished {time}. {counts}", EnStatusSeverity.Success),
-      EnGenResult.ValidationError => new($"{prefix} ValidationError {time}. {counts}", EnStatusSeverity.Warning),
+      EnGenResult.Finished => new($"{prefix} Finished {time}. {counts}{issues}", FinishedSeverity(warningCount)),
+      EnGenResult.ValidationError => new($"{prefix} ValidationError {time}. {counts}{issues}", EnStatusSeverity.Error),
       EnGenResult.Error => new($"{prefix} Error {time} - {error}", EnStatusSeverity.Error),
       _ => new($"{prefix} {result} {time}.", EnStatusSeverity.Debug),
     };
@@ -90,9 +97,14 @@ public static class LevelGenStatusMessages
   /// <param name="edges">Graph edge count (0 if no world).</param>
   /// <param name="steps">Map generation steps (0 if no world).</param>
   /// <param name="elapsed">Generation time the library reported for the iteration's run.</param>
+  /// <param name="errorCount">Number of validation errors of the iteration's run.</param>
+  /// <param name="warningCount">Number of validation warnings of the iteration's run; any make the entry a warning.</param>
   /// <returns>Status entry.</returns>
-  public static StatusEntry ForLoopIteration(string seed, int nodes, int edges, long steps, TimeSpan elapsed) =>
-    new($"Loop: seed {Quote(seed)} Finished {Time(elapsed)}. {Counts(nodes, edges, steps)}", EnStatusSeverity.Success);
+  public static StatusEntry ForLoopIteration(
+    string seed, int nodes, int edges, long steps, TimeSpan elapsed, int errorCount, int warningCount) =>
+    new(
+      $"Loop: seed {Quote(seed)} Finished {Time(elapsed)}. {Counts(nodes, edges, steps)}{Issues(errorCount, warningCount)}",
+      FinishedSeverity(warningCount));
 
   /// <summary>
   /// Message when a loop iteration ended with anything other than success; the loop stops.
@@ -101,12 +113,16 @@ public static class LevelGenStatusMessages
   /// <param name="result">Reached state.</param>
   /// <param name="error">Error description; may be null.</param>
   /// <param name="elapsed">Generation time the library reported for the iteration's run.</param>
+  /// <param name="errorCount">Number of validation errors of the iteration's run.</param>
+  /// <param name="warningCount">Number of validation warnings of the iteration's run.</param>
   /// <returns>Status entry.</returns>
-  public static StatusEntry ForLoopFailure(string seed, EnGenResult result, string? error, TimeSpan elapsed)
+  public static StatusEntry ForLoopFailure(
+    string seed, EnGenResult result, string? error, TimeSpan elapsed, int errorCount, int warningCount)
   {
     string detail = string.IsNullOrEmpty(error) ? string.Empty : $" - {error}";
     return new(
-      $"Loop: seed {Quote(seed)} ended with {result} {Time(elapsed)}{detail}. Loop stopped.", EnStatusSeverity.Error);
+      $"Loop: seed {Quote(seed)} ended with {result} {Time(elapsed)}{detail}.{Issues(errorCount, warningCount)} Loop stopped.",
+      EnStatusSeverity.Error);
   }
 
   /// <summary>
@@ -153,6 +169,23 @@ public static class LevelGenStatusMessages
   /// <returns>Counts text.</returns>
   private static string Counts(int nodes, int edges, long steps) =>
     $"Graph: nodes={nodes}, edges={edges}. Map: steps={steps}.";
+
+  /// <summary>
+  /// Formats validation issue counts as a suffix; nothing when there are no issues.
+  /// </summary>
+  /// <param name="errorCount">Number of error issues.</param>
+  /// <param name="warningCount">Number of warning issues.</param>
+  /// <returns>For example <c>" Issues: errors=1, warnings=2."</c> (leading space), or empty.</returns>
+  private static string Issues(int errorCount, int warningCount) =>
+    errorCount == 0 && warningCount == 0 ? string.Empty : $" Issues: errors={errorCount}, warnings={warningCount}.";
+
+  /// <summary>
+  /// Severity of a finished run: success, or warning when validators reported warnings.
+  /// </summary>
+  /// <param name="warningCount">Number of validation warnings of the run.</param>
+  /// <returns>Severity of the entry.</returns>
+  private static EnStatusSeverity FinishedSeverity(int warningCount) =>
+    warningCount > 0 ? EnStatusSeverity.Warning : EnStatusSeverity.Success;
 
   /// <summary>
   /// Formats a run's generation time for a message (see <see cref="LevelGenTimeFormat.Milliseconds"/>).

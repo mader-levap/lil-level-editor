@@ -99,7 +99,7 @@ The editor consumes `LostInLimbo.LevelGen` as a **local NuGet package**, not as 
 - Pack the library from the sibling repo:
 
   ```bash
-  dotnet pack ../lil-level-gen/src/LostInLimbo.LevelGen/LostInLimbo.LevelGen.csproj -o <local-feed>
+  dotnet pack ../lil-level-gen/LostInLimbo.LevelGen/LostInLimbo.LevelGen.csproj -c Release -o artifacts/packages
   ```
 
 - Reference it from `LostInLimbo.LevelEditor.Game.csproj` via `PackageReference` resolving from a local feed configured in `nuget.config`.
