@@ -1,15 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
-using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using Stride.Core;
 using Stride.Core.Mathematics;
 using Stride.Core.Serialization.Contents;
 using Stride.Engine;
 using Stride.Graphics;
 using Stride.Rendering;
-using NumVector3 = System.Numerics.Vector3;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal;
 
@@ -24,11 +25,12 @@ public interface ILevelRealService
   void Clear();
 
   /// <summary>
-  /// TEMPORARY (phase E1 only): clears, then spawns a cube at library cell (1, 2, 3), library axis
-  /// markers at the origin (X red, Y green, Z blue) and 5 × 5 reference grids on the library planes
-  /// XY, XZ and YZ, to check the coordinate conversion visually.
+  /// Clears, then builds the whole level from a world's pieces. Frames the camera on the first build
+  /// of the app session that draws anything.
   /// </summary>
-  void SpawnCoordinateTest();
+  /// <param name="world">World to show.</param>
+  /// <remarks>Phase E2: face pieces only; other piece keys are counted and skipped.</remarks>
+  void Rebuild(LilWorld world);
 }
 
 /// <summary>
@@ -38,32 +40,15 @@ public interface ILevelRealService
 /// <remarks>
 /// Registered in <c>LostInLimboEditor.PrepareContext</c>, before the scene system, the graphics device
 /// and the content manager exist; they are resolved on first use. Driven by <see cref="LevelRealScript"/>.
+/// Hierarchy: <c>Level</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> → piece entities.
 /// </remarks>
 public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisposable
 {
   /// <summary>Name of the root entity.</summary>
   private const string RootEntityName = "Level";
 
-  /// <summary>Library cell of the E1 test cube.</summary>
-  private static readonly LilPoint TestCubeCell = new(1, 2, 3);
-
-  /// <summary>Colour of the E1 test cube.</summary>
-  private static readonly Color TestCubeColor = new(230, 140, 50);
-
-  /// <summary>Length of each E1 axis marker bar, in metres.</summary>
-  private const float AxisBarLength = 2.0f;
-
-  /// <summary>Thickness of each E1 axis marker bar, in metres.</summary>
-  private const float AxisBarThickness = 0.05f;
-
-  /// <summary>Cells per side of each E1 reference grid (one grid per library plane, from the origin).</summary>
-  private const int GridCells = 5;
-
-  /// <summary>Line colour of the E1 reference grids.</summary>
-  private static readonly Color GridColor = new(170, 170, 170);
-
-  /// <summary>Line model of the E1 reference grids; built once, owned by the mesh set.</summary>
-  private Model? _testGridModel;
+  /// <summary>Most broken pieces described one by one in the log per build; the rest are only counted.</summary>
+  private const int MaxReportedProblems = 5;
 
   /// <summary>Game services; the engine systems are resolved from them on first use.</summary>
   private readonly IServiceRegistry _services;
@@ -76,6 +61,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>Material cache; null until first needed.</summary>
   private LevelMaterials? _materials;
+
+  /// <summary>Whether the camera was framed on a build already; done once per app session.</summary>
+  private bool _cameraFramed;
 
   /// <summary>Whether <see cref="Dispose"/> has run.</summary>
   private bool _disposed;
@@ -99,62 +87,51 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <inheritdoc />
-  public void SpawnCoordinateTest()
+  public void Rebuild(LilWorld world)
   {
+    ArgumentNullException.ThrowIfNull(world);
     ObjectDisposedException.ThrowIf(_disposed, this);
     Clear();
 
-    LevelMaterials materials = Materials();
+    LilMap? map = world.Map;
+    if (map == null) return;
 
-    // Unit cube filling the test cell.
-    SpawnBox("Test cube", LevelCoordinates.CellCenter(TestCubeCell), Vector3.One, materials.Get(EnMaterialKind.Standard, TestCubeColor));
+    int drawn = 0;
+    var skippedByKey = new SortedDictionary<string, int>(StringComparer.Ordinal);
+    var problems = new List<string>();
+    BoundingBox bounds = BoundingBox.Empty;
 
-    // Axis bars from the origin along library +X, +Y and +Z, converted like any library data.
-    SpawnAxisBar("Axis X", NumVector3.UnitX, materials.Get(EnMaterialKind.Unlit, Color.Red));
-    SpawnAxisBar("Axis Y", NumVector3.UnitY, materials.Get(EnMaterialKind.Unlit, Color.Lime));
-    SpawnAxisBar("Axis Z", NumVector3.UnitZ, materials.Get(EnMaterialKind.Unlit, Color.Blue));
-
-    // Reference grids on the library planes XY (floor), XZ and YZ, to read the cube's cell off by counting lines.
-    _testGridModel ??= Meshes().CreateLines(BuildTestGridLines());
-    var grid = new ModelComponent(_testGridModel) { IsShadowCaster = false };
-    grid.Materials[0] = materials.Get(EnMaterialKind.Unlit, GridColor);
-    Root().AddChild(new Entity("Reference grids") { grid });
-  }
-
-  /// <summary>
-  /// Builds the E1 reference grid lines: on each library coordinate plane through the origin, a
-  /// <see cref="GridCells"/> × <see cref="GridCells"/> grid of 1-cell squares in the positive quadrant.
-  /// </summary>
-  /// <returns>Segment end points in Stride coordinates, two per line.</returns>
-  private static List<Vector3> BuildTestGridLines()
-  {
-    float length = GridCells * LevelCoordinates.CellSize;
-    var ends = new List<Vector3>();
-
-    // Adds one library-frame segment, converted to Stride.
-    void Line(NumVector3 from, NumVector3 to)
+    foreach (PieceGroup group in PieceGrouping.Group(map.Pieces))
     {
-      ends.Add(LevelCoordinates.ToStridePosition(from));
-      ends.Add(LevelCoordinates.ToStridePosition(to));
+      Entity? chunkEntity = null;
+      foreach (int pieceIndex in group.PieceIndices)
+      {
+        LilPiece piece = map.Pieces[pieceIndex];
+        string key = PieceKey(map, piece);
+        if (!DebugAssetCatalog.IsFacePiece(key))
+        {
+          skippedByKey[key] = skippedByKey.GetValueOrDefault(key) + 1;
+          continue;
+        }
+
+        if (!FacePieceReader.TryRead(map, piece, out FacePieceData? face, out string? problem))
+        {
+          problems.Add($"piece {pieceIndex} ({key}): {problem}");
+          continue;
+        }
+
+        chunkEntity ??= ChunkEntity(group);
+        SpawnFacePiece(chunkEntity, key, piece, face, ref bounds);
+        drawn++;
+      }
     }
 
-    for (int index = 0; index <= GridCells; index++)
+    LogBuild(drawn, skippedByKey, problems);
+
+    if (drawn > 0 && !_cameraFramed)
     {
-      float offset = index * LevelCoordinates.CellSize;
-
-      // Floor (library XY, z = 0): lines along X and along Y.
-      Line(new NumVector3(0, offset, 0), new NumVector3(length, offset, 0));
-      Line(new NumVector3(offset, 0, 0), new NumVector3(offset, length, 0));
-
-      // Wall library XZ (y = 0): lines along X and along Z.
-      Line(new NumVector3(0, 0, offset), new NumVector3(length, 0, offset));
-      Line(new NumVector3(offset, 0, 0), new NumVector3(offset, 0, length));
-
-      // Wall library YZ (x = 0): lines along Y and along Z.
-      Line(new NumVector3(0, 0, offset), new NumVector3(0, length, offset));
-      Line(new NumVector3(0, offset, 0), new NumVector3(0, offset, length));
+      _cameraFramed = FrameCamera(bounds);
     }
-    return ends;
   }
 
   /// <summary>
@@ -170,47 +147,134 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _root = null;
     _meshes?.Dispose();
     _meshes = null;
-    _testGridModel = null;
     _materials = null;
   }
 
   #endregion
 
-  #region Spawning
+  #region Building
 
   /// <summary>
-  /// Spawns an axis marker bar from the origin along a library axis.
+  /// Gets a piece's asset key from the string table.
   /// </summary>
-  /// <param name="name">Entity name.</param>
-  /// <param name="libraryAxis">Library unit axis.</param>
-  /// <param name="material">Bar material.</param>
-  private void SpawnAxisBar(string name, NumVector3 libraryAxis, Material material)
+  /// <param name="map">The map.</param>
+  /// <param name="piece">The piece.</param>
+  /// <returns>The key; a placeholder naming the bad index when it is out of range.</returns>
+  private static string PieceKey(LilMap map, LilPiece piece)
   {
-    // Library-frame box: long along the axis, thin across it; centred halfway along the axis.
-    NumVector3 libraryScale = libraryAxis * AxisBarLength + (NumVector3.One - libraryAxis) * AxisBarThickness;
-    Vector3 center = LevelCoordinates.ToStridePosition(libraryAxis * (AxisBarLength / 2.0f));
-    SpawnBox(name, center, LevelCoordinates.ToStrideScale(libraryScale), material);
+    int index = piece.AssetKey;
+    return index >= 0 && index < map.Strings.Count ? map.Strings[index] : $"<bad key index {index}>";
   }
 
   /// <summary>
-  /// Spawns a box from the shared unit cube under the root entity.
+  /// Creates the entity of one chunk under its space's entity.
   /// </summary>
+  /// <param name="group">The chunk's pieces.</param>
+  /// <returns>Chunk entity.</returns>
+  private Entity ChunkEntity(PieceGroup group)
+  {
+    string spaceName = $"Space {group.SpaceId}";
+    Entity root = Root();
+    Entity? space = root.Transform.Children.Select(child => child.Entity).FirstOrDefault(entity => entity.Name == spaceName);
+    if (space == null)
+    {
+      space = new Entity(spaceName);
+      root.AddChild(space);
+    }
+
+    var chunk = new Entity($"Chunk ({group.ChunkKey.X}, {group.ChunkKey.Y}, {group.ChunkKey.Z})");
+    space.AddChild(chunk);
+    return chunk;
+  }
+
+  /// <summary>
+  /// Spawns a face piece as two half-thickness boxes, each with its side's finish colour.
+  /// </summary>
+  /// <param name="parent">Chunk entity.</param>
+  /// <param name="key">Piece key (for the entity name).</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="face">Face data read from the map.</param>
+  /// <param name="bounds">Bounds of everything drawn; grown by this piece.</param>
+  private void SpawnFacePiece(Entity parent, string key, LilPiece piece, FacePieceData face, ref BoundingBox bounds)
+  {
+    FaceBoxes boxes = FaceBoxLayout.Layout(piece.Position, piece.Rotation, face.Face.Axis, face.Thickness);
+    LevelMaterials materials = Materials();
+
+    var entity = new Entity($"{key} {face.Face.Cell}/{face.Face.Axis}");
+    SpawnBox(entity, "A", boxes.SideA, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(face.FinishKeyA)), ref bounds);
+    SpawnBox(entity, "B", boxes.SideB, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(face.FinishKeyB)), ref bounds);
+    parent.AddChild(entity);
+  }
+
+  /// <summary>
+  /// Spawns a box from the shared unit cube.
+  /// </summary>
+  /// <param name="parent">Parent entity.</param>
   /// <param name="name">Entity name.</param>
-  /// <param name="position">Centre of the box, Stride coordinates.</param>
-  /// <param name="scale">Size of the box, Stride axes.</param>
+  /// <param name="box">Box placement, Stride coordinates.</param>
   /// <param name="material">Material of this entity.</param>
-  /// <returns>The spawned entity.</returns>
-  private Entity SpawnBox(string name, Vector3 position, Vector3 scale, Material material)
+  /// <param name="bounds">Bounds of everything drawn; grown by this box.</param>
+  private void SpawnBox(Entity parent, string name, LevelBox box, Material material, ref BoundingBox bounds)
   {
     var model = new ModelComponent(Meshes().UnitCube);
     // Material slot 0 overridden for this component only; the shared model stays untouched.
     model.Materials[0] = material;
 
     var entity = new Entity(name) { model };
-    entity.Transform.Position = position;
-    entity.Transform.Scale = scale;
-    Root().AddChild(entity);
-    return entity;
+    entity.Transform.Position = box.Center;
+    entity.Transform.Rotation = box.Rotation;
+    entity.Transform.Scale = box.Scale;
+    parent.AddChild(entity);
+
+    // Unit cube centred on the origin, transformed like the entity: its world-space box.
+    Matrix world = Matrix.Scaling(box.Scale) * Matrix.RotationQuaternion(box.Rotation) * Matrix.Translation(box.Center);
+    var unit = new BoundingBox(new Vector3(-0.5f), new Vector3(0.5f));
+    BoundingBox.Transform(ref unit, ref world, out BoundingBox boxBounds);
+    bounds = BoundingBox.Merge(bounds, boxBounds);
+  }
+
+  /// <summary>
+  /// Logs one summary line per build, plus the first few broken pieces.
+  /// </summary>
+  /// <param name="drawn">Face pieces drawn.</param>
+  /// <param name="skippedByKey">Pieces not drawn yet, by key.</param>
+  /// <param name="problems">Broken pieces.</param>
+  private void LogBuild(int drawn, SortedDictionary<string, int> skippedByKey, List<string> problems)
+  {
+    string skipped = skippedByKey.Count == 0
+      ? "none"
+      : string.Join(", ", skippedByKey.Select(entry => $"{entry.Key} × {entry.Value}"));
+    Log.Info($"LevelReal: built {drawn} face pieces; skipped: {skipped}; broken: {problems.Count}.");
+
+    foreach (string problem in problems.Take(MaxReportedProblems))
+    {
+      Log.Warning($"LevelReal: broken {problem}");
+    }
+  }
+
+  /// <summary>
+  /// Moves the scene's main camera to a 3/4 view of the given bounds.
+  /// </summary>
+  /// <param name="bounds">Bounds to show, Stride coordinates.</param>
+  /// <returns>True when a camera was found and moved.</returns>
+  private bool FrameCamera(BoundingBox bounds)
+  {
+    SceneSystem sceneSystem = Require<SceneSystem>();
+    CameraComponent? camera = sceneSystem.GraphicsCompositor?.Cameras.Count > 0
+      ? sceneSystem.GraphicsCompositor.Cameras[0].Camera
+      : null;
+    if (camera?.Entity == null)
+    {
+      Log.Warning("LevelReal: no camera in the compositor's first slot; the view was not framed.");
+      return false;
+    }
+
+    // Stride gives the field of view in degrees.
+    CameraPlacement placement = CameraFraming.Frame(
+      bounds, MathUtil.DegreesToRadians(camera.VerticalFieldOfView), camera.ActuallyUsedAspectRatio);
+    camera.Entity.Transform.Position = placement.Position;
+    camera.Entity.Transform.Rotation = placement.Rotation;
+    return true;
   }
 
   #endregion

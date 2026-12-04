@@ -1,0 +1,87 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using Stride.Core.Mathematics;
+
+namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
+
+/// <summary>
+/// Headless tests for <see cref="CameraFraming"/>.
+/// </summary>
+public sealed class CameraFramingTests
+{
+  /// <summary>Tolerance for float comparisons.</summary>
+  private const float Tolerance = 1e-3f;
+
+  /// <summary>Vertical field of view used by the tests (45°).</summary>
+  private static readonly float FieldOfView = MathUtil.PiOverFour;
+
+  /// <summary>A room-sized box.</summary>
+  private static readonly BoundingBox Room = new(new Vector3(0, 0, -6), new Vector3(8, 3, 0));
+
+  /// <summary>
+  /// Forward direction of a camera rotation (local −Z).
+  /// </summary>
+  /// <param name="rotation">Rotation.</param>
+  /// <returns>Forward unit vector.</returns>
+  private static Vector3 Forward(Quaternion rotation) => Vector3.Transform(-Vector3.UnitZ, rotation);
+
+  /// <summary>
+  /// The camera looks straight at the box centre, from above.
+  /// </summary>
+  [Fact]
+  public void Frame_LooksAtCentreFromAbove()
+  {
+    // Act
+    CameraPlacement placement = CameraFraming.Frame(Room, FieldOfView, 16.0f / 9.0f);
+
+    // Assert: Direction to the centre equals forward; camera is above the centre.
+    Vector3 toCenter = Room.Center - placement.Position;
+    Assert.True(Vector3.Distance(Vector3.Normalize(toCenter), Forward(placement.Rotation)) < Tolerance);
+    Assert.True(placement.Position.Y > Room.Center.Y);
+  }
+
+  /// <summary>
+  /// The bounding sphere fits the narrower half angle, for wide and tall windows.
+  /// </summary>
+  [Theory]
+  [InlineData(16.0f / 9.0f)]
+  [InlineData(9.0f / 16.0f)]
+  public void Frame_BoundingSphereFits(float aspectRatio)
+  {
+    // Act
+    CameraPlacement placement = CameraFraming.Frame(Room, FieldOfView, aspectRatio);
+
+    // Assert: Angle subtended by the sphere is within the narrower half field of view.
+    float distance = Vector3.Distance(placement.Position, Room.Center);
+    float halfVertical = FieldOfView / 2.0f;
+    float halfAngle = MathF.Min(halfVertical, MathF.Atan(MathF.Tan(halfVertical) * aspectRatio));
+    float sphereAngle = MathF.Asin(Room.Extent.Length() / distance);
+    Assert.True(sphereAngle < halfAngle, $"Sphere angle {sphereAngle} exceeds {halfAngle}.");
+  }
+
+  /// <summary>
+  /// A bigger box puts the camera further away.
+  /// </summary>
+  [Fact]
+  public void Frame_BiggerBox_FurtherAway()
+  {
+    // Arrange
+    var bigger = new BoundingBox(Room.Minimum * 2.0f, Room.Maximum * 2.0f);
+
+    // Act
+    float near = Vector3.Distance(CameraFraming.Frame(Room, FieldOfView, 1.5f).Position, Room.Center);
+    float far = Vector3.Distance(CameraFraming.Frame(bigger, FieldOfView, 1.5f).Position, bigger.Center);
+
+    // Assert: Distance grows.
+    Assert.True(far > near);
+  }
+
+  /// <summary>
+  /// An invalid field of view is rejected.
+  /// </summary>
+  [Fact]
+  public void Frame_InvalidFieldOfView_Throws()
+  {
+    // Act + Assert: Rejected.
+    Assert.Throws<ArgumentOutOfRangeException>(() => CameraFraming.Frame(Room, 0.0f, 1.0f));
+  }
+}

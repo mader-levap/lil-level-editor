@@ -1,0 +1,62 @@
+using System;
+using Stride.Core.Mathematics;
+
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+
+/// <summary>
+/// Camera placement that shows a whole box.
+/// </summary>
+/// <param name="Position">Camera position, Stride coordinates.</param>
+/// <param name="Rotation">Camera rotation (the camera looks along its local −Z).</param>
+public sealed record CameraPlacement(Vector3 Position, Quaternion Rotation);
+
+/// <summary>
+/// Frames a box with the camera from a fixed 3/4 view: from above, diagonally. Engine-free.
+/// </summary>
+public static class CameraFraming
+{
+  /// <summary>Yaw of the view: 45° turned from looking along −Z.</summary>
+  public const float YawRadians = MathUtil.PiOverFour;
+
+  /// <summary>Pitch of the view: looking down by 35°.</summary>
+  public static readonly float PitchRadians = MathUtil.DegreesToRadians(-35.0f);
+
+  /// <summary>Extra distance factor, so the box does not touch the screen edges.</summary>
+  public const float Margin = 1.15f;
+
+  /// <summary>Smallest bounding-sphere radius used, so an empty or tiny box still gets a sensible distance.</summary>
+  private const float MinimumRadius = 0.5f;
+
+  /// <summary>
+  /// Places the camera so the box's bounding sphere fits the view, looking at the box centre.
+  /// </summary>
+  /// <param name="bounds">Box to show, Stride coordinates.</param>
+  /// <param name="verticalFieldOfView">Vertical field of view, radians, in (0, π).</param>
+  /// <param name="aspectRatio">Width / height, &gt; 0.</param>
+  /// <returns>Camera placement.</returns>
+  /// <exception cref="ArgumentOutOfRangeException">The field of view or the aspect ratio is out of range.</exception>
+  public static CameraPlacement Frame(BoundingBox bounds, float verticalFieldOfView, float aspectRatio)
+  {
+    if (!(verticalFieldOfView > 0.0f && verticalFieldOfView < MathUtil.Pi))
+    {
+      throw new ArgumentOutOfRangeException(nameof(verticalFieldOfView), verticalFieldOfView, "Field of view must be in (0, π).");
+    }
+    if (!(aspectRatio > 0.0f) || !float.IsFinite(aspectRatio))
+    {
+      throw new ArgumentOutOfRangeException(nameof(aspectRatio), aspectRatio, "Aspect ratio must be positive and finite.");
+    }
+
+    Vector3 center = bounds.Center;
+    float radius = MathF.Max(bounds.Extent.Length(), MinimumRadius);
+
+    // The sphere must fit the narrower of the two half angles.
+    float halfVertical = verticalFieldOfView / 2.0f;
+    float halfHorizontal = MathF.Atan(MathF.Tan(halfVertical) * aspectRatio);
+    float halfAngle = MathF.Min(halfVertical, halfHorizontal);
+    float distance = radius / MathF.Sin(halfAngle) * Margin;
+
+    Quaternion rotation = Quaternion.RotationYawPitchRoll(YawRadians, PitchRadians, 0.0f);
+    Vector3 forward = Vector3.Transform(-Vector3.UnitZ, rotation);
+    return new CameraPlacement(center - forward * distance, rotation);
+  }
+}
