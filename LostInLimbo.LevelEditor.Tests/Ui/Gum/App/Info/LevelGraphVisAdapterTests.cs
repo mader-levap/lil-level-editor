@@ -2,6 +2,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.Info;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Render;
 using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 
 namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.Info;
 
