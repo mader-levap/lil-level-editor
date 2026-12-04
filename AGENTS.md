@@ -23,6 +23,7 @@ lil-level-editor/
 ├ README.md, TODO.md                     - Project notes and current tasks.
 ├ Directory.Build.props                  - Settings shared by all projects (Stride graphics API).
 ├ Bin/                                   - Build output (gitignored).
+├ Docs/                                  - Project documentation and research notes (e.g. STRIDE-RENDERING.md).
 ├ LostInLimbo.LevelEditor.Game/          - Stride game package: all engine code, scripts and assets.
 │  ├ LostInLimbo.LevelEditor.Game.sdpkg  - Stride package manifest (asset/resource folders).
 │  ├ Assets/                             - Stride assets, YAML-serialized (.sdscene, .sdmat, .sdtex, ...).

@@ -43,8 +43,8 @@ public static class LevelInfoSummary
   /// <summary>Title of the properties column.</summary>
   public const string PropertiesTitle = "Properties";
 
-  /// <summary>Title of the configuration column.</summary>
-  public const string ConfigurationTitle = "Configuration";
+  /// <summary>Title of the graph configuration column.</summary>
+  public const string ConfigurationTitle = "Graph config";
 
   /// <summary>Value shown when nothing was generated yet.</summary>
   public const string NoLevelYet = "No level generated yet.";

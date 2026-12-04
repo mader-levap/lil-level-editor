@@ -1,0 +1,201 @@
+# Stride rendering notes (UNDERTAKING_03, phase E0)
+
+Research for the room realization (`lil-level-gen/.../undertakings/03/UNDERTAKING_03.md`): materials, sized meshes, lights, lines and wireframes, and text in 3D. It applies to this project's setup: Stride 4.4.3, Direct3D 12, graphics profile Level_11_1, **linear colour space**, and the default Level10 graphics compositor.
+
+The spike `LostInLimbo.LevelEditor.Game/Spike/RenderingSpike.cs` puts every recommended technique below in the running app. It is temporary: delete it, or fold it into the E1 code.
+
+API names were checked by reflection against the 4.4.3 assemblies. Behaviour marked *(verify in spike)* comes from the docs and is not yet confirmed in our app.
+
+## 1. Materials
+
+### Findings
+
+- **No custom shader is needed.** Stride's built-in material features cover all three debug materials:
+  - standard: `MaterialDiffuseMapFeature(ComputeColor)` + `MaterialDiffuseLambertModelFeature`, plus `MaterialGlossinessMapFeature` / `MaterialMetalnessMapFeature` / `MaterialSpecularMicrofacetModelFeature`;
+  - emissive: the above plus `MaterialEmissiveMapFeature(ComputeColor) { Intensity = new ComputeFloat(i) }`;
+  - glass: the above plus `MaterialTransparencyBlendFeature { Alpha = ComputeFloat, Tint = ComputeColor }`. A blend-transparent material goes into the compositor's existing **Transparent** stage (back-to-front sorted) on its own. No compositor change is needed.
+- **Constants are parameters, not baked into the shader.** A compiled material is a shader plus a `ParameterCollection` per pass. A constant `ComputeColor` / `ComputeFloat` registers under its slot's key in `MaterialKeys`:
+
+  | Slot | Key |
+  |---|---|
+  | Diffuse colour | `MaterialKeys.DiffuseValue` (`Color4`) |
+  | Emissive colour | `MaterialKeys.EmissiveValue` (`Color4`) |
+  | Emissive intensity | `MaterialKeys.EmissiveIntensity` (`float`) |
+  | Glossiness / metalness | `MaterialKeys.GlossinessValue` / `MetalnessValue` |
+
+  Changing one with `pass.Parameters.Set(key, value)` takes effect without a recompile. The spike's "Cycle cube colour" option checks this.
+- **Parameters belong to the material, not the entity.** Recolouring a shared material recolours every entity that uses it. For per-entity colours, use one `Material` per colour, and **clone** an asset first (`SerializerExtensions.Clone(material)`) before changing it. The catalog then caches one material per key (a few dozen at most).
+- **Colour space:** the project renders in linear space. Values written straight into `Parameters` are raw shader values, so convert sRGB colours first: `((Color4)color).ToColorSpace(GraphicsDevice.ColorSpace)`. A `ComputeColor` inside a descriptor passed to `Material.New` is treated as sRGB *(verify in spike: the code-built cube and the cycled colour should look consistent)*.
+- **"Unlit" for overlay lines:** Stride has no unlit flag in the standard features. Use a black diffuse plus an emissive colour: lights then add nothing visible, and the line keeps its colour in a dark room. A dielectric black still shows a faint specular highlight. Set metalness 0 and low glossiness to keep it negligible.
+- **Per-entity override:** `modelComponent.Materials[0] = material` replaces material slot 0 for that component only. The shared `Model` stays untouched.
+
+### Two routes, both supported by the spike
+
+**A. Build in code (recommended for E1–E5).** No assets needed:
+
+```csharp
+var descriptor = new MaterialDescriptor
+{
+    Attributes = new MaterialAttributes
+    {
+        Diffuse = new MaterialDiffuseMapFeature(new ComputeColor(color)),
+        DiffuseModel = new MaterialDiffuseLambertModelFeature(),
+        MicroSurface = new MaterialGlossinessMapFeature(new ComputeFloat(0.3f)),
+        Specular = new MaterialMetalnessMapFeature(new ComputeFloat(0.0f)),
+        SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
+        // Emissive = new MaterialEmissiveMapFeature(new ComputeColor(c)) { Intensity = new ComputeFloat(2f) },
+        // Transparency = new MaterialTransparencyBlendFeature { Alpha = new ComputeFloat(0.3f), Tint = new ComputeColor(Color.White) },
+    },
+};
+Material material = Material.New(GraphicsDevice, descriptor, Content);
+```
+
+Each distinct descriptor shape (standard, emissive, glass) compiles one effect permutation, on first use at runtime. Different colours reuse it, because colours are only parameters.
+
+**B. Clone a Game Studio asset.** It fits if you want to tune looks (glossiness, glass feel) in Game Studio:
+
+```csharp
+Material template = Content.Load<Material>("Debug/DebugStandard"); // or an inspector property
+Material clone = SerializerExtensions.Clone(template);
+foreach (MaterialPass pass in clone.Passes)
+    pass.Parameters.Set(MaterialKeys.DiffuseValue, ((Color4)color).ToColorSpace(GraphicsDevice.ColorSpace));
+```
+
+`Content.Load` by URL works only for assets the build includes, which means assets referenced from a scene or marked **Root asset** in Game Studio. An inspector property (`public Material? StandardTemplate`) avoids that.
+
+### Material asset recipe (Game Studio, if route B is chosen)
+
+Create them under `Assets/Debug/`. Copy the existing `Ground Material.sdmat` as the base: diffuse `ComputeColor`, Lambert diffuse model, glossiness, metalness, microfacet specular.
+
+| Asset | Features | Values | Parameters set from code |
+|---|---|---|---|
+| `DebugStandard` | as base | diffuse white, glossiness 0.3, metalness 0 | `DiffuseValue` |
+| `DebugEmissive` | base + **Emissive: Emissive map** (Color), Intensity = Float | diffuse white, emissive white, intensity 1 | `DiffuseValue`, `EmissiveValue`, `EmissiveIntensity` |
+| `DebugGlass` | base + **Transparency: Blend**, Alpha = Float 0.3, Tint = white | diffuse light blue, glossiness 0.9 | `DiffuseValue` (tint) |
+
+Rules for the asset route:
+- Keep the colour slots as **Color** constants (not textures, not "binary operator" trees). Only a plain constant registers under the slot's `…Value` key.
+- If a slot has no constant when the material compiles, its key is not in the shader. Example: a material with no emissive feature has no emissive key, and setting `EmissiveValue` later does nothing.
+
+**Recommendation:** route A for everything. It needs no assets, no Root-asset bookkeeping, and the catalog stays pure code (`DebugAssetCatalog` gives key → colour, the shell builds and caches the `Material`). Make assets only if a look needs tuning in Game Studio. The spike's three "template" inspector slots try route B with no code change.
+
+## 2. Spawning a sized box
+
+- `new CubeProceduralModel { Size = Vector3.One }.Generate(Services)` returns a ready `Model` (one mesh, one material slot). `CapsuleProceduralModel`, `ConeProceduralModel` and `CylinderProceduralModel` work the same way. Stride has no arrow primitive, so the spawn arrow (E4) is a cylinder plus a cone.
+- **Generate one unit cube (1 × 1 × 1, centred) once and share it.** Each entity gets `new ModelComponent(unitCube)`, a material override in `Materials[0]`, and its size through `Transform.Scale`. Scaling a box is safe for lighting: its normals are axis-aligned, and non-uniform scale on a box keeps them correct.
+- Placement in the panel frame (see UNDERTAKING_03 "Reading pieces"): the pivot is the minimum corner, so a child entity with local position `(0.5, 0, 0.5)` under the pivot entity, scaled `(w, thickness, h)`, places a centred unit cube. Alternatively, fold the offset into one matrix.
+
+```csharp
+Model unitCube = new CubeProceduralModel { Size = Vector3.One }.Generate(Services);
+var entity = new Entity("Wall") { new ModelComponent(unitCube) };
+entity.Get<ModelComponent>().Materials[0] = material;
+entity.Transform.Position = position;          // Stride Y-up
+entity.Transform.Rotation = rotation;
+entity.Transform.Scale = new Vector3(1f, thickness, 1f);
+parent.AddChild(entity);                       // or scene.Entities.Add(entity)
+```
+
+- **Cleanup:** removing an entity from the scene (`entity.Scene = null`, or removing its parent) removes its children too. GPU buffers of models generated at runtime are ours: keep a list and `Dispose()` them when the service shuts down (the spike does this). The shared unit cube lives as long as the service.
+- Glass and overlay geometry: set `ModelComponent.IsShadowCaster = false`.
+
+## 3. Lights
+
+```csharp
+new LightComponent { Type = new LightPoint { Radius = 4f, Color = new ColorRgbProvider(color) }, Intensity = 3f };
+new LightComponent { Type = new LightSpot { Range = 5f, AngleInner = 20f, AngleOuter = 35f, Color = new ColorRgbProvider(color) }, Intensity = 6f };
+new LightComponent { Type = new LightAmbient { Color = new ColorRgbProvider(Color.White) }, Intensity = 0.1f };
+```
+
+- A spot light shines along its entity's **local −Z**. For "along local +Y" (wall lamp in library frame → Stride frame), rotate the light child so that −Z maps onto the lamp's forward axis. Pointing down is `Quaternion.RotationX(-MathUtil.PiOverTwo)`.
+- Angles are in degrees. `Radius` / `Range` limit the light, which matters for the clustered renderer.
+- Shadows are **off** by default (`Shadow.Enabled = false`). Keep them off for the debug room (cheaper; cube shadows of many small lights cost a lot).
+- The compositor already has `LightClusteredPointSpotGroupRenderer` and the point, spot and ambient renderers. A room-sized number of lamps needs no change.
+- **Scene lighting:** the scene's skybox light and directional light (intensity 20) stay until E4, where the mood is set (dark ambient so the lamps matter).
+
+## 4. Lines and wireframes
+
+| Option | Thickness | Cost | Verdict |
+|---|---|---|---|
+| a) Custom `Mesh` with `PrimitiveType.LineList` | always 1 px (Direct3D has no line width) | 1 draw per box | **thin chunk wires** |
+| b) 12 thin boxes per box (unit cube scaled) | any, in metres; scales with distance | 12 draws per box (instancing possible later) | **thick area-bound wires** |
+| c) Toolkit `AddDebugShapes()` / immediate drawing | 1 px | per frame | needs Stride Community Toolkit NuGet (permission); immediate mode, so redrawn every frame. Not needed. |
+
+Stride core has no immediate line API. The compositor's `DebugRenderer` node only runs render stages; it has no drawing calls.
+
+Line mesh (spike `CreateLineBoxModel`): 24 `VertexPositionNormalTexture` vertices in an immutable vertex buffer, `MeshDraw { PrimitiveType = LineList, DrawCount = 24, VertexBuffers = [...] }`. The mesh needs a `BoundingBox`, otherwise it gets culled. Use one unit line box, scaled per instance like the cube. Material: the "unlit" emissive one from section 1.
+
+Thick bars (spike `SpawnThickWireBox`): for each axis and each of the 4 sign combinations of the other two axes, one bar of length `size + thickness` (corners close) and section `thickness × thickness`. The material is the same.
+
+## 5. Text in 3D (E5 area tags)
+
+| Option | Packages / assets | Faces camera | Hidden by walls | Notes |
+|---|---|---|---|---|
+| **Gum label projected from 3D** | none new (Gum is already used) | yes (2D) | no: always on top | Same font and theme as the editor UI. Per-frame projection; hide when behind the camera. **Recommended for debug labels** (always readable). |
+| **Stride UI `UIComponent` in world space** (`IsFullScreen = false`, `IsBillboard = true`) with `TextBlock` | `Stride.UI` package (**added**, approved 2026-12-04) + the compositor's UI render feature; a font (built-in, or a SpriteFont asset) | optional billboard | yes | **Recommended for real 3D labels.** In the spike as "inside (3D)". |
+| Toolkit `WorldTextComponent` | **Stride Community Toolkit** NuGet | yes | yes (depth-tested by default) | Simplest true 3D text; needs permission for the package. |
+| `DebugText.Print(text, Int2)` | none | yes (2D) | no | Debug font, fixed style, re-printed every frame. Fine for quick checks, not for labels. |
+| Text rendered to a texture (SkiaSharp, already present through Gum) on an emissive quad | none new | optional | yes | Most work: texture per label, disposal. Only if occlusion turns out to matter. |
+
+### World-space Stride UI label (spike `SpawnLabel3D`)
+
+```csharp
+var text = new TextBlock { Text = "inside", Font = font, TextSize = 48f, TextColor = Color.White,
+                           HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+var backing = new Border { Content = text, BackgroundColor = new Color(0, 0, 0, 160), Padding = new Thickness(8, 8, 8, 8) };
+Vector2 pixels = font.MeasureString("inside", 48f);
+var resolution = new Vector3(pixels.X + 16, pixels.Y + 16, 1000);   // UI virtual pixels
+float metresPerPixel = 0.3f / resolution.Y;                          // 0.3 m tall in the world
+entity.Add(new UIComponent
+{
+    Page = new UIPage { RootElement = backing },
+    IsFullScreen = false, IsBillboard = true,
+    Resolution = resolution,
+    Size = new Vector3(resolution.X * metresPerPixel, 0.3f, 1f),     // world size, same aspect
+});
+```
+
+- **The compositor must have a `UIRenderFeature`.** Stride's default compositor archetype has one, but in our `GraphicsCompositor.sdgfxcomp` it is deleted (`93933ad00d0c357d4915ad462cbfd04c: ~(Deleted)`), probably because `Stride.UI` was not referenced before. The spike adds it at runtime: `new UIRenderFeature()` with a `SimpleGroupToRenderStageSelector { RenderStage = <Transparent>, EffectName = "Test" }`, added to `compositor.RenderFeatures`. For E5, restore it in **Game Studio** instead: Graphics compositor → Render features → add *UI render feature* with a *Simple group to render stage selector* targeting the Transparent stage. Then no runtime code is needed.
+- **Font:** the built-in `/Stride.Engine/StrideDefaultFont` (assets from other packages need the rooted URL) is a runtime-rasterized **system** font (Arial-like, bold). It works without assets, but it depends on the machine's fonts. For E5, create a **signed distance field** SpriteFont asset from `Resources/Fonts/Inter/Inter-Regular.ttf` in Game Studio (sharp at any distance, matches the editor UI font) and give it to the spike's "3D label font" slot to try.
+- `Resolution` is the label's UI canvas in virtual pixels; `TextSize` sets glyph sharpness. `Size` is the size in metres. Keep both with the same aspect, or the text stretches.
+- Unload what you `Content.Load` when done (`Content.Unload(font)`).
+
+### Projected Gum label (spike `UpdateLabel`)
+
+Projection:
+
+```csharp
+Vector4 clip = Vector3.Transform(worldPoint, camera.ViewProjectionMatrix);
+if (clip.W <= 0) { label.IsVisible = false; return; }      // behind the camera
+float x = (clip.X / clip.W * 0.5f + 0.5f) * GraphicalUiElement.CanvasWidth;
+float y = (0.5f - clip.Y / clip.W * 0.5f) * GraphicalUiElement.CanvasHeight;
+label.X = x - label.Width / 2; label.Y = y - label.Height / 2;
+```
+
+The camera is `SceneSystem.GraphicsCompositor.Cameras[0].Camera`.
+
+**Avoid a one-frame lag:** `camera.ViewProjectionMatrix` is recomputed only at render time, so during script `Update` it still describes the previous frame, and labels trail the camera. Two fixes are needed:
+- build the view from the camera's current transform: `cameraTransform.UpdateWorldMatrix(); var viewProjection = Matrix.Invert(cameraTransform.WorldMatrix) * camera.ProjectionMatrix;` (the projection changes only on resize);
+- run the label script **after** the camera controller: give it a higher `Priority` than the controller's default 0 (lower values run first).
+
+**Stale compiled scenes:** the asset compiler does not recompile a scene when only the C# type of a script in it changes. A changed `Priority` default, or added, removed or reordered public properties, can keep stale values or crash the scene load (`Index was out of range` in `<Script>Serializer`). Fix: delete `LostInLimbo.LevelEditor.Game/obj/stride/assetbuild` and `Bin/Windows/<Configuration>/data`, then rebuild. For E5, overlapping labels and labels of areas behind the camera need a rule (hide, or clamp to the screen edge). Occlusion by walls can be added later with a physics raycast or a depth read, if it matters.
+
+## 6. Consequences for E1–E5
+
+- E1: `LevelRealService` owns one root entity, the shared unit cube and a `Material` cache; it disposes generated buffers on `Clear`/shutdown.
+- E2/E3: unit cube + panel-frame offset; per-side finishes are two half-thickness boxes with their own materials; glass uses the blend material and `IsShadowCaster = false`.
+- E4: emissive material for lamps; `LightPoint` / `LightSpot` children; `LightAmbient` with low intensity; spawn marker = capsule + cylinder + cone.
+- E5: area bounds as thick bars (option b), chunk boxes as line boxes (option a), reservations as translucent pink boxes (glass material route), tags as projected Gum labels (debug, always on top) and/or world-space Stride UI labels (hidden by walls); restore the UI render feature in the compositor and add an SDF font asset first.
+
+## 7. Open points
+
+- Colour space of `ComputeColor` in a runtime descriptor: check in the spike that the code-built and the parameter-set colours match.
+- 3D labels: settled. Both label kinds are available (`Stride.UI` added).
+
+## Links
+
+- Stride manual, materials for developers: https://doc.stride3d.net/latest/en/manual/graphics/materials/materials-for-developers.html
+- Material attributes: https://doc.stride3d.net/latest/en/manual/graphics/materials/material-attributes.html
+- Low-level API, draw vertices: https://doc.stride3d.net/latest/en/manual/graphics/low-level-api/draw-vertices.html
+- Community Toolkit, materials (runtime parameters): https://stride3d.github.io/stride-community-toolkit/manual/rendering/materials.html
+- Community Toolkit, debug shapes: https://stride3d.github.io/stride-community-toolkit/manual/rendering/debug-shapes.html
+- Community Toolkit, world text: https://stride3d.github.io/stride-community-toolkit/manual/rendering/world-text.html

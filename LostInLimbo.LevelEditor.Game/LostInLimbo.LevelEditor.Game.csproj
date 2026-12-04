@@ -20,12 +20,14 @@
   <ItemGroup>
     <AssemblyMetadata Include="BuildType" Value="$(Configuration)" />
 
-    <PackageReference Include="LostInLimbo.LevelGen" Version="0.0.18" />
+    <PackageReference Include="LostInLimbo.LevelGen" Version="0.0.19" />
     <PackageReference Include="Stride.Engine" Version="4.4.3" />
     <PackageReference Include="Stride.Video" Version="4.4.3" />
     <PackageReference Include="Stride.Physics" Version="4.4.3" />
     <PackageReference Include="Stride.Navigation" Version="4.4.3" />
     <PackageReference Include="Stride.Particles" Version="4.4.3" />
+    <!-- World-space 3D text labels (UIComponent + TextBlock); see Docs/STRIDE-RENDERING.md. -->
+    <PackageReference Include="Stride.UI" Version="4.4.3" />
     <PackageReference Include="Stride.AssetCompiler" Version="4.4.3" IncludeAssets="build;buildTransitive" />
     <!-- Preview on purpose: the newest stable Gum.Stride (2026.11.2.1) supports only Direct3D 11, which crashes.
          Move to a stable release once one supports Direct3D 12. -->
