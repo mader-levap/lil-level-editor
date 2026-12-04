@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Gum;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.SystemInfo;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
@@ -29,6 +30,9 @@ public sealed class LostInLimboEditor : Game
 
   /// <summary>Whether Gum has been initialized against the live compositor.</summary>
   private bool _gumInitialized;
+
+  /// <summary>Level realization service; holds GPU resources, disposed in <see cref="Destroy"/>.</summary>
+  private LevelRealService? _levelRealService;
 
   /// <summary>
   /// Sets up the window once the game runs: title from <see cref="ISystemInfoService"/>, resizable.
@@ -66,6 +70,9 @@ public sealed class LostInLimboEditor : Game
     Services.AddService<ISystemInfoService>(new SystemInfoService());
     Services.AddService<ILevelGenService>(new LevelGenService());
     Services.AddService<ISettingsService>(new SettingsService(ResolveSettingsPath()));
+    // Resolves the scene system, graphics device and content manager itself on first use (not registered yet here).
+    _levelRealService = new LevelRealService(Services);
+    Services.AddService<ILevelRealService>(_levelRealService);
 
     // Gameplay keyboard input. InputManager does not exist yet during PrepareContext
     // (Game.Initialize creates it later), so it is resolved lazily on every query.
@@ -124,11 +131,14 @@ public sealed class LostInLimboEditor : Game
   }
 
   /// <summary>
-  /// Releases the game. Registered services hold no resources that need disposing; UI resources
-  /// are released by the <c>UiMain</c> script.
+  /// Releases the game. The level realization service releases its GPU resources; the other services
+  /// hold none. UI resources are released by the <c>UiMain</c> script.
   /// </summary>
   protected override void Destroy()
   {
+    // Before base.Destroy, which tears down the graphics device the buffers belong to.
+    _levelRealService?.Dispose();
+    _levelRealService = null;
     base.Destroy();
   }
 }

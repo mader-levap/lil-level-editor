@@ -2,9 +2,9 @@
 
 Research for the room realization (`lil-level-gen/.../undertakings/03/UNDERTAKING_03.md`): materials, sized meshes, lights, lines and wireframes, and text in 3D. It applies to this project's setup: Stride 4.4.3, Direct3D 12, graphics profile Level_11_1, **linear colour space**, and the default Level10 graphics compositor.
 
-The spike `LostInLimbo.LevelEditor.Game/Spike/RenderingSpike.cs` puts every recommended technique below in the running app. It is temporary: delete it, or fold it into the E1 code.
+Every technique below was checked live with the spike `LostInLimbo.LevelEditor.Game/Spike/RenderingSpike.cs`. It was removed in E1; its full code is in git (commit `453e0ad`). "Spike `Name`" below refers to methods in that file. Materials and meshes now live in `Services/LevelReal/Shell/` (`LevelMaterials`, `LevelMeshes`).
 
-API names were checked by reflection against the 4.4.3 assemblies. Behaviour marked *(verify in spike)* comes from the docs and is not yet confirmed in our app.
+API names were checked by reflection against the 4.4.3 assemblies.
 
 ## 1. Materials
 
@@ -25,7 +25,7 @@ API names were checked by reflection against the 4.4.3 assemblies. Behaviour mar
 
   Changing one with `pass.Parameters.Set(key, value)` takes effect without a recompile. The spike's "Cycle cube colour" option checks this.
 - **Parameters belong to the material, not the entity.** Recolouring a shared material recolours every entity that uses it. For per-entity colours, use one `Material` per colour, and **clone** an asset first (`SerializerExtensions.Clone(material)`) before changing it. The catalog then caches one material per key (a few dozen at most).
-- **Colour space:** the project renders in linear space. Values written straight into `Parameters` are raw shader values, so convert sRGB colours first: `((Color4)color).ToColorSpace(GraphicsDevice.ColorSpace)`. A `ComputeColor` inside a descriptor passed to `Material.New` is treated as sRGB *(verify in spike: the code-built cube and the cycled colour should look consistent)*.
+- **Colour space:** the project renders in linear space. Values written straight into `Parameters` are raw shader values, so convert sRGB colours first: `((Color4)color).ToColorSpace(GraphicsDevice.ColorSpace)`. A `ComputeColor` inside a descriptor passed to `Material.New` is treated as sRGB and converted automatically (confirmed in the spike: a descriptor-built colour and the same colour set through `Parameters` look identical).
 - **"Unlit" for overlay lines:** Stride has no unlit flag in the standard features. Use a black diffuse plus an emissive colour: lights then add nothing visible, and the line keeps its colour in a dark room. A dielectric black still shows a faint specular highlight. Set metalness 0 and low glossiness to keep it negligible.
 - **Per-entity override:** `modelComponent.Materials[0] = material` replaces material slot 0 for that component only. The shared `Model` stays untouched.
 
@@ -161,7 +161,7 @@ entity.Add(new UIComponent
   - in the `Game` camera's renderer collection, a `SingleStageRenderer(UiStage)` right after the `ForwardRenderer`, so post effects have already run when it draws.
 - **Walls still hide group-31 labels.** With MSAA off (our setting), the `ForwardRenderer` renders into the depth buffer the parent has bound (`viewDepthStencil = drawContext.CommandList.DepthStencilBuffer`); only colour goes to a temporary HDR target for the post effects. It restores the bindings afterwards, and `SingleStageRenderer` draws into whatever is bound, so the `UiStage` pass depth-tests against the scene. If MSAA is ever turned on, the forward renderer uses a private depth buffer, and this would have to be checked again.
 - The `Editor` renderer (Game Studio viewport) was left as is, so group-31 UI does not show there. Runtime labels never appear in Game Studio anyway.
-- **Font:** the built-in `/Stride.Engine/StrideDefaultFont` (assets from other packages need the rooted URL) is a runtime-rasterized **system** font (Arial-like, bold). It works without assets, but it depends on the machine's fonts. For E5, create a **signed distance field** SpriteFont asset from `Resources/Fonts/Inter/Inter-Regular.ttf` in Game Studio (sharp at any distance, matches the editor UI font) and give it to the spike's "3D label font" slot to try.
+- **Font:** the built-in `/Stride.Engine/StrideDefaultFont` (assets from other packages need the rooted URL) is a runtime-rasterized **system** font (Arial-like, bold). It works without assets, but it depends on the machine's fonts. For E5, create a **signed distance field** SpriteFont asset from `Resources/Fonts/Inter/Inter-Regular.ttf` in Game Studio (sharp at any distance, matches the editor UI font) and use it for the labels.
 - `Resolution` is the label's UI canvas in virtual pixels; `TextSize` sets glyph sharpness. `Size` is the size in metres. Keep both with the same aspect, or the text stretches.
 - Unload what you `Content.Load` when done (`Content.Unload(font)`).
 
@@ -194,7 +194,7 @@ The camera is `SceneSystem.GraphicsCompositor.Cameras[0].Camera`.
 
 ## 7. Open points
 
-- Colour space of `ComputeColor` in a runtime descriptor: check in the spike that the code-built and the parameter-set colours match.
+- Colour space of `ComputeColor` in a runtime descriptor: settled, both paths match.
 - 3D labels: settled. Both label kinds are available (`Stride.UI` added).
 
 ## Links

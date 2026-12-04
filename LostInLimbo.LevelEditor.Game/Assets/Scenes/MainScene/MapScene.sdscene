@@ -10,7 +10,7 @@ Hierarchy:
         - ref!! a19ed5d8-ddbf-4677-873a-2e4bfc04ee44
         - ref!! 1716d2c8-b130-41e1-b4f3-43c719853068
         - ref!! a4d74fdb-2dd5-4c22-8245-927040222ce4
-        - ref!! 79e4b50b-2e57-4400-bcea-5430740dff43
+        - ref!! aec7628f-6aa0-400c-8875-4b31b9f6a56b
     Parts:
         -   Folder: World
             Entity:
@@ -55,50 +55,6 @@ Hierarchy:
                         Id: e3c8082a-6bdf-4e84-b321-ab00b0533ab6
                         Type: !LightSkybox
                             Skybox: da605d46-95b1-464d-b66b-0afad59c4be6:Scenes/MainScene/Skybox
-        -   Folder: Gen
-            Entity:
-                Id: 79e4b50b-2e57-4400-bcea-5430740dff43
-                Name: RenderSpike
-                Components:
-                    26d1d6baf6b3cc67b91aac5f48eee387: !TransformComponent
-                        Id: 7d965d54-b701-4a30-ab30-827d10eea7ec
-                        Position: {X: 0.0, Y: 0.0, Z: 0.0}
-                        Rotation: {X: 0.0, Y: 0.0, Z: 0.0, W: 1.0}
-                        Scale: {X: 1.0, Y: 1.0, Z: 1.0}
-                        Children: {}
-                    fef4362555debcd21fccaad7227119d0: !LostInLimbo.LevelEditor.Spike.RenderingSpike,LostInLimbo.LevelEditor.Game
-                        Id: f375d6de-fac1-4389-a742-823bc4c8e658
-                        Priority: 100
-                        Origin: {X: 0.0, Y: 0.0, Z: 0.0}
-                        CubeSize: {X: 2.0, Y: 0.2, Z: 1.0}
-                        CubeColor: {R: 200, G: 120, B: 60, A: 255}
-                        CycleCubeColor: true
-                        EmissiveColor: {R: 255, G: 210, B: 120, A: 255}
-                        EmissiveIntensity: 2.0
-                        GlassTint: {R: 150, G: 200, B: 255, A: 255}
-                        GlassAlpha: 0.3
-                        StandardTemplate: null
-                        EmissiveTemplate: null
-                        GlassTemplate: null
-                        WallZ: 2.5
-                        WallColor: {R: 180, G: 180, B: 180, A: 255}
-                        PointLightRadius: 4.0
-                        PointLightIntensity: 3.0
-                        SpotLightRange: 5.0
-                        SpotLightAngleInner: 20.0
-                        SpotLightAngleOuter: 35.0
-                        SpotLightIntensity: 6.0
-                        AddAmbientLight: false
-                        AmbientIntensity: 0.1
-                        WireColor: {R: 80, G: 255, B: 120, A: 255}
-                        ThickWireThickness: 0.03
-                        LabelText: outside.rest
-                        LabelOffset: {X: 0.0, Y: 2.0, Z: 0.0}
-                        Label3DText: inside (3D)
-                        Label3DOffset: {X: -2.0, Y: 1.4, Z: 0.0}
-                        Label3DHeight: 0.3
-                        Label3DBillboard: true
-                        Label3DFont: null
         -   Folder: World
             Entity:
                 Id: a19ed5d8-ddbf-4677-873a-2e4bfc04ee44
@@ -137,3 +93,16 @@ Hierarchy:
                         Children: {}
                     b4495f5b55c6da546724093489fb92e2: !LostInLimbo.LevelEditor.Ui.Main.UiMain,LostInLimbo.LevelEditor.Game
                         Id: 49c3c34a-f399-438f-b782-2f116b63218f
+        -   Folder: Gen
+            Entity:
+                Id: aec7628f-6aa0-400c-8875-4b31b9f6a56b
+                Name: LevelRealization
+                Components:
+                    89e3d9813b4f16db257a7214784905e9: !TransformComponent
+                        Id: d64920e1-0c05-4bb7-9af3-3b175574bdb8
+                        Position: {X: 0.0, Y: 0.0, Z: 0.0}
+                        Rotation: {X: 0.0, Y: 0.0, Z: 0.0, W: 1.0}
+                        Scale: {X: 1.0, Y: 1.0, Z: 1.0}
+                        Children: {}
+                    73f7a20d731688c6ff795bb7d35e43ff: !LostInLimbo.LevelEditor.Services.LevelReal.LevelRealScript,LostInLimbo.LevelEditor.Game
+                        Id: 3c83bb47-647c-4948-83a5-63778f1fe4b5
