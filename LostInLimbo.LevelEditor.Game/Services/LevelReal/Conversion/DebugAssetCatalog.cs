@@ -146,18 +146,6 @@ public static class DebugAssetCatalog
   /// <summary>Intensity of a lamp's point light.</summary>
   public const float PointLightIntensity = 3.0f;
 
-  /// <summary>Range of a wall lamp's spot light, metres.</summary>
-  public const float SpotLightRange = 5.0f;
-
-  /// <summary>Inner cone angle of a wall lamp's spot light, degrees.</summary>
-  public const float SpotLightAngleInner = 20.0f;
-
-  /// <summary>Outer cone angle of a wall lamp's spot light, degrees.</summary>
-  public const float SpotLightAngleOuter = 35.0f;
-
-  /// <summary>Intensity of a wall lamp's spot light.</summary>
-  public const float SpotLightIntensity = 6.0f;
-
   /// <summary>Colour of the level's ambient light.</summary>
   public static readonly Color AmbientLightColor = new(255, 255, 255);
 
@@ -335,6 +323,6 @@ public enum EnLampKind
   /// <summary>Ceiling lamp: point light just under its box.</summary>
   Ceiling,
 
-  /// <summary>Wall lamp: spot light along its facing (local +Y).</summary>
+  /// <summary>Wall lamp: point light just in front of its facing side (local +Y).</summary>
   Wall,
 }

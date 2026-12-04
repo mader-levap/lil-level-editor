@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Status;
 using Stride.Core;
 using Stride.Core.Mathematics;
 using Stride.Core.Serialization.Contents;
@@ -36,6 +38,24 @@ public interface ILevelRealService
   /// box. A dark ambient light is added whenever anything is drawn.
   /// </remarks>
   void Rebuild(LilWorld world);
+
+  /// <summary>
+  /// Rebuilds the level when generation published a new world since the last call (a Start finished,
+  /// a Step ended, a new run began); otherwise does nothing. Cheap when nothing changed (no world copy).
+  /// Called every frame by <see cref="LevelRealScript"/>.
+  /// </summary>
+  /// <exception cref="InvalidOperationException">The level generation service is not registered.</exception>
+  void Sync();
+
+  /// <summary>
+  /// Whether <see cref="Sync"/> has handled the current generation state, so the level shows the
+  /// latest published world (or kept the old one when there is none). Cheap (no world copy).
+  /// </summary>
+  /// <remarks>
+  /// Loop generation waits for this before starting the next run. Stays false while nothing calls
+  /// <see cref="Sync"/> (no <see cref="LevelRealScript"/> in the scene).
+  /// </remarks>
+  bool IsInSync { get; }
 }
 
 /// <summary>
@@ -100,6 +120,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Whether <see cref="Dispose"/> has run.</summary>
   private bool _disposed;
 
+  /// <summary>Generation result handled by the last <see cref="Sync"/>; null before the first.</summary>
+  private EnGenResult? _syncedResult;
+
+  /// <summary>Run inputs handled by the last <see cref="Sync"/> (compared by reference).</summary>
+  private LevelGenRunInputs? _syncedRunInputs;
+
   /// <summary>
   /// Creates the service.
   /// </summary>
@@ -110,6 +136,36 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   #region Commands
+
+  /// <inheritdoc />
+  public bool IsInSync
+  {
+    get
+    {
+      if (_syncedResult == null) return false;
+      ILevelGenService levelGen = Require<ILevelGenService>();
+      return !PublishedWorldCheck.HasChanged(_syncedResult, _syncedRunInputs, levelGen.Status().Result, levelGen.RunInputs());
+    }
+  }
+
+  /// <inheritdoc />
+  public void Sync()
+  {
+    ObjectDisposedException.ThrowIf(_disposed, this);
+    ILevelGenService levelGen = Require<ILevelGenService>();
+
+    // Cheap check first: fetching the world deep-copies it.
+    EnGenResult result = levelGen.Status().Result;
+    LevelGenRunInputs? runInputs = levelGen.RunInputs();
+    if (!PublishedWorldCheck.HasChanged(_syncedResult, _syncedRunInputs, result, runInputs)) return;
+
+    _syncedResult = result;
+    _syncedRunInputs = runInputs;
+
+    // No world (running, cancelled, failed, pristine): keep what is shown.
+    LilWorld? world = levelGen.World();
+    if (world != null) Rebuild(world);
+  }
 
   /// <inheritdoc />
   public void Clear()
@@ -342,40 +398,25 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Creates a lamp's light entity (shadows off).
+  /// Creates a lamp's point light entity (shadows off).
   /// </summary>
   /// <param name="placement">Where the light goes.</param>
   /// <returns>Light entity.</returns>
   private static Entity CreateLampLight(LightPlacement placement)
   {
-    var color = new ColorRgbProvider(DebugAssetCatalog.LampLightColor.ToColor3());
-    LightComponent light = placement.Kind == EnLightKind.Spot
-      ? new LightComponent
+    var light = new LightComponent
+    {
+      Type = new LightPoint
       {
-        Type = new LightSpot
-        {
-          Range = DebugAssetCatalog.SpotLightRange,
-          AngleInner = DebugAssetCatalog.SpotLightAngleInner,
-          AngleOuter = DebugAssetCatalog.SpotLightAngleOuter,
-          Color = color,
-          Shadow = { Enabled = false },
-        },
-        Intensity = DebugAssetCatalog.SpotLightIntensity,
-      }
-      : new LightComponent
-      {
-        Type = new LightPoint
-        {
-          Radius = DebugAssetCatalog.PointLightRadius,
-          Color = color,
-          Shadow = { Enabled = false },
-        },
-        Intensity = DebugAssetCatalog.PointLightIntensity,
-      };
+        Radius = DebugAssetCatalog.PointLightRadius,
+        Color = new ColorRgbProvider(DebugAssetCatalog.LampLightColor.ToColor3()),
+        Shadow = { Enabled = false },
+      },
+      Intensity = DebugAssetCatalog.PointLightIntensity,
+    };
 
     var entity = new Entity("Light") { light };
     entity.Transform.Position = placement.Position;
-    entity.Transform.Rotation = placement.Rotation;
     return entity;
   }
 

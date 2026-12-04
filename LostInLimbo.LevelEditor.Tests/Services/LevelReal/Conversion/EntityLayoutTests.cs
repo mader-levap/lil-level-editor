@@ -122,36 +122,30 @@ public sealed class EntityLayoutTests
 
     // Assert: Point lights at the expected Stride positions (library (x, y, z) → Stride (x, z, −y)).
     Assert.NotNull(standingLight);
-    Assert.Equal(EnLightKind.Point, standingLight.Kind);
     AssertNear(new Vector3(1.0f, 1.7f - EntityLayout.StandingLightDrop, -2.0f), standingLight.Position);
     Assert.NotNull(ceilingLight);
-    Assert.Equal(EnLightKind.Point, ceilingLight.Kind);
     AssertNear(new Vector3(1.0f, 3.0f - 0.4f - EntityLayout.CeilingLightDrop, -2.0f), ceilingLight.Position);
   }
 
   /// <summary>
-  /// A wall lamp's spot light sits on its +Y face and shines along its facing, also when facing library −Y
-  /// (the spot's own −Z then points opposite to Stride −Z).
+  /// A wall lamp's point light sits just in front of its +Y face centre, on whichever side it faces.
   /// </summary>
   [Theory]
   [InlineData(90.0f)]
   [InlineData(180.0f)]
   [InlineData(0.0f)]
-  public void Layout_WallLamp_SpotAlongFacing(float yawDegrees)
+  public void Layout_WallLamp_PointInFrontOfFacing(float yawDegrees)
   {
-    // Arrange
-    var wallLamp = new EntityPieceData(1, "debug.ent.lamp.wall", new NumVector3(-0.15f, -0.2f, -0.15f), new NumVector3(0.15f, 0.0f, 0.15f));
+    // Arrange: Pivot at the back centre, box towards +Y (as the generator places wall items).
+    var wallLamp = new EntityPieceData(1, "debug.ent.lamp.wall", new NumVector3(-0.15f, 0.0f, -0.15f), new NumVector3(0.15f, 0.2f, 0.15f));
     NumQuaternion rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathUtil.DegreesToRadians(yawDegrees));
 
     // Act
     LightPlacement? light = EntityLayout.Layout(Pivot, rotation, wallLamp).Light;
 
-    // Assert: Spot at the +Y face centre (the pivot here), shining along the entity's +Y in Stride.
+    // Assert: Light 0.2 m (box depth) + offset along the facing from the pivot, in Stride coordinates.
     Assert.NotNull(light);
-    Assert.Equal(EnLightKind.Spot, light.Kind);
-    AssertNear(new Vector3(Pivot.X, Pivot.Z, -Pivot.Y), light.Position);
-    NumVector3 facing = NumVector3.Transform(NumVector3.UnitY, rotation);
-    var expected = new Vector3(facing.X, facing.Z, -facing.Y);
-    AssertNear(expected, Vector3.Transform(-Vector3.UnitZ, light.Rotation));
+    NumVector3 expected = Pivot + NumVector3.Transform(new NumVector3(0.0f, 0.2f + EntityLayout.WallLightOffset, 0.0f), rotation);
+    AssertNear(new Vector3(expected.X, expected.Z, -expected.Y), light.Position);
   }
 }

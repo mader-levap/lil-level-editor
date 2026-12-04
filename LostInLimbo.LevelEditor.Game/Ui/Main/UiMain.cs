@@ -1,6 +1,7 @@
 using System;
 using Gum;
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.SystemInfo;
 using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
@@ -25,6 +26,9 @@ public sealed class UiMain : SyncScript
 {
   /// <summary>Key that generates one map with the next seed (see <see cref="GumLevelGenPanel.QuickGenerate"/>).</summary>
   private const Keys QuickGenerateKey = Keys.F5;
+
+  /// <summary>Key that closes the open overlay.</summary>
+  private const Keys CloseOverlayKey = Keys.Escape;
 
   /// <summary>
   /// Whether the Gum UI was built. The app bar and toolbar are not kept in fields: the Gum root
@@ -70,6 +74,10 @@ public sealed class UiMain : SyncScript
     // new run is polled this frame already.
     if (Input.IsKeyPressed(QuickGenerateKey)) _gumLevelGenPanel?.QuickGenerate();
 
+    // Raw key, not gated by keyboard capture: Esc closes the open overlay even while one of its
+    // text boxes or dropdowns has the keyboard (hiding an overlay releases its focus and popups).
+    if (Input.IsKeyPressed(CloseOverlayKey)) _overlaySwitcher.CloseCurrent();
+
     float deltaSeconds = (float)Game.UpdateTime.Elapsed.TotalSeconds;
     _gumLevelGenPanel?.Update(deltaSeconds);
     _gumLevelInfoPanel?.Update(deltaSeconds);
@@ -96,7 +104,7 @@ public sealed class UiMain : SyncScript
 
     new GumAppBar(systemInfo).Build();
 
-    var levelGenPanel = new GumLevelGenPanel(levelGenService, settingsService);
+    var levelGenPanel = new GumLevelGenPanel(levelGenService, settingsService, Game.Services.GetService<ILevelRealService>());
     levelGenPanel.Build();
     _gumLevelGenPanel = levelGenPanel;
     _overlaySwitcher.Register(EnOverlay.LevelGen, levelGenPanel);

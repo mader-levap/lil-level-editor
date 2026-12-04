@@ -1,7 +1,6 @@
 # Current
-- Esc should close overlay if any opened.
-- For some reason, stepping does not show wall/floor/ceiling alone first.
-- Loop should generate map, then realize it, and THEN start next generation.
+- UI can be get cut by geometry. Investigate why.
+- For some reason, stepping does not show bare wall/floor/ceiling first. Wait with this to after E6.
 
 - First video for LiL on this, post in discord on my server.
 

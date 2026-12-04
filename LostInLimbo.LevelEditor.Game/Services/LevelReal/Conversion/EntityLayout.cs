@@ -6,24 +6,10 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Kind of light a lamp carries.
+/// Where a lamp's point light goes. Stride coordinates.
 /// </summary>
-public enum EnLightKind
-{
-  /// <summary>Point light.</summary>
-  Point,
-
-  /// <summary>Spot light (shines along its local −Z in Stride).</summary>
-  Spot,
-}
-
-/// <summary>
-/// Where a lamp's light goes. Stride coordinates.
-/// </summary>
-/// <param name="Kind">Point or spot light.</param>
 /// <param name="Position">Light position.</param>
-/// <param name="Rotation">Light rotation; a spot light shines along the rotated local −Z.</param>
-public sealed record LightPlacement(EnLightKind Kind, Vector3 Position, Quaternion Rotation);
+public sealed record LightPlacement(Vector3 Position);
 
 /// <summary>
 /// What to draw for one entity box: the body, an optional facing tab and an optional light.
@@ -54,6 +40,9 @@ public static class EntityLayout
 
   /// <summary>How far below the bottom of a ceiling lamp's box its light sits, metres.</summary>
   public const float CeilingLightDrop = 0.05f;
+
+  /// <summary>How far in front of a wall lamp's +Y face its light sits, metres.</summary>
+  public const float WallLightOffset = 0.1f;
 
   /// <summary>
   /// Lays out an entity box.
@@ -86,7 +75,7 @@ public static class EntityLayout
     {
       EnLampKind.Standing => Point(position, rotation, new NumVector3(center.X, center.Y, max.Z - StandingLightDrop)),
       EnLampKind.Ceiling => Point(position, rotation, new NumVector3(center.X, center.Y, min.Z - CeilingLightDrop)),
-      EnLampKind.Wall => Spot(position, rotation, new NumVector3(center.X, max.Y, center.Z)),
+      EnLampKind.Wall => Point(position, rotation, new NumVector3(center.X, max.Y + WallLightOffset, center.Z)),
       _ => null,
     };
 
@@ -114,13 +103,5 @@ public static class EntityLayout
 
   /// <summary>A point light at a local point.</summary>
   private static LightPlacement Point(NumVector3 position, NumQuaternion rotation, NumVector3 local)
-    => new(EnLightKind.Point, LocalPoint(position, rotation, local), Quaternion.Identity);
-
-  /// <summary>A spot light at a local point, shining along the entity's +Y.</summary>
-  private static LightPlacement Spot(NumVector3 position, NumQuaternion rotation, NumVector3 local)
-  {
-    Vector3 facing = LocalDirection(rotation, NumVector3.UnitY);
-    // Stride spot lights shine along their local −Z.
-    return new LightPlacement(EnLightKind.Spot, LocalPoint(position, rotation, local), Orientation.FromTo(-Vector3.UnitZ, facing));
-  }
+    => new(LocalPoint(position, rotation, local));
 }

@@ -201,4 +201,29 @@ public sealed class OverlaySwitcherTests
     // Act + Assert: Registering a view for None is rejected.
     Assert.Throws<ArgumentException>(() => switcher.Register(EnOverlay.None, new FakeView()));
   }
+
+  /// <summary>
+  /// Closing the current overlay hides it, raises the event once and reports it; with nothing
+  /// open it does nothing.
+  /// </summary>
+  [Fact]
+  public void CloseCurrent_OpenOverlay_ClosesItOnce()
+  {
+    // Arrange
+    OverlaySwitcher switcher = CreateSwitcher(out FakeView levelGen, out _);
+    switcher.Show(EnOverlay.LevelGen);
+    int events = 0;
+    switcher.CurrentChanged += (_, _) => events++;
+
+    // Act
+    bool first = switcher.CloseCurrent();
+    bool second = switcher.CloseCurrent();
+
+    // Assert: First call closes and notifies; second finds nothing to close.
+    Assert.True(first);
+    Assert.False(second);
+    Assert.Equal(EnOverlay.None, switcher.Current);
+    Assert.False(levelGen.Visible);
+    Assert.Equal(1, events);
+  }
 }

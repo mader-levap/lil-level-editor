@@ -18,6 +18,10 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 /// <para>
 /// The loop ends on the first result other than <see cref="EnGenResult.Finished"/>, or on <see cref="End"/>.
 /// </para>
+/// <para>
+/// After a finished run the loop waits until the level realization has shown its map, then the next
+/// run starts: generate, realize, generate next.
+/// </para>
 /// </remarks>
 public sealed class LevelGenLoop
 {
@@ -29,6 +33,12 @@ public sealed class LevelGenLoop
   /// iteration.
   /// </summary>
   public string CurrentSeed { get; private set; } = LevelGenLoopSeed.FallbackSeed;
+
+  /// <summary>
+  /// Whether the last run finished and the loop waits for the level realization to show its map
+  /// before the next run starts (see <see cref="TryAdvance"/>).
+  /// </summary>
+  public bool IsAwaitingRealization { get; private set; }
 
   /// <summary>
   /// Starts a loop.
@@ -49,7 +59,7 @@ public sealed class LevelGenLoop
   /// <param name="result">Result the run reached.</param>
   /// <returns>
   /// <see cref="EnLoopDecision.Continue"/> for <see cref="EnGenResult.Finished"/>
-  /// (<see cref="CurrentSeed"/> is advanced to the next seed); otherwise
+  /// (<see cref="CurrentSeed"/> is advanced to the next seed and the loop awaits realization); otherwise
   /// <see cref="EnLoopDecision.Failed"/> (the loop ends and <see cref="CurrentSeed"/> keeps the
   /// failed seed).
   /// </returns>
@@ -64,6 +74,7 @@ public sealed class LevelGenLoop
     if (result == EnGenResult.Finished)
     {
       CurrentSeed = LevelGenLoopSeed.Next(CurrentSeed);
+      IsAwaitingRealization = true;
       return EnLoopDecision.Continue;
     }
 
@@ -75,5 +86,22 @@ public sealed class LevelGenLoop
   /// Ends the loop (stopped by the user, or the next run could not be started). Does nothing
   /// when no loop is active.
   /// </summary>
-  public void End() => IsActive = false;
+  public void End()
+  {
+    IsActive = false;
+    IsAwaitingRealization = false;
+  }
+
+  /// <summary>
+  /// Checks whether the next iteration may start: the loop is active, awaits realization, and the
+  /// realization has shown the finished map. Clears the wait when it returns true.
+  /// </summary>
+  /// <param name="realizationInSync">Whether the level realization shows the latest published world.</param>
+  /// <returns><see langword="true"/> when the caller should start the next iteration now.</returns>
+  public bool TryAdvance(bool realizationInSync)
+  {
+    if (!IsActive || !IsAwaitingRealization || !realizationInSync) return false;
+    IsAwaitingRealization = false;
+    return true;
+  }
 }

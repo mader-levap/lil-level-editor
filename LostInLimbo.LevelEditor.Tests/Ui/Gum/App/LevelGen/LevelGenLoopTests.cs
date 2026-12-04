@@ -144,4 +144,54 @@ public sealed class LevelGenLoopTests
     Assert.True(loop.IsActive);
     Assert.Equal("10", loop.CurrentSeed);
   }
+
+  /// <summary>
+  /// A finished run makes the loop wait for realization; it advances once, only when in sync.
+  /// </summary>
+  [Fact]
+  public void FinishedRun_AwaitsRealizationThenAdvancesOnce()
+  {
+    // Arrange
+    var loop = new LevelGenLoop();
+    loop.Begin("5");
+
+    // Act
+    EnLoopDecision decision = loop.OnRunEnded(EnGenResult.Finished);
+    bool notYet = loop.TryAdvance(realizationInSync: false);
+    bool awaitingAfterNotYet = loop.IsAwaitingRealization;
+    bool advanced = loop.TryAdvance(realizationInSync: true);
+    bool again = loop.TryAdvance(realizationInSync: true);
+
+    // Assert: Waits while out of sync, advances once, then waits for nothing.
+    Assert.Equal(EnLoopDecision.Continue, decision);
+    Assert.False(notYet);
+    Assert.True(awaitingAfterNotYet);
+    Assert.True(advanced);
+    Assert.False(again);
+    Assert.False(loop.IsAwaitingRealization);
+  }
+
+  /// <summary>
+  /// Ending the loop while it waits for realization drops the wait; a failed run never waits.
+  /// </summary>
+  [Fact]
+  public void EndOrFailure_DoesNotAwaitRealization()
+  {
+    // Arrange
+    var stopped = new LevelGenLoop();
+    stopped.Begin("5");
+    stopped.OnRunEnded(EnGenResult.Finished);
+    var failed = new LevelGenLoop();
+    failed.Begin("5");
+
+    // Act
+    stopped.End();
+    failed.OnRunEnded(EnGenResult.ValidationError);
+
+    // Assert: Neither waits nor advances.
+    Assert.False(stopped.IsAwaitingRealization);
+    Assert.False(stopped.TryAdvance(realizationInSync: true));
+    Assert.False(failed.IsAwaitingRealization);
+    Assert.False(failed.TryAdvance(realizationInSync: true));
+  }
 }

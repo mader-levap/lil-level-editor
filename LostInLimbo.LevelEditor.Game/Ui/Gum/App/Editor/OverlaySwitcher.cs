@@ -56,6 +56,17 @@ public sealed class OverlaySwitcher
   }
 
   /// <summary>
+  /// Closes the current overlay, if any (for example on Esc).
+  /// </summary>
+  /// <returns><see langword="true"/> when an overlay was open and is now closed.</returns>
+  public bool CloseCurrent()
+  {
+    if (Current == EnOverlay.None) return false;
+    Show(EnOverlay.None);
+    return true;
+  }
+
+  /// <summary>
   /// Shows the given overlay (hiding the current one), or closes all for <see cref="EnOverlay.None"/>.
   /// </summary>
   /// <param name="overlay">Overlay to show.</param>

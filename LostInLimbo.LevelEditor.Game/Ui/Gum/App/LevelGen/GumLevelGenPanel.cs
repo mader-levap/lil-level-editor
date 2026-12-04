@@ -4,6 +4,7 @@ using Gum.Forms.Controls;
 using Gum.GueDeriving;
 using Gum.Wireframe;
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
@@ -72,6 +73,12 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   /// <summary>Level generation service.</summary>
   private readonly ILevelGenService _levelGenService;
 
+  /// <summary>
+  /// Level realization service; a loop waits for it to show each finished map before the next run.
+  /// Null: the loop does not wait.
+  /// </summary>
+  private readonly ILevelRealService? _levelRealService;
+
   /// <summary>Editor settings service (form state is loaded on build and saved on request).</summary>
   private readonly ISettingsService _settingsService;
 
@@ -139,11 +146,15 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   /// </summary>
   /// <param name="levelGenService">Level generation service.</param>
   /// <param name="settingsService">Editor settings service.</param>
-  /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public GumLevelGenPanel(ILevelGenService levelGenService, ISettingsService settingsService)
+  /// <param name="levelRealService">
+  /// Level realization service; null when there is none (a loop then starts the next run at once).
+  /// </param>
+  /// <exception cref="ArgumentNullException"><paramref name="levelGenService"/> or <paramref name="settingsService"/> is null.</exception>
+  public GumLevelGenPanel(ILevelGenService levelGenService, ISettingsService settingsService, ILevelRealService? levelRealService)
   {
     _levelGenService = levelGenService ?? throw new ArgumentNullException(nameof(levelGenService));
     _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
+    _levelRealService = levelRealService;
   }
 
   /// <summary>
@@ -222,6 +233,12 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   {
     _statusLogView?.Update();
     if (_progressView?.IsVisible == true) _progressBar.Update(deltaSeconds);
+
+    // Loop: the finished map must be shown before the next run starts.
+    if (_loop.IsAwaitingRealization && _loop.TryAdvance(_levelRealService?.IsInSync ?? true))
+    {
+      StartLoopIteration();
+    }
 
     if (!_awaitingResult) return; // no request in flight
     GenerationStatus status = _levelGenService.Status();
@@ -580,7 +597,8 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
           status.Elapsed,
           errorCount,
           warningCount));
-        StartLoopIteration();
+        // The next run starts once the realization shows this map (see Update).
+        if (_loop.TryAdvance(_levelRealService?.IsInSync ?? true)) StartLoopIteration();
         break;
       case EnLoopDecision.Failed:
         _statusLog.Add(LevelGenStatusMessages.ForLoopFailure(
