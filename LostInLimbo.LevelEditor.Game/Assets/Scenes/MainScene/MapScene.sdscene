@@ -68,6 +68,7 @@ Hierarchy:
                         Children: {}
                     fef4362555debcd21fccaad7227119d0: !LostInLimbo.LevelEditor.Spike.RenderingSpike,LostInLimbo.LevelEditor.Game
                         Id: f375d6de-fac1-4389-a742-823bc4c8e658
+                        Priority: 100
                         Origin: {X: 0.0, Y: 0.0, Z: 0.0}
                         CubeSize: {X: 2.0, Y: 0.2, Z: 1.0}
                         CubeColor: {R: 200, G: 120, B: 60, A: 255}
@@ -79,6 +80,8 @@ Hierarchy:
                         StandardTemplate: null
                         EmissiveTemplate: null
                         GlassTemplate: null
+                        WallZ: 2.5
+                        WallColor: {R: 180, G: 180, B: 180, A: 255}
                         PointLightRadius: 4.0
                         PointLightIntensity: 3.0
                         SpotLightRange: 5.0
@@ -91,6 +94,11 @@ Hierarchy:
                         ThickWireThickness: 0.03
                         LabelText: outside.rest
                         LabelOffset: {X: 0.0, Y: 2.0, Z: 0.0}
+                        Label3DText: inside (3D)
+                        Label3DOffset: {X: -2.0, Y: 1.4, Z: 0.0}
+                        Label3DHeight: 0.3
+                        Label3DBillboard: true
+                        Label3DFont: null
         -   Folder: World
             Entity:
                 Id: a19ed5d8-ddbf-4677-873a-2e4bfc04ee44
@@ -116,7 +124,6 @@ Hierarchy:
                                 PartitionMode: !LightDirectionalShadowMap.PartitionLogarithmic {}
                                 ComputeTransmittance: false
                                 BiasParameters: {}
-                        Intensity: 1.0
         -   Folder: UI
             Entity:
                 Id: a4d74fdb-2dd5-4c22-8245-927040222ce4

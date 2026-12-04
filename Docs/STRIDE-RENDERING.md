@@ -131,7 +131,7 @@ Thick bars (spike `SpawnThickWireBox`): for each axis and each of the 4 sign com
 | Option | Packages / assets | Faces camera | Hidden by walls | Notes |
 |---|---|---|---|---|
 | **Gum label projected from 3D** | none new (Gum is already used) | yes (2D) | no: always on top | Same font and theme as the editor UI. Per-frame projection; hide when behind the camera. **Recommended for debug labels** (always readable). |
-| **Stride UI `UIComponent` in world space** (`IsFullScreen = false`, `IsBillboard = true`) with `TextBlock` | `Stride.UI` package (**added**, approved 2026-12-04) + the compositor's UI render feature; a font (built-in, or a SpriteFont asset) | optional billboard | yes | **Recommended for real 3D labels.** In the spike as "inside (3D)". |
+| **Stride UI `UIComponent` in world space** (`IsFullScreen = false`, `IsBillboard = true`) with `TextBlock` | `Stride.UI` package (**added**, approved 2026-12-04) + the compositor's UI render feature and `UiStage` pass (in place; use `RenderGroup.Group31`); a font (built-in, or a SpriteFont asset) | optional billboard | yes | **Recommended for real 3D labels.** In the spike as "inside (3D)". |
 | Toolkit `WorldTextComponent` | **Stride Community Toolkit** NuGet | yes | yes (depth-tested by default) | Simplest true 3D text; needs permission for the package. |
 | `DebugText.Print(text, Int2)` | none | yes (2D) | no | Debug font, fixed style, re-printed every frame. Fine for quick checks, not for labels. |
 | Text rendered to a texture (SkiaSharp, already present through Gum) on an emissive quad | none new | optional | yes | Most work: texture per label, disposal. Only if occlusion turns out to matter. |
@@ -151,10 +151,16 @@ entity.Add(new UIComponent
     IsFullScreen = false, IsBillboard = true,
     Resolution = resolution,
     Size = new Vector3(resolution.X * metresPerPixel, 0.3f, 1f),     // world size, same aspect
+    RenderGroup = RenderGroup.Group31,                               // UiStage pass: no post effects
 });
 ```
 
-- **The compositor must have a `UIRenderFeature`.** Stride's default compositor archetype has one, but in our `GraphicsCompositor.sdgfxcomp` it is deleted (`93933ad00d0c357d4915ad462cbfd04c: ~(Deleted)`), probably because `Stride.UI` was not referenced before. The spike adds it at runtime: `new UIRenderFeature()` with a `SimpleGroupToRenderStageSelector { RenderStage = <Transparent>, EffectName = "Test" }`, added to `compositor.RenderFeatures`. For E5, restore it in **Game Studio** instead: Graphics compositor → Render features → add *UI render feature* with a *Simple group to render stage selector* targeting the Transparent stage. Then no runtime code is needed.
+- **No post-processing: set `RenderGroup = RenderGroup.Group31`.** By default, world UI is drawn in the Transparent stage of the `ForwardRenderer`, so its post effects (tone mapping, FXAA) shift the text colours and blur the edges. This is a known Stride issue. Our `GraphicsCompositor.sdgfxcomp` handles it the same way as the old full-screen UI fix (commits `ce23396`, `c72f5ba`):
+  - render stage `UiStage`;
+  - `UIRenderFeature` with two selectors: groups 0–30 → Transparent (post-processed), **group 31 → `UiStage`**;
+  - in the `Game` camera's renderer collection, a `SingleStageRenderer(UiStage)` right after the `ForwardRenderer`, so post effects have already run when it draws.
+- **Walls still hide group-31 labels.** With MSAA off (our setting), the `ForwardRenderer` renders into the depth buffer the parent has bound (`viewDepthStencil = drawContext.CommandList.DepthStencilBuffer`); only colour goes to a temporary HDR target for the post effects. It restores the bindings afterwards, and `SingleStageRenderer` draws into whatever is bound, so the `UiStage` pass depth-tests against the scene. If MSAA is ever turned on, the forward renderer uses a private depth buffer, and this would have to be checked again.
+- The `Editor` renderer (Game Studio viewport) was left as is, so group-31 UI does not show there. Runtime labels never appear in Game Studio anyway.
 - **Font:** the built-in `/Stride.Engine/StrideDefaultFont` (assets from other packages need the rooted URL) is a runtime-rasterized **system** font (Arial-like, bold). It works without assets, but it depends on the machine's fonts. For E5, create a **signed distance field** SpriteFont asset from `Resources/Fonts/Inter/Inter-Regular.ttf` in Game Studio (sharp at any distance, matches the editor UI font) and give it to the spike's "3D label font" slot to try.
 - `Resolution` is the label's UI canvas in virtual pixels; `TextSize` sets glyph sharpness. `Size` is the size in metres. Keep both with the same aspect, or the text stretches.
 - Unload what you `Content.Load` when done (`Content.Unload(font)`).
@@ -184,7 +190,7 @@ The camera is `SceneSystem.GraphicsCompositor.Cameras[0].Camera`.
 - E1: `LevelRealService` owns one root entity, the shared unit cube and a `Material` cache; it disposes generated buffers on `Clear`/shutdown.
 - E2/E3: unit cube + panel-frame offset; per-side finishes are two half-thickness boxes with their own materials; glass uses the blend material and `IsShadowCaster = false`.
 - E4: emissive material for lamps; `LightPoint` / `LightSpot` children; `LightAmbient` with low intensity; spawn marker = capsule + cylinder + cone.
-- E5: area bounds as thick bars (option b), chunk boxes as line boxes (option a), reservations as translucent pink boxes (glass material route), tags as projected Gum labels (debug, always on top) and/or world-space Stride UI labels (hidden by walls); restore the UI render feature in the compositor and add an SDF font asset first.
+- E5: area bounds as thick bars (option b), chunk boxes as line boxes (option a), reservations as translucent pink boxes (glass material route), tags as projected Gum labels (debug, always on top) and/or world-space Stride UI labels (hidden by walls, `RenderGroup.Group31`); add an SDF font asset first.
 
 ## 7. Open points
 

@@ -87,14 +87,23 @@ public sealed class RenderingSpike : SyncScript
   /// </summary>
   private const int RunAfterCameraPriority = 100;
 
+  /// <summary>Edge length of the two colour-check cubes, in metres.</summary>
+  private const float ColorCheckCubeEdge = 0.5f;
+
+  /// <summary>Centre-to-centre distance of the two colour-check cubes, in metres (a small gap between them).</summary>
+  private const float ColorCheckSpacing = 0.6f;
+
+  /// <summary>Z position of the colour-check cubes, relative to the origin (in front of the sized cube).</summary>
+  private const float ColorCheckZ = 1.0f;
+
   /// <summary>Content URL of Stride's built-in default font (assets of other packages use rooted URLs).</summary>
   private const string DefaultFontUrl = "/Stride.Engine/StrideDefaultFont";
 
-  /// <summary>Name of the compositor's transparent render stage (world-space UI draws there).</summary>
-  private const string TransparentStageName = "Transparent";
-
-  /// <summary>Effect name of the UI stage selector (as in Stride's default compositor).</summary>
-  private const string UiEffectName = "Test";
+  /// <summary>
+  /// Render group of UI that must not be post-processed. The graphics compositor routes it to the
+  /// UiStage, which a SingleStageRenderer draws after the ForwardRenderer (and its post effects).
+  /// </summary>
+  private const RenderGroup NoPostProcessRenderGroup = RenderGroup.Group31;
 
   /// <summary>Text size of the 3D label in UI virtual pixels (sets glyph sharpness, not world size).</summary>
   private const float Label3DTextSizePixels = 48.0f;
@@ -266,9 +275,6 @@ public sealed class RenderingSpike : SyncScript
   /// <summary>Current hue of the recoloured cube, in degrees.</summary>
   private float _hueDegrees;
 
-  /// <summary>UI render feature this script added to the compositor; null if it was already there.</summary>
-  private UIRenderFeature? _addedUiRenderFeature;
-
   /// <summary>Built-in font loaded by this script (unloaded in <see cref="Cancel"/>); null when a font asset is set.</summary>
   private SpriteFont? _loadedDefaultFont;
 
@@ -307,9 +313,6 @@ public sealed class RenderingSpike : SyncScript
     _label?.RemoveFromRoot();
     _label = null;
 
-    if (_addedUiRenderFeature != null) SceneSystem.GraphicsCompositor?.RenderFeatures.Remove(_addedUiRenderFeature);
-    _addedUiRenderFeature = null;
-
     if (_loadedDefaultFont != null) Content.Unload(_loadedDefaultFont);
     _loadedDefaultFont = null;
 
@@ -337,6 +340,14 @@ public sealed class RenderingSpike : SyncScript
       ? CloneWithColor(StandardTemplate, MaterialKeys.DiffuseValue, CubeColor)
       : CreateStandardMaterial(CubeColor);
     SpawnBox("Sized cube", new Vector3(0.0f, CubeSize.Y / 2.0f, 0.0f), CubeSize, _cubeMaterial);
+
+    // 1b. Colour-space check: two static cubes that must look identical. Left: colour built into the
+    // descriptor. Right: built black, then the same colour set as a parameter (the runtime recolour path).
+    Material parameterMaterial = CreateStandardMaterial(Color.Black);
+    SetColor(parameterMaterial, MaterialKeys.DiffuseValue, CubeColor);
+    var checkSize = new Vector3(ColorCheckCubeEdge);
+    SpawnBox("Colour check: descriptor", new Vector3(-ColorCheckSpacing / 2.0f, ColorCheckCubeEdge / 2.0f, ColorCheckZ), checkSize, CreateStandardMaterial(CubeColor));
+    SpawnBox("Colour check: parameter", new Vector3(ColorCheckSpacing / 2.0f, ColorCheckCubeEdge / 2.0f, ColorCheckZ), checkSize, parameterMaterial);
 
     // 2. Emissive cube.
     Material emissiveMaterial = EmissiveTemplate != null
@@ -479,7 +490,7 @@ public sealed class RenderingSpike : SyncScript
   private void SpawnLabel3D()
   {
     if (_root == null) return;
-    if (!EnsureUiRenderFeature()) return;
+    if (!HasUiRenderFeature()) return;
 
     SpriteFont? font = Label3DFont;
     if (font == null)
@@ -520,6 +531,8 @@ public sealed class RenderingSpike : SyncScript
         IsBillboard = Label3DBillboard,
         Resolution = resolution,
         Size = new Vector3(resolution.X * metresPerPixel, Label3DHeight, Label3DWorldDepth),
+        // Drawn by the compositor's UiStage pass after post effects: crisp, not tone-mapped, still depth-tested.
+        RenderGroup = NoPostProcessRenderGroup,
       },
     };
     label.Transform.Position = Label3DOffset;
@@ -527,29 +540,17 @@ public sealed class RenderingSpike : SyncScript
   }
 
   /// <summary>
-  /// Makes sure the compositor renders world-space UI: adds a <see cref="UIRenderFeature"/> that draws
-  /// into the Transparent stage when the compositor has none (ours has it deleted).
+  /// Checks that the graphics compositor can render world-space UI (it must contain a
+  /// <see cref="UIRenderFeature"/>; ours routes <see cref="NoPostProcessRenderGroup"/> to the UiStage pass).
   /// </summary>
-  /// <returns>True if UI can render; false if the compositor or its Transparent stage is missing.</returns>
-  private bool EnsureUiRenderFeature()
+  /// <returns>True if UI can render; otherwise false (a warning is logged).</returns>
+  private bool HasUiRenderFeature()
   {
     GraphicsCompositor? compositor = SceneSystem.GraphicsCompositor;
-    if (compositor == null) return false;
-    if (compositor.RenderFeatures.OfType<UIRenderFeature>().Any()) return true;
+    if (compositor != null && compositor.RenderFeatures.OfType<UIRenderFeature>().Any()) return true;
 
-    RenderStage? transparentStage = compositor.RenderStages.FirstOrDefault(stage => stage.Name == TransparentStageName);
-    if (transparentStage == null)
-    {
-      Log.Warning($"RenderingSpike: no '{TransparentStageName}' render stage; the 3D label is not shown.");
-      return false;
-    }
-
-    var feature = new UIRenderFeature();
-    // Same selector as Stride's default compositor archetype uses for UI.
-    feature.RenderStageSelectors.Add(new SimpleGroupToRenderStageSelector { RenderStage = transparentStage, EffectName = UiEffectName });
-    compositor.RenderFeatures.Add(feature);
-    _addedUiRenderFeature = feature;
-    return true;
+    Log.Warning("RenderingSpike: the graphics compositor has no UI render feature; the 3D label is not shown.");
+    return false;
   }
 
   /// <summary>
