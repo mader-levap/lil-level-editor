@@ -246,6 +246,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
       world?.Graph.Nodes.Count ?? 0,
       world?.Graph.Edges.Count ?? 0,
       world?.Stats.Steps ?? 0,
+      LevelMapCounts.Of(world?.Map),
       status.Error?.ToString(),
       status.Elapsed,
       errorCount,
@@ -575,6 +576,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
           world?.Graph.Nodes.Count ?? 0,
           world?.Graph.Edges.Count ?? 0,
           world?.Stats.Steps ?? 0,
+          LevelMapCounts.Of(world?.Map),
           status.Elapsed,
           errorCount,
           warningCount));

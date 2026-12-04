@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core.Mathematics;
 using Stride.Core.Serialization.Contents;
 using Stride.Graphics;
@@ -99,6 +100,18 @@ public sealed class LevelMaterials
         Specular = new MaterialMetalnessMapFeature(new ComputeFloat(Metalness)),
         SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
         Emissive = new MaterialEmissiveMapFeature(new ComputeColor(color)) { Intensity = new ComputeFloat(UnlitIntensity) },
+      },
+      EnMaterialKind.Emissive => new MaterialAttributes
+      {
+        Diffuse = new MaterialDiffuseMapFeature(new ComputeColor(color)),
+        DiffuseModel = new MaterialDiffuseLambertModelFeature(),
+        MicroSurface = new MaterialGlossinessMapFeature(new ComputeFloat(StandardGlossiness)),
+        Specular = new MaterialMetalnessMapFeature(new ComputeFloat(Metalness)),
+        SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
+        Emissive = new MaterialEmissiveMapFeature(new ComputeColor(color))
+        {
+          Intensity = new ComputeFloat(DebugAssetCatalog.LampEmissiveIntensity),
+        },
       },
       EnMaterialKind.Glass => new MaterialAttributes
       {

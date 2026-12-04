@@ -84,7 +84,7 @@ public static class FaceBoxLayout
     // Local X spans [−UMin, 1 + UMax], local Z spans [−VMin, 1 + VMax].
     var localMin = new NumVector3(-edges.UMin, centerY - depth / 2.0f, -edges.VMin);
     var localMax = new NumVector3(FaceSize + edges.UMax, centerY + depth / 2.0f, FaceSize + edges.VMax);
-    return PanelFrame.ToStrideBox(position, rotation, localMin, localMax);
+    return LocalFrame.ToStrideBox(position, rotation, localMin, localMax);
   }
 
   /// <summary>

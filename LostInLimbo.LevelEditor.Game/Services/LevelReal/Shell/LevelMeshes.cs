@@ -25,6 +25,21 @@ public sealed class LevelMeshes : IDisposable
   /// <summary>Unit cube; null until first requested.</summary>
   private Model? _unitCube;
 
+  /// <summary>Unit capsule; null until first requested.</summary>
+  private Model? _unitCapsule;
+
+  /// <summary>Unit cylinder; null until first requested.</summary>
+  private Model? _unitCylinder;
+
+  /// <summary>Unit cone; null until first requested.</summary>
+  private Model? _unitCone;
+
+  /// <summary>Radius of the unit round meshes (diameter 1).</summary>
+  private const float UnitRadius = 0.5f;
+
+  /// <summary>Length or height of the unit round meshes along their axis.</summary>
+  private const float UnitLength = 1.0f;
+
   /// <summary>Whether <see cref="Dispose"/> has run.</summary>
   private bool _disposed;
 
@@ -48,6 +63,50 @@ public sealed class LevelMeshes : IDisposable
       ObjectDisposedException.ThrowIf(_disposed, this);
       _unitCube ??= Generate(new CubeProceduralModel { Size = Vector3.One });
       return _unitCube;
+    }
+  }
+
+  /// <summary>
+  /// Unit capsule: radius 0.5, 1 m between its sphere centres, so it spans 1 × 2 × 1 m along Y; centred
+  /// on its origin; one material slot (index 0).
+  /// </summary>
+  /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
+  public Model UnitCapsule
+  {
+    get
+    {
+      ObjectDisposedException.ThrowIf(_disposed, this);
+      _unitCapsule ??= Generate(new CapsuleProceduralModel { Radius = UnitRadius, Length = UnitLength });
+      return _unitCapsule;
+    }
+  }
+
+  /// <summary>
+  /// Unit cylinder: diameter 1, height 1 along Y, centred on its origin; one material slot (index 0).
+  /// </summary>
+  /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
+  public Model UnitCylinder
+  {
+    get
+    {
+      ObjectDisposedException.ThrowIf(_disposed, this);
+      _unitCylinder ??= Generate(new CylinderProceduralModel { Radius = UnitRadius, Height = UnitLength });
+      return _unitCylinder;
+    }
+  }
+
+  /// <summary>
+  /// Unit cone: base diameter 1, height 1 along Y with the tip at +Y, centred on its origin; one material
+  /// slot (index 0).
+  /// </summary>
+  /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
+  public Model UnitCone
+  {
+    get
+    {
+      ObjectDisposedException.ThrowIf(_disposed, this);
+      _unitCone ??= Generate(new ConeProceduralModel { Radius = UnitRadius, Height = UnitLength });
+      return _unitCone;
     }
   }
 
@@ -118,6 +177,9 @@ public sealed class LevelMeshes : IDisposable
     foreach (Buffer buffer in _ownedBuffers) buffer.Dispose();
     _ownedBuffers.Clear();
     _unitCube = null;
+    _unitCapsule = null;
+    _unitCylinder = null;
+    _unitCone = null;
   }
 
   /// <summary>

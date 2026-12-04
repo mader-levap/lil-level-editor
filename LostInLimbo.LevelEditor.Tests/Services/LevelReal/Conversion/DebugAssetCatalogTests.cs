@@ -68,4 +68,57 @@ public sealed class DebugAssetCatalogTests
     Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.SillColor("debug.geo.window"));
     Assert.Equal(DebugAssetCatalog.ErrorColor, DebugAssetCatalog.SillColor("debug.geo.wall"));
   }
+
+  /// <summary>
+  /// Entity colours: every distinct kind of entity has its own colour; lamps share one; unknown is magenta.
+  /// </summary>
+  [Fact]
+  public void EntityColor_DistinctPerKind()
+  {
+    // Arrange: One key per colour-carrying kind.
+    string[] keys =
+    [
+      DebugAssetCatalog.SpawnKey, DebugAssetCatalog.StandingLampKey, DebugAssetCatalog.ChairKey, DebugAssetCatalog.TableKey,
+      DebugAssetCatalog.WardrobeKey, DebugAssetCatalog.CarpetKey, DebugAssetCatalog.PaintingKey, DebugAssetCatalog.WallClockKey,
+    ];
+
+    // Act
+    var colors = keys.Select(DebugAssetCatalog.EntityColor).ToList();
+
+    // Assert: Pairwise distinct and not the error colour; lamps share; unknown is magenta.
+    Assert.Equal(colors.Count, colors.Distinct().Count());
+    Assert.DoesNotContain(DebugAssetCatalog.ErrorColor, colors);
+    Assert.Equal(DebugAssetCatalog.EntityColor(DebugAssetCatalog.StandingLampKey), DebugAssetCatalog.EntityColor(DebugAssetCatalog.WallLampKey));
+    Assert.Equal(DebugAssetCatalog.ErrorColor, DebugAssetCatalog.EntityColor("debug.ent.unknown"));
+    Assert.False(DebugAssetCatalog.IsKnownEntity("debug.ent.unknown"));
+  }
+
+  /// <summary>
+  /// A facing tab is the entity's colour at 40% brightness; carpet and spawn have none.
+  /// </summary>
+  [Fact]
+  public void FacingTab_ColourAndPresence()
+  {
+    // Act
+    Color tab = DebugAssetCatalog.FacingTabColor(DebugAssetCatalog.ChairKey);
+
+    // Assert: 40% of orange (240, 140, 40); carpet and spawn have none.
+    Assert.Equal(new Color(96, 56, 16), tab);
+    Assert.False(DebugAssetCatalog.HasFacingTab(DebugAssetCatalog.CarpetKey));
+    Assert.False(DebugAssetCatalog.HasFacingTab(DebugAssetCatalog.SpawnKey));
+    Assert.True(DebugAssetCatalog.HasFacingTab(DebugAssetCatalog.PaintingKey));
+  }
+
+  /// <summary>
+  /// Lamp keys map to their lamp kinds; other keys are not lamps.
+  /// </summary>
+  [Fact]
+  public void LampKind_PerKey()
+  {
+    // Act + Assert
+    Assert.Equal(EnLampKind.Standing, DebugAssetCatalog.LampKind(DebugAssetCatalog.StandingLampKey));
+    Assert.Equal(EnLampKind.Ceiling, DebugAssetCatalog.LampKind(DebugAssetCatalog.CeilingLampKey));
+    Assert.Equal(EnLampKind.Wall, DebugAssetCatalog.LampKind(DebugAssetCatalog.WallLampKey));
+    Assert.Equal(EnLampKind.None, DebugAssetCatalog.LampKind(DebugAssetCatalog.ChairKey));
+  }
 }

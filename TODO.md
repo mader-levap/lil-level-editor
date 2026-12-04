@@ -1,4 +1,8 @@
 # Current
+- Esc should close overlay if any opened.
+- For some reason, stepping does not show wall/floor/ceiling alone first.
+- Loop should generate map, then realize it, and THEN start next generation.
+
 - First video for LiL on this, post in discord on my server.
 
 # Later

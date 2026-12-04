@@ -19,4 +19,9 @@ public enum EnMaterialKind
   /// <c>IsShadowCaster = false</c>.
   /// </summary>
   Glass,
+
+  /// <summary>
+  /// Lit colour that also glows: diffuse plus emissive of the same colour (lamp bodies).
+  /// </summary>
+  Emissive,
 }

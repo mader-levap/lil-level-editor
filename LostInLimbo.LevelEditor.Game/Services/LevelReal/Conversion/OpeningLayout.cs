@@ -57,7 +57,7 @@ public static class OpeningLayout
     var frame = new List<LevelBox>();
 
     // One member spanning [minX, maxX] × [minZ, maxZ] in the panel plane, at frame depth.
-    LevelBox Member(float minX, float maxX, float minZ, float maxZ) => PanelFrame.ToStrideBox(position, rotation,
+    LevelBox Member(float minX, float maxX, float minZ, float maxZ) => LocalFrame.ToStrideBox(position, rotation,
       new NumVector3(minX, -frameHalfDepth, minZ), new NumVector3(maxX, frameHalfDepth, maxZ));
 
     if (data.Inset.MinU > 0.0f) frame.Add(Member(0.0f, clearMinX, 0.0f, height));           // Jamb at min U.
@@ -69,7 +69,7 @@ public static class OpeningLayout
     if (withGlass)
     {
       float glassHalf = GlassThickness / 2.0f;
-      glass = PanelFrame.ToStrideBox(position, rotation,
+      glass = LocalFrame.ToStrideBox(position, rotation,
         new NumVector3(clearMinX, -glassHalf, clearMinZ), new NumVector3(clearMaxX, glassHalf, clearMaxZ));
     }
 

@@ -54,6 +54,7 @@ public static class LevelGenStatusMessages
   /// <param name="nodes">Graph node count (0 if no world).</param>
   /// <param name="edges">Graph edge count (0 if no world).</param>
   /// <param name="steps">Map generation steps (0 if no world).</param>
+  /// <param name="map">Map counts (<see cref="LevelMapCounts.Empty"/> if no world).</param>
   /// <param name="error">Error description for <see cref="EnGenResult.Error"/>; may be null.</param>
   /// <param name="elapsed">Generation time the library reported for the run.</param>
   /// <param name="errorCount">Number of validation errors; shown for finished and validation-error runs.</param>
@@ -63,10 +64,10 @@ public static class LevelGenStatusMessages
   /// </param>
   /// <returns>Status entry.</returns>
   public static StatusEntry ForOutcome(
-    EnGenResult result, string? seedText, int nodes, int edges, long steps, string? error, TimeSpan elapsed,
+    EnGenResult result, string? seedText, int nodes, int edges, long steps, LevelMapCounts map, string? error, TimeSpan elapsed,
     int errorCount, int warningCount)
   {
-    string counts = Counts(nodes, edges, steps);
+    string counts = Counts(nodes, edges, steps, map);
     string prefix = $"LevelGen: {SeedLabel(seedText)}";
     string time = Time(elapsed);
     string issues = Issues(errorCount, warningCount);
@@ -96,14 +97,15 @@ public static class LevelGenStatusMessages
   /// <param name="nodes">Graph node count (0 if no world).</param>
   /// <param name="edges">Graph edge count (0 if no world).</param>
   /// <param name="steps">Map generation steps (0 if no world).</param>
+  /// <param name="map">Map counts (<see cref="LevelMapCounts.Empty"/> if no world).</param>
   /// <param name="elapsed">Generation time the library reported for the iteration's run.</param>
   /// <param name="errorCount">Number of validation errors of the iteration's run.</param>
   /// <param name="warningCount">Number of validation warnings of the iteration's run; any make the entry a warning.</param>
   /// <returns>Status entry.</returns>
   public static StatusEntry ForLoopIteration(
-    string seed, int nodes, int edges, long steps, TimeSpan elapsed, int errorCount, int warningCount) =>
+    string seed, int nodes, int edges, long steps, LevelMapCounts map, TimeSpan elapsed, int errorCount, int warningCount) =>
     new(
-      $"Loop: seed {Quote(seed)} Finished {Time(elapsed)}. {Counts(nodes, edges, steps)}{Issues(errorCount, warningCount)}",
+      $"Loop: seed {Quote(seed)} Finished {Time(elapsed)}. {Counts(nodes, edges, steps, map)}{Issues(errorCount, warningCount)}",
       FinishedSeverity(warningCount));
 
   /// <summary>
@@ -166,9 +168,14 @@ public static class LevelGenStatusMessages
   /// <param name="nodes">Graph node count.</param>
   /// <param name="edges">Graph edge count.</param>
   /// <param name="steps">Map generation steps.</param>
+  /// <param name="map">Map counts.</param>
   /// <returns>Counts text.</returns>
-  private static string Counts(int nodes, int edges, long steps) =>
-    $"Graph: nodes={nodes}, edges={edges}. Map: steps={steps}.";
+  private static string Counts(int nodes, int edges, long steps, LevelMapCounts map)
+  {
+    ArgumentNullException.ThrowIfNull(map);
+    return $"Graph: nodes={nodes}, edges={edges}. "
+           + $"Map: steps={steps}, faces={map.Faces}, openings={map.Openings}, pieces={map.Pieces}, entity pieces={map.EntityPieces}.";
+  }
 
   /// <summary>
   /// Formats validation issue counts as a suffix; nothing when there are no issues.

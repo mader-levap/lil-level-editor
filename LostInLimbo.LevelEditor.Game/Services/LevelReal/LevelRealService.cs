@@ -11,6 +11,8 @@ using Stride.Core.Serialization.Contents;
 using Stride.Engine;
 using Stride.Graphics;
 using Stride.Rendering;
+using Stride.Rendering.Colors;
+using Stride.Rendering.Lights;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal;
 
@@ -29,7 +31,10 @@ public interface ILevelRealService
   /// of the app session that draws anything.
   /// </summary>
   /// <param name="world">World to show.</param>
-  /// <remarks>Phases E2 and E3: face and opening pieces; other piece keys are counted and skipped.</remarks>
+  /// <remarks>
+  /// Faces (E2), openings (E3), entities with lamps and the spawn marker (E4); an unknown key is a magenta
+  /// box. A dark ambient light is added whenever anything is drawn.
+  /// </remarks>
   void Rebuild(LilWorld world);
 }
 
@@ -49,6 +54,33 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>Most broken pieces described one by one in the log per build; the rest are only counted.</summary>
   private const int MaxReportedProblems = 5;
+
+  /// <summary>Half size of the unit cube, cylinder and cone.</summary>
+  private static readonly Vector3 UnitHalfExtent = new(0.5f);
+
+  /// <summary>Half size of the unit capsule (1 × 2 × 1 m).</summary>
+  private static readonly Vector3 UnitCapsuleHalfExtent = new(0.5f, 1.0f, 0.5f);
+
+  /// <summary>
+  /// Pieces drawn in one build, by kind.
+  /// </summary>
+  private sealed class BuildCounts
+  {
+    /// <summary>Face pieces drawn.</summary>
+    public int Faces { get; set; }
+
+    /// <summary>Opening pieces drawn.</summary>
+    public int Openings { get; set; }
+
+    /// <summary>Entity pieces drawn.</summary>
+    public int Entities { get; set; }
+
+    /// <summary>Pieces with an unknown key, drawn as magenta boxes.</summary>
+    public int Unknown { get; set; }
+
+    /// <summary>Everything drawn.</summary>
+    public int Total => Faces + Openings + Entities + Unknown;
+  }
 
   /// <summary>Game services; the engine systems are resolved from them on first use.</summary>
   private readonly IServiceRegistry _services;
@@ -96,9 +128,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     LilMap? map = world.Map;
     if (map == null) return;
 
-    int drawnFaces = 0;
-    int drawnOpenings = 0;
-    var skippedByKey = new SortedDictionary<string, int>(StringComparer.Ordinal);
+    var counts = new BuildCounts();
+    var unknownByKey = new SortedDictionary<string, int>(StringComparer.Ordinal);
     var problems = new List<string>();
     BoundingBox bounds = BoundingBox.Empty;
 
@@ -119,7 +150,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
           chunkEntity ??= ChunkEntity(group);
           SpawnFacePiece(chunkEntity, key, piece, face, ref bounds);
-          drawnFaces++;
+          counts.Faces++;
         }
         else if (DebugAssetCatalog.IsOpeningPiece(key))
         {
@@ -131,18 +162,37 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
           chunkEntity ??= ChunkEntity(group);
           SpawnOpeningPiece(chunkEntity, key, piece, opening, ref bounds);
-          drawnOpenings++;
+          counts.Openings++;
+        }
+        else if (DebugAssetCatalog.IsKnownEntity(key))
+        {
+          if (!EntityPieceReader.TryRead(map, piece, out EntityPieceData? entityData, out string? problem))
+          {
+            problems.Add($"piece {pieceIndex} ({key}): {problem}");
+            continue;
+          }
+
+          chunkEntity ??= ChunkEntity(group);
+          SpawnEntityPiece(chunkEntity, key, piece, entityData, ref bounds);
+          counts.Entities++;
         }
         else
         {
-          skippedByKey[key] = skippedByKey.GetValueOrDefault(key) + 1;
+          // Unknown key: a magenta box, so it cannot go unnoticed.
+          chunkEntity ??= ChunkEntity(group);
+          SpawnBox(chunkEntity, $"{key} (unknown)", UnknownPieceLayout.Layout(piece.Position, piece.Rotation, piece.Scale),
+                   Materials().Get(EnMaterialKind.Standard, DebugAssetCatalog.ErrorColor), ref bounds);
+          unknownByKey[key] = unknownByKey.GetValueOrDefault(key) + 1;
+          counts.Unknown++;
         }
       }
     }
 
-    LogBuild(drawnFaces, drawnOpenings, skippedByKey, problems);
+    LogBuild(counts, unknownByKey, problems);
+    if (counts.Total == 0) return;
 
-    if (drawnFaces + drawnOpenings > 0 && !_cameraFramed)
+    SpawnAmbientLight();
+    if (!_cameraFramed)
     {
       _cameraFramed = FrameCamera(bounds);
     }
@@ -252,6 +302,97 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
+  /// Spawns an entity piece: the spawn marker, or the type box with its facing tab and lamp light.
+  /// </summary>
+  /// <param name="parent">Chunk entity.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="data">Entity data read from the map.</param>
+  /// <param name="bounds">Bounds of everything drawn; grown by this piece.</param>
+  private void SpawnEntityPiece(Entity parent, string key, LilPiece piece, EntityPieceData data, ref BoundingBox bounds)
+  {
+    LevelMaterials materials = Materials();
+    LevelMeshes meshes = Meshes();
+    Color color = DebugAssetCatalog.EntityColor(key);
+    var entity = new Entity($"{key} #{data.EntityId}");
+
+    if (DebugAssetCatalog.IsSpawn(key))
+    {
+      SpawnMarkerParts marker = SpawnMarkerLayout.Layout(piece.Position, piece.Rotation, data);
+      Material material = materials.Get(EnMaterialKind.Standard, color);
+      SpawnMesh(entity, "Capsule", meshes.UnitCapsule, UnitCapsuleHalfExtent, marker.Capsule, material, ref bounds);
+      SpawnMesh(entity, "Arrow shaft", meshes.UnitCylinder, UnitHalfExtent, marker.ArrowShaft, material, ref bounds);
+      SpawnMesh(entity, "Arrow head", meshes.UnitCone, UnitHalfExtent, marker.ArrowHead, material, ref bounds);
+      parent.AddChild(entity);
+      return;
+    }
+
+    EntityVisual visual = EntityLayout.Layout(piece.Position, piece.Rotation, data);
+    bool isLamp = DebugAssetCatalog.LampKind(key) != EnLampKind.None;
+    SpawnBox(entity, "Body", visual.Body, materials.Get(isLamp ? EnMaterialKind.Emissive : EnMaterialKind.Standard, color), ref bounds);
+    if (visual.FacingTab != null)
+    {
+      SpawnBox(entity, "Tab", visual.FacingTab, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FacingTabColor(key)), ref bounds);
+    }
+    if (visual.Light != null)
+    {
+      entity.AddChild(CreateLampLight(visual.Light));
+    }
+    parent.AddChild(entity);
+  }
+
+  /// <summary>
+  /// Creates a lamp's light entity (shadows off).
+  /// </summary>
+  /// <param name="placement">Where the light goes.</param>
+  /// <returns>Light entity.</returns>
+  private static Entity CreateLampLight(LightPlacement placement)
+  {
+    var color = new ColorRgbProvider(DebugAssetCatalog.LampLightColor.ToColor3());
+    LightComponent light = placement.Kind == EnLightKind.Spot
+      ? new LightComponent
+      {
+        Type = new LightSpot
+        {
+          Range = DebugAssetCatalog.SpotLightRange,
+          AngleInner = DebugAssetCatalog.SpotLightAngleInner,
+          AngleOuter = DebugAssetCatalog.SpotLightAngleOuter,
+          Color = color,
+          Shadow = { Enabled = false },
+        },
+        Intensity = DebugAssetCatalog.SpotLightIntensity,
+      }
+      : new LightComponent
+      {
+        Type = new LightPoint
+        {
+          Radius = DebugAssetCatalog.PointLightRadius,
+          Color = color,
+          Shadow = { Enabled = false },
+        },
+        Intensity = DebugAssetCatalog.PointLightIntensity,
+      };
+
+    var entity = new Entity("Light") { light };
+    entity.Transform.Position = placement.Position;
+    entity.Transform.Rotation = placement.Rotation;
+    return entity;
+  }
+
+  /// <summary>
+  /// Adds the level's dark ambient light under the root, so the lamps matter.
+  /// </summary>
+  private void SpawnAmbientLight()
+  {
+    var light = new LightComponent
+    {
+      Type = new LightAmbient { Color = new ColorRgbProvider(DebugAssetCatalog.AmbientLightColor.ToColor3()) },
+      Intensity = DebugAssetCatalog.AmbientLightIntensity,
+    };
+    Root().AddChild(new Entity("Ambient light") { light });
+  }
+
+  /// <summary>
   /// Spawns a box from the shared unit cube.
   /// </summary>
   /// <param name="parent">Parent entity.</param>
@@ -261,8 +402,23 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="bounds">Bounds of everything drawn; grown by this box.</param>
   /// <returns>The spawned entity.</returns>
   private Entity SpawnBox(Entity parent, string name, LevelBox box, Material material, ref BoundingBox bounds)
+    => SpawnMesh(parent, name, Meshes().UnitCube, UnitHalfExtent, box, material, ref bounds);
+
+  /// <summary>
+  /// Spawns one of the shared unit meshes, placed and scaled like a box.
+  /// </summary>
+  /// <param name="parent">Parent entity.</param>
+  /// <param name="name">Entity name.</param>
+  /// <param name="mesh">Shared unit model.</param>
+  /// <param name="halfExtent">Half size of the unit model, for the bounds.</param>
+  /// <param name="box">Placement, Stride coordinates.</param>
+  /// <param name="material">Material of this entity.</param>
+  /// <param name="bounds">Bounds of everything drawn; grown by this mesh.</param>
+  /// <returns>The spawned entity.</returns>
+  private static Entity SpawnMesh(Entity parent, string name, Model mesh, Vector3 halfExtent, LevelBox box, Material material,
+                                  ref BoundingBox bounds)
   {
-    var model = new ModelComponent(Meshes().UnitCube);
+    var model = new ModelComponent(mesh);
     // Material slot 0 overridden for this component only; the shared model stays untouched.
     model.Materials[0] = material;
 
@@ -272,9 +428,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     entity.Transform.Scale = box.Scale;
     parent.AddChild(entity);
 
-    // Unit cube centred on the origin, transformed like the entity: its world-space box.
+    // Unit model centred on the origin, transformed like the entity: its world-space box.
     Matrix world = Matrix.Scaling(box.Scale) * Matrix.RotationQuaternion(box.Rotation) * Matrix.Translation(box.Center);
-    var unit = new BoundingBox(new Vector3(-0.5f), new Vector3(0.5f));
+    var unit = new BoundingBox(-halfExtent, halfExtent);
     BoundingBox.Transform(ref unit, ref world, out BoundingBox boxBounds);
     bounds = BoundingBox.Merge(bounds, boxBounds);
     return entity;
@@ -283,16 +439,16 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>
   /// Logs one summary line per build, plus the first few broken pieces.
   /// </summary>
-  /// <param name="drawnFaces">Face pieces drawn.</param>
-  /// <param name="drawnOpenings">Opening pieces drawn.</param>
-  /// <param name="skippedByKey">Pieces not drawn yet, by key.</param>
-  /// <param name="problems">Broken pieces.</param>
-  private void LogBuild(int drawnFaces, int drawnOpenings, SortedDictionary<string, int> skippedByKey, List<string> problems)
+  /// <param name="counts">Pieces drawn, by kind.</param>
+  /// <param name="unknownByKey">Pieces with an unknown key (drawn magenta), by key.</param>
+  /// <param name="problems">Broken pieces (not drawn).</param>
+  private void LogBuild(BuildCounts counts, SortedDictionary<string, int> unknownByKey, List<string> problems)
   {
-    string skipped = skippedByKey.Count == 0
+    string unknown = unknownByKey.Count == 0
       ? "none"
-      : string.Join(", ", skippedByKey.Select(entry => $"{entry.Key} × {entry.Value}"));
-    Log.Info($"LevelReal: built {drawnFaces} face pieces, {drawnOpenings} opening pieces; skipped: {skipped}; broken: {problems.Count}.");
+      : string.Join(", ", unknownByKey.Select(entry => $"{entry.Key} × {entry.Value}"));
+    Log.Info($"LevelReal: built {counts.Faces} face, {counts.Openings} opening and {counts.Entities} entity pieces; "
+             + $"unknown keys (magenta): {unknown}; broken: {problems.Count}.");
 
     foreach (string problem in problems.Take(MaxReportedProblems))
     {
