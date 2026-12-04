@@ -29,7 +29,7 @@ public sealed record FaceBoxes(LevelBox SideA, LevelBox SideB);
 /// <para>
 /// Panel frame (UNDERTAKING_03, "Reading pieces"): the piece pivot is the face's minimum corner;
 /// local X = U, local Z = V, local Y = across the face; the thickness is centred on local Y = 0.
-/// A 1 × 1 face therefore spans local X and Z from 0 to 1.
+/// A 1 × 1 face therefore spans local X and Z from 0 to 1, widened per half by its <see cref="EdgeExtensions"/>.
 /// </para>
 /// <para>
 /// The library's panel rotation points local +Y along +axis on Y faces but along −axis on X and Z
@@ -38,9 +38,6 @@ public sealed record FaceBoxes(LevelBox SideA, LevelBox SideB);
 /// </remarks>
 public static class FaceBoxLayout
 {
-  /// <summary>Centre of a 1 × 1 face along local X and Z, from the pivot (minimum corner).</summary>
-  private const float FaceCenterOffset = 0.5f;
-
   /// <summary>Face edge length along local X and Z, in metres.</summary>
   private const float FaceSize = 1.0f;
 
@@ -51,10 +48,13 @@ public static class FaceBoxLayout
   /// <param name="rotation">Piece rotation, library frame.</param>
   /// <param name="axis">Face axis (plane normal).</param>
   /// <param name="thickness">Boundary thickness in metres, &gt; 0.</param>
+  /// <param name="extensions">Edge extensions per half; null for none.</param>
   /// <returns>The two halves in Stride coordinates.</returns>
   /// <exception cref="ArgumentOutOfRangeException">The thickness is not positive and finite, or the axis is undefined.</exception>
-  public static FaceBoxes Layout(NumVector3 position, NumQuaternion rotation, EnDimension axis, float thickness)
+  public static FaceBoxes Layout(NumVector3 position, NumQuaternion rotation, EnDimension axis, float thickness,
+                                 FaceExtensions? extensions = null)
   {
+    extensions ??= FaceExtensions.None;
     if (!float.IsFinite(thickness) || thickness <= 0.0f)
     {
       throw new ArgumentOutOfRangeException(nameof(thickness), thickness, "Thickness must be positive and finite.");
@@ -65,10 +65,28 @@ public static class FaceBoxLayout
     float sideBSign = NumVector3.Dot(localYInSpace, AxisUnit(axis)) >= 0.0f ? 1.0f : -1.0f;
 
     float quarter = thickness / 4.0f;
-    var halfScale = new NumVector3(FaceSize, thickness / 2.0f, FaceSize);
-    LevelBox sideB = Half(position, rotation, new NumVector3(FaceCenterOffset, sideBSign * quarter, FaceCenterOffset), halfScale);
-    LevelBox sideA = Half(position, rotation, new NumVector3(FaceCenterOffset, -sideBSign * quarter, FaceCenterOffset), halfScale);
+    LevelBox sideB = Half(position, rotation, sideBSign * quarter, thickness / 2.0f, extensions.SideB);
+    LevelBox sideA = Half(position, rotation, -sideBSign * quarter, thickness / 2.0f, extensions.SideA);
     return new FaceBoxes(sideA, sideB);
+  }
+
+  /// <summary>
+  /// Lays out one half in the panel frame and converts it to a Stride box.
+  /// </summary>
+  /// <param name="position">Piece pivot, library frame.</param>
+  /// <param name="rotation">Piece rotation, library frame.</param>
+  /// <param name="centerY">Centre of the half across the face (local Y).</param>
+  /// <param name="depth">Size of the half across the face.</param>
+  /// <param name="edges">Edge extensions of the half.</param>
+  /// <returns>Stride box.</returns>
+  private static LevelBox Half(NumVector3 position, NumQuaternion rotation, float centerY, float depth, EdgeExtensions edges)
+  {
+    // Local X spans [−UMin, 1 + UMax], local Z spans [−VMin, 1 + VMax].
+    float minX = -edges.UMin, maxX = FaceSize + edges.UMax;
+    float minZ = -edges.VMin, maxZ = FaceSize + edges.VMax;
+    var localCenter = new NumVector3((minX + maxX) / 2.0f, centerY, (minZ + maxZ) / 2.0f);
+    var localScale = new NumVector3(maxX - minX, depth, maxZ - minZ);
+    return Half(position, rotation, localCenter, localScale);
   }
 
   /// <summary>

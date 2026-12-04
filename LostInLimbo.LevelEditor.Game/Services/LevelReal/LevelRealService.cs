@@ -197,7 +197,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="bounds">Bounds of everything drawn; grown by this piece.</param>
   private void SpawnFacePiece(Entity parent, string key, LilPiece piece, FacePieceData face, ref BoundingBox bounds)
   {
-    FaceBoxes boxes = FaceBoxLayout.Layout(piece.Position, piece.Rotation, face.Face.Axis, face.Thickness);
+    FaceBoxes boxes = FaceBoxLayout.Layout(piece.Position, piece.Rotation, face.Face.Axis, face.Thickness, face.Extensions);
     LevelMaterials materials = Materials();
 
     var entity = new Entity($"{key} {face.Face.Cell}/{face.Face.Axis}");
