@@ -82,28 +82,9 @@ public static class FaceBoxLayout
   private static LevelBox Half(NumVector3 position, NumQuaternion rotation, float centerY, float depth, EdgeExtensions edges)
   {
     // Local X spans [−UMin, 1 + UMax], local Z spans [−VMin, 1 + VMax].
-    float minX = -edges.UMin, maxX = FaceSize + edges.UMax;
-    float minZ = -edges.VMin, maxZ = FaceSize + edges.VMax;
-    var localCenter = new NumVector3((minX + maxX) / 2.0f, centerY, (minZ + maxZ) / 2.0f);
-    var localScale = new NumVector3(maxX - minX, depth, maxZ - minZ);
-    return Half(position, rotation, localCenter, localScale);
-  }
-
-  /// <summary>
-  /// Converts one half from the library panel frame to a Stride box.
-  /// </summary>
-  /// <param name="position">Piece pivot, library frame.</param>
-  /// <param name="rotation">Piece rotation, library frame.</param>
-  /// <param name="localCenter">Centre of the half in the panel frame.</param>
-  /// <param name="localScale">Size of the half in the panel frame.</param>
-  /// <returns>Stride box.</returns>
-  private static LevelBox Half(NumVector3 position, NumQuaternion rotation, NumVector3 localCenter, NumVector3 localScale)
-  {
-    NumVector3 center = position + NumVector3.Transform(localCenter, rotation);
-    return new LevelBox(
-      LevelCoordinates.ToStridePosition(center),
-      LevelCoordinates.ToStrideRotation(rotation),
-      LevelCoordinates.ToStrideScale(localScale));
+    var localMin = new NumVector3(-edges.UMin, centerY - depth / 2.0f, -edges.VMin);
+    var localMax = new NumVector3(FaceSize + edges.UMax, centerY + depth / 2.0f, FaceSize + edges.VMax);
+    return PanelFrame.ToStrideBox(position, rotation, localMin, localMax);
   }
 
   /// <summary>

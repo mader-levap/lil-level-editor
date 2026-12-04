@@ -31,6 +31,12 @@ public sealed class LevelMaterials
   /// <summary>Emissive intensity of unlit materials.</summary>
   private const float UnlitIntensity = 1.0f;
 
+  /// <summary>Glossiness of glass materials.</summary>
+  private const float GlassGlossiness = 0.9f;
+
+  /// <summary>Opacity of glass materials (0 = invisible, 1 = opaque).</summary>
+  private const float GlassAlpha = 0.3f;
+
   /// <summary>Graphics device the materials are created for.</summary>
   private readonly GraphicsDevice _graphicsDevice;
 
@@ -93,6 +99,19 @@ public sealed class LevelMaterials
         Specular = new MaterialMetalnessMapFeature(new ComputeFloat(Metalness)),
         SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
         Emissive = new MaterialEmissiveMapFeature(new ComputeColor(color)) { Intensity = new ComputeFloat(UnlitIntensity) },
+      },
+      EnMaterialKind.Glass => new MaterialAttributes
+      {
+        Diffuse = new MaterialDiffuseMapFeature(new ComputeColor(color)),
+        DiffuseModel = new MaterialDiffuseLambertModelFeature(),
+        MicroSurface = new MaterialGlossinessMapFeature(new ComputeFloat(GlassGlossiness)),
+        Specular = new MaterialMetalnessMapFeature(new ComputeFloat(Metalness)),
+        SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
+        Transparency = new MaterialTransparencyBlendFeature
+        {
+          Alpha = new ComputeFloat(GlassAlpha),
+          Tint = new ComputeColor(Color.White),
+        },
       },
       _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown material kind."),
     };

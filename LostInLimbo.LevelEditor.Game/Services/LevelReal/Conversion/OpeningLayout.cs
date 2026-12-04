@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using NumQuaternion = System.Numerics.Quaternion;
+using NumVector3 = System.Numerics.Vector3;
+
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+
+/// <summary>
+/// The boxes of one opening piece: frame members, the sill and an optional glass pane. Stride coordinates.
+/// </summary>
+/// <param name="Frame">Frame members except the bottom one (jambs, lintel); only the edges with a margin.</param>
+/// <param name="Sill">Bottom member (window sill, door threshold); null when the bottom margin is 0.</param>
+/// <param name="Glass">Glass pane over the clear area; null when the opening has none.</param>
+public sealed record OpeningBoxes(IReadOnlyList<LevelBox> Frame, LevelBox? Sill, LevelBox? Glass);
+
+/// <summary>
+/// Lays out an opening piece (door or window) as frame boxes, a sill and an optional glass pane. Engine-free.
+/// </summary>
+/// <remarks>
+/// The frame is exactly the opening's inset bands in the panel frame: jambs at min and max U over the
+/// full height, sill and lintel at min and max V between the jambs (so no member overlaps another). A
+/// zero margin gives no member. The bottom member (window sill, door threshold) is returned on its own,
+/// so it can be coloured differently. The frame stands <see cref="FrameProtrusion"/> proud of both wall
+/// surfaces; it stays inside the opening's rect, so it never overlaps the walls around it.
+/// </remarks>
+public static class OpeningLayout
+{
+  /// <summary>How far the frame stands out of each wall surface, metres.</summary>
+  public const float FrameProtrusion = 0.02f;
+
+  /// <summary>Thickness of the glass pane, metres; centred on the wall plane.</summary>
+  public const float GlassThickness = 0.02f;
+
+  /// <summary>
+  /// Lays out the boxes of an opening piece.
+  /// </summary>
+  /// <param name="position">Piece position (pivot: the rect's minimum corner), library frame.</param>
+  /// <param name="rotation">Piece rotation, library frame.</param>
+  /// <param name="data">Opening data read from the map.</param>
+  /// <param name="withGlass">Whether to add a glass pane over the clear area.</param>
+  /// <returns>Frame members, sill and glass, Stride coordinates.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">The size or depth is not positive.</exception>
+  public static OpeningBoxes Layout(NumVector3 position, NumQuaternion rotation, OpeningPieceData data, bool withGlass)
+  {
+    ArgumentNullException.ThrowIfNull(data);
+    if (!(data.Width > 0.0f) || !(data.Height > 0.0f) || !(data.Depth > 0.0f))
+    {
+      throw new ArgumentOutOfRangeException(nameof(data), data, "Width, height and depth must be positive.");
+    }
+
+    float width = data.Width, height = data.Height;
+    float clearMinX = data.Inset.MinU, clearMaxX = width - data.Inset.MaxU;
+    float clearMinZ = data.Inset.MinV, clearMaxZ = height - data.Inset.MaxV;
+    float frameHalfDepth = data.Depth / 2.0f + FrameProtrusion;
+
+    var frame = new List<LevelBox>();
+
+    // One member spanning [minX, maxX] × [minZ, maxZ] in the panel plane, at frame depth.
+    LevelBox Member(float minX, float maxX, float minZ, float maxZ) => PanelFrame.ToStrideBox(position, rotation,
+      new NumVector3(minX, -frameHalfDepth, minZ), new NumVector3(maxX, frameHalfDepth, maxZ));
+
+    if (data.Inset.MinU > 0.0f) frame.Add(Member(0.0f, clearMinX, 0.0f, height));           // Jamb at min U.
+    if (data.Inset.MaxU > 0.0f) frame.Add(Member(clearMaxX, width, 0.0f, height));          // Jamb at max U.
+    if (data.Inset.MaxV > 0.0f) frame.Add(Member(clearMinX, clearMaxX, clearMaxZ, height)); // Lintel.
+    LevelBox? sill = data.Inset.MinV > 0.0f ? Member(clearMinX, clearMaxX, 0.0f, clearMinZ) : null;
+
+    LevelBox? glass = null;
+    if (withGlass)
+    {
+      float glassHalf = GlassThickness / 2.0f;
+      glass = PanelFrame.ToStrideBox(position, rotation,
+        new NumVector3(clearMinX, -glassHalf, clearMinZ), new NumVector3(clearMaxX, glassHalf, clearMaxZ));
+    }
+
+    return new OpeningBoxes(frame, sill, glass);
+  }
+}

@@ -20,7 +20,7 @@
   <ItemGroup>
     <AssemblyMetadata Include="BuildType" Value="$(Configuration)" />
 
-    <PackageReference Include="LostInLimbo.LevelGen" Version="0.0.19" />
+    <PackageReference Include="LostInLimbo.LevelGen" Version="0.0.21" />
     <PackageReference Include="Stride.Engine" Version="4.4.3" />
     <PackageReference Include="Stride.Video" Version="4.4.3" />
     <PackageReference Include="Stride.Physics" Version="4.4.3" />

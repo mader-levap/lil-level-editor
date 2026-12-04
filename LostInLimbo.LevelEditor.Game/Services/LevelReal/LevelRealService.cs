@@ -29,7 +29,7 @@ public interface ILevelRealService
   /// of the app session that draws anything.
   /// </summary>
   /// <param name="world">World to show.</param>
-  /// <remarks>Phase E2: face pieces only; other piece keys are counted and skipped.</remarks>
+  /// <remarks>Phases E2 and E3: face and opening pieces; other piece keys are counted and skipped.</remarks>
   void Rebuild(LilWorld world);
 }
 
@@ -96,7 +96,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     LilMap? map = world.Map;
     if (map == null) return;
 
-    int drawn = 0;
+    int drawnFaces = 0;
+    int drawnOpenings = 0;
     var skippedByKey = new SortedDictionary<string, int>(StringComparer.Ordinal);
     var problems = new List<string>();
     BoundingBox bounds = BoundingBox.Empty;
@@ -108,27 +109,40 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       {
         LilPiece piece = map.Pieces[pieceIndex];
         string key = PieceKey(map, piece);
-        if (!DebugAssetCatalog.IsFacePiece(key))
+        if (DebugAssetCatalog.IsFacePiece(key))
+        {
+          if (!FacePieceReader.TryRead(map, piece, out FacePieceData? face, out string? problem))
+          {
+            problems.Add($"piece {pieceIndex} ({key}): {problem}");
+            continue;
+          }
+
+          chunkEntity ??= ChunkEntity(group);
+          SpawnFacePiece(chunkEntity, key, piece, face, ref bounds);
+          drawnFaces++;
+        }
+        else if (DebugAssetCatalog.IsOpeningPiece(key))
+        {
+          if (!OpeningPieceReader.TryRead(map, piece, out OpeningPieceData? opening, out string? problem))
+          {
+            problems.Add($"piece {pieceIndex} ({key}): {problem}");
+            continue;
+          }
+
+          chunkEntity ??= ChunkEntity(group);
+          SpawnOpeningPiece(chunkEntity, key, piece, opening, ref bounds);
+          drawnOpenings++;
+        }
+        else
         {
           skippedByKey[key] = skippedByKey.GetValueOrDefault(key) + 1;
-          continue;
         }
-
-        if (!FacePieceReader.TryRead(map, piece, out FacePieceData? face, out string? problem))
-        {
-          problems.Add($"piece {pieceIndex} ({key}): {problem}");
-          continue;
-        }
-
-        chunkEntity ??= ChunkEntity(group);
-        SpawnFacePiece(chunkEntity, key, piece, face, ref bounds);
-        drawn++;
       }
     }
 
-    LogBuild(drawn, skippedByKey, problems);
+    LogBuild(drawnFaces, drawnOpenings, skippedByKey, problems);
 
-    if (drawn > 0 && !_cameraFramed)
+    if (drawnFaces + drawnOpenings > 0 && !_cameraFramed)
     {
       _cameraFramed = FrameCamera(bounds);
     }
@@ -207,6 +221,37 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
+  /// Spawns an opening piece: frame members and sill (a door's threshold), plus a glass pane for windows.
+  /// </summary>
+  /// <param name="parent">Chunk entity.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="opening">Opening data read from the map.</param>
+  /// <param name="bounds">Bounds of everything drawn; grown by this piece.</param>
+  private void SpawnOpeningPiece(Entity parent, string key, LilPiece piece, OpeningPieceData opening, ref BoundingBox bounds)
+  {
+    OpeningBoxes boxes = OpeningLayout.Layout(piece.Position, piece.Rotation, opening, DebugAssetCatalog.HasGlass(key));
+    LevelMaterials materials = Materials();
+    Material frameMaterial = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FrameColor(key));
+
+    var entity = new Entity($"{key} #{opening.OpeningId}");
+    for (int index = 0; index < boxes.Frame.Count; index++)
+    {
+      SpawnBox(entity, $"Frame {index}", boxes.Frame[index], frameMaterial, ref bounds);
+    }
+    if (boxes.Glass != null)
+    {
+      Entity glass = SpawnBox(entity, "Glass", boxes.Glass, materials.Get(EnMaterialKind.Glass, DebugAssetCatalog.GlassColor), ref bounds);
+      glass.Get<ModelComponent>().IsShadowCaster = false;
+    }
+    if (boxes.Sill != null)
+    {
+      SpawnBox(entity, "Sill", boxes.Sill, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.SillColor(key)), ref bounds);
+    }
+    parent.AddChild(entity);
+  }
+
+  /// <summary>
   /// Spawns a box from the shared unit cube.
   /// </summary>
   /// <param name="parent">Parent entity.</param>
@@ -214,7 +259,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="box">Box placement, Stride coordinates.</param>
   /// <param name="material">Material of this entity.</param>
   /// <param name="bounds">Bounds of everything drawn; grown by this box.</param>
-  private void SpawnBox(Entity parent, string name, LevelBox box, Material material, ref BoundingBox bounds)
+  /// <returns>The spawned entity.</returns>
+  private Entity SpawnBox(Entity parent, string name, LevelBox box, Material material, ref BoundingBox bounds)
   {
     var model = new ModelComponent(Meshes().UnitCube);
     // Material slot 0 overridden for this component only; the shared model stays untouched.
@@ -231,20 +277,22 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     var unit = new BoundingBox(new Vector3(-0.5f), new Vector3(0.5f));
     BoundingBox.Transform(ref unit, ref world, out BoundingBox boxBounds);
     bounds = BoundingBox.Merge(bounds, boxBounds);
+    return entity;
   }
 
   /// <summary>
   /// Logs one summary line per build, plus the first few broken pieces.
   /// </summary>
-  /// <param name="drawn">Face pieces drawn.</param>
+  /// <param name="drawnFaces">Face pieces drawn.</param>
+  /// <param name="drawnOpenings">Opening pieces drawn.</param>
   /// <param name="skippedByKey">Pieces not drawn yet, by key.</param>
   /// <param name="problems">Broken pieces.</param>
-  private void LogBuild(int drawn, SortedDictionary<string, int> skippedByKey, List<string> problems)
+  private void LogBuild(int drawnFaces, int drawnOpenings, SortedDictionary<string, int> skippedByKey, List<string> problems)
   {
     string skipped = skippedByKey.Count == 0
       ? "none"
       : string.Join(", ", skippedByKey.Select(entry => $"{entry.Key} × {entry.Value}"));
-    Log.Info($"LevelReal: built {drawn} face pieces; skipped: {skipped}; broken: {problems.Count}.");
+    Log.Info($"LevelReal: built {drawnFaces} face pieces, {drawnOpenings} opening pieces; skipped: {skipped}; broken: {problems.Count}.");
 
     foreach (string problem in problems.Take(MaxReportedProblems))
     {

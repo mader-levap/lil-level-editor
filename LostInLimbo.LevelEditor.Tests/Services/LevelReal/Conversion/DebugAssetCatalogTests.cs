@@ -47,4 +47,25 @@ public sealed class DebugAssetCatalogTests
     Assert.Equal(DebugAssetCatalog.NoFinishColor, DebugAssetCatalog.FinishColor(string.Empty));
     Assert.Equal(new Color(255, 0, 255), DebugAssetCatalog.FinishColor("debug.fin.unknown"));
   }
+
+  /// <summary>
+  /// Doors and windows are opening pieces with their frame colours; only windows have glass.
+  /// </summary>
+  [Fact]
+  public void OpeningPieces_KeysColoursAndGlass()
+  {
+    // Act + Assert: Classification, frame colours, glass.
+    Assert.True(DebugAssetCatalog.IsOpeningPiece("debug.geo.door"));
+    Assert.True(DebugAssetCatalog.IsOpeningPiece("debug.geo.window"));
+    Assert.False(DebugAssetCatalog.IsOpeningPiece("debug.geo.wall"));
+    Assert.Equal(DebugAssetCatalog.DoorFrameColor, DebugAssetCatalog.FrameColor("debug.geo.door"));
+    Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.FrameColor("debug.geo.window"));
+    Assert.Equal(DebugAssetCatalog.ErrorColor, DebugAssetCatalog.FrameColor("debug.geo.wall"));
+    Assert.True(DebugAssetCatalog.HasGlass("debug.geo.window"));
+    Assert.False(DebugAssetCatalog.HasGlass("debug.geo.door"));
+    Assert.NotEqual(DebugAssetCatalog.DoorFrameColor, DebugAssetCatalog.ThresholdColor);
+    Assert.Equal(DebugAssetCatalog.ThresholdColor, DebugAssetCatalog.SillColor("debug.geo.door"));
+    Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.SillColor("debug.geo.window"));
+    Assert.Equal(DebugAssetCatalog.ErrorColor, DebugAssetCatalog.SillColor("debug.geo.wall"));
+  }
 }

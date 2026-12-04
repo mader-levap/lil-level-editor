@@ -7,7 +7,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// What the editor draws for the placeholder room's piece and finish keys (UNDERTAKING_03, "Pieces by key").
 /// Engine-free: only keys and colours; the shell turns colours into materials.
 /// </summary>
-/// <remarks>Phase E2 covers face pieces and finishes; E3/E4 add openings, entities and lights.</remarks>
+/// <remarks>Phase E2 covers face pieces and finishes, E3 openings; E4 adds entities and lights.</remarks>
 public static class DebugAssetCatalog
 {
   #region Keys
@@ -17,6 +17,12 @@ public static class DebugAssetCatalog
 
   /// <summary>Piece key of a slab face (floor, ceiling, roof).</summary>
   public const string SlabKey = "debug.geo.slab";
+
+  /// <summary>Piece key of a doorway (door frame, no leaf).</summary>
+  public const string DoorKey = "debug.geo.door";
+
+  /// <summary>Piece key of a window (frame plus glass).</summary>
+  public const string WindowKey = "debug.geo.window";
 
   /// <summary>Finish key of interior walls.</summary>
   public const string WallpaperFinishKey = "debug.fin.wallpaper";
@@ -58,6 +64,18 @@ public static class DebugAssetCatalog
   /// <summary>Colour of <see cref="FacadeFinishKey"/>: stone.</summary>
   public static readonly Color FacadeColor = new(170, 160, 145);
 
+  /// <summary>Colour of door frames: dark wood brown.</summary>
+  public static readonly Color DoorFrameColor = new(90, 60, 35);
+
+  /// <summary>Colour of door thresholds: slightly lighter than <see cref="DoorFrameColor"/>.</summary>
+  public static readonly Color ThresholdColor = new(125, 90, 58);
+
+  /// <summary>Colour of window frames: light grey.</summary>
+  public static readonly Color WindowFrameColor = new(200, 200, 200);
+
+  /// <summary>Colour of window glass: light blue (drawn translucent).</summary>
+  public static readonly Color GlassColor = new(160, 200, 235);
+
   #endregion
 
   /// <summary>
@@ -71,6 +89,50 @@ public static class DebugAssetCatalog
     ArgumentNullException.ThrowIfNull(pieceKey);
     return pieceKey == WallKey || pieceKey == SlabKey;
   }
+
+  /// <summary>
+  /// Whether a piece key is an opening piece (door or window), drawn as a frame (plus glass for windows).
+  /// </summary>
+  /// <param name="pieceKey">Piece asset key.</param>
+  /// <returns>True for <see cref="DoorKey"/> and <see cref="WindowKey"/>.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="pieceKey"/> is null.</exception>
+  public static bool IsOpeningPiece(string pieceKey)
+  {
+    ArgumentNullException.ThrowIfNull(pieceKey);
+    return pieceKey == DoorKey || pieceKey == WindowKey;
+  }
+
+  /// <summary>
+  /// Colour of an opening piece's frame.
+  /// </summary>
+  /// <param name="pieceKey">Opening piece key.</param>
+  /// <returns><see cref="DoorFrameColor"/> or <see cref="WindowFrameColor"/>; <see cref="ErrorColor"/> for any other key.</returns>
+  public static Color FrameColor(string pieceKey) => pieceKey switch
+  {
+    DoorKey => DoorFrameColor,
+    WindowKey => WindowFrameColor,
+    _ => ErrorColor,
+  };
+
+  /// <summary>
+  /// Colour of an opening piece's bottom member: a door's threshold is lighter than its frame, a window's
+  /// sill matches its frame.
+  /// </summary>
+  /// <param name="pieceKey">Opening piece key.</param>
+  /// <returns><see cref="ThresholdColor"/> or <see cref="WindowFrameColor"/>; <see cref="ErrorColor"/> for any other key.</returns>
+  public static Color SillColor(string pieceKey) => pieceKey switch
+  {
+    DoorKey => ThresholdColor,
+    WindowKey => WindowFrameColor,
+    _ => ErrorColor,
+  };
+
+  /// <summary>
+  /// Whether an opening piece has a glass pane.
+  /// </summary>
+  /// <param name="pieceKey">Opening piece key.</param>
+  /// <returns>True for <see cref="WindowKey"/>.</returns>
+  public static bool HasGlass(string pieceKey) => pieceKey == WindowKey;
 
   /// <summary>
   /// Colour of a face side by its finish key.

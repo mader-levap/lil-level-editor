@@ -13,4 +13,10 @@ public enum EnMaterialKind
   /// readable in a dark room (overlay lines, markers).
   /// </summary>
   Unlit,
+
+  /// <summary>
+  /// Translucent glass: glossy colour, alpha-blended (drawn in the Transparent stage). Spawn it with
+  /// <c>IsShadowCaster = false</c>.
+  /// </summary>
+  Glass,
 }
