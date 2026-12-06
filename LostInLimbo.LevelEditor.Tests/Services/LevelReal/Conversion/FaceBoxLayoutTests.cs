@@ -99,48 +99,6 @@ public sealed class FaceBoxLayoutTests
   }
 
   /// <summary>
-  /// Edge extensions widen a half on exactly their edges: U− and V+ here, on side B only.
-  /// </summary>
-  [Theory]
-  [MemberData(nameof(Faces))]
-  public void Layout_Extensions_WidenOnlyTheirEdges(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
-  {
-    // Arrange
-    const float uMin = 0.1f, vMax = 0.3f;
-    var extensions = new FaceExtensions(EdgeExtensions.None, new EdgeExtensions(uMin, 0.0f, 0.0f, vMax));
-    (EnDimension u, EnDimension v) = FaceJoins.InPlaneAxes(axis);
-
-    // Act
-    FaceBoxes boxes = FaceBoxLayout.Layout(pivot, rotation, axis, Thickness, extensions);
-
-    // Assert: Side B spans [start − 0.1, start + 1] along U and [start, start + 1.3] along V; side A is unchanged.
-    (NumVector3 minB, NumVector3 maxB) = LibraryBounds(boxes.SideB);
-    Assert.Equal(Along(pivot, u) - uMin, Along(minB, u), Tolerance);
-    Assert.Equal(Along(pivot, u) + 1.0f, Along(maxB, u), Tolerance);
-    Assert.Equal(Along(pivot, v), Along(minB, v), Tolerance);
-    Assert.Equal(Along(pivot, v) + 1.0f + vMax, Along(maxB, v), Tolerance);
-
-    (NumVector3 minA, NumVector3 maxA) = LibraryBounds(boxes.SideA);
-    Assert.Equal(Along(pivot, u), Along(minA, u), Tolerance);
-    Assert.Equal(Along(pivot, v) + 1.0f, Along(maxA, v), Tolerance);
-  }
-
-  /// <summary>
-  /// World bounds of a box, in the library frame.
-  /// </summary>
-  /// <param name="box">Stride box.</param>
-  /// <returns>Library-frame minimum and maximum.</returns>
-  private static (NumVector3 Min, NumVector3 Max) LibraryBounds(LevelBox box)
-  {
-    Matrix world = Matrix.Scaling(box.Scale) * Matrix.RotationQuaternion(box.Rotation) * Matrix.Translation(box.Center);
-    var unit = new BoundingBox(new Vector3(-0.5f), new Vector3(0.5f));
-    BoundingBox.Transform(ref unit, ref world, out BoundingBox bounds);
-    // Library y = −Stride z, so the Stride z extremes swap.
-    return (ToLibrary(new Vector3(bounds.Minimum.X, bounds.Minimum.Y, bounds.Maximum.Z)),
-            ToLibrary(new Vector3(bounds.Maximum.X, bounds.Maximum.Y, bounds.Minimum.Z)));
-  }
-
-  /// <summary>
   /// A non-positive thickness is rejected.
   /// </summary>
   [Fact]

@@ -13,8 +13,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="Thickness">Boundary thickness in metres, centred on the face plane.</param>
 /// <param name="FinishKeyA">Finish key of side A (facing minus); empty for no finish.</param>
 /// <param name="FinishKeyB">Finish key of side B (facing plus); empty for no finish.</param>
-/// <param name="Extensions">How far each half reaches past its edges to close outside corners (<see cref="FaceJoins"/>).</param>
-public sealed record FacePieceData(LilFaceRef Face, float Thickness, string FinishKeyA, string FinishKeyB, FaceExtensions Extensions);
+public sealed record FacePieceData(LilFaceRef Face, float Thickness, string FinishKeyA, string FinishKeyB);
 
 /// <summary>
 /// Reads a face piece's face, thickness and finishes from the map (UNDERTAKING_03, "Reading pieces").
@@ -72,8 +71,7 @@ public static class FacePieceReader
       return false;
     }
 
-    data = new FacePieceData(faceRef, map.BoundaryTypes[face.BoundaryType].Thickness, finishKeyA, finishKeyB,
-                             FaceJoins.Compute(space, map.BoundaryTypes, faceRef));
+    data = new FacePieceData(faceRef, map.BoundaryTypes[face.BoundaryType].Thickness, finishKeyA, finishKeyB);
     problem = null;
     return true;
   }

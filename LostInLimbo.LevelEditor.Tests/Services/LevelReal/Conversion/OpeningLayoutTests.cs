@@ -57,12 +57,22 @@ public sealed class OpeningLayoutTests
   };
 
   /// <summary>
+  /// In-plane axes of a panel: U and V, matching the library's panel frame (local X = U, local Z = V).
+  /// </summary>
+  private static (EnDimension U, EnDimension V) InPlaneAxes(EnDimension axis) => axis switch
+  {
+    EnDimension.X => (EnDimension.Y, EnDimension.Z),
+    EnDimension.Y => (EnDimension.X, EnDimension.Z),
+    _ => (EnDimension.X, EnDimension.Y),
+  };
+
+  /// <summary>
   /// Asserts a box spans the given panel-frame range along U, V and across the plane.
   /// </summary>
   private static void AssertSpan(LibraryBox box, EnDimension axis, NumVector3 pivot,
                                  (float Min, float Max) u, (float Min, float Max) v, float halfDepth)
   {
-    (EnDimension uAxis, EnDimension vAxis) = FaceJoins.InPlaneAxes(axis);
+    (EnDimension uAxis, EnDimension vAxis) = InPlaneAxes(axis);
     Assert.Equal(Along(pivot, uAxis) + u.Min, Along(box.Min, uAxis), Tolerance);
     Assert.Equal(Along(pivot, uAxis) + u.Max, Along(box.Max, uAxis), Tolerance);
     Assert.Equal(Along(pivot, vAxis) + v.Min, Along(box.Min, vAxis), Tolerance);

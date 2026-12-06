@@ -1,10 +1,16 @@
 # Current
-- UI can be get cut by geometry. Investigate why.
+- UI can be get visually cut by geometry if very close. Investigate why.
+
 - For some reason, stepping does not show bare wall/floor/ceiling first. Wait with this to after E6.
+
+- We will also likely need to reshuffle some files.
+  - CameraFraming does not have much to do with level realization itself, move it to utils
+  - Some classes probably will stay, other are part of placeholder realization and should go to separate namespace
 
 - First video for LiL on this, post in discord on my server.
 
 # Later
+- Fill outside-corner notches (cuts) from LevelGen map data once the library provides that information.
 - Profiling tests to make sure there are no memory leaks, especially with continuous generation.
 
 # Do it some eon

@@ -69,7 +69,6 @@ public sealed class FacePieceReaderTests
     Assert.Equal(Thickness, data.Thickness, 1e-6f);
     Assert.Equal("debug.fin.facade", data.FinishKeyA);
     Assert.Equal("debug.fin.wallpaper", data.FinishKeyB);
-    Assert.Equal(FaceExtensions.None, data.Extensions);
   }
 
   /// <summary>
