@@ -70,6 +70,38 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
+  /// Parts of a wide window are windows like a lone one: opening pieces with glass and the window frame colour.
+  /// </summary>
+  [Theory]
+  [InlineData("debug.geo.window.left")]
+  [InlineData("debug.geo.window.middle")]
+  [InlineData("debug.geo.window.right")]
+  public void OpeningPieces_WindowParts_AreWindows(string key)
+  {
+    // Act + Assert: Classified, glazed and coloured as a window.
+    Assert.True(DebugAssetCatalog.IsOpeningPiece(key));
+    Assert.True(DebugAssetCatalog.HasGlass(key));
+    Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.FrameColor(key));
+    Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.SillColor(key));
+  }
+
+  /// <summary>
+  /// Joined sides follow the key: left part at max U, right part at min U, middle part at both; others none.
+  /// </summary>
+  [Theory]
+  [InlineData("debug.geo.window.left", EnJoinedSides.MaxU)]
+  [InlineData("debug.geo.window.middle", EnJoinedSides.MinU | EnJoinedSides.MaxU)]
+  [InlineData("debug.geo.window.right", EnJoinedSides.MinU)]
+  [InlineData("debug.geo.window", EnJoinedSides.None)]
+  [InlineData("debug.geo.door", EnJoinedSides.None)]
+  [InlineData("debug.geo.wall", EnJoinedSides.None)]
+  public void JoinedSides_PerKey(string key, EnJoinedSides expected)
+  {
+    // Act + Assert: Sides decoded from the key.
+    Assert.Equal(expected, DebugAssetCatalog.JoinedSides(key));
+  }
+
+  /// <summary>
   /// Entity colours: every distinct kind of entity has its own colour; lamps share one; unknown is magenta.
   /// </summary>
   [Fact]

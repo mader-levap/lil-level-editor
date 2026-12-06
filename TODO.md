@@ -1,4 +1,12 @@
 # Current
+
+We have new version of level gen library. Implement new feature: links (windows that can be part of larger window).
+Plan for it.
+
+Implement new feature: corner filler data (`debug.geo.filler` and `debug.geo.filler3`) provided by level generator. Will require custom cube mesh with three materials for `debug.geo.filler3`.
+Plan for it.
+
+
 - UI can be get visually cut by geometry if very close. Investigate why.
 
 - For some reason, stepping does not show bare wall/floor/ceiling first. Wait with this to after E6.

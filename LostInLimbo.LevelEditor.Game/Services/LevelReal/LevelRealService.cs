@@ -336,7 +336,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="bounds">Bounds of everything drawn; grown by this piece.</param>
   private void SpawnOpeningPiece(Entity parent, string key, LilPiece piece, OpeningPieceData opening, ref BoundingBox bounds)
   {
-    OpeningBoxes boxes = OpeningLayout.Layout(piece.Position, piece.Rotation, opening, DebugAssetCatalog.HasGlass(key));
+    OpeningBoxes boxes = OpeningLayout.Layout(piece.Position, piece.Rotation, opening, DebugAssetCatalog.HasGlass(key),
+                                              DebugAssetCatalog.JoinedSides(key));
     LevelMaterials materials = Materials();
     Material frameMaterial = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FrameColor(key));
 

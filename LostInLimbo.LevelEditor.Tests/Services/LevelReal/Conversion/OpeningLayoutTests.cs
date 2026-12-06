@@ -146,6 +146,80 @@ public sealed class OpeningLayoutTests
     AssertSpan(Bounds(boxes.Glass), axis, pivot, (0.1f, 1.85f), (0.2f, 0.75f), OpeningLayout.GlassThickness / 2.0f);
   }
 
+  /// <summary>Inset of the wide-window part tests: 0.1 at min U, 0.2 at bottom, 0.15 at max U, 0.25 at top.</summary>
+  private static readonly LilInset PartInset = new(0.1f, 0.2f, 0.15f, 0.25f);
+
+  /// <summary>
+  /// The left part of a wide window has a jamb at min U only; sill, lintel and glass reach its max-U edge.
+  /// </summary>
+  [Theory]
+  [MemberData(nameof(Panels))]
+  public void Layout_WindowLeftPart_NoJambAtMaxU(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
+  {
+    // Arrange: 1 × 1 m window part.
+    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset);
+
+    // Act
+    OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true, EnJoinedSides.MaxU);
+
+    // Assert: Min-U jamb and lintel; sill, lintel and glass run from the jamb to U = 1.
+    float halfDepth = Depth / 2.0f + OpeningLayout.FrameProtrusion;
+    Assert.Equal(2, boxes.Frame.Count);
+    AssertSpan(Bounds(boxes.Frame[0]), axis, pivot, (0.0f, 0.1f), (0.0f, 1.0f), halfDepth);
+    AssertSpan(Bounds(boxes.Frame[1]), axis, pivot, (0.1f, 1.0f), (0.75f, 1.0f), halfDepth);
+    Assert.NotNull(boxes.Sill);
+    AssertSpan(Bounds(boxes.Sill), axis, pivot, (0.1f, 1.0f), (0.0f, 0.2f), halfDepth);
+    Assert.NotNull(boxes.Glass);
+    AssertSpan(Bounds(boxes.Glass), axis, pivot, (0.1f, 1.0f), (0.2f, 0.75f), OpeningLayout.GlassThickness / 2.0f);
+  }
+
+  /// <summary>
+  /// The right part of a wide window has a jamb at max U only; sill, lintel and glass reach its min-U edge.
+  /// </summary>
+  [Theory]
+  [MemberData(nameof(Panels))]
+  public void Layout_WindowRightPart_NoJambAtMinU(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
+  {
+    // Arrange: 1 × 1 m window part.
+    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset);
+
+    // Act
+    OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true, EnJoinedSides.MinU);
+
+    // Assert: Max-U jamb and lintel; sill, lintel and glass run from U = 0 to the jamb.
+    float halfDepth = Depth / 2.0f + OpeningLayout.FrameProtrusion;
+    Assert.Equal(2, boxes.Frame.Count);
+    AssertSpan(Bounds(boxes.Frame[0]), axis, pivot, (0.85f, 1.0f), (0.0f, 1.0f), halfDepth);
+    AssertSpan(Bounds(boxes.Frame[1]), axis, pivot, (0.0f, 0.85f), (0.75f, 1.0f), halfDepth);
+    Assert.NotNull(boxes.Sill);
+    AssertSpan(Bounds(boxes.Sill), axis, pivot, (0.0f, 0.85f), (0.0f, 0.2f), halfDepth);
+    Assert.NotNull(boxes.Glass);
+    AssertSpan(Bounds(boxes.Glass), axis, pivot, (0.0f, 0.85f), (0.2f, 0.75f), OpeningLayout.GlassThickness / 2.0f);
+  }
+
+  /// <summary>
+  /// A middle part of a wide window has no jambs; sill, lintel and glass span its full width.
+  /// </summary>
+  [Theory]
+  [MemberData(nameof(Panels))]
+  public void Layout_WindowMiddlePart_NoJambs(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
+  {
+    // Arrange: 1 × 1 m window part.
+    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset);
+
+    // Act
+    OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true, EnJoinedSides.MinU | EnJoinedSides.MaxU);
+
+    // Assert: Lintel only in the frame; sill, lintel and glass run edge to edge.
+    float halfDepth = Depth / 2.0f + OpeningLayout.FrameProtrusion;
+    Assert.Single(boxes.Frame);
+    AssertSpan(Bounds(boxes.Frame[0]), axis, pivot, (0.0f, 1.0f), (0.75f, 1.0f), halfDepth);
+    Assert.NotNull(boxes.Sill);
+    AssertSpan(Bounds(boxes.Sill), axis, pivot, (0.0f, 1.0f), (0.0f, 0.2f), halfDepth);
+    Assert.NotNull(boxes.Glass);
+    AssertSpan(Bounds(boxes.Glass), axis, pivot, (0.0f, 1.0f), (0.2f, 0.75f), OpeningLayout.GlassThickness / 2.0f);
+  }
+
   /// <summary>
   /// No inset gives no frame members at all.
   /// </summary>
