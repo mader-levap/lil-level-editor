@@ -236,7 +236,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
         {
           // Unknown key: a magenta box, so it cannot go unnoticed.
           chunkEntity ??= ChunkEntity(group);
-          SpawnBox(chunkEntity, $"{key} (unknown)", UnknownPieceLayout.Layout(piece.Position, piece.Rotation, piece.Scale),
+          SpawnBox(chunkEntity, $"{key} (unknown)", UnknownPieceLayout.Layout(piece.Position, piece.Rotation, piece.Scale, piece.Source.Kind),
                    Materials().Get(EnMaterialKind.Standard, DebugAssetCatalog.ErrorColor), ref bounds);
           unknownByKey[key] = unknownByKey.GetValueOrDefault(key) + 1;
           counts.Unknown++;

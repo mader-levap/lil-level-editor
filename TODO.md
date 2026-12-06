@@ -1,11 +1,7 @@
 # Current
 
-We have new version of level gen library. Implement new feature: links (windows that can be part of larger window).
-Plan for it.
-
 Implement new feature: corner filler data (`debug.geo.filler` and `debug.geo.filler3`) provided by level generator. Will require custom cube mesh with three materials for `debug.geo.filler3`.
 Plan for it.
-
 
 - UI can be get visually cut by geometry if very close. Investigate why.
 
@@ -18,7 +14,6 @@ Plan for it.
 - First video for LiL on this, post in discord on my server.
 
 # Later
-- Fill outside-corner notches (cuts) from LevelGen map data once the library provides that information.
 - Profiling tests to make sure there are no memory leaks, especially with continuous generation.
 
 # Do it some eon
