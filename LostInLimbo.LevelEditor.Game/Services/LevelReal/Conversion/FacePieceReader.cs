@@ -21,9 +21,6 @@ public sealed record FacePieceData(LilFaceRef Face, float Thickness, string Fini
 /// </summary>
 public static class FacePieceReader
 {
-  /// <summary>Index of "no finish" in the face finish fields (theme default).</summary>
-  private const ushort NoFinish = 0;
-
   /// <summary>Index of "no boundary" (open face) in the face boundary field.</summary>
   private const ushort NoBoundary = 0;
 
@@ -65,7 +62,7 @@ public static class FacePieceReader
       return false;
     }
 
-    if (!TryFinishKey(map, face.FinishA, out string? finishKeyA) || !TryFinishKey(map, face.FinishB, out string? finishKeyB))
+    if (!FinishKeys.TryResolve(map, face.FinishA, out string? finishKeyA) || !FinishKeys.TryResolve(map, face.FinishB, out string? finishKeyB))
     {
       problem = $"face {faceRef.Cell}/{faceRef.Axis} has a finish index out of range ({face.FinishA}, {face.FinishB})";
       return false;
@@ -73,30 +70,6 @@ public static class FacePieceReader
 
     data = new FacePieceData(faceRef, map.BoundaryTypes[face.BoundaryType].Thickness, finishKeyA, finishKeyB);
     problem = null;
-    return true;
-  }
-
-  /// <summary>
-  /// Resolves a finish index to its key.
-  /// </summary>
-  /// <param name="map">The map.</param>
-  /// <param name="finish">Finish index; 0 = none.</param>
-  /// <param name="key">The key; empty for no finish.</param>
-  /// <returns>False when the index or its string is out of range.</returns>
-  private static bool TryFinishKey(LilMap map, ushort finish, [NotNullWhen(true)] out string? key)
-  {
-    key = null;
-    if (finish == NoFinish)
-    {
-      key = string.Empty;
-      return true;
-    }
-    if (finish >= map.Finishes.Count) return false;
-
-    int stringIndex = map.Finishes[finish].Key;
-    if (stringIndex < 0 || stringIndex >= map.Strings.Count) return false;
-
-    key = map.Strings[stringIndex];
     return true;
   }
 }

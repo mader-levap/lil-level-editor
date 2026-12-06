@@ -70,6 +70,22 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
+  /// Both filler keys are fillers; only the three-finish one needs the per-axis cube; other keys are no fillers.
+  /// </summary>
+  [Fact]
+  public void FillerPieces_Classification()
+  {
+    // Act + Assert: Classification.
+    Assert.True(DebugAssetCatalog.IsFillerPiece("debug.geo.filler"));
+    Assert.True(DebugAssetCatalog.IsFillerPiece("debug.geo.filler3"));
+    Assert.False(DebugAssetCatalog.IsFillerPiece("debug.geo.wall"));
+    Assert.False(DebugAssetCatalog.IsThreeFinishFiller("debug.geo.filler"));
+    Assert.True(DebugAssetCatalog.IsThreeFinishFiller("debug.geo.filler3"));
+    Assert.False(DebugAssetCatalog.IsOpeningPiece("debug.geo.filler"));
+    Assert.False(DebugAssetCatalog.IsFacePiece("debug.geo.filler"));
+  }
+
+  /// <summary>
   /// Parts of a wide window are windows like a lone one: opening pieces with glass and the window frame colour.
   /// </summary>
   [Theory]

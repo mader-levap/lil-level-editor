@@ -97,6 +97,7 @@ parent.AddChild(entity);                       // or scene.Entities.Add(entity)
 
 - **Cleanup:** removing an entity from the scene (`entity.Scene = null`, or removing its parent) removes its children too. GPU buffers of models generated at runtime are ours: keep a list and `Dispose()` them when the service shuts down (the spike does this). The shared unit cube lives as long as the service.
 - Glass and overlay geometry: set `ModelComponent.IsShadowCaster = false`.
+- Notch fillers whose finishes differ (`debug.geo.filler3`) use `LevelMeshes.UnitCubeByAxis`: Stride's cube data regrouped into three meshes (`MaterialIndex` 0–2) sharing one vertex and index buffer; each entity overrides `Materials[0..2]`. Slots follow **library** axes: 0 = X (Stride X), 1 = Y (Stride Z), 2 = Z (Stride Y).
 - Window glass is a flat two-sided pane (`PlaneProceduralModel { Normal = UpZ, GenerateBackFace = true }`), not a cube: a cube's end faces add a translucent layer where the panes of a wide window (joined openings) meet, which shows as a seam.
 
 ## 3. Lights

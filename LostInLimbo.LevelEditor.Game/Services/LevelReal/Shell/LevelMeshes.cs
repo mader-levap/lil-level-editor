@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
@@ -25,6 +26,9 @@ public sealed class LevelMeshes : IDisposable
 
   /// <summary>Unit cube; null until first requested.</summary>
   private Model? _unitCube;
+
+  /// <summary>Unit cube with one material slot per axis; null until first requested.</summary>
+  private Model? _unitCubeByAxis;
 
   /// <summary>Unit two-sided pane; null until first requested.</summary>
   private Model? _unitPane;
@@ -67,6 +71,24 @@ public sealed class LevelMeshes : IDisposable
       ObjectDisposedException.ThrowIf(_disposed, this);
       _unitCube ??= Generate(new CubeProceduralModel { Size = Vector3.One });
       return _unitCube;
+    }
+  }
+
+  /// <summary>
+  /// Unit cube like <see cref="UnitCube"/>, but with three meshes, one per material slot, so each pair of opposite
+  /// sides can take its own material (notch fillers whose finishes differ). Slots follow <b>library</b> axes
+  /// (<see cref="AxisCubeSplit"/>): 0 = sides perpendicular to library X (Stride X), 1 = library Y (Stride Z),
+  /// 2 = library Z (Stride Y). Override all three per entity; the shared model stays untouched.
+  /// </summary>
+  /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
+  /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
+  public Model UnitCubeByAxis
+  {
+    get
+    {
+      ObjectDisposedException.ThrowIf(_disposed, this);
+      _unitCubeByAxis ??= CreateCubeByAxis();
+      return _unitCubeByAxis;
     }
   }
 
@@ -202,10 +224,56 @@ public sealed class LevelMeshes : IDisposable
     foreach (Buffer buffer in _ownedBuffers) buffer.Dispose();
     _ownedBuffers.Clear();
     _unitCube = null;
+    _unitCubeByAxis = null;
     _unitPane = null;
     _unitCapsule = null;
     _unitCylinder = null;
     _unitCone = null;
+  }
+
+  /// <summary>
+  /// Builds <see cref="UnitCubeByAxis"/>: Stride's own cube data (winding and normals as <see cref="UnitCube"/>), its
+  /// triangles regrouped per axis, one shared vertex and index buffer, and three meshes drawing one run each.
+  /// </summary>
+  /// <returns>The model; its buffers are owned by this mesh set.</returns>
+  /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
+  private Model CreateCubeByAxis()
+  {
+    GraphicsDevice graphicsDevice = _services.GetService<IGraphicsDeviceService>()?.GraphicsDevice
+      ?? throw new InvalidOperationException("LevelMeshes: the graphics device does not exist yet.");
+
+    GeometricMeshData<VertexPositionNormalTexture> data = GeometricPrimitive.Cube.New(Vector3.One, toLeftHanded: false);
+    var normals = new Vector3[data.Vertices.Length];
+    for (int index = 0; index < normals.Length; index++) normals[index] = data.Vertices[index].Normal;
+    AxisCubeSplitResult split = AxisCubeSplit.Split(normals, data.Indices);
+
+    Buffer vertexBuffer = Buffer.Vertex.New(graphicsDevice, data.Vertices, GraphicsResourceUsage.Immutable);
+    _ownedBuffers.Add(vertexBuffer);
+    Buffer indexBuffer = Buffer.Index.New(graphicsDevice, split.Indices, GraphicsResourceUsage.Immutable);
+    _ownedBuffers.Add(indexBuffer);
+
+    var bounds = new BoundingBox(new Vector3(-0.5f), new Vector3(0.5f));
+    var model = new Model();
+    for (int slot = 0; slot < AxisCubeSplit.SlotCount; slot++)
+    {
+      IndexRun run = split.Runs[slot];
+      model.Meshes.Add(new Mesh
+      {
+        Draw = new MeshDraw
+        {
+          PrimitiveType = PrimitiveType.TriangleList,
+          StartLocation = run.Start,
+          DrawCount = run.Count,
+          VertexBuffers = [new VertexBufferBinding(vertexBuffer, VertexPositionNormalTexture.Layout, data.Vertices.Length)],
+          IndexBuffer = new IndexBufferBinding(indexBuffer, is32Bit: true, split.Indices.Length),
+        },
+        // Needed for frustum culling; a mesh without bounds is culled away.
+        BoundingBox = bounds,
+        MaterialIndex = slot,
+      });
+      model.Materials.Add(new MaterialInstance());
+    }
+    return model;
   }
 
   /// <summary>

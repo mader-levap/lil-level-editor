@@ -95,11 +95,14 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     /// <summary>Entity pieces drawn.</summary>
     public int Entities { get; set; }
 
+    /// <summary>Notch filler pieces drawn.</summary>
+    public int Fillers { get; set; }
+
     /// <summary>Pieces with an unknown key, drawn as magenta boxes.</summary>
     public int Unknown { get; set; }
 
     /// <summary>Everything drawn.</summary>
-    public int Total => Faces + Openings + Entities + Unknown;
+    public int Total => Faces + Openings + Entities + Fillers + Unknown;
   }
 
   /// <summary>Game services; the engine systems are resolved from them on first use.</summary>
@@ -220,6 +223,18 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
           SpawnOpeningPiece(chunkEntity, key, piece, opening, ref bounds);
           counts.Openings++;
         }
+        else if (DebugAssetCatalog.IsFillerPiece(key))
+        {
+          if (!FillerPieceReader.TryRead(map, piece, out FillerPieceData? filler, out string? problem))
+          {
+            problems.Add($"piece {pieceIndex} ({key}): {problem}");
+            continue;
+          }
+
+          chunkEntity ??= ChunkEntity(group);
+          SpawnFillerPiece(chunkEntity, key, piece, filler, ref bounds);
+          counts.Fillers++;
+        }
         else if (DebugAssetCatalog.IsKnownEntity(key))
         {
           if (!EntityPieceReader.TryRead(map, piece, out EntityPieceData? entityData, out string? problem))
@@ -324,6 +339,35 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     SpawnBox(entity, "A", boxes.SideA, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(face.FinishKeyA)), ref bounds);
     SpawnBox(entity, "B", boxes.SideB, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(face.FinishKeyB)), ref bounds);
     parent.AddChild(entity);
+  }
+
+  /// <summary>
+  /// Spawns a notch filler: a plain box in its X finish colour when all finishes are equal, otherwise the
+  /// per-axis cube with one finish colour per pair of opposite sides.
+  /// </summary>
+  /// <param name="parent">Chunk entity.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="filler">Filler data read from the map.</param>
+  /// <param name="bounds">Bounds of everything drawn; grown by this piece.</param>
+  private void SpawnFillerPiece(Entity parent, string key, LilPiece piece, FillerPieceData filler, ref BoundingBox bounds)
+  {
+    LevelBox box = FillerLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
+    LevelMaterials materials = Materials();
+    Material materialX = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyX));
+    string name = $"{key} {piece.Position}";
+
+    if (!DebugAssetCatalog.IsThreeFinishFiller(key))
+    {
+      SpawnBox(parent, name, box, materialX, ref bounds);
+      return;
+    }
+
+    // Slot 0 (X) is set by SpawnMesh; slots 1 (Y) and 2 (Z) per component, the shared model stays untouched.
+    Entity entity = SpawnMesh(parent, name, Meshes().UnitCubeByAxis, UnitHalfExtent, box, materialX, ref bounds);
+    ModelComponent model = entity.Get<ModelComponent>();
+    model.Materials[AxisCubeSplit.SlotY] = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyY));
+    model.Materials[AxisCubeSplit.SlotZ] = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyZ));
   }
 
   /// <summary>
@@ -492,7 +536,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     string unknown = unknownByKey.Count == 0
       ? "none"
       : string.Join(", ", unknownByKey.Select(entry => $"{entry.Key} × {entry.Value}"));
-    Log.Info($"LevelReal: built {counts.Faces} face, {counts.Openings} opening and {counts.Entities} entity pieces; "
+    Log.Info($"LevelReal: built {counts.Faces} face, {counts.Openings} opening, {counts.Fillers} filler and {counts.Entities} entity pieces; "
              + $"unknown keys (magenta): {unknown}; broken: {problems.Count}.");
 
     foreach (string problem in problems.Take(MaxReportedProblems))
