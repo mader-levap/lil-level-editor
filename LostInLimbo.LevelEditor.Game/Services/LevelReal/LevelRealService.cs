@@ -348,7 +348,10 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     }
     if (boxes.Glass != null)
     {
-      Entity glass = SpawnBox(entity, "Glass", boxes.Glass, materials.Get(EnMaterialKind.Glass, DebugAssetCatalog.GlassColor), ref bounds);
+      // A flat two-sided pane (not a cube): no end faces, so the panes of a wide window meet without a seam.
+      // The glass box's across-plane axis is Stride local Z, the pane's normal.
+      Entity glass = SpawnMesh(entity, "Glass", Meshes().UnitPane, UnitHalfExtent, boxes.Glass,
+                               materials.Get(EnMaterialKind.Glass, DebugAssetCatalog.GlassColor), ref bounds);
       glass.Get<ModelComponent>().IsShadowCaster = false;
     }
     if (boxes.Sill != null)

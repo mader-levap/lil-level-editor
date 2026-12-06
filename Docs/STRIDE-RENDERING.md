@@ -97,6 +97,7 @@ parent.AddChild(entity);                       // or scene.Entities.Add(entity)
 
 - **Cleanup:** removing an entity from the scene (`entity.Scene = null`, or removing its parent) removes its children too. GPU buffers of models generated at runtime are ours: keep a list and `Dispose()` them when the service shuts down (the spike does this). The shared unit cube lives as long as the service.
 - Glass and overlay geometry: set `ModelComponent.IsShadowCaster = false`.
+- Window glass is a flat two-sided pane (`PlaneProceduralModel { Normal = UpZ, GenerateBackFace = true }`), not a cube: a cube's end faces add a translucent layer where the panes of a wide window (joined openings) meet, which shows as a seam.
 
 ## 3. Lights
 

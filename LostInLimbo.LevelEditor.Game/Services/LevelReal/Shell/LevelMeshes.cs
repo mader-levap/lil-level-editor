@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Stride.Core;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
+using Stride.Graphics.GeometricPrimitives;
 using Stride.Rendering;
 using Stride.Rendering.ProceduralModels;
 using Buffer = Stride.Graphics.Buffer;
@@ -24,6 +25,9 @@ public sealed class LevelMeshes : IDisposable
 
   /// <summary>Unit cube; null until first requested.</summary>
   private Model? _unitCube;
+
+  /// <summary>Unit two-sided pane; null until first requested.</summary>
+  private Model? _unitPane;
 
   /// <summary>Unit capsule; null until first requested.</summary>
   private Model? _unitCapsule;
@@ -63,6 +67,27 @@ public sealed class LevelMeshes : IDisposable
       ObjectDisposedException.ThrowIf(_disposed, this);
       _unitCube ??= Generate(new CubeProceduralModel { Size = Vector3.One });
       return _unitCube;
+    }
+  }
+
+  /// <summary>
+  /// Unit pane: a flat 1 × 1 m rectangle in local X/Y (normal along local Z), centred on its origin, made of two
+  /// faces back to back so it is visible from both sides; no thickness, so neighbouring panes meet without a
+  /// visible seam (glass). One material slot (index 0).
+  /// </summary>
+  /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
+  public Model UnitPane
+  {
+    get
+    {
+      ObjectDisposedException.ThrowIf(_disposed, this);
+      _unitPane ??= Generate(new PlaneProceduralModel
+      {
+        Size = Vector2.One,
+        Normal = NormalDirection.UpZ,
+        GenerateBackFace = true,
+      });
+      return _unitPane;
     }
   }
 
@@ -177,6 +202,7 @@ public sealed class LevelMeshes : IDisposable
     foreach (Buffer buffer in _ownedBuffers) buffer.Dispose();
     _ownedBuffers.Clear();
     _unitCube = null;
+    _unitPane = null;
     _unitCapsule = null;
     _unitCylinder = null;
     _unitCone = null;

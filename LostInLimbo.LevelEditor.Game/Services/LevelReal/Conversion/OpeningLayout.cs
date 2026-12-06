@@ -10,7 +10,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </summary>
 /// <param name="Frame">Frame members except the bottom one (jambs, lintel); only the edges with a margin.</param>
 /// <param name="Sill">Bottom member (window sill, door threshold); null when the bottom margin is 0.</param>
-/// <param name="Glass">Glass pane over the clear area; null when the opening has none.</param>
+/// <param name="Glass">Glass pane over the clear area, centred on the wall plane; null when the opening has none.
+/// Drawn as a flat two-sided pane, so only its centre, rotation and in-plane size matter.</param>
 public sealed record OpeningBoxes(IReadOnlyList<LevelBox> Frame, LevelBox? Sill, LevelBox? Glass);
 
 /// <summary>
@@ -32,7 +33,10 @@ public static class OpeningLayout
   /// <summary>How far the frame stands out of each wall surface, metres.</summary>
   public const float FrameProtrusion = 0.02f;
 
-  /// <summary>Thickness of the glass pane, metres; centred on the wall plane.</summary>
+  /// <summary>
+  /// Thickness of the glass pane's placement box, metres; centred on the wall plane. The pane itself is drawn
+  /// flat, so this only sizes the box (bounds).
+  /// </summary>
   public const float GlassThickness = 0.02f;
 
   /// <summary>
