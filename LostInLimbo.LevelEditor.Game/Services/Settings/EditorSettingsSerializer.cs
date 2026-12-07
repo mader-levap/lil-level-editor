@@ -93,6 +93,7 @@ public static class EditorSettingsSerializer
       ?? throw new ArgumentException("Level generation settings must not be null.", nameof(settings));
     if (levelGen.Properties == null) throw new ArgumentException("Saved properties must not be null.", nameof(settings));
     if (levelGen.Configuration == null) throw new ArgumentException("Saved configuration form must not be null.", nameof(settings));
+    if (settings.Ui == null) throw new ArgumentException("UI settings must not be null.", nameof(settings));
 
     if (levelGen.Properties.ConfigVersion != CnfLevelGeneration.CurrentConfigVersion)
     {

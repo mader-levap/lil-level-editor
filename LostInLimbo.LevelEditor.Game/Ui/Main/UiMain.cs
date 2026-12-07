@@ -3,6 +3,7 @@ using Gum;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Settings;
+using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Services.SystemInfo;
 using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
@@ -50,6 +51,15 @@ public sealed class UiMain : SyncScript
   /// <summary>Debug overlay labels pinned to 3D points; null until the Gum UI is built.</summary>
   private GumWorldLabels? _worldLabels;
 
+  /// <summary>Editor settings service; null until the Gum UI is built. The only writer of the settings file.</summary>
+  private ISettingsService? _settingsService;
+
+  /// <summary>Level realization (debug overlay toggle); null until the Gum UI is built.</summary>
+  private ILevelRealService? _levelRealService;
+
+  /// <summary>Settings loaded when the UI was built; sections are replaced with the current state on shutdown.</summary>
+  private DatEditorSettings _loadedSettings = DatEditorSettings.Default;
+
   /// <inheritdoc />
   public override void Start()
   {
@@ -59,8 +69,8 @@ public sealed class UiMain : SyncScript
   /// <inheritdoc />
   public override void Cancel()
   {
-    // Shutdown: keep the level generation forms for the next start.
-    _gumLevelGenPanel?.SaveSettings();
+    // Shutdown: keep the level generation forms and the basic UI state for the next start.
+    SaveSettings();
 
     // Panels release their resources (drawing resources, log subscriptions) with the script.
     _gumLevelGenPanel?.Dispose();
@@ -91,6 +101,22 @@ public sealed class UiMain : SyncScript
   }
 
   /// <summary>
+  /// Saves the editor settings once, with every section taken from the current UI: the level generation forms and
+  /// the basic UI state (open overlay, view toggles). Does nothing when the UI was never built.
+  /// </summary>
+  private void SaveSettings()
+  {
+    if (_settingsService == null || _levelRealService == null) return; // UI never built: nothing to save
+
+    DatEditorSettings settings = _loadedSettings with
+    {
+      LevelGen = _gumLevelGenPanel?.CaptureSettings() ?? _loadedSettings.LevelGen,
+      Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible),
+    };
+    if (_settingsService.Save(settings)) _loadedSettings = settings;
+  }
+
+  /// <summary>
   /// Builds the Gum UI once, as soon as Gum is initialized (by <c>LostInLimboEditor</c>).
   /// </summary>
   /// <exception cref="InvalidOperationException">A required service is not registered.</exception>
@@ -110,6 +136,12 @@ public sealed class UiMain : SyncScript
 
     // Set before building: a build that fails part-way must not run again and add duplicates.
     _uiBuilt = true;
+    _settingsService = settingsService;
+    _levelRealService = levelRealService;
+
+    // Basic UI state of the last session. The debug overlay flag goes first: the view toolbar reads it when built.
+    _loadedSettings = settingsService.Load();
+    levelRealService.DebugOverlayVisible = _loadedSettings.Ui.DebugOverlayVisible;
 
     // World labels first, so the app bar, overlays and toolbars are drawn over them. Their script is added in code
     // (not in the scene) with a priority that runs it after the camera controller.
@@ -137,5 +169,8 @@ public sealed class UiMain : SyncScript
     // Toolbars last, so they are drawn over the overlays' full-window roots.
     new GumViewToolbar(levelRealService).Build();
     new GumEditorToolbar(_overlaySwitcher).Build();
+
+    // Reopen the overlay of the last session; the editor toolbar follows through CurrentChanged.
+    _overlaySwitcher.Show(UiStateSettings.RestoreOverlay(_loadedSettings.Ui));
   }
 }

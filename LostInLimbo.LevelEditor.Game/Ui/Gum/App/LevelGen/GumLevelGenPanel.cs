@@ -80,10 +80,10 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   /// </summary>
   private readonly ILevelRealService? _levelRealService;
 
-  /// <summary>Editor settings service (form state is loaded on build and saved on request).</summary>
+  /// <summary>Editor settings service (form state is loaded on build; <c>UiMain</c> saves the file).</summary>
   private readonly ISettingsService _settingsService;
 
-  /// <summary>Settings loaded on build; sections this panel does not own are saved back unchanged.</summary>
+  /// <summary>Settings loaded on build; members of the level generation section the forms do not own are kept.</summary>
   private DatEditorSettings _loadedSettings = DatEditorSettings.Default;
 
   /// <summary>Status log model.</summary>
@@ -195,22 +195,19 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   }
 
   /// <summary>
-  /// Saves the forms' state to the editor settings (call on shutdown). Does nothing before
-  /// <see cref="Build"/>.
+  /// Captures the forms' state as the level generation settings section (the caller saves the file, on
+  /// shutdown).
   /// </summary>
-  public void SaveSettings()
+  /// <returns>The section; null before <see cref="Build"/> (forms never built: nothing to save).</returns>
+  public DatLevelGenSettings? CaptureSettings()
   {
-    if (_root == null) return; // forms never built: nothing to save
+    if (_root == null) return null;
 
-    DatEditorSettings settings = _loadedSettings with
+    return _loadedSettings.LevelGen with
     {
-      LevelGen = _loadedSettings.LevelGen with
-      {
-        Properties = _propertiesPanel.BuildProps(),
-        Configuration = _configPanel.State,
-      },
+      Properties = _propertiesPanel.BuildProps(),
+      Configuration = _configPanel.State,
     };
-    if (_settingsService.Save(settings)) _loadedSettings = settings;
   }
 
   /// <inheritdoc />

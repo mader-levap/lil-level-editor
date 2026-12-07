@@ -29,5 +29,8 @@ public sealed record DatEditorSettings
   /// <summary>Level generation overlay settings.</summary>
   public DatLevelGenSettings LevelGen { get; init; } = DatLevelGenSettings.Default;
 
+  /// <summary>Basic UI state (open overlay, view toggles).</summary>
+  public DatUiSettings Ui { get; init; } = DatUiSettings.Default;
+
   #endregion
 }
