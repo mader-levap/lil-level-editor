@@ -262,7 +262,6 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
         if (value) _root.AddChild(_overlayRoot);
         else _root.RemoveChild(_overlayRoot);
       }
-      Log.Info($"Debug overlay {(value ? "shown" : "hidden")}.");
     }
   }
 
@@ -1046,9 +1045,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     string unknown = unknownByKey.Count == 0
       ? "none"
       : string.Join(", ", unknownByKey.Select(entry => $"{entry.Key} × {entry.Value}"));
-    Log.Info($"LevelReal: {kind} ({_chunkEntities.Count} chunks shown); drew {counts.Faces} face, {counts.Openings} opening, {counts.Fillers} filler and {counts.Entities} entity pieces; "
-             + $"unknown keys (magenta): {unknown}; broken: {problems.Count}; "
-             + $"overlay: {overlay.Chunks} chunks, {overlay.ReservedCells} reserved cells, {overlay.Areas} areas, broken reservations: {overlay.Problems.Count}.");
+    Log.Info($"LevelReal: {kind} ({_chunkEntities.Count} chunks shown); drew {counts.Faces} face(s), {counts.Openings} opening(s), {counts.Fillers} filler(s) and {counts.Entities} entity piece(s); "
+             + $"unknown keys: {unknown}; broken: {problems.Count}; "
+             + $"overlay: {overlay.Chunks} chunk(s), {overlay.ReservedCells} reserved cell(s), {overlay.Areas} area(s), {overlay.Problems.Count} broken reservation(s).");
 
     foreach (string problem in problems.Take(MaxReportedProblems))
     {
@@ -1087,7 +1086,6 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
     camera.Entity.Transform.Position = placement.Position;
     camera.Entity.Transform.Rotation = placement.Rotation;
-    Log.Info($"LevelReal: camera framed ({mode}).");
     return true;
   }
 

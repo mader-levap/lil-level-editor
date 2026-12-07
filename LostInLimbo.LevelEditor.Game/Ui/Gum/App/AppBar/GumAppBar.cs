@@ -11,19 +11,22 @@ using LostInLimbo.LevelEditor.Ui.Gum.Theme;
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
 
 /// <summary>
-/// Gum app bar: a translucent full-width strip at the top of the window showing app name
-/// and author on the left, and version and build type (colored) on the right.
+/// Gum app bar: a translucent full-width strip at the top of the window showing app name, author,
+/// version and build type (colored) on the left, and the frame rate on the right.
 /// </summary>
 public sealed class GumAppBar
 {
   /// <summary>Height of the app bar in pixels. Other UI starts below this inset.</summary>
   public const float Height = 28;
 
-  /// <summary>Spacing between the right-hand labels, in pixels.</summary>
-  private const float RightLabelSpacing = 10;
+  /// <summary>Spacing between the left-hand labels, in pixels.</summary>
+  private const float LabelSpacing = 10;
 
   /// <summary>System info source.</summary>
   private readonly ISystemInfoService _systemInfo;
+
+  /// <summary>Frame rate label; null until <see cref="Build"/> is called.</summary>
+  private Label? _fpsLabel;
 
   /// <summary>
   /// Creates the app bar. Call <see cref="Build"/> to create its visuals.
@@ -54,33 +57,49 @@ public sealed class GumAppBar
     bar.WidthUnits = DimensionUnitType.RelativeToParent; // full window width
     bar.Height = Height;
 
-    Label appLabel = GumUiFactory.CreateLabel($"{_systemInfo.GetName()} © by {_systemInfo.GetAuthor()}", EditorTheme.Palette.TextPrimary);
-    appLabel.Anchor(Anchor.Left);
-    appLabel.X = GumUiFactory.TextMargin;
+    Label fpsLabel = GumUiFactory.CreateLabel(AppBarFpsFormat.Placeholder, EditorTheme.Palette.TextPrimary);
+    fpsLabel.Anchor(Anchor.Right);
+    fpsLabel.X = -GumUiFactory.TextMargin;
 
-    bar.AddChild(appLabel);
-    bar.AddChild(CreateRightGroup());
+    bar.AddChild(CreateLeftGroup());
+    bar.AddChild(fpsLabel);
     bar.AddToRoot();
     Root = bar;
+    _fpsLabel = fpsLabel;
   }
 
   /// <summary>
-  /// Creates the right-aligned group with version and build labels.
+  /// Shows a new frame rate measurement. Does nothing before <see cref="Build"/>.
+  /// </summary>
+  /// <param name="framesPerSecond">Frames per second.</param>
+  /// <param name="timePerFrame">Average frame time.</param>
+  public void UpdateFps(float framesPerSecond, TimeSpan timePerFrame)
+  {
+    if (_fpsLabel == null) return; // not built yet
+    _fpsLabel.Text = AppBarFpsFormat.Format(framesPerSecond, timePerFrame);
+  }
+
+  /// <summary>
+  /// Creates the left-aligned group with app name/author, version and build labels.
   /// </summary>
   /// <returns>Horizontal stack container.</returns>
-  private ContainerRuntime CreateRightGroup()
+  private ContainerRuntime CreateLeftGroup()
   {
     var group = new ContainerRuntime
     {
       ChildrenLayout = ChildrenLayout.LeftToRightStack,
-      StackSpacing = RightLabelSpacing,
+      StackSpacing = LabelSpacing,
     };
-    group.Anchor(Anchor.Right);
-    group.X = -GumUiFactory.TextMargin;
+    group.Anchor(Anchor.Left);
+    group.X = GumUiFactory.TextMargin;
     group.Width = 0;
     group.WidthUnits = DimensionUnitType.RelativeToChildren;
     group.Height = 0;
     group.HeightUnits = DimensionUnitType.RelativeToParent;
+
+    Label appLabel = GumUiFactory.CreateLabel($"{_systemInfo.GetName()} © by {_systemInfo.GetAuthor()}", EditorTheme.Palette.TextPrimary);
+    appLabel.Anchor(Anchor.CenterVertically);
+    group.AddChild(appLabel);
 
     Label versionLabel = GumUiFactory.CreateLabel($"v. {_systemInfo.GetVersion()}", EditorTheme.Palette.TextPrimary);
     versionLabel.Anchor(Anchor.CenterVertically);

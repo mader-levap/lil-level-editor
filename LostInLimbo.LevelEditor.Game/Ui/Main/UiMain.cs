@@ -12,6 +12,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 using LostInLimbo.LevelEditor.Ui.Gum.App.View;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.WorldLabels;
 using Stride.Engine;
+using Stride.Games;
 using Stride.Input;
 
 namespace LostInLimbo.LevelEditor.Ui.Main;
@@ -34,10 +35,13 @@ public sealed class UiMain : SyncScript
   private const Keys CloseOverlayKey = Keys.Escape;
 
   /// <summary>
-  /// Whether the Gum UI was built. The app bar and toolbars are not kept in fields: the Gum root
+  /// Whether the Gum UI was built. The toolbars are not kept in fields: the Gum root
   /// holds their visuals, and their button handlers keep them alive.
   /// </summary>
   private bool _uiBuilt;
+
+  /// <summary>App bar (frame rate display); null until the Gum UI is built.</summary>
+  private GumAppBar? _appBar;
 
   /// <summary>Keeps at most one overlay visible; driven by the Gum toolbar.</summary>
   private readonly OverlaySwitcher _overlaySwitcher = new();
@@ -98,6 +102,10 @@ public sealed class UiMain : SyncScript
     float deltaSeconds = (float)Game.UpdateTime.Elapsed.TotalSeconds;
     _gumLevelGenPanel?.Update(deltaSeconds);
     _gumLevelInfoPanel?.Update(deltaSeconds);
+
+    // Rendered frames, not update ticks. Stride averages them and recalculates about once per second.
+    GameTime drawTime = Game.DrawTime;
+    if (drawTime.FramePerSecondUpdated) _appBar?.UpdateFps(drawTime.FramePerSecond, drawTime.TimePerFrame);
   }
 
   /// <summary>
@@ -152,7 +160,9 @@ public sealed class UiMain : SyncScript
     worldLabelsScript.Initialize(levelRealService, worldLabels);
     Entity.Add(worldLabelsScript);
 
-    new GumAppBar(systemInfo).Build();
+    var appBar = new GumAppBar(systemInfo);
+    appBar.Build();
+    _appBar = appBar;
 
     var levelGenPanel = new GumLevelGenPanel(levelGenService, settingsService, levelRealService);
     levelGenPanel.Build();

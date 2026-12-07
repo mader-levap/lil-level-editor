@@ -2,13 +2,8 @@
 
 - UI can be get visually obscured by geometry if very close. Bug in Gum, reported.
 
-- Do E5.
-
-
 - Apparently, it is possible to show Gum text in 3D while it being still hidden by geometry via render target.
 Investigate and plan it. Write up results to STRIDE-RENDERING.md in section 5.
-
-- For some reason, stepping does not show bare wall/floor/ceiling first. Wait with this to after E6.
 
 - We will also likely need to reshuffle some files.
   - CameraFraming does not have much to do with level realization itself, move it to utils
