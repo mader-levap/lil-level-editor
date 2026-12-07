@@ -7,8 +7,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal;
 /// Decides when the level realization should look for a newly published world. Engine-free.
 /// </summary>
 /// <remarks>
-/// <c>ILevelGenService.World()</c> deep-copies the world on every call, so it must not be polled every
-/// frame. A run publishes a world when its result changes (every Step passes through Running back to
+/// <c>ILevelGenService.World()</c> copies the world once per published state; this cheap check still decides
+/// when a redraw is due. A run publishes a world when its result changes (every Step passes through Running back to
 /// Paused, a Start ends as Finished), and a new run from scratch brings new run inputs. A fast Step can pass
 /// through Running between two polls, so the service's command version is compared too. Same idea as
 /// <c>LevelInfoRefreshCheck</c> of the Level Info panel.

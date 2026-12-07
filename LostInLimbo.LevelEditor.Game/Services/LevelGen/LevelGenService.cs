@@ -59,6 +59,11 @@ public interface ILevelGenService
   /// Get generated world.
   /// </summary>
   /// <returns>Generated world or null if world is not available.</returns>
+  /// <remarks>
+  /// The world is copied from the generator once per published state and the same instance is returned to every
+  /// caller until the state changes (a run ends, a new command starts). It is shared: treat it as read-only. Call on
+  /// the game thread.
+  /// </remarks>
   LilWorld? World();
 
   /// <summary>
@@ -92,6 +97,15 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
 
   /// <summary>Properties and configuration of the run last started from scratch; null before the first run and after <see cref="Clear"/>.</summary>
   private LevelGenRunInputs? _runInputs;
+
+  /// <summary>World returned by the last <see cref="World"/> call that copied it; shared by all callers.</summary>
+  private LilWorld? _cachedWorld;
+
+  /// <summary>Status observed when <see cref="_cachedWorld"/> was copied (compared by reference); null before the first copy.</summary>
+  private GenerationStatus? _cachedWorldStatus;
+
+  /// <summary><see cref="CommandVersion"/> observed when <see cref="_cachedWorld"/> was copied.</summary>
+  private long _cachedWorldVersion;
 
   /// <inheritdoc />
   public long CommandVersion { get; private set; }
@@ -169,9 +183,24 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   }
 
   /// <inheritdoc />
+  /// <remarks>
+  /// The session deep-copies the world on every call, so the copy is cached until the status instance or the command
+  /// version changes. The session publishes a new immutable status with every change and statuses only move forward,
+  /// so a stale key can at worst cause one extra copy: when the worker publishes between the status read and the
+  /// world sample, the cached world is newer than its key, and the next call sees a new status and copies again. The
+  /// command version guards against a status instance reused across commands (for example the default after Clear).
+  /// </remarks>
   public LilWorld? World()
   {
-    return _levelGenSession.World();
+    GenerationStatus status = _levelGenSession.Status();
+    long version = CommandVersion;
+    if (ReferenceEquals(status, _cachedWorldStatus) && version == _cachedWorldVersion) return _cachedWorld;
+
+    LilWorld? world = _levelGenSession.World();
+    _cachedWorldStatus = status;
+    _cachedWorldVersion = version;
+    _cachedWorld = world;
+    return world;
   }
 
   /// <inheritdoc />

@@ -291,7 +291,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     ObjectDisposedException.ThrowIf(_disposed, this);
     ILevelGenService levelGen = Require<ILevelGenService>();
 
-    // Cheap check first: fetching the world deep-copies it.
+    // Cheap check first: a new world (copied once per published state) means a redraw.
     long version = levelGen.CommandVersion;
     EnGenResult result = levelGen.Status().Result;
     LevelGenRunInputs? runInputs = levelGen.RunInputs();

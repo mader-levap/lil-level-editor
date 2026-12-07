@@ -58,4 +58,52 @@ public sealed class LevelGenServiceTests
     Assert.True(service.Clear());
     Assert.Equal(beforeClear + 1, service.CommandVersion);
   }
+
+  /// <summary>
+  /// The world is copied once per published state: repeated calls without a state change return the same instance.
+  /// </summary>
+  [Fact]
+  public void World_UnchangedState_ReturnsSameInstance()
+  {
+    // Arrange: One finished step, which publishes a world (Paused or Finished).
+    var service = new LevelGenService();
+    Assert.True(service.Step(PropMain.Default));
+    WaitWhileRunning(service);
+
+    // Act: Fetch the world twice.
+    var first = service.World();
+    var second = service.World();
+
+    // Assert: A world, shared by both calls.
+    Assert.NotNull(first);
+    Assert.Same(first, second);
+  }
+
+  /// <summary>
+  /// A new command publishes a new state: the next call copies the new world, and a Clear leaves none.
+  /// </summary>
+  [Fact]
+  public void World_AfterNextCommand_ReturnsNewInstance()
+  {
+    // Arrange: One finished step and its world.
+    var service = new LevelGenService();
+    Assert.True(service.Step(PropMain.Default));
+    WaitWhileRunning(service);
+    var first = service.World();
+    Assert.NotNull(first);
+
+    // Act + Assert: The next step (possible only while paused) publishes a different world instance.
+    if (service.Status().Result == EnGenResult.Paused)
+    {
+      Assert.True(service.Step(PropMain.Default));
+      WaitWhileRunning(service);
+      var second = service.World();
+      Assert.NotNull(second);
+      Assert.NotSame(first, second);
+    }
+
+    // Act + Assert: After a Clear there is no world, not the cached one.
+    Assert.True(service.Clear());
+    Assert.Null(service.World());
+  }
 }
