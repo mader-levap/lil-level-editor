@@ -37,6 +37,9 @@ public static class GumIcons
   /// <summary>Stop generation loop icon.</summary>
   public const string LoopStop = "Gen/LoopStop.png";
 
+  /// <summary>Eye icon (debug overlay toggle).</summary>
+  public const string Eye = "Other/Eye.png";
+
   /// <summary>
   /// Resolves the absolute path of an icon file in the given base directory.
   /// </summary>

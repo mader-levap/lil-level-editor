@@ -56,6 +56,15 @@ public interface ILevelRealService
   /// <see cref="Sync"/> (no <see cref="LevelRealScript"/> in the scene).
   /// </remarks>
   bool IsInSync { get; }
+
+  /// <summary>
+  /// Whether the debug overlay (reservations, chunk boundaries, area bounds) is shown. False at start.
+  /// </summary>
+  /// <remarks>
+  /// Set by the view toolbar's debug overlay toggle. The overlay meshes come in later phases (E5b, E5c);
+  /// until then the value is only stored.
+  /// </remarks>
+  bool DebugOverlayVisible { get; set; }
 }
 
 /// <summary>
@@ -120,6 +129,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Whether the camera was framed on a build already; done once per app session.</summary>
   private bool _cameraFramed;
 
+  /// <summary>Backing field of <see cref="DebugOverlayVisible"/>.</summary>
+  private bool _debugOverlayVisible;
+
   /// <summary>Whether <see cref="Dispose"/> has run.</summary>
   private bool _disposed;
 
@@ -148,6 +160,18 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       if (_syncedResult == null) return false;
       ILevelGenService levelGen = Require<ILevelGenService>();
       return !PublishedWorldCheck.HasChanged(_syncedResult, _syncedRunInputs, levelGen.Status().Result, levelGen.RunInputs());
+    }
+  }
+
+  /// <inheritdoc />
+  public bool DebugOverlayVisible
+  {
+    get => _debugOverlayVisible;
+    set
+    {
+      if (_debugOverlayVisible == value) return;
+      _debugOverlayVisible = value;
+      Log.Info($"Debug overlay {(value ? "shown" : "hidden")}.");
     }
   }
 

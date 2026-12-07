@@ -1,12 +1,12 @@
 using System;
 using Gum.Forms.Controls;
-using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
+using LostInLimbo.LevelEditor.Ui.Gum.App.View;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 
 /// <summary>
-/// Gum editor toolbar: a vertical column of toggle buttons at the top-left, under the app bar,
+/// Gum editor toolbar: a vertical column of toggle buttons at the top-left, under the view toolbar,
 /// that open and close overlays through an <see cref="OverlaySwitcher"/>.
 /// </summary>
 public sealed class GumEditorToolbar
@@ -51,7 +51,7 @@ public sealed class GumEditorToolbar
     var stack = new StackPanel
     {
       X = Margin,
-      Y = GumAppBar.Height + Margin,
+      Y = GumViewToolbar.Bottom + Margin,
       Spacing = ButtonSpacing,
     };
 

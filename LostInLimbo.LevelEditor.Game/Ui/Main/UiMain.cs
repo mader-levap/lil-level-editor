@@ -8,13 +8,14 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Info;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
+using LostInLimbo.LevelEditor.Ui.Gum.App.View;
 using Stride.Engine;
 using Stride.Input;
 
 namespace LostInLimbo.LevelEditor.Ui.Main;
 
 /// <summary>
-/// Script hosting the editor's Gum UI: app bar, toolbar and overlays.
+/// Script hosting the editor's Gum UI: app bar, view and editor toolbars, and overlays.
 /// </summary>
 /// <remarks>
 /// Builds the Gum UI lazily, as soon as Gum reports it is initialized (initialization itself
@@ -31,7 +32,7 @@ public sealed class UiMain : SyncScript
   private const Keys CloseOverlayKey = Keys.Escape;
 
   /// <summary>
-  /// Whether the Gum UI was built. The app bar and toolbar are not kept in fields: the Gum root
+  /// Whether the Gum UI was built. The app bar and toolbars are not kept in fields: the Gum root
   /// holds their visuals, and their button handlers keep them alive.
   /// </summary>
   private bool _uiBuilt;
@@ -98,13 +99,15 @@ public sealed class UiMain : SyncScript
       ?? throw new InvalidOperationException("ILevelGenService was not registered.");
     ISettingsService settingsService = Game.Services.GetService<ISettingsService>()
       ?? throw new InvalidOperationException("ISettingsService was not registered.");
+    ILevelRealService levelRealService = Game.Services.GetService<ILevelRealService>()
+      ?? throw new InvalidOperationException("ILevelRealService was not registered.");
 
     // Set before building: a build that fails part-way must not run again and add duplicates.
     _uiBuilt = true;
 
     new GumAppBar(systemInfo).Build();
 
-    var levelGenPanel = new GumLevelGenPanel(levelGenService, settingsService, Game.Services.GetService<ILevelRealService>());
+    var levelGenPanel = new GumLevelGenPanel(levelGenService, settingsService, levelRealService);
     levelGenPanel.Build();
     _gumLevelGenPanel = levelGenPanel;
     _overlaySwitcher.Register(EnOverlay.LevelGen, levelGenPanel);
@@ -116,6 +119,8 @@ public sealed class UiMain : SyncScript
     _gumLevelInfoPanel = levelInfoPanel;
     _overlaySwitcher.Register(EnOverlay.LevelInfo, levelInfoPanel);
 
+    // Toolbars last, so they are drawn over the overlays' full-window roots.
+    new GumViewToolbar(levelRealService).Build();
     new GumEditorToolbar(_overlaySwitcher).Build();
   }
 }

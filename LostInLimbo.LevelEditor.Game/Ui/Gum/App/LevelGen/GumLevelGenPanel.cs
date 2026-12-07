@@ -11,6 +11,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
+using LostInLimbo.LevelEditor.Ui.Gum.App.View;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.ProgressBar;
@@ -344,7 +345,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   {
     ContainerRuntime panel = GumUiFactory.CreatePanel();
     panel.X = Margin + GumUiFactory.IconButtonSize + ToolbarGap;
-    panel.Y = GumAppBar.Height + Margin;
+    panel.Y = GumViewToolbar.Bottom + Margin;
     panel.Width = PanelPadding; // right padding added to the children's extent
     panel.WidthUnits = DimensionUnitType.RelativeToChildren;
     panel.Height = PanelPadding; // bottom padding added to the children's extent
