@@ -9,6 +9,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Info;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 using LostInLimbo.LevelEditor.Ui.Gum.App.View;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.WorldLabels;
 using Stride.Engine;
 using Stride.Input;
 
@@ -46,6 +47,9 @@ public sealed class UiMain : SyncScript
   /// <summary>Gum level information overlay; null until the Gum UI is built.</summary>
   private GumLevelInfoPanel? _gumLevelInfoPanel;
 
+  /// <summary>Debug overlay labels pinned to 3D points; null until the Gum UI is built.</summary>
+  private GumWorldLabels? _worldLabels;
+
   /// <inheritdoc />
   public override void Start()
   {
@@ -63,6 +67,8 @@ public sealed class UiMain : SyncScript
     _gumLevelGenPanel = null;
     _gumLevelInfoPanel?.Dispose();
     _gumLevelInfoPanel = null;
+    _worldLabels?.Dispose();
+    _worldLabels = null;
   }
 
   /// <inheritdoc />
@@ -104,6 +110,15 @@ public sealed class UiMain : SyncScript
 
     // Set before building: a build that fails part-way must not run again and add duplicates.
     _uiBuilt = true;
+
+    // World labels first, so the app bar, overlays and toolbars are drawn over them. Their script is added in code
+    // (not in the scene) with a priority that runs it after the camera controller.
+    var worldLabels = new GumWorldLabels();
+    worldLabels.Build();
+    _worldLabels = worldLabels;
+    var worldLabelsScript = new WorldLabelsScript { Priority = WorldLabelsScript.AfterCameraPriority };
+    worldLabelsScript.Initialize(levelRealService, worldLabels);
+    Entity.Add(worldLabelsScript);
 
     new GumAppBar(systemInfo).Build();
 

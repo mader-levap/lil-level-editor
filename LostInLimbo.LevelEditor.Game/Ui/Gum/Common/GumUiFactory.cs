@@ -74,6 +74,27 @@ public static class GumUiFactory
   }
 
   /// <summary>
+  /// Creates a panel like <see cref="CreatePanel"/>, but with rounded corners: a container with a rounded
+  /// background filled with the theme's panel color.
+  /// </summary>
+  /// <param name="cornerRadius">Radius of each corner, pixels; 0 gives sharp corners.</param>
+  /// <returns>Panel container; add children and size it as usual.</returns>
+  public static ContainerRuntime CreateRoundedPanel(float cornerRadius)
+  {
+    var panel = new ContainerRuntime
+    {
+      HasEvents = true,
+    };
+
+    var background = new RectangleRuntime { CornerRadius = cornerRadius };
+    background.Dock(Dock.Fill);
+    ApplyColor(background, EditorTheme.Palette.PanelBackground);
+    panel.AddChild(background);
+
+    return panel;
+  }
+
+  /// <summary>
   /// Creates a square push button showing an icon.
   /// </summary>
   /// <param name="iconFile">Icon file name from <see cref="GumIcons"/>.</param>

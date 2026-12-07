@@ -9,6 +9,21 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 public sealed class DebugAssetCatalogTests
 {
   /// <summary>
+  /// Area colours differ between neighbouring depths and cycle through the palette.
+  /// </summary>
+  [Fact]
+  public void AreaColor_ByDepth_DistinctAndCycled()
+  {
+    // Arrange: Palette size.
+    int count = DebugAssetCatalog.AreaDepthColors.Count;
+
+    // Act + Assert: Root and child differ; depth "count" is the root colour again; negative depth reads as 0.
+    Assert.NotEqual(DebugAssetCatalog.AreaColor(0), DebugAssetCatalog.AreaColor(1));
+    Assert.Equal(DebugAssetCatalog.AreaColor(0), DebugAssetCatalog.AreaColor(count));
+    Assert.Equal(DebugAssetCatalog.AreaColor(0), DebugAssetCatalog.AreaColor(-1));
+  }
+
+  /// <summary>
   /// Walls and slabs are face pieces; other keys are not.
   /// </summary>
   [Theory]

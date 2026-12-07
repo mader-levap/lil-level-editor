@@ -185,6 +185,8 @@ The camera is `SceneSystem.GraphicsCompositor.Cameras[0].Camera`.
 - build the view from the camera's current transform: `cameraTransform.UpdateWorldMatrix(); var viewProjection = Matrix.Invert(cameraTransform.WorldMatrix) * camera.ProjectionMatrix;` (the projection changes only on resize);
 - run the label script **after** the camera controller: give it a higher `Priority` than the controller's default 0 (lower values run first).
 
+Used in E5c: `Ui/Main/WorldLabelsScript` is added to the `UiMain` entity **in code** with `Priority = 1`, so the scene needs no change (and no stale compiled scene), and builds the view-projection from the camera transform as above.
+
 **Stale compiled scenes:** the asset compiler does not recompile a scene when only the C# type of a script in it changes. A changed `Priority` default, or added, removed or reordered public properties, can keep stale values or crash the scene load (`Index was out of range` in `<Script>Serializer`). Fix: delete `LostInLimbo.LevelEditor.Game/obj/stride/assetbuild` and `Bin/Windows/<Configuration>/data`, then rebuild. For E5, overlapping labels and labels of areas behind the camera need a rule (hide, or clamp to the screen edge). Occlusion by walls can be added later with a physics raycast or a depth read, if it matters.
 
 ## 6. Consequences for E1–E5

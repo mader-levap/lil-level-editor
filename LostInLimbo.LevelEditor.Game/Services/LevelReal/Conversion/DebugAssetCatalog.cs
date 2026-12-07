@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
@@ -153,6 +154,26 @@ public static class DebugAssetCatalog
   /// edge lines.
   /// </summary>
   public static readonly Color ReservationColor = new(255, 95, 176);
+
+  /// <summary>
+  /// Colours of the debug overlay's area wireframes and label rows by area depth (root first), cycled for deeper
+  /// areas: cyan, yellow, lime, orange, violet.
+  /// </summary>
+  public static IReadOnlyList<Color> AreaDepthColors { get; } =
+  [
+    new Color(0, 220, 255),
+    new Color(255, 230, 0),
+    new Color(120, 255, 60),
+    new Color(255, 140, 0),
+    new Color(190, 110, 255),
+  ];
+
+  /// <summary>
+  /// Colour of an area's wireframe and label row.
+  /// </summary>
+  /// <param name="depth">Area depth (0 for roots); negative values count as 0.</param>
+  /// <returns>Colour from <see cref="AreaDepthColors"/>, cycled.</returns>
+  public static Color AreaColor(int depth) => AreaDepthColors[Math.Max(0, depth) % AreaDepthColors.Count];
 
   /// <summary>Brightness of a facing tab relative to its entity's colour.</summary>
   public const float FacingTabBrightness = 0.4f;
