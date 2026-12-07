@@ -59,4 +59,14 @@ public static class CameraFraming
     Vector3 forward = Vector3.Transform(-Vector3.UnitZ, rotation);
     return new CameraPlacement(center - forward * distance, rotation);
   }
+
+  /// <summary>
+  /// Whether a framed placement is farther from the target than the camera is now (moving there zooms out).
+  /// </summary>
+  /// <param name="currentPosition">Current camera position.</param>
+  /// <param name="placement">Framed placement.</param>
+  /// <param name="target">Point the framing looks at (the level's centre).</param>
+  /// <returns>True when strictly farther.</returns>
+  public static bool IsFarther(Vector3 currentPosition, CameraPlacement placement, Vector3 target)
+    => Vector3.Distance(placement.Position, target) > Vector3.Distance(currentPosition, target);
 }

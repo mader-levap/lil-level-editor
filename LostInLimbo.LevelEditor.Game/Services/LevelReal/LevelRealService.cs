@@ -30,8 +30,7 @@ public interface ILevelRealService
   void Clear();
 
   /// <summary>
-  /// Clears, then builds the whole level from a world's pieces. Frames the camera on the first build
-  /// of the app session that draws anything.
+  /// Clears, then builds the whole level from a world's pieces (a full redraw, whatever was drawn before).
   /// </summary>
   /// <param name="world">World to show.</param>
   /// <remarks>
@@ -42,10 +41,14 @@ public interface ILevelRealService
   void Rebuild(LilWorld world);
 
   /// <summary>
-  /// Rebuilds the level when generation published a new world since the last call (a Start finished,
-  /// a Step ended, a new run began); otherwise does nothing. Cheap when nothing changed (no world copy).
-  /// Called every frame by <see cref="LevelRealScript"/>.
+  /// Updates the level when the generation state changed since the last call; otherwise does nothing. Cheap when
+  /// nothing changed (no world copy). Called every frame by <see cref="LevelRealScript"/>.
   /// </summary>
+  /// <remarks>
+  /// A published world (a Start finished, a Step ended) is drawn by <see cref="RedrawPlanner"/>: fully for a new run,
+  /// otherwise only the chunks changed since the drawn world; the debug overlay is always rebuilt. Without a world the
+  /// level is kept, except after a generation Clear or when a new run has no world yet: then it is cleared.
+  /// </remarks>
   /// <exception cref="InvalidOperationException">The level generation service is not registered.</exception>
   void Sync();
 
@@ -78,6 +81,22 @@ public interface ILevelRealService
   /// Incremented whenever <see cref="OverlayLabels"/> changes, so the UI rebuilds its labels only then.
   /// </summary>
   int OverlayLabelsVersion { get; }
+
+  /// <summary>
+  /// Asks to frame the camera on the level when the world of the run just started is drawn. Call right after a
+  /// successful generation Start (button, F5, loop iteration); Steps never ask.
+  /// </summary>
+  /// <param name="mode">
+  /// <see cref="EnCameraFraming.Always"/> moves the camera to the framed view; <see cref="EnCameraFraming.ZoomOutOnly"/>
+  /// only when that view is farther from the level than the camera is.
+  /// </param>
+  /// <remarks>
+  /// Framed on the first draw of that run, whatever its result (Finished, Paused, ValidationError), when anything is
+  /// drawn: the whole level's pieces, or the live areas while there are no pieces yet. Dropped when a newer command
+  /// (a Step, a Clear, another Start) comes first, for example after a run that ended without a world.
+  /// </remarks>
+  /// <exception cref="InvalidOperationException">The level generation service is not registered.</exception>
+  void RequestFraming(EnCameraFraming mode);
 }
 
 /// <summary>
@@ -87,7 +106,8 @@ public interface ILevelRealService
 /// <remarks>
 /// Registered in <c>LostInLimboEditor.PrepareContext</c>, before the scene system, the graphics device
 /// and the content manager exist; they are resolved on first use. Driven by <see cref="LevelRealScript"/>.
-/// Hierarchy: <c>Level</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> → piece entities; the debug overlay
+/// Hierarchy: <c>Level</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> → piece entities (a chunk entity is the unit
+/// of redrawing, see <see cref="ILevelRealService.Sync"/>); the debug overlay
 /// mirrors it under <c>Level</c> → <c>Debug overlay</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c>, attached
 /// only while it is visible.
 /// </remarks>
@@ -133,6 +153,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
     /// <summary>Everything drawn.</summary>
     public int Total => Faces + Openings + Entities + Fillers + Unknown;
+
+    /// <summary>Pieces with an unknown key (drawn magenta), by key.</summary>
+    public SortedDictionary<string, int> UnknownByKey { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Broken pieces (not drawn).</summary>
+    public List<string> Problems { get; } = [];
   }
 
   /// <summary>
@@ -156,8 +182,11 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Material cache; null until first needed.</summary>
   private LevelMaterials? _materials;
 
-  /// <summary>Whether the camera was framed on a build already; done once per app session.</summary>
-  private bool _cameraFramed;
+  /// <summary>Pending camera framing (see <see cref="RequestFraming"/>); null when none.</summary>
+  private FramingRequest? _framingRequest;
+
+  /// <summary>Bounds of every chunk entity's pieces, Stride coordinates: the level's extent for framing.</summary>
+  private readonly Dictionary<SpaceChunk, BoundingBox> _chunkBounds = new();
 
   /// <summary>Backing field of <see cref="DebugOverlayVisible"/>.</summary>
   private bool _debugOverlayVisible;
@@ -180,6 +209,21 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Run inputs handled by the last <see cref="Sync"/> (compared by reference).</summary>
   private LevelGenRunInputs? _syncedRunInputs;
 
+  /// <summary>Command version handled by the last <see cref="Sync"/> (see <see cref="ILevelGenService.CommandVersion"/>).</summary>
+  private long _syncedVersion;
+
+  /// <summary>What the level shows; null when nothing is drawn (start, after <see cref="Clear"/>).</summary>
+  private DrawnLevel? _drawn;
+
+  /// <summary>Space entities under the root, by space id.</summary>
+  private readonly Dictionary<int, Entity> _spaceEntities = new();
+
+  /// <summary>Chunk entities under their space entities: the units of redrawing.</summary>
+  private readonly Dictionary<SpaceChunk, Entity> _chunkEntities = new();
+
+  /// <summary>The level's ambient light under the root; null while nothing is drawn.</summary>
+  private Entity? _ambientLight;
+
   /// <summary>
   /// Creates the service.
   /// </summary>
@@ -198,7 +242,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     {
       if (_syncedResult == null) return false;
       ILevelGenService levelGen = Require<ILevelGenService>();
-      return !PublishedWorldCheck.HasChanged(_syncedResult, _syncedRunInputs, levelGen.Status().Result, levelGen.RunInputs());
+      return !PublishedWorldCheck.HasChanged(_syncedResult, _syncedRunInputs, _syncedVersion,
+                                             levelGen.Status().Result, levelGen.RunInputs(), levelGen.CommandVersion);
     }
   }
 
@@ -236,22 +281,32 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   public int OverlayLabelsVersion { get; private set; }
 
   /// <inheritdoc />
+  public void RequestFraming(EnCameraFraming mode)
+  {
+    _framingRequest = new FramingRequest(mode, Require<ILevelGenService>().CommandVersion);
+  }
+
+  /// <inheritdoc />
   public void Sync()
   {
     ObjectDisposedException.ThrowIf(_disposed, this);
     ILevelGenService levelGen = Require<ILevelGenService>();
 
     // Cheap check first: fetching the world deep-copies it.
+    long version = levelGen.CommandVersion;
     EnGenResult result = levelGen.Status().Result;
     LevelGenRunInputs? runInputs = levelGen.RunInputs();
-    if (!PublishedWorldCheck.HasChanged(_syncedResult, _syncedRunInputs, result, runInputs)) return;
+    if (!PublishedWorldCheck.HasChanged(_syncedResult, _syncedRunInputs, _syncedVersion, result, runInputs, version)) return;
 
+    bool runInputsChanged = !ReferenceEquals(runInputs, _syncedRunInputs);
     _syncedResult = result;
     _syncedRunInputs = runInputs;
+    _syncedVersion = version;
 
-    // No world (running, cancelled, failed, pristine): keep what is shown.
     LilWorld? world = levelGen.World();
-    if (world != null) Rebuild(world);
+    EnSyncAction action = PublishedWorldCheck.Decide(world != null, result, runInputsChanged);
+    if (action == EnSyncAction.Draw && world != null) Show(world);
+    else if (action == EnSyncAction.Clear) Clear();
   }
 
   /// <inheritdoc />
@@ -261,6 +316,11 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     // is not a child; dropping the reference is enough.
     _root?.Transform.Children.Clear();
     _overlayRoot = null;
+    _spaceEntities.Clear();
+    _chunkEntities.Clear();
+    _chunkBounds.Clear();
+    _ambientLight = null;
+    _drawn = null;
     if (_overlayLabels.Count > 0) OverlayLabels = [];
   }
 
@@ -275,87 +335,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     if (map == null) return;
 
     var counts = new BuildCounts();
-    var unknownByKey = new SortedDictionary<string, int>(StringComparer.Ordinal);
-    var problems = new List<string>();
-    BoundingBox bounds = BoundingBox.Empty;
-
     foreach (PieceGroup group in PieceGrouping.Group(map.Pieces))
     {
-      Entity? chunkEntity = null;
-      foreach (int pieceIndex in group.PieceIndices)
-      {
-        LilPiece piece = map.Pieces[pieceIndex];
-        string key = PieceKey(map, piece);
-        if (DebugAssetCatalog.IsFacePiece(key))
-        {
-          if (!FacePieceReader.TryRead(map, piece, out FacePieceData? face, out string? problem))
-          {
-            problems.Add($"piece {pieceIndex} ({key}): {problem}");
-            continue;
-          }
-
-          chunkEntity ??= ChunkEntity(group);
-          SpawnFacePiece(chunkEntity, key, piece, face, ref bounds);
-          counts.Faces++;
-        }
-        else if (DebugAssetCatalog.IsOpeningPiece(key))
-        {
-          if (!OpeningPieceReader.TryRead(map, piece, out OpeningPieceData? opening, out string? problem))
-          {
-            problems.Add($"piece {pieceIndex} ({key}): {problem}");
-            continue;
-          }
-
-          chunkEntity ??= ChunkEntity(group);
-          SpawnOpeningPiece(chunkEntity, key, piece, opening, ref bounds);
-          counts.Openings++;
-        }
-        else if (DebugAssetCatalog.IsFillerPiece(key))
-        {
-          if (!FillerPieceReader.TryRead(map, piece, out FillerPieceData? filler, out string? problem))
-          {
-            problems.Add($"piece {pieceIndex} ({key}): {problem}");
-            continue;
-          }
-
-          chunkEntity ??= ChunkEntity(group);
-          SpawnFillerPiece(chunkEntity, key, piece, filler, ref bounds);
-          counts.Fillers++;
-        }
-        else if (DebugAssetCatalog.IsKnownEntity(key))
-        {
-          if (!EntityPieceReader.TryRead(map, piece, out EntityPieceData? entityData, out string? problem))
-          {
-            problems.Add($"piece {pieceIndex} ({key}): {problem}");
-            continue;
-          }
-
-          chunkEntity ??= ChunkEntity(group);
-          SpawnEntityPiece(chunkEntity, key, piece, entityData, ref bounds);
-          counts.Entities++;
-        }
-        else
-        {
-          // Unknown key: a magenta box, so it cannot go unnoticed.
-          chunkEntity ??= ChunkEntity(group);
-          SpawnBox(chunkEntity, $"{key} (unknown)", UnknownPieceLayout.Layout(piece.Position, piece.Rotation, piece.Scale, piece.Source.Kind),
-                   Materials().Get(EnMaterialKind.Standard, DebugAssetCatalog.ErrorColor), ref bounds);
-          unknownByKey[key] = unknownByKey.GetValueOrDefault(key) + 1;
-          counts.Unknown++;
-        }
-      }
+      SpawnGroup(map, group, counts);
     }
 
-    OverlayCounts overlay = BuildOverlay(map);
-
-    LogBuild(counts, unknownByKey, problems, overlay);
-    if (counts.Total == 0) return;
-
-    SpawnAmbientLight();
-    if (!_cameraFramed)
-    {
-      _cameraFramed = FrameCamera(bounds);
-    }
+    FinishDraw(world, map, counts, "full rebuild");
   }
 
   /// <summary>
@@ -379,6 +364,280 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   #region Building
 
   /// <summary>
+  /// Draws a published world: fully, only its changed chunks, or no pieces at all, as <see cref="RedrawPlanner"/>
+  /// decides from the drawn world; the debug overlay is rebuilt in every case.
+  /// </summary>
+  /// <param name="world">Published world.</param>
+  private void Show(LilWorld world)
+  {
+    LilMap? map = world.Map;
+    if (map == null)
+    {
+      Clear();
+      return;
+    }
+
+    RedrawPlan plan = RedrawPlanner.Plan(_drawn, world.RunId, map);
+    switch (plan.Kind)
+    {
+      case EnRedrawKind.Full:
+        Rebuild(world);
+        break;
+      case EnRedrawKind.Partial:
+        RedrawChunks(world, map, plan);
+        break;
+      case EnRedrawKind.Nothing:
+        FinishDraw(world, map, new BuildCounts(), "pieces unchanged");
+        break;
+      default:
+        throw new InvalidOperationException($"Unknown redraw kind {plan.Kind}.");
+    }
+  }
+
+  /// <summary>
+  /// Redraws the planned chunks (old entity out, current pieces in; a chunk without pieces left loses its entity) and
+  /// drops the entities of removed spaces.
+  /// </summary>
+  /// <param name="world">Published world.</param>
+  /// <param name="map">Its map.</param>
+  /// <param name="plan">A partial plan.</param>
+  private void RedrawChunks(LilWorld world, LilMap map, RedrawPlan plan)
+  {
+    foreach (int spaceId in plan.RemovedSpaces)
+    {
+      RemoveSpaceEntity(spaceId);
+    }
+
+    var counts = new BuildCounts();
+    if (plan.Chunks.Count > 0)
+    {
+      Dictionary<SpaceChunk, PieceGroup> groups = PieceGrouping.Group(map.Pieces)
+        .ToDictionary(group => new SpaceChunk(group.SpaceId, group.ChunkKey));
+      foreach (SpaceChunk chunk in plan.Chunks)
+      {
+        RemoveChunkEntity(chunk);
+        if (groups.TryGetValue(chunk, out PieceGroup? group)) SpawnGroup(map, group, counts);
+      }
+    }
+
+    // Spaces whose last chunk went away.
+    foreach (int spaceId in _spaceEntities.Where(entry => entry.Value.Transform.Children.Count == 0).Select(entry => entry.Key).ToArray())
+    {
+      RemoveSpaceEntity(spaceId);
+    }
+
+    FinishDraw(world, map, counts,
+               $"redrew {plan.Chunks.Count} changed chunks, dropped {plan.RemovedSpaces.Count} removed spaces");
+  }
+
+  /// <summary>
+  /// Ends every draw: rebuilds the debug overlay, records what is drawn, logs, keeps the ambient light while anything
+  /// is drawn and frames the camera when a Start asked for it (see <see cref="RequestFraming"/>).
+  /// </summary>
+  /// <param name="world">Drawn world.</param>
+  /// <param name="map">Its map.</param>
+  /// <param name="counts">Pieces drawn now.</param>
+  /// <param name="kind">What kind of draw it was, for the log.</param>
+  private void FinishDraw(LilWorld world, LilMap map, BuildCounts counts, string kind)
+  {
+    OverlayCounts overlay = BuildOverlay(map);
+    _drawn = new DrawnLevel(world.RunId, map.RealizedRevision, _spaceEntities.Keys.ToArray());
+    LogBuild(kind, counts, overlay);
+    ApplyFramingRequest(map);
+
+    if (_chunkEntities.Count == 0)
+    {
+      if (_ambientLight != null)
+      {
+        _ambientLight.Transform.Parent = null;
+        _ambientLight = null;
+      }
+      return;
+    }
+
+    _ambientLight ??= SpawnAmbientLight();
+  }
+
+  /// <summary>
+  /// Frames the camera when this draw shows the world of the run that requested it (see <see cref="RequestFraming"/>).
+  /// </summary>
+  /// <param name="map">Drawn map (its areas are framed while no pieces are drawn).</param>
+  private void ApplyFramingRequest(LilMap map)
+  {
+    switch (FramingRequestCheck.Decide(_framingRequest, _syncedVersion))
+    {
+      case EnFramingDecision.Wait:
+        return;
+      case EnFramingDecision.Discard:
+        _framingRequest = null;
+        return;
+    }
+
+    EnCameraFraming mode = _framingRequest?.Mode ?? EnCameraFraming.Always;
+    _framingRequest = null;
+    BoundingBox bounds = LevelBounds(map);
+    if (bounds == BoundingBox.Empty) return; // nothing to frame
+    FrameCamera(bounds, mode);
+  }
+
+  /// <summary>
+  /// Extent of what is drawn: all piece chunks, or the live areas while there are no pieces.
+  /// </summary>
+  /// <param name="map">Drawn map.</param>
+  /// <returns>Bounds, Stride coordinates; <see cref="BoundingBox.Empty"/> when nothing can be framed.</returns>
+  private BoundingBox LevelBounds(LilMap map)
+  {
+    BoundingBox bounds = BoundingBox.Empty;
+    foreach (BoundingBox chunkBounds in _chunkBounds.Values)
+    {
+      bounds = BoundingBox.Merge(bounds, chunkBounds);
+    }
+    if (_chunkBounds.Count > 0) return bounds;
+
+    foreach (AreaOverlayItem area in AreaOverlay.Collect(map))
+    {
+      bounds = BoundingBox.Merge(bounds, OverlayLayout.CellBounds(area.Bounds));
+    }
+    return bounds;
+  }
+
+  /// <summary>
+  /// Spawns the pieces of one chunk group under a new chunk entity (registered for redrawing); broken pieces are
+  /// reported and skipped, and no entity is made when nothing in the group can be drawn. The chunk's bounds are kept
+  /// for framing.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="group">The chunk's pieces.</param>
+  /// <param name="counts">Counts; grown by what is drawn.</param>
+  private void SpawnGroup(LilMap map, PieceGroup group, BuildCounts counts)
+  {
+    BoundingBox groupBounds = BoundingBox.Empty;
+    SpawnGroupPieces(map, group, counts, ref groupBounds);
+    var key = new SpaceChunk(group.SpaceId, group.ChunkKey);
+    if (_chunkEntities.ContainsKey(key)) _chunkBounds[key] = groupBounds;
+  }
+
+  /// <summary>
+  /// Spawns the pieces of one chunk group (see <see cref="SpawnGroup"/>).
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="group">The chunk's pieces.</param>
+  /// <param name="counts">Counts; grown by what is drawn.</param>
+  /// <param name="bounds">Bounds of the group's pieces; grown by them.</param>
+  private void SpawnGroupPieces(LilMap map, PieceGroup group, BuildCounts counts, ref BoundingBox bounds)
+  {
+    Entity? chunkEntity = null;
+    foreach (int pieceIndex in group.PieceIndices)
+    {
+      LilPiece piece = map.Pieces[pieceIndex];
+      string key = PieceKey(map, piece);
+      if (DebugAssetCatalog.IsFacePiece(key))
+      {
+        if (!FacePieceReader.TryRead(map, piece, out FacePieceData? face, out string? problem))
+        {
+          counts.Problems.Add($"piece {pieceIndex} ({key}): {problem}");
+          continue;
+        }
+
+        chunkEntity ??= LevelChunkEntity(group);
+        SpawnFacePiece(chunkEntity, key, piece, face, ref bounds);
+        counts.Faces++;
+      }
+      else if (DebugAssetCatalog.IsOpeningPiece(key))
+      {
+        if (!OpeningPieceReader.TryRead(map, piece, out OpeningPieceData? opening, out string? problem))
+        {
+          counts.Problems.Add($"piece {pieceIndex} ({key}): {problem}");
+          continue;
+        }
+
+        chunkEntity ??= LevelChunkEntity(group);
+        SpawnOpeningPiece(chunkEntity, key, piece, opening, ref bounds);
+        counts.Openings++;
+      }
+      else if (DebugAssetCatalog.IsFillerPiece(key))
+      {
+        if (!FillerPieceReader.TryRead(map, piece, out FillerPieceData? filler, out string? problem))
+        {
+          counts.Problems.Add($"piece {pieceIndex} ({key}): {problem}");
+          continue;
+        }
+
+        chunkEntity ??= LevelChunkEntity(group);
+        SpawnFillerPiece(chunkEntity, key, piece, filler, ref bounds);
+        counts.Fillers++;
+      }
+      else if (DebugAssetCatalog.IsKnownEntity(key))
+      {
+        if (!EntityPieceReader.TryRead(map, piece, out EntityPieceData? entityData, out string? problem))
+        {
+          counts.Problems.Add($"piece {pieceIndex} ({key}): {problem}");
+          continue;
+        }
+
+        chunkEntity ??= LevelChunkEntity(group);
+        SpawnEntityPiece(chunkEntity, key, piece, entityData, ref bounds);
+        counts.Entities++;
+      }
+      else
+      {
+        // Unknown key: a magenta box, so it cannot go unnoticed.
+        chunkEntity ??= LevelChunkEntity(group);
+        SpawnBox(chunkEntity, $"{key} (unknown)", UnknownPieceLayout.Layout(piece.Position, piece.Rotation, piece.Scale, piece.Source.Kind),
+                 Materials().Get(EnMaterialKind.Standard, DebugAssetCatalog.ErrorColor), ref bounds);
+        counts.UnknownByKey[key] = counts.UnknownByKey.GetValueOrDefault(key) + 1;
+        counts.Unknown++;
+      }
+    }
+  }
+
+  /// <summary>
+  /// Creates the level entity of one chunk under its space entity (created when missing) and registers it.
+  /// </summary>
+  /// <param name="group">The chunk's pieces.</param>
+  /// <returns>Chunk entity.</returns>
+  private Entity LevelChunkEntity(PieceGroup group)
+  {
+    if (!_spaceEntities.TryGetValue(group.SpaceId, out Entity? space))
+    {
+      space = new Entity($"Space {group.SpaceId}");
+      Root().AddChild(space);
+      _spaceEntities[group.SpaceId] = space;
+    }
+
+    var chunk = new Entity($"Chunk ({group.ChunkKey.X}, {group.ChunkKey.Y}, {group.ChunkKey.Z})");
+    space.AddChild(chunk);
+    _chunkEntities[new SpaceChunk(group.SpaceId, group.ChunkKey)] = chunk;
+    return chunk;
+  }
+
+  /// <summary>
+  /// Takes one chunk's entity (and its pieces) out of the scene, when it has one.
+  /// </summary>
+  /// <param name="chunk">The chunk.</param>
+  private void RemoveChunkEntity(SpaceChunk chunk)
+  {
+    _chunkBounds.Remove(chunk);
+    if (!_chunkEntities.Remove(chunk, out Entity? entity)) return;
+    entity.Transform.Parent = null;
+  }
+
+  /// <summary>
+  /// Takes one space's entity (with all its chunks) out of the scene, when it has one.
+  /// </summary>
+  /// <param name="spaceId">Id of the space.</param>
+  private void RemoveSpaceEntity(int spaceId)
+  {
+    if (!_spaceEntities.Remove(spaceId, out Entity? space)) return;
+    space.Transform.Parent = null;
+    foreach (SpaceChunk chunk in _chunkEntities.Keys.Where(chunk => chunk.SpaceId == spaceId).ToArray())
+    {
+      _chunkEntities.Remove(chunk);
+      _chunkBounds.Remove(chunk);
+    }
+  }
+
+  /// <summary>
   /// Gets a piece's asset key from the string table.
   /// </summary>
   /// <param name="map">The map.</param>
@@ -391,16 +650,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Creates the entity of one chunk under its space's entity.
-  /// </summary>
-  /// <param name="group">The chunk's pieces.</param>
-  /// <returns>Chunk entity.</returns>
-  private Entity ChunkEntity(PieceGroup group) => ChunkEntity(Root(), group.SpaceId, group.ChunkKey);
-
-  /// <summary>
   /// Creates the entity of one chunk under its space's entity, which is created under the parent when missing.
   /// </summary>
-  /// <param name="parent">Parent of the space entities (the root, or the overlay root).</param>
+  /// <param name="parent">Parent of the space entities (the overlay root).</param>
   /// <param name="spaceId">Id of the space.</param>
   /// <param name="chunkKey">Chunk key.</param>
   /// <returns>Chunk entity.</returns>
@@ -415,7 +667,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>
   /// Gets a space's entity under a parent, creating it when missing.
   /// </summary>
-  /// <param name="parent">Parent of the space entities (the root, or the overlay root).</param>
+  /// <param name="parent">Parent of the space entities (the overlay root).</param>
   /// <param name="spaceId">Id of the space.</param>
   /// <returns>Space entity.</returns>
   private static Entity SpaceEntity(Entity parent, int spaceId)
@@ -439,6 +691,13 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <returns>What was drawn.</returns>
   private OverlayCounts BuildOverlay(LilMap map)
   {
+    // The overlay of the previous draw goes as a whole (it is attached only while visible).
+    if (_overlayRoot != null)
+    {
+      _overlayRoot.Transform.Parent = null;
+      _overlayRoot = null;
+    }
+
     ReservedCellsResult reserved = ReservedCells.Collect(map);
 
     // Chunks by space id, then key (X, Y, Z): deterministic order, as in PieceGrouping.
@@ -717,14 +976,17 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>
   /// Adds the level's dark ambient light under the root, so the lamps matter.
   /// </summary>
-  private void SpawnAmbientLight()
+  /// <returns>The light's entity.</returns>
+  private Entity SpawnAmbientLight()
   {
     var light = new LightComponent
     {
       Type = new LightAmbient { Color = new ColorRgbProvider(DebugAssetCatalog.AmbientLightColor.ToColor3()) },
       Intensity = DebugAssetCatalog.AmbientLightIntensity,
     };
-    Root().AddChild(new Entity("Ambient light") { light });
+    var entity = new Entity("Ambient light") { light };
+    Root().AddChild(entity);
+    return entity;
   }
 
   /// <summary>
@@ -772,18 +1034,19 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Logs one summary line per build, plus the first few broken pieces.
+  /// Logs one summary line per draw, plus the first few broken pieces.
   /// </summary>
-  /// <param name="counts">Pieces drawn, by kind.</param>
-  /// <param name="unknownByKey">Pieces with an unknown key (drawn magenta), by key.</param>
-  /// <param name="problems">Broken pieces (not drawn).</param>
+  /// <param name="kind">What kind of draw it was.</param>
+  /// <param name="counts">Pieces drawn, by kind, with unknown keys and broken pieces.</param>
   /// <param name="overlay">What went into the debug overlay.</param>
-  private void LogBuild(BuildCounts counts, SortedDictionary<string, int> unknownByKey, List<string> problems, OverlayCounts overlay)
+  private void LogBuild(string kind, BuildCounts counts, OverlayCounts overlay)
   {
+    SortedDictionary<string, int> unknownByKey = counts.UnknownByKey;
+    List<string> problems = counts.Problems;
     string unknown = unknownByKey.Count == 0
       ? "none"
       : string.Join(", ", unknownByKey.Select(entry => $"{entry.Key} × {entry.Value}"));
-    Log.Info($"LevelReal: built {counts.Faces} face, {counts.Openings} opening, {counts.Fillers} filler and {counts.Entities} entity pieces; "
+    Log.Info($"LevelReal: {kind} ({_chunkEntities.Count} chunks shown); drew {counts.Faces} face, {counts.Openings} opening, {counts.Fillers} filler and {counts.Entities} entity pieces; "
              + $"unknown keys (magenta): {unknown}; broken: {problems.Count}; "
              + $"overlay: {overlay.Chunks} chunks, {overlay.ReservedCells} reserved cells, {overlay.Areas} areas, broken reservations: {overlay.Problems.Count}.");
 
@@ -801,8 +1064,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// Moves the scene's main camera to a 3/4 view of the given bounds.
   /// </summary>
   /// <param name="bounds">Bounds to show, Stride coordinates.</param>
+  /// <param name="mode">Whether to move always, or only when the view zooms out.</param>
   /// <returns>True when a camera was found and moved.</returns>
-  private bool FrameCamera(BoundingBox bounds)
+  private bool FrameCamera(BoundingBox bounds, EnCameraFraming mode)
   {
     SceneSystem sceneSystem = Require<SceneSystem>();
     CameraComponent? camera = sceneSystem.GraphicsCompositor?.Cameras.Count > 0
@@ -817,8 +1081,13 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     // Stride gives the field of view in degrees.
     CameraPlacement placement = CameraFraming.Frame(
       bounds, MathUtil.DegreesToRadians(camera.VerticalFieldOfView), camera.ActuallyUsedAspectRatio);
+    if (mode == EnCameraFraming.ZoomOutOnly
+        && !CameraFraming.IsFarther(camera.Entity.Transform.Position, placement, bounds.Center))
+      return false; // the camera already sees it from farther away
+
     camera.Entity.Transform.Position = placement.Position;
     camera.Entity.Transform.Rotation = placement.Rotation;
+    Log.Info($"LevelReal: camera framed ({mode}).");
     return true;
   }
 

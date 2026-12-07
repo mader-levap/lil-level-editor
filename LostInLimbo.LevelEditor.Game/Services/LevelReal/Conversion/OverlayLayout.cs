@@ -1,5 +1,6 @@
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
@@ -26,6 +27,20 @@ public static class OverlayLayout
   {
     LilBox box = LilSpace.ChunkBox(chunkKey);
     return CellBox(box.Min, box.Max, 0.0f);
+  }
+
+  /// <summary>
+  /// World-space bounds of a box of cells (for example an area's bounds), for camera framing.
+  /// </summary>
+  /// <param name="box">Library box of cells.</param>
+  /// <returns>Stride bounds.</returns>
+  public static BoundingBox CellBounds(LilBox box)
+  {
+    LevelBox levelBox = CellBox(box.Min, box.Max, 0.0f);
+    Vector3 half = levelBox.Scale / 2.0f;
+    // Corners taken by min/max, so a negative scale component (axis flip) still gives a proper box.
+    return new BoundingBox(Vector3.Min(levelBox.Center - half, levelBox.Center + half),
+                           Vector3.Max(levelBox.Center - half, levelBox.Center + half));
   }
 
   /// <summary>

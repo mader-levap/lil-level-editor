@@ -28,7 +28,7 @@ public sealed class LevelInfoRefreshCheckTests
     LevelGenRunInputs inputs = NewRunInputs();
 
     // Act: Check.
-    bool stale = LevelInfoRefreshCheck.IsStale(EnGenResult.Finished, inputs, EnGenResult.Finished, inputs);
+    bool stale = LevelInfoRefreshCheck.IsStale(EnGenResult.Finished, inputs, 0, EnGenResult.Finished, inputs, 0);
 
     // Assert: Not stale.
     Assert.False(stale);
@@ -47,7 +47,7 @@ public sealed class LevelInfoRefreshCheckTests
     Assert.Equal(shown, current);
 
     // Act: Check Finished -> Finished.
-    bool stale = LevelInfoRefreshCheck.IsStale(EnGenResult.Finished, shown, EnGenResult.Finished, current);
+    bool stale = LevelInfoRefreshCheck.IsStale(EnGenResult.Finished, shown, 0, EnGenResult.Finished, current, 0);
 
     // Assert: Stale.
     Assert.True(stale);
@@ -63,7 +63,7 @@ public sealed class LevelInfoRefreshCheckTests
     LevelGenRunInputs inputs = NewRunInputs();
 
     // Act: Check Running -> Finished.
-    bool stale = LevelInfoRefreshCheck.IsStale(EnGenResult.Running, inputs, EnGenResult.Finished, inputs);
+    bool stale = LevelInfoRefreshCheck.IsStale(EnGenResult.Running, inputs, 0, EnGenResult.Finished, inputs, 0);
 
     // Assert: Stale.
     Assert.True(stale);
@@ -76,7 +76,7 @@ public sealed class LevelInfoRefreshCheckTests
   public void IsStale_RunInputsCleared_IsTrue()
   {
     // Act: Check with the inputs gone and the same result.
-    bool stale = LevelInfoRefreshCheck.IsStale(EnGenResult.None, NewRunInputs(), EnGenResult.None, null);
+    bool stale = LevelInfoRefreshCheck.IsStale(EnGenResult.None, NewRunInputs(), 0, EnGenResult.None, null, 0);
 
     // Assert: Stale.
     Assert.True(stale);
@@ -89,7 +89,7 @@ public sealed class LevelInfoRefreshCheckTests
   public void IsStale_NoRunInputsBothTimes_IsFalse()
   {
     // Act: Check without any run.
-    bool stale = LevelInfoRefreshCheck.IsStale(EnGenResult.None, null, EnGenResult.None, null);
+    bool stale = LevelInfoRefreshCheck.IsStale(EnGenResult.None, null, 0, EnGenResult.None, null, 0);
 
     // Assert: Not stale.
     Assert.False(stale);
@@ -102,7 +102,23 @@ public sealed class LevelInfoRefreshCheckTests
   public void IsStale_NeverRefreshed_IsTrue()
   {
     // Act: Check with no shown result.
-    bool stale = LevelInfoRefreshCheck.IsStale(null, null, EnGenResult.None, null);
+    bool stale = LevelInfoRefreshCheck.IsStale(null, null, 0, EnGenResult.None, null, 0);
+
+    // Assert: Stale.
+    Assert.True(stale);
+  }
+
+  /// <summary>
+  /// A fast Step (Paused before and after, same run) leaves the card stale: the command version rose.
+  /// </summary>
+  [Fact]
+  public void IsStale_CommandBetweenChecks_IsTrue()
+  {
+    // Arrange: One run.
+    LevelGenRunInputs inputs = NewRunInputs();
+
+    // Act: Only the command version differs.
+    bool stale = LevelInfoRefreshCheck.IsStale(EnGenResult.Paused, inputs, 1, EnGenResult.Paused, inputs, 2);
 
     // Assert: Stale.
     Assert.True(stale);

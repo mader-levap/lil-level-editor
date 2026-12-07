@@ -21,7 +21,7 @@ public sealed class PublishedWorldCheckTests
   public void HasChanged_NothingChanged_False()
   {
     // Act + Assert: No change.
-    Assert.False(PublishedWorldCheck.HasChanged(EnGenResult.Paused, Inputs, EnGenResult.Paused, Inputs));
+    Assert.False(PublishedWorldCheck.HasChanged(EnGenResult.Paused, Inputs, 3, EnGenResult.Paused, Inputs, 3));
   }
 
   /// <summary>
@@ -31,8 +31,8 @@ public sealed class PublishedWorldCheckTests
   public void HasChanged_ResultChanged_True()
   {
     // Act + Assert: First look, and a changed result.
-    Assert.True(PublishedWorldCheck.HasChanged(null, null, EnGenResult.None, null));
-    Assert.True(PublishedWorldCheck.HasChanged(EnGenResult.Running, Inputs, EnGenResult.Paused, Inputs));
+    Assert.True(PublishedWorldCheck.HasChanged(null, null, 0, EnGenResult.None, null, 0));
+    Assert.True(PublishedWorldCheck.HasChanged(EnGenResult.Running, Inputs, 3, EnGenResult.Paused, Inputs, 3));
   }
 
   /// <summary>
@@ -45,6 +45,58 @@ public sealed class PublishedWorldCheckTests
     var newInputs = new LevelGenRunInputs(PropMain.Default, CnfLevelGeneration.Default);
 
     // Act + Assert: Reference change detected.
-    Assert.True(PublishedWorldCheck.HasChanged(EnGenResult.Finished, Inputs, EnGenResult.Finished, newInputs));
+    Assert.True(PublishedWorldCheck.HasChanged(EnGenResult.Finished, Inputs, 3, EnGenResult.Finished, newInputs, 3));
+  }
+
+  /// <summary>
+  /// A Step that started and ended between two looks (Paused before and after, same run) is still a change: the
+  /// command version rose.
+  /// </summary>
+  [Fact]
+  public void HasChanged_StepBetweenLooks_True()
+  {
+    // Act + Assert: Only the command version differs.
+    Assert.True(PublishedWorldCheck.HasChanged(EnGenResult.Paused, Inputs, 3, EnGenResult.Paused, Inputs, 4));
+  }
+
+  /// <summary>
+  /// A published world is drawn, whatever the result.
+  /// </summary>
+  /// <param name="result">Current result.</param>
+  [Theory]
+  [InlineData(EnGenResult.Paused)]
+  [InlineData(EnGenResult.Finished)]
+  [InlineData(EnGenResult.ValidationError)]
+  public void Decide_World_Draw(EnGenResult result)
+  {
+    // Act + Assert: Drawn, with or without a new run.
+    Assert.Equal(EnSyncAction.Draw, PublishedWorldCheck.Decide(true, result, runInputsChanged: false));
+    Assert.Equal(EnSyncAction.Draw, PublishedWorldCheck.Decide(true, result, runInputsChanged: true));
+  }
+
+  /// <summary>
+  /// No world after a generation Clear (result None), or a new run without a world yet: the level is cleared.
+  /// </summary>
+  [Fact]
+  public void Decide_ClearedOrNewRunWithoutWorld_Clear()
+  {
+    // Act + Assert: Both cases clear.
+    Assert.Equal(EnSyncAction.Clear, PublishedWorldCheck.Decide(false, EnGenResult.None, runInputsChanged: true));
+    Assert.Equal(EnSyncAction.Clear, PublishedWorldCheck.Decide(false, EnGenResult.None, runInputsChanged: false));
+    Assert.Equal(EnSyncAction.Clear, PublishedWorldCheck.Decide(false, EnGenResult.Running, runInputsChanged: true));
+  }
+
+  /// <summary>
+  /// No world within the same run (a Step or Resume running, a cancel, an error): the level is kept.
+  /// </summary>
+  /// <param name="result">Current result.</param>
+  [Theory]
+  [InlineData(EnGenResult.Running)]
+  [InlineData(EnGenResult.Cancelled)]
+  [InlineData(EnGenResult.Error)]
+  public void Decide_SameRunWithoutWorld_Keep(EnGenResult result)
+  {
+    // Act + Assert: Kept.
+    Assert.Equal(EnSyncAction.Keep, PublishedWorldCheck.Decide(false, result, runInputsChanged: false));
   }
 }

@@ -9,7 +9,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal;
 /// <remarks>
 /// <c>ILevelGenService.World()</c> deep-copies the world on every call, so it must not be polled every
 /// frame. A run publishes a world when its result changes (every Step passes through Running back to
-/// Paused, a Start ends as Finished), and a new run from scratch brings new run inputs. Same idea as
+/// Paused, a Start ends as Finished), and a new run from scratch brings new run inputs. A fast Step can pass
+/// through Running between two polls, so the service's command version is compared too. Same idea as
 /// <c>LevelInfoRefreshCheck</c> of the Level Info panel.
 /// </remarks>
 public static class PublishedWorldCheck
@@ -19,10 +20,42 @@ public static class PublishedWorldCheck
   /// </summary>
   /// <param name="seenResult">Result seen last time; null before the first look.</param>
   /// <param name="seenRunInputs">Run inputs seen last time (compared by reference).</param>
+  /// <param name="seenVersion">Command version seen last time (<c>ILevelGenService.CommandVersion</c>).</param>
   /// <param name="currentResult">Current result.</param>
   /// <param name="currentRunInputs">Current run inputs.</param>
+  /// <param name="currentVersion">Current command version.</param>
   /// <returns>True when the world should be fetched again.</returns>
-  public static bool HasChanged(EnGenResult? seenResult, LevelGenRunInputs? seenRunInputs,
-                                EnGenResult currentResult, LevelGenRunInputs? currentRunInputs)
-    => currentResult != seenResult || !ReferenceEquals(currentRunInputs, seenRunInputs);
+  public static bool HasChanged(EnGenResult? seenResult, LevelGenRunInputs? seenRunInputs, long seenVersion,
+                                EnGenResult currentResult, LevelGenRunInputs? currentRunInputs, long currentVersion)
+    => currentResult != seenResult || !ReferenceEquals(currentRunInputs, seenRunInputs) || currentVersion != seenVersion;
+
+  /// <summary>
+  /// What to do with the shown level once the generation state changed (see <see cref="HasChanged"/>).
+  /// </summary>
+  /// <param name="hasWorld">Whether generation publishes a world now.</param>
+  /// <param name="result">Current result.</param>
+  /// <param name="runInputsChanged">Whether the run inputs changed since the last look (a new run, or a Clear).</param>
+  /// <returns>
+  /// <see cref="EnSyncAction.Draw"/> when there is a world; <see cref="EnSyncAction.Clear"/> without one after a
+  /// generation Clear (result <see cref="EnGenResult.None"/>) or when a new run has no world yet; otherwise
+  /// <see cref="EnSyncAction.Keep"/> (every Step and Resume passes through Running without a world).
+  /// </returns>
+  public static EnSyncAction Decide(bool hasWorld, EnGenResult result, bool runInputsChanged)
+  {
+    if (hasWorld) return EnSyncAction.Draw;
+    return result == EnGenResult.None || runInputsChanged ? EnSyncAction.Clear : EnSyncAction.Keep;
+  }
+}
+
+/// <summary>
+/// What the level realization does after the generation state changed.
+/// </summary>
+public enum EnSyncAction
+{
+  /// <summary>Keep the shown level as it is.</summary>
+  Keep,
+  /// <summary>Remove the shown level.</summary>
+  Clear,
+  /// <summary>Draw the published world (fully or only its changed chunks).</summary>
+  Draw,
 }

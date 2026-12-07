@@ -109,6 +109,9 @@ public sealed class GumLevelInfoPanel : IOverlayView, IDisposable
   /// <summary>Run inputs at the last refresh (identifies the run); null if there was no run.</summary>
   private LevelGenRunInputs? _shownRunInputs;
 
+  /// <summary>Command version at the last refresh (see <c>ILevelGenService.CommandVersion</c>).</summary>
+  private long _shownVersion;
+
   /// <summary>Source of the graph currently in the visualizer; null before the first refresh.</summary>
   private LevelGraphSource? _shownGraphSource;
 
@@ -231,7 +234,8 @@ public sealed class GumLevelInfoPanel : IOverlayView, IDisposable
   {
     if (!IsVisible) return;
     if (LevelInfoRefreshCheck.IsStale(
-          _shownResult, _shownRunInputs, _levelGenService.Status().Result, _levelGenService.RunInputs()))
+          _shownResult, _shownRunInputs, _shownVersion,
+          _levelGenService.Status().Result, _levelGenService.RunInputs(), _levelGenService.CommandVersion))
       Refresh();
     _graphVisualizer.Update(deltaSeconds);
   }
@@ -263,6 +267,7 @@ public sealed class GumLevelInfoPanel : IOverlayView, IDisposable
   /// </summary>
   private void Refresh()
   {
+    long version = _levelGenService.CommandVersion; // read first: what follows is at least this new
     GenerationStatus status = _levelGenService.Status();
     LilWorld? world = _levelGenService.World();
     LevelGenRunInputs? runInputs = _levelGenService.RunInputs(); // shown even without a world: what was attempted
@@ -272,6 +277,7 @@ public sealed class GumLevelInfoPanel : IOverlayView, IDisposable
 
     _shownResult = status.Result;
     _shownRunInputs = runInputs;
+    _shownVersion = version;
 
     // Rebuild the graph only when it would differ: an unchanged run keeps the user's view.
     var graphSource = new LevelGraphSource(status.Result, runInputs, status.Seed, world?.Phase, world?.Stats.Steps);

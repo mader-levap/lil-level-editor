@@ -5,6 +5,7 @@ using Gum.GueDeriving;
 using Gum.Wireframe;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
+using EnCameraFraming = LostInLimbo.LevelEditor.Services.LevelReal.Conversion.EnCameraFraming;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
@@ -454,6 +455,8 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
     _statusLog.Add(LevelGenStatusMessages.ForStart(wasPaused, started, _propertiesPanel.Seed));
     if (!started) return;
 
+    // Generating in one go (also a resumed run): frame the level when its world is drawn.
+    _levelRealService?.RequestFraming(EnCameraFraming.Always);
     ApplyUiState(LevelGenUiState.For(EnGenResult.Running));
     _awaitingResult = true;
   }
@@ -567,6 +570,8 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
       return;
     }
 
+    // Each loop map is framed only when that zooms out, so the view settles on the biggest map seen.
+    _levelRealService?.RequestFraming(EnCameraFraming.ZoomOutOnly);
     ApplyUiState(LevelGenUiState.Looping);
     _progressBar.Reset(_levelGenService.Status().Completion); // new run: no easing from the previous one
     _awaitingResult = true;
@@ -673,6 +678,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
       return;
     }
 
+    _levelRealService?.RequestFraming(EnCameraFraming.Always);
     _statusLog.Add(LevelGenStatusMessages.ForQuickGenerateStart(seed));
     ApplyUiState(LevelGenUiState.For(EnGenResult.Running));
     _progressBar.Reset(_levelGenService.Status().Completion); // new run: no easing from the previous one

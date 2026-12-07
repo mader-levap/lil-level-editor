@@ -84,4 +84,22 @@ public sealed class CameraFramingTests
     // Act + Assert: Rejected.
     Assert.Throws<ArgumentOutOfRangeException>(() => CameraFraming.Frame(Room, 0.0f, 1.0f));
   }
+
+  /// <summary>
+  /// Zoom-out check: only a placement strictly farther from the target than the camera counts.
+  /// </summary>
+  [Fact]
+  public void IsFarther_ComparesDistancesToTarget()
+  {
+    // Arrange: A target at the origin and placements at 10 m and 20 m.
+    Vector3 target = Vector3.Zero;
+    var near = new CameraPlacement(new Vector3(0, 0, 10), Quaternion.Identity);
+    var far = new CameraPlacement(new Vector3(0, 20, 0), Quaternion.Identity);
+    var camera = new Vector3(15, 0, 0);
+
+    // Act + Assert: Farther moves, closer and equal do not.
+    Assert.True(CameraFraming.IsFarther(camera, far, target));
+    Assert.False(CameraFraming.IsFarther(camera, near, target));
+    Assert.False(CameraFraming.IsFarther(new Vector3(0, 0, 10), near, target));
+  }
 }

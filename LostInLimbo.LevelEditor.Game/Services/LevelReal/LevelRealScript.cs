@@ -8,10 +8,10 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal;
 /// Add it to one entity of the main scene in Game Studio.
 /// </summary>
 /// <remarks>
-/// Rebuilds the whole level whenever generation publishes a new world (see
+/// Updates the level whenever the generation state changes (see
 /// <see cref="ILevelRealService.Sync"/>). Loop generation waits for it (see
 /// <see cref="ILevelRealService.IsInSync"/>), so without this script in the scene a loop stalls.
-/// Phase E6 replaces whole rebuilds with chunk redraws and the run-id rules.
+/// Only the chunks changed since the drawn world are redrawn (see <see cref="Conversion.RedrawPlanner"/>).
 /// </remarks>
 public sealed class LevelRealScript : SyncScript
 {

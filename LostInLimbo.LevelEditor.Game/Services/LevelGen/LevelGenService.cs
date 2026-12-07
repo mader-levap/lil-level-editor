@@ -68,6 +68,18 @@ public interface ILevelGenService
   /// <returns>Run inputs, or null if no run was started (or the session was cleared).</returns>
   /// <remarks>The numeric seed actually used is <see cref="GenerationStatus.Seed"/>.</remarks>
   LevelGenRunInputs? RunInputs();
+
+  /// <summary>
+  /// Raised by one whenever <see cref="Start"/>, <see cref="Step"/> or <see cref="Clear"/> succeeds (resuming
+  /// included); 0 before the first. Cheap.
+  /// </summary>
+  /// <remarks>
+  /// For consumers that poll the status once per frame: a run can be claimed and finish between two polls (a Step on
+  /// a warm generator is Paused before and Paused after), so the result and run inputs alone can miss a published
+  /// world. Commands run on the game thread and set the status to Running before they return, so a consumer that also
+  /// compares this version sees every published world.
+  /// </remarks>
+  long CommandVersion { get; }
 }
 
 /// <summary>
@@ -81,6 +93,9 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// <summary>Properties and configuration of the run last started from scratch; null before the first run and after <see cref="Clear"/>.</summary>
   private LevelGenRunInputs? _runInputs;
 
+  /// <inheritdoc />
+  public long CommandVersion { get; private set; }
+
   #region Commands
 
   /// <inheritdoc />
@@ -89,8 +104,11 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     var status = _levelGenSession.Status();
     if (status.Result == EnGenResult.Running) return false; // already running
 
-    if (status.Result == EnGenResult.Paused) return ResumeGen(EnRunKind.All);
-    return StartGen(EnRunKind.All, props, overrides ?? LevelGenConfigOverrides.None);
+    bool started = status.Result == EnGenResult.Paused
+      ? ResumeGen(EnRunKind.All)
+      : StartGen(EnRunKind.All, props, overrides ?? LevelGenConfigOverrides.None);
+    if (started) CommandVersion++;
+    return started;
   }
 
   /// <inheritdoc />
@@ -99,8 +117,11 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     var status = _levelGenSession.Status();
     if (status.Result == EnGenResult.Running) return false; // already running
 
-    if (status.Result == EnGenResult.Paused) return ResumeGen(EnRunKind.Step);
-    return StartGen(EnRunKind.Step, props, overrides ?? LevelGenConfigOverrides.None);
+    bool started = status.Result == EnGenResult.Paused
+      ? ResumeGen(EnRunKind.Step)
+      : StartGen(EnRunKind.Step, props, overrides ?? LevelGenConfigOverrides.None);
+    if (started) CommandVersion++;
+    return started;
   }
 
   /// <inheritdoc />
@@ -129,7 +150,11 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
 
     // Zero timeout: never wait. A non-running session has no run in flight, so it clears at once.
     bool cleared = _levelGenSession.Clear(TimeSpan.Zero);
-    if (cleared) _runInputs = null;
+    if (cleared)
+    {
+      _runInputs = null;
+      CommandVersion++;
+    }
     return cleared;
   }
 
