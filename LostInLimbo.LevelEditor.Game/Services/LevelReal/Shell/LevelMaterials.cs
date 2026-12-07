@@ -38,6 +38,9 @@ public sealed class LevelMaterials
   /// <summary>Opacity of glass materials (0 = invisible, 1 = opaque).</summary>
   private const float GlassAlpha = 0.3f;
 
+  /// <summary>Opacity of translucent overlay materials (0 = invisible, 1 = opaque).</summary>
+  private const float OverlayAlpha = 0.25f;
+
   /// <summary>Graphics device the materials are created for.</summary>
   private readonly GraphicsDevice _graphicsDevice;
 
@@ -123,6 +126,20 @@ public sealed class LevelMaterials
         Transparency = new MaterialTransparencyBlendFeature
         {
           Alpha = new ComputeFloat(GlassAlpha),
+          Tint = new ComputeColor(Color.White),
+        },
+      },
+      EnMaterialKind.OverlayTranslucent => new MaterialAttributes
+      {
+        Diffuse = new MaterialDiffuseMapFeature(new ComputeColor(Color.Black)),
+        DiffuseModel = new MaterialDiffuseLambertModelFeature(),
+        MicroSurface = new MaterialGlossinessMapFeature(new ComputeFloat(UnlitGlossiness)),
+        Specular = new MaterialMetalnessMapFeature(new ComputeFloat(Metalness)),
+        SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
+        Emissive = new MaterialEmissiveMapFeature(new ComputeColor(color)) { Intensity = new ComputeFloat(UnlitIntensity) },
+        Transparency = new MaterialTransparencyBlendFeature
+        {
+          Alpha = new ComputeFloat(OverlayAlpha),
           Tint = new ComputeColor(Color.White),
         },
       },

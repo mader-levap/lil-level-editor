@@ -7,6 +7,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core;
 using Stride.Core.Mathematics;
 using Stride.Core.Serialization.Contents;
@@ -35,7 +36,8 @@ public interface ILevelRealService
   /// <param name="world">World to show.</param>
   /// <remarks>
   /// Faces (E2), openings (E3), entities with lamps and the spawn marker (E4); an unknown key is a magenta
-  /// box. A dark ambient light is added whenever anything is drawn.
+  /// box. A dark ambient light is added whenever anything is drawn. The debug overlay (E5: chunk boundaries and
+  /// reserved cells) is built every time and shown while <see cref="DebugOverlayVisible"/> is true.
   /// </remarks>
   void Rebuild(LilWorld world);
 
@@ -58,11 +60,11 @@ public interface ILevelRealService
   bool IsInSync { get; }
 
   /// <summary>
-  /// Whether the debug overlay (reservations, chunk boundaries, area bounds) is shown. False at start.
+  /// Whether the debug overlay (reserved cells, chunk boundaries; area bounds in E5c) is shown. False at start.
   /// </summary>
   /// <remarks>
-  /// Set by the view toolbar's debug overlay toggle. The overlay meshes come in later phases (E5b, E5c);
-  /// until then the value is only stored.
+  /// Set by the view toolbar's debug overlay toggle. Takes effect at once: the overlay of the last build is
+  /// attached to or detached from the level, without a rebuild.
   /// </remarks>
   bool DebugOverlayVisible { get; set; }
 }
@@ -74,12 +76,20 @@ public interface ILevelRealService
 /// <remarks>
 /// Registered in <c>LostInLimboEditor.PrepareContext</c>, before the scene system, the graphics device
 /// and the content manager exist; they are resolved on first use. Driven by <see cref="LevelRealScript"/>.
-/// Hierarchy: <c>Level</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> → piece entities.
+/// Hierarchy: <c>Level</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> → piece entities; the debug overlay
+/// mirrors it under <c>Level</c> → <c>Debug overlay</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c>, attached
+/// only while it is visible.
 /// </remarks>
 public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisposable
 {
   /// <summary>Name of the root entity.</summary>
   private const string RootEntityName = "Level";
+
+  /// <summary>Name of the debug overlay's root entity.</summary>
+  private const string OverlayEntityName = "Debug overlay";
+
+  /// <summary>Revision passed to <see cref="LilSpace.ChunksChangedSince"/> to get every chunk ever changed.</summary>
+  private const long AllChunksRevision = -1;
 
   /// <summary>Most broken pieces described one by one in the log per build; the rest are only counted.</summary>
   private const int MaxReportedProblems = 5;
@@ -114,6 +124,14 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     public int Total => Faces + Openings + Entities + Fillers + Unknown;
   }
 
+  /// <summary>
+  /// What one build put into the debug overlay.
+  /// </summary>
+  /// <param name="Chunks">Chunks drawn (boundary wires).</param>
+  /// <param name="ReservedCells">Reserved cells drawn.</param>
+  /// <param name="Problems">Reservations that could not be read (not drawn).</param>
+  private sealed record OverlayCounts(int Chunks, int ReservedCells, IReadOnlyList<string> Problems);
+
   /// <summary>Game services; the engine systems are resolved from them on first use.</summary>
   private readonly IServiceRegistry _services;
 
@@ -131,6 +149,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>Backing field of <see cref="DebugOverlayVisible"/>.</summary>
   private bool _debugOverlayVisible;
+
+  /// <summary>
+  /// Debug overlay of the last build; attached to the root only while visible. Null before the first build that
+  /// draws an overlay, and after <see cref="Clear"/>.
+  /// </summary>
+  private Entity? _overlayRoot;
 
   /// <summary>Whether <see cref="Dispose"/> has run.</summary>
   private bool _disposed;
@@ -171,6 +195,13 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     {
       if (_debugOverlayVisible == value) return;
       _debugOverlayVisible = value;
+
+      // An overlay exists only after a build, and then the root exists too.
+      if (_overlayRoot != null && _root != null)
+      {
+        if (value) _root.AddChild(_overlayRoot);
+        else _root.RemoveChild(_overlayRoot);
+      }
       Log.Info($"Debug overlay {(value ? "shown" : "hidden")}.");
     }
   }
@@ -197,8 +228,10 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <inheritdoc />
   public void Clear()
   {
-    // Detaching the children from the root removes them (and their subtrees) from the scene.
+    // Detaching the children from the root removes them (and their subtrees) from the scene. A hidden overlay
+    // is not a child; dropping the reference is enough.
     _root?.Transform.Children.Clear();
+    _overlayRoot = null;
   }
 
   /// <inheritdoc />
@@ -283,7 +316,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       }
     }
 
-    LogBuild(counts, unknownByKey, problems);
+    OverlayCounts overlay = BuildOverlay(map);
+
+    LogBuild(counts, unknownByKey, problems, overlay);
     if (counts.Total == 0) return;
 
     SpawnAmbientLight();
@@ -330,20 +365,107 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// </summary>
   /// <param name="group">The chunk's pieces.</param>
   /// <returns>Chunk entity.</returns>
-  private Entity ChunkEntity(PieceGroup group)
+  private Entity ChunkEntity(PieceGroup group) => ChunkEntity(Root(), group.SpaceId, group.ChunkKey);
+
+  /// <summary>
+  /// Creates the entity of one chunk under its space's entity, which is created under the parent when missing.
+  /// </summary>
+  /// <param name="parent">Parent of the space entities (the root, or the overlay root).</param>
+  /// <param name="spaceId">Id of the space.</param>
+  /// <param name="chunkKey">Chunk key.</param>
+  /// <returns>Chunk entity.</returns>
+  private static Entity ChunkEntity(Entity parent, int spaceId, LilPoint chunkKey)
   {
-    string spaceName = $"Space {group.SpaceId}";
-    Entity root = Root();
-    Entity? space = root.Transform.Children.Select(child => child.Entity).FirstOrDefault(entity => entity.Name == spaceName);
+    string spaceName = $"Space {spaceId}";
+    Entity? space = parent.Transform.Children.Select(child => child.Entity).FirstOrDefault(entity => entity.Name == spaceName);
     if (space == null)
     {
       space = new Entity(spaceName);
-      root.AddChild(space);
+      parent.AddChild(space);
     }
 
-    var chunk = new Entity($"Chunk ({group.ChunkKey.X}, {group.ChunkKey.Y}, {group.ChunkKey.Z})");
+    var chunk = new Entity($"Chunk ({chunkKey.X}, {chunkKey.Y}, {chunkKey.Z})");
     space.AddChild(chunk);
     return chunk;
+  }
+
+  /// <summary>
+  /// Builds the debug overlay of a map: the boundary wires of every chunk a live space has touched, and the
+  /// reserved cells (one translucent self-lit box with edge lines per cell), grouped like the pieces. Attaches it
+  /// to the root only while <see cref="DebugOverlayVisible"/> is true. Does not grow the camera bounds.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <returns>What was drawn.</returns>
+  private OverlayCounts BuildOverlay(LilMap map)
+  {
+    ReservedCellsResult reserved = ReservedCells.Collect(map);
+
+    // Chunks by space id, then key (X, Y, Z): deterministic order, as in PieceGrouping.
+    var chunks = new SortedDictionary<(int SpaceId, int X, int Y, int Z), List<ReservedCell>>();
+    foreach (LilSpace space in map.Spaces)
+    {
+      if (space.Removed) continue;
+      foreach (LilPoint key in space.ChunksChangedSince(AllChunksRevision))
+      {
+        chunks.TryAdd((space.Id, key.X, key.Y, key.Z), []);
+      }
+    }
+    foreach (ReservedCell cell in reserved.Cells)
+    {
+      LilPoint key = LilSpace.ChunkKeyOf(cell.Cell);
+      var chunkId = (cell.SpaceId, key.X, key.Y, key.Z);
+      if (!chunks.TryGetValue(chunkId, out List<ReservedCell>? cells))
+      {
+        cells = [];
+        chunks[chunkId] = cells;
+      }
+      cells.Add(cell);
+    }
+
+    if (chunks.Count == 0) return new OverlayCounts(0, 0, reserved.Problems);
+
+    LevelMeshes meshes = Meshes();
+    LevelMaterials materials = Materials();
+    Material wireMaterial = materials.Get(EnMaterialKind.Unlit, DebugAssetCatalog.ChunkWireColor);
+    Material fillMaterial = materials.Get(EnMaterialKind.OverlayTranslucent, DebugAssetCatalog.ReservationColor);
+    Material edgeMaterial = materials.Get(EnMaterialKind.Unlit, DebugAssetCatalog.ReservationColor);
+    BoundingBox ignoredBounds = BoundingBox.Empty; // the overlay does not take part in camera framing
+
+    var overlay = new Entity(OverlayEntityName);
+    foreach (KeyValuePair<(int SpaceId, int X, int Y, int Z), List<ReservedCell>> entry in chunks)
+    {
+      var key = new LilPoint(entry.Key.X, entry.Key.Y, entry.Key.Z);
+      Entity chunk = ChunkEntity(overlay, entry.Key.SpaceId, key);
+      SpawnOverlayMesh(chunk, "Bounds", meshes.UnitWireCube, OverlayLayout.ChunkBounds(key), wireMaterial, ref ignoredBounds);
+
+      foreach (ReservedCell cell in entry.Value)
+      {
+        var cellEntity = new Entity($"Reserved ({cell.Cell.X}, {cell.Cell.Y}, {cell.Cell.Z}): {string.Join(", ", cell.Keys)}");
+        LevelBox box = OverlayLayout.ReservedCell(cell.Cell);
+        SpawnOverlayMesh(cellEntity, "Fill", meshes.UnitCube, box, fillMaterial, ref ignoredBounds);
+        SpawnOverlayMesh(cellEntity, "Edges", meshes.UnitWireCube, box, edgeMaterial, ref ignoredBounds);
+        chunk.AddChild(cellEntity);
+      }
+    }
+
+    _overlayRoot = overlay;
+    if (_debugOverlayVisible) Root().AddChild(overlay);
+    return new OverlayCounts(chunks.Count, reserved.Cells.Count, reserved.Problems);
+  }
+
+  /// <summary>
+  /// Spawns one overlay mesh (a shared unit model, centred on its origin): no shadows.
+  /// </summary>
+  /// <param name="parent">Parent entity.</param>
+  /// <param name="name">Entity name.</param>
+  /// <param name="mesh">Shared unit model.</param>
+  /// <param name="box">Placement, Stride coordinates.</param>
+  /// <param name="material">Material of this entity.</param>
+  /// <param name="bounds">Throw-away bounds (the overlay is not framed).</param>
+  private static void SpawnOverlayMesh(Entity parent, string name, Model mesh, LevelBox box, Material material, ref BoundingBox bounds)
+  {
+    Entity entity = SpawnMesh(parent, name, mesh, UnitHalfExtent, box, material, ref bounds);
+    entity.Get<ModelComponent>().IsShadowCaster = false;
   }
 
   /// <summary>
@@ -555,15 +677,21 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="counts">Pieces drawn, by kind.</param>
   /// <param name="unknownByKey">Pieces with an unknown key (drawn magenta), by key.</param>
   /// <param name="problems">Broken pieces (not drawn).</param>
-  private void LogBuild(BuildCounts counts, SortedDictionary<string, int> unknownByKey, List<string> problems)
+  /// <param name="overlay">What went into the debug overlay.</param>
+  private void LogBuild(BuildCounts counts, SortedDictionary<string, int> unknownByKey, List<string> problems, OverlayCounts overlay)
   {
     string unknown = unknownByKey.Count == 0
       ? "none"
       : string.Join(", ", unknownByKey.Select(entry => $"{entry.Key} × {entry.Value}"));
     Log.Info($"LevelReal: built {counts.Faces} face, {counts.Openings} opening, {counts.Fillers} filler and {counts.Entities} entity pieces; "
-             + $"unknown keys (magenta): {unknown}; broken: {problems.Count}.");
+             + $"unknown keys (magenta): {unknown}; broken: {problems.Count}; "
+             + $"overlay: {overlay.Chunks} chunks, {overlay.ReservedCells} reserved cells, broken reservations: {overlay.Problems.Count}.");
 
     foreach (string problem in problems.Take(MaxReportedProblems))
+    {
+      Log.Warning($"LevelReal: broken {problem}");
+    }
+    foreach (string problem in overlay.Problems.Take(MaxReportedProblems))
     {
       Log.Warning($"LevelReal: broken {problem}");
     }

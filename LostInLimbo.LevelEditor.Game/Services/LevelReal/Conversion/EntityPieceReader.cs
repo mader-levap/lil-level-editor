@@ -21,9 +21,6 @@ public sealed record EntityPieceData(int EntityId, string TypeKey, NumVector3 Bo
 /// </summary>
 public static class EntityPieceReader
 {
-  /// <summary>Index of the "none" entry of the entity type table; no entity uses it.</summary>
-  private const ushort NoType = 0;
-
   /// <summary>
   /// Reads the data of an entity piece.
   /// </summary>
@@ -53,29 +50,9 @@ public static class EntityPieceReader
       return false;
     }
 
-    ushort typeIndex = map.Entities[id - 1].Type;
-    if (typeIndex == NoType || typeIndex >= map.EntityTypes.Count)
-    {
-      problem = $"entity {id} has type {typeIndex} (none or out of range)";
-      return false;
-    }
+    if (!EntityTypeReader.TryRead(map, id, map.Entities[id - 1].Type, out EntityTypeData? type, out problem)) return false;
 
-    LilEntityType type = map.EntityTypes[typeIndex];
-    if (type.Key < 0 || type.Key >= map.Strings.Count)
-    {
-      problem = $"entity type {typeIndex} has key index {type.Key} out of range";
-      return false;
-    }
-
-    NumVector3 size = type.BoxMax - type.BoxMin;
-    if (!(size.X > 0.0f && size.Y > 0.0f && size.Z > 0.0f))
-    {
-      problem = $"entity type {typeIndex} has an empty box ({type.BoxMin} to {type.BoxMax})";
-      return false;
-    }
-
-    data = new EntityPieceData(id, map.Strings[type.Key], type.BoxMin, type.BoxMax);
-    problem = null;
+    data = new EntityPieceData(id, type.Key, type.BoxMin, type.BoxMax);
     return true;
   }
 }

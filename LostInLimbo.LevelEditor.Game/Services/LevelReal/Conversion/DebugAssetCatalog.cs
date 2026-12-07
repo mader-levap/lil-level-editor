@@ -145,6 +145,15 @@ public static class DebugAssetCatalog
   /// <summary>Colour of wall clocks: white.</summary>
   public static readonly Color WallClockColor = new(240, 240, 240);
 
+  /// <summary>Colour of the debug overlay's chunk boundary wires: black (unlit lines).</summary>
+  public static readonly Color ChunkWireColor = new(0, 0, 0);
+
+  /// <summary>
+  /// Colour of the debug overlay's reserved cells: pink, for both the translucent self-lit fill and the
+  /// edge lines.
+  /// </summary>
+  public static readonly Color ReservationColor = new(255, 95, 176);
+
   /// <summary>Brightness of a facing tab relative to its entity's colour.</summary>
   public const float FacingTabBrightness = 0.4f;
 

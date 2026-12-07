@@ -42,6 +42,9 @@ public sealed class LevelMeshes : IDisposable
   /// <summary>Unit cone; null until first requested.</summary>
   private Model? _unitCone;
 
+  /// <summary>Unit wire cube; null until first requested.</summary>
+  private Model? _unitWireCube;
+
   /// <summary>Radius of the unit round meshes (diameter 1).</summary>
   private const float UnitRadius = 0.5f;
 
@@ -158,6 +161,23 @@ public sealed class LevelMeshes : IDisposable
   }
 
   /// <summary>
+  /// Unit wire cube: the 12 edges of the unit cube (1 × 1 × 1 m, centred on its origin) as 1-pixel lines, sized
+  /// through the transform scale like <see cref="UnitCube"/> (overlay boxes). One material slot (index 0); use an
+  /// unlit material.
+  /// </summary>
+  /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
+  /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
+  public Model UnitWireCube
+  {
+    get
+    {
+      ObjectDisposedException.ThrowIf(_disposed, this);
+      _unitWireCube ??= CreateLines(WireBoxEdges.UnitCube);
+      return _unitWireCube;
+    }
+  }
+
+  /// <summary>
   /// Builds a line model: each pair of points is one segment, drawn 1 pixel wide (Direct3D has no line width).
   /// One material slot (index 0); override it per entity. The model is owned by this mesh set.
   /// </summary>
@@ -229,6 +249,7 @@ public sealed class LevelMeshes : IDisposable
     _unitCapsule = null;
     _unitCylinder = null;
     _unitCone = null;
+    _unitWireCube = null;
   }
 
   /// <summary>
