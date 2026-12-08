@@ -32,17 +32,6 @@ internal static class NativeWindowMethods
   }
 
   /// <summary>
-  /// Reads the outer size of a window (frame included) from Windows.
-  /// </summary>
-  /// <param name="handle">Window handle.</param>
-  /// <returns>Outer size in pixels; null when the handle is zero or the call failed.</returns>
-  public static WindowSize? GetOuterSize(IntPtr handle)
-  {
-    if (handle == IntPtr.Zero || !GetWindowRect(handle, out Rect outer)) return null;
-    return new WindowSize(outer.Right - outer.Left, outer.Bottom - outer.Top);
-  }
-
-  /// <summary>
   /// Resizes a window through Windows so its client area gets the given size; the top-left corner stays. Windows sends
   /// its normal resize messages, so WinForms and Stride update their sizes too.
   /// </summary>
@@ -58,6 +47,24 @@ internal static class NativeWindowMethods
     int height = (outer.Bottom - outer.Top) + size.Height - (client.Bottom - client.Top);
     return SetWindowPos(handle, IntPtr.Zero, 0, 0, width, height, SwpNoMove | SwpNoZOrder | SwpNoActivate);
   }
+
+  /// <summary>
+  /// Reads the DPI of the monitor a window is on (96 = 100 % display scale).
+  /// </summary>
+  /// <param name="handle">Window handle.</param>
+  /// <returns>DPI; null when the handle is zero or the call failed.</returns>
+  public static int? GetDpi(IntPtr handle)
+  {
+    if (handle == IntPtr.Zero) return null;
+    uint dpi = GetDpiForWindow(handle);
+    return dpi == 0 ? null : (int)dpi;
+  }
+
+  /// <summary>DPI of a window's monitor (per-monitor DPI aware process).</summary>
+  /// <param name="hwnd">Window handle.</param>
+  /// <returns>DPI, or 0 for an invalid handle.</returns>
+  [DllImport("user32.dll")]
+  private static extern uint GetDpiForWindow(IntPtr hwnd);
 
   /// <summary>Win32 rectangle.</summary>
   [StructLayout(LayoutKind.Sequential)]

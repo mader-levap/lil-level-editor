@@ -1,6 +1,6 @@
 # Stride window resolution notes (Options → Graphics)
 
-Research for the Graphics tab of the Options panel. It covers how to read the current window resolution, list the available resolutions, and switch to another one. It applies to this project's setup: Stride 4.4.3, Direct3D 12, Windows desktop. No code has been written for it yet.
+Research for the Graphics tab of the Options panel. It covers how to read the current window resolution, list the available resolutions, and switch to another one. It applies to this project's setup: Stride 4.4.3, Direct3D 12, Windows desktop. The Graphics tab built on it is described in §7; moving the window between monitors with different display scales is covered in §6b.
 
 ## Sources and confidence
 
@@ -254,42 +254,70 @@ Done: question 6 (startup size), alt-tab and minimise/restore in manual borderle
 
 ## 6b. Moving between monitors with different display scales (DPI)
 
-Test: main monitor 4K at 150 %, side monitor 1440p at 100 %. Measured with a temporary `Spike/DpiSpike.cs` (readout of window,
-back buffer, Gum canvas and the mouse as Windows, Stride and Gum see it) [live].
+### Setup and symptoms
 
-- **The launcher is per-monitor DPI aware** (`app.manifest`: `dpiAwareness PerMonitor` + `dpiAware true`, Stride's template). When the
-  window crosses to a monitor with another scale, Windows sends `WM_DPICHANGED` and WinForms resizes the window by the scale ratio, so it
-  keeps about the same size on screen: client 1680×1050 → **1113×681** (150 % → 100 %), and back to **1672×1024**. This bypasses the
-  Graphics option (drag-resize is off) and the size drifts a little on each round trip.
-- **Stride follows the first resize but misses a second one** (Stride side): right after the DPI resize, the client changed again to
-  **1107×664** (Windows adjusting the frame at the new DPI), but the back buffer stayed **1113×681**. DXGI then stretches the 1113×681
-  image into the 1107×664 client, so what is drawn is squashed slightly.
-- **Gum takes the mouse in window pixels** (Gum.Stride side): with the client at 1107×664, Windows, Stride's absolute position and Gum's
-  cursor all read 567,334 at the window centre, while the correct back-buffer position (Stride's normalized position × back buffer size)
-  is 570,343. Gum hit-tests in back-buffer coordinates with the window-pixel mouse, so the error grows toward the bottom-right: controls
-  react as if they were lower and further right than drawn. This is harmless whenever the back buffer equals the client size, which is
-  normally true; it only shows because of the Stride mismatch above.
-- **Root cause: WinForms keeps a stale client size** [live]. A second probe asked Windows directly (`GetClientRect`): after the DPI
-  move the real client was **1674×1033** while WinForms' `ClientSize` (so Stride's `ClientBounds`, back buffer and Gum canvas) still
-  said **1680×1050**. Stride's mouse surface size (taken from WinForms' `SizeChanged`) was 1674×1033 too, so Stride's normalized mouse
-  position and Gum's pixel position are relative to the real window, while the image is rendered for 1680×1050 and shrunk into it.
-  Asking WinForms for 1680×1050 (`Window.SetSize`) does nothing, because it believes that is already the size. DPI awareness of the
-  window and the game thread were both per-monitor (2).
-- **Why WinForms is wrong: per-monitor V1 does not rescale the frame** [live]. Logging the outer size around the resize showed that at
-  100 % the real frame was **22×56 px** (outer 1702×1106 for a 1680×1050 client), i.e. still the 150 % frame, while WinForms computes
-  the 100 % frame (**16×39 px**) and so sets the outer size to 1696×1089, believing the client is 1680×1050. It re-applies that size on
-  every window move (the brief resize seen when only moving the window on the side monitor). Under per-monitor **V1** Windows leaves
-  the non-client area at the primary monitor's scale; under **V2** it scales it per monitor, which is what WinForms assumes.
-  **Fix: the launcher manifest (`LostInLimbo.LevelEditor.Windows/app.manifest`) now declares `PerMonitorV2, PerMonitor`** (V2 with V1
-  fallback).
-- Our code is not involved in the mismatch.
-- **Fix used here:** `WindowService.Update` (every frame, always on) reads the real client size from Windows and runs
-  `WindowSizeGuard`. When the real size is not the wanted size (the Graphics option fitted to the current monitor, or the monitor
-  size in borderless mode), or WinForms reports another size than the real one, it resizes the window **through Windows**
-  (`SetWindowPos`, `Services/Window/NativeWindowMethods.cs`; nudging by a pixel first when the real size is already right), so Windows
-  sends resize messages and WinForms, Stride's mouse and the back buffer all catch up. The window keeps the chosen pixel resolution on
-  every monitor (it looks bigger on the 100 % monitor). When only the back buffer differs, `SetSize` with the current size makes Stride
-  resize it. Each bad state is acted on once, so a size Windows refuses is not retried every frame.
+Test machine: main monitor 4K at **150%** display scale, side monitor 1440p at **100%**. After dragging the editor window from the main monitor to the side monitor:
+- the window kept about the same size on screen and the Gum UI re-laid out (so its pixel size had changed);
+- buttons, combo boxes and other controls reacted as if they were a little lower and further right than drawn, more so the further from the window's top-left corner;
+- even moving the window around on the side monitor made it resize briefly.
+
+### How it was measured
+
+A temporary spike, `Spike/DpiSpike.cs` (since removed; its code is in git history), showed a live readout and logged a line whenever a size or the DPI changed:
+- window client size as WinForms/Stride report it (`GameWindow.ClientBounds`) and as Windows reports it (`GetClientRect`), outer size (`GetWindowRect`), window DPI (`GetDpiForWindow`), DPI awareness of the window and the game thread;
+- back buffer size, Gum canvas size (`GraphicalUiElement.CanvasWidth/Height`), Stride's mouse surface size (`Input.Mouse.SurfaceSize`);
+- the mouse as Stride (normalized and absolute) and Gum (`Cursor.XRespectingGumZoomAndBounds`) see it, with two marker squares: red at Gum's cursor, green at Stride's normalized position × back buffer size.
+
+### What happened, layer by layer [live]
+
+1. **Windows resizes the window on the scale change.** The launcher was per-monitor DPI aware (`dpiAwareness PerMonitor`, Stride's template manifest), so crossing to the 100 % monitor sends `WM_DPICHANGED` and WinForms resizes the window by the scale ratio: client 1680×1050 → 1113×681, and on the way back 1672×1024. This alone bypasses the Graphics option (drag-resize is off) and makes the size drift on every round trip.
+2. **Under per-monitor V1, Windows does not rescale the window frame.** On the 100 % monitor the real frame was still the 150 % frame, **22×56 px** (outer 1702×1106 for a 1680×1050 client). WinForms computes the frame for the current DPI, **16×39 px**, so it sets the outer size to 1696×1089 believing that gives a 1680×1050 client; the real client is **1674×1033**. WinForms re-applies its size on every window move, which was the brief resize when only moving the window.
+3. **WinForms (and so Stride) report a stale size.** WinForms' `ClientSize`, and through it Stride's `ClientBounds`, the back buffer and the Gum canvas, said 1680×1050 while Windows said 1674×1033. Asking for 1680×1050 with `Window.SetSize` did nothing, because WinForms believed it already had that size. (An earlier variant: right after the DPI resize the client went to 1107×664 while the back buffer stayed 1113×681.)
+4. **Stride's mouse follows the real window.** Stride's WinForms mouse takes its surface size from WinForms' `SizeChanged` (it read 1674×1033) and normalizes client pixels by it. So the image is rendered for 1680×1050 and shrunk by DXGI into the real 1674×1033 client, while the mouse is measured in the real client.
+5. **Gum hit-tests with window pixels.** Gum's cursor equals Stride's absolute mouse position (window pixels), but Gum lays out and hit-tests in back-buffer coordinates. With the image shrunk into the window, the drawn controls sit up and to the left of where Gum tests them, more so toward the bottom-right. The green marker (normalized × back buffer) stayed on the pointer; the red one (Gum) drifted. This is harmless whenever the back buffer equals the real client size, which is normally the case.
+
+DPI awareness of the window and the game thread was per-monitor (2) throughout; our code was not the cause.
+
+### Fixes
+
+1. **Launcher manifest: per-monitor V2.** `LostInLimbo.LevelEditor.Windows/app.manifest` now declares
+   `<dpiAwareness>PerMonitorV2, PerMonitor</dpiAwareness>` (V2 on Windows 10 1703+, V1 fallback; `dpiAware true` kept for older systems). Under V2 Windows scales the frame per monitor, which is what WinForms assumes, so WinForms' and Windows' sizes agree and moving the window no longer resizes it. This was the root-cause fix; it is the usual setting for .NET WinForms apps.
+2. **The window keeps the chosen pixel resolution on every monitor.** `WindowService.Update` (called every frame from `LostInLimboEditor.Update`, always on) runs `WindowSizeGuard` (`Services/Window/WindowSizeGuard.cs`, engine-free, tested):
+   - the wanted size is the Graphics option fitted to the current monitor, or the monitor's size in borderless mode;
+   - the real client size is read from Windows (`Services/Window/NativeWindowMethods.cs`, `GetClientRect`), not from WinForms;
+   - when the real size is not the wanted size, or WinForms reports another size than the real one, the window is resized through
+     Windows (`SetWindowPos`, keeping the top-left corner; nudged by a pixel first when the real size is already right), so Windows sends resize messages and WinForms, Stride's mouse and the back buffer all catch up;
+   - when only the back buffer differs, `Window.SetSize` with the current size raises `ClientSizeChanged` and Stride resizes it;
+   - each bad state is acted on once, so a size Windows refuses is not retried every frame.
+
+   So after moving to the 100 % monitor there is one brief resize back to the chosen size; the window then looks about 1.5× bigger there than on the 150 % monitor, because it has the same pixel size. (The user chose this over following Windows' scaling, which would have made the window's pixel size differ from the option.)
+
+Result [live]: after the move, Win32 client, mouse surface, Stride client, back buffer and Gum canvas all have the same size, both marker squares sit under the pointer everywhere, and clicks land on the drawn controls; moving on the same monitor no longer resizes.
+
+### Notes for later
+
+- UI scaling: see §6c.
+- Keep the guard even with V2: Windows still resizes the window by the scale ratio on every monitor change.
+- Gum's use of window pixels for the mouse is only a problem when the back buffer and the window differ; the guard keeps them equal.
+
+## 6c. UI scale (Gum zoom)
+
+**Gum has no automatic DPI scaling**, but it has a manual zoom [API, checked by reflection on the Gum assemblies in `Bin/Windows/Debug`; behaviour from the Gum docs]:
+
+- `GumService.Default.EnableExpandToWindow(defaultZoom)` (extension method in `SkiaGum`, `Gum.GumServiceSkiaExtensions`, for any `GumServiceSkiaBase`, which Stride's `Gum.GumService` is): sets `Renderer.Camera.Zoom` to the zoom and the canvas (`GraphicalUiElement.CanvasWidth/Height`) to window size ÷ zoom. Layout stays in canvas units; everything is drawn × zoom. Gum polls the window size itself (`WindowFitController.PollAndApplyFit`), so window resizes need nothing from us.
+- `EnableZoomToWindow(WindowZoomMode, defaultZoom)`: keeps the canvas fixed and scales it to fill the window (not used).
+- Skia draws text at the size it is asked for, so zoomed text stays sharp (Gum's font oversampling is for non-Skia runtimes).
+- `Cursor.XRespectingGumZoomAndBounds()` returns canvas units.
+- Windows' display scale has to be fed in by the app: `GetDpiForWindow` ÷ 96, re-applied when the window changes monitor.
+
+**Implemented as the "UI scale" option** (Options → Graphics → User interface):
+
+- `DatGraphicsOptions.UiScalePercent`: Auto (0, default) or 100/125/150/175 %; an unoffered stored value snaps to the nearest. 175 % is the maximum [live]: at 200 % the level information overlay's top panel overlaps its buttons.
+- `UiScaleMath.Effective` (`Ui/Gum/Common/`, tested): the chosen percentage, or for Auto the display scale, clamped to 1…1.75 and limited so the canvas stays at least 960 × 540 (175 % on a 1280 × 720 window gives 1.33).
+- `GumUiScaler` (`Ui/Gum/Common/`), updated every frame from `LostInLimboEditor.Update`: computes the zoom from the option, `IWindowService.DisplayScale` and the client size, and calls `EnableExpandToWindow` only when it changed. So Auto follows the window to a monitor with another display scale.
+- The Auto label shows the current display scale ("Auto (150%)") and refreshes when the window moves to another monitor while the panel is open.
+
+**Checked live:** the whole UI scales correctly, including the graph visualizer, world labels and drop-downs, with sharp text and correct hit-testing; Auto follows the window between the 150 % and 100 % monitors.
 
 ## 7. Graphics tab (implemented)
 
@@ -300,4 +328,6 @@ The Options panel's Graphics tab follows the findings above:
 - **Startup:** `LostInLimboEditor.PrepareContext` reads the settings and sets the device manager's preferred size, so the window is created at the saved windowed size (§4). `BeginRun` turns off drag resizing (`AllowUserResizing = false`: only the options size the window), restores the saved position when it is still on a monitor, and attaches the window service. The window stays hidden until then (`MakeWindowVisibleOnRun = false`, §4), and the saved Borderless mode is applied there too, so the window appears directly at its saved place and mode. `UiMain`'s later apply of the saved options changes nothing.
 - **Saving:** `UiMain.SaveSettings` stores the window placement (`IWindowService.CapturePlacement`, the framed position also while borderless) on Apply and on exit.
 - **UI:** `Ui/Gum/App/Menu/Options/GumGraphicsOptionsTab.cs`: "Window mode" and "Resolution" combo boxes. The size list is rebuilt each time the panel opens; a saved size the monitor does not offer is still listed. In Borderless the resolution box is disabled and shows the monitor size. When the window is dragged to another monitor, the tab re-reads the monitor: `WindowService.Update` (called every frame from `LostInLimboEditor.Update`) looks up the monitor when the window moved and raises `IWindowService.MonitorChanged`. It does this only while the Options panel is open (`IsMonitorTrackingEnabled`, turned on and off by `GumOptionsPanel`); otherwise it returns at once. Stride's `GameWindow` has no move event, and the game loop pauses while Windows drags a window, so the check sees the move right after the window is released; no WinForms code is needed.
+- **UI scale:** "User interface → UI scale" (Auto or a fixed percentage) zooms the Gum UI (§6c).
+- **Display scale changes:** `WindowService.Update` also keeps the window at the chosen size and the back buffer equal to the window when Windows rescales the window on another monitor; the launcher declares per-monitor V2 DPI awareness (§6b).
 - `AdaptBackBufferToScreen` must stay off in GameSettings.

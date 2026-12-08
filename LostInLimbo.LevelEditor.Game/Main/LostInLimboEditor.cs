@@ -41,6 +41,9 @@ public sealed class LostInLimboEditor : Game
   /// <summary>Window service; attached to the window in <see cref="BeginRun"/>, disposed in <see cref="Destroy"/>.</summary>
   private WindowService? _windowService;
 
+  /// <summary>Applies the UI scale option to Gum; created once Gum is initialized.</summary>
+  private GumUiScaler? _uiScaler;
+
   /// <summary>
   /// Settings read at startup for the window (size before the window is created, position once it exists).
   /// The rest of the settings is loaded and applied by <c>UiMain</c>.
@@ -164,6 +167,9 @@ public sealed class LostInLimboEditor : Game
     // Options panel is open, notices when the window moved to another monitor.
     _windowService?.Update();
 
+    // Zooms the Gum UI by the UI scale option (Auto follows the display scale of the window's monitor).
+    _uiScaler?.Update(new WindowSize(Window.ClientBounds.Width, Window.ClientBounds.Height));
+
     base.Update(gameTime);
   }
 
@@ -186,6 +192,8 @@ public sealed class LostInLimboEditor : Game
     GumService.Default.UseKeyboardDefaults();
     // Theme must be applied before any Forms control is created (UiMain builds the UI later).
     EditorTheme.Apply(EditorPalette.Default);
+    if (Services.GetService<IOptionsService>() is { } options && Services.GetService<IWindowService>() is { } window)
+      _uiScaler = new GumUiScaler(options, window);
     // Gum UI itself is built by the UiMain script once Gum reports IsInitialized.
     _gumInitialized = true;
   }

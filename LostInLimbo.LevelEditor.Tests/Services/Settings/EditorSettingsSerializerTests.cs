@@ -184,6 +184,22 @@ public sealed class EditorSettingsSerializerTests
   }
 
   /// <summary>
+  /// Verifies that the UI scale is read under its JSON name and an unoffered value snaps to the nearest offered one.
+  /// </summary>
+  [Fact]
+  public void Deserialize_UiScale_ReadAndSnapped()
+  {
+    // Arrange: UI scale 140 %, not offered.
+    const string json = """{ "settingsVersion": 1, "options": { "graphics": { "uiScalePercent": 140 } } }""";
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Nearest offered value, 150 %.
+    Assert.Equal(150, result.Options.Graphics.UiScalePercent);
+  }
+
+  /// <summary>
   /// Verifies that out-of-range option values are clamped and the other sections still load.
   /// </summary>
   [Fact]

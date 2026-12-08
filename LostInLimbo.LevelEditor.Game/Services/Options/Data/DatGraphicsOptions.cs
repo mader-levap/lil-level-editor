@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace LostInLimbo.LevelEditor.Services.Options.Data;
 
@@ -26,6 +28,15 @@ public sealed record DatGraphicsOptions
   /// <summary>Default windowed height, in pixels; matches the GameSettings asset.</summary>
   public const int DefaultWindowedHeight = 1080;
 
+  /// <summary>UI scale value meaning "follow Windows' display scale of the monitor the window is on".</summary>
+  public const int AutoUiScale = 0;
+
+  /// <summary>Largest UI scale, in percent: at 200 % the level information overlay's top panel overlaps its buttons.</summary>
+  public const int MaxUiScalePercent = 175;
+
+  /// <summary>UI scale values offered, in percent; <see cref="AutoUiScale"/> first, up to <see cref="MaxUiScalePercent"/>.</summary>
+  public static IReadOnlyList<int> UiScaleChoices { get; } = [AutoUiScale, 100, 125, 150, MaxUiScalePercent];
+
   /// <summary>Default graphics options.</summary>
   public static DatGraphicsOptions Default { get; } = new();
 
@@ -38,9 +49,13 @@ public sealed record DatGraphicsOptions
   /// <summary>Client height of the window in <see cref="EnWindowMode.Windowed"/> mode, in pixels.</summary>
   public int WindowedHeight { get; init; } = DefaultWindowedHeight;
 
+  /// <summary>Scale of the user interface in percent, one of <see cref="UiScaleChoices"/>; <see cref="AutoUiScale"/> follows Windows.</summary>
+  public int UiScalePercent { get; init; } = AutoUiScale;
+
   /// <summary>
   /// Returns a copy with every value in its allowed range: an unknown window mode becomes
-  /// <see cref="EnWindowMode.Windowed"/>, sizes are clamped.
+  /// <see cref="EnWindowMode.Windowed"/>, sizes are clamped, and a UI scale that is not offered becomes the nearest
+  /// offered one (zero or less: <see cref="AutoUiScale"/>).
   /// </summary>
   /// <returns>Valid options.</returns>
   public DatGraphicsOptions Sanitized() => this with
@@ -48,5 +63,18 @@ public sealed record DatGraphicsOptions
     WindowMode = Enum.IsDefined(WindowMode) ? WindowMode : EnWindowMode.Windowed,
     WindowedWidth = Math.Clamp(WindowedWidth, MinWindowWidth, MaxWindowSize),
     WindowedHeight = Math.Clamp(WindowedHeight, MinWindowHeight, MaxWindowSize),
+    UiScalePercent = SanitizeUiScale(UiScalePercent),
   };
+
+  /// <summary>
+  /// Brings a UI scale to an offered value.
+  /// </summary>
+  /// <param name="percent">Value to check.</param>
+  /// <returns><paramref name="percent"/> when offered; <see cref="AutoUiScale"/> for zero or less; otherwise the nearest offered percentage.</returns>
+  private static int SanitizeUiScale(int percent)
+  {
+    if (percent <= AutoUiScale) return AutoUiScale;
+    if (UiScaleChoices.Contains(percent)) return percent;
+    return UiScaleChoices.Where(choice => choice != AutoUiScale).MinBy(choice => Math.Abs(choice - percent));
+  }
 }

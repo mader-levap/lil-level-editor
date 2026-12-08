@@ -62,4 +62,38 @@ public sealed class DatGraphicsOptionsTests
     // Assert: Equal to the input.
     Assert.Equal(options, sanitized);
   }
+
+  /// <summary>The default UI scale is Auto (follow Windows' display scale).</summary>
+  [Fact]
+  public void Default_UiScaleIsAuto()
+  {
+    // Arrange: Default options.
+    DatGraphicsOptions options = DatGraphicsOptions.Default;
+
+    // Assert: Auto.
+    Assert.Equal(DatGraphicsOptions.AutoUiScale, options.UiScalePercent);
+  }
+
+  /// <summary>Sanitized keeps offered UI scales, maps zero or less to Auto and others to the nearest offered value.</summary>
+  [Theory]
+  [InlineData(0, 0)]
+  [InlineData(-50, 0)]
+  [InlineData(125, 125)]
+  [InlineData(175, 175)]
+  [InlineData(200, 175)]
+  [InlineData(130, 125)]
+  [InlineData(140, 150)]
+  [InlineData(10, 100)]
+  [InlineData(900, 175)]
+  public void Sanitized_UiScale_SnapsToOffered(int stored, int expected)
+  {
+    // Arrange: Options with the stored UI scale.
+    var options = new DatGraphicsOptions { UiScalePercent = stored };
+
+    // Act: Sanitize.
+    DatGraphicsOptions sanitized = options.Sanitized();
+
+    // Assert: Expected offered value.
+    Assert.Equal(expected, sanitized.UiScalePercent);
+  }
 }

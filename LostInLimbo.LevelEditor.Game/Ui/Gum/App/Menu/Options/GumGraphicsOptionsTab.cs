@@ -9,7 +9,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.Common;
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.Menu.Options;
 
 /// <summary>
-/// Options panel tab "Graphics": edits <see cref="DatOptions.Graphics"/> (window mode and windowed resolution).
+/// Options panel tab "Graphics": edits <see cref="DatOptions.Graphics"/> (window mode, windowed resolution and UI scale).
 /// </summary>
 /// <remarks>
 /// The resolution list comes from the monitor the window is on and is rebuilt every time the panel opens, because
@@ -45,6 +45,9 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
 
   /// <summary>Chosen windowed size; kept while borderless is selected.</summary>
   private WindowSize _windowedSize = new(DatGraphicsOptions.DefaultWindowedWidth, DatGraphicsOptions.DefaultWindowedHeight);
+
+  /// <summary>UI scale box; null until <see cref="Build"/>. Items follow <see cref="DatGraphicsOptions.UiScaleChoices"/>.</summary>
+  private ComboBox? _uiScaleBox;
 
   /// <summary>Set while the tab fills its boxes, so the boxes' selection events do not count as user choices.</summary>
   private bool _isFilling;
@@ -93,6 +96,16 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
     _resolutionBox.SelectionChanged += (_, _) => OnResolutionChanged();
     content.AddChild(GumUiFactory.CreateFormRow("Resolution", _resolutionBox, GumOptionSliderRow.LabelWidth));
 
+    // User interface section.
+    Label interfaceHeader = GumUiFactory.CreateSectionLabel("User interface");
+    interfaceHeader.X = SectionHeaderIndent;
+    content.AddChild(interfaceHeader);
+
+    _uiScaleBox = GumUiFactory.CreateComboBox(ComboBoxWidth);
+    FillUiScaleLabels();
+    _uiScaleBox.SelectedIndex = 0;
+    content.AddChild(GumUiFactory.CreateFormRow("UI scale", _uiScaleBox, GumOptionSliderRow.LabelWidth));
+
     // The tab and the service live until the app exits; no unsubscribe needed.
     _window.MonitorChanged += (_, _) => OnMonitorChanged();
 
@@ -111,6 +124,9 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
     try
     {
       if (_modeBox != null) _modeBox.SelectedIndex = Math.Max(0, Array.IndexOf(WindowModes, graphics.WindowMode));
+      FillUiScaleLabels();
+      if (_uiScaleBox != null)
+        _uiScaleBox.SelectedIndex = Math.Max(0, IndexOfScale(graphics.UiScalePercent));
     }
     finally
     {
@@ -128,6 +144,7 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
       WindowMode = SelectedMode,
       WindowedWidth = _windowedSize.Width,
       WindowedHeight = _windowedSize.Height,
+      UiScalePercent = SelectedUiScale,
     },
   };
 
@@ -136,6 +153,7 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
   {
     if (_modeBox != null) _modeBox.IsDropDownOpen = false;
     if (_resolutionBox != null) _resolutionBox.IsDropDownOpen = false;
+    if (_uiScaleBox != null) _uiScaleBox.IsDropDownOpen = false;
   }
 
   /// <summary>
@@ -155,6 +173,53 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
   {
     _sizes = WindowSizeMath.IncludeSize(_window.GetSizeChoices(), _windowedSize);
     ShowResolution();
+    FillUiScaleLabels(); // the Auto label shows the new monitor's display scale
+  }
+
+  /// <summary>UI scale selected in the UI scale box.</summary>
+  private int SelectedUiScale =>
+    _uiScaleBox is { SelectedIndex: >= 0 } box && box.SelectedIndex < DatGraphicsOptions.UiScaleChoices.Count
+      ? DatGraphicsOptions.UiScaleChoices[box.SelectedIndex]
+      : DatGraphicsOptions.AutoUiScale;
+
+  /// <summary>
+  /// Fills (or refreshes) the UI scale labels; the Auto label shows the current display scale. The selection is kept.
+  /// </summary>
+  private void FillUiScaleLabels()
+  {
+    if (_uiScaleBox == null) return;
+
+    bool wasFilling = _isFilling;
+    _isFilling = true;
+    try
+    {
+      int selected = _uiScaleBox.SelectedIndex;
+      _uiScaleBox.IsDropDownOpen = false;
+      var items = ItemsOf(_uiScaleBox);
+      items.Clear();
+      float displayScale = _window.DisplayScale;
+      foreach (int percent in DatGraphicsOptions.UiScaleChoices) items.Add(UiScaleMath.Label(percent, displayScale));
+      _uiScaleBox.SelectedIndex = Math.Max(0, selected);
+    }
+    finally
+    {
+      _isFilling = wasFilling;
+    }
+  }
+
+  /// <summary>
+  /// Index of a UI scale in <see cref="DatGraphicsOptions.UiScaleChoices"/>.
+  /// </summary>
+  /// <param name="percent">UI scale.</param>
+  /// <returns>Index; -1 when not offered.</returns>
+  private static int IndexOfScale(int percent)
+  {
+    for (int index = 0; index < DatGraphicsOptions.UiScaleChoices.Count; index++)
+    {
+      if (DatGraphicsOptions.UiScaleChoices[index] == percent) return index;
+    }
+
+    return -1;
   }
 
   /// <summary>

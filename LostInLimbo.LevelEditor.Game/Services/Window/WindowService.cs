@@ -45,6 +45,12 @@ public interface IWindowService
   bool IsMonitorTrackingEnabled { get; set; }
 
   /// <summary>
+  /// Windows' display scale of the monitor the window is on (1 = 100 %, 1.5 = 150 %); read on every access. 1 before
+  /// the service is attached to the window.
+  /// </summary>
+  float DisplayScale { get; }
+
+  /// <summary>
   /// Raised, while <see cref="IsMonitorTrackingEnabled"/>, when the window has moved to another monitor, so
   /// monitor-dependent values (<see cref="GetSizeChoices"/>, <see cref="GetMonitorSize"/>) changed. Seen once the user
   /// releases the window: the game loop does not run while Windows moves a window by its title bar.
@@ -108,6 +114,13 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
 
   /// <inheritdoc />
   public event EventHandler? MonitorChanged;
+
+  /// <summary>DPI of a 100 % display scale.</summary>
+  private const float DefaultDpi = 96f;
+
+  /// <inheritdoc />
+  public float DisplayScale =>
+    NativeWindowMethods.GetDpi(_window?.NativeWindow?.Handle ?? IntPtr.Zero) is { } dpi ? dpi / DefaultDpi : 1f;
 
   /// <inheritdoc />
   public bool IsMonitorTrackingEnabled
@@ -253,12 +266,8 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
         // Through Windows, not SetSize: WinForms ignores a request for the size it (wrongly) believes it already has.
         // When the real size is already right, nudge by a pixel first so Windows sends resize messages that refresh
         // WinForms' and Stride's sizes.
-        WindowSize? outerBefore = NativeWindowMethods.GetOuterSize(handle);
         if (real == wanted) NativeWindowMethods.SetClientSize(handle, wanted with { Height = wanted.Height + 1 });
-        bool accepted = NativeWindowMethods.SetClientSize(handle, wanted);
-        // TEMPORARY diagnostics (DPI investigation): what Windows did with the request.
-        Log.Info($"  SetWindowPos accepted={accepted}; outer {outerBefore} -> {NativeWindowMethods.GetOuterSize(handle)}, "
-          + $"client now {NativeWindowMethods.GetClientSize(handle)}, reported {_window.ClientBounds.Width} × {_window.ClientBounds.Height}.");
+        if (!NativeWindowMethods.SetClientSize(handle, wanted)) Log.Warning($"Windows refused to resize the window to {wanted}.");
         break;
 
       case EnWindowSizeAction.ResyncBackBuffer:
