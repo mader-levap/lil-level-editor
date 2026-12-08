@@ -61,6 +61,7 @@ public sealed class LostInLimboEditor : Game
   protected override void PrepareContext()
   {
     base.PrepareContext();
+    Spike.ResolutionSpikeStartup.Apply(GraphicsDeviceManager); // TEMPORARY spike, see Docs/STRIDE-OPT-GRAPHICS.md §6
 
     // Skip the startup splash: an editor should open immediately, and the splash
     // path loads the graphics compositor asynchronously (Gum must register its

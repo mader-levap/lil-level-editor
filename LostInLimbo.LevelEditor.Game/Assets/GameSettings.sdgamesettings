@@ -12,7 +12,7 @@ Defaults:
     - !Stride.Graphics.RenderingSettings,Stride.Graphics
         DefaultBackBufferWidth: 1920
         DefaultBackBufferHeight: 1080
-        AdaptBackBufferToScreen: true
+        AdaptBackBufferToScreen: false
         DefaultGraphicsProfile: Level_11_1
         ColorSpace: Linear
         DisplayOrientation: Default
