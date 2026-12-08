@@ -2,6 +2,7 @@ using System;
 using Gum;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
+using LostInLimbo.LevelEditor.Services.Options;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Services.SystemInfo;
@@ -122,7 +123,7 @@ public sealed class UiMain : SyncScript
     EnEscapeAction action = EscapeKeyRouter.Decide(_mainMenu?.IsOpen == true, _overlaySwitcher.Current != EnOverlay.None);
     switch (action)
     {
-      case EnEscapeAction.CloseMenu: _mainMenu?.Close(); break;
+      case EnEscapeAction.MenuBack: _mainMenu?.Back(); break;
       case EnEscapeAction.CloseOverlay: _overlaySwitcher.CloseCurrent(); break;
       case EnEscapeAction.OpenMenu: _mainMenu?.Open(); break;
     }
@@ -163,6 +164,8 @@ public sealed class UiMain : SyncScript
       ?? throw new InvalidOperationException("ILevelRealService was not registered.");
     UiModalState modalState = Game.Services.GetService<UiModalState>()
       ?? throw new InvalidOperationException("UiModalState was not registered.");
+    IOptionsService optionsService = Game.Services.GetService<IOptionsService>()
+      ?? throw new InvalidOperationException("IOptionsService was not registered.");
 
     // Set before building: a build that fails part-way must not run again and add duplicates.
     _uiBuilt = true;
@@ -206,7 +209,7 @@ public sealed class UiMain : SyncScript
     // Scripts see the game as IGame; Exit lives on GameBase.
     GameBase game = Game as GameBase
       ?? throw new InvalidOperationException("The running game does not derive from GameBase; cannot quit from the main menu.");
-    var mainMenu = new GumMainMenu(modalState, game.Exit);
+    var mainMenu = new GumMainMenu(modalState, optionsService, game.Exit);
     mainMenu.Build();
     _mainMenu = mainMenu;
 

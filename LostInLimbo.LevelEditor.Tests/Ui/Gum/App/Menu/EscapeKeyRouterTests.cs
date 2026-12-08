@@ -29,25 +29,25 @@ public sealed class EscapeKeyRouterTests
     Assert.Equal(EnEscapeAction.CloseOverlay, action);
   }
 
-  /// <summary>The menu is open: Esc closes it.</summary>
+  /// <summary>The menu is open: Esc goes back one level in the menu.</summary>
   [Fact]
-  public void Decide_MenuOpen_ClosesMenu()
+  public void Decide_MenuOpen_GoesMenuBack()
   {
     // Act: Decide with the menu open.
     EnEscapeAction action = EscapeKeyRouter.Decide(isMenuOpen: true, isOverlayOpen: false);
 
-    // Assert: The menu closes.
-    Assert.Equal(EnEscapeAction.CloseMenu, action);
+    // Assert: The menu goes back.
+    Assert.Equal(EnEscapeAction.MenuBack, action);
   }
 
   /// <summary>The menu and an overlay are open: the menu wins, so the overlay stays.</summary>
   [Fact]
-  public void Decide_MenuAndOverlayOpen_ClosesMenuFirst()
+  public void Decide_MenuAndOverlayOpen_GoesMenuBackFirst()
   {
     // Act: Decide with both open.
     EnEscapeAction action = EscapeKeyRouter.Decide(isMenuOpen: true, isOverlayOpen: true);
 
-    // Assert: Only the menu closes.
-    Assert.Equal(EnEscapeAction.CloseMenu, action);
+    // Assert: Only the menu reacts.
+    Assert.Equal(EnEscapeAction.MenuBack, action);
   }
 }

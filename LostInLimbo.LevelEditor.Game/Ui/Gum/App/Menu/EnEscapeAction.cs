@@ -8,8 +8,8 @@ public enum EnEscapeAction
   /// <summary>Nothing happens.</summary>
   None = 0,
 
-  /// <summary>The open main menu is closed.</summary>
-  CloseMenu,
+  /// <summary>The open main menu goes back one level: an open sub-panel (Options) is cancelled, otherwise the menu closes.</summary>
+  MenuBack,
 
   /// <summary>The open overlay is closed.</summary>
   CloseOverlay,

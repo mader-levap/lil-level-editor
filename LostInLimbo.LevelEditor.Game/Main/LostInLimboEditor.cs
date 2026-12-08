@@ -5,6 +5,7 @@ using Gum;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
+using LostInLimbo.LevelEditor.Services.Options;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.SystemInfo;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
@@ -70,6 +71,8 @@ public sealed class LostInLimboEditor : Game
     Services.AddService<ISystemInfoService>(new SystemInfoService());
     Services.AddService<ILevelGenService>(new LevelGenService());
     Services.AddService<ISettingsService>(new SettingsService(ResolveSettingsPath()));
+    // User options in effect (mouse sensitivity, ...); applied from the Options panel.
+    Services.AddService<IOptionsService>(new OptionsService());
     // Resolves the scene system, graphics device and content manager itself on first use (not registered yet here).
     _levelRealService = new LevelRealService(Services);
     Services.AddService<ILevelRealService>(_levelRealService);

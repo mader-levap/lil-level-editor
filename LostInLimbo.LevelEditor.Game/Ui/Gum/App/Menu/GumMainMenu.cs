@@ -3,8 +3,9 @@ using Gum;
 using Gum.DataTypes;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
-using Gum.Managers;
 using Gum.Wireframe;
+using LostInLimbo.LevelEditor.Services.Options;
+using LostInLimbo.LevelEditor.Ui.Gum.App.Menu.Options;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Theme;
 
@@ -17,7 +18,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
 /// </summary>
 /// <remarks>
 /// Buttons are listed top to bottom in the order they are added in <see cref="Build"/>; add new
-/// menu options there.
+/// menu options there. The Options panel is shown inside the menu's modal root (same backdrop),
+/// with the menu panel hidden meanwhile.
 /// </remarks>
 public sealed class GumMainMenu
 {
@@ -42,16 +44,25 @@ public sealed class GumMainMenu
   /// <summary>Quits the application.</summary>
   private readonly Action _quit;
 
+  /// <summary>Options panel opened by the Options button.</summary>
+  private readonly GumOptionsPanel _optionsPanel;
+
+  /// <summary>Menu panel (title and buttons); null until <see cref="Build"/>. Hidden while the Options panel is open.</summary>
+  private ContainerRuntime? _menuPanel;
+
   /// <summary>
   /// Creates the menu. Call <see cref="Build"/> to create its visuals.
   /// </summary>
   /// <param name="modalState">Shared modal flag, set while the menu is open.</param>
+  /// <param name="options">Options shown and applied by the Options panel.</param>
   /// <param name="quit">Quits the application (the Quit button).</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public GumMainMenu(UiModalState modalState, Action quit)
+  public GumMainMenu(UiModalState modalState, IOptionsService options, Action quit)
   {
     _modalState = modalState ?? throw new ArgumentNullException(nameof(modalState));
+    ArgumentNullException.ThrowIfNull(options);
     _quit = quit ?? throw new ArgumentNullException(nameof(quit));
+    _optionsPanel = new GumOptionsPanel(options, OnOptionsClosed);
   }
 
   /// <summary>
@@ -101,11 +112,15 @@ public sealed class GumMainMenu
     };
 
     stack.AddChild(GumUiFactory.CreateTitleLabel(Title));
-    stack.AddChild(CreateMenuButton("Resume", Close));
-    stack.AddChild(CreateMenuButton("Quit", _quit));
+    stack.AddChild(CreateMenuButton("Resume", Close)); // always at top
+    // here insert any new buttons
+    stack.AddChild(CreateMenuButton("Options", OpenOptions));
+    stack.AddChild(CreateMenuButton("Quit", _quit)); // always at bottom
 
     panel.AddChild(stack);
     root.AddChild(panel);
+    root.AddChild(_optionsPanel.Build()); // after the menu panel, so it is drawn and hit-tested on top
+    _menuPanel = panel;
     Root = root;
   }
 
@@ -130,9 +145,42 @@ public sealed class GumMainMenu
   {
     if (!IsOpen || Root == null) return;
 
+    _optionsPanel.Cancel(); // never leave the Options panel open (or its edits pending) behind a closed menu
+
     Root.RemoveFromRoot();
     IsOpen = false;
     _modalState.IsOpen = false;
+  }
+
+  /// <summary>
+  /// Goes back one level (Esc): cancels the open Options panel, otherwise closes the menu.
+  /// </summary>
+  public void Back()
+  {
+    if (_optionsPanel.IsOpen)
+    {
+      _optionsPanel.Cancel();
+      return;
+    }
+
+    Close();
+  }
+
+  /// <summary>
+  /// Opens the Options panel in place of the menu panel.
+  /// </summary>
+  private void OpenOptions()
+  {
+    if (_menuPanel != null) _menuPanel.Visible = false;
+    _optionsPanel.Open();
+  }
+
+  /// <summary>
+  /// Shows the menu panel again after the Options panel closed (Apply or Cancel).
+  /// </summary>
+  private void OnOptionsClosed()
+  {
+    if (_menuPanel != null) _menuPanel.Visible = true;
   }
 
   /// <summary>

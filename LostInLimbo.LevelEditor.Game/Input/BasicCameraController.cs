@@ -1,4 +1,6 @@
 using System;
+using LostInLimbo.LevelEditor.Services.Options;
+using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using Stride.Core;
 using Stride.Core.Mathematics;
@@ -45,6 +47,9 @@ public sealed class BasicCameraController : SyncScript
   /// <summary>Modal UI flag resolved from the service registry in <see cref="Start"/>; no input is processed while it is set.</summary>
   private UiModalState _modalState = default!;
 
+  /// <summary>User options resolved from the service registry in <see cref="Start"/>; mouse sensitivity scales mouse look.</summary>
+  private IOptionsService _options = default!;
+
   /// <summary>Gets or sets a value indicating whether gamepad input is processed in addition to keyboard input.</summary>
   [Display("Gamepad", "Input")]
   public bool Gamepad { get; set; } = false;
@@ -86,6 +91,8 @@ public sealed class BasicCameraController : SyncScript
       ?? throw new InvalidOperationException("GameInput is not registered; register it in LostInLimboEditor.PrepareContext.");
     _modalState = Game.Services.GetService<UiModalState>()
       ?? throw new InvalidOperationException("UiModalState is not registered; register it in LostInLimboEditor.PrepareContext.");
+    _options = Game.Services.GetService<IOptionsService>()
+      ?? throw new InvalidOperationException("IOptionsService is not registered; register it in LostInLimboEditor.PrepareContext.");
 
     // Default up-direction.
     _upVector = Vector3.UnitY;
@@ -231,8 +238,10 @@ public sealed class BasicCameraController : SyncScript
           Input.LockMousePosition();
           Game.IsMouseVisible = false;
 
-          _yaw -= Input.MouseDelta.X * MouseRotationSpeed.X;
-          _pitch -= Input.MouseDelta.Y * MouseRotationSpeed.Y;
+          // The inspector speed is the base; the user's mouse sensitivity (Options) scales it per axis.
+          DatControlsOptions controls = _options.Current.Controls;
+          _yaw -= Input.MouseDelta.X * MouseRotationSpeed.X * controls.MouseSensitivityX;
+          _pitch -= Input.MouseDelta.Y * MouseRotationSpeed.Y * controls.MouseSensitivityY;
         }
         else
         {

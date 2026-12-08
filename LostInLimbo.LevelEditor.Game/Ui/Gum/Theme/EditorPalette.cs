@@ -22,6 +22,8 @@ public sealed record EditorPalette
   public required UiRgba PanelBackgroundSolid { get; init; }
   /// <summary>Translucent layer that dims the whole window behind a modal UI (main menu).</summary>
   public required UiRgba ModalBackdrop { get; init; }
+  /// <summary>Background of the whole tab area inside a solid panel (Options); lighter than the panel so dark controls such as slider tracks stand out.</summary>
+  public required UiRgba TabPageBackground { get; init; }
   /// <summary>Gum: secondary surfaces (for example scroll viewer and list backgrounds).</summary>
   public required UiRgba SurfaceVariant { get; init; }
   /// <summary>Gum: background of text boxes and combo boxes.</summary>
@@ -105,6 +107,7 @@ public sealed record EditorPalette
     PanelBackground = new UiRgba(0x1E, 0x1F, 0x22, 0xE0),
     PanelBackgroundSolid = new UiRgba(0x1E, 0x1F, 0x22),
     ModalBackdrop = new UiRgba(0x00, 0x00, 0x00, 0x99),
+    TabPageBackground = new UiRgba(0x30, 0x33, 0x37),
     SurfaceVariant = new UiRgba(0x2B, 0x2D, 0x31),
     InputBackground = new UiRgba(0x16, 0x17, 0x19),
 

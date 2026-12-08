@@ -346,6 +346,18 @@ public static class GumUiFactory
   }
 
   /// <summary>
+  /// Creates a bold section header label at the normal font size, for a group of rows inside a panel.
+  /// </summary>
+  /// <param name="text">Header text.</param>
+  /// <returns>Label.</returns>
+  public static Label CreateSectionLabel(string text)
+  {
+    Label label = CreateLabel(text, EditorTheme.Palette.TextPrimary);
+    if (label.TextComponent is TextRuntime textRuntime) textRuntime.IsBold = true;
+    return label;
+  }
+
+  /// <summary>
   /// Creates one form row: a fixed-width label followed by a control, both centered
   /// vertically, so rows built with the same width line up as two columns.
   /// </summary>
@@ -383,6 +395,19 @@ public static class GumUiFactory
     text.Green = color.Green;
     text.Blue = color.Blue;
     text.Alpha = color.Alpha;
+  }
+
+  /// <summary>
+  /// Tints a nine-slice (for example a Gum control's background) with the given color.
+  /// </summary>
+  /// <param name="nineSlice">Nine-slice to change.</param>
+  /// <param name="color">New color.</param>
+  public static void ApplyColor(NineSliceRuntime nineSlice, UiRgba color)
+  {
+    nineSlice.Red = color.Red;
+    nineSlice.Green = color.Green;
+    nineSlice.Blue = color.Blue;
+    nineSlice.Alpha = color.Alpha;
   }
 
   /// <summary>
