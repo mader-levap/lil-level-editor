@@ -115,4 +115,35 @@ public sealed class EditorPaletteTests
     // Assert: Same channels.
     Assert.Equal(new SKColor(1, 2, 3, 4), converted);
   }
+
+  /// <summary>
+  /// Verifies that the solid panel background (main menu) is opaque and the same color as the usual panel background.
+  /// </summary>
+  [Fact]
+  public void Default_PanelBackgroundSolid_IsOpaquePanelColor()
+  {
+    // Arrange: Default palette.
+    EditorPalette palette = EditorPalette.Default;
+
+    // Act: Read both panel backgrounds.
+    UiRgba solid = palette.PanelBackgroundSolid;
+    UiRgba translucent = palette.PanelBackground;
+
+    // Assert: Fully opaque, same RGB.
+    Assert.Equal(byte.MaxValue, solid.Alpha);
+    Assert.Equal((translucent.Red, translucent.Green, translucent.Blue), (solid.Red, solid.Green, solid.Blue));
+  }
+
+  /// <summary>
+  /// Verifies that the modal backdrop is translucent, so the UI behind the main menu stays visible but dimmed.
+  /// </summary>
+  [Fact]
+  public void Default_ModalBackdrop_IsTranslucent()
+  {
+    // Act: Read the backdrop color.
+    UiRgba backdrop = EditorPalette.Default.ModalBackdrop;
+
+    // Assert: Neither invisible nor opaque.
+    Assert.InRange(backdrop.Alpha, byte.MinValue + 1, byte.MaxValue - 1);
+  }
 }

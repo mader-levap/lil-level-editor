@@ -74,13 +74,18 @@ public sealed class LostInLimboEditor : Game
     _levelRealService = new LevelRealService(Services);
     Services.AddService<ILevelRealService>(_levelRealService);
 
+    // Set while a modal UI (main menu) is open; gameplay input and hotkeys are ignored meanwhile.
+    var modalState = new UiModalState();
+    Services.AddService(modalState);
+
     // Gameplay keyboard input. InputManager does not exist yet during PrepareContext
     // (Game.Initialize creates it later), so it is resolved lazily on every query.
-    // The keyboard is captured while a Gum text box or an open dropdown list has it (null-safe before Gum init).
+    // The keyboard is captured while a Gum text box or an open dropdown list has it (null-safe before Gum init),
+    // and while a modal UI is open.
     Services.AddService(new GameInput(
       hasKeyboard: () => Services.GetService<InputManager>()?.HasKeyboard ?? false,
       isKeyDown: key => Services.GetService<InputManager>()?.IsKeyDown(key) ?? false,
-      isKeyboardCaptured: GumFocus.IsKeyboardCaptured));
+      isKeyboardCaptured: () => modalState.IsOpen || GumFocus.IsKeyboardCaptured()));
   }
 
   /// <summary>

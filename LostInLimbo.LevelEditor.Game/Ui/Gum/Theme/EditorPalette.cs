@@ -18,6 +18,10 @@ public sealed record EditorPalette
 
   /// <summary>Background of our panels (app bar, overlays, cards); slightly translucent over 3D.</summary>
   public required UiRgba PanelBackground { get; init; }
+  /// <summary>Background of solid (opaque) panels, such as the main menu; same color as <see cref="PanelBackground"/>.</summary>
+  public required UiRgba PanelBackgroundSolid { get; init; }
+  /// <summary>Translucent layer that dims the whole window behind a modal UI (main menu).</summary>
+  public required UiRgba ModalBackdrop { get; init; }
   /// <summary>Gum: secondary surfaces (for example scroll viewer and list backgrounds).</summary>
   public required UiRgba SurfaceVariant { get; init; }
   /// <summary>Gum: background of text boxes and combo boxes.</summary>
@@ -99,6 +103,8 @@ public sealed record EditorPalette
   public static EditorPalette Default { get; } = new()
   {
     PanelBackground = new UiRgba(0x1E, 0x1F, 0x22, 0xE0),
+    PanelBackgroundSolid = new UiRgba(0x1E, 0x1F, 0x22),
+    ModalBackdrop = new UiRgba(0x00, 0x00, 0x00, 0x99),
     SurfaceVariant = new UiRgba(0x2B, 0x2D, 0x31),
     InputBackground = new UiRgba(0x16, 0x17, 0x19),
 

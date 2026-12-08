@@ -19,11 +19,14 @@ public sealed class GumViewToolbar
   /// <summary>Horizontal spacing between toolbar buttons, in pixels.</summary>
   private const float ButtonSpacing = 4;
 
+  /// <summary>Size of the toolbar buttons relative to normal icon buttons.</summary>
+  private const float ButtonScale = 0.75f;
+
   /// <summary>
   /// Lower edge of the toolbar row, in pixels from the window top. Content placed under the
   /// toolbar starts here (plus its own margin).
   /// </summary>
-  public const float Bottom = GumAppBar.Height + Margin + GumUiFactory.IconButtonSize;
+  public const float Bottom = GumAppBar.Height + Margin + GumUiFactory.IconButtonSize * ButtonScale;
 
   /// <summary>Level realization whose view options the buttons switch.</summary>
   private readonly ILevelRealService _levelReal;
@@ -61,7 +64,7 @@ public sealed class GumViewToolbar
       Spacing = ButtonSpacing,
     };
 
-    _btnDebugOverlay = GumUiFactory.CreateIconToggleButton(GumIcons.Eye, "Debug overlay");
+    _btnDebugOverlay = GumUiFactory.CreateIconToggleButton(GumIcons.Eye, "Debug overlay", ButtonScale);
     _btnDebugOverlay.IsChecked = _levelReal.DebugOverlayVisible;
     _btnDebugOverlay.Click += (_, _) => OnDebugOverlayClicked();
     stack.AddChild(_btnDebugOverlay);

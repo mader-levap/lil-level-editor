@@ -9,7 +9,9 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Info;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
+using LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
 using LostInLimbo.LevelEditor.Ui.Gum.App.View;
+using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.WorldLabels;
 using Stride.Engine;
 using Stride.Games;
@@ -18,7 +20,7 @@ using Stride.Input;
 namespace LostInLimbo.LevelEditor.Ui.Main;
 
 /// <summary>
-/// Script hosting the editor's Gum UI: app bar, view and editor toolbars, and overlays.
+/// Script hosting the editor's Gum UI: app bar, view and editor toolbars, overlays and the main menu.
 /// </summary>
 /// <remarks>
 /// Builds the Gum UI lazily, as soon as Gum reports it is initialized (initialization itself
@@ -31,8 +33,8 @@ public sealed class UiMain : SyncScript
   /// <summary>Key that generates one map with the next seed (see <see cref="GumLevelGenPanel.QuickGenerate"/>).</summary>
   private const Keys QuickGenerateKey = Keys.F5;
 
-  /// <summary>Key that closes the open overlay.</summary>
-  private const Keys CloseOverlayKey = Keys.Escape;
+  /// <summary>Key that closes the main menu or the open overlay, or opens the main menu (see <see cref="EscapeKeyRouter"/>).</summary>
+  private const Keys EscapeKey = Keys.Escape;
 
   /// <summary>
   /// Whether the Gum UI was built. The toolbars are not kept in fields: the Gum root
@@ -51,6 +53,9 @@ public sealed class UiMain : SyncScript
 
   /// <summary>Gum level information overlay; null until the Gum UI is built.</summary>
   private GumLevelInfoPanel? _gumLevelInfoPanel;
+
+  /// <summary>Modal main menu; null until the Gum UI is built.</summary>
+  private GumMainMenu? _mainMenu;
 
   /// <summary>Debug overlay labels pinned to 3D points; null until the Gum UI is built.</summary>
   private GumWorldLabels? _worldLabels;
@@ -90,14 +95,15 @@ public sealed class UiMain : SyncScript
   {
     EnsureGumUiBuilt();
 
-    // Raw key, not gated by keyboard capture: F5 types nothing, and the capture would also
-    // block it while the pointer is over the level graph. Before the panels' Update, so the
-    // new run is polled this frame already.
-    if (Input.IsKeyPressed(QuickGenerateKey)) _gumLevelGenPanel?.QuickGenerate();
-
     // Raw key, not gated by keyboard capture: Esc closes the open overlay even while one of its
     // text boxes or dropdowns has the keyboard (hiding an overlay releases its focus and popups).
-    if (Input.IsKeyPressed(CloseOverlayKey)) _overlaySwitcher.CloseCurrent();
+    // Before F5, so a menu opened this frame already blocks it.
+    if (Input.IsKeyPressed(EscapeKey)) HandleEscapeKey();
+
+    // Raw key, not gated by keyboard capture: F5 types nothing, and the capture would also
+    // block it while the pointer is over the level graph. Before the panels' Update, so the
+    // new run is polled this frame already. Ignored while the modal main menu is open.
+    if (Input.IsKeyPressed(QuickGenerateKey) && _mainMenu?.IsOpen != true) _gumLevelGenPanel?.QuickGenerate();
 
     float deltaSeconds = (float)Game.UpdateTime.Elapsed.TotalSeconds;
     _gumLevelGenPanel?.Update(deltaSeconds);
@@ -106,6 +112,20 @@ public sealed class UiMain : SyncScript
     // Rendered frames, not update ticks. Stride averages them and recalculates about once per second.
     GameTime drawTime = Game.DrawTime;
     if (drawTime.FramePerSecondUpdated) _appBar?.UpdateFps(drawTime.FramePerSecond, drawTime.TimePerFrame);
+  }
+
+  /// <summary>
+  /// Handles an Esc press: closes the main menu, else closes the open overlay, else opens the main menu.
+  /// </summary>
+  private void HandleEscapeKey()
+  {
+    EnEscapeAction action = EscapeKeyRouter.Decide(_mainMenu?.IsOpen == true, _overlaySwitcher.Current != EnOverlay.None);
+    switch (action)
+    {
+      case EnEscapeAction.CloseMenu: _mainMenu?.Close(); break;
+      case EnEscapeAction.CloseOverlay: _overlaySwitcher.CloseCurrent(); break;
+      case EnEscapeAction.OpenMenu: _mainMenu?.Open(); break;
+    }
   }
 
   /// <summary>
@@ -141,6 +161,8 @@ public sealed class UiMain : SyncScript
       ?? throw new InvalidOperationException("ISettingsService was not registered.");
     ILevelRealService levelRealService = Game.Services.GetService<ILevelRealService>()
       ?? throw new InvalidOperationException("ILevelRealService was not registered.");
+    UiModalState modalState = Game.Services.GetService<UiModalState>()
+      ?? throw new InvalidOperationException("UiModalState was not registered.");
 
     // Set before building: a build that fails part-way must not run again and add duplicates.
     _uiBuilt = true;
@@ -179,6 +201,14 @@ public sealed class UiMain : SyncScript
     // Toolbars last, so they are drawn over the overlays' full-window roots.
     new GumViewToolbar(levelRealService).Build();
     new GumEditorToolbar(_overlaySwitcher).Build();
+
+    // Main menu: closed until Esc; while open it lives in Gum's modal root, above everything else.
+    // Scripts see the game as IGame; Exit lives on GameBase.
+    GameBase game = Game as GameBase
+      ?? throw new InvalidOperationException("The running game does not derive from GameBase; cannot quit from the main menu.");
+    var mainMenu = new GumMainMenu(modalState, game.Exit);
+    mainMenu.Build();
+    _mainMenu = mainMenu;
 
     // Reopen the overlay of the last session; the editor toolbar follows through CurrentChanged.
     _overlaySwitcher.Show(UiStateSettings.RestoreOverlay(_loadedSettings.Ui));

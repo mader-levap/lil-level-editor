@@ -42,6 +42,9 @@ public sealed class BasicCameraController : SyncScript
   /// </summary>
   private GameInput _gameInput = default!;
 
+  /// <summary>Modal UI flag resolved from the service registry in <see cref="Start"/>; no input is processed while it is set.</summary>
+  private UiModalState _modalState = default!;
+
   /// <summary>Gets or sets a value indicating whether gamepad input is processed in addition to keyboard input.</summary>
   [Display("Gamepad", "Input")]
   public bool Gamepad { get; set; } = false;
@@ -81,6 +84,8 @@ public sealed class BasicCameraController : SyncScript
     // Gameplay keyboard input is provided as a service; fail fast when it is not registered.
     _gameInput = Game.Services.GetService<GameInput>()
       ?? throw new InvalidOperationException("GameInput is not registered; register it in LostInLimboEditor.PrepareContext.");
+    _modalState = Game.Services.GetService<UiModalState>()
+      ?? throw new InvalidOperationException("UiModalState is not registered; register it in LostInLimboEditor.PrepareContext.");
 
     // Default up-direction.
     _upVector = Vector3.UnitY;
@@ -115,6 +120,19 @@ public sealed class BasicCameraController : SyncScript
     _translation = Vector3.Zero;
     _yaw = 0f;
     _pitch = 0f;
+
+    // A modal UI (main menu) is open: the camera ignores all input. Release a right-look that was
+    // in progress when the menu opened, so the cursor is usable in the menu.
+    if (_modalState.IsOpen)
+    {
+      if (Input.HasMouse)
+      {
+        Input.UnlockMousePosition();
+        Game.IsMouseVisible = true;
+      }
+
+      return;
+    }
 
     // Keyboard- and gamepad-based movement
     {

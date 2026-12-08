@@ -78,8 +78,12 @@ public static class GumUiFactory
   /// background filled with the theme's panel color.
   /// </summary>
   /// <param name="cornerRadius">Radius of each corner, pixels; 0 gives sharp corners.</param>
+  /// <param name="solid">
+  /// <see langword="true"/> for an opaque background (<see cref="EditorPalette.PanelBackgroundSolid"/>);
+  /// <see langword="false"/> for the usual translucent one.
+  /// </param>
   /// <returns>Panel container; add children and size it as usual.</returns>
-  public static ContainerRuntime CreateRoundedPanel(float cornerRadius)
+  public static ContainerRuntime CreateRoundedPanel(float cornerRadius, bool solid = false)
   {
     var panel = new ContainerRuntime
     {
@@ -88,7 +92,7 @@ public static class GumUiFactory
 
     var background = new RectangleRuntime { CornerRadius = cornerRadius };
     background.Dock(Dock.Fill);
-    ApplyColor(background, EditorTheme.Palette.PanelBackground);
+    ApplyColor(background, solid ? EditorTheme.Palette.PanelBackgroundSolid : EditorTheme.Palette.PanelBackground);
     panel.AddChild(background);
 
     return panel;
@@ -99,11 +103,13 @@ public static class GumUiFactory
   /// </summary>
   /// <param name="iconFile">Icon file name from <see cref="GumIcons"/>.</param>
   /// <param name="toolTip">Tooltip text; also shown as the button text if the icon is missing.</param>
+  /// <param name="scale">Size of the button and its icon relative to the normal size; must be positive.</param>
   /// <returns>Button.</returns>
-  public static Button CreateIconButton(string iconFile, string toolTip)
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="scale"/> is not positive.</exception>
+  public static Button CreateIconButton(string iconFile, string toolTip, float scale = 1f)
   {
     var button = new Button();
-    SetUpIconButton(button, iconFile, toolTip);
+    SetUpIconButton(button, iconFile, toolTip, scale);
     return button;
   }
 
@@ -112,11 +118,13 @@ public static class GumUiFactory
   /// </summary>
   /// <param name="iconFile">Icon file name from <see cref="GumIcons"/>.</param>
   /// <param name="toolTip">Tooltip text; also shown as the button text if the icon is missing.</param>
+  /// <param name="scale">Size of the button and its icon relative to the normal size; must be positive.</param>
   /// <returns>Toggle button.</returns>
-  public static ToggleButton CreateIconToggleButton(string iconFile, string toolTip)
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="scale"/> is not positive.</exception>
+  public static ToggleButton CreateIconToggleButton(string iconFile, string toolTip, float scale = 1f)
   {
     var button = new ToggleButton();
-    SetUpIconButton(button, iconFile, toolTip);
+    SetUpIconButton(button, iconFile, toolTip, scale);
     return button;
   }
 
@@ -127,13 +135,18 @@ public static class GumUiFactory
   /// <param name="button">Button to set up.</param>
   /// <param name="iconFile">Icon file name from <see cref="GumIcons"/>.</param>
   /// <param name="toolTip">Tooltip text.</param>
-  private static void SetUpIconButton(ButtonBase button, string iconFile, string toolTip)
+  /// <param name="scale">Size of the button and its icon relative to the normal size; must be positive.</param>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="scale"/> is not positive.</exception>
+  private static void SetUpIconButton(ButtonBase button, string iconFile, string toolTip, float scale)
   {
+    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(scale);
+
     // Gum's default button visuals size height relative to children, which turns Height into
     // extra padding around the content; force a fixed square instead.
-    button.Width = IconButtonSize;
+    float buttonSize = IconButtonSize * scale;
+    button.Width = buttonSize;
     button.WidthUnits = DimensionUnitType.Absolute;
-    button.Height = IconButtonSize;
+    button.Height = buttonSize;
     button.HeightUnits = DimensionUnitType.Absolute;
     button.ToolTip = toolTip;
 
@@ -149,9 +162,9 @@ public static class GumUiFactory
     var sprite = new SpriteRuntime
     {
       SourceFileName = iconPath,
-      Width = IconSize,
+      Width = IconSize * scale,
       WidthUnits = DimensionUnitType.Absolute,
-      Height = IconSize,
+      Height = IconSize * scale,
       HeightUnits = DimensionUnitType.Absolute,
     };
     sprite.Anchor(Anchor.Center);
