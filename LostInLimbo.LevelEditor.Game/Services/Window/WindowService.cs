@@ -85,6 +85,21 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
   /// <summary>Window client size at the last <see cref="Update"/>.</summary>
   private Int2 _lastClientSize;
 
+  /// <summary>Keeps the window at the wanted size and the back buffer equal to the window.</summary>
+  private readonly WindowSizeGuard _sizeGuard = new();
+
+  /// <summary>Windowed size from the last applied graphics options (before fitting to a monitor).</summary>
+  private WindowSize _requestedWindowedSize = new(DatGraphicsOptions.DefaultWindowedWidth, DatGraphicsOptions.DefaultWindowedHeight);
+
+  /// <summary>Size the window should have now; recomputed when the window moved or changed size.</summary>
+  private WindowSize? _wantedSize;
+
+  /// <summary>Window position when <see cref="_wantedSize"/> was computed.</summary>
+  private Int2 _wantedForPosition;
+
+  /// <summary>Window client size when <see cref="_wantedSize"/> was computed.</summary>
+  private Int2 _wantedForClientSize;
+
   /// <summary>Position of the framed window before it went borderless; null while windowed.</summary>
   private Int2? _framedPosition;
 
@@ -182,23 +197,90 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
   }
 
   /// <summary>
-  /// Called once per frame. While <see cref="IsMonitorTrackingEnabled"/>, checks whether the window moved to another
-  /// monitor and raises <see cref="MonitorChanged"/> if so. Cheap: the monitor is looked up only when the window's
-  /// position or size changed; with tracking off it does nothing.
+  /// Called once per frame. Always keeps the window at the wanted size and the back buffer equal to the window (see
+  /// <see cref="WindowSizeGuard"/>). While <see cref="IsMonitorTrackingEnabled"/>, also checks whether the window moved
+  /// to another monitor and raises <see cref="MonitorChanged"/> if so. Cheap: two size comparisons per frame; the monitor
+  /// is looked up only when the window's position or size changed.
   /// </summary>
   public void Update()
   {
-    if (!_isMonitorTrackingEnabled) return;
     if (_window == null || _placement is { IsClosed: true } || _window.IsMinimized) return;
 
     Int2 position = _window.Position;
     Rectangle client = _window.ClientBounds;
     var clientSize = new Int2(client.Width, client.Height);
+
+    GuardWindowSize(position, clientSize);
+
+    if (!_isMonitorTrackingEnabled) return;
     if (position == _lastPosition && clientSize == _lastClientSize) return;
 
     _lastPosition = position;
     _lastClientSize = clientSize;
     if (_monitorChange.Update(FindCurrentScreenIndex())) MonitorChanged?.Invoke(this, EventArgs.Empty);
+  }
+
+  /// <summary>
+  /// Restores the wanted window size after Windows changed it (DPI change), and makes Stride resize a back buffer that
+  /// no longer matches the window.
+  /// </summary>
+  /// <param name="position">Current window position.</param>
+  /// <param name="clientSize">Current client size.</param>
+  private void GuardWindowSize(Int2 position, Int2 clientSize)
+  {
+    if (_window == null || _graphicsDevice?.Presenter?.BackBuffer is not { } backBuffer) return;
+    if (clientSize.X <= 0 || clientSize.Y <= 0) return; // minimized or not shown yet
+
+    // The real size comes from Windows: WinForms (ClientBounds) can keep a stale size after a display scale change.
+    IntPtr handle = _window.NativeWindow?.Handle ?? IntPtr.Zero;
+    if (NativeWindowMethods.GetClientSize(handle) is not { } real || real.Width <= 0 || real.Height <= 0) return;
+    var realClientSize = new Int2(real.Width, real.Height);
+
+    if (_wantedSize == null || position != _wantedForPosition || realClientSize != _wantedForClientSize)
+    {
+      _wantedSize = ComputeWantedSize();
+      _wantedForPosition = position;
+      _wantedForClientSize = realClientSize;
+    }
+
+    if (_wantedSize is not { } wanted) return;
+
+    var reported = new WindowSize(clientSize.X, clientSize.Y);
+    switch (_sizeGuard.Decide(real, reported, new WindowSize(backBuffer.Width, backBuffer.Height), wanted))
+    {
+      case EnWindowSizeAction.RestoreSize:
+        Log.Info($"Window client is {real} (reported {reported}), changed from outside (display scale change?); restoring {wanted}.");
+        // Through Windows, not SetSize: WinForms ignores a request for the size it (wrongly) believes it already has.
+        // When the real size is already right, nudge by a pixel first so Windows sends resize messages that refresh
+        // WinForms' and Stride's sizes.
+        WindowSize? outerBefore = NativeWindowMethods.GetOuterSize(handle);
+        if (real == wanted) NativeWindowMethods.SetClientSize(handle, wanted with { Height = wanted.Height + 1 });
+        bool accepted = NativeWindowMethods.SetClientSize(handle, wanted);
+        // TEMPORARY diagnostics (DPI investigation): what Windows did with the request.
+        Log.Info($"  SetWindowPos accepted={accepted}; outer {outerBefore} -> {NativeWindowMethods.GetOuterSize(handle)}, "
+          + $"client now {NativeWindowMethods.GetClientSize(handle)}, reported {_window.ClientBounds.Width} × {_window.ClientBounds.Height}.");
+        break;
+
+      case EnWindowSizeAction.ResyncBackBuffer:
+        Log.Info($"Back buffer {backBuffer.Width} × {backBuffer.Height} does not match the window {real}; resizing it.");
+        // Setting the current size again raises ClientSizeChanged, on which Stride resizes the back buffer.
+        _window.SetSize(clientSize);
+        break;
+    }
+  }
+
+  /// <summary>
+  /// Size the window should have now: the monitor's size in borderless mode, otherwise the windowed size from the
+  /// options fitted to the monitor the window is on.
+  /// </summary>
+  /// <returns>Wanted size; null when no monitor is known.</returns>
+  private WindowSize? ComputeWantedSize()
+  {
+    GraphicsOutput? output = FindCurrentOutput();
+    if (output == null) return null;
+
+    WindowSize desktop = ToScreenRect(output.DesktopBounds).Size;
+    return IsBorderless ? desktop : WindowSizeMath.FitToDesktop(_requestedWindowedSize, desktop, GetSizeChoices());
   }
 
   /// <summary>
@@ -254,6 +336,9 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
   private void ApplyGraphics(DatGraphicsOptions graphics)
   {
     if (_window == null) return;
+
+    _requestedWindowedSize = new WindowSize(graphics.WindowedWidth, graphics.WindowedHeight);
+    _wantedSize = null; // recomputed on the next Update
 
     switch (graphics.WindowMode)
     {

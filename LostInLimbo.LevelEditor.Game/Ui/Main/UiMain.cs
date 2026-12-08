@@ -245,5 +245,7 @@ public sealed class UiMain : SyncScript
 
     // Reopen the overlay of the last session; the editor toolbar follows through CurrentChanged.
     _overlaySwitcher.Show(UiStateSettings.RestoreOverlay(_loadedSettings.Ui));
+
+    Entity.Add(new Spike.DpiSpike()); // TEMPORARY spike, see Docs/STRIDE-OPT-GRAPHICS.md (DPI)
   }
 }
