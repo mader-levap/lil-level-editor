@@ -48,20 +48,38 @@ public sealed class LostInLimboEditor : Game
   private DatEditorSettings _startupSettings = DatEditorSettings.Default;
 
   /// <summary>
-  /// Sets up the window once the game runs: title from <see cref="ISystemInfoService"/>, fixed size (only the Graphics
-  /// options change it), saved position; then the window service applies graphics options from now on.
+  /// Creates the editor. The window stays hidden until <see cref="BeginRun"/> has placed it.
+  /// </summary>
+  public LostInLimboEditor()
+  {
+    // Stride shows the window as soon as it is created, before Initialize and BeginRun, so restoring the saved
+    // position and window mode there made the window jump. It is shown at the end of BeginRun instead.
+    MakeWindowVisibleOnRun = false;
+  }
+
+  /// <summary>
+  /// Sets up the window once the game runs, while it is still hidden: title from <see cref="ISystemInfoService"/>,
+  /// fixed size (only the Graphics options change it), saved position and window mode. Then shows it; from now on the
+  /// window service applies graphics options.
   /// </summary>
   protected override void BeginRun()
   {
     base.BeginRun();
-    Window.Title = Services.GetService<ISystemInfoService>()?.GetName() ?? SystemInfoService.UnknownValue;
-    // Only the Graphics options size the window; dragging its edges would bypass them.
-    Window.AllowUserResizing = false;
+    try
+    {
+      Window.Title = Services.GetService<ISystemInfoService>()?.GetName() ?? SystemInfoService.UnknownValue;
+      // Only the Graphics options size the window; dragging its edges would bypass them.
+      Window.AllowUserResizing = false;
 
-    // The saved window mode (borderless) follows when UiMain applies the saved options.
-    IOptionsService options = Services.GetService<IOptionsService>()
-      ?? throw new InvalidOperationException("IOptionsService was not registered.");
-    _windowService?.Attach(Window, GraphicsDevice, options, _startupSettings.Window);
+      IOptionsService options = Services.GetService<IOptionsService>()
+        ?? throw new InvalidOperationException("IOptionsService was not registered.");
+      _windowService?.Attach(Window, GraphicsDevice, options, _startupSettings.Window, _startupSettings.Options.Graphics);
+    }
+    finally
+    {
+      // Shown even when setting up failed, so the app never runs invisibly.
+      Window.Visible = true;
+    }
   }
 
   /// <summary>
@@ -141,6 +159,9 @@ public sealed class LostInLimboEditor : Game
     // Fallback if LoadContent ran before the compositor was ready (e.g. splash
     // re-enabled later): initialize on the first frame that has a real compositor.
     EnsureGumInitialized();
+
+    // Notices when the window was moved to another monitor; does nothing unless the Options panel turned tracking on.
+    _windowService?.Update();
 
     base.Update(gameTime);
   }

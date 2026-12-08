@@ -13,8 +13,9 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Menu.Options;
 /// </summary>
 /// <remarks>
 /// The resolution list comes from the monitor the window is on and is rebuilt every time the panel opens, because
-/// monitors can change while the app runs. In borderless mode the window always has the monitor's size, so the
-/// resolution box is disabled and shows that size; the windowed choice is kept for switching back.
+/// monitors can change while the app runs, and again when the window moves to another monitor. In borderless mode
+/// the window always has the monitor's size, so the resolution box is disabled and shows that size; the windowed
+/// choice is kept for switching back.
 /// </remarks>
 public sealed class GumGraphicsOptionsTab : IOptionsTab
 {
@@ -92,6 +93,9 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
     _resolutionBox.SelectionChanged += (_, _) => OnResolutionChanged();
     content.AddChild(GumUiFactory.CreateFormRow("Resolution", _resolutionBox, GumOptionSliderRow.LabelWidth));
 
+    // The tab and the service live until the app exits; no unsubscribe needed.
+    _window.MonitorChanged += (_, _) => OnMonitorChanged();
+
     return content;
   }
 
@@ -140,6 +144,16 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
   private void OnModeChanged()
   {
     if (_isFilling) return;
+    ShowResolution();
+  }
+
+  /// <summary>
+  /// Re-reads the monitor after the window moved to another one: new size list and monitor size. The selected mode and
+  /// windowed size are kept.
+  /// </summary>
+  private void OnMonitorChanged()
+  {
+    _sizes = WindowSizeMath.IncludeSize(_window.GetSizeChoices(), _windowedSize);
     ShowResolution();
   }
 

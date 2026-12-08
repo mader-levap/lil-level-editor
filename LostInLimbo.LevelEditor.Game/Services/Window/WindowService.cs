@@ -36,6 +36,20 @@ public interface IWindowService
   /// </summary>
   /// <returns>Placement; <see cref="DatWindowPlacement.Default"/> before the service is attached to the window.</returns>
   DatWindowPlacement CapturePlacement();
+
+  /// <summary>
+  /// Whether the window is watched for moves to another monitor (<see cref="MonitorChanged"/>). Off by default; turned
+  /// on only while something shows monitor-dependent values (the Options panel). Turning it on records the current
+  /// monitor without raising the event.
+  /// </summary>
+  bool IsMonitorTrackingEnabled { get; set; }
+
+  /// <summary>
+  /// Raised, while <see cref="IsMonitorTrackingEnabled"/>, when the window has moved to another monitor, so
+  /// monitor-dependent values (<see cref="GetSizeChoices"/>, <see cref="GetMonitorSize"/>) changed. Seen once the user
+  /// releases the window: the game loop does not run while Windows moves a window by its title bar.
+  /// </summary>
+  event EventHandler? MonitorChanged;
 }
 
 /// <summary>
@@ -62,28 +76,67 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
   /// <summary>Last trustworthy window placement, for saving; created in <see cref="Attach"/>.</summary>
   private WindowPlacementTracker? _placement;
 
+  /// <summary>Tells when the window moved to another monitor.</summary>
+  private readonly MonitorChangeDetector _monitorChange = new();
+
+  /// <summary>Window position at the last <see cref="Update"/>; the monitor is looked up only when it changed.</summary>
+  private Int2 _lastPosition;
+
+  /// <summary>Window client size at the last <see cref="Update"/>.</summary>
+  private Int2 _lastClientSize;
+
   /// <summary>Position of the framed window before it went borderless; null while windowed.</summary>
   private Int2? _framedPosition;
+
+  /// <summary>Backing field of <see cref="IsMonitorTrackingEnabled"/>.</summary>
+  private bool _isMonitorTrackingEnabled;
+
+  /// <inheritdoc />
+  public event EventHandler? MonitorChanged;
+
+  /// <inheritdoc />
+  public bool IsMonitorTrackingEnabled
+  {
+    get => _isMonitorTrackingEnabled;
+    set
+    {
+      if (_isMonitorTrackingEnabled == value) return;
+
+      _isMonitorTrackingEnabled = value;
+      if (value) StartMonitorTracking();
+    }
+  }
 
   /// <summary>Whether the window is currently in manual borderless mode.</summary>
   private bool IsBorderless => _framedPosition.HasValue;
 
   /// <summary>
-  /// Attaches the service to the window: restores the saved position (when it is still on a monitor) and starts
-  /// applying graphics options. Call once, when the window and the graphics device exist (<c>Game.BeginRun</c>).
+  /// Attaches the service to the window: restores the saved position (when it is still on a monitor) and window mode,
+  /// then starts applying graphics options. Call once, when the window and the graphics device exist, while the window
+  /// is still hidden (<c>Game.BeginRun</c>), so it never shows at the wrong place or mode.
   /// </summary>
   /// <param name="window">Editor window.</param>
   /// <param name="graphicsDevice">Graphics device, for the monitor list.</param>
   /// <param name="options">Options service whose changes are applied.</param>
   /// <param name="savedPlacement">Window placement saved by the last session.</param>
+  /// <param name="savedGraphics">
+  /// Graphics options saved by the last session. Applied here already; applying them again later through
+  /// <see cref="IOptionsService.Apply"/> changes nothing.
+  /// </param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   /// <exception cref="InvalidOperationException">The service is already attached.</exception>
-  public void Attach(GameWindow window, GraphicsDevice graphicsDevice, IOptionsService options, DatWindowPlacement savedPlacement)
+  public void Attach(
+    GameWindow window,
+    GraphicsDevice graphicsDevice,
+    IOptionsService options,
+    DatWindowPlacement savedPlacement,
+    DatGraphicsOptions savedGraphics)
   {
     ArgumentNullException.ThrowIfNull(window);
     ArgumentNullException.ThrowIfNull(graphicsDevice);
     ArgumentNullException.ThrowIfNull(options);
     ArgumentNullException.ThrowIfNull(savedPlacement);
+    ArgumentNullException.ThrowIfNull(savedGraphics);
     if (_window != null) throw new InvalidOperationException("Window service is already attached.");
 
     _window = window;
@@ -92,6 +145,8 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
     _placement = new WindowPlacementTracker(savedPlacement);
 
     RestorePlacement(savedPlacement);
+    ApplyGraphics(savedGraphics);
+    if (_isMonitorTrackingEnabled) StartMonitorTracking(); // turned on before attaching
     options.Changed += OnOptionsChanged;
     // Stride destroys the window before the settings are saved on exit; capture the placement while it still exists.
     window.Closing += OnWindowClosing;
@@ -124,6 +179,40 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
 
     Int2 position = _framedPosition ?? _window.Position;
     return _placement.Capture(_window.IsMinimized, position.X, position.Y);
+  }
+
+  /// <summary>
+  /// Called once per frame. While <see cref="IsMonitorTrackingEnabled"/>, checks whether the window moved to another
+  /// monitor and raises <see cref="MonitorChanged"/> if so. Cheap: the monitor is looked up only when the window's
+  /// position or size changed; with tracking off it does nothing.
+  /// </summary>
+  public void Update()
+  {
+    if (!_isMonitorTrackingEnabled) return;
+    if (_window == null || _placement is { IsClosed: true } || _window.IsMinimized) return;
+
+    Int2 position = _window.Position;
+    Rectangle client = _window.ClientBounds;
+    var clientSize = new Int2(client.Width, client.Height);
+    if (position == _lastPosition && clientSize == _lastClientSize) return;
+
+    _lastPosition = position;
+    _lastClientSize = clientSize;
+    if (_monitorChange.Update(FindCurrentScreenIndex())) MonitorChanged?.Invoke(this, EventArgs.Empty);
+  }
+
+  /// <summary>
+  /// Starts watching from the current state: records the window's position, size and monitor without reporting a change.
+  /// </summary>
+  private void StartMonitorTracking()
+  {
+    if (_window == null) return; // Attach starts it
+
+    Rectangle client = _window.ClientBounds;
+    _lastPosition = _window.Position;
+    _lastClientSize = new Int2(client.Width, client.Height);
+    _monitorChange.Reset();
+    _monitorChange.Update(FindCurrentScreenIndex());
   }
 
   /// <summary>
@@ -261,11 +350,21 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
     GraphicsOutput[] outputs = _graphicsDevice.Adapter.Outputs.ToArray();
     if (outputs.Length == 0) return null;
 
-    ScreenRect[] screens = outputs.Select(output => ToScreenRect(output.DesktopBounds)).ToArray();
+    int index = FindCurrentScreenIndex();
+    return outputs[index >= 0 && index < outputs.Length ? index : 0];
+  }
+
+  /// <summary>
+  /// Index of the monitor containing the window's centre.
+  /// </summary>
+  /// <returns>Monitor index; -1 before <see cref="Attach"/> or when the centre is on no monitor.</returns>
+  private int FindCurrentScreenIndex()
+  {
+    if (_window == null) return -1;
+
     Rectangle client = _window.ClientBounds;
     Int2 position = _window.Position;
-    int index = WindowSizeMath.FindWindowScreenIndex(screens, position.X, position.Y, new WindowSize(client.Width, client.Height));
-    return outputs[index >= 0 ? index : 0];
+    return WindowSizeMath.FindWindowScreenIndex(GetScreens(), position.X, position.Y, new WindowSize(client.Width, client.Height));
   }
 
   /// <summary>

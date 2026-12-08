@@ -57,6 +57,9 @@ public sealed class GumOptionsPanel
   /// <summary>Called after the panel closed (Apply or Cancel).</summary>
   private readonly Action _closed;
 
+  /// <summary>Window service; watches for monitor changes only while the panel is open.</summary>
+  private readonly IWindowService _window;
+
   /// <summary>Tabs, in header order. Add new tabs in the constructor.</summary>
   private readonly IReadOnlyList<IOptionsTab> _tabs;
 
@@ -73,7 +76,7 @@ public sealed class GumOptionsPanel
   public GumOptionsPanel(IOptionsService options, IWindowService window, Action closed)
   {
     _options = options ?? throw new ArgumentNullException(nameof(options));
-    ArgumentNullException.ThrowIfNull(window);
+    _window = window ?? throw new ArgumentNullException(nameof(window));
     _closed = closed ?? throw new ArgumentNullException(nameof(closed));
     _tabs = [new GumControlsOptionsTab(), new GumGraphicsOptionsTab(window)];
   }
@@ -128,6 +131,7 @@ public sealed class GumOptionsPanel
     LoadTabs();
     if (_tabControl != null) _tabControl.SelectedIndex = 0;
     Root.Visible = true;
+    _window.IsMonitorTrackingEnabled = true; // the Graphics tab follows the window to another monitor
     IsOpen = true;
   }
 
@@ -171,6 +175,7 @@ public sealed class GumOptionsPanel
     foreach (IOptionsTab tab in _tabs) tab.ReleaseInput();
     if (Root != null) Root.Visible = false;
     IsOpen = false;
+    _window.IsMonitorTrackingEnabled = false;
     _closed();
   }
 
