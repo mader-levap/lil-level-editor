@@ -1,3 +1,4 @@
+using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelGen.Data.Config.Graph;
@@ -19,6 +20,7 @@ public sealed class EditorSettingsSerializerTests
       Configuration = new DatConfigFormSettings { Active = true, GraphBuilder = EnGraphBuilder.Linear },
     },
     Ui = new DatUiSettings { OpenOverlay = "LevelInfo", DebugOverlayVisible = true },
+    Options = DatOptions.Default with { Controls = DatControlsOptions.Default with { MouseSensitivityX = 1.5f, MouseSensitivityY = 0.5f } },
   };
 
   /// <summary>
@@ -51,6 +53,10 @@ public sealed class EditorSettingsSerializerTests
     Assert.Contains("\"ui\":", json);
     Assert.Contains("\"openOverlay\": \"LevelInfo\"", json);
     Assert.Contains("\"debugOverlayVisible\": true", json);
+    Assert.Contains("\"options\":", json);
+    Assert.Contains("\"controls\":", json);
+    Assert.Contains("\"mouseSensitivityX\": 1.5", json);
+    Assert.Contains("\"mouseSensitivityY\": 0.5", json);
   }
 
   /// <summary>
@@ -69,6 +75,60 @@ public sealed class EditorSettingsSerializerTests
     Assert.Equal(PropMain.Default with { TextSeed = "x" }, result.LevelGen.Properties);
     Assert.Equal(DatConfigFormSettings.Default, result.LevelGen.Configuration);
     Assert.Equal(DatUiSettings.Default, result.Ui);
+    Assert.Equal(DatOptions.Default, result.Options);
+  }
+
+  /// <summary>
+  /// Verifies that an options member missing from the file keeps its default (1), not 0 clamped to the minimum.
+  /// </summary>
+  [Fact]
+  public void Deserialize_MissingOptionsMember_KeepsDefault()
+  {
+    // Arrange: Only the horizontal sensitivity is saved.
+    const string json = """{ "settingsVersion": 1, "options": { "controls": { "mouseSensitivityX": 1.5 } } }""";
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: X read, Y at its default.
+    Assert.Equal(1.5f, result.Options.Controls.MouseSensitivityX);
+    Assert.Equal(DatControlsOptions.DefaultMouseSensitivity, result.Options.Controls.MouseSensitivityY);
+  }
+
+  /// <summary>
+  /// Verifies that null options sections load as defaults instead of rejecting the file.
+  /// </summary>
+  [Theory]
+  [InlineData("""{ "settingsVersion": 1, "options": null }""")]
+  [InlineData("""{ "settingsVersion": 1, "options": { "controls": null, "graphics": null } }""")]
+  public void Deserialize_NullOptions_UsesDefaults(string json)
+  {
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Default options.
+    Assert.Equal(DatOptions.Default, result.Options);
+  }
+
+  /// <summary>
+  /// Verifies that out-of-range option values are clamped and the other sections still load.
+  /// </summary>
+  [Fact]
+  public void Deserialize_OutOfRangeOptions_ClampedAndOtherSectionsKept()
+  {
+    // Arrange: Both sensitivities outside the range, plus a UI value.
+    const string json = """
+      { "settingsVersion": 1, "ui": { "debugOverlayVisible": true },
+        "options": { "controls": { "mouseSensitivityX": 100, "mouseSensitivityY": -3 } } }
+      """;
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Clamped to the limits; UI section read.
+    Assert.Equal(DatControlsOptions.MaxMouseSensitivity, result.Options.Controls.MouseSensitivityX);
+    Assert.Equal(DatControlsOptions.MinMouseSensitivity, result.Options.Controls.MouseSensitivityY);
+    Assert.True(result.Ui.DebugOverlayVisible);
   }
 
   /// <summary>

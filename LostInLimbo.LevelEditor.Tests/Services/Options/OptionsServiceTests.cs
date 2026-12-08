@@ -27,7 +27,7 @@ public sealed class OptionsServiceTests
     var service = new OptionsService();
     var raised = new List<DatOptions>();
     service.Changed += (_, options) => raised.Add(options);
-    DatOptions options = DatOptions.Default with { Controls = new DatControlsOptions(1.5f, 0.5f) };
+    DatOptions options = DatOptions.Default with { Controls = new DatControlsOptions { MouseSensitivityX = 1.5f, MouseSensitivityY = 0.5f } };
 
     // Act: Apply.
     service.Apply(options);
@@ -43,7 +43,7 @@ public sealed class OptionsServiceTests
   {
     // Arrange: Service; one value above the maximum, one NaN.
     var service = new OptionsService();
-    DatOptions options = DatOptions.Default with { Controls = new DatControlsOptions(100f, float.NaN) };
+    DatOptions options = DatOptions.Default with { Controls = new DatControlsOptions { MouseSensitivityX = 100f, MouseSensitivityY = float.NaN } };
 
     // Act: Apply.
     service.Apply(options);

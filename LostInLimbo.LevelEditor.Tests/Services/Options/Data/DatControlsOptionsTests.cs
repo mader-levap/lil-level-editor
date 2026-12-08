@@ -24,7 +24,7 @@ public sealed class DatControlsOptionsTests
   public void Sanitized_OutOfRange_ClampsToLimits()
   {
     // Arrange: X below the minimum, Y above the maximum.
-    var options = new DatControlsOptions(0f, 3f);
+    var options = new DatControlsOptions { MouseSensitivityX = 0f, MouseSensitivityY = 3f };
 
     // Act: Sanitize.
     DatControlsOptions sanitized = options.Sanitized();
@@ -39,7 +39,7 @@ public sealed class DatControlsOptionsTests
   public void Sanitized_NonFinite_UsesDefault()
   {
     // Arrange: Infinity and NaN.
-    var options = new DatControlsOptions(float.PositiveInfinity, float.NaN);
+    var options = new DatControlsOptions { MouseSensitivityX = float.PositiveInfinity, MouseSensitivityY = float.NaN };
 
     // Act: Sanitize.
     DatControlsOptions sanitized = options.Sanitized();
@@ -53,7 +53,7 @@ public sealed class DatControlsOptionsTests
   public void Sanitized_ValidValues_Unchanged()
   {
     // Arrange: Values inside the range.
-    var options = new DatControlsOptions(0.5f, 1.75f);
+    var options = new DatControlsOptions { MouseSensitivityX = 0.5f, MouseSensitivityY = 1.75f };
 
     // Act: Sanitize.
     DatControlsOptions sanitized = options.Sanitized();

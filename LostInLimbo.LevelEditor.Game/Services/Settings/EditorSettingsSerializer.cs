@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelGen.Data.Config;
 
@@ -15,6 +16,11 @@ namespace LostInLimbo.LevelEditor.Services.Settings;
 /// names, case-insensitive reading), with two deliberate differences: unknown members are
 /// ignored, so older and newer editor builds can share one file, and missing sections keep their
 /// defaults.
+/// </para>
+/// <para>
+/// The user options section is read leniently: a missing or null section, or out-of-range values, are corrected to
+/// valid values (<see cref="DatOptions.Sanitized"/>) instead of rejecting the file, so one bad option never discards
+/// the other sections.
 /// </para>
 /// <para>Only strings cross this boundary; file reading and writing stay with the callers.</para>
 /// </remarks>
@@ -78,7 +84,9 @@ public static class EditorSettingsSerializer
     }
 
     Validate(settings);
-    return settings;
+
+    // An explicit JSON null bypasses the default; Sanitized also replaces null sub-sections.
+    return settings with { Options = (settings.Options ?? DatOptions.Default).Sanitized() };
   }
 
   /// <summary>

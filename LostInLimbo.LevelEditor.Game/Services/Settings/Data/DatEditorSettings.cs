@@ -1,3 +1,5 @@
+using LostInLimbo.LevelEditor.Services.Options.Data;
+
 namespace LostInLimbo.LevelEditor.Services.Settings.Data;
 
 /// <summary>
@@ -31,6 +33,12 @@ public sealed record DatEditorSettings
 
   /// <summary>Basic UI state (open overlay, view toggles).</summary>
   public DatUiSettings Ui { get; init; } = DatUiSettings.Default;
+
+  /// <summary>
+  /// User options (Options panel: mouse sensitivity, ...). Read leniently: missing, null or out-of-range values are
+  /// corrected to valid ones instead of rejecting the file (see <see cref="EditorSettingsSerializer"/>).
+  /// </summary>
+  public DatOptions Options { get; init; } = DatOptions.Default;
 
   #endregion
 }

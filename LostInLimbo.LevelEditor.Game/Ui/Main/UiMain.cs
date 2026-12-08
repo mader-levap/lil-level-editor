@@ -3,6 +3,7 @@ using Gum;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Options;
+using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Services.SystemInfo;
@@ -67,6 +68,9 @@ public sealed class UiMain : SyncScript
   /// <summary>Level realization (debug overlay toggle); null until the Gum UI is built.</summary>
   private ILevelRealService? _levelRealService;
 
+  /// <summary>User options; null until the Gum UI is built. Restored from the settings file at startup, saved on Apply.</summary>
+  private IOptionsService? _optionsService;
+
   /// <summary>Settings loaded when the UI was built; sections are replaced with the current state on shutdown.</summary>
   private DatEditorSettings _loadedSettings = DatEditorSettings.Default;
 
@@ -79,7 +83,8 @@ public sealed class UiMain : SyncScript
   /// <inheritdoc />
   public override void Cancel()
   {
-    // Shutdown: keep the level generation forms and the basic UI state for the next start.
+    // Shutdown: keep the level generation forms, the basic UI state and the options for the next start.
+    if (_optionsService != null) _optionsService.Changed -= OnOptionsChanged;
     SaveSettings();
 
     // Panels release their resources (drawing resources, log subscriptions) with the script.
@@ -130,8 +135,8 @@ public sealed class UiMain : SyncScript
   }
 
   /// <summary>
-  /// Saves the editor settings once, with every section taken from the current UI: the level generation forms and
-  /// the basic UI state (open overlay, view toggles). Does nothing when the UI was never built.
+  /// Saves the editor settings once, with every section taken from the current state: the level generation forms,
+  /// the basic UI state (open overlay, view toggles) and the options in effect. Does nothing when the UI was never built.
   /// </summary>
   private void SaveSettings()
   {
@@ -141,8 +146,19 @@ public sealed class UiMain : SyncScript
     {
       LevelGen = _gumLevelGenPanel?.CaptureSettings() ?? _loadedSettings.LevelGen,
       Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible),
+      Options = _optionsService?.Current ?? _loadedSettings.Options,
     };
     if (_settingsService.Save(settings)) _loadedSettings = settings;
+  }
+
+  /// <summary>
+  /// Saves the settings right after options were applied (Options panel), so applied options survive a crash.
+  /// </summary>
+  /// <param name="sender">Options service.</param>
+  /// <param name="options">Applied options.</param>
+  private void OnOptionsChanged(object? sender, DatOptions options)
+  {
+    SaveSettings();
   }
 
   /// <summary>
@@ -171,10 +187,16 @@ public sealed class UiMain : SyncScript
     _uiBuilt = true;
     _settingsService = settingsService;
     _levelRealService = levelRealService;
+    _optionsService = optionsService;
 
     // Basic UI state of the last session. The debug overlay flag goes first: the view toolbar reads it when built.
     _loadedSettings = settingsService.Load();
     levelRealService.DebugOverlayVisible = _loadedSettings.Ui.DebugOverlayVisible;
+
+    // Options of the last session, through the same entry point as the Options panel's Apply. Before subscribing to
+    // Changed, so restoring them does not rewrite the file; before the main menu, so its panel shows them.
+    optionsService.Apply(_loadedSettings.Options);
+    optionsService.Changed += OnOptionsChanged;
 
     // World labels first, so the app bar, overlays and toolbars are drawn over them. Their script is added in code
     // (not in the scene) with a priority that runs it after the camera controller.
