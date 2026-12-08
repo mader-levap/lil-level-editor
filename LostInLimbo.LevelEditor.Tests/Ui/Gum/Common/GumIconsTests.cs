@@ -43,6 +43,7 @@ public sealed class GumIconsTests
   [Theory]
   [InlineData(GumIcons.Gears)]
   [InlineData(GumIcons.Info)]
+  [InlineData(GumIcons.Menu)]
   [InlineData(GumIcons.Start)]
   [InlineData(GumIcons.Step)]
   [InlineData(GumIcons.Pause)]

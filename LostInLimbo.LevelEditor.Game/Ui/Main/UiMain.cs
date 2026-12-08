@@ -233,7 +233,8 @@ public sealed class UiMain : SyncScript
 
     // Toolbars last, so they are drawn over the overlays' full-window roots.
     new GumViewToolbar(levelRealService).Build();
-    new GumEditorToolbar(_overlaySwitcher).Build();
+    // The menu button reads _mainMenu when clicked: the menu is built below.
+    new GumEditorToolbar(_overlaySwitcher, () => _mainMenu?.Open()).Build();
 
     // Main menu: closed until Esc; while open it lives in Gum's modal root, above everything else.
     // Scripts see the game as IGame; Exit lives on GameBase.

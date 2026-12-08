@@ -7,7 +7,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 
 /// <summary>
 /// Gum editor toolbar: a vertical column of toggle buttons at the top-left, under the view toolbar,
-/// that open and close overlays through an <see cref="OverlaySwitcher"/>.
+/// that open and close overlays through an <see cref="OverlaySwitcher"/>, followed by a plain button that opens the
+/// main menu.
 /// </summary>
 public sealed class GumEditorToolbar
 {
@@ -20,6 +21,9 @@ public sealed class GumEditorToolbar
   /// <summary>Switcher driven by the buttons.</summary>
   private readonly OverlaySwitcher _switcher;
 
+  /// <summary>Opens the main menu.</summary>
+  private readonly Action _openMenu;
+
   /// <summary>Toggles the level generation overlay; null until built.</summary>
   private ToggleButton? _btnLevelGen;
 
@@ -30,10 +34,12 @@ public sealed class GumEditorToolbar
   /// Creates the toolbar. Call <see cref="Build"/> to create its visuals.
   /// </summary>
   /// <param name="switcher">Switcher driven by the buttons.</param>
-  /// <exception cref="ArgumentNullException"><paramref name="switcher"/> is null.</exception>
-  public GumEditorToolbar(OverlaySwitcher switcher)
+  /// <param name="openMenu">Opens the main menu (menu button).</param>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public GumEditorToolbar(OverlaySwitcher switcher, Action openMenu)
   {
     _switcher = switcher ?? throw new ArgumentNullException(nameof(switcher));
+    _openMenu = openMenu ?? throw new ArgumentNullException(nameof(openMenu));
   }
 
   /// <summary>Root panel of the toolbar; null until <see cref="Build"/> is called.</summary>
@@ -62,6 +68,11 @@ public sealed class GumEditorToolbar
     _btnLevelInfo = GumUiFactory.CreateIconToggleButton(GumIcons.Info, "Level information");
     _btnLevelInfo.Click += (_, _) => OnToggleClicked(EnOverlay.LevelInfo);
     stack.AddChild(_btnLevelInfo);
+
+    // Not an overlay: opens the main menu, like Esc.
+    Button btnMenu = GumUiFactory.CreateIconButton(GumIcons.Menu, "Main menu");
+    btnMenu.Click += (_, _) => _openMenu();
+    stack.AddChild(btnMenu);
 
     _switcher.CurrentChanged += (_, _) => SyncChecked();
     SyncChecked();

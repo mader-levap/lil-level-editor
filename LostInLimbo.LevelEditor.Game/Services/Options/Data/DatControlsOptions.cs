@@ -15,7 +15,7 @@ public sealed record DatControlsOptions
   public const float MinMouseSensitivity = 0.25f;
 
   /// <summary>Highest allowed mouse sensitivity.</summary>
-  public const float MaxMouseSensitivity = 2f;
+  public const float MaxMouseSensitivity = 3f;
 
   /// <summary>Step of the mouse sensitivity sliders.</summary>
   public const float MouseSensitivityStep = 0.05f;

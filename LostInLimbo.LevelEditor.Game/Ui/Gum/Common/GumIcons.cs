@@ -23,6 +23,8 @@ public static class GumIcons
   public const string Gears = "Main/Gears.png";
   /// <summary>Info icon (level information overlay).</summary>
   public const string Info = "Main/Info.png";
+  /// <summary>Menu icon (main menu button).</summary>
+  public const string Menu = "Main/Menu.png";
 
   /// <summary>Start/resume generation icon.</summary>
   public const string Start = "Gen/Start.png";

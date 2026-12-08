@@ -8,7 +8,6 @@ using LostInLimbo.LevelEditor.Services.LevelReal;
 using EnCameraFraming = LostInLimbo.LevelEditor.Services.LevelReal.Conversion.EnCameraFraming;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
-using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
@@ -309,7 +308,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
     };
     stack.Anchor(Anchor.TopRight);
     stack.X = -Margin;
-    stack.Y = GumAppBar.Height + Margin;
+    stack.Y = GumViewToolbar.Bottom + Margin; // same height as the overlay switch buttons and the forms panel
 
     _btnStart = GumUiFactory.CreateIconButton(GumIcons.Start, "Start / resume generation");
     _btnStart.Click += (_, _) => OnStartClicked();
