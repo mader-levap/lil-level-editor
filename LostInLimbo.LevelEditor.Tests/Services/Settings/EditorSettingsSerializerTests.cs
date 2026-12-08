@@ -20,7 +20,12 @@ public sealed class EditorSettingsSerializerTests
       Configuration = new DatConfigFormSettings { Active = true, GraphBuilder = EnGraphBuilder.Linear },
     },
     Ui = new DatUiSettings { OpenOverlay = "LevelInfo", DebugOverlayVisible = true },
-    Options = DatOptions.Default with { Controls = DatControlsOptions.Default with { MouseSensitivityX = 1.5f, MouseSensitivityY = 0.5f } },
+    Options = DatOptions.Default with
+    {
+      Controls = DatControlsOptions.Default with { MouseSensitivityX = 1.5f, MouseSensitivityY = 0.5f },
+      Graphics = new DatGraphicsOptions { WindowMode = EnWindowMode.Borderless, WindowedWidth = 1600, WindowedHeight = 900 },
+    },
+    Window = new DatWindowPlacement { X = -1200, Y = 40 },
   };
 
   /// <summary>
@@ -108,6 +113,74 @@ public sealed class EditorSettingsSerializerTests
 
     // Assert: Default options.
     Assert.Equal(DatOptions.Default, result.Options);
+  }
+
+  /// <summary>
+  /// Verifies that the window mode is saved as its name, the placement as plain numbers, and the computed
+  /// <see cref="DatWindowPlacement.HasPosition"/> is not saved.
+  /// </summary>
+  [Fact]
+  public void Serialize_GraphicsAndWindow_UseNamesAndSkipComputedMembers()
+  {
+    // Act: Write the sample.
+    string json = EditorSettingsSerializer.Serialize(Sample);
+
+    // Assert: Mode name and placement present, computed member absent.
+    Assert.Contains("\"windowMode\": \"Borderless\"", json);
+    Assert.Contains("\"x\": -1200", json);
+    Assert.DoesNotContain("hasPosition", json, StringComparison.OrdinalIgnoreCase);
+  }
+
+  /// <summary>
+  /// Verifies that a file without graphics options and window placement (written before they existed) loads them as
+  /// defaults.
+  /// </summary>
+  [Fact]
+  public void Deserialize_MissingGraphicsAndWindow_UseDefaults()
+  {
+    // Arrange: Only controls options.
+    const string json = """{ "settingsVersion": 1, "options": { "controls": { "mouseSensitivityX": 1.5 } } }""";
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Default graphics options, no saved position.
+    Assert.Equal(DatGraphicsOptions.Default, result.Options.Graphics);
+    Assert.Equal(DatWindowPlacement.Default, result.Window);
+    Assert.False(result.Window.HasPosition);
+  }
+
+  /// <summary>
+  /// Verifies that a null window placement section loads as the default instead of rejecting the file.
+  /// </summary>
+  [Fact]
+  public void Deserialize_NullWindow_UsesDefault()
+  {
+    // Arrange: Explicit null section.
+    const string json = """{ "settingsVersion": 1, "window": null }""";
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Default placement.
+    Assert.Equal(DatWindowPlacement.Default, result.Window);
+  }
+
+  /// <summary>
+  /// Verifies that out-of-range windowed sizes are clamped when read.
+  /// </summary>
+  [Fact]
+  public void Deserialize_OutOfRangeWindowSize_Clamped()
+  {
+    // Arrange: Width too small, height too large.
+    const string json = """{ "settingsVersion": 1, "options": { "graphics": { "windowedWidth": 10, "windowedHeight": 99999 } } }""";
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Clamped to the limits.
+    Assert.Equal(DatGraphicsOptions.MinWindowWidth, result.Options.Graphics.WindowedWidth);
+    Assert.Equal(DatGraphicsOptions.MaxWindowSize, result.Options.Graphics.WindowedHeight);
   }
 
   /// <summary>

@@ -1,0 +1,184 @@
+using LostInLimbo.LevelEditor.Services.Options.Data;
+using LostInLimbo.LevelEditor.Services.Window;
+
+namespace LostInLimbo.LevelEditor.Tests.Services.Window;
+
+/// <summary>
+/// Headless tests for <see cref="WindowSizeMath"/> (offered sizes, fitting, monitor lookup).
+/// </summary>
+public sealed class WindowSizeMathTests
+{
+  /// <summary>A 4K monitor's desktop.</summary>
+  private static readonly WindowSize Desktop4K = new(3840, 2160);
+
+  /// <summary>Two monitors as on the test machine: 4K on the left, 1440p on the right.</summary>
+  private static readonly ScreenRect[] TwoScreens = [new(0, 0, 3840, 2160), new(3840, 0, 2560, 1440)];
+
+  /// <summary>Duplicates (one per pixel format) are removed and sizes are sorted by pixel count, then width.</summary>
+  [Fact]
+  public void BuildSizeChoices_DuplicatesAndOrder_DistinctAndSorted()
+  {
+    // Arrange: Unsorted sizes with duplicates.
+    WindowSize[] modes = [new(1920, 1080), new(1280, 720), new(1920, 1080), new(1280, 1024), new(1280, 720)];
+
+    // Act: Build.
+    IReadOnlyList<WindowSize> choices = WindowSizeMath.BuildSizeChoices(modes, Desktop4K);
+
+    // Assert: Distinct, smallest first.
+    Assert.Equal([new(1280, 720), new(1280, 1024), new(1920, 1080)], choices);
+  }
+
+  /// <summary>The monitor's own size, bigger sizes and sizes below the minimum are left out.</summary>
+  [Fact]
+  public void BuildSizeChoices_NativeBiggerAndTiny_Excluded()
+  {
+    // Arrange: Tiny, fitting, native, too tall and too wide sizes for a 1080p monitor.
+    WindowSize[] modes = [new(320, 240), new(1280, 720), new(1920, 1080), new(1440, 1200), new(2560, 1000)];
+
+    // Act: Build for 1920×1080.
+    IReadOnlyList<WindowSize> choices = WindowSizeMath.BuildSizeChoices(modes, new WindowSize(1920, 1080));
+
+    // Assert: Only 1280×720 left.
+    Assert.Equal([new WindowSize(1280, 720)], choices);
+  }
+
+  /// <summary>Old small sizes are dropped; 1024×768 and 1280×720 are the smallest kept.</summary>
+  [Fact]
+  public void BuildSizeChoices_SmallSizes_DroppedBelow1024x720()
+  {
+    // Arrange: The small sizes from the spike's mode list.
+    WindowSize[] modes = [new(640, 480), new(720, 480), new(720, 576), new(800, 600), new(1176, 664), new(1024, 768), new(1280, 720)];
+
+    // Act: Build.
+    IReadOnlyList<WindowSize> choices = WindowSizeMath.BuildSizeChoices(modes, Desktop4K);
+
+    // Assert: Only 1024×768 and 1280×720 left.
+    Assert.Equal([new(1024, 768), new(1280, 720)], choices);
+  }
+
+  /// <summary>The minimum window size itself is offered.</summary>
+  [Fact]
+  public void BuildSizeChoices_MinimumSize_Included()
+  {
+    // Arrange: Exactly the minimum size.
+    WindowSize[] modes = [new(DatGraphicsOptions.MinWindowWidth, DatGraphicsOptions.MinWindowHeight)];
+
+    // Act: Build.
+    IReadOnlyList<WindowSize> choices = WindowSizeMath.BuildSizeChoices(modes, Desktop4K);
+
+    // Assert: Included.
+    Assert.Single(choices);
+  }
+
+  /// <summary>A size already offered leaves the list as it is.</summary>
+  [Fact]
+  public void IncludeSize_AlreadyListed_SameList()
+  {
+    // Arrange: List holding the size.
+    IReadOnlyList<WindowSize> choices = [new(1280, 720), new(1920, 1080)];
+
+    // Act: Include it.
+    IReadOnlyList<WindowSize> result = WindowSizeMath.IncludeSize(choices, new WindowSize(1920, 1080));
+
+    // Assert: Same instance.
+    Assert.Same(choices, result);
+  }
+
+  /// <summary>A size not offered is inserted in order.</summary>
+  [Fact]
+  public void IncludeSize_NotListed_InsertedInOrder()
+  {
+    // Arrange: List without 1600×900.
+    IReadOnlyList<WindowSize> choices = [new(1280, 720), new(1920, 1080)];
+
+    // Act: Include it.
+    IReadOnlyList<WindowSize> result = WindowSizeMath.IncludeSize(choices, new WindowSize(1600, 900));
+
+    // Assert: In the middle.
+    Assert.Equal([new(1280, 720), new(1600, 900), new(1920, 1080)], result);
+  }
+
+  /// <summary>A size smaller than the monitor is kept.</summary>
+  [Fact]
+  public void FitToDesktop_Fits_Unchanged()
+  {
+    // Arrange: 1600×900 on 4K.
+    var requested = new WindowSize(1600, 900);
+
+    // Act: Fit.
+    WindowSize result = WindowSizeMath.FitToDesktop(requested, Desktop4K, [new(1280, 720)]);
+
+    // Assert: Unchanged.
+    Assert.Equal(requested, result);
+  }
+
+  /// <summary>A size saved on a bigger monitor becomes the largest offered size.</summary>
+  [Fact]
+  public void FitToDesktop_TooBig_LargestChoice()
+  {
+    // Arrange: 2560×1440 on a 1080p monitor.
+    IReadOnlyList<WindowSize> choices = [new(1280, 720), new(1600, 900)];
+
+    // Act: Fit.
+    WindowSize result = WindowSizeMath.FitToDesktop(new WindowSize(2560, 1440), new WindowSize(1920, 1080), choices);
+
+    // Assert: 1600×900.
+    Assert.Equal(new WindowSize(1600, 900), result);
+  }
+
+  /// <summary>Without offered sizes, a size that does not fit becomes the minimum size.</summary>
+  [Fact]
+  public void FitToDesktop_TooBigNoChoices_MinimumSize()
+  {
+    // Act: Fit with no choices.
+    WindowSize result = WindowSizeMath.FitToDesktop(new WindowSize(2560, 1440), new WindowSize(1920, 1080), []);
+
+    // Assert: Minimum size.
+    Assert.Equal(new WindowSize(DatGraphicsOptions.MinWindowWidth, DatGraphicsOptions.MinWindowHeight), result);
+  }
+
+  /// <summary>Points find their monitor; a point right of the second monitor finds none.</summary>
+  [Theory]
+  [InlineData(100, 100, 0)]
+  [InlineData(3839, 2159, 0)]
+  [InlineData(3840, 0, 1)]
+  [InlineData(5000, 1000, 1)]
+  [InlineData(5000, 1500, -1)]
+  [InlineData(-10, 100, -1)]
+  public void FindScreenIndex_Points_ExpectedMonitor(int pointX, int pointY, int expected)
+  {
+    // Act: Look up.
+    int index = WindowSizeMath.FindScreenIndex(TwoScreens, pointX, pointY);
+
+    // Assert: Expected monitor.
+    Assert.Equal(expected, index);
+  }
+
+  /// <summary>A window mostly on the second monitor (centre there) counts as on the second monitor.</summary>
+  [Fact]
+  public void FindWindowScreenIndex_CentreOnSecond_Second()
+  {
+    // Arrange: 1920×1080 window starting at x 3000 (centre x 3960).
+    var size = new WindowSize(1920, 1080);
+
+    // Act: Look up.
+    int index = WindowSizeMath.FindWindowScreenIndex(TwoScreens, 3000, 100, size);
+
+    // Assert: Second monitor.
+    Assert.Equal(1, index);
+  }
+
+  /// <summary>A window saved on an unplugged monitor is on no monitor.</summary>
+  [Fact]
+  public void FindWindowScreenIndex_OffScreen_None()
+  {
+    // Arrange: Position far left of every monitor.
+    var size = new WindowSize(1280, 720);
+
+    // Act: Look up.
+    int index = WindowSizeMath.FindWindowScreenIndex(TwoScreens, -3000, 100, size);
+
+    // Assert: None.
+    Assert.Equal(-1, index);
+  }
+}

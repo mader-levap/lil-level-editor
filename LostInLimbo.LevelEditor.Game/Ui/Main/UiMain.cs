@@ -7,6 +7,7 @@ using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Services.SystemInfo;
+using LostInLimbo.LevelEditor.Services.Window;
 using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Info;
@@ -70,6 +71,9 @@ public sealed class UiMain : SyncScript
 
   /// <summary>User options; null until the Gum UI is built. Restored from the settings file at startup, saved on Apply.</summary>
   private IOptionsService? _optionsService;
+
+  /// <summary>Window service (window placement for saving, monitor info for the Graphics tab); null until the UI is built.</summary>
+  private IWindowService? _windowService;
 
   /// <summary>Settings loaded when the UI was built; sections are replaced with the current state on shutdown.</summary>
   private DatEditorSettings _loadedSettings = DatEditorSettings.Default;
@@ -136,7 +140,7 @@ public sealed class UiMain : SyncScript
 
   /// <summary>
   /// Saves the editor settings once, with every section taken from the current state: the level generation forms,
-  /// the basic UI state (open overlay, view toggles) and the options in effect. Does nothing when the UI was never built.
+  /// the basic UI state (open overlay, view toggles), the options in effect and the window placement. Does nothing when the UI was never built.
   /// </summary>
   private void SaveSettings()
   {
@@ -147,6 +151,7 @@ public sealed class UiMain : SyncScript
       LevelGen = _gumLevelGenPanel?.CaptureSettings() ?? _loadedSettings.LevelGen,
       Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible),
       Options = _optionsService?.Current ?? _loadedSettings.Options,
+      Window = _windowService?.CapturePlacement() ?? _loadedSettings.Window,
     };
     if (_settingsService.Save(settings)) _loadedSettings = settings;
   }
@@ -182,12 +187,15 @@ public sealed class UiMain : SyncScript
       ?? throw new InvalidOperationException("UiModalState was not registered.");
     IOptionsService optionsService = Game.Services.GetService<IOptionsService>()
       ?? throw new InvalidOperationException("IOptionsService was not registered.");
+    IWindowService windowService = Game.Services.GetService<IWindowService>()
+      ?? throw new InvalidOperationException("IWindowService was not registered.");
 
     // Set before building: a build that fails part-way must not run again and add duplicates.
     _uiBuilt = true;
     _settingsService = settingsService;
     _levelRealService = levelRealService;
     _optionsService = optionsService;
+    _windowService = windowService;
 
     // Basic UI state of the last session. The debug overlay flag goes first: the view toolbar reads it when built.
     _loadedSettings = settingsService.Load();
@@ -231,13 +239,11 @@ public sealed class UiMain : SyncScript
     // Scripts see the game as IGame; Exit lives on GameBase.
     GameBase game = Game as GameBase
       ?? throw new InvalidOperationException("The running game does not derive from GameBase; cannot quit from the main menu.");
-    var mainMenu = new GumMainMenu(modalState, optionsService, game.Exit);
+    var mainMenu = new GumMainMenu(modalState, optionsService, windowService, game.Exit);
     mainMenu.Build();
     _mainMenu = mainMenu;
 
     // Reopen the overlay of the last session; the editor toolbar follows through CurrentChanged.
     _overlaySwitcher.Show(UiStateSettings.RestoreOverlay(_loadedSettings.Ui));
-
-    Entity.Add(new Spike.ResolutionSpike()); // TEMPORARY spike, see Docs/STRIDE-OPT-GRAPHICS.md §6
   }
 }

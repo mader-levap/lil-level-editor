@@ -5,6 +5,7 @@ using Gum.Forms.Controls;
 using Gum.GueDeriving;
 using Gum.Wireframe;
 using LostInLimbo.LevelEditor.Services.Options;
+using LostInLimbo.LevelEditor.Services.Window;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Menu.Options;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Theme;
@@ -55,14 +56,16 @@ public sealed class GumMainMenu
   /// </summary>
   /// <param name="modalState">Shared modal flag, set while the menu is open.</param>
   /// <param name="options">Options shown and applied by the Options panel.</param>
+  /// <param name="window">Monitor information for the Options panel's Graphics tab.</param>
   /// <param name="quit">Quits the application (the Quit button).</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public GumMainMenu(UiModalState modalState, IOptionsService options, Action quit)
+  public GumMainMenu(UiModalState modalState, IOptionsService options, IWindowService window, Action quit)
   {
     _modalState = modalState ?? throw new ArgumentNullException(nameof(modalState));
     ArgumentNullException.ThrowIfNull(options);
+    ArgumentNullException.ThrowIfNull(window);
     _quit = quit ?? throw new ArgumentNullException(nameof(quit));
-    _optionsPanel = new GumOptionsPanel(options, OnOptionsClosed);
+    _optionsPanel = new GumOptionsPanel(options, window, OnOptionsClosed);
   }
 
   /// <summary>

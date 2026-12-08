@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LostInLimbo.LevelEditor.Services.Options.Data;
+
+namespace LostInLimbo.LevelEditor.Services.Window;
+
+/// <summary>
+/// Size of a window or screen, in pixels.
+/// </summary>
+/// <param name="Width">Width, in pixels.</param>
+/// <param name="Height">Height, in pixels.</param>
+public readonly record struct WindowSize(int Width, int Height)
+{
+  /// <summary>Number of pixels.</summary>
+  public long PixelCount => (long)Width * Height;
+
+  /// <inheritdoc />
+  public override string ToString() => $"{Width} × {Height}";
+}
+
+/// <summary>
+/// Rectangle of a screen (monitor) in desktop coordinates, in pixels.
+/// </summary>
+/// <param name="X">Left edge.</param>
+/// <param name="Y">Top edge.</param>
+/// <param name="Width">Width.</param>
+/// <param name="Height">Height.</param>
+public readonly record struct ScreenRect(int X, int Y, int Width, int Height)
+{
+  /// <summary>Size of the rectangle.</summary>
+  public WindowSize Size => new(Width, Height);
+
+  /// <summary>
+  /// Whether a point lies inside the rectangle (left and top edges inclusive, right and bottom exclusive).
+  /// </summary>
+  /// <param name="pointX">Point X.</param>
+  /// <param name="pointY">Point Y.</param>
+  /// <returns>True when inside.</returns>
+  public bool Contains(int pointX, int pointY) =>
+    pointX >= X && pointX < X + Width && pointY >= Y && pointY < Y + Height;
+}
+
+/// <summary>
+/// Engine-free window size and placement rules of the Graphics options: which windowed sizes are offered, how a saved
+/// size is fitted to the monitor, and which monitor a window is on.
+/// </summary>
+public static class WindowSizeMath
+{
+  /// <summary>
+  /// Builds the windowed sizes offered for a monitor from its display modes: distinct sizes that are at least the
+  /// minimum window size and smaller than the monitor in both dimensions, sorted by pixel count, then width.
+  /// </summary>
+  /// <remarks>
+  /// The monitor's own size is left out: a window that size would not fit with its frame, and borderless mode covers
+  /// it.
+  /// </remarks>
+  /// <param name="modeSizes">Sizes of the monitor's display modes (duplicates allowed).</param>
+  /// <param name="desktop">Size of the monitor's desktop.</param>
+  /// <returns>Offered sizes, smallest first; empty when none fits.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="modeSizes"/> is null.</exception>
+  public static IReadOnlyList<WindowSize> BuildSizeChoices(IEnumerable<WindowSize> modeSizes, WindowSize desktop)
+  {
+    ArgumentNullException.ThrowIfNull(modeSizes);
+
+    return modeSizes
+      .Where(size => size.Width >= DatGraphicsOptions.MinWindowWidth && size.Height >= DatGraphicsOptions.MinWindowHeight)
+      .Where(size => size.Width < desktop.Width && size.Height < desktop.Height)
+      .Distinct()
+      .OrderBy(size => size.PixelCount)
+      .ThenBy(size => size.Width)
+      .ToArray();
+  }
+
+  /// <summary>
+  /// Returns the offered sizes with one more size included, in the same order (pixel count, then width). Used so the
+  /// Graphics tab can show a size that is not offered for the current monitor (for example one saved on another
+  /// monitor).
+  /// </summary>
+  /// <param name="choices">Offered sizes.</param>
+  /// <param name="size">Size to include.</param>
+  /// <returns><paramref name="choices"/> unchanged when it already holds <paramref name="size"/>, otherwise a sorted copy with it.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="choices"/> is null.</exception>
+  public static IReadOnlyList<WindowSize> IncludeSize(IReadOnlyList<WindowSize> choices, WindowSize size)
+  {
+    ArgumentNullException.ThrowIfNull(choices);
+    if (choices.Contains(size)) return choices;
+
+    return choices
+      .Append(size)
+      .OrderBy(choice => choice.PixelCount)
+      .ThenBy(choice => choice.Width)
+      .ToArray();
+  }
+
+  /// <summary>
+  /// Fits a requested windowed size to a monitor: the requested size when it is smaller than the monitor, otherwise the
+  /// largest offered size (for example a size saved on a bigger monitor), otherwise the minimum window size.
+  /// </summary>
+  /// <param name="requested">Requested size.</param>
+  /// <param name="desktop">Size of the monitor's desktop.</param>
+  /// <param name="choices">Sizes offered for the monitor (see <see cref="BuildSizeChoices"/>), smallest first.</param>
+  /// <returns>Size to use.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="choices"/> is null.</exception>
+  public static WindowSize FitToDesktop(WindowSize requested, WindowSize desktop, IReadOnlyList<WindowSize> choices)
+  {
+    ArgumentNullException.ThrowIfNull(choices);
+
+    if (requested.Width < desktop.Width && requested.Height < desktop.Height) return requested;
+    if (choices.Count > 0) return choices[^1];
+    return new WindowSize(DatGraphicsOptions.MinWindowWidth, DatGraphicsOptions.MinWindowHeight);
+  }
+
+  /// <summary>
+  /// Finds the screen that contains a point.
+  /// </summary>
+  /// <param name="screens">Screens, in desktop coordinates.</param>
+  /// <param name="pointX">Point X.</param>
+  /// <param name="pointY">Point Y.</param>
+  /// <returns>Index of the first screen containing the point; -1 when none does.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="screens"/> is null.</exception>
+  public static int FindScreenIndex(IReadOnlyList<ScreenRect> screens, int pointX, int pointY)
+  {
+    ArgumentNullException.ThrowIfNull(screens);
+
+    for (int index = 0; index < screens.Count; index++)
+    {
+      if (screens[index].Contains(pointX, pointY)) return index;
+    }
+
+    return -1;
+  }
+
+  /// <summary>
+  /// Finds the screen a window is on: the one containing the window's centre.
+  /// </summary>
+  /// <param name="screens">Screens, in desktop coordinates.</param>
+  /// <param name="windowX">Window left edge.</param>
+  /// <param name="windowY">Window top edge.</param>
+  /// <param name="windowSize">Window client size.</param>
+  /// <returns>Index of the screen; -1 when the centre is on no screen.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="screens"/> is null.</exception>
+  public static int FindWindowScreenIndex(IReadOnlyList<ScreenRect> screens, int windowX, int windowY, WindowSize windowSize) =>
+    FindScreenIndex(screens, windowX + windowSize.Width / 2, windowY + windowSize.Height / 2);
+}

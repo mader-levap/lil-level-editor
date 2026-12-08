@@ -1,0 +1,285 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LostInLimbo.LevelEditor.Services.Options;
+using LostInLimbo.LevelEditor.Services.Options.Data;
+using LostInLimbo.LevelEditor.Services.Settings.Data;
+using Stride.Core.Mathematics;
+using Stride.Games;
+using Stride.Graphics;
+
+namespace LostInLimbo.LevelEditor.Services.Window;
+
+/// <summary>
+/// Interface for the window service: applies the graphics options to the editor window and answers what the Graphics
+/// tab needs to know about the monitor.
+/// </summary>
+public interface IWindowService
+{
+  /// <summary>
+  /// Windowed sizes offered for the monitor the window is on, smallest first (see
+  /// <see cref="WindowSizeMath.BuildSizeChoices"/>). Read again on every call: monitors can change while the app runs.
+  /// </summary>
+  /// <returns>Offered sizes; empty before the service is attached to the window.</returns>
+  IReadOnlyList<WindowSize> GetSizeChoices();
+
+  /// <summary>
+  /// Desktop size of the monitor the window is on: the size of the window in borderless mode.
+  /// </summary>
+  /// <returns>Monitor size; null before the service is attached to the window.</returns>
+  WindowSize? GetMonitorSize();
+
+  /// <summary>
+  /// Captures where the framed window is, for saving: the window position (client area), or while borderless the
+  /// position the framed window had before. Once the window closed or while it is minimized, the last trustworthy
+  /// placement is returned instead.
+  /// </summary>
+  /// <returns>Placement; <see cref="DatWindowPlacement.Default"/> before the service is attached to the window.</returns>
+  DatWindowPlacement CapturePlacement();
+}
+
+/// <summary>
+/// Applies <see cref="DatOptions.Graphics"/> to the editor window whenever options are applied (Options panel and
+/// startup both go through <see cref="IOptionsService.Apply"/>), and restores the saved window position at startup.
+/// </summary>
+/// <remarks>
+/// Borderless fullscreen is done by hand (frame off, window moved to the monitor's top-left and sized to its desktop),
+/// because Stride's own fullscreen does not work on Direct3D 12 in 4.4.3: never set
+/// <c>GraphicsDeviceManager.IsFullScreen</c> or call <c>FindClosestMatchingDisplayMode</c> here (both throw). See
+/// Docs/STRIDE-OPT-GRAPHICS.md §5.
+/// </remarks>
+public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
+{
+  /// <summary>Editor window; null until <see cref="Attach"/>.</summary>
+  private GameWindow? _window;
+
+  /// <summary>Graphics device, for the monitor list; null until <see cref="Attach"/>.</summary>
+  private GraphicsDevice? _graphicsDevice;
+
+  /// <summary>Options service whose changes are applied; null until <see cref="Attach"/>.</summary>
+  private IOptionsService? _options;
+
+  /// <summary>Last trustworthy window placement, for saving; created in <see cref="Attach"/>.</summary>
+  private WindowPlacementTracker? _placement;
+
+  /// <summary>Position of the framed window before it went borderless; null while windowed.</summary>
+  private Int2? _framedPosition;
+
+  /// <summary>Whether the window is currently in manual borderless mode.</summary>
+  private bool IsBorderless => _framedPosition.HasValue;
+
+  /// <summary>
+  /// Attaches the service to the window: restores the saved position (when it is still on a monitor) and starts
+  /// applying graphics options. Call once, when the window and the graphics device exist (<c>Game.BeginRun</c>).
+  /// </summary>
+  /// <param name="window">Editor window.</param>
+  /// <param name="graphicsDevice">Graphics device, for the monitor list.</param>
+  /// <param name="options">Options service whose changes are applied.</param>
+  /// <param name="savedPlacement">Window placement saved by the last session.</param>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  /// <exception cref="InvalidOperationException">The service is already attached.</exception>
+  public void Attach(GameWindow window, GraphicsDevice graphicsDevice, IOptionsService options, DatWindowPlacement savedPlacement)
+  {
+    ArgumentNullException.ThrowIfNull(window);
+    ArgumentNullException.ThrowIfNull(graphicsDevice);
+    ArgumentNullException.ThrowIfNull(options);
+    ArgumentNullException.ThrowIfNull(savedPlacement);
+    if (_window != null) throw new InvalidOperationException("Window service is already attached.");
+
+    _window = window;
+    _graphicsDevice = graphicsDevice;
+    _options = options;
+    _placement = new WindowPlacementTracker(savedPlacement);
+
+    RestorePlacement(savedPlacement);
+    options.Changed += OnOptionsChanged;
+    // Stride destroys the window before the settings are saved on exit; capture the placement while it still exists.
+    window.Closing += OnWindowClosing;
+  }
+
+  /// <inheritdoc />
+  public IReadOnlyList<WindowSize> GetSizeChoices()
+  {
+    GraphicsOutput? output = FindCurrentOutput();
+    if (output == null) return [];
+
+    WindowSize[] modeSizes = output.SupportedDisplayModes.ToArray()
+      .Select(mode => new WindowSize(mode.Width, mode.Height))
+      .ToArray();
+    return WindowSizeMath.BuildSizeChoices(modeSizes, ToScreenRect(output.DesktopBounds).Size);
+  }
+
+  /// <inheritdoc />
+  public WindowSize? GetMonitorSize()
+  {
+    GraphicsOutput? output = FindCurrentOutput();
+    return output == null ? null : ToScreenRect(output.DesktopBounds).Size;
+  }
+
+  /// <inheritdoc />
+  public DatWindowPlacement CapturePlacement()
+  {
+    if (_window == null || _placement == null) return DatWindowPlacement.Default;
+    if (_placement.IsClosed) return _placement.Last; // the window is gone (or going); don't read it
+
+    Int2 position = _framedPosition ?? _window.Position;
+    return _placement.Capture(_window.IsMinimized, position.X, position.Y);
+  }
+
+  /// <summary>
+  /// Stops applying graphics options.
+  /// </summary>
+  public void Dispose()
+  {
+    if (_options != null) _options.Changed -= OnOptionsChanged;
+    _options = null;
+    if (_window != null) _window.Closing -= OnWindowClosing;
+  }
+
+  /// <summary>
+  /// Captures the placement one last time while the window still exists, then stops reading it.
+  /// </summary>
+  /// <param name="sender">Window.</param>
+  /// <param name="e">Event arguments.</param>
+  private void OnWindowClosing(object? sender, EventArgs e)
+  {
+    CapturePlacement();
+    _placement?.MarkClosed();
+  }
+
+  /// <summary>
+  /// Applies the graphics section of newly applied options.
+  /// </summary>
+  /// <param name="sender">Options service.</param>
+  /// <param name="options">Applied options.</param>
+  private void OnOptionsChanged(object? sender, DatOptions options)
+  {
+    ApplyGraphics(options.Graphics);
+  }
+
+  /// <summary>
+  /// Brings the window to the given mode and size. Does nothing that is already true, because options are applied
+  /// for every change (also of unrelated options such as mouse sensitivity).
+  /// </summary>
+  /// <param name="graphics">Graphics options to apply.</param>
+  private void ApplyGraphics(DatGraphicsOptions graphics)
+  {
+    if (_window == null) return;
+
+    switch (graphics.WindowMode)
+    {
+      case EnWindowMode.Borderless:
+        if (!IsBorderless) EnterBorderless(_window);
+        break;
+
+      case EnWindowMode.Windowed:
+        ApplyWindowed(_window, new WindowSize(graphics.WindowedWidth, graphics.WindowedHeight));
+        break;
+
+      default:
+        Log.Warning($"Unknown window mode {graphics.WindowMode}; window left as it is.");
+        break;
+    }
+  }
+
+  /// <summary>
+  /// Manual borderless fullscreen: remembers the framed position, turns the frame off and covers the monitor the
+  /// window is on.
+  /// </summary>
+  /// <param name="window">Editor window.</param>
+  private void EnterBorderless(GameWindow window)
+  {
+    GraphicsOutput? output = FindCurrentOutput();
+    if (output == null)
+    {
+      Log.Warning("No monitor found for borderless mode; window left as it is.");
+      return;
+    }
+
+    ScreenRect desktop = ToScreenRect(output.DesktopBounds);
+    _framedPosition = window.Position;
+    window.IsBorderLess = true;
+    window.Position = new Int2(desktop.X, desktop.Y);
+    window.SetSize(new Int2(desktop.Width, desktop.Height));
+  }
+
+  /// <summary>
+  /// Framed window of the given size, fitted to the monitor. Leaving borderless mode also puts the frame back and
+  /// returns the window to its framed position.
+  /// </summary>
+  /// <param name="window">Editor window.</param>
+  /// <param name="requested">Requested client size.</param>
+  private void ApplyWindowed(GameWindow window, WindowSize requested)
+  {
+    GraphicsOutput? output = FindCurrentOutput();
+    WindowSize size = output == null
+      ? requested
+      : WindowSizeMath.FitToDesktop(requested, ToScreenRect(output.DesktopBounds).Size, GetSizeChoices());
+    if (size != requested) Log.Info($"Window size {requested} does not fit the monitor; using {size}.");
+
+    if (_framedPosition is { } framedPosition)
+    {
+      window.IsBorderLess = false;
+      window.SetSize(new Int2(size.Width, size.Height));
+      window.Position = framedPosition;
+      _framedPosition = null;
+      return;
+    }
+
+    Rectangle client = window.ClientBounds;
+    if (client.Width != size.Width || client.Height != size.Height) window.SetSize(new Int2(size.Width, size.Height));
+  }
+
+  /// <summary>
+  /// Moves the window to the saved position when the window would still be on a monitor there (a monitor may have
+  /// been unplugged); otherwise leaves Stride's placement.
+  /// </summary>
+  /// <param name="savedPlacement">Saved placement.</param>
+  private void RestorePlacement(DatWindowPlacement savedPlacement)
+  {
+    if (_window == null || savedPlacement is not { X: { } x, Y: { } y }) return;
+
+    Rectangle client = _window.ClientBounds;
+    int screenIndex = WindowSizeMath.FindWindowScreenIndex(GetScreens(), x, y, new WindowSize(client.Width, client.Height));
+    if (screenIndex < 0)
+    {
+      Log.Info($"Saved window position ({x}, {y}) is on no monitor; using the default position.");
+      return;
+    }
+
+    _window.Position = new Int2(x, y);
+  }
+
+  /// <summary>
+  /// Finds the monitor the window is on (the one containing its centre); the first monitor when the centre is on none.
+  /// </summary>
+  /// <returns>Monitor; null before <see cref="Attach"/> or when the adapter has no monitors.</returns>
+  private GraphicsOutput? FindCurrentOutput()
+  {
+    if (_window == null || _graphicsDevice == null) return null;
+
+    GraphicsOutput[] outputs = _graphicsDevice.Adapter.Outputs.ToArray();
+    if (outputs.Length == 0) return null;
+
+    ScreenRect[] screens = outputs.Select(output => ToScreenRect(output.DesktopBounds)).ToArray();
+    Rectangle client = _window.ClientBounds;
+    Int2 position = _window.Position;
+    int index = WindowSizeMath.FindWindowScreenIndex(screens, position.X, position.Y, new WindowSize(client.Width, client.Height));
+    return outputs[index >= 0 ? index : 0];
+  }
+
+  /// <summary>
+  /// Rectangles of all monitors of the adapter in use.
+  /// </summary>
+  /// <returns>Monitor rectangles; empty before <see cref="Attach"/>.</returns>
+  private ScreenRect[] GetScreens() => _graphicsDevice == null
+    ? []
+    : _graphicsDevice.Adapter.Outputs.ToArray().Select(output => ToScreenRect(output.DesktopBounds)).ToArray();
+
+  /// <summary>
+  /// Converts a Stride rectangle to an engine-free screen rectangle.
+  /// </summary>
+  /// <param name="bounds">Stride rectangle.</param>
+  /// <returns>Screen rectangle.</returns>
+  private static ScreenRect ToScreenRect(Rectangle bounds) => new(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+}

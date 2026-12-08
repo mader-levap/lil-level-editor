@@ -40,5 +40,8 @@ public sealed record DatEditorSettings
   /// </summary>
   public DatOptions Options { get; init; } = DatOptions.Default;
 
+  /// <summary>Where the framed editor window was (restored at startup). Read leniently, like <see cref="Options"/>.</summary>
+  public DatWindowPlacement Window { get; init; } = DatWindowPlacement.Default;
+
   #endregion
 }

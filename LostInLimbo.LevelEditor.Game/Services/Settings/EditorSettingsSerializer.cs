@@ -20,7 +20,7 @@ namespace LostInLimbo.LevelEditor.Services.Settings;
 /// <para>
 /// The user options section is read leniently: a missing or null section, or out-of-range values, are corrected to
 /// valid values (<see cref="DatOptions.Sanitized"/>) instead of rejecting the file, so one bad option never discards
-/// the other sections.
+/// the other sections. The window placement section is read leniently too (a null section becomes the default).
 /// </para>
 /// <para>Only strings cross this boundary; file reading and writing stay with the callers.</para>
 /// </remarks>
@@ -86,7 +86,11 @@ public static class EditorSettingsSerializer
     Validate(settings);
 
     // An explicit JSON null bypasses the default; Sanitized also replaces null sub-sections.
-    return settings with { Options = (settings.Options ?? DatOptions.Default).Sanitized() };
+    return settings with
+    {
+      Options = (settings.Options ?? DatOptions.Default).Sanitized(),
+      Window = settings.Window ?? DatWindowPlacement.Default,
+    };
   }
 
   /// <summary>

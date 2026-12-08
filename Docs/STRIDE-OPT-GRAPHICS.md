@@ -9,9 +9,9 @@ Each finding is tagged with where it comes from:
 - **[API]**: the member exists in the **4.4.3** assemblies. Checked by reflection against `Bin/Windows/Debug/Stride.Games.dll`, `Stride.Graphics.dll` and `Stride.Engine.dll`.
 - **[src]**: behaviour read in the Stride source, `master` branch (`sources/engine/Stride.Games/GameWindow.cs`, `GraphicsDeviceManager.cs`, `GameBase.cs`, `Stride.Engine/Engine/Game.cs`). `master` may differ from 4.4.3 in details. Every member it mentions was checked to exist in 4.4.3.
 - **[unverified]**: comes from a partial read of `GraphicsDeviceManager.cs`, whose second half was only summarized, or is an inference. **Check it live before relying on it.**
-- **[live]**: confirmed in the running editor with the temporary spike `LostInLimbo.LevelEditor.Game/Spike/ResolutionSpike.cs` (Direct3D 12, NVIDIA RTX 2060 SUPER, two monitors: 3840×2160 at 60 Hz and 2560×1440 at 59.95 Hz). See [§6](#6-live-spike-results).
+- **[live]**: confirmed in the running editor with a temporary spike, since removed; its code is in git history (`LostInLimbo.LevelEditor.Game/Spike/`) (Direct3D 12, NVIDIA RTX 2060 SUPER, two monitors: 3840×2160 at 60 Hz and 2560×1440 at 59.95 Hz). See [§6](#6-live-spike-results).
 
-The live spike is partly done: the windowed questions are answered, and the fullscreen and startup questions are still open (§6).
+The live spike is done and removed: all six questions are answered (§6).
 
 ## 1. Objects involved
 
@@ -203,7 +203,7 @@ window.Position = savedFramedPosition;
 
 ## 6. Live spike results
 
-The spike `Spike/ResolutionSpike.cs` adds a temporary bottom-left Gum panel. It shows a readout of the window, back buffer, device manager, monitor 0 and device-creation counts, and has one button per action. Every action logs the readout before it and 3 frames after it. `Spike/ResolutionSpikeStartup.cs` covers question 6. It is hooked in by two lines marked `// TEMPORARY spike` in `UiMain` and `LostInLimboEditor`.
+The spike `Spike/ResolutionSpike.cs` adds a temporary bottom-left Gum panel. It shows a readout of the window, back buffer, device manager, monitor 0 and device-creation counts, and has one button per action. Every action logs the readout before it and 3 frames after it. `Spike/ResolutionSpikeStartup.cs` covers question 6. It was hooked in by two lines marked `// TEMPORARY spike` in `UiMain` and `LostInLimboEditor`. All of it has been removed; the code is in git history.
 
 Test machine: Direct3D 12, NVIDIA GeForce RTX 2060 SUPER. Two monitors: output 0 is 3840×2160 / 60 Hz at desktop (0, 0), output 1 is 2560×1440 / 59.95 Hz at desktop (3840, 0). The editor window was on output 0. The editor starts at 1920×1080 from GameSettings.
 
@@ -250,15 +250,13 @@ Optional only: starting directly in borderless (applying manual borderless right
 
 Done: question 6 (startup size), alt-tab and minimise/restore in manual borderless, the display-mode dump (button 7), borderless through the device manager (button 9), exclusive fullscreen (button 5), manual borderless (buttons 10 and 11).
 
-## 7. Suggested design for the Graphics tab (for later)
+## 7. Graphics tab (implemented)
 
-These are not decisions yet, only what the findings point to:
-- **Data:** `DatGraphicsOptions` gets a window mode (`Windowed` / `Borderless`; no exclusive fullscreen, which does not work on Direct3D 12) and a windowed width and height. `Sanitized()` clamps the size to sane limits. The exact monitor check happens at apply time, because it needs the engine.
-- **Apply:** an engine-side "graphics options applier" subscribes to `IOptionsService.Changed` and performs §5 on the game thread. Keep it out of the options service, which stays engine-free.
-  - Windowed size: `Window.SetSize` (§5, confirmed live).
-  - Borderless: manual borderless on the monitor the window is on (§5, confirmed live). The applier keeps the framed position and size itself.
-  - Never set `GraphicsDeviceManager.IsFullScreen` or call `FindClosestMatchingDisplayMode` (both throw on Direct3D 12).
-  - `AdaptBackBufferToScreen` must stay off in GameSettings.
-- **Current value shown in the tab:** read it from `Window.ClientBounds` or the back buffer, never from the device manager's preferred size (§2). The user can also resize the window by dragging, so the tab should show the real size when it opens.
-- **Startup:** read the graphics section early, in `LostInLimboEditor.PrepareContext` after `base.PrepareContext()`, so the window is created at the saved size (§4). The rest of the startup apply stays in `UiMain`.
-- **Dropdown contents:** built from §3 when the panel opens, not cached, because monitors can change while the app runs.
+The Options panel's Graphics tab follows the findings above:
+- **Data:** `DatGraphicsOptions` (`Services/Options/Data/`): `WindowMode` (`EnWindowMode.Windowed` / `Borderless`; no exclusive fullscreen), `WindowedWidth`, `WindowedHeight` (default 1920×1080). `Sanitized()` clamps the width to 1024 … 16384 and the height to 720 … 16384 (smaller sizes are not offered either; 1280×720 is the smallest 16:9 size) and fixes an unknown mode. The framed window's position is saved separately as `DatWindowPlacement` in the settings file's `window` section (not a user option).
+- **Rules:** `Services/Window/WindowSizeMath.cs` (engine-free, tested): offered sizes are the current monitor's distinct display-mode sizes, smaller than the monitor in both dimensions (the native size is what Borderless is for); a saved size that does not fit becomes the largest offered size; the monitor a window is on is the one containing its centre.
+- **Apply:** `Services/Window/WindowService.cs` subscribes to `IOptionsService.Changed` (so the Options panel and startup share one path) and is idempotent. Windowed: `Window.SetSize`. Borderless: manual borderless (§5). It never touches `GraphicsDeviceManager.IsFullScreen`.
+- **Startup:** `LostInLimboEditor.PrepareContext` reads the settings and sets the device manager's preferred size, so the window is created at the saved windowed size (§4). `BeginRun` turns off drag resizing (`AllowUserResizing = false`: only the options size the window), restores the saved position when it is still on a monitor, and attaches the window service. A saved Borderless mode is applied when `UiMain` applies the saved options, a few frames after the window opens.
+- **Saving:** `UiMain.SaveSettings` stores the window placement (`IWindowService.CapturePlacement`, the framed position also while borderless) on Apply and on exit.
+- **UI:** `Ui/Gum/App/Menu/Options/GumGraphicsOptionsTab.cs`: "Window mode" and "Resolution" combo boxes. The size list is rebuilt each time the panel opens; a saved size the monitor does not offer is still listed. In Borderless the resolution box is disabled and shows the monitor size.
+- `AdaptBackBufferToScreen` must stay off in GameSettings.

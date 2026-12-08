@@ -6,8 +6,11 @@ using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Options;
+using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Services.Settings;
+using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Services.SystemInfo;
+using LostInLimbo.LevelEditor.Services.Window;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Theme;
 using Stride.Engine;
@@ -35,14 +38,30 @@ public sealed class LostInLimboEditor : Game
   /// <summary>Level realization service; holds GPU resources, disposed in <see cref="Destroy"/>.</summary>
   private LevelRealService? _levelRealService;
 
+  /// <summary>Window service; attached to the window in <see cref="BeginRun"/>, disposed in <see cref="Destroy"/>.</summary>
+  private WindowService? _windowService;
+
   /// <summary>
-  /// Sets up the window once the game runs: title from <see cref="ISystemInfoService"/>, resizable.
+  /// Settings read at startup for the window (size before the window is created, position once it exists).
+  /// The rest of the settings is loaded and applied by <c>UiMain</c>.
+  /// </summary>
+  private DatEditorSettings _startupSettings = DatEditorSettings.Default;
+
+  /// <summary>
+  /// Sets up the window once the game runs: title from <see cref="ISystemInfoService"/>, fixed size (only the Graphics
+  /// options change it), saved position; then the window service applies graphics options from now on.
   /// </summary>
   protected override void BeginRun()
   {
     base.BeginRun();
     Window.Title = Services.GetService<ISystemInfoService>()?.GetName() ?? SystemInfoService.UnknownValue;
-    Window.AllowUserResizing = true;
+    // Only the Graphics options size the window; dragging its edges would bypass them.
+    Window.AllowUserResizing = false;
+
+    // The saved window mode (borderless) follows when UiMain applies the saved options.
+    IOptionsService options = Services.GetService<IOptionsService>()
+      ?? throw new InvalidOperationException("IOptionsService was not registered.");
+    _windowService?.Attach(Window, GraphicsDevice, options, _startupSettings.Window);
   }
 
   /// <summary>
@@ -61,19 +80,29 @@ public sealed class LostInLimboEditor : Game
   protected override void PrepareContext()
   {
     base.PrepareContext();
-    Spike.ResolutionSpikeStartup.Apply(GraphicsDeviceManager); // TEMPORARY spike, see Docs/STRIDE-OPT-GRAPHICS.md §6
 
     // Skip the startup splash: an editor should open immediately, and the splash
     // path loads the graphics compositor asynchronously (Gum must register its
     // scene renderer on the real compositor, not the SceneSystem placeholder).
     SceneSystem.SplashScreenUrl = null;
 
+    // Saved windowed size, set here so the window is created at that size (no visible resize; after base.PrepareContext,
+    // which copies the GameSettings asset's size). Must not set IsFullScreen: Stride's fullscreen throws on Direct3D 12.
+    var settingsService = new SettingsService(ResolveSettingsPath());
+    _startupSettings = settingsService.Load();
+    DatGraphicsOptions graphics = _startupSettings.Options.Graphics;
+    GraphicsDeviceManager.PreferredBackBufferWidth = graphics.WindowedWidth;
+    GraphicsDeviceManager.PreferredBackBufferHeight = graphics.WindowedHeight;
+
     // Register global services here.
     Services.AddService<ISystemInfoService>(new SystemInfoService());
     Services.AddService<ILevelGenService>(new LevelGenService());
-    Services.AddService<ISettingsService>(new SettingsService(ResolveSettingsPath()));
+    Services.AddService<ISettingsService>(settingsService);
     // User options in effect (mouse sensitivity, ...); applied from the Options panel.
     Services.AddService<IOptionsService>(new OptionsService());
+    // Applies the graphics options to the window; attached to the window in BeginRun.
+    _windowService = new WindowService();
+    Services.AddService<IWindowService>(_windowService);
     // Resolves the scene system, graphics device and content manager itself on first use (not registered yet here).
     _levelRealService = new LevelRealService(Services);
     Services.AddService<ILevelRealService>(_levelRealService);
@@ -140,14 +169,16 @@ public sealed class LostInLimboEditor : Game
   }
 
   /// <summary>
-  /// Releases the game. The level realization service releases its GPU resources; the other services
-  /// hold none. UI resources are released by the <c>UiMain</c> script.
+  /// Releases the game. The level realization service releases its GPU resources and the window service stops
+  /// listening to option changes; the other services hold nothing to release. UI resources are released by the <c>UiMain</c> script.
   /// </summary>
   protected override void Destroy()
   {
     // Before base.Destroy, which tears down the graphics device the buffers belong to.
     _levelRealService?.Dispose();
     _levelRealService = null;
+    _windowService?.Dispose();
+    _windowService = null;
     base.Destroy();
   }
 }

@@ -8,6 +8,7 @@ using Gum.GueDeriving;
 using Gum.Wireframe;
 using LostInLimbo.LevelEditor.Services.Options;
 using LostInLimbo.LevelEditor.Services.Options.Data;
+using LostInLimbo.LevelEditor.Services.Window;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Theme;
 
@@ -56,8 +57,8 @@ public sealed class GumOptionsPanel
   /// <summary>Called after the panel closed (Apply or Cancel).</summary>
   private readonly Action _closed;
 
-  /// <summary>Tabs, in header order. Add new tabs here.</summary>
-  private readonly IReadOnlyList<IOptionsTab> _tabs = [new GumControlsOptionsTab(), new GumGraphicsOptionsTab()];
+  /// <summary>Tabs, in header order. Add new tabs in the constructor.</summary>
+  private readonly IReadOnlyList<IOptionsTab> _tabs;
 
   /// <summary>Tab control; null until <see cref="Build"/>.</summary>
   private TabControl? _tabControl;
@@ -66,12 +67,15 @@ public sealed class GumOptionsPanel
   /// Creates the panel. Call <see cref="Build"/> to create its visuals.
   /// </summary>
   /// <param name="options">Options shown and applied.</param>
+  /// <param name="window">Monitor information for the Graphics tab.</param>
   /// <param name="closed">Called after the panel closed (Apply or Cancel).</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public GumOptionsPanel(IOptionsService options, Action closed)
+  public GumOptionsPanel(IOptionsService options, IWindowService window, Action closed)
   {
     _options = options ?? throw new ArgumentNullException(nameof(options));
+    ArgumentNullException.ThrowIfNull(window);
     _closed = closed ?? throw new ArgumentNullException(nameof(closed));
+    _tabs = [new GumControlsOptionsTab(), new GumGraphicsOptionsTab(window)];
   }
 
   /// <summary>Root visual of the panel (hidden while closed); null until <see cref="Build"/>.</summary>
