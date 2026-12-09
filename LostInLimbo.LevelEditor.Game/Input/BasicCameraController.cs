@@ -288,19 +288,19 @@ public sealed class BasicCameraController : SyncScript
   /// </summary>
   private void UpdateTransform()
   {
+    // No input this frame (also while a menu is open or a machinima drives the camera): leave the transform exactly
+    // as it is, so a pose set by someone else is never re-clamped or nudged.
+    if (_translation == Vector3.Zero && _yaw == 0f && _pitch == 0f) return;
+
     var rotation = Matrix.RotationQuaternion(Entity.Transform.Rotation);
 
-    // Camera basis: right lies in the horizontal plane (perpendicular to up), up is derived from it.
-    var right = Vector3.Cross(rotation.Forward, _upVector);
-    var up = Vector3.Cross(right, rotation.Forward);
+    // Pitch axis: horizontal right; the camera's own right axis when it looks straight up or down.
+    Vector3 right = CameraLookMath.RightAxis(rotation.Forward, _upVector, rotation.Right);
 
-    right.Normalize();
-    up.Normalize();
-
-    // Measure the current pitch from the angle between the view direction and the up axis,
-    // then clamp the absolute pitch (current + delta) to ±MaximumPitch and use only the allowed delta.
-    var currentPitch = MathUtil.PiOverTwo - MathF.Acos(Vector3.Dot(rotation.Forward, _upVector));
-    _pitch = MathUtil.Clamp(currentPitch + _pitch, -MaximumPitch, MaximumPitch) - currentPitch;
+    // Limit the pitch change so the absolute pitch stays within ±MaximumPitch (never yanking back a camera already
+    // past it).
+    float currentPitch = CameraLookMath.PitchOf(rotation.Forward, _upVector);
+    _pitch = CameraLookMath.ClampPitchDelta(currentPitch, _pitch, MaximumPitch);
 
     Vector3 finalTranslation = _translation;
 
@@ -311,6 +311,9 @@ public sealed class BasicCameraController : SyncScript
     Entity.Transform.Position += finalTranslation;
 
     // Pitch around the camera's right axis, then yaw around the world up axis.
-    Entity.Transform.Rotation *= Quaternion.RotationAxis(right, _pitch) * Quaternion.RotationAxis(_upVector, _yaw);
+    // Re-normalized every time: repeated multiplication lets the length drift, and a non-unit rotation scales the view.
+    Quaternion turned = Entity.Transform.Rotation * Quaternion.RotationAxis(right, _pitch) * Quaternion.RotationAxis(_upVector, _yaw);
+    turned.Normalize();
+    Entity.Transform.Rotation = turned;
   }
 }

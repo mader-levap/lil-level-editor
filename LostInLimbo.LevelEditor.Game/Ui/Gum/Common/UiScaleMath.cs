@@ -35,9 +35,8 @@ public static class UiScaleMath
   public static float Effective(int optionPercent, float displayScale, WindowSize window)
   {
     float requested = optionPercent == DatGraphicsOptions.AutoUiScale
-      ? (float.IsFinite(displayScale) ? displayScale : MinAutoScale)
-      : optionPercent / PercentPerUnit;
-    requested = Math.Clamp(requested, MinAutoScale, MaxZoom);
+      ? AutoScale(displayScale)
+      : Math.Clamp(optionPercent / PercentPerUnit, MinAutoScale, MaxZoom);
 
     float limit = Math.Min(window.Width / (float)MinCanvasSize.Width, window.Height / (float)MinCanvasSize.Height);
     return Math.Max(1f, Math.Min(requested, limit));
@@ -50,8 +49,17 @@ public static class UiScaleMath
   /// <param name="displayScale">Windows' display scale of the window's monitor (1 = 100 %).</param>
   /// <returns>Label text.</returns>
   public static string Label(int optionPercent, float displayScale) => optionPercent == DatGraphicsOptions.AutoUiScale
-    ? $"Auto ({Percent(displayScale * PercentPerUnit)})"
+    ? $"Auto ({Percent(AutoScale(displayScale) * PercentPerUnit)})"
     : Percent(optionPercent);
+
+  /// <summary>
+  /// Gets the scale the Auto option requests: the display scale, 1 when it is not finite, clamped to the supported
+  /// range.
+  /// </summary>
+  /// <param name="displayScale">Display scale reported by the system.</param>
+  /// <returns>Requested scale.</returns>
+  private static float AutoScale(float displayScale) =>
+    Math.Clamp(float.IsFinite(displayScale) ? displayScale : MinAutoScale, MinAutoScale, MaxZoom);
 
   /// <summary>
   /// Formats a percentage without decimals.

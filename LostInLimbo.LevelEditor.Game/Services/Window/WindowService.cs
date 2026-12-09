@@ -189,7 +189,7 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
     WindowSize[] modeSizes = output.SupportedDisplayModes.ToArray()
       .Select(mode => new WindowSize(mode.Width, mode.Height))
       .ToArray();
-    return WindowSizeMath.BuildSizeChoices(modeSizes, ToScreenRect(output.DesktopBounds).Size);
+    return WindowSizeMath.BuildSizeChoices(modeSizes, UsableClientSize(ToScreenRect(output.DesktopBounds).Size));
   }
 
   /// <inheritdoc />
@@ -289,7 +289,21 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
     if (output == null) return null;
 
     WindowSize desktop = ToScreenRect(output.DesktopBounds).Size;
-    return IsBorderless ? desktop : WindowSizeMath.FitToDesktop(_requestedWindowedSize, desktop, GetSizeChoices());
+    return IsBorderless ? desktop : WindowSizeMath.FitToDesktop(_requestedWindowedSize, UsableClientSize(desktop), GetSizeChoices());
+  }
+
+  /// <summary>
+  /// Largest client size a framed window can have on the window's monitor: its work area minus the window frame. Falls
+  /// back to the whole monitor and a standard frame when Windows cannot tell.
+  /// </summary>
+  /// <param name="desktop">Size of the monitor's desktop.</param>
+  /// <returns>Usable client size.</returns>
+  private WindowSize UsableClientSize(WindowSize desktop)
+  {
+    IntPtr handle = _window?.NativeWindow?.Handle ?? IntPtr.Zero;
+    WindowSize workArea = NativeWindowMethods.GetWorkArea(handle)?.Size ?? desktop;
+    WindowSize frame = NativeWindowMethods.GetFrameSize(handle) ?? WindowSizeMath.FallbackFrameSize;
+    return WindowSizeMath.UsableClientSize(workArea, frame);
   }
 
   /// <summary>

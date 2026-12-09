@@ -8,7 +8,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </summary>
 /// <param name="Position">Camera position, Stride coordinates.</param>
 /// <param name="Rotation">Camera rotation (the camera looks along its local −Z).</param>
-public sealed record CameraPlacement(Vector3 Position, Quaternion Rotation);
+/// <param name="RequiredFarPlane">Smallest far clip plane distance that still shows the far side of the box.</param>
+public sealed record CameraPlacement(Vector3 Position, Quaternion Rotation, float RequiredFarPlane);
 
 /// <summary>
 /// Frames a box with the camera from a fixed 3/4 view: from above, diagonally. Engine-free.
@@ -34,7 +35,8 @@ public static class CameraFraming
   /// <param name="verticalFieldOfView">Vertical field of view, radians, in (0, π).</param>
   /// <param name="aspectRatio">Width / height, &gt; 0.</param>
   /// <returns>Camera placement.</returns>
-  /// <exception cref="ArgumentOutOfRangeException">The field of view or the aspect ratio is out of range.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">The bounds are not finite, or the field of view or the aspect ratio
+  /// is out of range.</exception>
   public static CameraPlacement Frame(BoundingBox bounds, float verticalFieldOfView, float aspectRatio)
   {
     if (!(verticalFieldOfView > 0.0f && verticalFieldOfView < MathUtil.Pi))
@@ -44,6 +46,11 @@ public static class CameraFraming
     if (!(aspectRatio > 0.0f) || !float.IsFinite(aspectRatio))
     {
       throw new ArgumentOutOfRangeException(nameof(aspectRatio), aspectRatio, "Aspect ratio must be positive and finite.");
+    }
+
+    if (!IsFinite(bounds.Minimum) || !IsFinite(bounds.Maximum))
+    {
+      throw new ArgumentOutOfRangeException(nameof(bounds), bounds, "Bounds must be finite.");
     }
 
     Vector3 center = bounds.Center;
@@ -57,8 +64,16 @@ public static class CameraFraming
 
     Quaternion rotation = Quaternion.RotationYawPitchRoll(YawRadians, PitchRadians, 0.0f);
     Vector3 forward = Vector3.Transform(-Vector3.UnitZ, rotation);
-    return new CameraPlacement(center - forward * distance, rotation);
+    return new CameraPlacement(center - forward * distance, rotation, distance + radius);
   }
+
+  /// <summary>
+  /// Whether all components of a vector are finite.
+  /// </summary>
+  /// <param name="value">Vector.</param>
+  /// <returns>True when no component is NaN or infinite.</returns>
+  private static bool IsFinite(Vector3 value) =>
+    float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
   /// <summary>
   /// Whether a framed placement is farther from the target than the camera is now (moving there zooms out).

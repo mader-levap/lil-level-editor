@@ -48,24 +48,40 @@ public readonly record struct ScreenRect(int X, int Y, int Width, int Height)
 public static class WindowSizeMath
 {
   /// <summary>
+  /// Window frame (border and title bar) of a standard window at 100 % display scale; used when the real frame cannot
+  /// be read.
+  /// </summary>
+  public static readonly WindowSize FallbackFrameSize = new(16, 39);
+
+  /// <summary>
+  /// Computes the largest client size a framed window can have on a monitor: the work area (monitor minus taskbar)
+  /// minus the window frame, never below the minimum window size.
+  /// </summary>
+  /// <param name="workArea">Size of the monitor's work area.</param>
+  /// <param name="frame">Size the frame adds to the client area (outer minus client); negative parts count as 0.</param>
+  /// <returns>Largest client size that fits.</returns>
+  public static WindowSize UsableClientSize(WindowSize workArea, WindowSize frame) => new(
+    Math.Max(DatGraphicsOptions.MinWindowWidth, workArea.Width - Math.Max(0, frame.Width)),
+    Math.Max(DatGraphicsOptions.MinWindowHeight, workArea.Height - Math.Max(0, frame.Height)));
+
+  /// <summary>
   /// Builds the windowed sizes offered for a monitor from its display modes: distinct sizes that are at least the
-  /// minimum window size and smaller than the monitor in both dimensions, sorted by pixel count, then width.
+  /// minimum window size and fit the usable client area in both dimensions, sorted by pixel count, then width.
   /// </summary>
   /// <remarks>
-  /// The monitor's own size is left out: a window that size would not fit with its frame, and borderless mode covers
-  /// it.
+  /// The monitor's own size never fits with the frame; borderless mode covers it.
   /// </remarks>
   /// <param name="modeSizes">Sizes of the monitor's display modes (duplicates allowed).</param>
-  /// <param name="desktop">Size of the monitor's desktop.</param>
+  /// <param name="usable">Largest client size that fits the monitor (see <see cref="UsableClientSize"/>).</param>
   /// <returns>Offered sizes, smallest first; empty when none fits.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="modeSizes"/> is null.</exception>
-  public static IReadOnlyList<WindowSize> BuildSizeChoices(IEnumerable<WindowSize> modeSizes, WindowSize desktop)
+  public static IReadOnlyList<WindowSize> BuildSizeChoices(IEnumerable<WindowSize> modeSizes, WindowSize usable)
   {
     ArgumentNullException.ThrowIfNull(modeSizes);
 
     return modeSizes
       .Where(size => size.Width >= DatGraphicsOptions.MinWindowWidth && size.Height >= DatGraphicsOptions.MinWindowHeight)
-      .Where(size => size.Width < desktop.Width && size.Height < desktop.Height)
+      .Where(size => size.Width <= usable.Width && size.Height <= usable.Height)
       .Distinct()
       .OrderBy(size => size.PixelCount)
       .ThenBy(size => size.Width)
@@ -94,19 +110,19 @@ public static class WindowSizeMath
   }
 
   /// <summary>
-  /// Fits a requested windowed size to a monitor: the requested size when it is smaller than the monitor, otherwise the
+  /// Fits a requested windowed size to a monitor: the requested size when it fits the usable client area, otherwise the
   /// largest offered size (for example a size saved on a bigger monitor), otherwise the minimum window size.
   /// </summary>
   /// <param name="requested">Requested size.</param>
-  /// <param name="desktop">Size of the monitor's desktop.</param>
+  /// <param name="usable">Largest client size that fits the monitor (see <see cref="UsableClientSize"/>).</param>
   /// <param name="choices">Sizes offered for the monitor (see <see cref="BuildSizeChoices"/>), smallest first.</param>
   /// <returns>Size to use.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="choices"/> is null.</exception>
-  public static WindowSize FitToDesktop(WindowSize requested, WindowSize desktop, IReadOnlyList<WindowSize> choices)
+  public static WindowSize FitToDesktop(WindowSize requested, WindowSize usable, IReadOnlyList<WindowSize> choices)
   {
     ArgumentNullException.ThrowIfNull(choices);
 
-    if (requested.Width < desktop.Width && requested.Height < desktop.Height) return requested;
+    if (requested.Width <= usable.Width && requested.Height <= usable.Height) return requested;
     if (choices.Count > 0) return choices[^1];
     return new WindowSize(DatGraphicsOptions.MinWindowWidth, DatGraphicsOptions.MinWindowHeight);
   }

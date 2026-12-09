@@ -81,6 +81,13 @@ public static class OpeningPieceReader
       return false;
     }
 
+    float thickness = map.BoundaryTypes[boundaryType].Thickness;
+    if (!(float.IsFinite(thickness) && thickness > 0.0f))
+    {
+      problem = $"opening {id} cuts boundary type {boundaryType} with thickness {thickness} (must be positive)";
+      return false;
+    }
+
     if (!opening.Inset.IsValidFor(rect))
     {
       problem = $"opening {id} has an inset that leaves no clear area";
@@ -88,7 +95,7 @@ public static class OpeningPieceReader
     }
 
     data = new OpeningPieceData(id, opening.Kind, rect.SizeU * CellSize, rect.SizeV * CellSize,
-                                map.BoundaryTypes[boundaryType].Thickness, opening.Inset);
+                                thickness, opening.Inset);
     problem = null;
     return true;
   }

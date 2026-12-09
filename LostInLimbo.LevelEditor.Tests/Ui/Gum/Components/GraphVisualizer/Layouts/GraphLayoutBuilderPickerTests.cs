@@ -99,6 +99,8 @@ public sealed class GraphLayoutBuilderPickerTests
     Assert.Throws<ArgumentOutOfRangeException>(() => layout.Place(radii, [(0, 2)], Gap));
     Assert.Throws<ArgumentOutOfRangeException>(() => layout.Place(radii, [(-1, 0)], Gap));
     Assert.Throws<ArgumentOutOfRangeException>(() => layout.Place(radii, [], 0f));
+    Assert.Throws<ArgumentOutOfRangeException>(() => layout.Place([20f, 0f], [], Gap));
+    Assert.Throws<ArgumentOutOfRangeException>(() => layout.Place([20f, float.NaN], [], Gap));
     Assert.Throws<ArgumentNullException>(() => layout.Place(null!, [], Gap));
     Assert.Throws<ArgumentNullException>(() => layout.Place(radii, null!, Gap));
   }

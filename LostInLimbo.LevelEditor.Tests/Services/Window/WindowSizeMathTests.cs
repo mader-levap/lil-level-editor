@@ -11,6 +11,9 @@ public sealed class WindowSizeMathTests
   /// <summary>A 4K monitor's desktop.</summary>
   private static readonly WindowSize Desktop4K = new(3840, 2160);
 
+  /// <summary>Usable client area of a 1080p monitor with a 40 px taskbar and a 16×39 frame.</summary>
+  private static readonly WindowSize Usable1080 = new(1904, 1001);
+
   /// <summary>Two monitors as on the test machine: 4K on the left, 1440p on the right.</summary>
   private static readonly ScreenRect[] TwoScreens = [new(0, 0, 3840, 2160), new(3840, 0, 2560, 1440)];
 
@@ -28,18 +31,89 @@ public sealed class WindowSizeMathTests
     Assert.Equal([new(1280, 720), new(1280, 1024), new(1920, 1080)], choices);
   }
 
-  /// <summary>The monitor's own size, bigger sizes and sizes below the minimum are left out.</summary>
+  /// <summary>Sizes bigger than the usable client area and sizes below the minimum are left out.</summary>
   [Fact]
-  public void BuildSizeChoices_NativeBiggerAndTiny_Excluded()
+  public void BuildSizeChoices_BiggerAndTiny_Excluded()
   {
-    // Arrange: Tiny, fitting, native, too tall and too wide sizes for a 1080p monitor.
+    // Arrange: Tiny, fitting, native, too tall and too wide sizes; usable area of a 1080p monitor.
     WindowSize[] modes = [new(320, 240), new(1280, 720), new(1920, 1080), new(1440, 1200), new(2560, 1000)];
 
-    // Act: Build for 1920×1080.
-    IReadOnlyList<WindowSize> choices = WindowSizeMath.BuildSizeChoices(modes, new WindowSize(1920, 1080));
+    // Act: Build.
+    IReadOnlyList<WindowSize> choices = WindowSizeMath.BuildSizeChoices(modes, Usable1080);
 
     // Assert: Only 1280×720 left.
     Assert.Equal([new WindowSize(1280, 720)], choices);
+  }
+
+  /// <summary>A size exactly as big as the usable client area fits.</summary>
+  [Fact]
+  public void BuildSizeChoices_ExactFit_Included()
+  {
+    // Arrange: A mode exactly the usable size.
+    WindowSize[] modes = [new(1280, 720), new(1600, 900)];
+
+    // Act
+    IReadOnlyList<WindowSize> choices = WindowSizeMath.BuildSizeChoices(modes, new WindowSize(1600, 900));
+
+    // Assert: Both kept.
+    Assert.Equal(modes, choices);
+  }
+
+  /// <summary>
+  /// On a 1920×1080 monitor with a 40 px taskbar and a window frame of 16×39, 1680×1050 no longer fits (its frame
+  /// would reach under the taskbar), while 1600×900 still does.
+  /// </summary>
+  [Fact]
+  public void BuildSizeChoices_TaskbarAndFrame_DropTallSizes()
+  {
+    // Arrange
+    WindowSize usable = WindowSizeMath.UsableClientSize(new WindowSize(1920, 1040), new WindowSize(16, 39));
+    WindowSize[] modes = [new(1280, 720), new(1600, 900), new(1680, 1050)];
+
+    // Act
+    IReadOnlyList<WindowSize> choices = WindowSizeMath.BuildSizeChoices(modes, usable);
+
+    // Assert
+    Assert.Equal([new(1280, 720), new(1600, 900)], choices);
+  }
+
+  /// <summary>The usable client size is the work area minus the frame.</summary>
+  /// <param name="workWidth">Work area width.</param>
+  /// <param name="workHeight">Work area height (with or without taskbar).</param>
+  /// <param name="expectedWidth">Expected usable width.</param>
+  /// <param name="expectedHeight">Expected usable height.</param>
+  [Theory]
+  [InlineData(1920, 1040, 1904, 1001)]
+  [InlineData(1920, 1080, 1904, 1041)]
+  public void UsableClientSize_WorkAreaMinusFrame(int workWidth, int workHeight, int expectedWidth, int expectedHeight)
+  {
+    // Act
+    WindowSize usable = WindowSizeMath.UsableClientSize(new WindowSize(workWidth, workHeight), new WindowSize(16, 39));
+
+    // Assert
+    Assert.Equal(new WindowSize(expectedWidth, expectedHeight), usable);
+  }
+
+  /// <summary>A work area smaller than the minimum window plus frame still gives the minimum window size.</summary>
+  [Fact]
+  public void UsableClientSize_TinyWorkArea_NotBelowMinimum()
+  {
+    // Act
+    WindowSize usable = WindowSizeMath.UsableClientSize(new WindowSize(800, 600), new WindowSize(16, 39));
+
+    // Assert
+    Assert.Equal(new WindowSize(DatGraphicsOptions.MinWindowWidth, DatGraphicsOptions.MinWindowHeight), usable);
+  }
+
+  /// <summary>Negative frame sizes (bad native data) are treated as no frame.</summary>
+  [Fact]
+  public void UsableClientSize_NegativeFrame_IgnoredAsZero()
+  {
+    // Act
+    WindowSize usable = WindowSizeMath.UsableClientSize(new WindowSize(1920, 1040), new WindowSize(-5, -5));
+
+    // Assert
+    Assert.Equal(new WindowSize(1920, 1040), usable);
   }
 
   /// <summary>Old small sizes are dropped; 1024×768 and 1280×720 are the smallest kept.</summary>
@@ -98,7 +172,7 @@ public sealed class WindowSizeMathTests
     Assert.Equal([new(1280, 720), new(1600, 900), new(1920, 1080)], result);
   }
 
-  /// <summary>A size smaller than the monitor is kept.</summary>
+  /// <summary>A size that fits the usable area is kept.</summary>
   [Fact]
   public void FitToDesktop_Fits_Unchanged()
   {
@@ -120,10 +194,26 @@ public sealed class WindowSizeMathTests
     IReadOnlyList<WindowSize> choices = [new(1280, 720), new(1600, 900)];
 
     // Act: Fit.
-    WindowSize result = WindowSizeMath.FitToDesktop(new WindowSize(2560, 1440), new WindowSize(1920, 1080), choices);
+    WindowSize result = WindowSizeMath.FitToDesktop(new WindowSize(2560, 1440), Usable1080, choices);
 
     // Assert: 1600×900.
     Assert.Equal(new WindowSize(1600, 900), result);
+  }
+
+  /// <summary>A size exactly as big as the usable area fits; one pixel taller does not.</summary>
+  [Fact]
+  public void FitToDesktop_ExactFit_Kept()
+  {
+    // Arrange
+    IReadOnlyList<WindowSize> choices = [new(1280, 720)];
+
+    // Act
+    WindowSize exact = WindowSizeMath.FitToDesktop(Usable1080, Usable1080, choices);
+    WindowSize taller = WindowSizeMath.FitToDesktop(Usable1080 with { Height = Usable1080.Height + 1 }, Usable1080, choices);
+
+    // Assert
+    Assert.Equal(Usable1080, exact);
+    Assert.Equal(new WindowSize(1280, 720), taller);
   }
 
   /// <summary>Without offered sizes, a size that does not fit becomes the minimum size.</summary>
@@ -131,7 +221,7 @@ public sealed class WindowSizeMathTests
   public void FitToDesktop_TooBigNoChoices_MinimumSize()
   {
     // Act: Fit with no choices.
-    WindowSize result = WindowSizeMath.FitToDesktop(new WindowSize(2560, 1440), new WindowSize(1920, 1080), []);
+    WindowSize result = WindowSizeMath.FitToDesktop(new WindowSize(2560, 1440), Usable1080, []);
 
     // Assert: Minimum size.
     Assert.Equal(new WindowSize(DatGraphicsOptions.MinWindowWidth, DatGraphicsOptions.MinWindowHeight), result);

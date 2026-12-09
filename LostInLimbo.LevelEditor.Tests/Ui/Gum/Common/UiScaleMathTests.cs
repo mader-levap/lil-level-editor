@@ -83,4 +83,23 @@ public sealed class UiScaleMathTests
     // Assert: Expected text.
     Assert.Equal(expected, label);
   }
+
+  /// <summary>
+  /// The Auto label shows the scale <see cref="UiScaleMath.Effective"/> really requests: a non-finite display scale
+  /// shows 100 % (not "NaN%"), and a scale outside the supported range shows its clamped value.
+  /// </summary>
+  /// <param name="displayScale">Display scale reported by the system.</param>
+  /// <param name="expected">Expected label.</param>
+  [Theory]
+  [InlineData(float.NaN, "Auto (100%)")]
+  [InlineData(float.PositiveInfinity, "Auto (100%)")]
+  [InlineData(0.75f, "Auto (100%)")]
+  public void Label_AutoWithUnusableDisplayScale_ShowsRequestedScale(float displayScale, string expected)
+  {
+    // Act
+    string label = UiScaleMath.Label(DatGraphicsOptions.AutoUiScale, displayScale);
+
+    // Assert
+    Assert.Equal(expected, label);
+  }
 }

@@ -453,4 +453,21 @@ public sealed class GraphVisSimulationTests
 
     Assert.Throws<ArgumentNullException>(() => simulation.Physics = null!);
   }
+
+  /// <summary>
+  /// A zero, negative or non-finite radius is rejected: masses are radius squared, and two zero masses would divide
+  /// zero by zero and turn the positions NaN.
+  /// </summary>
+  /// <param name="radius">Bad radius.</param>
+  [Theory]
+  [InlineData(0f)]
+  [InlineData(-1f)]
+  [InlineData(float.NaN)]
+  [InlineData(float.PositiveInfinity)]
+  public void Constructor_BadRadius_Throws(float radius)
+  {
+    // Act + Assert
+    Assert.Throws<ArgumentOutOfRangeException>(
+      () => new GraphVisSimulation([Vector2.Zero, Vector2.UnitX], [20f, radius], [], Physics));
+  }
 }

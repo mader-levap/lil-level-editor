@@ -495,6 +495,14 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     {
       LilPiece piece = map.Pieces[pieceIndex];
       string key = PieceKeys.Resolve(map, piece);
+
+      // A transform Stride cannot use is reported like any other broken piece (known key or not).
+      if (!PieceTransformCheck.TryCheck(piece, out string? transformProblem))
+      {
+        counts.Problems.Add($"piece {pieceIndex} ({key}): {transformProblem}");
+        continue;
+      }
+
       PieceRealization result = _realizer.RealizePiece(context, map, pieceIndex, piece, key);
       switch (result.Outcome)
       {
@@ -751,12 +759,33 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       return false;
     }
 
+    // A minimized window can report no usable aspect ratio; corrupt data can give non-finite bounds. Skip framing
+    // rather than throw out of the redraw.
+    float aspectRatio = camera.ActuallyUsedAspectRatio;
+    if (!(float.IsFinite(aspectRatio) && aspectRatio > 0.0f))
+    {
+      Log.Warning($"LevelReal: camera aspect ratio {aspectRatio} is not usable; the view was not framed.");
+      return false;
+    }
+    if (!(float.IsFinite(bounds.Minimum.X) && float.IsFinite(bounds.Minimum.Y) && float.IsFinite(bounds.Minimum.Z)
+          && float.IsFinite(bounds.Maximum.X) && float.IsFinite(bounds.Maximum.Y) && float.IsFinite(bounds.Maximum.Z)))
+    {
+      Log.Warning($"LevelReal: level bounds {bounds} are not finite; the view was not framed.");
+      return false;
+    }
+
     // Stride gives the field of view in degrees.
     CameraPlacement placement = CameraFraming.Frame(
-      bounds, MathUtil.DegreesToRadians(camera.VerticalFieldOfView), camera.ActuallyUsedAspectRatio);
+      bounds, MathUtil.DegreesToRadians(camera.VerticalFieldOfView), aspectRatio);
     if (mode == EnCameraFraming.ZoomOutOnly
         && !CameraFraming.IsFarther(camera.Entity.Transform.Position, placement, bounds.Center))
       return false; // the camera already sees it from farther away
+
+    if (camera.FarClipPlane < placement.RequiredFarPlane)
+    {
+      Log.Warning($"LevelReal: the level reaches {placement.RequiredFarPlane:0} m from the framed camera, beyond its far "
+        + $"clip plane ({camera.FarClipPlane:0} m); the far side is clipped. Raise the camera's Far plane in Game Studio.");
+    }
 
     camera.Entity.Transform.Position = placement.Position;
     camera.Entity.Transform.Rotation = placement.Rotation;

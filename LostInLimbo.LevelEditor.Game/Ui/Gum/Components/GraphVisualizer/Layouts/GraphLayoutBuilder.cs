@@ -38,6 +38,7 @@ public abstract class GraphLayoutBuilder
   /// </param>
   /// <returns>Node centers, in node order.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="radii"/> or <paramref name="edges"/> is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">A radius is not positive and finite.</exception>
   /// <exception cref="ArgumentOutOfRangeException">An edge or root refers to a node index that does not exist, or <paramref name="linkGap"/> is not positive.</exception>
   public Vector2[] Place(IReadOnlyList<float> radii, IReadOnlyList<(int From, int To)> edges, float linkGap, IReadOnlyList<int>? roots = null)
   {
@@ -46,6 +47,11 @@ public abstract class GraphLayoutBuilder
     if (!(linkGap > 0)) throw new ArgumentOutOfRangeException(nameof(linkGap), linkGap, "Link gap must be positive.");
 
     int count = radii.Count;
+    foreach (float radius in radii)
+    {
+      if (!(float.IsFinite(radius) && radius > 0)) throw new ArgumentOutOfRangeException(nameof(radii), radius, "Node radius must be positive and finite.");
+    }
+
     foreach ((int from, int to) in edges)
     {
       if (from < 0 || from >= count) throw new ArgumentOutOfRangeException(nameof(edges), from, "Edge refers to a missing node.");

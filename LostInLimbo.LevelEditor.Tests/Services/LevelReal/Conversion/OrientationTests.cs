@@ -41,26 +41,98 @@ public sealed class OrientationTests
     Assert.Equal(1f, rotation.Length(), 4);
     Vector3 rotated = Vector3.Transform(Vector3.Normalize(from), rotation);
     Vector3 expected = Vector3.Normalize(to);
-    Assert.True(Vector3.Distance(expected, rotated) < 1e-3f, $"Expected {expected}, got {rotated}.");
+    Assert.True(Vector3.Distance(expected, rotated) < 1e-5f, $"Expected {expected}, got {rotated}.");
   }
 
   /// <summary>
-  /// Nearly opposite directions (inside the opposite threshold) snap to a half turn: the result is off by at most the
-  /// threshold's angle (about 0.8 degrees), never wildly wrong.
+  /// Nearly opposite directions are turned onto precisely, however close to opposite they are, and by the shortest
+  /// rotation (its angle is the angle between the directions).
+  /// </summary>
+  /// <param name="offset">Angle short of opposite, in radians.</param>
+  /// <param name="axis">Axis of the source direction: 0 = X, 1 = Y, 2 = Z, 3 = slanted.</param>
+  [Theory]
+  [InlineData(1e-1f, 0)]
+  [InlineData(1e-2f, 1)]
+  [InlineData(1e-3f, 2)]
+  [InlineData(1e-3f, 3)]
+  [InlineData(1e-4f, 1)]
+  [InlineData(1e-5f, 0)]
+  [InlineData(1e-5f, 3)]
+  public void FromTo_NearlyOpposite_Precise(float offset, int axis)
+  {
+    // Arrange: The source and a target turned from its opposite by the offset about a perpendicular axis.
+    Vector3 source = axis switch
+    {
+      0 => Vector3.UnitX,
+      1 => Vector3.UnitY,
+      2 => Vector3.UnitZ,
+      _ => Vector3.Normalize(new Vector3(1f, -2f, 3f)),
+    };
+    Vector3 perpendicular = Vector3.Normalize(Vector3.Cross(source, Math.Abs(source.X) < 0.9f ? Vector3.UnitX : Vector3.UnitY));
+    Vector3 target = Vector3.Transform(-source, Quaternion.RotationAxis(perpendicular, offset));
+
+    // Act
+    Quaternion rotation = Orientation.FromTo(source, target);
+
+    // Assert: Lands on the target, and turns by pi minus the offset.
+    Vector3 rotated = Vector3.Transform(source, rotation);
+    Assert.True(Vector3.Distance(target, rotated) < 1e-5f, $"Expected {target}, got {rotated}.");
+    Assert.Equal(1f, rotation.Length(), 5);
+    float angle = 2f * MathF.Acos(Math.Clamp(Math.Abs(rotation.W), 0f, 1f));
+    Assert.Equal(MathUtil.Pi - offset, angle, 3);
+  }
+
+  /// <summary>
+  /// Sweep over many directions (fixed seed): every angle, from general to a ten-millionth of a radian short of
+  /// opposite, lands on the target precisely with a unit rotation.
   /// </summary>
   [Fact]
-  public void FromTo_NearlyOpposite_SnapsToHalfTurnWithinThreshold()
+  public void FromTo_Sweep_PreciseEverywhere()
   {
-    // Arrange: About 0.06 degrees short of opposite.
-    Vector3 target = Vector3.Normalize(new Vector3(0.001f, 0f, -1f));
+    // Arrange: Deterministic random directions and offsets from opposite.
+    var random = new Random(1234);
+    Vector3 RandomDirection() => Vector3.Normalize(new Vector3(
+      (float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f));
+    float[] offsets = [3f, 1.5f, 0.5f, 1e-1f, 1e-2f, 1e-3f, 1e-4f, 1e-5f, 1e-6f, 1e-7f];
+    float worst = 0f;
+
+    for (int sample = 0; sample < 200; sample++)
+    {
+      Vector3 source = RandomDirection();
+      Vector3 perpendicular = Vector3.Normalize(Vector3.Cross(source, RandomDirection()));
+      foreach (float offset in offsets)
+      {
+        Vector3 target = Vector3.Transform(-source, Quaternion.RotationAxis(perpendicular, offset));
+
+        // Act
+        Quaternion rotation = Orientation.FromTo(source, target);
+
+        // Assert: Unit rotation; track the largest miss.
+        Assert.Equal(1f, rotation.Length(), 4);
+        worst = MathF.Max(worst, Vector3.Distance(target, Vector3.Transform(source, rotation)));
+      }
+    }
+
+    // Assert: No miss beyond float rounding.
+    Assert.True(worst < 1e-5f, $"Largest miss {worst}.");
+  }
+
+  /// <summary>
+  /// Directions opposite within float precision still give a valid half turn onto the target.
+  /// </summary>
+  [Fact]
+  public void FromTo_OppositeWithinPrecision_ValidHalfTurn()
+  {
+    // Arrange: A target a hundred-millionth of a radian short of opposite (indistinguishable in floats).
+    Vector3 target = Vector3.Normalize(new Vector3(1e-8f, 0f, -1f));
 
     // Act
     Quaternion rotation = Orientation.FromTo(Vector3.UnitZ, target);
 
-    // Assert: Lands on the exact opposite, within the threshold's chord length sqrt(2 * (1 - 0.9999)).
+    // Assert: A unit rotation landing on the target.
+    Assert.Equal(1f, rotation.Length(), 5);
     Vector3 rotated = Vector3.Transform(Vector3.UnitZ, rotation);
-    Assert.True(Vector3.Distance(-Vector3.UnitZ, rotated) < 1e-4f, $"Expected the half turn, got {rotated}.");
-    Assert.True(Vector3.Distance(target, rotated) < MathF.Sqrt(2f * 0.0001f));
+    Assert.True(Vector3.Distance(target, rotated) < 1e-5f, $"Expected {target}, got {rotated}.");
   }
 
   /// <summary>

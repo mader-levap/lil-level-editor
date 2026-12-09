@@ -62,13 +62,20 @@ public static class FacePieceReader
       return false;
     }
 
+    float thickness = map.BoundaryTypes[face.BoundaryType].Thickness;
+    if (!(float.IsFinite(thickness) && thickness > 0.0f))
+    {
+      problem = $"face {faceRef.Cell}/{faceRef.Axis} has boundary type {face.BoundaryType} with thickness {thickness} (must be positive)";
+      return false;
+    }
+
     if (!FinishKeys.TryResolve(map, face.FinishA, out string? finishKeyA) || !FinishKeys.TryResolve(map, face.FinishB, out string? finishKeyB))
     {
       problem = $"face {faceRef.Cell}/{faceRef.Axis} has a finish index out of range ({face.FinishA}, {face.FinishB})";
       return false;
     }
 
-    data = new FacePieceData(faceRef, map.BoundaryTypes[face.BoundaryType].Thickness, finishKeyA, finishKeyB);
+    data = new FacePieceData(faceRef, thickness, finishKeyA, finishKeyB);
     problem = null;
     return true;
   }

@@ -72,6 +72,13 @@ public sealed class GraphVisSimulation
     _positions = [.. positions];
     _previous = new Vector2[_positions.Length];
     _radii = [.. radii];
+
+    // Masses are radius squared; a zero mass pair would divide zero by zero when separating.
+    foreach (float radius in _radii)
+    {
+      if (!(float.IsFinite(radius) && radius > 0)) throw new ArgumentOutOfRangeException(nameof(radii), radius, "Node radius must be positive and finite.");
+    }
+
     _masses = _radii.Select(radius => radius * radius).ToArray();
 
     foreach ((int from, int to) in edges)

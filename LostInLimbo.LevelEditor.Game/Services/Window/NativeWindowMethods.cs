@@ -20,6 +20,12 @@ internal static class NativeWindowMethods
   /// <summary>SetWindowPos: do not activate the window.</summary>
   private const uint SwpNoActivate = 0x0010;
 
+  /// <summary>MONITOR_DEFAULTTONEAREST: the monitor nearest to the window when it is on none.</summary>
+  private const uint MonitorDefaultToNearest = 0x00000002;
+
+  /// <summary>WS_OVERLAPPEDWINDOW: the style of a standard resizable window with a title bar.</summary>
+  private const uint WsOverlappedWindow = 0x00CF0000;
+
   /// <summary>
   /// Reads the real client size of a window from Windows.
   /// </summary>
@@ -60,11 +66,86 @@ internal static class NativeWindowMethods
     return dpi == 0 ? null : (int)dpi;
   }
 
+  /// <summary>
+  /// Gets the work area (monitor minus taskbar and docked bars) of the monitor the window is on, in physical pixels.
+  /// </summary>
+  /// <param name="handle">Native window handle.</param>
+  /// <returns>Work area; null when it cannot be read.</returns>
+  public static ScreenRect? GetWorkArea(IntPtr handle)
+  {
+    if (handle == IntPtr.Zero) return null;
+    IntPtr monitor = MonitorFromWindow(handle, MonitorDefaultToNearest);
+    if (monitor == IntPtr.Zero) return null;
+
+    var info = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
+    if (!GetMonitorInfo(monitor, ref info)) return null;
+    Rect work = info.Work;
+    return new ScreenRect(work.Left, work.Top, work.Right - work.Left, work.Bottom - work.Top);
+  }
+
+  /// <summary>
+  /// Gets the size a standard (resizable, titled) window frame adds to the client area at the window's DPI. Computed
+  /// from the style, so it is right even while the window is borderless.
+  /// </summary>
+  /// <param name="handle">Native window handle.</param>
+  /// <returns>Frame size (outer minus client); null when it cannot be computed.</returns>
+  public static WindowSize? GetFrameSize(IntPtr handle)
+  {
+    if (GetDpi(handle) is not { } dpi) return null;
+    var rect = new Rect();
+    if (!AdjustWindowRectExForDpi(ref rect, WsOverlappedWindow, false, 0, (uint)dpi)) return null;
+    return new WindowSize(rect.Right - rect.Left, rect.Bottom - rect.Top);
+  }
+
   /// <summary>DPI of a window's monitor (per-monitor DPI aware process).</summary>
   /// <param name="hwnd">Window handle.</param>
   /// <returns>DPI, or 0 for an invalid handle.</returns>
   [DllImport("user32.dll")]
   private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+  /// <summary>Gets the monitor a window is on.</summary>
+  /// <param name="hwnd">Window handle.</param>
+  /// <param name="flags">What to return when the window is on no monitor.</param>
+  /// <returns>Monitor handle, or zero.</returns>
+  [DllImport("user32.dll")]
+  private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+  /// <summary>Reads a monitor's bounds and work area.</summary>
+  /// <param name="monitor">Monitor handle.</param>
+  /// <param name="info">Receives the data; <see cref="MonitorInfo.Size"/> must be set.</param>
+  /// <returns>True on success.</returns>
+  [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+  /// <summary>Grows a client rectangle to the window rectangle for a style at a DPI.</summary>
+  /// <param name="rect">Client rectangle in, window rectangle out.</param>
+  /// <param name="style">Window style.</param>
+  /// <param name="hasMenu">Whether the window has a menu bar.</param>
+  /// <param name="extendedStyle">Extended window style.</param>
+  /// <param name="dpi">DPI to compute for.</param>
+  /// <returns>True on success.</returns>
+  [DllImport("user32.dll")]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  private static extern bool AdjustWindowRectExForDpi(
+    ref Rect rect, uint style, [MarshalAs(UnmanagedType.Bool)] bool hasMenu, uint extendedStyle, uint dpi);
+
+  /// <summary>Native MONITORINFO.</summary>
+  [StructLayout(LayoutKind.Sequential)]
+  private struct MonitorInfo
+  {
+    /// <summary>Size of the structure in bytes (cbSize).</summary>
+    public uint Size;
+
+    /// <summary>Monitor bounds (rcMonitor).</summary>
+    public Rect Monitor;
+
+    /// <summary>Work area (rcWork).</summary>
+    public Rect Work;
+
+    /// <summary>Flags (dwFlags).</summary>
+    public uint Flags;
+  }
 
   /// <summary>Win32 rectangle.</summary>
   [StructLayout(LayoutKind.Sequential)]

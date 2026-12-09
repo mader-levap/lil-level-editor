@@ -126,4 +126,29 @@ public sealed class FacePieceReaderTests
     Assert.False(ok);
     Assert.Contains("not a face rect", problem);
   }
+
+  /// <summary>
+  /// A boundary type with a zero, negative or non-finite thickness is reported, not handed to the layout (which would
+  /// throw).
+  /// </summary>
+  /// <param name="thickness">Corrupt thickness.</param>
+  [Theory]
+  [InlineData(0.0f)]
+  [InlineData(-0.1f)]
+  [InlineData(float.NaN)]
+  [InlineData(float.PositiveInfinity)]
+  public void TryRead_BadThickness_ReportsProblem(float thickness)
+  {
+    // Arrange: Corrupt every boundary type's thickness after the map was built.
+    (LilMap map, _) = BuildMap();
+    foreach (LilBoundaryType type in map.BoundaryTypes) type.Thickness = thickness;
+
+    // Act
+    bool ok = FacePieceReader.TryRead(map, map.Pieces[0], out FacePieceData? data, out string? problem);
+
+    // Assert: Rejected with a reason.
+    Assert.False(ok);
+    Assert.Null(data);
+    Assert.Contains("thickness", problem);
+  }
 }

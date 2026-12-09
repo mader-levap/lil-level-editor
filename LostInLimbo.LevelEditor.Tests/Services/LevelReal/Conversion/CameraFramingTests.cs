@@ -93,13 +93,49 @@ public sealed class CameraFramingTests
   {
     // Arrange: A target at the origin and placements at 10 m and 20 m.
     Vector3 target = Vector3.Zero;
-    var near = new CameraPlacement(new Vector3(0, 0, 10), Quaternion.Identity);
-    var far = new CameraPlacement(new Vector3(0, 20, 0), Quaternion.Identity);
+    var near = new CameraPlacement(new Vector3(0, 0, 10), Quaternion.Identity, 100.0f);
+    var far = new CameraPlacement(new Vector3(0, 20, 0), Quaternion.Identity, 100.0f);
     var camera = new Vector3(15, 0, 0);
 
     // Act + Assert: Farther moves, closer and equal do not.
     Assert.True(CameraFraming.IsFarther(camera, far, target));
     Assert.False(CameraFraming.IsFarther(camera, near, target));
     Assert.False(CameraFraming.IsFarther(new Vector3(0, 0, 10), near, target));
+  }
+
+  /// <summary>
+  /// The required far plane reaches the far side of the box's bounding sphere, so nothing of the framed level is
+  /// clipped.
+  /// </summary>
+  [Fact]
+  public void Frame_RequiredFarPlane_ReachesFarSide()
+  {
+    // Arrange: A large level, radius well beyond Stride's default far plane reach.
+    var level = new BoundingBox(new Vector3(-400, 0, -300), new Vector3(400, 10, 300));
+    float radius = level.Extent.Length();
+
+    // Act
+    CameraPlacement placement = CameraFraming.Frame(level, FieldOfView, 16.0f / 9.0f);
+
+    // Assert: Distance to the centre plus the radius.
+    float distance = Vector3.Distance(placement.Position, level.Center);
+    Assert.Equal(distance + radius, placement.RequiredFarPlane, 0.01f);
+    Assert.True(placement.RequiredFarPlane > 1000.0f);
+  }
+
+  /// <summary>
+  /// Non-finite bounds are rejected instead of giving a NaN camera.
+  /// </summary>
+  /// <param name="value">Bad coordinate.</param>
+  [Theory]
+  [InlineData(float.NaN)]
+  [InlineData(float.PositiveInfinity)]
+  public void Frame_NonFiniteBounds_Throws(float value)
+  {
+    // Arrange
+    var bounds = new BoundingBox(Vector3.Zero, new Vector3(1, value, 1));
+
+    // Act + Assert
+    Assert.Throws<ArgumentOutOfRangeException>(() => CameraFraming.Frame(bounds, FieldOfView, 1.5f));
   }
 }
