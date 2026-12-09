@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using LostInLimbo.LevelEditor.Extra.Machinima.Data;
+using Stride.Core.Mathematics;
+
+namespace LostInLimbo.LevelEditor.Extra.Machinima.Evaluation;
+
+/// <summary>
+/// Computes the pose of a track at a given time by interpolating between its waypoints.
+/// </summary>
+/// <remarks>
+/// <para>Before the first waypoint the track holds the first pose; after the last waypoint it holds the last pose.</para>
+/// <para>
+/// Between waypoints the local segment time is eased with the leaving waypoint's <see cref="MchWaypoint.Easing"/>, then:
+/// <see cref="EnMchInterpolation.Linear"/> uses lerp and slerp; <see cref="EnMchInterpolation.Smooth"/> uses a cubic
+/// Hermite curve with Catmull-Rom tangents in units per second (time is used as the knots, so speed stays continuous
+/// across segments of different lengths; end tangents are one-sided) and squad for rotation.
+/// </para>
+/// <para>Quaternions are sign-aligned to their neighbour before interpolation, so rotation takes the short way.</para>
+/// </remarks>
+public static class MchTrackSampler
+{
+  /// <summary>
+  /// Computes the pose of a track at a time.
+  /// </summary>
+  /// <param name="track">Track to sample.</param>
+  /// <param name="timeSeconds">Track time in seconds (waypoint time base); any finite value.</param>
+  /// <returns>Pose at that time.</returns>
+  /// <exception cref="ArgumentNullException">The track is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">The time is not finite.</exception>
+  public static MchPose Sample(MchTrack track, float timeSeconds)
+  {
+    ArgumentNullException.ThrowIfNull(track);
+    if (!float.IsFinite(timeSeconds)) throw new ArgumentOutOfRangeException(nameof(timeSeconds), timeSeconds, "Time must be finite.");
+
+    IReadOnlyList<MchWaypoint> waypoints = track.Waypoints;
+    MchWaypoint first = waypoints[0];
+    MchWaypoint last = waypoints[^1];
+    if (timeSeconds <= first.TimeSeconds) return new MchPose(first.Position, first.Rotation);
+    if (timeSeconds >= last.TimeSeconds) return new MchPose(last.Position, last.Rotation);
+
+    int segment = FindSegment(waypoints, timeSeconds);
+    MchWaypoint start = waypoints[segment];
+    MchWaypoint end = waypoints[segment + 1];
+    float segmentSeconds = end.TimeSeconds - start.TimeSeconds;
+    float eased = MchEasingFunctions.Apply(start.Easing, (timeSeconds - start.TimeSeconds) / segmentSeconds);
+
+    return track.Interpolation switch
+    {
+      EnMchInterpolation.Linear => new MchPose(
+        Vector3.Lerp(start.Position, end.Position, eased),
+        Quaternion.Normalize(Quaternion.Slerp(start.Rotation, AlignTo(end.Rotation, start.Rotation), eased))),
+      EnMchInterpolation.Smooth => new MchPose(
+        SmoothPosition(waypoints, segment, eased),
+        SmoothRotation(waypoints, segment, eased)),
+      _ => throw new InvalidOperationException($"Unknown interpolation {track.Interpolation}."),
+    };
+  }
+
+  /// <summary>
+  /// Finds the segment containing a time: the largest index whose waypoint time is at or before it.
+  /// </summary>
+  /// <param name="waypoints">Waypoints in time order, at least two.</param>
+  /// <param name="timeSeconds">Time strictly inside the track.</param>
+  /// <returns>Index of the segment's start waypoint, from 0 to count − 2.</returns>
+  private static int FindSegment(IReadOnlyList<MchWaypoint> waypoints, float timeSeconds)
+  {
+    // Binary search; tracks are short, but this keeps sampling cheap for long ones too.
+    int low = 0;
+    int high = waypoints.Count - 2;
+    while (low < high)
+    {
+      int middle = (low + high + 1) / 2;
+      if (waypoints[middle].TimeSeconds <= timeSeconds) low = middle;
+      else high = middle - 1;
+    }
+    return low;
+  }
+
+  /// <summary>
+  /// Evaluates the cubic Hermite position curve inside a segment.
+  /// </summary>
+  /// <param name="waypoints">Waypoints in time order.</param>
+  /// <param name="segment">Index of the segment's start waypoint.</param>
+  /// <param name="t">Eased local time in [0, 1].</param>
+  /// <returns>Position.</returns>
+  private static Vector3 SmoothPosition(IReadOnlyList<MchWaypoint> waypoints, int segment, float t)
+  {
+    MchWaypoint start = waypoints[segment];
+    MchWaypoint end = waypoints[segment + 1];
+    float segmentSeconds = end.TimeSeconds - start.TimeSeconds;
+
+    // Velocities (units per second) scaled to the segment's length, as the Hermite basis expects.
+    Vector3 startTangent = Velocity(waypoints, segment) * segmentSeconds;
+    Vector3 endTangent = Velocity(waypoints, segment + 1) * segmentSeconds;
+
+    float t2 = t * t;
+    float t3 = t2 * t;
+    float h00 = 2f * t3 - 3f * t2 + 1f;
+    float h10 = t3 - 2f * t2 + t;
+    float h01 = -2f * t3 + 3f * t2;
+    float h11 = t3 - t2;
+    return h00 * start.Position + h10 * startTangent + h01 * end.Position + h11 * endTangent;
+  }
+
+  /// <summary>
+  /// Computes the Catmull-Rom velocity at a waypoint, with time as the knots: the difference of its neighbours over
+  /// their time difference; one-sided at the ends of the track.
+  /// </summary>
+  /// <param name="waypoints">Waypoints in time order, at least two.</param>
+  /// <param name="index">Waypoint index.</param>
+  /// <returns>Velocity in units per second.</returns>
+  private static Vector3 Velocity(IReadOnlyList<MchWaypoint> waypoints, int index)
+  {
+    MchWaypoint previous = waypoints[Math.Max(index - 1, 0)];
+    MchWaypoint next = waypoints[Math.Min(index + 1, waypoints.Count - 1)];
+    return (next.Position - previous.Position) / (next.TimeSeconds - previous.TimeSeconds);
+  }
+
+  /// <summary>
+  /// Evaluates squad rotation inside a segment, using the neighbouring waypoints (repeated at the track's ends).
+  /// </summary>
+  /// <param name="waypoints">Waypoints in time order.</param>
+  /// <param name="segment">Index of the segment's start waypoint.</param>
+  /// <param name="t">Eased local time in [0, 1].</param>
+  /// <returns>Normalized rotation.</returns>
+  private static Quaternion SmoothRotation(IReadOnlyList<MchWaypoint> waypoints, int segment, float t)
+  {
+    // Sign-align in chain order, so every neighbouring pair is on the same hemisphere (short way).
+    Quaternion start = waypoints[segment].Rotation;
+    Quaternion before = AlignTo(waypoints[Math.Max(segment - 1, 0)].Rotation, start);
+    Quaternion end = AlignTo(waypoints[segment + 1].Rotation, start);
+    Quaternion after = AlignTo(waypoints[Math.Min(segment + 2, waypoints.Count - 1)].Rotation, end);
+
+    // Own control points: Stride's Quaternion.SquadSetup (inherited from SharpDX) uses Exponential(q) where the
+    // inverse belongs and gives wrong curves. Squad = slerp(slerp(q1, q2, t), slerp(a1, b2, t), 2t(1 − t)).
+    Quaternion startControl = SquadControl(before, start, end);
+    Quaternion endControl = SquadControl(start, end, after);
+    Quaternion outer = Quaternion.Slerp(start, end, t);
+    Quaternion inner = Quaternion.Slerp(startControl, endControl, t);
+    return Quaternion.Normalize(Quaternion.Slerp(outer, inner, 2f * t * (1f - t)));
+  }
+
+  /// <summary>
+  /// Computes the squad control point at a rotation from its neighbours:
+  /// q ⊗ exp(−(log(q⁻¹ ⊗ next) + log(q⁻¹ ⊗ previous)) / 4). Inputs must be unit and sign-aligned.
+  /// </summary>
+  /// <param name="previous">Previous rotation (the rotation itself at the start of a track).</param>
+  /// <param name="current">Rotation the control point belongs to.</param>
+  /// <param name="next">Next rotation (the rotation itself at the end of a track).</param>
+  /// <returns>Control point.</returns>
+  private static Quaternion SquadControl(Quaternion previous, Quaternion current, Quaternion next)
+  {
+    Quaternion inverse = Quaternion.Conjugate(current); // unit quaternion: conjugate is the inverse
+    Vector3 toNext = Log(Hamilton(inverse, next));
+    Vector3 toPrevious = Log(Hamilton(inverse, previous));
+    return Quaternion.Normalize(Hamilton(current, Exp(-(toNext + toPrevious) / 4f)));
+  }
+
+  /// <summary>
+  /// Hamilton product a ⊗ b. Written out because Stride's quaternion multiplication uses the reversed order.
+  /// </summary>
+  /// <param name="a">Left quaternion.</param>
+  /// <param name="b">Right quaternion.</param>
+  /// <returns>a ⊗ b.</returns>
+  private static Quaternion Hamilton(Quaternion a, Quaternion b) => new(
+    a.W * b.X + a.X * b.W + a.Y * b.Z - a.Z * b.Y,
+    a.W * b.Y - a.X * b.Z + a.Y * b.W + a.Z * b.X,
+    a.W * b.Z + a.X * b.Y - a.Y * b.X + a.Z * b.W,
+    a.W * b.W - a.X * b.X - a.Y * b.Y - a.Z * b.Z);
+
+  /// <summary>
+  /// Logarithm of a unit quaternion: its rotation axis times half its angle (the vector part of the pure quaternion).
+  /// </summary>
+  /// <param name="q">Unit quaternion.</param>
+  /// <returns>Vector part of log(q); zero for the identity.</returns>
+  private static Vector3 Log(Quaternion q)
+  {
+    var axis = new Vector3(q.X, q.Y, q.Z);
+    float sine = axis.Length();
+    if (sine < 1e-6f) return Vector3.Zero;
+    float halfAngle = MathF.Atan2(sine, q.W);
+    return axis * (halfAngle / sine);
+  }
+
+  /// <summary>
+  /// Exponential of a pure quaternion given by its vector part: the inverse of <see cref="Log"/>.
+  /// </summary>
+  /// <param name="v">Vector part.</param>
+  /// <returns>Unit quaternion.</returns>
+  private static Quaternion Exp(Vector3 v)
+  {
+    float halfAngle = v.Length();
+    if (halfAngle < 1e-6f) return Quaternion.Identity;
+    Vector3 axis = v * (MathF.Sin(halfAngle) / halfAngle);
+    return new Quaternion(axis.X, axis.Y, axis.Z, MathF.Cos(halfAngle));
+  }
+
+  /// <summary>
+  /// Returns the quaternion, or its negation (the same rotation), whichever lies on the reference's hemisphere.
+  /// </summary>
+  /// <param name="value">Quaternion to align.</param>
+  /// <param name="reference">Reference quaternion.</param>
+  /// <returns>Aligned quaternion.</returns>
+  private static Quaternion AlignTo(Quaternion value, Quaternion reference)
+  {
+    return Quaternion.Dot(value, reference) < 0f ? -value : value;
+  }
+}

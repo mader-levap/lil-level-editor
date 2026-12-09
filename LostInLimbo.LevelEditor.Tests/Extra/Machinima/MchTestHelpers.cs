@@ -1,0 +1,40 @@
+using Stride.Core.Mathematics;
+
+namespace LostInLimbo.LevelEditor.Tests.Extra.Machinima;
+
+/// <summary>
+/// Assertions shared by the machinima tests.
+/// </summary>
+internal static class MchTestHelpers
+{
+  /// <summary>Tolerance for float comparisons.</summary>
+  public const float Tolerance = 1e-4f;
+
+  /// <summary>
+  /// Asserts two vectors are equal within <see cref="Tolerance"/>.
+  /// </summary>
+  /// <param name="expected">Expected vector.</param>
+  /// <param name="actual">Actual vector.</param>
+  public static void AssertNear(Vector3 expected, Vector3 actual)
+  {
+    Assert.True(Vector3.Distance(expected, actual) < Tolerance, $"Expected {expected}, got {actual}.");
+  }
+
+  /// <summary>
+  /// Asserts two quaternions describe the same rotation (q and −q are equal), within <see cref="Tolerance"/>.
+  /// </summary>
+  /// <param name="expected">Expected rotation.</param>
+  /// <param name="actual">Actual rotation.</param>
+  public static void AssertSameRotation(Quaternion expected, Quaternion actual)
+  {
+    float dot = MathF.Abs(Quaternion.Dot(Quaternion.Normalize(expected), Quaternion.Normalize(actual)));
+    Assert.True(dot > 1f - Tolerance, $"Expected rotation {expected}, got {actual} (|dot| = {dot}).");
+  }
+
+  /// <summary>
+  /// Gets the forward direction (local −Z) of a rotation in world space.
+  /// </summary>
+  /// <param name="rotation">Rotation.</param>
+  /// <returns>Forward direction.</returns>
+  public static Vector3 Forward(Quaternion rotation) => Vector3.Transform(-Vector3.UnitZ, rotation);
+}

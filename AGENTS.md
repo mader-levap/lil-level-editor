@@ -12,31 +12,35 @@ It does not generate levels itself. Generation logic lives in the engine-neutral
 
 The solution targets **.NET 10** (`net10.0-windows7.0` for Game/Tests — required by Gum.Stride's Direct3D Skia backends; launcher `net10.0-windows7.0`).
 
-Stride runs on **Direct3D 12** (`StrideGraphicsApi` in the root `Directory.Build.props`, shared by all projects). Not Direct3D 11: there Gum's Skia drawing goes through ANGLE (OpenGL ES to D3D11), which crashes. Direct3D 12 needs a Gum.Stride preview (the stable one supports only D3D11).
+Stride runs on **Direct3D 12** (`StrideGraphicsApi` in the root `Directory.Build.props`, shared by all projects).
 
 ## Repository layout
 
 ```text
 lil-level-editor/
-├ LostInLimbo.LevelEditor.slnx           - Solution (all projects; Windows is startup project).
-├ AGENTS.md                              - This file.
-├ README.md, TODO.md                     - Project notes and current tasks.
-├ Directory.Build.props                  - Settings shared by all projects (Stride graphics API).
-├ Bin/                                   - Build output (gitignored).
-├ Docs/                                  - Project documentation and research notes (e.g. STRIDE-RENDERING.md).
-├ LostInLimbo.LevelEditor.Game/          - Stride game package: all engine code, scripts and assets.
-│  ├ LostInLimbo.LevelEditor.Game.sdpkg  - Stride package manifest (asset/resource folders).
-│  ├ Assets/                             - Stride assets, YAML-serialized (.sdscene, .sdmat, .sdtex, ...).
-│  ├ Input/                              - Input handling.
-│  ├ Main/                               - Main start point.
-│  └ Resources/                          - Raw imported files, usually binary (.dds textures, ...).
-│  └ Services/                           - Services.
-│  └ Ui/                                 - All scripts related to user interface.
-├ LostInLimbo.LevelEditor.Tests/         - xUnit test project (namespace LostInLimbo.LevelEditor.Tests).
+├ LostInLimbo.LevelEditor.slnx            - Solution (all projects; Windows is startup project).
+├ AGENTS.md                               - This file.
+├ README.md, TODO.md                      - Project notes and current tasks.
+├ Directory.Build.props                   - Settings shared by all projects (Stride graphics API).
+├ Bin/                                    - Build output (gitignored).
+├ Docs/                                   - Project documentation and research notes.
+│  ├ Stride                               - Stride docs: research, lessons learned, tips and other data related to programming with Stride engine.
+│  └ Extra/                               - Extra docs.
+├ LostInLimbo.LevelEditor.Game/           - Stride game package: all code, scripts and assets.
+│  ├ LostInLimbo.LevelEditor.Game.sdpkg   - Stride package manifest (asset/resource handling).
+│  ├ Assets/                              - Stride assets, YAML-serialized (.sdscene, .sdmat, .sdtex, ...).
+│  ├ Extra/                               - Extra code handling various side things like machinima.
+│  ├ Input/                               - Input handling.
+│  ├ Main/                                - Main start point.
+│  └ Resources/                           - Raw imported files, usually binary (textures, sounds, meshes etc).
+│  └ Services/                            - Services.
+│  └ Ui/                                  - All scripts related to user interface.
+├ LostInLimbo.LevelEditor.Tests/          - xUnit test project (namespace LostInLimbo.LevelEditor.Tests).
 │  ├ LostInLimbo.LevelEditor.Tests.csproj - References the Game project; net10.0-windows7.0.
-└ LostInLimbo.LevelEditor.Windows/       - Thin WinExe launcher (Program entry point only).
-   ├ LostInLimbo.LevelEditorApp.cs       - Creates and runs Stride's Game.
-   └ Resources/Icon.ico, app.manifest    - Windows-only packaging files.
+│  └ */                                   - Directories reflect directory structure of main LostInLimbo.LevelEditor.Game folder.
+└ LostInLimbo.LevelEditor.Windows/        - Thin WinExe launcher (Program entry point only).
+   ├ LostInLimbo.LevelEditorApp.cs        - Creates and runs Stride's Game.
+   └ Resources/Icon.ico, app.manifest     - Windows-only packaging files.
 ```
 
 - **LostInLimbo.LevelEditor.Game** holds everything game-related. New features (scripts, components, scenes, UI) go here.

@@ -11,6 +11,7 @@ Hierarchy:
         - ref!! 1716d2c8-b130-41e1-b4f3-43c719853068
         - ref!! a4d74fdb-2dd5-4c22-8245-927040222ce4
         - ref!! aec7628f-6aa0-400c-8875-4b31b9f6a56b
+        - ref!! 7bd4acb7-eb23-4227-8948-9d002f9c7e80
     Parts:
         -   Folder: World
             Entity:
@@ -55,6 +56,19 @@ Hierarchy:
                         Id: e3c8082a-6bdf-4e84-b321-ab00b0533ab6
                         Type: !LightSkybox
                             Skybox: da605d46-95b1-464d-b66b-0afad59c4be6:Scenes/MainScene/Skybox
+        -   Folder: Extra
+            Entity:
+                Id: 7bd4acb7-eb23-4227-8948-9d002f9c7e80
+                Name: Machinima
+                Components:
+                    d8c4e2b5d418668bd2171f179af19eb9: !TransformComponent
+                        Id: 02eb192c-96ff-4fe1-b1ba-66f949a1f612
+                        Position: {X: 0.0, Y: 0.0, Z: 0.0}
+                        Rotation: {X: 0.0, Y: 0.0, Z: 0.0, W: 1.0}
+                        Scale: {X: 1.0, Y: 1.0, Z: 1.0}
+                        Children: {}
+                    3be7c8d1bb66d1f169a07a22bd20f1eb: !LostInLimbo.LevelEditor.Extra.Machinima.Playback.MchPlayerScript,LostInLimbo.LevelEditor.Game
+                        Id: a721dc69-8ad7-49a9-81c6-ac7cc5793f8a
         -   Folder: World
             Entity:
                 Id: a19ed5d8-ddbf-4677-873a-2e4bfc04ee44

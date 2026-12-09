@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Gum;
+using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
@@ -131,6 +132,9 @@ public sealed class LostInLimboEditor : Game
     // Set while a modal UI (main menu) is open; gameplay input and hotkeys are ignored meanwhile.
     var modalState = new UiModalState();
     Services.AddService(modalState);
+
+    // Set while a machinima plays (Extra/Machinima): the camera controller ignores input and the UI hides.
+    Services.AddService(new MchPlaybackState());
 
     // Gameplay keyboard input. InputManager does not exist yet during PrepareContext
     // (Game.Initialize creates it later), so it is resolved lazily on every query.

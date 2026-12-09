@@ -1,4 +1,5 @@
 using System;
+using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Services.Options;
 using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
@@ -47,6 +48,9 @@ public sealed class BasicCameraController : SyncScript
   /// <summary>Modal UI flag resolved from the service registry in <see cref="Start"/>; no input is processed while it is set.</summary>
   private UiModalState _modalState = default!;
 
+  /// <summary>Machinima playback flag resolved from the service registry in <see cref="Start"/>; no input is processed while a machinima plays.</summary>
+  private MchPlaybackState _machinima = default!;
+
   /// <summary>User options resolved from the service registry in <see cref="Start"/>; mouse sensitivity scales mouse look.</summary>
   private IOptionsService _options = default!;
 
@@ -91,6 +95,8 @@ public sealed class BasicCameraController : SyncScript
       ?? throw new InvalidOperationException("GameInput is not registered; register it in LostInLimboEditor.PrepareContext.");
     _modalState = Game.Services.GetService<UiModalState>()
       ?? throw new InvalidOperationException("UiModalState is not registered; register it in LostInLimboEditor.PrepareContext.");
+    _machinima = Game.Services.GetService<MchPlaybackState>()
+      ?? throw new InvalidOperationException("MchPlaybackState is not registered; register it in LostInLimboEditor.PrepareContext.");
     _options = Game.Services.GetService<IOptionsService>()
       ?? throw new InvalidOperationException("IOptionsService is not registered; register it in LostInLimboEditor.PrepareContext.");
 
@@ -128,9 +134,9 @@ public sealed class BasicCameraController : SyncScript
     _yaw = 0f;
     _pitch = 0f;
 
-    // A modal UI (main menu) is open: the camera ignores all input. Release a right-look that was
-    // in progress when the menu opened, so the cursor is usable in the menu.
-    if (_modalState.IsOpen)
+    // A modal UI (main menu) is open or a machinima drives the camera: the camera ignores all input.
+    // Release a right-look that was in progress, so the cursor is usable in the menu.
+    if (_modalState.IsOpen || _machinima.IsPlaying)
     {
       if (Input.HasMouse)
       {

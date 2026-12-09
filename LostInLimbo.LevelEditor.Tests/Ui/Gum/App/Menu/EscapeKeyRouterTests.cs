@@ -50,4 +50,19 @@ public sealed class EscapeKeyRouterTests
     // Assert: Only the menu reacts.
     Assert.Equal(EnEscapeAction.MenuBack, action);
   }
+
+  /// <summary>A machinima plays: Esc stops it, whatever else is open, so the menu never opens during playback.</summary>
+  [Theory]
+  [InlineData(false, false)]
+  [InlineData(false, true)]
+  [InlineData(true, false)]
+  [InlineData(true, true)]
+  public void Decide_MachinimaPlaying_StopsMachinima(bool isMenuOpen, bool isOverlayOpen)
+  {
+    // Act: Decide while a machinima plays.
+    EnEscapeAction action = EscapeKeyRouter.Decide(isMenuOpen, isOverlayOpen, isMachinimaPlaying: true);
+
+    // Assert: Playback stops; nothing else reacts.
+    Assert.Equal(EnEscapeAction.StopMachinima, action);
+  }
 }

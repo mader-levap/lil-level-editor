@@ -1,5 +1,6 @@
 using System;
 using Gum;
+using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Options;
@@ -75,6 +76,9 @@ public sealed class UiMain : SyncScript
   /// <summary>Window service (window placement for saving, monitor info for the Graphics tab); null until the UI is built.</summary>
   private IWindowService? _windowService;
 
+  /// <summary>Machinima playback flag; null until the Gum UI is built. The UI hides while a machinima plays.</summary>
+  private MchPlaybackState? _machinima;
+
   /// <summary>Settings loaded when the UI was built; sections are replaced with the current state on shutdown.</summary>
   private DatEditorSettings _loadedSettings = DatEditorSettings.Default;
 
@@ -89,6 +93,7 @@ public sealed class UiMain : SyncScript
   {
     // Shutdown: keep the level generation forms, the basic UI state and the options for the next start.
     if (_optionsService != null) _optionsService.Changed -= OnOptionsChanged;
+    if (_machinima != null) _machinima.IsPlayingChanged -= OnMachinimaPlayingChanged;
     SaveSettings();
 
     // Panels release their resources (drawing resources, log subscriptions) with the script.
@@ -107,13 +112,15 @@ public sealed class UiMain : SyncScript
 
     // Raw key, not gated by keyboard capture: Esc closes the open overlay even while one of its
     // text boxes or dropdowns has the keyboard (hiding an overlay releases its focus and popups).
-    // Before F5, so a menu opened this frame already blocks it.
+    // Before F5, so a menu opened this frame already blocks it. During machinima playback it stops the playback.
     if (Input.IsKeyPressed(EscapeKey)) HandleEscapeKey();
 
     // Raw key, not gated by keyboard capture: F5 types nothing, and the capture would also
     // block it while the pointer is over the level graph. Before the panels' Update, so the
     // new run is polled this frame already. Ignored while the modal main menu is open.
-    if (Input.IsKeyPressed(QuickGenerateKey) && _mainMenu?.IsOpen != true) _gumLevelGenPanel?.QuickGenerate();
+    // Also ignored during machinima playback: regenerating would move the level out from under the camera path.
+    if (Input.IsKeyPressed(QuickGenerateKey) && _mainMenu?.IsOpen != true && _machinima?.IsPlaying != true)
+      _gumLevelGenPanel?.QuickGenerate();
 
     float deltaSeconds = (float)Game.UpdateTime.Elapsed.TotalSeconds;
     _gumLevelGenPanel?.Update(deltaSeconds);
@@ -125,13 +132,16 @@ public sealed class UiMain : SyncScript
   }
 
   /// <summary>
-  /// Handles an Esc press: closes the main menu, else closes the open overlay, else opens the main menu.
+  /// Handles an Esc press: stops a playing machinima, else closes the main menu, else closes the open overlay,
+  /// else opens the main menu.
   /// </summary>
   private void HandleEscapeKey()
   {
-    EnEscapeAction action = EscapeKeyRouter.Decide(_mainMenu?.IsOpen == true, _overlaySwitcher.Current != EnOverlay.None);
+    EnEscapeAction action = EscapeKeyRouter.Decide(
+      _mainMenu?.IsOpen == true, _overlaySwitcher.Current != EnOverlay.None, _machinima?.IsPlaying == true);
     switch (action)
     {
+      case EnEscapeAction.StopMachinima: _machinima?.RequestStop(); break;
       case EnEscapeAction.MenuBack: _mainMenu?.Back(); break;
       case EnEscapeAction.CloseOverlay: _overlaySwitcher.CloseCurrent(); break;
       case EnEscapeAction.OpenMenu: _mainMenu?.Open(); break;
@@ -167,6 +177,17 @@ public sealed class UiMain : SyncScript
   }
 
   /// <summary>
+  /// Hides the whole Gum UI while a machinima plays (clean frames for recording) and shows it again afterwards.
+  /// </summary>
+  /// <param name="sender">Playback state.</param>
+  /// <param name="isPlaying">Whether a machinima plays now.</param>
+  private void OnMachinimaPlayingChanged(object? sender, bool isPlaying)
+  {
+    GumService.Default.Root.Visible = !isPlaying;
+    GumService.Default.PopupRoot.Visible = !isPlaying;
+  }
+
+  /// <summary>
   /// Builds the Gum UI once, as soon as Gum is initialized (by <c>LostInLimboEditor</c>).
   /// </summary>
   /// <exception cref="InvalidOperationException">A required service is not registered.</exception>
@@ -189,6 +210,8 @@ public sealed class UiMain : SyncScript
       ?? throw new InvalidOperationException("IOptionsService was not registered.");
     IWindowService windowService = Game.Services.GetService<IWindowService>()
       ?? throw new InvalidOperationException("IWindowService was not registered.");
+    MchPlaybackState machinima = Game.Services.GetService<MchPlaybackState>()
+      ?? throw new InvalidOperationException("MchPlaybackState was not registered.");
 
     // Set before building: a build that fails part-way must not run again and add duplicates.
     _uiBuilt = true;
@@ -196,6 +219,8 @@ public sealed class UiMain : SyncScript
     _levelRealService = levelRealService;
     _optionsService = optionsService;
     _windowService = windowService;
+    _machinima = machinima;
+    machinima.IsPlayingChanged += OnMachinimaPlayingChanged;
 
     // Basic UI state of the last session. The debug overlay flag goes first: the view toolbar reads it when built.
     _loadedSettings = settingsService.Load();

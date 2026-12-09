@@ -1,0 +1,93 @@
+using LostInLimbo.LevelEditor.Extra.Machinima.Data;
+using Stride.Core.Mathematics;
+
+namespace LostInLimbo.LevelEditor.Tests.Extra.Machinima;
+
+/// <summary>
+/// Headless tests for the validation of <see cref="MchTrack"/>, <see cref="MchTarget"/> and <see cref="MchAnimation"/>.
+/// </summary>
+public sealed class MchTrackAndAnimationTests
+{
+  /// <summary>Creates a waypoint at a time with identity rotation.</summary>
+  /// <param name="time">Time in seconds.</param>
+  /// <returns>Waypoint.</returns>
+  private static MchWaypoint At(float time) => new(time, new Vector3(time, 0f, 0f), Quaternion.Identity);
+
+  /// <summary>A track without waypoints is rejected.</summary>
+  [Fact]
+  public void Track_NoWaypoints_Throws()
+  {
+    // Act + Assert: Rejected.
+    Assert.Throws<ArgumentException>(() => new MchTrack("t", MchTarget.MainCamera, []));
+  }
+
+  /// <summary>Waypoint times must strictly rise; equal times are rejected too.</summary>
+  [Theory]
+  [InlineData(1f, 0.5f)]
+  [InlineData(1f, 1f)]
+  public void Track_TimesNotRising_Throws(float first, float second)
+  {
+    // Act + Assert: Rejected.
+    Assert.Throws<ArgumentException>(() => new MchTrack("t", MchTarget.MainCamera, [At(first), At(second)]));
+  }
+
+  /// <summary>A negative first time is rejected.</summary>
+  [Fact]
+  public void Track_NegativeTime_Throws()
+  {
+    // Act + Assert: Rejected.
+    Assert.Throws<ArgumentException>(() => new MchTrack("t", MchTarget.MainCamera, [At(-1f), At(1f)]));
+  }
+
+  /// <summary>The track copies the waypoint list, so changing the caller's list later has no effect.</summary>
+  [Fact]
+  public void Track_CopiesWaypoints()
+  {
+    // Arrange: A mutable list.
+    var list = new List<MchWaypoint> { At(0f), At(1f) };
+
+    // Act: Build the track, then change the list.
+    var track = new MchTrack("t", MchTarget.MainCamera, list);
+    list.Add(At(2f));
+
+    // Assert: Track unchanged.
+    Assert.Equal(2, track.Waypoints.Count);
+    Assert.Equal(1f, track.EndSeconds);
+  }
+
+  /// <summary>An entity target needs a name.</summary>
+  [Fact]
+  public void Target_EntityWithoutName_Throws()
+  {
+    // Act + Assert: Rejected.
+    Assert.Throws<ArgumentException>(() => MchTarget.Entity(" "));
+  }
+
+  /// <summary>The duration is pre-roll + the longest track + post-roll.</summary>
+  [Fact]
+  public void Animation_Duration_IncludesRollsAndLongestTrack()
+  {
+    // Arrange: Two tracks ending at 2 s and 5 s.
+    var shortTrack = new MchTrack("a", MchTarget.MainCamera, [At(0f), At(2f)]);
+    var longTrack = new MchTrack("b", MchTarget.Entity("Box"), [At(1f), At(5f)]);
+
+    // Act: Build with 0.5 s pre-roll and 1 s post-roll.
+    var animation = new MchAnimation("anim", [shortTrack, longTrack], preRollSeconds: 0.5f, postRollSeconds: 1f);
+
+    // Assert: Duration is correct.
+    Assert.Equal(5f, animation.MotionSeconds, MchTestHelpers.Tolerance);
+    Assert.Equal(6.5f, animation.DurationSeconds, MchTestHelpers.Tolerance);
+  }
+
+  /// <summary>An animation without tracks or with a negative roll is rejected.</summary>
+  [Fact]
+  public void Animation_Invalid_Throws()
+  {
+    // Arrange: One valid track.
+    var track = new MchTrack("a", MchTarget.MainCamera, [At(0f)]);
+
+    // Act + Assert: Rejected.
+    Assert.Throws<ArgumentException>(() => new MchAnimation("anim", []));
+    Assert.Throws<ArgumentOutOfRangeException>(() => new MchAnimation("anim", [track], preRollSeconds: -1f));
+  }
+}

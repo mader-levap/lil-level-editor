@@ -16,4 +16,7 @@ public enum EnEscapeAction
 
   /// <summary>The main menu is opened.</summary>
   OpenMenu,
+
+  /// <summary>The playing machinima is stopped (the UI is hidden meanwhile, so nothing else reacts).</summary>
+  StopMachinima,
 }
