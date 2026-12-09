@@ -1,18 +1,11 @@
 using System;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
-
-/// <summary>
-/// One box to draw: a unit cube centred on <see cref="Center"/>, rotated and scaled. Stride coordinates.
-/// </summary>
-/// <param name="Center">Centre, Stride coordinates.</param>
-/// <param name="Rotation">Rotation, Stride frame.</param>
-/// <param name="Scale">Size along the box's local axes, Stride frame.</param>
-public sealed record LevelBox(Vector3 Center, Quaternion Rotation, Vector3 Scale);
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
 /// The two half-thickness boxes of one face piece: side A (facing minus) and side B (facing plus).

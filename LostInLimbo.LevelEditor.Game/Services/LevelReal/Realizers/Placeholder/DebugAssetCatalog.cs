@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core.Mathematics;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
 /// What the editor draws for the placeholder room's piece and finish keys (UNDERTAKING_03, "Pieces by key").
@@ -92,9 +93,6 @@ public static class DebugAssetCatalog
   /// <summary>Colour of a side without a finish (finish 0, theme default).</summary>
   public static readonly Color NoFinishColor = new(128, 128, 128);
 
-  /// <summary>Colour of anything the catalog does not know: unmistakably an error.</summary>
-  public static readonly Color ErrorColor = new(255, 0, 255);
-
   /// <summary>Colour of <see cref="WallpaperFinishKey"/>: beige.</summary>
   public static readonly Color WallpaperColor = new(205, 190, 150);
 
@@ -146,35 +144,6 @@ public static class DebugAssetCatalog
   /// <summary>Colour of wall clocks: white.</summary>
   public static readonly Color WallClockColor = new(240, 240, 240);
 
-  /// <summary>Colour of the debug overlay's chunk boundary wires: black (unlit lines).</summary>
-  public static readonly Color ChunkWireColor = new(0, 0, 0);
-
-  /// <summary>
-  /// Colour of the debug overlay's reserved cells: pink, for both the translucent self-lit fill and the
-  /// edge lines.
-  /// </summary>
-  public static readonly Color ReservationColor = new(255, 95, 176);
-
-  /// <summary>
-  /// Colours of the debug overlay's area wireframes and label rows by area depth (root first), cycled for deeper
-  /// areas: cyan, yellow, lime, orange, violet.
-  /// </summary>
-  public static IReadOnlyList<Color> AreaDepthColors { get; } =
-  [
-    new Color(0, 220, 255),
-    new Color(255, 230, 0),
-    new Color(120, 255, 60),
-    new Color(255, 140, 0),
-    new Color(190, 110, 255),
-  ];
-
-  /// <summary>
-  /// Colour of an area's wireframe and label row.
-  /// </summary>
-  /// <param name="depth">Area depth (0 for roots); negative values count as 0.</param>
-  /// <returns>Colour from <see cref="AreaDepthColors"/>, cycled.</returns>
-  public static Color AreaColor(int depth) => AreaDepthColors[Math.Max(0, depth) % AreaDepthColors.Count];
-
   /// <summary>Brightness of a facing tab relative to its entity's colour.</summary>
   public const float FacingTabBrightness = 0.4f;
 
@@ -196,9 +165,6 @@ public static class DebugAssetCatalog
 
   /// <summary>Intensity of the level's ambient light: dark, so the lamps matter.</summary>
   public const float AmbientLightIntensity = 0.1f;
-
-  /// <summary>Emissive intensity of lamp bodies.</summary>
-  public const float LampEmissiveIntensity = 2.0f;
 
   #endregion
 
@@ -271,12 +237,12 @@ public static class DebugAssetCatalog
   /// Colour of an opening piece's frame.
   /// </summary>
   /// <param name="pieceKey">Opening piece key.</param>
-  /// <returns><see cref="DoorFrameColor"/> or <see cref="WindowFrameColor"/>; <see cref="ErrorColor"/> for any other key.</returns>
+  /// <returns><see cref="DoorFrameColor"/> or <see cref="WindowFrameColor"/>; <see cref="LevelRealColors.Error"/> for any other key.</returns>
   public static Color FrameColor(string pieceKey) => pieceKey switch
   {
     DoorKey => DoorFrameColor,
     _ when IsWindow(pieceKey) => WindowFrameColor,
-    _ => ErrorColor,
+    _ => LevelRealColors.Error,
   };
 
   /// <summary>
@@ -284,12 +250,12 @@ public static class DebugAssetCatalog
   /// sill matches its frame.
   /// </summary>
   /// <param name="pieceKey">Opening piece key.</param>
-  /// <returns><see cref="ThresholdColor"/> or <see cref="WindowFrameColor"/>; <see cref="ErrorColor"/> for any other key.</returns>
+  /// <returns><see cref="ThresholdColor"/> or <see cref="WindowFrameColor"/>; <see cref="LevelRealColors.Error"/> for any other key.</returns>
   public static Color SillColor(string pieceKey) => pieceKey switch
   {
     DoorKey => ThresholdColor,
     _ when IsWindow(pieceKey) => WindowFrameColor,
-    _ => ErrorColor,
+    _ => LevelRealColors.Error,
   };
 
   /// <summary>
@@ -317,8 +283,8 @@ public static class DebugAssetCatalog
   /// Colour of an entity by its key.
   /// </summary>
   /// <param name="pieceKey">Entity key.</param>
-  /// <returns>The entity's colour; <see cref="ErrorColor"/> for an unknown key.</returns>
-  public static Color EntityColor(string pieceKey) => EntityColorOrNull(pieceKey) ?? ErrorColor;
+  /// <returns>The entity's colour; <see cref="LevelRealColors.Error"/> for an unknown key.</returns>
+  public static Color EntityColor(string pieceKey) => EntityColorOrNull(pieceKey) ?? LevelRealColors.Error;
 
   /// <summary>
   /// Colour of an entity's facing tab: its colour at <see cref="FacingTabBrightness"/>.
@@ -378,7 +344,7 @@ public static class DebugAssetCatalog
   /// Colour of a face side by its finish key.
   /// </summary>
   /// <param name="finishKey">Finish key; null or empty for no finish (finish 0).</param>
-  /// <returns>The finish's colour, <see cref="NoFinishColor"/> for none, <see cref="ErrorColor"/> for an unknown key.</returns>
+  /// <returns>The finish's colour, <see cref="NoFinishColor"/> for none, <see cref="LevelRealColors.Error"/> for an unknown key.</returns>
   public static Color FinishColor(string? finishKey)
   {
     if (string.IsNullOrEmpty(finishKey)) return NoFinishColor;
@@ -390,7 +356,7 @@ public static class DebugAssetCatalog
       WoodFloorFinishKey => WoodFloorColor,
       RoofFinishKey => RoofColor,
       FacadeFinishKey => FacadeColor,
-      _ => ErrorColor,
+      _ => LevelRealColors.Error,
     };
   }
 }

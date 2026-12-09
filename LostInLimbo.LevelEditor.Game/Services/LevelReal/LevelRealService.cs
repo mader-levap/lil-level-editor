@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -14,8 +16,6 @@ using Stride.Core.Serialization.Contents;
 using Stride.Engine;
 using Stride.Graphics;
 using Stride.Rendering;
-using Stride.Rendering.Colors;
-using Stride.Rendering.Lights;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal;
 
@@ -34,9 +34,9 @@ public interface ILevelRealService
   /// </summary>
   /// <param name="world">World to show.</param>
   /// <remarks>
-  /// Faces (E2), openings (E3), entities with lamps and the spawn marker (E4); an unknown key is a magenta
-  /// box. A dark ambient light is added whenever anything is drawn. The debug overlay (E5: chunk boundaries,
-  /// reserved cells, area bounds with labels) is built every time and shown while <see cref="DebugOverlayVisible"/> is true.
+  /// The realizer decides what each piece key looks like; a key it does not know is a magenta box. The debug overlay
+  /// (E5: chunk boundaries, reserved cells, area bounds with labels) is built every time and shown while
+  /// <see cref="DebugOverlayVisible"/> is true.
   /// </remarks>
   void Rebuild(LilWorld world);
 
@@ -104,12 +104,19 @@ public interface ILevelRealService
 /// the material cache; everything it spawns is a child of <c>Level</c>, so clearing leaks nothing.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Registered in <c>LostInLimboEditor.PrepareContext</c>, before the scene system, the graphics device
 /// and the content manager exist; they are resolved on first use. Driven by <see cref="LevelRealScript"/>.
 /// Hierarchy: <c>Level</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> → piece entities (a chunk entity is the unit
 /// of redrawing, see <see cref="ILevelRealService.Sync"/>); the debug overlay
 /// mirrors it under <c>Level</c> → <c>Debug overlay</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c>, attached
 /// only while it is visible.
+/// </para>
+/// <para>
+/// The work is split: this service does what every realizer shares (syncing with generation, the hierarchy, partial
+/// redraws, the debug overlay, camera framing, the error box of unknown keys, the log); an <see cref="ILevelRealizer"/>
+/// turns each piece into entities (see <c>Realizers/</c>).
+/// </para>
 /// </remarks>
 public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisposable
 {
@@ -125,34 +132,16 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Most broken pieces described one by one in the log per build; the rest are only counted.</summary>
   private const int MaxReportedProblems = 5;
 
-  /// <summary>Half size of the unit cube, cylinder and cone.</summary>
-  private static readonly Vector3 UnitHalfExtent = new(0.5f);
-
-  /// <summary>Half size of the unit capsule (1 × 2 × 1 m).</summary>
-  private static readonly Vector3 UnitCapsuleHalfExtent = new(0.5f, 1.0f, 0.5f);
+  /// <summary>Log kind of a drawn piece whose realizer gave no kind (does not happen with <see cref="PieceRealization.Drawn"/>).</summary>
+  private const string UnnamedPieceKind = "piece";
 
   /// <summary>
   /// Pieces drawn in one build, by kind.
   /// </summary>
   private sealed class BuildCounts
   {
-    /// <summary>Face pieces drawn.</summary>
-    public int Faces { get; set; }
-
-    /// <summary>Opening pieces drawn.</summary>
-    public int Openings { get; set; }
-
-    /// <summary>Entity pieces drawn.</summary>
-    public int Entities { get; set; }
-
-    /// <summary>Notch filler pieces drawn.</summary>
-    public int Fillers { get; set; }
-
-    /// <summary>Pieces with an unknown key, drawn as magenta boxes.</summary>
-    public int Unknown { get; set; }
-
-    /// <summary>Everything drawn.</summary>
-    public int Total => Faces + Openings + Entities + Fillers + Unknown;
+    /// <summary>Pieces drawn by the realizer, by the kind it reported.</summary>
+    public SortedDictionary<string, int> DrawnByKind { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Pieces with an unknown key (drawn magenta), by key.</summary>
     public SortedDictionary<string, int> UnknownByKey { get; } = new(StringComparer.Ordinal);
@@ -172,6 +161,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>Game services; the engine systems are resolved from them on first use.</summary>
   private readonly IServiceRegistry _services;
+
+  /// <summary>Turns pieces into entities.</summary>
+  private readonly ILevelRealizer _realizer;
 
   /// <summary>Root entity of everything spawned; null until first needed.</summary>
   private Entity? _root;
@@ -221,16 +213,26 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Chunk entities under their space entities: the units of redrawing.</summary>
   private readonly Dictionary<SpaceChunk, Entity> _chunkEntities = new();
 
-  /// <summary>The level's ambient light under the root; null while nothing is drawn.</summary>
-  private Entity? _ambientLight;
+  /// <summary>
+  /// Creates the service with the <see cref="PlaceholderRealizer"/>.
+  /// </summary>
+  /// <param name="services">Game services (engine systems may not be registered yet).</param>
+  /// <exception cref="ArgumentNullException"><paramref name="services"/> is null.</exception>
+  public LevelRealService(IServiceRegistry services)
+    : this(services, new PlaceholderRealizer())
+  {
+  }
 
   /// <summary>
   /// Creates the service.
   /// </summary>
   /// <param name="services">Game services (engine systems may not be registered yet).</param>
-  public LevelRealService(IServiceRegistry services)
+  /// <param name="realizer">Turns pieces into entities.</param>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public LevelRealService(IServiceRegistry services, ILevelRealizer realizer)
   {
     _services = services ?? throw new ArgumentNullException(nameof(services));
+    _realizer = realizer ?? throw new ArgumentNullException(nameof(realizer));
   }
 
   #region Commands
@@ -318,7 +320,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _spaceEntities.Clear();
     _chunkEntities.Clear();
     _chunkBounds.Clear();
-    _ambientLight = null;
+    _realizer.Clear();
     _drawn = null;
     if (_overlayLabels.Count > 0) OverlayLabels = [];
   }
@@ -430,8 +432,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Ends every draw: rebuilds the debug overlay, records what is drawn, logs, keeps the ambient light while anything
-  /// is drawn and frames the camera when a Start asked for it (see <see cref="RequestFraming"/>).
+  /// Ends every draw: rebuilds the debug overlay, records what is drawn, logs, frames the camera when a Start asked
+  /// for it (see <see cref="RequestFraming"/>) and lets the realizer finish (level-wide entities such as lights).
   /// </summary>
   /// <param name="world">Drawn world.</param>
   /// <param name="map">Its map.</param>
@@ -443,18 +445,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _drawn = new DrawnLevel(world.RunId, map.RealizedRevision, _spaceEntities.Keys.ToArray());
     LogBuild(kind, counts, overlay);
     ApplyFramingRequest(map);
-
-    if (_chunkEntities.Count == 0)
-    {
-      if (_ambientLight != null)
-      {
-        _ambientLight.Transform.Parent = null;
-        _ambientLight = null;
-      }
-      return;
-    }
-
-    _ambientLight ??= SpawnAmbientLight();
+    _realizer.FinishDraw(_root, _chunkEntities.Count > 0);
   }
 
   /// <summary>
@@ -501,93 +492,44 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Spawns the pieces of one chunk group under a new chunk entity (registered for redrawing); broken pieces are
-  /// reported and skipped, and no entity is made when nothing in the group can be drawn. The chunk's bounds are kept
-  /// for framing.
+  /// Spawns the pieces of one chunk group under a new chunk entity (registered for redrawing), through the realizer;
+  /// broken pieces are reported and skipped, an unknown key is a magenta box, and no entity is made when nothing in
+  /// the group can be drawn. The chunk's bounds are kept for framing.
   /// </summary>
   /// <param name="map">The map.</param>
   /// <param name="group">The chunk's pieces.</param>
   /// <param name="counts">Counts; grown by what is drawn.</param>
+  /// <exception cref="InvalidOperationException">The realizer returned an unknown outcome.</exception>
   private void SpawnGroup(LilMap map, PieceGroup group, BuildCounts counts)
   {
-    BoundingBox groupBounds = BoundingBox.Empty;
-    SpawnGroupPieces(map, group, counts, ref groupBounds);
-    var key = new SpaceChunk(group.SpaceId, group.ChunkKey);
-    if (_chunkEntities.ContainsKey(key)) _chunkBounds[key] = groupBounds;
-  }
-
-  /// <summary>
-  /// Spawns the pieces of one chunk group (see <see cref="SpawnGroup"/>).
-  /// </summary>
-  /// <param name="map">The map.</param>
-  /// <param name="group">The chunk's pieces.</param>
-  /// <param name="counts">Counts; grown by what is drawn.</param>
-  /// <param name="bounds">Bounds of the group's pieces; grown by them.</param>
-  private void SpawnGroupPieces(LilMap map, PieceGroup group, BuildCounts counts, ref BoundingBox bounds)
-  {
-    Entity? chunkEntity = null;
+    var context = new RealizerContext(() => LevelChunkEntity(group), Meshes, Materials);
     foreach (int pieceIndex in group.PieceIndices)
     {
       LilPiece piece = map.Pieces[pieceIndex];
       string key = PieceKey(map, piece);
-      if (DebugAssetCatalog.IsFacePiece(key))
+      PieceRealization result = _realizer.RealizePiece(context, map, pieceIndex, piece, key);
+      switch (result.Outcome)
       {
-        if (!FacePieceReader.TryRead(map, piece, out FacePieceData? face, out string? problem))
-        {
-          counts.Problems.Add($"piece {pieceIndex} ({key}): {problem}");
-          continue;
-        }
-
-        chunkEntity ??= LevelChunkEntity(group);
-        SpawnFacePiece(chunkEntity, key, piece, face, ref bounds);
-        counts.Faces++;
-      }
-      else if (DebugAssetCatalog.IsOpeningPiece(key))
-      {
-        if (!OpeningPieceReader.TryRead(map, piece, out OpeningPieceData? opening, out string? problem))
-        {
-          counts.Problems.Add($"piece {pieceIndex} ({key}): {problem}");
-          continue;
-        }
-
-        chunkEntity ??= LevelChunkEntity(group);
-        SpawnOpeningPiece(chunkEntity, key, piece, opening, ref bounds);
-        counts.Openings++;
-      }
-      else if (DebugAssetCatalog.IsFillerPiece(key))
-      {
-        if (!FillerPieceReader.TryRead(map, piece, out FillerPieceData? filler, out string? problem))
-        {
-          counts.Problems.Add($"piece {pieceIndex} ({key}): {problem}");
-          continue;
-        }
-
-        chunkEntity ??= LevelChunkEntity(group);
-        SpawnFillerPiece(chunkEntity, key, piece, filler, ref bounds);
-        counts.Fillers++;
-      }
-      else if (DebugAssetCatalog.IsKnownEntity(key))
-      {
-        if (!EntityPieceReader.TryRead(map, piece, out EntityPieceData? entityData, out string? problem))
-        {
-          counts.Problems.Add($"piece {pieceIndex} ({key}): {problem}");
-          continue;
-        }
-
-        chunkEntity ??= LevelChunkEntity(group);
-        SpawnEntityPiece(chunkEntity, key, piece, entityData, ref bounds);
-        counts.Entities++;
-      }
-      else
-      {
-        // Unknown key: a magenta box, so it cannot go unnoticed.
-        chunkEntity ??= LevelChunkEntity(group);
-        SpawnBox(chunkEntity, $"{key} (unknown)", UnknownPieceLayout.Layout(piece.Position, piece.Rotation, piece.Scale, piece.Source.Kind),
-                 Materials().Get(EnMaterialKind.Standard, DebugAssetCatalog.ErrorColor), ref bounds);
-        counts.UnknownByKey[key] = counts.UnknownByKey.GetValueOrDefault(key) + 1;
-        counts.Unknown++;
+        case EnPieceOutcome.Drawn:
+          string kind = result.Kind ?? UnnamedPieceKind;
+          counts.DrawnByKind[kind] = counts.DrawnByKind.GetValueOrDefault(kind) + 1;
+          break;
+        case EnPieceOutcome.Broken:
+          counts.Problems.Add($"piece {pieceIndex} ({key}): {result.Problem}");
+          break;
+        case EnPieceOutcome.Unknown:
+          // Unknown key: a magenta box, so it cannot go unnoticed.
+          context.SpawnBox(context.ChunkEntity, $"{key} (unknown)",
+                           UnknownPieceLayout.Layout(piece.Position, piece.Rotation, piece.Scale, piece.Source.Kind),
+                           context.Materials.Get(EnMaterialKind.Standard, LevelRealColors.Error));
+          counts.UnknownByKey[key] = counts.UnknownByKey.GetValueOrDefault(key) + 1;
+          break;
+        default:
+          throw new InvalidOperationException($"Unknown piece outcome {result.Outcome}.");
       }
     }
+
+    if (context.HasChunkEntity) _chunkBounds[new SpaceChunk(group.SpaceId, group.ChunkKey)] = context.Bounds;
   }
 
   /// <summary>
@@ -729,9 +671,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
     LevelMeshes meshes = Meshes();
     LevelMaterials materials = Materials();
-    Material wireMaterial = materials.Get(EnMaterialKind.Unlit, DebugAssetCatalog.ChunkWireColor);
-    Material fillMaterial = materials.Get(EnMaterialKind.OverlayTranslucent, DebugAssetCatalog.ReservationColor);
-    Material edgeMaterial = materials.Get(EnMaterialKind.Unlit, DebugAssetCatalog.ReservationColor);
+    Material wireMaterial = materials.Get(EnMaterialKind.Unlit, LevelRealColors.ChunkWire);
+    Material fillMaterial = materials.Get(EnMaterialKind.OverlayTranslucent, LevelRealColors.Reservation);
+    Material edgeMaterial = materials.Get(EnMaterialKind.Unlit, LevelRealColors.Reservation);
     BoundingBox ignoredBounds = BoundingBox.Empty; // the overlay does not take part in camera framing
 
     var overlay = new Entity(OverlayEntityName);
@@ -779,7 +721,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
         areasBySpace[area.SpaceId] = spaceAreas;
       }
 
-      Material material = materials.Get(EnMaterialKind.Unlit, DebugAssetCatalog.AreaColor(area.Depth));
+      Material material = materials.Get(EnMaterialKind.Unlit, LevelRealColors.AreaColor(area.Depth));
       var areaEntity = new Entity($"Area {area.AreaId} ({area.LabelText})");
       IReadOnlyList<LevelBox> bars = AreaOverlayLayout.Bars(area.Bounds, AreaOverlayLayout.Grow(area.Rank));
       for (int index = 0; index < bars.Count; index++)
@@ -804,7 +746,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       int outermostRank = group.Rows[^1].Rank;
       Vector3 anchor = AreaOverlayLayout.LabelAnchor(group.Bounds, AreaOverlayLayout.Grow(outermostRank));
       OverlayLabelRow[] rows = group.Rows
-        .Select(area => new OverlayLabelRow(area.LabelText, DebugAssetCatalog.AreaColor(area.Depth)))
+        .Select(area => new OverlayLabelRow(area.LabelText, LevelRealColors.AreaColor(area.Depth)))
         .ToArray();
       labels.Add(new OverlayLabel(anchor, rows));
     }
@@ -822,214 +764,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="bounds">Throw-away bounds (the overlay is not framed).</param>
   private static void SpawnOverlayMesh(Entity parent, string name, Model mesh, LevelBox box, Material material, ref BoundingBox bounds)
   {
-    Entity entity = SpawnMesh(parent, name, mesh, UnitHalfExtent, box, material, ref bounds);
+    Entity entity = LevelEntities.SpawnMesh(parent, name, mesh, LevelEntities.UnitHalfExtent, box, material, ref bounds);
     entity.Get<ModelComponent>().IsShadowCaster = false;
-  }
-
-  /// <summary>
-  /// Spawns a face piece as two half-thickness boxes, each with its side's finish colour.
-  /// </summary>
-  /// <param name="parent">Chunk entity.</param>
-  /// <param name="key">Piece key (for the entity name).</param>
-  /// <param name="piece">The piece.</param>
-  /// <param name="face">Face data read from the map.</param>
-  /// <param name="bounds">Bounds of everything drawn; grown by this piece.</param>
-  private void SpawnFacePiece(Entity parent, string key, LilPiece piece, FacePieceData face, ref BoundingBox bounds)
-  {
-    FaceBoxes boxes = FaceBoxLayout.Layout(piece.Position, piece.Rotation, face.Face.Axis, face.Thickness);
-    LevelMaterials materials = Materials();
-
-    var entity = new Entity($"{key} {face.Face.Cell}/{face.Face.Axis}");
-    SpawnBox(entity, "A", boxes.SideA, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(face.FinishKeyA)), ref bounds);
-    SpawnBox(entity, "B", boxes.SideB, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(face.FinishKeyB)), ref bounds);
-    parent.AddChild(entity);
-  }
-
-  /// <summary>
-  /// Spawns a notch filler: a plain box in its X finish colour when all finishes are equal, otherwise the
-  /// per-axis cube with one finish colour per pair of opposite sides.
-  /// </summary>
-  /// <param name="parent">Chunk entity.</param>
-  /// <param name="key">Piece key.</param>
-  /// <param name="piece">The piece.</param>
-  /// <param name="filler">Filler data read from the map.</param>
-  /// <param name="bounds">Bounds of everything drawn; grown by this piece.</param>
-  private void SpawnFillerPiece(Entity parent, string key, LilPiece piece, FillerPieceData filler, ref BoundingBox bounds)
-  {
-    LevelBox box = FillerLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
-    LevelMaterials materials = Materials();
-    Material materialX = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyX));
-    string name = $"{key} {piece.Position}";
-
-    if (!DebugAssetCatalog.IsThreeFinishFiller(key))
-    {
-      SpawnBox(parent, name, box, materialX, ref bounds);
-      return;
-    }
-
-    // Slot 0 (X) is set by SpawnMesh; slots 1 (Y) and 2 (Z) per component, the shared model stays untouched.
-    Entity entity = SpawnMesh(parent, name, Meshes().UnitCubeByAxis, UnitHalfExtent, box, materialX, ref bounds);
-    ModelComponent model = entity.Get<ModelComponent>();
-    model.Materials[AxisCubeSplit.SlotY] = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyY));
-    model.Materials[AxisCubeSplit.SlotZ] = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyZ));
-  }
-
-  /// <summary>
-  /// Spawns an opening piece: frame members and sill (a door's threshold), plus a glass pane for windows.
-  /// </summary>
-  /// <param name="parent">Chunk entity.</param>
-  /// <param name="key">Piece key.</param>
-  /// <param name="piece">The piece.</param>
-  /// <param name="opening">Opening data read from the map.</param>
-  /// <param name="bounds">Bounds of everything drawn; grown by this piece.</param>
-  private void SpawnOpeningPiece(Entity parent, string key, LilPiece piece, OpeningPieceData opening, ref BoundingBox bounds)
-  {
-    OpeningBoxes boxes = OpeningLayout.Layout(piece.Position, piece.Rotation, opening, DebugAssetCatalog.HasGlass(key),
-                                              DebugAssetCatalog.JoinedSides(key));
-    LevelMaterials materials = Materials();
-    Material frameMaterial = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FrameColor(key));
-
-    var entity = new Entity($"{key} #{opening.OpeningId}");
-    for (int index = 0; index < boxes.Frame.Count; index++)
-    {
-      SpawnBox(entity, $"Frame {index}", boxes.Frame[index], frameMaterial, ref bounds);
-    }
-    if (boxes.Glass != null)
-    {
-      // A flat two-sided pane (not a cube): no end faces, so the panes of a wide window meet without a seam.
-      // The glass box's across-plane axis is Stride local Z, the pane's normal.
-      Entity glass = SpawnMesh(entity, "Glass", Meshes().UnitPane, UnitHalfExtent, boxes.Glass,
-                               materials.Get(EnMaterialKind.Glass, DebugAssetCatalog.GlassColor), ref bounds);
-      glass.Get<ModelComponent>().IsShadowCaster = false;
-    }
-    if (boxes.Sill != null)
-    {
-      SpawnBox(entity, "Sill", boxes.Sill, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.SillColor(key)), ref bounds);
-    }
-    parent.AddChild(entity);
-  }
-
-  /// <summary>
-  /// Spawns an entity piece: the spawn marker, or the type box with its facing tab and lamp light.
-  /// </summary>
-  /// <param name="parent">Chunk entity.</param>
-  /// <param name="key">Piece key.</param>
-  /// <param name="piece">The piece.</param>
-  /// <param name="data">Entity data read from the map.</param>
-  /// <param name="bounds">Bounds of everything drawn; grown by this piece.</param>
-  private void SpawnEntityPiece(Entity parent, string key, LilPiece piece, EntityPieceData data, ref BoundingBox bounds)
-  {
-    LevelMaterials materials = Materials();
-    LevelMeshes meshes = Meshes();
-    Color color = DebugAssetCatalog.EntityColor(key);
-    var entity = new Entity($"{key} #{data.EntityId}");
-
-    if (DebugAssetCatalog.IsSpawn(key))
-    {
-      SpawnMarkerParts marker = SpawnMarkerLayout.Layout(piece.Position, piece.Rotation, data);
-      Material material = materials.Get(EnMaterialKind.Standard, color);
-      SpawnMesh(entity, "Capsule", meshes.UnitCapsule, UnitCapsuleHalfExtent, marker.Capsule, material, ref bounds);
-      SpawnMesh(entity, "Arrow shaft", meshes.UnitCylinder, UnitHalfExtent, marker.ArrowShaft, material, ref bounds);
-      SpawnMesh(entity, "Arrow head", meshes.UnitCone, UnitHalfExtent, marker.ArrowHead, material, ref bounds);
-      parent.AddChild(entity);
-      return;
-    }
-
-    EntityVisual visual = EntityLayout.Layout(piece.Position, piece.Rotation, data);
-    bool isLamp = DebugAssetCatalog.LampKind(key) != EnLampKind.None;
-    SpawnBox(entity, "Body", visual.Body, materials.Get(isLamp ? EnMaterialKind.Emissive : EnMaterialKind.Standard, color), ref bounds);
-    if (visual.FacingTab != null)
-    {
-      SpawnBox(entity, "Tab", visual.FacingTab, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FacingTabColor(key)), ref bounds);
-    }
-    if (visual.Light != null)
-    {
-      entity.AddChild(CreateLampLight(visual.Light));
-    }
-    parent.AddChild(entity);
-  }
-
-  /// <summary>
-  /// Creates a lamp's point light entity (shadows off).
-  /// </summary>
-  /// <param name="placement">Where the light goes.</param>
-  /// <returns>Light entity.</returns>
-  private static Entity CreateLampLight(LightPlacement placement)
-  {
-    var light = new LightComponent
-    {
-      Type = new LightPoint
-      {
-        Radius = DebugAssetCatalog.PointLightRadius,
-        Color = new ColorRgbProvider(DebugAssetCatalog.LampLightColor.ToColor3()),
-        Shadow = { Enabled = false },
-      },
-      Intensity = DebugAssetCatalog.PointLightIntensity,
-    };
-
-    var entity = new Entity("Light") { light };
-    entity.Transform.Position = placement.Position;
-    return entity;
-  }
-
-  /// <summary>
-  /// Adds the level's dark ambient light under the root, so the lamps matter.
-  /// </summary>
-  /// <returns>The light's entity.</returns>
-  private Entity SpawnAmbientLight()
-  {
-    var light = new LightComponent
-    {
-      Type = new LightAmbient { Color = new ColorRgbProvider(DebugAssetCatalog.AmbientLightColor.ToColor3()) },
-      Intensity = DebugAssetCatalog.AmbientLightIntensity,
-    };
-    var entity = new Entity("Ambient light") { light };
-    Root().AddChild(entity);
-    return entity;
-  }
-
-  /// <summary>
-  /// Spawns a box from the shared unit cube.
-  /// </summary>
-  /// <param name="parent">Parent entity.</param>
-  /// <param name="name">Entity name.</param>
-  /// <param name="box">Box placement, Stride coordinates.</param>
-  /// <param name="material">Material of this entity.</param>
-  /// <param name="bounds">Bounds of everything drawn; grown by this box.</param>
-  /// <returns>The spawned entity.</returns>
-  private Entity SpawnBox(Entity parent, string name, LevelBox box, Material material, ref BoundingBox bounds)
-    => SpawnMesh(parent, name, Meshes().UnitCube, UnitHalfExtent, box, material, ref bounds);
-
-  /// <summary>
-  /// Spawns one of the shared unit meshes, placed and scaled like a box.
-  /// </summary>
-  /// <param name="parent">Parent entity.</param>
-  /// <param name="name">Entity name.</param>
-  /// <param name="mesh">Shared unit model.</param>
-  /// <param name="halfExtent">Half size of the unit model, for the bounds.</param>
-  /// <param name="box">Placement, Stride coordinates.</param>
-  /// <param name="material">Material of this entity.</param>
-  /// <param name="bounds">Bounds of everything drawn; grown by this mesh.</param>
-  /// <returns>The spawned entity.</returns>
-  private static Entity SpawnMesh(Entity parent, string name, Model mesh, Vector3 halfExtent, LevelBox box, Material material,
-                                  ref BoundingBox bounds)
-  {
-    var model = new ModelComponent(mesh);
-    // Material slot 0 overridden for this component only; the shared model stays untouched.
-    model.Materials[0] = material;
-
-    var entity = new Entity(name) { model };
-    entity.Transform.Position = box.Center;
-    entity.Transform.Rotation = box.Rotation;
-    entity.Transform.Scale = box.Scale;
-    parent.AddChild(entity);
-
-    // Unit model centred on the origin, transformed like the entity: its world-space box.
-    Matrix world = Matrix.Scaling(box.Scale) * Matrix.RotationQuaternion(box.Rotation) * Matrix.Translation(box.Center);
-    var unit = new BoundingBox(-halfExtent, halfExtent);
-    BoundingBox.Transform(ref unit, ref world, out BoundingBox boxBounds);
-    bounds = BoundingBox.Merge(bounds, boxBounds);
-    return entity;
   }
 
   /// <summary>
@@ -1045,7 +781,11 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     string unknown = unknownByKey.Count == 0
       ? "none"
       : string.Join(", ", unknownByKey.Select(entry => $"{entry.Key} × {entry.Value}"));
-    Log.Info($"LevelReal: {kind} ({_chunkEntities.Count} chunks shown); drew {counts.Faces} face(s), {counts.Openings} opening(s), {counts.Fillers} filler(s) and {counts.Entities} entity piece(s); "
+    int drawnCount = counts.DrawnByKind.Values.Sum();
+    string drawn = drawnCount == 0
+      ? "nothing"
+      : $"{drawnCount} piece(s) ({string.Join(", ", counts.DrawnByKind.Select(entry => $"{entry.Key} × {entry.Value}"))})";
+    Log.Info($"LevelReal: {kind} ({_chunkEntities.Count} chunks shown, {_realizer.Name} realizer); drew {drawn}; "
              + $"unknown keys: {unknown}; broken: {problems.Count}; "
              + $"overlay: {overlay.Chunks} chunk(s), {overlay.ReservedCells} reserved cell(s), {overlay.Areas} area(s), {overlay.Problems.Count} broken reservation(s).");
 

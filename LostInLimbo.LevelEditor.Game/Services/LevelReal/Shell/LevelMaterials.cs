@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core.Mathematics;
 using Stride.Core.Serialization.Contents;
 using Stride.Graphics;
@@ -31,6 +30,9 @@ public sealed class LevelMaterials
 
   /// <summary>Emissive intensity of unlit materials.</summary>
   private const float UnlitIntensity = 1.0f;
+
+  /// <summary>Emissive intensity of <see cref="EnMaterialKind.Emissive"/> materials (glowing bodies such as lamps).</summary>
+  private const float EmissiveIntensity = 2.0f;
 
   /// <summary>Glossiness of glass materials.</summary>
   private const float GlassGlossiness = 0.9f;
@@ -113,7 +115,7 @@ public sealed class LevelMaterials
         SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
         Emissive = new MaterialEmissiveMapFeature(new ComputeColor(color))
         {
-          Intensity = new ComputeFloat(DebugAssetCatalog.LampEmissiveIntensity),
+          Intensity = new ComputeFloat(EmissiveIntensity),
         },
       },
       EnMaterialKind.Glass => new MaterialAttributes

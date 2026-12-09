@@ -1,28 +1,14 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using Stride.Core.Mathematics;
 
-namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
+namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
 /// Headless tests for <see cref="DebugAssetCatalog"/>.
 /// </summary>
 public sealed class DebugAssetCatalogTests
 {
-  /// <summary>
-  /// Area colours differ between neighbouring depths and cycle through the palette.
-  /// </summary>
-  [Fact]
-  public void AreaColor_ByDepth_DistinctAndCycled()
-  {
-    // Arrange: Palette size.
-    int count = DebugAssetCatalog.AreaDepthColors.Count;
-
-    // Act + Assert: Root and child differ; depth "count" is the root colour again; negative depth reads as 0.
-    Assert.NotEqual(DebugAssetCatalog.AreaColor(0), DebugAssetCatalog.AreaColor(1));
-    Assert.Equal(DebugAssetCatalog.AreaColor(0), DebugAssetCatalog.AreaColor(count));
-    Assert.Equal(DebugAssetCatalog.AreaColor(0), DebugAssetCatalog.AreaColor(-1));
-  }
-
   /// <summary>
   /// Walls and slabs are face pieces; other keys are not.
   /// </summary>
@@ -75,13 +61,13 @@ public sealed class DebugAssetCatalogTests
     Assert.False(DebugAssetCatalog.IsOpeningPiece("debug.geo.wall"));
     Assert.Equal(DebugAssetCatalog.DoorFrameColor, DebugAssetCatalog.FrameColor("debug.geo.door"));
     Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.FrameColor("debug.geo.window"));
-    Assert.Equal(DebugAssetCatalog.ErrorColor, DebugAssetCatalog.FrameColor("debug.geo.wall"));
+    Assert.Equal(LevelRealColors.Error, DebugAssetCatalog.FrameColor("debug.geo.wall"));
     Assert.True(DebugAssetCatalog.HasGlass("debug.geo.window"));
     Assert.False(DebugAssetCatalog.HasGlass("debug.geo.door"));
     Assert.NotEqual(DebugAssetCatalog.DoorFrameColor, DebugAssetCatalog.ThresholdColor);
     Assert.Equal(DebugAssetCatalog.ThresholdColor, DebugAssetCatalog.SillColor("debug.geo.door"));
     Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.SillColor("debug.geo.window"));
-    Assert.Equal(DebugAssetCatalog.ErrorColor, DebugAssetCatalog.SillColor("debug.geo.wall"));
+    Assert.Equal(LevelRealColors.Error, DebugAssetCatalog.SillColor("debug.geo.wall"));
   }
 
   /// <summary>
@@ -150,9 +136,9 @@ public sealed class DebugAssetCatalogTests
 
     // Assert: Pairwise distinct and not the error colour; lamps share; unknown is magenta.
     Assert.Equal(colors.Count, colors.Distinct().Count());
-    Assert.DoesNotContain(DebugAssetCatalog.ErrorColor, colors);
+    Assert.DoesNotContain(LevelRealColors.Error, colors);
     Assert.Equal(DebugAssetCatalog.EntityColor(DebugAssetCatalog.StandingLampKey), DebugAssetCatalog.EntityColor(DebugAssetCatalog.WallLampKey));
-    Assert.Equal(DebugAssetCatalog.ErrorColor, DebugAssetCatalog.EntityColor("debug.ent.unknown"));
+    Assert.Equal(LevelRealColors.Error, DebugAssetCatalog.EntityColor("debug.ent.unknown"));
     Assert.False(DebugAssetCatalog.IsKnownEntity("debug.ent.unknown"));
   }
 

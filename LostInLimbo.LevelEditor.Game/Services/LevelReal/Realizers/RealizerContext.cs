@@ -1,0 +1,88 @@
+using System;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+using Stride.Rendering;
+
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
+
+/// <summary>
+/// What a realizer gets to draw the pieces of one chunk: the chunk entity, the shared meshes and materials, and
+/// spawn helpers that keep the chunk's bounds for camera framing. Made by <see cref="LevelRealService"/> for each
+/// chunk it draws.
+/// </summary>
+/// <remarks>
+/// Everything is created on first use: a chunk whose pieces are all broken or unknown gets no chunk entity from the
+/// realizer, and a realizer that only reports problems never touches the engine.
+/// </remarks>
+public sealed class RealizerContext
+{
+  /// <summary>Creates the chunk entity (under its space entity) on first use.</summary>
+  private readonly Func<Entity> _createChunkEntity;
+
+  /// <summary>Gets the shared meshes.</summary>
+  private readonly Func<LevelMeshes> _meshes;
+
+  /// <summary>Gets the material cache.</summary>
+  private readonly Func<LevelMaterials> _materials;
+
+  /// <summary>Chunk entity; null until first requested.</summary>
+  private Entity? _chunkEntity;
+
+  /// <summary>Backing field of <see cref="Bounds"/>.</summary>
+  private BoundingBox _bounds = BoundingBox.Empty;
+
+  /// <summary>
+  /// Creates the context of one chunk.
+  /// </summary>
+  /// <param name="createChunkEntity">Creates the chunk entity; called at most once.</param>
+  /// <param name="meshes">Gets the shared meshes.</param>
+  /// <param name="materials">Gets the material cache.</param>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public RealizerContext(Func<Entity> createChunkEntity, Func<LevelMeshes> meshes, Func<LevelMaterials> materials)
+  {
+    _createChunkEntity = createChunkEntity ?? throw new ArgumentNullException(nameof(createChunkEntity));
+    _meshes = meshes ?? throw new ArgumentNullException(nameof(meshes));
+    _materials = materials ?? throw new ArgumentNullException(nameof(materials));
+  }
+
+  /// <summary>Entity of the chunk; piece entities go under it. Created on first get.</summary>
+  public Entity ChunkEntity => _chunkEntity ??= _createChunkEntity();
+
+  /// <summary>Whether <see cref="ChunkEntity"/> was created.</summary>
+  public bool HasChunkEntity => _chunkEntity != null;
+
+  /// <summary>Shared unit meshes.</summary>
+  public LevelMeshes Meshes => _meshes();
+
+  /// <summary>Material cache.</summary>
+  public LevelMaterials Materials => _materials();
+
+  /// <summary>Bounds of everything spawned through <see cref="SpawnMesh"/> and <see cref="SpawnBox"/>, Stride coordinates.</summary>
+  public BoundingBox Bounds => _bounds;
+
+  /// <summary>
+  /// Spawns one of the shared unit meshes, placed and scaled like a box, and grows <see cref="Bounds"/>.
+  /// </summary>
+  /// <param name="parent">Parent entity.</param>
+  /// <param name="name">Entity name.</param>
+  /// <param name="mesh">Shared unit model, centred on its origin.</param>
+  /// <param name="halfExtent">Half size of the unit model (see <see cref="LevelEntities"/>).</param>
+  /// <param name="box">Placement, Stride coordinates.</param>
+  /// <param name="material">Material of this entity (slot 0).</param>
+  /// <returns>The spawned entity.</returns>
+  public Entity SpawnMesh(Entity parent, string name, Model mesh, Vector3 halfExtent, LevelBox box, Material material)
+    => LevelEntities.SpawnMesh(parent, name, mesh, halfExtent, box, material, ref _bounds);
+
+  /// <summary>
+  /// Spawns a box from the shared unit cube and grows <see cref="Bounds"/>.
+  /// </summary>
+  /// <param name="parent">Parent entity.</param>
+  /// <param name="name">Entity name.</param>
+  /// <param name="box">Placement, Stride coordinates.</param>
+  /// <param name="material">Material of this entity.</param>
+  /// <returns>The spawned entity.</returns>
+  public Entity SpawnBox(Entity parent, string name, LevelBox box, Material material)
+    => SpawnMesh(parent, name, Meshes.UnitCube, LevelEntities.UnitHalfExtent, box, material);
+}

@@ -1,11 +1,12 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
-namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
+namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
 /// Headless tests for <see cref="OpeningLayout"/>, using the library's panel rotations

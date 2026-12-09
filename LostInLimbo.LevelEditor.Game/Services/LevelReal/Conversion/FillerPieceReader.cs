@@ -19,7 +19,7 @@ public sealed record FillerPieceData(string FinishKeyX, string FinishKeyY, strin
 /// </summary>
 /// <remarks>
 /// A filler's source (<c>Cells</c>) only serves staleness; its box is the piece's position (minimum corner) and
-/// scale (size), laid out by <see cref="FillerLayout"/>.
+/// scale (size), laid out by the realizer (for example the placeholder's <c>FillerLayout</c>).
 /// </remarks>
 public static class FillerPieceReader
 {

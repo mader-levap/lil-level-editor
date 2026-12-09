@@ -1,0 +1,264 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+using Stride.Rendering;
+using Stride.Rendering.Colors;
+using Stride.Rendering.Lights;
+
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+
+/// <summary>
+/// Realizer of the placeholder room's <c>debug.*</c> keys (UNDERTAKING_03, "Pieces by key"): coloured boxes from the
+/// shared unit meshes, as listed in <see cref="DebugAssetCatalog"/>.
+/// </summary>
+/// <remarks>
+/// Faces (E2) are two half-thickness boxes, openings (E3) frame members, sill and glass, notch fillers one box,
+/// entities (E4) a type box with facing tab and lamp light, or the spawn marker. A dark ambient light is kept while
+/// anything is drawn, so the lamps matter.
+/// </remarks>
+public sealed class PlaceholderRealizer : ILevelRealizer
+{
+  /// <summary>Log kind of face pieces.</summary>
+  private const string FaceKind = "face";
+
+  /// <summary>Log kind of opening pieces.</summary>
+  private const string OpeningKind = "opening";
+
+  /// <summary>Log kind of notch filler pieces.</summary>
+  private const string FillerKind = "filler";
+
+  /// <summary>Log kind of entity pieces.</summary>
+  private const string EntityKind = "entity";
+
+  /// <summary>The level's ambient light under the root; null while nothing is drawn.</summary>
+  private Entity? _ambientLight;
+
+  /// <inheritdoc />
+  public string Name => "placeholder";
+
+  /// <inheritdoc />
+  public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
+  {
+    if (DebugAssetCatalog.IsFacePiece(key))
+    {
+      if (!FacePieceReader.TryRead(map, piece, out FacePieceData? face, out string? problem)) return PieceRealization.Broken(problem);
+      SpawnFacePiece(context, key, piece, face);
+      return PieceRealization.Drawn(FaceKind);
+    }
+
+    if (DebugAssetCatalog.IsOpeningPiece(key))
+    {
+      if (!OpeningPieceReader.TryRead(map, piece, out OpeningPieceData? opening, out string? problem)) return PieceRealization.Broken(problem);
+      SpawnOpeningPiece(context, key, piece, opening);
+      return PieceRealization.Drawn(OpeningKind);
+    }
+
+    if (DebugAssetCatalog.IsFillerPiece(key))
+    {
+      if (!FillerPieceReader.TryRead(map, piece, out FillerPieceData? filler, out string? problem)) return PieceRealization.Broken(problem);
+      SpawnFillerPiece(context, key, piece, filler);
+      return PieceRealization.Drawn(FillerKind);
+    }
+
+    if (DebugAssetCatalog.IsKnownEntity(key))
+    {
+      if (!EntityPieceReader.TryRead(map, piece, out EntityPieceData? entityData, out string? problem)) return PieceRealization.Broken(problem);
+      SpawnEntityPiece(context, key, piece, entityData);
+      return PieceRealization.Drawn(EntityKind);
+    }
+
+    return PieceRealization.Unknown;
+  }
+
+  /// <inheritdoc />
+  public void FinishDraw(Entity? root, bool hasPieces)
+  {
+    if (!hasPieces || root == null)
+    {
+      if (_ambientLight != null)
+      {
+        _ambientLight.Transform.Parent = null;
+        _ambientLight = null;
+      }
+      return;
+    }
+
+    _ambientLight ??= SpawnAmbientLight(root);
+  }
+
+  /// <inheritdoc />
+  public void Clear()
+  {
+    // The service detached the light with everything else under the root.
+    _ambientLight = null;
+  }
+
+  #region Pieces
+
+  /// <summary>
+  /// Spawns a face piece as two half-thickness boxes, each with its side's finish colour.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="key">Piece key (for the entity name).</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="face">Face data read from the map.</param>
+  private static void SpawnFacePiece(RealizerContext context, string key, LilPiece piece, FacePieceData face)
+  {
+    FaceBoxes boxes = FaceBoxLayout.Layout(piece.Position, piece.Rotation, face.Face.Axis, face.Thickness);
+    LevelMaterials materials = context.Materials;
+
+    var entity = new Entity($"{key} {face.Face.Cell}/{face.Face.Axis}");
+    context.SpawnBox(entity, "A", boxes.SideA, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(face.FinishKeyA)));
+    context.SpawnBox(entity, "B", boxes.SideB, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(face.FinishKeyB)));
+    context.ChunkEntity.AddChild(entity);
+  }
+
+  /// <summary>
+  /// Spawns a notch filler: a plain box in its X finish colour when all finishes are equal, otherwise the
+  /// per-axis cube with one finish colour per pair of opposite sides.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="filler">Filler data read from the map.</param>
+  private static void SpawnFillerPiece(RealizerContext context, string key, LilPiece piece, FillerPieceData filler)
+  {
+    LevelBox box = FillerLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
+    LevelMaterials materials = context.Materials;
+    Material materialX = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyX));
+    string name = $"{key} {piece.Position}";
+
+    if (!DebugAssetCatalog.IsThreeFinishFiller(key))
+    {
+      context.SpawnBox(context.ChunkEntity, name, box, materialX);
+      return;
+    }
+
+    // Slot 0 (X) is set by SpawnMesh; slots 1 (Y) and 2 (Z) per component, the shared model stays untouched.
+    Entity entity = context.SpawnMesh(context.ChunkEntity, name, context.Meshes.UnitCubeByAxis, LevelEntities.UnitHalfExtent, box, materialX);
+    ModelComponent model = entity.Get<ModelComponent>();
+    model.Materials[AxisCubeSplit.SlotY] = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyY));
+    model.Materials[AxisCubeSplit.SlotZ] = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyZ));
+  }
+
+  /// <summary>
+  /// Spawns an opening piece: frame members and sill (a door's threshold), plus a glass pane for windows.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="opening">Opening data read from the map.</param>
+  private static void SpawnOpeningPiece(RealizerContext context, string key, LilPiece piece, OpeningPieceData opening)
+  {
+    OpeningBoxes boxes = OpeningLayout.Layout(piece.Position, piece.Rotation, opening, DebugAssetCatalog.HasGlass(key),
+                                              DebugAssetCatalog.JoinedSides(key));
+    LevelMaterials materials = context.Materials;
+    Material frameMaterial = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FrameColor(key));
+
+    var entity = new Entity($"{key} #{opening.OpeningId}");
+    for (int index = 0; index < boxes.Frame.Count; index++)
+    {
+      context.SpawnBox(entity, $"Frame {index}", boxes.Frame[index], frameMaterial);
+    }
+    if (boxes.Glass != null)
+    {
+      // A flat two-sided pane (not a cube): no end faces, so the panes of a wide window meet without a seam.
+      // The glass box's across-plane axis is Stride local Z, the pane's normal.
+      Entity glass = context.SpawnMesh(entity, "Glass", context.Meshes.UnitPane, LevelEntities.UnitHalfExtent, boxes.Glass,
+                                       materials.Get(EnMaterialKind.Glass, DebugAssetCatalog.GlassColor));
+      glass.Get<ModelComponent>().IsShadowCaster = false;
+    }
+    if (boxes.Sill != null)
+    {
+      context.SpawnBox(entity, "Sill", boxes.Sill, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.SillColor(key)));
+    }
+    context.ChunkEntity.AddChild(entity);
+  }
+
+  /// <summary>
+  /// Spawns an entity piece: the spawn marker, or the type box with its facing tab and lamp light.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="data">Entity data read from the map.</param>
+  private static void SpawnEntityPiece(RealizerContext context, string key, LilPiece piece, EntityPieceData data)
+  {
+    LevelMaterials materials = context.Materials;
+    LevelMeshes meshes = context.Meshes;
+    Color color = DebugAssetCatalog.EntityColor(key);
+    var entity = new Entity($"{key} #{data.EntityId}");
+
+    if (DebugAssetCatalog.IsSpawn(key))
+    {
+      SpawnMarkerParts marker = SpawnMarkerLayout.Layout(piece.Position, piece.Rotation, data);
+      Material material = materials.Get(EnMaterialKind.Standard, color);
+      context.SpawnMesh(entity, "Capsule", meshes.UnitCapsule, LevelEntities.UnitCapsuleHalfExtent, marker.Capsule, material);
+      context.SpawnMesh(entity, "Arrow shaft", meshes.UnitCylinder, LevelEntities.UnitHalfExtent, marker.ArrowShaft, material);
+      context.SpawnMesh(entity, "Arrow head", meshes.UnitCone, LevelEntities.UnitHalfExtent, marker.ArrowHead, material);
+      context.ChunkEntity.AddChild(entity);
+      return;
+    }
+
+    EntityVisual visual = EntityLayout.Layout(piece.Position, piece.Rotation, data);
+    bool isLamp = DebugAssetCatalog.LampKind(key) != EnLampKind.None;
+    context.SpawnBox(entity, "Body", visual.Body, materials.Get(isLamp ? EnMaterialKind.Emissive : EnMaterialKind.Standard, color));
+    if (visual.FacingTab != null)
+    {
+      context.SpawnBox(entity, "Tab", visual.FacingTab, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FacingTabColor(key)));
+    }
+    if (visual.Light != null)
+    {
+      entity.AddChild(CreateLampLight(visual.Light));
+    }
+    context.ChunkEntity.AddChild(entity);
+  }
+
+  #endregion
+
+  #region Lights
+
+  /// <summary>
+  /// Creates a lamp's point light entity (shadows off).
+  /// </summary>
+  /// <param name="placement">Where the light goes.</param>
+  /// <returns>Light entity.</returns>
+  private static Entity CreateLampLight(LightPlacement placement)
+  {
+    var light = new LightComponent
+    {
+      Type = new LightPoint
+      {
+        Radius = DebugAssetCatalog.PointLightRadius,
+        Color = new ColorRgbProvider(DebugAssetCatalog.LampLightColor.ToColor3()),
+        Shadow = { Enabled = false },
+      },
+      Intensity = DebugAssetCatalog.PointLightIntensity,
+    };
+
+    var entity = new Entity("Light") { light };
+    entity.Transform.Position = placement.Position;
+    return entity;
+  }
+
+  /// <summary>
+  /// Adds the level's dark ambient light under the root, so the lamps matter.
+  /// </summary>
+  /// <param name="root">The <c>Level</c> root entity.</param>
+  /// <returns>The light's entity.</returns>
+  private static Entity SpawnAmbientLight(Entity root)
+  {
+    var light = new LightComponent
+    {
+      Type = new LightAmbient { Color = new ColorRgbProvider(DebugAssetCatalog.AmbientLightColor.ToColor3()) },
+      Intensity = DebugAssetCatalog.AmbientLightIntensity,
+    };
+    var entity = new Entity("Ambient light") { light };
+    root.AddChild(entity);
+    return entity;
+  }
+
+  #endregion
+}

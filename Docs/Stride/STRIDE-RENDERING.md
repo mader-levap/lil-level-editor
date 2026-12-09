@@ -2,7 +2,7 @@
 
 Research for the room realization (`lil-level-gen/.../undertakings/03/UNDERTAKING_03.md`): materials, sized meshes, lights, lines and wireframes, and text in 3D. It applies to this project's setup: Stride 4.4.3, Direct3D 12, graphics profile Level_11_1, **linear colour space**, and the default Level10 graphics compositor.
 
-Every technique below was checked live with the spike `LostInLimbo.LevelEditor.Game/Spike/RenderingSpike.cs`. It was removed in E1; its full code is in git (commit `453e0ad`). "Spike `Name`" below refers to methods in that file. Materials and meshes now live in `Services/LevelReal/Shell/` (`LevelMaterials`, `LevelMeshes`).
+Every technique below was checked live with the spike `LostInLimbo.LevelEditor.Game/Spike/RenderingSpike.cs`. It was removed in E1; its full code is in git (commit `453e0ad`). "Spike `Name`" below refers to methods in that file. Materials and meshes now live in `Services/LevelReal/Shell/` (`LevelMaterials`, `LevelMeshes`, `LevelEntities`), shared by all realizers (`Services/LevelReal/Realizers/`).
 
 API names were checked by reflection against the 4.4.3 assemblies.
 
@@ -77,7 +77,7 @@ Rules for the asset route:
 - Keep the colour slots as **Color** constants (not textures, not "binary operator" trees). Only a plain constant registers under the slot's `…Value` key.
 - If a slot has no constant when the material compiles, its key is not in the shader. Example: a material with no emissive feature has no emissive key, and setting `EmissiveValue` later does nothing.
 
-**Recommendation:** route A for everything. It needs no assets, no Root-asset bookkeeping, and the catalog stays pure code (`DebugAssetCatalog` gives key → colour, the shell builds and caches the `Material`). Make assets only if a look needs tuning in Game Studio. The spike's three "template" inspector slots try route B with no code change.
+**Recommendation:** route A for everything. It needs no assets, no Root-asset bookkeeping, and the catalog stays pure code (`Realizers/Placeholder/DebugAssetCatalog` gives key → colour, the shell builds and caches the `Material`). Make assets only if a look needs tuning in Game Studio. The spike's three "template" inspector slots try route B with no code change.
 
 ## 2. Spawning a sized box
 

@@ -1,7 +1,8 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
 /// Lays out a notch filler piece as one box. Engine-free.

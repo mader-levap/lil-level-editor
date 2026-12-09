@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
 /// The boxes of one opening piece: frame members, the sill and an optional glass pane. Stride coordinates.

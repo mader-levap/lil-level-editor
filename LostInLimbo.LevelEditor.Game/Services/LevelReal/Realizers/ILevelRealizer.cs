@@ -1,0 +1,42 @@
+using LostInLimbo.LevelGen.Data.Result.Map;
+using Stride.Engine;
+
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
+
+/// <summary>
+/// Turns level pieces into Stride entities: decides what each piece key looks like. Everything else (syncing with
+/// generation, the Level → Space → Chunk hierarchy, partial redraws, the debug overlay, camera framing, the error box
+/// of unknown keys) is done by <see cref="LevelRealService"/>, the same for every realizer.
+/// </summary>
+/// <remarks>Each realizer lives in its own folder under <c>Realizers/</c>.</remarks>
+public interface ILevelRealizer
+{
+  /// <summary>Short name for the log.</summary>
+  string Name { get; }
+
+  /// <summary>
+  /// Draws one piece under <see cref="RealizerContext.ChunkEntity"/>, spawning through the context so its bounds
+  /// are kept. Must not touch the context when the piece is not drawn.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="map">The map.</param>
+  /// <param name="pieceIndex">Index of the piece in <c>map.Pieces</c> (for messages).</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="key">The piece's asset key, resolved from the string table.</param>
+  /// <returns>Drawn (with its kind), broken (with the problem) or unknown key.</returns>
+  PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key);
+
+  /// <summary>
+  /// Called at the end of every draw, after the pieces and the debug overlay. For level-wide entities such as
+  /// lighting.
+  /// </summary>
+  /// <param name="root">The <c>Level</c> root entity; null when nothing was ever drawn.</param>
+  /// <param name="hasPieces">Whether any chunk entity is shown.</param>
+  void FinishDraw(Entity? root, bool hasPieces);
+
+  /// <summary>
+  /// Called when the service cleared the level: everything under the root is already detached, so the realizer
+  /// only drops its references.
+  /// </summary>
+  void Clear();
+}

@@ -1,9 +1,10 @@
 using System;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
 /// The parts of the spawn marker, each a placement of a shared unit mesh. Stride coordinates.
