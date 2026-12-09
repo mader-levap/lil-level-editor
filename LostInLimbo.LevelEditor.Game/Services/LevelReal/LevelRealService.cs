@@ -126,9 +126,6 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Name of the debug overlay's root entity.</summary>
   private const string OverlayEntityName = "Debug overlay";
 
-  /// <summary>Revision passed to <see cref="LilSpace.ChunksChangedSince"/> to get every chunk ever changed.</summary>
-  private const long AllChunksRevision = -1;
-
   /// <summary>Most broken pieces described one by one in the log per build; the rest are only counted.</summary>
   private const int MaxReportedProblems = 5;
 
@@ -477,18 +474,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <returns>Bounds, Stride coordinates; <see cref="BoundingBox.Empty"/> when nothing can be framed.</returns>
   private BoundingBox LevelBounds(LilMap map)
   {
-    BoundingBox bounds = BoundingBox.Empty;
-    foreach (BoundingBox chunkBounds in _chunkBounds.Values)
-    {
-      bounds = BoundingBox.Merge(bounds, chunkBounds);
-    }
-    if (_chunkBounds.Count > 0) return bounds;
-
-    foreach (AreaOverlayItem area in AreaOverlay.Collect(map))
-    {
-      bounds = BoundingBox.Merge(bounds, OverlayLayout.CellBounds(area.Bounds));
-    }
-    return bounds;
+    // Areas are collected only when they are needed (no chunk drawn).
+    IReadOnlyList<AreaOverlayItem> areas = _chunkBounds.Count > 0 ? [] : AreaOverlay.Collect(map);
+    return FramingBounds.Of(_chunkBounds.Values, areas);
   }
 
   /// <summary>
@@ -506,7 +494,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     foreach (int pieceIndex in group.PieceIndices)
     {
       LilPiece piece = map.Pieces[pieceIndex];
-      string key = PieceKey(map, piece);
+      string key = PieceKeys.Resolve(map, piece);
       PieceRealization result = _realizer.RealizePiece(context, map, pieceIndex, piece, key);
       switch (result.Outcome)
       {
@@ -579,18 +567,6 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Gets a piece's asset key from the string table.
-  /// </summary>
-  /// <param name="map">The map.</param>
-  /// <param name="piece">The piece.</param>
-  /// <returns>The key; a placeholder naming the bad index when it is out of range.</returns>
-  private static string PieceKey(LilMap map, LilPiece piece)
-  {
-    int index = piece.AssetKey;
-    return index >= 0 && index < map.Strings.Count ? map.Strings[index] : $"<bad key index {index}>";
-  }
-
-  /// <summary>
   /// Creates the entity of one chunk under its space's entity, which is created under the parent when missing.
   /// </summary>
   /// <param name="parent">Parent of the space entities (the overlay root).</param>
@@ -640,31 +616,10 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     }
 
     ReservedCellsResult reserved = ReservedCells.Collect(map);
-
-    // Chunks by space id, then key (X, Y, Z): deterministic order, as in PieceGrouping.
-    var chunks = new SortedDictionary<(int SpaceId, int X, int Y, int Z), List<ReservedCell>>();
-    foreach (LilSpace space in map.Spaces)
-    {
-      if (space.Removed) continue;
-      foreach (LilPoint key in space.ChunksChangedSince(AllChunksRevision))
-      {
-        chunks.TryAdd((space.Id, key.X, key.Y, key.Z), []);
-      }
-    }
-    foreach (ReservedCell cell in reserved.Cells)
-    {
-      LilPoint key = LilSpace.ChunkKeyOf(cell.Cell);
-      var chunkId = (cell.SpaceId, key.X, key.Y, key.Z);
-      if (!chunks.TryGetValue(chunkId, out List<ReservedCell>? cells))
-      {
-        cells = [];
-        chunks[chunkId] = cells;
-      }
-      cells.Add(cell);
-    }
+    IReadOnlyList<OverlayChunk> chunks = OverlayChunkPlan.Collect(map, reserved.Cells);
 
     IReadOnlyList<AreaOverlayItem> areas = AreaOverlay.Collect(map);
-    OverlayLabels = BuildAreaLabels(areas);
+    OverlayLabels = AreaLabelBuilder.Build(areas);
 
     // The early, areas-only steps have areas but no chunks yet.
     if (chunks.Count == 0 && areas.Count == 0) return new OverlayCounts(0, 0, 0, reserved.Problems);
@@ -677,13 +632,13 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     BoundingBox ignoredBounds = BoundingBox.Empty; // the overlay does not take part in camera framing
 
     var overlay = new Entity(OverlayEntityName);
-    foreach (KeyValuePair<(int SpaceId, int X, int Y, int Z), List<ReservedCell>> entry in chunks)
+    foreach (OverlayChunk overlayChunk in chunks)
     {
-      var key = new LilPoint(entry.Key.X, entry.Key.Y, entry.Key.Z);
-      Entity chunk = ChunkEntity(overlay, entry.Key.SpaceId, key);
+      LilPoint key = overlayChunk.ChunkKey;
+      Entity chunk = ChunkEntity(overlay, overlayChunk.SpaceId, key);
       SpawnOverlayMesh(chunk, "Bounds", meshes.UnitWireCube, OverlayLayout.ChunkBounds(key), wireMaterial, ref ignoredBounds);
 
-      foreach (ReservedCell cell in entry.Value)
+      foreach (ReservedCell cell in overlayChunk.Cells)
       {
         var cellEntity = new Entity($"Reserved ({cell.Cell.X}, {cell.Cell.Y}, {cell.Cell.Z}): {string.Join(", ", cell.Keys)}");
         LevelBox box = OverlayLayout.ReservedCell(cell.Cell);
@@ -730,27 +685,6 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       }
       spaceAreas.AddChild(areaEntity);
     }
-  }
-
-  /// <summary>
-  /// Builds the area labels: one per box shared by areas, one row per area in rank order, anchored at the top
-  /// corner of the outermost grown box, rows tinted with their area's colour.
-  /// </summary>
-  /// <param name="areas">Live areas from <see cref="AreaOverlay.Collect"/>.</param>
-  /// <returns>Labels.</returns>
-  private static IReadOnlyList<OverlayLabel> BuildAreaLabels(IReadOnlyList<AreaOverlayItem> areas)
-  {
-    var labels = new List<OverlayLabel>();
-    foreach (AreaLabelGroup group in AreaOverlay.GroupLabels(areas))
-    {
-      int outermostRank = group.Rows[^1].Rank;
-      Vector3 anchor = AreaOverlayLayout.LabelAnchor(group.Bounds, AreaOverlayLayout.Grow(outermostRank));
-      OverlayLabelRow[] rows = group.Rows
-        .Select(area => new OverlayLabelRow(area.LabelText, LevelRealColors.AreaColor(area.Depth)))
-        .ToArray();
-      labels.Add(new OverlayLabel(anchor, rows));
-    }
-    return labels;
   }
 
   /// <summary>

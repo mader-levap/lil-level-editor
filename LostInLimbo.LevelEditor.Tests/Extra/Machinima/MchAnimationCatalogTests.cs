@@ -53,4 +53,21 @@ public sealed class MchAnimationCatalogTests
     // Assert: Position and angles are printed as C# floats.
     Assert.Equal("MchWaypoint.FromYawPitchRoll(0f, new Vector3(1.50f, -2.00f, 10.25f), 35.00f, -20.00f, 8.00f),", line);
   }
+
+  /// <summary>
+  /// Tiny negative values that round to zero print as "0.00f", not "-0.00f".
+  /// </summary>
+  [Fact]
+  public void Formatter_TinyNegative_NoNegativeZero()
+  {
+    // Arrange: A tiny negative position component and a tiny negative yaw.
+    Quaternion rotation = Quaternion.RotationYawPitchRoll(MathUtil.DegreesToRadians(-0.001f), 0f, 0f);
+
+    // Act
+    string line = MchWaypointCodeFormatter.Format(new Vector3(-0.001f, 0f, -0.004f), rotation);
+
+    // Assert: No negative zero anywhere.
+    Assert.DoesNotContain("-0.00f", line);
+    Assert.Equal("MchWaypoint.FromYawPitchRoll(0f, new Vector3(0.00f, 0.00f, 0.00f), 0.00f, 0.00f, 0.00f),", line);
+  }
 }

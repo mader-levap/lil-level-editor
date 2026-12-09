@@ -16,7 +16,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.ProgressBar;
 using LostInLimbo.LevelEditor.Ui.Gum.Theme;
-using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Status;
 
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
@@ -27,13 +27,13 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 /// in progress), and a scrollable status log along the bottom.
 /// </summary>
 /// <remarks>
-/// Button and form logic lives in pure helpers (<see cref="LevelGenUiState"/>,
-/// <see cref="LevelGenPropsBuilder"/>, <see cref="LevelGenStatusMessages"/>,
-/// <see cref="StatusLog"/>), the forms in <see cref="GumPropertiesPanel"/> and
+/// Transport logic (commands, polling, loop, quick generation) lives in <see cref="LevelGenTransport"/>; button and
+/// form logic in pure helpers (<see cref="LevelGenUiState"/>, <see cref="LevelGenPropsBuilder"/>,
+/// <see cref="LevelGenStatusMessages"/>, <see cref="StatusLog"/>), the forms in <see cref="GumPropertiesPanel"/> and
 /// <see cref="GumConfigPanel"/>, and the reusable <see cref="GumStatusLogView"/>; this class only
 /// builds visuals and wires them to the service.
 /// </remarks>
-public sealed class GumLevelGenPanel : IOverlayView, IDisposable
+public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTransportView
 {
   /// <summary>Distance between panels and the window edge, in pixels.</summary>
   private const float Margin = 5;
@@ -74,12 +74,6 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   /// <summary>Level generation service.</summary>
   private readonly ILevelGenService _levelGenService;
 
-  /// <summary>
-  /// Level realization service; a loop waits for it to show each finished map before the next run.
-  /// Null: the loop does not wait.
-  /// </summary>
-  private readonly ILevelRealService? _levelRealService;
-
   /// <summary>Editor settings service (form state is loaded on build; <c>UiMain</c> saves the file).</summary>
   private readonly ISettingsService _settingsService;
 
@@ -89,8 +83,8 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   /// <summary>Status log model.</summary>
   private readonly StatusLog _statusLog = new();
 
-  /// <summary>Loop generation state.</summary>
-  private readonly LevelGenLoop _loop = new();
+  /// <summary>Transport logic: commands, polling, loop and quick generation.</summary>
+  private readonly LevelGenTransport _transport;
 
   /// <summary>Overlay root (full window, no events of its own).</summary>
   private ContainerRuntime? _root;
@@ -136,13 +130,6 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   private GumStatusLogView? _statusLogView;
 
   /// <summary>
-  /// Is <see langword="true"/> while a request was accepted and its outcome is not reported yet;
-  /// drives <see cref="Update"/> polling. After Step/Pause/Stop the buttons stay disabled until
-  /// polling sees a non-running state; then the actual state is applied.
-  /// </summary>
-  private bool _awaitingResult;
-
-  /// <summary>
   /// Creates the panel. Call <see cref="Build"/> to create its visuals.
   /// </summary>
   /// <param name="levelGenService">Level generation service.</param>
@@ -155,7 +142,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   {
     _levelGenService = levelGenService ?? throw new ArgumentNullException(nameof(levelGenService));
     _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
-    _levelRealService = levelRealService;
+    _transport = new LevelGenTransport(_levelGenService, levelRealService, _statusLog, this);
   }
 
   /// <summary>
@@ -191,7 +178,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
     _propertiesPanel.Apply(_loadedSettings.LevelGen.Properties);
     _configPanel.Apply(_loadedSettings.LevelGen.Configuration);
 
-    ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
+    _transport.ApplyCurrentState();
   }
 
   /// <summary>
@@ -232,56 +219,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
     _statusLogView?.Update();
     if (_progressView?.IsVisible == true) _progressBar.Update(deltaSeconds);
 
-    // Loop: the finished map must be shown before the next run starts.
-    if (_loop.IsAwaitingRealization && _loop.TryAdvance(_levelRealService?.IsInSync ?? true))
-    {
-      StartLoopIteration();
-    }
-
-    if (!_awaitingResult) return; // no request in flight
-    GenerationStatus status = _levelGenService.Status();
-    _progressBar.SetTarget(status.Completion);
-    if (status.Result == EnGenResult.Running) return; // still running
-
-    _awaitingResult = false;
-    if (_loop.IsActive)
-    {
-      OnLoopRunEnded(status);
-      return;
-    }
-
-    // Run reached a non-running state: hand the buttons back and report the outcome.
-    ApplyUiState(LevelGenUiState.For(status.Result));
-
-    LilWorld? world = _levelGenService.World();
-    (int errorCount, int warningCount) = CountIssues(status);
-    _statusLog.Add(LevelGenStatusMessages.ForOutcome(
-      status.Result,
-      _levelGenService.RunInputs()?.Props.TextSeed,
-      world?.Graph.Nodes.Count ?? 0,
-      world?.Graph.Edges.Count ?? 0,
-      world?.Stats.Steps ?? 0,
-      LevelMapCounts.Of(world?.Map),
-      status.Error?.ToString(),
-      status.Elapsed,
-      errorCount,
-      warningCount));
-  }
-
-  /// <summary>
-  /// Counts the validation errors and warnings of a run.
-  /// </summary>
-  /// <param name="status">Status of the run.</param>
-  /// <returns>Number of error and warning issues.</returns>
-  private static (int Errors, int Warnings) CountIssues(GenerationStatus status)
-  {
-    int errors = 0;
-    foreach (LilIssue issue in status.ValidationIssues)
-    {
-      if (issue.IsError) errors++;
-    }
-
-    return (errors, status.ValidationIssues.Count - errors);
+    _transport.Update();
   }
 
   /// <summary>
@@ -311,23 +249,23 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
     stack.Y = GumViewToolbar.Bottom + Margin; // same height as the overlay switch buttons and the forms panel
 
     _btnStart = GumUiFactory.CreateIconButton(GumIcons.Start, "Start / resume generation");
-    _btnStart.Click += (_, _) => OnStartClicked();
+    _btnStart.Click += (_, _) => _transport.Start();
     stack.AddChild(_btnStart);
 
     _btnStep = GumUiFactory.CreateIconButton(GumIcons.Step, "One generation step");
-    _btnStep.Click += (_, _) => OnStepClicked();
+    _btnStep.Click += (_, _) => _transport.Step();
     stack.AddChild(_btnStep);
 
     _btnPause = GumUiFactory.CreateIconButton(GumIcons.Pause, "Pause generation");
-    _btnPause.Click += (_, _) => OnPauseClicked();
+    _btnPause.Click += (_, _) => _transport.Pause();
     stack.AddChild(_btnPause);
 
     _btnStop = GumUiFactory.CreateIconButton(GumIcons.Stop, "Stop generation");
-    _btnStop.Click += (_, _) => OnStopClicked();
+    _btnStop.Click += (_, _) => _transport.Stop();
     stack.AddChild(_btnStop);
 
     _btnLoop = GumUiFactory.CreateIconButton(GumIcons.Loop, ToolTipLoopStart);
-    _btnLoop.Click += (_, _) => OnLoopClicked();
+    _btnLoop.Click += (_, _) => _transport.ToggleLoop();
     stack.AddChild(_btnLoop);
 
     return stack;
@@ -442,246 +380,16 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
 
   #endregion
 
-  #region Actions
-
-  /// <summary>
-  /// Starts generation, or resumes it when paused.
-  /// </summary>
-  private void OnStartClicked()
-  {
-    bool wasPaused = _levelGenService.Status().Result == EnGenResult.Paused;
-    bool started = _levelGenService.Start(_propertiesPanel.BuildProps(), _configPanel.BuildOverrides());
-    _statusLog.Add(LevelGenStatusMessages.ForStart(wasPaused, started, _propertiesPanel.Seed));
-    if (!started) return;
-
-    // Generating in one go (also a resumed run): frame the level when its world is drawn.
-    _levelRealService?.RequestFraming(EnCameraFraming.Always);
-    ApplyUiState(LevelGenUiState.For(EnGenResult.Running));
-    _awaitingResult = true;
-  }
-
-  /// <summary>
-  /// Advances generation by one step.
-  /// </summary>
-  private void OnStepClicked()
-  {
-    bool stepped = _levelGenService.Step(_propertiesPanel.BuildProps(), _configPanel.BuildOverrides());
-    _statusLog.Add(LevelGenStatusMessages.ForStep(stepped));
-    if (!stepped) return;
-
-    // The step runs on the worker; keep everything disabled until Update sees it finish.
-    ApplyUiState(LevelGenUiState.AllDisabled);
-    _awaitingResult = true;
-  }
-
-  /// <summary>
-  /// Pauses generation.
-  /// </summary>
-  private void OnPauseClicked()
-  {
-    if (!_levelGenService.Pause())
-    {
-      _statusLog.Add(LevelGenStatusMessages.PauseFailed);
-      return;
-    }
-
-    // Pause is only requested; the worker finishes its current step first. Keep everything
-    // disabled until Update sees a non-running state and applies the real one.
-    ApplyUiState(LevelGenUiState.AllDisabled);
-    _awaitingResult = true;
-  }
-
-  /// <summary>
-  /// Stops generation: cancels a running run, or clears a paused one (paused runs can't be
-  /// cancelled).
-  /// </summary>
-  private void OnStopClicked()
-  {
-    if (_levelGenService.Status().Result == EnGenResult.Paused)
-    {
-      ClearPausedRun();
-      return;
-    }
-
-    if (!_levelGenService.Cancel())
-    {
-      _statusLog.Add(LevelGenStatusMessages.StopFailed);
-      return;
-    }
-
-    // Cancel is only requested; the worker finishes its current step first. Keep everything
-    // disabled until Update sees a non-running state and applies the real one.
-    ApplyUiState(LevelGenUiState.AllDisabled);
-    _awaitingResult = true;
-  }
-
-  /// <summary>
-  /// Discards a paused run. Clearing is synchronous, so the new state is applied right away
-  /// (no polling).
-  /// </summary>
-  private void ClearPausedRun()
-  {
-    if (!_levelGenService.Clear())
-    {
-      _statusLog.Add(LevelGenStatusMessages.StopFailed);
-      return;
-    }
-
-    _statusLog.Add(LevelGenStatusMessages.Cleared);
-    ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
-  }
-
-  #endregion
-
-  #region Loop
-
-  /// <summary>
-  /// Starts or stops generation in loop.
-  /// </summary>
-  private void OnLoopClicked()
-  {
-    if (_loop.IsActive) StopLoop();
-    else StartLoop();
-  }
-
-  /// <summary>
-  /// Starts a generation loop from the form seed (see <see cref="LevelGenLoop"/>).
-  /// </summary>
-  private void StartLoop()
-  {
-    _loop.Begin(_propertiesPanel.Seed);
-    SetLoopButtonIcon(looping: true);
-    _statusLog.Add(LevelGenStatusMessages.ForLoopStart(_loop.CurrentSeed));
-    StartLoopIteration();
-  }
-
-  /// <summary>
-  /// Starts generation of the current loop iteration. Its seed is written to the seed box first,
-  /// so the form always holds the seed of the latest run (a failure is reproducible with Start).
-  /// </summary>
-  private void StartLoopIteration()
-  {
-    _propertiesPanel.Seed = _loop.CurrentSeed;
-    if (!_levelGenService.Start(_propertiesPanel.BuildProps(), _configPanel.BuildOverrides()))
-    {
-      _statusLog.Add(LevelGenStatusMessages.ForLoopStartFailed(_loop.CurrentSeed));
-      EndLoop();
-      return;
-    }
-
-    // Each loop map is framed only when that zooms out, so the view settles on the biggest map seen.
-    _levelRealService?.RequestFraming(EnCameraFraming.ZoomOutOnly);
-    ApplyUiState(LevelGenUiState.Looping);
-    _progressBar.Reset(_levelGenService.Status().Completion); // new run: no easing from the previous one
-    _awaitingResult = true;
-  }
-
-  /// <summary>
-  /// Handles the end of a loop iteration's run: starts the next iteration, or ends the loop on
-  /// failure.
-  /// </summary>
-  /// <param name="status">Non-running status the run reached.</param>
-  private void OnLoopRunEnded(GenerationStatus status)
-  {
-    string seed = _loop.CurrentSeed; // seed of the run that just ended (advanced on success)
-    LilWorld? world = _levelGenService.World();
-    (int errorCount, int warningCount) = CountIssues(status);
-
-    switch (_loop.OnRunEnded(status.Result))
-    {
-      case EnLoopDecision.Continue:
-        _statusLog.Add(LevelGenStatusMessages.ForLoopIteration(
-          seed,
-          world?.Graph.Nodes.Count ?? 0,
-          world?.Graph.Edges.Count ?? 0,
-          world?.Stats.Steps ?? 0,
-          LevelMapCounts.Of(world?.Map),
-          status.Elapsed,
-          errorCount,
-          warningCount));
-        // The next run starts once the realization shows this map (see Update).
-        if (_loop.TryAdvance(_levelRealService?.IsInSync ?? true)) StartLoopIteration();
-        break;
-      case EnLoopDecision.Failed:
-        _statusLog.Add(LevelGenStatusMessages.ForLoopFailure(
-          seed, status.Result, status.Error?.ToString(), status.Elapsed, errorCount, warningCount));
-        EndLoop();
-        break;
-    }
-  }
-
-  /// <summary>
-  /// Stops the loop on user request: cancels the current run. The run's outcome is reported by
-  /// <see cref="Update"/> as for a normal run.
-  /// </summary>
-  private void StopLoop()
-  {
-    _loop.End();
-    SetLoopButtonIcon(looping: false);
-    _statusLog.Add(LevelGenStatusMessages.LoopStopped);
-
-    if (_levelGenService.Cancel())
-    {
-      // Cancel is only requested; keep everything disabled until Update sees it end.
-      ApplyUiState(LevelGenUiState.AllDisabled);
-      _awaitingResult = true;
-      return;
-    }
-
-    // The run is not running anymore (it ended this frame); its result is polled as usual.
-    if (!_awaitingResult) ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
-  }
-
-  /// <summary>
-  /// Ends the loop (failure) and restores the loop button and the state of the other buttons.
-  /// </summary>
-  private void EndLoop()
-  {
-    _loop.End();
-    SetLoopButtonIcon(looping: false);
-    ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
-  }
-
-  /// <summary>
-  /// Shows the loop button's start or stop icon.
-  /// </summary>
-  /// <param name="looping">Whether a loop runs (button stops it).</param>
-  private void SetLoopButtonIcon(bool looping)
-  {
-    if (_btnLoop == null) return;
-    if (looping) GumUiFactory.SetIconButtonIcon(_btnLoop, GumIcons.LoopStop, ToolTipLoopStop);
-    else GumUiFactory.SetIconButtonIcon(_btnLoop, GumIcons.Loop, ToolTipLoopStart);
-  }
-
-  #endregion
-
   #region Quick generate
 
   /// <summary>
-  /// Generates one map (F5): with the seed in the box if it was not generated yet, otherwise with
-  /// the next seed (see <see cref="LevelGenQuickGenerate.SeedFor"/>). Works while the overlay is
-  /// hidden; the outcome is reported by <see cref="Update"/>. Does nothing when blocked (see
-  /// <see cref="LevelGenQuickGenerate.CanStart"/>) or before <see cref="Build"/>.
+  /// Generates one map (F5) (see <see cref="LevelGenTransport.QuickGenerate"/>). Works while the overlay is hidden;
+  /// does nothing before <see cref="Build"/>.
   /// </summary>
   public void QuickGenerate()
   {
     if (_root == null) return; // not built
-    if (!LevelGenQuickGenerate.CanStart(_levelGenService.Status().Result, _loop.IsActive, _awaitingResult)) return;
-
-    // The box holds the seed before the run starts, so a failure is reproducible with Start.
-    string seed = LevelGenQuickGenerate.SeedFor(_propertiesPanel.Seed, _levelGenService.RunInputs()?.Props.TextSeed);
-    _propertiesPanel.Seed = seed;
-    if (!_levelGenService.Start(_propertiesPanel.BuildProps(), _configPanel.BuildOverrides()))
-    {
-      _statusLog.Add(LevelGenStatusMessages.ForQuickGenerateStartFailed(seed));
-      return;
-    }
-
-    _levelRealService?.RequestFraming(EnCameraFraming.Always);
-    _statusLog.Add(LevelGenStatusMessages.ForQuickGenerateStart(seed));
-    ApplyUiState(LevelGenUiState.For(EnGenResult.Running));
-    _progressBar.Reset(_levelGenService.Status().Completion); // new run: no easing from the previous one
-    _awaitingResult = true;
+    _transport.QuickGenerate();
   }
 
   #endregion
@@ -692,7 +400,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
   /// Applies button enable states and form visibility.
   /// </summary>
   /// <param name="state">UI state.</param>
-  private void ApplyUiState(LevelGenUiState state)
+  void ILevelGenTransportView.ApplyUiState(LevelGenUiState state)
   {
     if (_btnStart != null) _btnStart.IsEnabled = state.Start;
     if (_btnStep != null) _btnStep.IsEnabled = state.Step;
@@ -732,6 +440,40 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable
     if (wasShown) _progressBar.SetTarget(status.Completion);
     else _progressBar.Reset(status.Completion); // fresh view: no easing from a stale value
   }
+
+  #endregion
+
+  #region Transport view
+
+  /// <summary>
+  /// Shows the loop button's start or stop icon.
+  /// </summary>
+  /// <param name="looping">Whether a loop runs (button stops it).</param>
+  void ILevelGenTransportView.ShowLooping(bool looping)
+  {
+    if (_btnLoop == null) return;
+    if (looping) GumUiFactory.SetIconButtonIcon(_btnLoop, GumIcons.LoopStop, ToolTipLoopStop);
+    else GumUiFactory.SetIconButtonIcon(_btnLoop, GumIcons.Loop, ToolTipLoopStart);
+  }
+
+  /// <inheritdoc />
+  string? ILevelGenTransportView.Seed
+  {
+    get => _propertiesPanel.Seed;
+    set => _propertiesPanel.Seed = value;
+  }
+
+  /// <inheritdoc />
+  PropMain ILevelGenTransportView.BuildProps() => _propertiesPanel.BuildProps();
+
+  /// <inheritdoc />
+  LevelGenConfigOverrides ILevelGenTransportView.BuildOverrides() => _configPanel.BuildOverrides();
+
+  /// <inheritdoc />
+  void ILevelGenTransportView.ResetProgress(float completion) => _progressBar.Reset(completion);
+
+  /// <inheritdoc />
+  void ILevelGenTransportView.SetProgressTarget(float completion) => _progressBar.SetTarget(completion);
 
   #endregion
 }

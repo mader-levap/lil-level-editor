@@ -1,0 +1,644 @@
+using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelReal;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
+using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
+using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
+using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Status;
+
+namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.LevelGen;
+
+/// <summary>
+/// Headless tests for <see cref="LevelGenTransport"/> with a scripted generation service, a fake realization service
+/// and a recording view.
+/// </summary>
+public sealed class LevelGenTransportTests
+{
+  /// <summary>
+  /// Recording <see cref="ILevelGenTransportView"/>.
+  /// </summary>
+  private sealed class FakeView : ILevelGenTransportView
+  {
+    /// <inheritdoc />
+    public string? Seed { get; set; }
+
+    /// <summary>UI states applied, in order.</summary>
+    public List<LevelGenUiState> States { get; } = [];
+
+    /// <summary>Loop indications shown, in order.</summary>
+    public List<bool> Looping { get; } = [];
+
+    /// <summary>Progress resets, in order.</summary>
+    public List<float> Resets { get; } = [];
+
+    /// <summary>Progress targets, in order.</summary>
+    public List<float> Targets { get; } = [];
+
+    /// <summary>Last applied UI state; null when none.</summary>
+    public LevelGenUiState? LastState => States.Count == 0 ? null : States[^1];
+
+    /// <inheritdoc />
+    public PropMain BuildProps() => LevelGenPropsBuilder.Build(Seed, 0, false);
+
+    /// <inheritdoc />
+    public LevelGenConfigOverrides BuildOverrides() => LevelGenConfigOverrides.None;
+
+    /// <inheritdoc />
+    public void ApplyUiState(LevelGenUiState state) => States.Add(state);
+
+    /// <inheritdoc />
+    public void ShowLooping(bool looping) => Looping.Add(looping);
+
+    /// <inheritdoc />
+    public void ResetProgress(float completion) => Resets.Add(completion);
+
+    /// <inheritdoc />
+    public void SetProgressTarget(float completion) => Targets.Add(completion);
+  }
+
+  /// <summary>
+  /// <see cref="ILevelRealService"/> that only reports sync and records framing requests.
+  /// </summary>
+  private sealed class FakeLevelRealService : ILevelRealService
+  {
+    /// <inheritdoc />
+    public bool IsInSync { get; set; } = true;
+
+    /// <summary>Framing requests, in order.</summary>
+    public List<EnCameraFraming> Framings { get; } = [];
+
+    /// <inheritdoc />
+    public bool DebugOverlayVisible { get; set; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<OverlayLabel> OverlayLabels => [];
+
+    /// <inheritdoc />
+    public int OverlayLabelsVersion => 0;
+
+    /// <inheritdoc />
+    public void Clear()
+    {
+    }
+
+    /// <inheritdoc />
+    public void Rebuild(LilWorld world)
+    {
+    }
+
+    /// <inheritdoc />
+    public void Sync()
+    {
+    }
+
+    /// <inheritdoc />
+    public void RequestFraming(EnCameraFraming mode) => Framings.Add(mode);
+  }
+
+  /// <summary>Scripted generation service.</summary>
+  private readonly FakeLevelGenService _levelGen = new();
+
+  /// <summary>Fake realization service.</summary>
+  private readonly FakeLevelRealService _levelReal = new();
+
+  /// <summary>Recording view.</summary>
+  private readonly FakeView _view = new() { Seed = "5" };
+
+  /// <summary>Status log receiving the messages.</summary>
+  private readonly StatusLog _log = new();
+
+  /// <summary>Transport under test.</summary>
+  private readonly LevelGenTransport _transport;
+
+  /// <summary>
+  /// Creates the transport over the fakes.
+  /// </summary>
+  public LevelGenTransportTests()
+  {
+    _transport = new LevelGenTransport(_levelGen, _levelReal, _log, _view);
+  }
+
+  /// <summary>Last message logged.</summary>
+  private StatusEntry LastEntry => _log.Entries[^1];
+
+  /// <summary>
+  /// Makes the faked run end with a result (and run inputs for its seed, as a real start records them).
+  /// </summary>
+  /// <param name="result">Non-running result.</param>
+  private void EndRun(EnGenResult result)
+  {
+    _levelGen.SetResult(result);
+    _levelGen.CurrentRunInputs = new LevelGenRunInputs(_levelGen.LastProps ?? PropMain.Default, CnfLevelGeneration.Default);
+  }
+
+  #region Commands
+
+  /// <summary>
+  /// An accepted Start frames the level, shows the running state, logs and waits for the result.
+  /// </summary>
+  [Fact]
+  public void Start_Accepted_RunningAndAwaiting()
+  {
+    // Act
+    _transport.Start();
+
+    // Assert
+    Assert.Equal([nameof(ILevelGenService.Start)], _levelGen.Calls);
+    Assert.Equal("5", _levelGen.LastProps?.TextSeed);
+    Assert.Equal([EnCameraFraming.Always], _levelReal.Framings);
+    Assert.Equal(LevelGenUiState.For(EnGenResult.Running), _view.LastState);
+    Assert.Equal(LevelGenStatusMessages.ForStart(false, true, "5"), LastEntry);
+    Assert.True(_transport.IsAwaitingResult);
+  }
+
+  /// <summary>
+  /// A Start from a paused run is reported as a resume.
+  /// </summary>
+  [Fact]
+  public void Start_WhilePaused_LoggedAsResume()
+  {
+    // Arrange
+    _levelGen.SetResult(EnGenResult.Paused);
+
+    // Act
+    _transport.Start();
+
+    // Assert
+    Assert.Equal(LevelGenStatusMessages.ForStart(true, true, "5"), LastEntry);
+  }
+
+  /// <summary>
+  /// A refused Start only logs: no framing, no state change, nothing awaited.
+  /// </summary>
+  [Fact]
+  public void Start_Refused_OnlyLogs()
+  {
+    // Arrange
+    _levelGen.StartResult = false;
+
+    // Act
+    _transport.Start();
+
+    // Assert
+    Assert.Equal(LevelGenStatusMessages.ForStart(false, false, "5"), LastEntry);
+    Assert.Empty(_levelReal.Framings);
+    Assert.Empty(_view.States);
+    Assert.False(_transport.IsAwaitingResult);
+  }
+
+  /// <summary>
+  /// Step disables everything until the step ends and never frames; a refused Step only logs.
+  /// </summary>
+  /// <param name="accepted">Whether the service accepts the step.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Step_DisablesUntilDoneOrLogs(bool accepted)
+  {
+    // Arrange
+    _levelGen.StepResult = accepted;
+
+    // Act
+    _transport.Step();
+
+    // Assert
+    Assert.Equal(LevelGenStatusMessages.ForStep(accepted), LastEntry);
+    Assert.Empty(_levelReal.Framings);
+    Assert.Equal(accepted, _transport.IsAwaitingResult);
+    Assert.Equal(accepted ? [LevelGenUiState.AllDisabled] : [], _view.States);
+  }
+
+  /// <summary>
+  /// Pause disables everything until the pause takes effect; a refused Pause logs a failure.
+  /// </summary>
+  /// <param name="accepted">Whether the service accepts the pause.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Pause_DisablesUntilDoneOrLogsFailure(bool accepted)
+  {
+    // Arrange
+    _levelGen.PauseResult = accepted;
+
+    // Act
+    _transport.Pause();
+
+    // Assert
+    Assert.Equal(accepted, _transport.IsAwaitingResult);
+    if (accepted) Assert.Equal([LevelGenUiState.AllDisabled], _view.States);
+    else Assert.Equal(LevelGenStatusMessages.PauseFailed, LastEntry);
+  }
+
+  /// <summary>
+  /// Stop on a paused run clears it synchronously: no cancel, state applied at once, nothing awaited.
+  /// </summary>
+  [Fact]
+  public void Stop_Paused_ClearsAtOnce()
+  {
+    // Arrange: Paused; the clear leaves no run.
+    _levelGen.SetResult(EnGenResult.Paused);
+    _levelGen.ClearResult = true;
+
+    // Act
+    _transport.Stop();
+
+    // Assert
+    Assert.Equal([nameof(ILevelGenService.Clear)], _levelGen.Calls);
+    Assert.Equal(LevelGenStatusMessages.Cleared, LastEntry);
+    Assert.Equal(LevelGenUiState.For(EnGenResult.Paused), _view.LastState);
+    Assert.False(_transport.IsAwaitingResult);
+  }
+
+  /// <summary>
+  /// A failed clear of a paused run, or a failed cancel of a running one, logs a stop failure and changes nothing.
+  /// </summary>
+  /// <param name="paused">Whether the run is paused (clear) or running (cancel).</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Stop_Refused_LogsStopFailed(bool paused)
+  {
+    // Arrange
+    _levelGen.SetResult(paused ? EnGenResult.Paused : EnGenResult.Running);
+    _levelGen.ClearResult = false;
+    _levelGen.CancelResult = false;
+
+    // Act
+    _transport.Stop();
+
+    // Assert
+    Assert.Equal(LevelGenStatusMessages.StopFailed, LastEntry);
+    Assert.Empty(_view.States);
+    Assert.False(_transport.IsAwaitingResult);
+  }
+
+  /// <summary>
+  /// Stop on a running run requests a cancel and waits for the run to end.
+  /// </summary>
+  [Fact]
+  public void Stop_Running_CancelsAndAwaits()
+  {
+    // Arrange
+    _levelGen.SetResult(EnGenResult.Running);
+
+    // Act
+    _transport.Stop();
+
+    // Assert
+    Assert.Equal([nameof(ILevelGenService.Cancel)], _levelGen.Calls);
+    Assert.Equal([LevelGenUiState.AllDisabled], _view.States);
+    Assert.True(_transport.IsAwaitingResult);
+  }
+
+  #endregion
+
+  #region Polling
+
+  /// <summary>
+  /// While idle, Update touches nothing.
+  /// </summary>
+  [Fact]
+  public void Update_Idle_DoesNothing()
+  {
+    // Act
+    _transport.Update();
+
+    // Assert
+    Assert.Empty(_view.States);
+    Assert.Empty(_view.Targets);
+    Assert.Empty(_log.Entries);
+  }
+
+  /// <summary>
+  /// While the run is running, Update only moves the progress bar.
+  /// </summary>
+  [Fact]
+  public void Update_Running_OnlyProgress()
+  {
+    // Arrange
+    _transport.Start();
+    _levelGen.CurrentStatus = _levelGen.CurrentStatus with { Result = EnGenResult.Running, Completion = 0.4f };
+    int states = _view.States.Count;
+    int entries = _log.Entries.Count;
+
+    // Act
+    _transport.Update();
+
+    // Assert
+    Assert.Equal([0.4f], _view.Targets);
+    Assert.Equal(states, _view.States.Count);
+    Assert.Equal(entries, _log.Entries.Count);
+    Assert.True(_transport.IsAwaitingResult);
+  }
+
+  /// <summary>
+  /// When the run ends, Update applies the real state and logs the outcome once.
+  /// </summary>
+  [Fact]
+  public void Update_RunEnded_StateAndOutcomeOnce()
+  {
+    // Arrange: A started run that finished with two warnings and one error.
+    _transport.Start();
+    EndRun(EnGenResult.ValidationError);
+    _levelGen.CurrentStatus = _levelGen.CurrentStatus with
+    {
+      ValidationIssues =
+      [
+        new LilIssue(EnIssueSeverity.Warning, EnIssueCode.BuildFailure, "w1"),
+        new LilIssue(EnIssueSeverity.Error, EnIssueCode.BuildFailure, "e1"),
+        new LilIssue(EnIssueSeverity.Warning, EnIssueCode.BuildFailure, "w2"),
+      ],
+    };
+
+    // Act
+    _transport.Update();
+    int entries = _log.Entries.Count;
+    _transport.Update();
+
+    // Assert: Outcome logged with the run's seed and issue counts; the second Update does nothing.
+    StatusEntry expected = LevelGenStatusMessages.ForOutcome(
+      EnGenResult.ValidationError, "5", 0, 0, 0, LevelMapCounts.Of(null), null, TimeSpan.Zero, 1, 2);
+    Assert.Equal(expected, LastEntry);
+    Assert.Equal(entries, _log.Entries.Count);
+    Assert.Equal(LevelGenUiState.For(EnGenResult.ValidationError), _view.LastState);
+    Assert.False(_transport.IsAwaitingResult);
+  }
+
+  /// <summary>
+  /// Issues are split into errors and warnings.
+  /// </summary>
+  [Fact]
+  public void CountIssues_SplitsBySeverity()
+  {
+    // Arrange
+    GenerationStatus status = GenerationStatus.Default with
+    {
+      ValidationIssues =
+      [
+        new LilIssue(EnIssueSeverity.Error, EnIssueCode.BuildFailure, "e1"),
+        new LilIssue(EnIssueSeverity.Error, EnIssueCode.BuildFailure, "e2"),
+        new LilIssue(EnIssueSeverity.Warning, EnIssueCode.BuildFailure, "w1"),
+      ],
+    };
+
+    // Act + Assert
+    Assert.Equal((2, 1), LevelGenTransport.CountIssues(status));
+    Assert.Equal((0, 0), LevelGenTransport.CountIssues(GenerationStatus.Default));
+  }
+
+  #endregion
+
+  #region Loop
+
+  /// <summary>
+  /// Starting a loop shows it, starts the first run with the form seed and frames only when zooming out.
+  /// </summary>
+  [Fact]
+  public void ToggleLoop_Start_FirstIteration()
+  {
+    // Act
+    _transport.ToggleLoop();
+
+    // Assert
+    Assert.True(_transport.IsLooping);
+    Assert.Equal([true], _view.Looping);
+    Assert.Equal("5", _view.Seed);
+    Assert.Equal([nameof(ILevelGenService.Start)], _levelGen.Calls);
+    Assert.Equal([EnCameraFraming.ZoomOutOnly], _levelReal.Framings);
+    Assert.Equal(LevelGenUiState.Looping, _view.LastState);
+    Assert.Single(_view.Resets);
+    Assert.Equal(LevelGenStatusMessages.ForLoopStart("5"), _log.Entries[0]);
+    Assert.True(_transport.IsAwaitingResult);
+  }
+
+  /// <summary>
+  /// A finished loop run starts the next seed at once when the realization is in sync.
+  /// </summary>
+  [Fact]
+  public void Loop_RunFinishedInSync_NextSeedAtOnce()
+  {
+    // Arrange
+    _transport.ToggleLoop();
+    EndRun(EnGenResult.Finished);
+
+    // Act
+    _transport.Update();
+
+    // Assert: Iteration logged for seed 5, then run 6 started.
+    Assert.Contains(_log.Entries, entry => entry.Text.Contains("\"5\"", StringComparison.Ordinal));
+    Assert.Equal("6", _view.Seed);
+    Assert.Equal(2, _levelGen.Calls.Count(call => call == nameof(ILevelGenService.Start)));
+    Assert.True(_transport.IsLooping);
+    Assert.True(_transport.IsAwaitingResult);
+  }
+
+  /// <summary>
+  /// A finished loop run waits for the realization to show the map before starting the next run.
+  /// </summary>
+  [Fact]
+  public void Loop_RunFinishedNotInSync_WaitsForRealization()
+  {
+    // Arrange: The realization lags behind.
+    _transport.ToggleLoop();
+    EndRun(EnGenResult.Finished);
+    _levelReal.IsInSync = false;
+
+    // Act + Assert: The run ends, nothing new starts while out of sync.
+    _transport.Update();
+    _transport.Update();
+    Assert.Single(_levelGen.Calls);
+    Assert.False(_transport.IsAwaitingResult);
+
+    // Act + Assert: Once in sync, the next Update starts the next seed.
+    _levelReal.IsInSync = true;
+    _transport.Update();
+    Assert.Equal(2, _levelGen.Calls.Count);
+    Assert.Equal("6", _view.Seed);
+    Assert.True(_transport.IsAwaitingResult);
+  }
+
+  /// <summary>
+  /// A failed loop run ends the loop and restores the buttons.
+  /// </summary>
+  [Fact]
+  public void Loop_RunFailed_EndsLoop()
+  {
+    // Arrange
+    _transport.ToggleLoop();
+    EndRun(EnGenResult.Error);
+
+    // Act
+    _transport.Update();
+
+    // Assert
+    Assert.False(_transport.IsLooping);
+    Assert.Equal([true, false], _view.Looping);
+    Assert.Equal(
+      LevelGenStatusMessages.ForLoopFailure("5", EnGenResult.Error, null, TimeSpan.Zero, 0, 0), LastEntry);
+    Assert.Equal(LevelGenUiState.For(EnGenResult.Error), _view.LastState);
+    Assert.Single(_levelGen.Calls);
+  }
+
+  /// <summary>
+  /// A loop whose run cannot start ends at once.
+  /// </summary>
+  [Fact]
+  public void Loop_StartRefused_EndsLoop()
+  {
+    // Arrange
+    _levelGen.StartResult = false;
+
+    // Act
+    _transport.ToggleLoop();
+
+    // Assert
+    Assert.False(_transport.IsLooping);
+    Assert.Equal([true, false], _view.Looping);
+    Assert.Equal(LevelGenStatusMessages.ForLoopStartFailed("5"), LastEntry);
+    Assert.False(_transport.IsAwaitingResult);
+    Assert.Empty(_levelReal.Framings);
+  }
+
+  /// <summary>
+  /// Stopping a loop cancels its run, which is then reported as a normal run.
+  /// </summary>
+  [Fact]
+  public void ToggleLoop_Stop_CancelsAndReportsAsNormalRun()
+  {
+    // Arrange: A loop with a running run.
+    _transport.ToggleLoop();
+    _levelGen.SetResult(EnGenResult.Running);
+
+    // Act
+    _transport.ToggleLoop();
+
+    // Assert: Stopped and cancelled; still awaiting the run's end.
+    Assert.False(_transport.IsLooping);
+    Assert.Equal([true, false], _view.Looping);
+    Assert.Equal(nameof(ILevelGenService.Cancel), _levelGen.Calls[^1]);
+    Assert.Equal(LevelGenUiState.AllDisabled, _view.LastState);
+    Assert.True(_transport.IsAwaitingResult);
+
+    // Act + Assert: The cancelled run is reported as an outcome, and no new run starts.
+    EndRun(EnGenResult.Cancelled);
+    _transport.Update();
+    Assert.Equal(LevelGenUiState.For(EnGenResult.Cancelled), _view.LastState);
+    Assert.Single(_levelGen.Calls, call => call == nameof(ILevelGenService.Start));
+  }
+
+  /// <summary>
+  /// Stopping a loop while it waits for the realization (no run to cancel) restores the buttons at once.
+  /// </summary>
+  [Fact]
+  public void ToggleLoop_StopWhileWaiting_RestoresButtons()
+  {
+    // Arrange: A finished loop run waiting for the realization; cancel has nothing to cancel.
+    _transport.ToggleLoop();
+    EndRun(EnGenResult.Finished);
+    _levelReal.IsInSync = false;
+    _transport.Update();
+    _levelGen.CancelResult = false;
+
+    // Act
+    _transport.ToggleLoop();
+
+    // Assert: Buttons for the finished state, and nothing starts when the realization catches up.
+    Assert.Equal(LevelGenUiState.For(EnGenResult.Finished), _view.LastState);
+    _levelReal.IsInSync = true;
+    _transport.Update();
+    Assert.Single(_levelGen.Calls, call => call == nameof(ILevelGenService.Start));
+  }
+
+  #endregion
+
+  #region Quick generate
+
+  /// <summary>
+  /// Quick generation starts with the box seed, frames, logs and waits; the next one uses the next seed.
+  /// </summary>
+  [Fact]
+  public void QuickGenerate_StartsThenAdvancesSeed()
+  {
+    // Act: First quick generation.
+    _transport.QuickGenerate();
+
+    // Assert
+    Assert.Equal("5", _view.Seed);
+    Assert.Equal([EnCameraFraming.Always], _levelReal.Framings);
+    Assert.Equal(LevelGenStatusMessages.ForQuickGenerateStart("5"), LastEntry);
+    Assert.Single(_view.Resets);
+    Assert.True(_transport.IsAwaitingResult);
+
+    // Act: The run finishes; quick generation again.
+    EndRun(EnGenResult.Finished);
+    _transport.Update();
+    _transport.QuickGenerate();
+
+    // Assert: The box moved on to the next seed.
+    Assert.Equal("6", _view.Seed);
+    Assert.Equal("6", _levelGen.LastProps?.TextSeed);
+  }
+
+  /// <summary>
+  /// Quick generation does nothing while a result is awaited, while looping, or while paused.
+  /// </summary>
+  [Fact]
+  public void QuickGenerate_Blocked_DoesNothing()
+  {
+    // Arrange + Act + Assert: Awaiting a step.
+    _transport.Step();
+    _transport.QuickGenerate();
+    Assert.DoesNotContain(nameof(ILevelGenService.Start), _levelGen.Calls);
+
+    // Arrange + Act + Assert: Paused.
+    _levelGen.SetResult(EnGenResult.Paused);
+    _transport.Update();
+    _transport.QuickGenerate();
+    Assert.DoesNotContain(nameof(ILevelGenService.Start), _levelGen.Calls);
+  }
+
+  /// <summary>
+  /// A refused quick generation logs, keeps the seed in the box and waits for nothing.
+  /// </summary>
+  [Fact]
+  public void QuickGenerate_Refused_Logs()
+  {
+    // Arrange
+    _levelGen.StartResult = false;
+
+    // Act
+    _transport.QuickGenerate();
+
+    // Assert
+    Assert.Equal(LevelGenStatusMessages.ForQuickGenerateStartFailed("5"), LastEntry);
+    Assert.Equal("5", _view.Seed);
+    Assert.False(_transport.IsAwaitingResult);
+    Assert.Empty(_levelReal.Framings);
+  }
+
+  /// <summary>
+  /// Without a realization service, loops do not wait and nothing is framed.
+  /// </summary>
+  [Fact]
+  public void NoRealizationService_LoopDoesNotWait()
+  {
+    // Arrange
+    var transport = new LevelGenTransport(_levelGen, null, _log, _view);
+    transport.ToggleLoop();
+    EndRun(EnGenResult.Finished);
+
+    // Act
+    transport.Update();
+
+    // Assert: The next run started at once.
+    Assert.Equal(2, _levelGen.Calls.Count);
+    Assert.Equal("6", _view.Seed);
+  }
+
+  #endregion
+}

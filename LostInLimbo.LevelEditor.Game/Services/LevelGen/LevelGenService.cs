@@ -222,15 +222,17 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// <returns>True if start succeeded, otherwise false.</returns>
   private bool StartGen(EnRunKind runKind, PropMain props, LevelGenConfigOverrides overrides)
   {
-    CnfLevelGeneration config = GenerateConfig(props, overrides);
+    CnfLevelGeneration config;
     bool started;
     try
     {
+      // Config generation validates the properties, so it belongs inside the try as well.
+      config = GenerateConfig(props, overrides);
       started = _levelGenSession.Start(runKind, config);
     }
     catch (Exception exception)
     {
-      // Invalid config: no run was claimed, so the button can be enabled again immediately.
+      // Invalid properties or config: no run was claimed, so the button can be enabled again immediately.
       Log.Error($"LevelGen: Could not start generation - {exception}");
       return false;
     }
