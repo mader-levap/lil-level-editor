@@ -55,19 +55,26 @@ public sealed class MchTrackAndAnimationTests
     Assert.Equal(1f, track.EndSeconds);
   }
 
-  /// <summary>Look-at waypoints and plain rotation waypoints cannot be mixed in one track.</summary>
+  /// <summary>
+  /// Look-at and plain waypoints can be mixed: the track is accepted, reports that it uses look-at, and lists only the
+  /// look-at waypoints in <see cref="MchTrack.LookAtWaypoints"/>, in time order.
+  /// </summary>
   [Fact]
-  public void Track_MixedLookAt_Throws()
+  public void Track_MixedLookAt_IsAllowed()
   {
-    // Arrange: One look-at waypoint and one plain one.
-    MchWaypoint aimed = MchWaypoint.FromLookAt(0f, Vector3.Zero, new Vector3(0f, 0f, -1f));
-    MchWaypoint plain = At(1f);
+    // Arrange: Plain, look-at, plain, look-at.
+    MchWaypoint firstAimed = MchWaypoint.FromLookAt(1f, Vector3.Zero, new Vector3(0f, 0f, -1f));
+    MchWaypoint secondAimed = MchWaypoint.FromLookAt(3f, Vector3.Zero, new Vector3(1f, 0f, -1f));
 
-    // Act + Assert: Rejected.
-    Assert.Throws<ArgumentException>(() => new MchTrack("t", MchTarget.MainCamera, [aimed, plain]));
+    // Act: Build the track.
+    var track = new MchTrack("t", MchTarget.MainCamera, [At(0f), firstAimed, At(2f), secondAimed]);
+
+    // Assert: Accepted; only the look-at waypoints are listed.
+    Assert.True(track.UsesLookAt);
+    Assert.Equal([firstAimed, secondAimed], track.LookAtWaypoints);
   }
 
-  /// <summary>A track of look-at waypoints reports it; a track of plain ones does not.</summary>
+  /// <summary>A track of look-at waypoints reports it; a track of plain ones does not and lists none.</summary>
   [Fact]
   public void Track_UsesLookAt_ReflectsWaypoints()
   {
@@ -76,9 +83,11 @@ public sealed class MchTrackAndAnimationTests
       "a", MchTarget.MainCamera, [MchWaypoint.FromLookAt(0f, Vector3.Zero, new Vector3(0f, 0f, -1f))]);
     var plainTrack = new MchTrack("p", MchTarget.MainCamera, [At(0f)]);
 
-    // Assert: Flag is correct.
+    // Assert: Flag and list are correct.
     Assert.True(aimedTrack.UsesLookAt);
+    Assert.Single(aimedTrack.LookAtWaypoints);
     Assert.False(plainTrack.UsesLookAt);
+    Assert.Empty(plainTrack.LookAtWaypoints);
   }
 
   /// <summary>An entity target needs a name.</summary>

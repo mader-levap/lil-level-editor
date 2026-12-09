@@ -18,10 +18,17 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Evaluation;
 /// </para>
 /// <para>Quaternions are sign-aligned to their neighbour before interpolation, so rotation takes the short way.</para>
 /// <para>
-/// In a look-at track (<see cref="MchTrack.UsesLookAt"/>) the look-at point is interpolated like the position and the
-/// rotation is re-aimed at it for every sample, so the object keeps facing the point between waypoints. Interpolating
-/// the key rotations instead lets the aim drift off the point during fast passes. When the aim is undefined (point on
-/// the object, or straight above or below it), the interpolated key rotation is used.
+/// Look-at waypoints (<see cref="MchWaypoint.LookAtPoint"/>) add aiming, and can be mixed with plain ones. Three
+/// channels are sampled and blended:
+/// the <b>key rotation</b> (interpolated <see cref="MchWaypoint.Rotation"/> of all waypoints, as above);
+/// the <b>look-at point</b>, interpolated over the look-at waypoints only (<see cref="MchTrack.LookAtWaypoints"/>) and
+/// held before the first and after the last of them;
+/// and the <b>aim weight</b>, 1 at look-at waypoints and 0 at plain ones, blended with smoothstep inside a segment so
+/// the handover starts and ends without a jump in turning speed.
+/// The result is the key rotation slerped towards the rotation aimed at the point by the aim weight. Re-aiming every
+/// sample keeps the point in view during fast passes, which interpolated key rotations do not. When the aim is
+/// undefined (point on the object, or straight above or below it), the key rotation is used.
+/// Tracks of only look-at or only plain waypoints have a constant weight (1 or 0).
 /// </para>
 /// </remarks>
 public static class MchTrackSampler
@@ -51,13 +58,65 @@ public static class MchTrackSampler
     float segmentSeconds = end.TimeSeconds - start.TimeSeconds;
     float eased = MchEasingFunctions.Apply(start.Easing, (timeSeconds - start.TimeSeconds) / segmentSeconds);
 
-    Vector3 position = InterpolateVector(track, segment, eased, PositionOf);
-    if (track.UsesLookAt)
+    Vector3 position = InterpolateVector(waypoints, track.Interpolation, segment, eased, PositionOf);
+    float aimWeight = track.UsesLookAt ? AimWeight(start, end, eased) : 0f;
+
+    // Aiming at least partly. When fully aiming, the key rotation is only needed if the aim is undefined.
+    if (aimWeight > 0f)
     {
-      Vector3 lookAtPoint = InterpolateVector(track, segment, eased, LookAtPointOf);
-      if (MchWaypoint.TryLookRotation(lookAtPoint - position, out Quaternion aimed)) return new MchPose(position, aimed);
+      Vector3 lookAtPoint = SampleLookAtPoint(track, timeSeconds);
+      if (MchWaypoint.TryLookRotation(lookAtPoint - position, out Quaternion aimed))
+      {
+        if (aimWeight >= 1f) return new MchPose(position, aimed);
+
+        // Handover between aiming and key rotations: the short way between two arbitrary rotations is wanted here,
+        // so Stride's shortest-path slerp is the right one.
+        Quaternion key = InterpolateRotation(track, segment, eased);
+        return new MchPose(position, Quaternion.Normalize(Quaternion.Slerp(key, aimed, aimWeight)));
+      }
     }
     return new MchPose(position, InterpolateRotation(track, segment, eased));
+  }
+
+  /// <summary>
+  /// Computes the aim weight inside a segment: 1 at look-at waypoints, 0 at plain ones, blended with smoothstep.
+  /// </summary>
+  /// <param name="start">Segment start waypoint.</param>
+  /// <param name="end">Segment end waypoint.</param>
+  /// <param name="t">Eased local time in [0, 1].</param>
+  /// <returns>Weight in [0, 1].</returns>
+  private static float AimWeight(MchWaypoint start, MchWaypoint end, float t)
+  {
+    float startWeight = start.LookAtPoint.HasValue ? 1f : 0f;
+    float endWeight = end.LookAtPoint.HasValue ? 1f : 0f;
+    return startWeight + (endWeight - startWeight) * Smoothstep(t);
+  }
+
+  /// <summary>Smoothstep 3t² − 2t³: from 0 to 1 with zero slope at both ends.</summary>
+  /// <param name="t">Value in [0, 1].</param>
+  /// <returns>Smoothed value in [0, 1].</returns>
+  private static float Smoothstep(float t) => t * t * (3f - 2f * t);
+
+  /// <summary>
+  /// Samples the look-at point over the track's look-at waypoints only, with the track's interpolation and the easing
+  /// of the look-at sub-segment's start waypoint. Held before the first and after the last look-at waypoint.
+  /// </summary>
+  /// <param name="track">Track with at least one look-at waypoint.</param>
+  /// <param name="timeSeconds">Track time in seconds.</param>
+  /// <returns>Look-at point.</returns>
+  private static Vector3 SampleLookAtPoint(MchTrack track, float timeSeconds)
+  {
+    IReadOnlyList<MchWaypoint> lookAtWaypoints = track.LookAtWaypoints;
+    MchWaypoint first = lookAtWaypoints[0];
+    MchWaypoint last = lookAtWaypoints[^1];
+    if (timeSeconds <= first.TimeSeconds) return LookAtPointOf(first);
+    if (timeSeconds >= last.TimeSeconds) return LookAtPointOf(last);
+
+    int segment = FindSegment(lookAtWaypoints, timeSeconds);
+    MchWaypoint start = lookAtWaypoints[segment];
+    MchWaypoint end = lookAtWaypoints[segment + 1];
+    float eased = MchEasingFunctions.Apply(start.Easing, (timeSeconds - start.TimeSeconds) / (end.TimeSeconds - start.TimeSeconds));
+    return InterpolateVector(lookAtWaypoints, track.Interpolation, segment, eased, LookAtPointOf);
   }
 
   /// <summary>Selects a waypoint's position.</summary>
@@ -65,27 +124,28 @@ public static class MchTrackSampler
   /// <returns>Position.</returns>
   private static Vector3 PositionOf(MchWaypoint waypoint) => waypoint.Position;
 
-  /// <summary>Selects a waypoint's look-at point; only called on look-at tracks, where every waypoint has one.</summary>
+  /// <summary>Selects a waypoint's look-at point; only called on <see cref="MchTrack.LookAtWaypoints"/>, which all have one.</summary>
   /// <param name="waypoint">Waypoint.</param>
   /// <returns>Look-at point.</returns>
   private static Vector3 LookAtPointOf(MchWaypoint waypoint) => waypoint.LookAtPoint.GetValueOrDefault();
 
   /// <summary>
-  /// Interpolates a vector channel (position or look-at point) inside a segment with the track's interpolation.
+  /// Interpolates a vector channel (position or look-at point) inside a segment of a waypoint sequence.
   /// </summary>
-  /// <param name="track">Track.</param>
-  /// <param name="segment">Index of the segment's start waypoint.</param>
+  /// <param name="waypoints">Waypoint sequence in time order: the whole track, or its look-at waypoints.</param>
+  /// <param name="interpolation">Interpolation to use.</param>
+  /// <param name="segment">Index of the segment's start waypoint in <paramref name="waypoints"/>.</param>
   /// <param name="t">Eased local time in [0, 1].</param>
   /// <param name="select">Selects the channel from a waypoint.</param>
   /// <returns>Interpolated value.</returns>
-  private static Vector3 InterpolateVector(MchTrack track, int segment, float t, Func<MchWaypoint, Vector3> select)
+  private static Vector3 InterpolateVector(
+    IReadOnlyList<MchWaypoint> waypoints, EnMchInterpolation interpolation, int segment, float t, Func<MchWaypoint, Vector3> select)
   {
-    IReadOnlyList<MchWaypoint> waypoints = track.Waypoints;
-    return track.Interpolation switch
+    return interpolation switch
     {
       EnMchInterpolation.Linear => Vector3.Lerp(select(waypoints[segment]), select(waypoints[segment + 1]), t),
       EnMchInterpolation.Smooth => SmoothVector(waypoints, segment, t, select),
-      _ => throw new InvalidOperationException($"Unknown interpolation {track.Interpolation}."),
+      _ => throw new InvalidOperationException($"Unknown interpolation {interpolation}."),
     };
   }
 

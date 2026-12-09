@@ -19,8 +19,8 @@ public sealed record MchTrack
   /// <param name="interpolation">How the track interpolates between waypoints.</param>
   /// <exception cref="ArgumentNullException">An argument or a waypoint is null.</exception>
   /// <exception cref="ArgumentException">
-  /// The name is empty, there is no waypoint, times are not strictly rising or start below 0, the interpolation is
-  /// unknown, or only some waypoints have a look-at point (all or none must have one).
+  /// The name is empty, there is no waypoint, times are not strictly rising or start below 0, or the interpolation is
+  /// unknown.
   /// </exception>
   public MchTrack(string name, MchTarget target, IReadOnlyList<MchWaypoint> waypoints, EnMchInterpolation interpolation = EnMchInterpolation.Smooth)
   {
@@ -45,15 +45,12 @@ public sealed record MchTrack
           nameof(waypoints));
     }
 
-    int lookAtCount = copy.Count(waypoint => waypoint.LookAtPoint.HasValue);
-    if (lookAtCount != 0 && lookAtCount != copy.Length)
-      throw new ArgumentException(
-        $"Track '{name}': {lookAtCount} of {copy.Length} waypoints have a look-at point; either all waypoints aim at a point (FromLookAt) or none does.",
-        nameof(waypoints));
+    // Look-at and plain waypoints may be mixed; the sampler blends between aiming and key rotations.
+    MchWaypoint[] lookAtWaypoints = copy.Where(waypoint => waypoint.LookAtPoint.HasValue).ToArray();
 
     Name = name;
     Target = target;
-    UsesLookAt = lookAtCount == copy.Length;
+    LookAtWaypoints = lookAtWaypoints;
     Waypoints = copy;
     Interpolation = interpolation;
   }
@@ -71,10 +68,16 @@ public sealed record MchTrack
   public EnMchInterpolation Interpolation { get; }
 
   /// <summary>
-  /// Gets whether every waypoint has a look-at point: the sampler then interpolates the point and re-aims every frame,
-  /// so the object keeps facing it between waypoints.
+  /// Gets the waypoints that have a look-at point, in time order; empty when none has one. The sampler interpolates
+  /// the look-at point over these only (held before the first and after the last of them).
   /// </summary>
-  public bool UsesLookAt { get; }
+  public IReadOnlyList<MchWaypoint> LookAtWaypoints { get; }
+
+  /// <summary>
+  /// Gets whether at least one waypoint has a look-at point. Near look-at waypoints the object aims at the
+  /// interpolated point every frame; towards plain waypoints the aim fades smoothly into the key rotations.
+  /// </summary>
+  public bool UsesLookAt => LookAtWaypoints.Count > 0;
 
   /// <summary>Gets the time of the last waypoint: the track holds its last pose from then on.</summary>
   public float EndSeconds => Waypoints[^1].TimeSeconds;

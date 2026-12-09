@@ -12,9 +12,10 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Data;
 /// the constructor takes a raw quaternion.
 /// </para>
 /// <para>
-/// A waypoint with a <see cref="LookAtPoint"/> makes the object aim at a point: when every waypoint of a track has one,
-/// the sampler interpolates the point and re-aims every frame, so the object keeps facing it between waypoints too
-/// (interpolating two key rotations would not; see <c>Docs/Extra/MACHINIMA.md</c>).
+/// A waypoint with a <see cref="LookAtPoint"/> makes the object aim at a point: the sampler interpolates the point and
+/// re-aims every frame, so the object keeps facing it between look-at waypoints too (interpolating two key rotations
+/// would not). Look-at and plain waypoints can be mixed in one track; the aim fades in and out smoothly between them
+/// (see <c>Docs/Extra/MACHINIMA.md</c>).
 /// </para>
 /// </remarks>
 public sealed record MchWaypoint
@@ -65,9 +66,10 @@ public sealed record MchWaypoint
   public EnMchEasing Easing { get; }
 
   /// <summary>
-  /// Gets the world point the object aims at, or null for a plain rotation key. In a track where every waypoint has
-  /// one, the rotation is derived each frame from the interpolated point; <see cref="Rotation"/> is then the aim at
-  /// this waypoint and serves as a fallback when the aim is undefined.
+  /// Gets the world point the object aims at, or null for a plain rotation key. Around look-at waypoints the rotation is
+  /// derived each frame from the interpolated point. <see cref="Rotation"/> should then be the aim at this waypoint
+  /// (<see cref="FromLookAt"/> ensures it): it is the key rotation blended against towards plain waypoints, and the
+  /// fallback when the aim is undefined.
   /// </summary>
   public Vector3? LookAtPoint { get; }
 

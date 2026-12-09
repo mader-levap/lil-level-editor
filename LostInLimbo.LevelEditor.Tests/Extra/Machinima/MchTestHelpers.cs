@@ -32,6 +32,25 @@ internal static class MchTestHelpers
   }
 
   /// <summary>
+  /// Gets the angle between two rotations in degrees (q and −q count as the same rotation).
+  /// </summary>
+  /// <param name="a">First rotation.</param>
+  /// <param name="b">Second rotation.</param>
+  /// <returns>Angle in [0, 180].</returns>
+  public static float AngleDegrees(Quaternion a, Quaternion b)
+  {
+    float dot = MathF.Min(1f, MathF.Abs(Quaternion.Dot(Quaternion.Normalize(a), Quaternion.Normalize(b))));
+    return MathUtil.RadiansToDegrees(2f * MathF.Acos(dot));
+  }
+
+  /// <summary>
+  /// Builds a pure yaw rotation from degrees.
+  /// </summary>
+  /// <param name="degrees">Yaw in degrees; positive turns left (towards −X when looking along −Z).</param>
+  /// <returns>Rotation.</returns>
+  public static Quaternion Yaw(float degrees) => Quaternion.RotationYawPitchRoll(MathUtil.DegreesToRadians(degrees), 0f, 0f);
+
+  /// <summary>
   /// Gets the forward direction (local −Z) of a rotation in world space.
   /// </summary>
   /// <param name="rotation">Rotation.</param>

@@ -45,7 +45,7 @@ All types are immutable `sealed record`s. Constructors validate their input and 
 | Type | Contents |
 |---|---|
 | `MchAnimation` | `Name`, `Tracks` (≥ 1), `PreRollSeconds` (hold first poses, so recording can start cleanly), `PostRollSeconds` (hold last poses). `DurationSeconds` = pre-roll + longest track + post-roll. |
-| `MchTrack` | `Name`, `Target`, `Waypoints` (≥ 1, strictly rising times, first ≥ 0), `Interpolation` (default `Smooth`). One track animates one object. `UsesLookAt` when every waypoint has a look-at point; a mix of look-at and plain waypoints is rejected (all or none). |
+| `MchTrack` | `Name`, `Target`, `Waypoints` (≥ 1, strictly rising times, first ≥ 0), `Interpolation` (default `Smooth`). One track animates one object. Look-at and plain waypoints can be mixed: `LookAtWaypoints` lists the look-at ones, `UsesLookAt` is true when there is at least one. |
 | `MchTarget` | `Kind` (`MainCamera`, `EntityByName`) and `EntityName`. Factories `MchTarget.MainCamera`, `MchTarget.Entity(name)`. |
 | `MchWaypoint` | `TimeSeconds` (relative to the end of pre-roll), `Position`, `Rotation` (normalized), `Easing` — applies to the segment that **leaves** this waypoint. Optional `LookAtPoint` (set by `FromLookAt`). Factories `FromLookAt(...)` and `FromYawPitchRoll(...)`. |
 | `MchPose` | `Position` + `Rotation`: what the sampler returns for one track at one time. |
@@ -53,7 +53,8 @@ All types are immutable `sealed record`s. Constructors validate their input and 
 | `EnMchInterpolation` | `Linear` (lerp + slerp) or `Smooth` (time-knotted cubic Hermite / Catmull-Rom position + squad rotation). |
 
 Planned extensions (later phases): field of view and other camera channels on `MchWaypoint`, visibility and
-timed events on `MchTrack`, anchors on `MchTarget`/`MchWaypoint`.
+timed events on `MchTrack`, anchors on `MchTarget`/`MchWaypoint`, a per-waypoint aim weight (for example 0.5 for
+"half aiming"; today it is 1 for look-at waypoints and 0 for plain ones).
 
 ## Evaluation
 
@@ -69,9 +70,32 @@ timed events on `MchTrack`, anchors on `MchTarget`/`MchWaypoint`.
     shortest-path `Slerp`, which sends turns over about 120° between neighbouring keys the wrong way; see
     `Docs/Stride/STRIDE-MATH.md`. All key quaternions of a track are sign-aligned to their predecessor first, so the
     turn from key to key takes the short way.
-  - **Look-at tracks** (`UsesLookAt`): the look-at point is interpolated like the position (same easing and
-    interpolation), and the rotation is re-aimed at it for every sample (`MchWaypoint.TryLookRotation`, no roll). If the
-    aim is undefined (point on the object, or straight above or below it), the interpolated key rotation is used.
+  - **Look-at** (tracks with `UsesLookAt`): see "Look-at and mixing" below.
+- `MchPlayback`: plain state machine (start, advance by delta time, finished, sample a track). Handles pre/post-roll,
+  so the script has no timing logic.
+
+### Look-at and mixing
+
+A track can mix look-at waypoints (`FromLookAt`) and plain ones (`FromYawPitchRoll`, constructor). Three channels are
+sampled and blended:
+
+1. **Key rotation:** the interpolated `Rotation` of all waypoints (squad or slerp, as above). `FromLookAt` stores the
+   aimed rotation, so look-at waypoints take part too.
+2. **Look-at point:** interpolated over the look-at waypoints only (`LookAtWaypoints`), with the track's interpolation
+   and the easing of the look-at sub-segment's start waypoint. Held before the first and after the last of them.
+3. **Aim weight:** 1 at look-at waypoints, 0 at plain ones. Inside a segment it is blended with smoothstep
+   (3t² − 2t³ of the eased segment time), so the handover starts and ends with no jump in turning speed.
+
+Rotation = key rotation slerped towards the rotation aimed at the point (`MchWaypoint.TryLookRotation`, no roll) by
+the aim weight. If the aim is undefined (point on the object, or straight above or below it), the key rotation is
+used. At each waypoint time the result is that waypoint's own pose. A track of only look-at or only plain waypoints has
+a constant weight and behaves as before mixing existed.
+
+Examples:
+
+- `plain → look-at → plain`: starts on a fixed framing, eases into tracking the subject, eases out to the last framing.
+- `look-at → plain`: keeps aiming at the first point while easing towards the plain framing.
+- `look-at A → plain → look-at B`: the point glides from A's point to B's while the aim fades out and back in.
 
 ### Why look-at needs its own channel
 
@@ -79,8 +103,6 @@ Interpolating two key rotations turns the object at the interpolation's own pace
 different pace. On a fast pass the turn must be slow far from the point and fast at the closest approach. Example: a
 straight 2 s pass that comes 11 units from the point with a 140° turn: interpolated key rotations lead the point by
 up to about 16°, then lag it by about 11°, so the point swings across the frame. Re-aiming every sample keeps it centred.
-- `MchPlayback`: plain state machine (start, advance by delta time, finished, sample a track). Handles pre/post-roll,
-  so the script has no timing logic.
 
 ## Playback
 
@@ -101,7 +123,8 @@ up to about 16°, then lag it by about 11°, so the point swings across the fram
 2. Fly the editor camera to each spot of the planned path and press **Ctrl+F12**; copy the logged lines.
 3. Paste them into an animation class in `Extra/Machinima/Animations/`, fix up the times (first argument) and
    easing, and select the animation in `MchAnimationCatalog`. To keep the camera on a subject, write the waypoints
-   with `MchWaypoint.FromLookAt(time, position, subjectPoint)` instead (every waypoint of the track).
+   with `MchWaypoint.FromLookAt(time, position, subjectPoint)` instead. Look-at and plain waypoints can be mixed to
+   ease onto and off the subject (see "Look-at and mixing").
 4. Rebuild, generate the same seed, turn off the debug overlay, start recording, press **F12**.
 
 ## Hooking up (Game Studio)

@@ -296,6 +296,140 @@ public sealed class MchTrackSamplerTests
     MchTestHelpers.AssertNear(lookAt, pose.Position);
   }
 
+  #region Mixed look-at and plain waypoints
+
+  /// <summary>
+  /// Look-at then plain: the track starts aimed at the point and ends on the plain rotation, in both interpolations.
+  /// </summary>
+  [Theory]
+  [InlineData(EnMchInterpolation.Linear)]
+  [InlineData(EnMchInterpolation.Smooth)]
+  public void Sample_MixedLookAtThenPlain_HitsBothEnds(EnMchInterpolation interpolation)
+  {
+    // Arrange: Camera at the origin; aims along −Z at 0 s, then yaw 90° at 2 s.
+    var track = new MchTrack(
+      "t",
+      MchTarget.MainCamera,
+      [
+        MchWaypoint.FromLookAt(0f, Vector3.Zero, new Vector3(0f, 0f, -10f)),
+        MchWaypoint.FromYawPitchRoll(2f, Vector3.Zero, 90f, 0f, 0f),
+      ],
+      interpolation);
+
+    // Act: Sample at both waypoints.
+    MchPose start = MchTrackSampler.Sample(track, 0f);
+    MchPose end = MchTrackSampler.Sample(track, 2f);
+
+    // Assert: Aimed at the start, plain rotation at the end.
+    MchTestHelpers.AssertSameRotation(Quaternion.Identity, start.Rotation);
+    MchTestHelpers.AssertSameRotation(MchTestHelpers.Yaw(90f), end.Rotation);
+  }
+
+  /// <summary>
+  /// Look-at then plain, half way: aim weight 0.5 blends the aimed rotation (yaw 0°) and the key rotation (yaw 45°),
+  /// giving yaw 22.5°.
+  /// </summary>
+  [Fact]
+  public void Sample_MixedLookAtThenPlain_MiddleBlendsAimAndKey()
+  {
+    // Arrange: Camera at the origin; aims along −Z at 0 s, then yaw 90° at 2 s.
+    var track = new MchTrack(
+      "t",
+      MchTarget.MainCamera,
+      [
+        MchWaypoint.FromLookAt(0f, Vector3.Zero, new Vector3(0f, 0f, -10f)),
+        MchWaypoint.FromYawPitchRoll(2f, Vector3.Zero, 90f, 0f, 0f),
+      ],
+      EnMchInterpolation.Linear);
+
+    // Act: Sample half way.
+    MchPose pose = MchTrackSampler.Sample(track, 1f);
+
+    // Assert: Half way between aim (0°) and key (45°).
+    MchTestHelpers.AssertSameRotation(MchTestHelpers.Yaw(22.5f), pose.Rotation);
+  }
+
+  /// <summary>
+  /// The aim fades out with zero slope: just before the plain waypoint the rotation is within 0.1° of the key
+  /// rotation, although aim and key differ by about 90° there. A linear fade would still be about 0.9° off.
+  /// </summary>
+  [Fact]
+  public void Sample_MixedLookAtThenPlain_FadesOutSmoothly()
+  {
+    // Arrange: Camera at the origin; aims along −Z at 0 s, then yaw 90° at 2 s.
+    var track = new MchTrack(
+      "t",
+      MchTarget.MainCamera,
+      [
+        MchWaypoint.FromLookAt(0f, Vector3.Zero, new Vector3(0f, 0f, -10f)),
+        MchWaypoint.FromYawPitchRoll(2f, Vector3.Zero, 90f, 0f, 0f),
+      ],
+      EnMchInterpolation.Linear);
+
+    // Act: Sample 0.02 s before the plain waypoint.
+    MchPose pose = MchTrackSampler.Sample(track, 1.98f);
+
+    // Assert: Close to the key rotation there (slerp at 0.99 → yaw 89.1°).
+    float offDegrees = MchTestHelpers.AngleDegrees(MchTestHelpers.Yaw(89.1f), pose.Rotation);
+    Assert.True(offDegrees < 0.1f, $"The rotation is {offDegrees:0.000}° off the key rotation just before the plain waypoint.");
+  }
+
+  /// <summary>
+  /// Plain then look-at: before the only look-at waypoint its point is held, so half way the aimed part already points
+  /// at it: aim (yaw −90°) and key (yaw −45°) blend to yaw −67.5°.
+  /// </summary>
+  [Fact]
+  public void Sample_MixedPlainThenLookAt_HoldsLookAtPoint()
+  {
+    // Arrange: Camera at the origin; plain identity at 0 s, aims at +X at 2 s.
+    var track = new MchTrack(
+      "t",
+      MchTarget.MainCamera,
+      [
+        new MchWaypoint(0f, Vector3.Zero, Quaternion.Identity),
+        MchWaypoint.FromLookAt(2f, Vector3.Zero, new Vector3(10f, 0f, 0f)),
+      ],
+      EnMchInterpolation.Linear);
+
+    // Act: Sample half way.
+    MchPose pose = MchTrackSampler.Sample(track, 1f);
+
+    // Assert: Yaw −67.5°.
+    MchTestHelpers.AssertSameRotation(MchTestHelpers.Yaw(-67.5f), pose.Rotation);
+  }
+
+  /// <summary>
+  /// Look-at, plain, look-at: the look-at point glides over the look-at waypoints only, skipping the plain one; at the
+  /// plain waypoint the plain rotation is used.
+  /// </summary>
+  [Fact]
+  public void Sample_MixedLookAtPlainLookAt_PointSkipsPlainWaypoint()
+  {
+    // Arrange: Camera at the origin. Look-at point moves from (0, 0, −10) at 0 s to (10, 0, 0) at 2 s; at 1 s it is
+    // (5, 0, −5). The plain waypoint at 1 s aims there too (yaw −45°).
+    var track = new MchTrack(
+      "t",
+      MchTarget.MainCamera,
+      [
+        MchWaypoint.FromLookAt(0f, Vector3.Zero, new Vector3(0f, 0f, -10f)),
+        new MchWaypoint(1f, Vector3.Zero, MchTestHelpers.Yaw(-45f)),
+        MchWaypoint.FromLookAt(2f, Vector3.Zero, new Vector3(10f, 0f, 0f)),
+      ],
+      EnMchInterpolation.Linear);
+
+    // Act: Sample at the plain waypoint and half way to it.
+    MchPose atPlain = MchTrackSampler.Sample(track, 1f);
+    MchPose halfWay = MchTrackSampler.Sample(track, 0.5f);
+
+    // Assert: Plain rotation at 1 s. At 0.5 s: key yaw −22.5°; the point is (2.5, 0, −7.5), aim yaw −18.43°;
+    // weight 0.5 blends them to −20.47°. (Holding the first point would give −11.25°.)
+    MchTestHelpers.AssertSameRotation(MchTestHelpers.Yaw(-45f), atPlain.Rotation);
+    float aimDegrees = MathUtil.RadiansToDegrees(MathF.Atan(2.5f / 7.5f));
+    MchTestHelpers.AssertSameRotation(MchTestHelpers.Yaw(-(22.5f + aimDegrees) / 2f), halfWay.Rotation);
+  }
+
+  #endregion
+
   /// <summary>A single-waypoint track is constant.</summary>
   [Fact]
   public void Sample_SingleWaypoint_IsConstant()
