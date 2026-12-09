@@ -17,6 +17,12 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Evaluation;
 /// across segments of different lengths; end tangents are one-sided) and squad for rotation.
 /// </para>
 /// <para>Quaternions are sign-aligned to their neighbour before interpolation, so rotation takes the short way.</para>
+/// <para>
+/// In a look-at track (<see cref="MchTrack.UsesLookAt"/>) the look-at point is interpolated like the position and the
+/// rotation is re-aimed at it for every sample, so the object keeps facing the point between waypoints. Interpolating
+/// the key rotations instead lets the aim drift off the point during fast passes. When the aim is undefined (point on
+/// the object, or straight above or below it), the interpolated key rotation is used.
+/// </para>
 /// </remarks>
 public static class MchTrackSampler
 {
@@ -45,14 +51,59 @@ public static class MchTrackSampler
     float segmentSeconds = end.TimeSeconds - start.TimeSeconds;
     float eased = MchEasingFunctions.Apply(start.Easing, (timeSeconds - start.TimeSeconds) / segmentSeconds);
 
+    Vector3 position = InterpolateVector(track, segment, eased, PositionOf);
+    if (track.UsesLookAt)
+    {
+      Vector3 lookAtPoint = InterpolateVector(track, segment, eased, LookAtPointOf);
+      if (MchWaypoint.TryLookRotation(lookAtPoint - position, out Quaternion aimed)) return new MchPose(position, aimed);
+    }
+    return new MchPose(position, InterpolateRotation(track, segment, eased));
+  }
+
+  /// <summary>Selects a waypoint's position.</summary>
+  /// <param name="waypoint">Waypoint.</param>
+  /// <returns>Position.</returns>
+  private static Vector3 PositionOf(MchWaypoint waypoint) => waypoint.Position;
+
+  /// <summary>Selects a waypoint's look-at point; only called on look-at tracks, where every waypoint has one.</summary>
+  /// <param name="waypoint">Waypoint.</param>
+  /// <returns>Look-at point.</returns>
+  private static Vector3 LookAtPointOf(MchWaypoint waypoint) => waypoint.LookAtPoint.GetValueOrDefault();
+
+  /// <summary>
+  /// Interpolates a vector channel (position or look-at point) inside a segment with the track's interpolation.
+  /// </summary>
+  /// <param name="track">Track.</param>
+  /// <param name="segment">Index of the segment's start waypoint.</param>
+  /// <param name="t">Eased local time in [0, 1].</param>
+  /// <param name="select">Selects the channel from a waypoint.</param>
+  /// <returns>Interpolated value.</returns>
+  private static Vector3 InterpolateVector(MchTrack track, int segment, float t, Func<MchWaypoint, Vector3> select)
+  {
+    IReadOnlyList<MchWaypoint> waypoints = track.Waypoints;
     return track.Interpolation switch
     {
-      EnMchInterpolation.Linear => new MchPose(
-        Vector3.Lerp(start.Position, end.Position, eased),
-        Quaternion.Normalize(Quaternion.Slerp(start.Rotation, AlignTo(end.Rotation, start.Rotation), eased))),
-      EnMchInterpolation.Smooth => new MchPose(
-        SmoothPosition(waypoints, segment, eased),
-        SmoothRotation(waypoints, segment, eased)),
+      EnMchInterpolation.Linear => Vector3.Lerp(select(waypoints[segment]), select(waypoints[segment + 1]), t),
+      EnMchInterpolation.Smooth => SmoothVector(waypoints, segment, t, select),
+      _ => throw new InvalidOperationException($"Unknown interpolation {track.Interpolation}."),
+    };
+  }
+
+  /// <summary>
+  /// Interpolates the key rotations inside a segment with the track's interpolation.
+  /// </summary>
+  /// <param name="track">Track.</param>
+  /// <param name="segment">Index of the segment's start waypoint.</param>
+  /// <param name="t">Eased local time in [0, 1].</param>
+  /// <returns>Normalized rotation.</returns>
+  private static Quaternion InterpolateRotation(MchTrack track, int segment, float t)
+  {
+    IReadOnlyList<MchWaypoint> waypoints = track.Waypoints;
+    Quaternion start = waypoints[segment].Rotation;
+    return track.Interpolation switch
+    {
+      EnMchInterpolation.Linear => Quaternion.Normalize(Quaternion.Slerp(start, AlignTo(waypoints[segment + 1].Rotation, start), t)),
+      EnMchInterpolation.Smooth => SmoothRotation(waypoints, segment, t),
       _ => throw new InvalidOperationException($"Unknown interpolation {track.Interpolation}."),
     };
   }
@@ -78,21 +129,22 @@ public static class MchTrackSampler
   }
 
   /// <summary>
-  /// Evaluates the cubic Hermite position curve inside a segment.
+  /// Evaluates the cubic Hermite curve of a vector channel inside a segment.
   /// </summary>
   /// <param name="waypoints">Waypoints in time order.</param>
   /// <param name="segment">Index of the segment's start waypoint.</param>
   /// <param name="t">Eased local time in [0, 1].</param>
-  /// <returns>Position.</returns>
-  private static Vector3 SmoothPosition(IReadOnlyList<MchWaypoint> waypoints, int segment, float t)
+  /// <param name="select">Selects the channel from a waypoint.</param>
+  /// <returns>Value on the curve.</returns>
+  private static Vector3 SmoothVector(IReadOnlyList<MchWaypoint> waypoints, int segment, float t, Func<MchWaypoint, Vector3> select)
   {
     MchWaypoint start = waypoints[segment];
     MchWaypoint end = waypoints[segment + 1];
     float segmentSeconds = end.TimeSeconds - start.TimeSeconds;
 
     // Velocities (units per second) scaled to the segment's length, as the Hermite basis expects.
-    Vector3 startTangent = Velocity(waypoints, segment) * segmentSeconds;
-    Vector3 endTangent = Velocity(waypoints, segment + 1) * segmentSeconds;
+    Vector3 startTangent = Velocity(waypoints, segment, select) * segmentSeconds;
+    Vector3 endTangent = Velocity(waypoints, segment + 1, select) * segmentSeconds;
 
     float t2 = t * t;
     float t3 = t2 * t;
@@ -100,7 +152,7 @@ public static class MchTrackSampler
     float h10 = t3 - 2f * t2 + t;
     float h01 = -2f * t3 + 3f * t2;
     float h11 = t3 - t2;
-    return h00 * start.Position + h10 * startTangent + h01 * end.Position + h11 * endTangent;
+    return h00 * select(start) + h10 * startTangent + h01 * select(end) + h11 * endTangent;
   }
 
   /// <summary>
@@ -109,12 +161,13 @@ public static class MchTrackSampler
   /// </summary>
   /// <param name="waypoints">Waypoints in time order, at least two.</param>
   /// <param name="index">Waypoint index.</param>
+  /// <param name="select">Selects the channel from a waypoint.</param>
   /// <returns>Velocity in units per second.</returns>
-  private static Vector3 Velocity(IReadOnlyList<MchWaypoint> waypoints, int index)
+  private static Vector3 Velocity(IReadOnlyList<MchWaypoint> waypoints, int index, Func<MchWaypoint, Vector3> select)
   {
     MchWaypoint previous = waypoints[Math.Max(index - 1, 0)];
     MchWaypoint next = waypoints[Math.Min(index + 1, waypoints.Count - 1)];
-    return (next.Position - previous.Position) / (next.TimeSeconds - previous.TimeSeconds);
+    return (select(next) - select(previous)) / (next.TimeSeconds - previous.TimeSeconds);
   }
 
   /// <summary>
@@ -134,11 +187,41 @@ public static class MchTrackSampler
 
     // Own control points: Stride's Quaternion.SquadSetup (inherited from SharpDX) uses Exponential(q) where the
     // inverse belongs and gives wrong curves. Squad = slerp(slerp(q1, q2, t), slerp(a1, b2, t), 2t(1 − t)).
+    // The slerps must not take the shortest path (Stride's Slerp and Squad do): for a large turn the control points
+    // span more than 180°, and a shortest-path slerp would go around the other way.
     Quaternion startControl = SquadControl(before, start, end);
     Quaternion endControl = SquadControl(start, end, after);
-    Quaternion outer = Quaternion.Slerp(start, end, t);
-    Quaternion inner = Quaternion.Slerp(startControl, endControl, t);
-    return Quaternion.Normalize(Quaternion.Slerp(outer, inner, 2f * t * (1f - t)));
+    Quaternion outer = SlerpNoFlip(start, end, t);
+    Quaternion inner = SlerpNoFlip(startControl, endControl, t);
+    return Quaternion.Normalize(SlerpNoFlip(outer, inner, 2f * t * (1f - t)));
+  }
+
+  /// <summary>
+  /// Spherical interpolation along the arc from <paramref name="from"/> to <paramref name="to"/> exactly as given:
+  /// unlike Stride's <c>Quaternion.Slerp</c>, it does not negate <paramref name="to"/>
+  /// when their dot product is negative, so it can take the long way, as squad requires.
+  /// </summary>
+  /// <param name="from">Start quaternion (unit).</param>
+  /// <param name="to">End quaternion (unit).</param>
+  /// <param name="amount">Interpolation amount in [0, 1].</param>
+  /// <returns>Interpolated quaternion (unit up to rounding).</returns>
+  private static Quaternion SlerpNoFlip(Quaternion from, Quaternion to, float amount)
+  {
+    float dot = Math.Clamp(Quaternion.Dot(from, to), -1f, 1f);
+    float angle = MathF.Acos(dot);
+    float sine = MathF.Sin(angle);
+
+    // Nearly equal: linear blend avoids dividing by ~0. (dot ≈ −1, opposite quaternions, is the same rotation
+    // shifted by 360° and does not occur here: neighbours are sign-aligned and control points stay within it.)
+    if (MathF.Abs(sine) < 1e-5f) return Quaternion.Normalize(Quaternion.Lerp(from, to, amount));
+
+    float fromWeight = MathF.Sin((1f - amount) * angle) / sine;
+    float toWeight = MathF.Sin(amount * angle) / sine;
+    return new Quaternion(
+      fromWeight * from.X + toWeight * to.X,
+      fromWeight * from.Y + toWeight * to.Y,
+      fromWeight * from.Z + toWeight * to.Z,
+      fromWeight * from.W + toWeight * to.W);
   }
 
   /// <summary>

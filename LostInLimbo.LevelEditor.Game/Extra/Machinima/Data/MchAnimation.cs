@@ -14,10 +14,10 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Data;
 public sealed record MchAnimation
 {
   /// <summary>Default pre-roll in seconds: a short hold so a recording starts on a still frame.</summary>
-  public const float DefaultPreRollSeconds = 0.5f;
+  public const float DefaultPreRollSeconds = 1.5f;
 
   /// <summary>Default post-roll in seconds: a short hold so a recording ends on a still frame.</summary>
-  public const float DefaultPostRollSeconds = 0.5f;
+  public const float DefaultPostRollSeconds = 1.5f;
 
   /// <summary>
   /// Initializes a new instance of the <see cref="MchAnimation"/> class.

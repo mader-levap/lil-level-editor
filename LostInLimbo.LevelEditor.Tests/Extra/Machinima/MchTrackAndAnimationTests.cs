@@ -55,6 +55,32 @@ public sealed class MchTrackAndAnimationTests
     Assert.Equal(1f, track.EndSeconds);
   }
 
+  /// <summary>Look-at waypoints and plain rotation waypoints cannot be mixed in one track.</summary>
+  [Fact]
+  public void Track_MixedLookAt_Throws()
+  {
+    // Arrange: One look-at waypoint and one plain one.
+    MchWaypoint aimed = MchWaypoint.FromLookAt(0f, Vector3.Zero, new Vector3(0f, 0f, -1f));
+    MchWaypoint plain = At(1f);
+
+    // Act + Assert: Rejected.
+    Assert.Throws<ArgumentException>(() => new MchTrack("t", MchTarget.MainCamera, [aimed, plain]));
+  }
+
+  /// <summary>A track of look-at waypoints reports it; a track of plain ones does not.</summary>
+  [Fact]
+  public void Track_UsesLookAt_ReflectsWaypoints()
+  {
+    // Act: Build one track of each kind.
+    var aimedTrack = new MchTrack(
+      "a", MchTarget.MainCamera, [MchWaypoint.FromLookAt(0f, Vector3.Zero, new Vector3(0f, 0f, -1f))]);
+    var plainTrack = new MchTrack("p", MchTarget.MainCamera, [At(0f)]);
+
+    // Assert: Flag is correct.
+    Assert.True(aimedTrack.UsesLookAt);
+    Assert.False(plainTrack.UsesLookAt);
+  }
+
   /// <summary>An entity target needs a name.</summary>
   [Fact]
   public void Target_EntityWithoutName_Throws()

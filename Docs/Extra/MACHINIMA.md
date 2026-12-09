@@ -7,7 +7,7 @@ Scripted camera (and object) motion for devlog clips, trailers and sneak-peeks. 
 
 | Phase | Content | State |
 |---|---|---|
-| 1 | Data model, engine-free sampler, player script, hardcoded animation, F12 start/stop, Ctrl+F12 pose logging | **in progress** |
+| 1 | Data model, engine-free sampler, player script, hardcoded animation, F12 start/stop, Ctrl+F12 pose logging | **done** |
 | 2 | Save/load animations as JSON; select an animation without recompiling | planned |
 | 3 | In-editor authoring: record/edit waypoints, path preview gizmos, scrubbing | planned |
 | 4 | More channels (FOV, entity visibility, timed events); fixed-timestep capture mode and frame export | planned |
@@ -45,9 +45,9 @@ All types are immutable `sealed record`s. Constructors validate their input and 
 | Type | Contents |
 |---|---|
 | `MchAnimation` | `Name`, `Tracks` (≥ 1), `PreRollSeconds` (hold first poses, so recording can start cleanly), `PostRollSeconds` (hold last poses). `DurationSeconds` = pre-roll + longest track + post-roll. |
-| `MchTrack` | `Name`, `Target`, `Waypoints` (≥ 1, strictly rising times, first ≥ 0), `Interpolation` (default `Smooth`). One track animates one object. |
+| `MchTrack` | `Name`, `Target`, `Waypoints` (≥ 1, strictly rising times, first ≥ 0), `Interpolation` (default `Smooth`). One track animates one object. `UsesLookAt` when every waypoint has a look-at point; a mix of look-at and plain waypoints is rejected (all or none). |
 | `MchTarget` | `Kind` (`MainCamera`, `EntityByName`) and `EntityName`. Factories `MchTarget.MainCamera`, `MchTarget.Entity(name)`. |
-| `MchWaypoint` | `TimeSeconds` (relative to the end of pre-roll), `Position`, `Rotation` (normalized), `Easing` — applies to the segment that **leaves** this waypoint. Factories `FromLookAt(...)` and `FromYawPitchRoll(...)`. |
+| `MchWaypoint` | `TimeSeconds` (relative to the end of pre-roll), `Position`, `Rotation` (normalized), `Easing` — applies to the segment that **leaves** this waypoint. Optional `LookAtPoint` (set by `FromLookAt`). Factories `FromLookAt(...)` and `FromYawPitchRoll(...)`. |
 | `MchPose` | `Position` + `Rotation`: what the sampler returns for one track at one time. |
 | `EnMchEasing` | `Linear`, `EaseIn`, `EaseOut`, `EaseInOut` (cubic). |
 | `EnMchInterpolation` | `Linear` (lerp + slerp) or `Smooth` (time-knotted cubic Hermite / Catmull-Rom position + squad rotation). |
@@ -64,9 +64,21 @@ timed events on `MchTrack`, anchors on `MchTarget`/`MchWaypoint`.
   - **Position, Smooth:** cubic Hermite with tangents `(p[i+1] − p[i−1]) / (t[i+1] − t[i−1])`, time used as the knots,
     so speed stays continuous across segments of different lengths. End tangents are one-sided.
     Easing other than `Linear` breaks that continuity on purpose (for example `EaseInOut` stops at the waypoint).
-  - **Rotation, Smooth:** squad with control points computed in `MchTrackSampler` (Stride's `Quaternion.SquadSetup`
-    is buggy: it uses `Exponential(q)` where the inverse belongs; see `Docs/Stride/STRIDE-MATH.md`). All quaternions of a
-    track are sign-aligned to their predecessor first, so interpolation takes the short way.
+  - **Rotation, Smooth:** squad with control points and blends computed in `MchTrackSampler`. Stride's
+    `Quaternion.SquadSetup` uses `Exponential(q)` where the inverse belongs, and `Quaternion.Squad` blends with the
+    shortest-path `Slerp`, which sends turns over about 120° between neighbouring keys the wrong way; see
+    `Docs/Stride/STRIDE-MATH.md`. All key quaternions of a track are sign-aligned to their predecessor first, so the
+    turn from key to key takes the short way.
+  - **Look-at tracks** (`UsesLookAt`): the look-at point is interpolated like the position (same easing and
+    interpolation), and the rotation is re-aimed at it for every sample (`MchWaypoint.TryLookRotation`, no roll). If the
+    aim is undefined (point on the object, or straight above or below it), the interpolated key rotation is used.
+
+### Why look-at needs its own channel
+
+Interpolating two key rotations turns the object at the interpolation's own pace; keeping a point in view needs a
+different pace. On a fast pass the turn must be slow far from the point and fast at the closest approach. Example: a
+straight 2 s pass that comes 11 units from the point with a 140° turn: interpolated key rotations lead the point by
+up to about 16°, then lag it by about 11°, so the point swings across the frame. Re-aiming every sample keeps it centred.
 - `MchPlayback`: plain state machine (start, advance by delta time, finished, sample a track). Handles pre/post-roll,
   so the script has no timing logic.
 
@@ -88,7 +100,8 @@ timed events on `MchTrack`, anchors on `MchTarget`/`MchWaypoint`.
 1. Generate the level with the seed you want to show.
 2. Fly the editor camera to each spot of the planned path and press **Ctrl+F12**; copy the logged lines.
 3. Paste them into an animation class in `Extra/Machinima/Animations/`, fix up the times (first argument) and
-   easing, and select the animation in `MchAnimationCatalog`.
+   easing, and select the animation in `MchAnimationCatalog`. To keep the camera on a subject, write the waypoints
+   with `MchWaypoint.FromLookAt(time, position, subjectPoint)` instead (every waypoint of the track).
 4. Rebuild, generate the same seed, turn off the debug overlay, start recording, press **F12**.
 
 ## Hooking up (Game Studio)

@@ -25,13 +25,11 @@ public static class MchRoomSneakPeek
       "Camera",
       MchTarget.MainCamera,
       [
-        MchWaypoint.FromLookAt(0f, new Vector3(10f, 2.6f, -10f), Focus),
-        MchWaypoint.FromLookAt(2f, new Vector3(12f, 4f, 2f), Focus),
-        MchWaypoint.FromLookAt(4f, new Vector3(4f, 6f, 11f), Focus),
-        MchWaypoint.FromLookAt(6f, new Vector3(-6f, 3f, 6f), Focus),
+        MchWaypoint.FromLookAt(0f, new Vector3(-15f, 1.33f, 27f), Focus),
+        MchWaypoint.FromLookAt(2f, new Vector3(27f, 1.33f, -15f), Focus),
       ],
       EnMchInterpolation.Smooth);
 
-    return new MchAnimation("Room sneak-peek", [camera]);
+    return new MchAnimation("Room sneak-peek", [camera], 0, 0);
   }
 }

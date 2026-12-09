@@ -18,7 +18,10 @@ public sealed record MchTrack
   /// <param name="waypoints">At least one waypoint; times strictly rising, the first one at or after 0. Copied.</param>
   /// <param name="interpolation">How the track interpolates between waypoints.</param>
   /// <exception cref="ArgumentNullException">An argument or a waypoint is null.</exception>
-  /// <exception cref="ArgumentException">The name is empty, there is no waypoint, times are not strictly rising or start below 0, or the interpolation is unknown.</exception>
+  /// <exception cref="ArgumentException">
+  /// The name is empty, there is no waypoint, times are not strictly rising or start below 0, the interpolation is
+  /// unknown, or only some waypoints have a look-at point (all or none must have one).
+  /// </exception>
   public MchTrack(string name, MchTarget target, IReadOnlyList<MchWaypoint> waypoints, EnMchInterpolation interpolation = EnMchInterpolation.Smooth)
   {
     ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -42,8 +45,15 @@ public sealed record MchTrack
           nameof(waypoints));
     }
 
+    int lookAtCount = copy.Count(waypoint => waypoint.LookAtPoint.HasValue);
+    if (lookAtCount != 0 && lookAtCount != copy.Length)
+      throw new ArgumentException(
+        $"Track '{name}': {lookAtCount} of {copy.Length} waypoints have a look-at point; either all waypoints aim at a point (FromLookAt) or none does.",
+        nameof(waypoints));
+
     Name = name;
     Target = target;
+    UsesLookAt = lookAtCount == copy.Length;
     Waypoints = copy;
     Interpolation = interpolation;
   }
@@ -59,6 +69,12 @@ public sealed record MchTrack
 
   /// <summary>Gets how the track interpolates between waypoints.</summary>
   public EnMchInterpolation Interpolation { get; }
+
+  /// <summary>
+  /// Gets whether every waypoint has a look-at point: the sampler then interpolates the point and re-aims every frame,
+  /// so the object keeps facing it between waypoints.
+  /// </summary>
+  public bool UsesLookAt { get; }
 
   /// <summary>Gets the time of the last waypoint: the track holds its last pose from then on.</summary>
   public float EndSeconds => Waypoints[^1].TimeSeconds;

@@ -169,6 +169,133 @@ public sealed class MchTrackSamplerTests
     MchTestHelpers.AssertSameRotation(Quaternion.RotationYawPitchRoll(MathUtil.DegreesToRadians(45f), 0f, 0f), pose.Rotation);
   }
 
+  /// <summary>
+  /// Smooth rotation through a large turn between two waypoints (140° yaw) turns steadily the right way. Regression:
+  /// squad's inner control points then span more than 180°, and a shortest-path slerp went the other way around,
+  /// swinging the camera about 180° off in the middle of the segment.
+  /// </summary>
+  [Fact]
+  public void Sample_SmoothLargeTurn_TurnsTheRightWay()
+  {
+    // Arrange: Yaw 0° to 140° in 2 s.
+    var track = new MchTrack(
+      "t",
+      MchTarget.MainCamera,
+      [
+        MchWaypoint.FromYawPitchRoll(0f, Vector3.Zero, 0f, 0f, 0f),
+        MchWaypoint.FromYawPitchRoll(2f, Vector3.Zero, 140f, 0f, 0f),
+      ],
+      EnMchInterpolation.Smooth);
+
+    // Act: Sample the middle and a sequence of times.
+    MchPose middle = MchTrackSampler.Sample(track, 1f);
+    float previousYaw = -1f;
+    var yaws = new List<float>();
+    for (int step = 0; step <= 20; step++)
+    {
+      float yaw = MathUtil.RadiansToDegrees(MchTrackSampler.Sample(track, step * 0.1f).Rotation.YawPitchRoll.X);
+      yaws.Add(yaw);
+    }
+
+    // Assert: 70° in the middle (symmetric segment); yaw rises steadily from 0° to 140°.
+    MchTestHelpers.AssertSameRotation(Quaternion.RotationYawPitchRoll(MathUtil.DegreesToRadians(70f), 0f, 0f), middle.Rotation);
+    foreach (float yaw in yaws)
+    {
+      Assert.True(yaw >= previousYaw - 1e-3f, $"Yaw goes back: {string.Join(", ", yaws.Select(value => value.ToString("0.0")))}.");
+      previousYaw = yaw;
+    }
+  }
+
+  /// <summary>
+  /// A look-at track keeps aiming at its look-at point between waypoints, not only at them. Regression: a fast
+  /// two-waypoint pass past a point (the route of the room sneak-peek) swung about 15° off the point mid-segment,
+  /// because the two key rotations were interpolated instead of re-aimed every frame.
+  /// </summary>
+  [Theory]
+  [InlineData(EnMchInterpolation.Linear)]
+  [InlineData(EnMchInterpolation.Smooth)]
+  public void Sample_LookAtTrack_AimsAtPointBetweenWaypoints(EnMchInterpolation interpolation)
+  {
+    // Arrange: Straight pass that comes about 11 units from the look-at point.
+    var lookAt = new Vector3(14f, 1f, 14f);
+    var track = new MchTrack(
+      "t",
+      MchTarget.MainCamera,
+      [
+        MchWaypoint.FromLookAt(0f, new Vector3(-17.00f, 1.33f, 26.65f), lookAt),
+        MchWaypoint.FromLookAt(2f, new Vector3(28.96f, 1.33f, -13.98f), lookAt),
+      ],
+      interpolation);
+
+    // Act: Sample along the pass and keep the worst aim error.
+    float worstDegrees = 0f;
+    float worstTime = 0f;
+    for (int step = 0; step <= 40; step++)
+    {
+      float time = step * 0.05f;
+      MchPose pose = MchTrackSampler.Sample(track, time);
+      Vector3 expected = Vector3.Normalize(lookAt - pose.Position);
+      float cosine = Math.Clamp(Vector3.Dot(expected, MchTestHelpers.Forward(pose.Rotation)), -1f, 1f);
+      float errorDegrees = MathUtil.RadiansToDegrees(MathF.Acos(cosine));
+      if (errorDegrees > worstDegrees)
+      {
+        worstDegrees = errorDegrees;
+        worstTime = time;
+      }
+    }
+
+    // Assert: Forward points at the look-at point all along.
+    Assert.True(worstDegrees < 0.5f, $"At {worstTime:0.00} s the camera aims {worstDegrees:0.0}° off the look-at point.");
+  }
+
+  /// <summary>A moving look-at point is interpolated: half way through, the object aims at the middle point.</summary>
+  [Fact]
+  public void Sample_LookAtTrack_MovingPoint_IsInterpolated()
+  {
+    // Arrange: Camera stays put; the look-at point slides from (−5, 0, −10) to (5, 0, −10).
+    var position = new Vector3(0f, 0f, 0f);
+    var track = new MchTrack(
+      "t",
+      MchTarget.MainCamera,
+      [
+        MchWaypoint.FromLookAt(0f, position, new Vector3(-5f, 0f, -10f)),
+        MchWaypoint.FromLookAt(2f, position, new Vector3(5f, 0f, -10f)),
+      ],
+      EnMchInterpolation.Linear);
+
+    // Act: Sample half way.
+    MchPose pose = MchTrackSampler.Sample(track, 1f);
+
+    // Assert: Aims at (0, 0, −10), straight along −Z.
+    MchTestHelpers.AssertNear(-Vector3.UnitZ, MchTestHelpers.Forward(pose.Rotation));
+  }
+
+  /// <summary>
+  /// When the aim is undefined mid-segment (the path runs through the look-at point), sampling does not throw and
+  /// falls back to the interpolated key rotation.
+  /// </summary>
+  [Fact]
+  public void Sample_LookAtTrack_PathThroughPoint_FallsBack()
+  {
+    // Arrange: Straight line along X through the look-at point at the origin; the camera reaches it at 1 s.
+    Vector3 lookAt = Vector3.Zero;
+    var track = new MchTrack(
+      "t",
+      MchTarget.MainCamera,
+      [
+        MchWaypoint.FromLookAt(0f, new Vector3(-4f, 0f, 0f), lookAt),
+        MchWaypoint.FromLookAt(2f, new Vector3(4f, 0f, 0f), lookAt),
+      ],
+      EnMchInterpolation.Linear);
+
+    // Act: Sample exactly at the point.
+    MchPose pose = MchTrackSampler.Sample(track, 1f);
+
+    // Assert: A valid unit rotation (the key-rotation fallback), at the point.
+    Assert.Equal(1f, pose.Rotation.Length(), MchTestHelpers.Tolerance);
+    MchTestHelpers.AssertNear(lookAt, pose.Position);
+  }
+
   /// <summary>A single-waypoint track is constant.</summary>
   [Fact]
   public void Sample_SingleWaypoint_IsConstant()

@@ -5,6 +5,8 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Animations;
 /// </summary>
 public enum EnMchAnimationId
 {
-  /// <summary>Short camera flyby around a generated room (<see cref="MchRoomSneakPeek"/>).</summary>
-  RoomSneakPeek = 0,
+  /// <summary>Circling around a generated room (<see cref="MchRoomCirclingAround"/>).</summary>
+  RoomCirclingAround = 0,
+  /// <summary>Short camera flyby of a generated room (<see cref="MchRoomSneakPeek"/>).</summary>
+  RoomSneakPeek = 1,
 }

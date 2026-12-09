@@ -2,10 +2,13 @@
 
 Lessons about `Stride.Core.Mathematics` (Stride 4.4.3) learned in this project.
 
-## 1. `Quaternion.SquadSetup` is broken — do not use it
+## 1. `Quaternion.SquadSetup` and `Quaternion.Squad` are broken — do not use them
 
 Found in machinima phase 1 (`Docs/Extra/MACHINIMA.md`). Not reported upstream as of 2026-12-09; a ready-to-paste
-issue is in [STRIDE-ISSUE-SQUADSETUP.md](STRIDE-ISSUE-SQUADSETUP.md).
+issue is in [Issues/STRIDE-ISSUE-SQUADSETUP.md](Issues/STRIDE-ISSUE-SQUADSETUP.md).
+
+Two separate problems: `SquadSetup` computes wrong control points (most of this section), and `Squad` blends with
+the shortest-path `Slerp`, which breaks large turns (subsection "Second problem" below).
 
 ### Symptom
 
@@ -39,7 +42,7 @@ These are different rotations:
   returns (sin|v|·v/|v|, cos|v|) with v = sin(θ/2)·n. That is a rotation by **2·sin(θ/2)** about **n**.
 - q⁻¹ is a rotation by **−θ** about **n**: other angle, other direction.
 
-`Squad` itself (three slerps), `Exponential`, `Logarithm` and `Slerp` are correct; only the setup is wrong.
+`Exponential`, `Logarithm` and `Slerp` are correct. `Squad` has its own problem, see "Second problem" below.
 
 The code is inherited from SharpDX. The last commits to the file (2023–2025) are refactors and do not touch it.
 
@@ -59,13 +62,25 @@ Stride: `Exponential(q)` rotates by 2·sin(20.8°) ≈ 40.6° about the same axi
 its log is ≈ 41.1° (half-angle); the control point becomes ≈ 41.6° − 41.1° ≈ 0.5°, almost the identity. So at
 t = 0.5 the result is about slerp(q, identity, 0.5) ≈ 21°. Measured: 21.05°.
 
+### Second problem: `Squad` takes the shortest path
+
+`Squad` (lines 1183–1188) blends with `Slerp`, which negates `end` when the dot product is negative (`Sign(dot)`,
+lines 1109 and 1117). Squad's control points lie *outside* the segment (a quarter of the neighbouring turns beyond each
+key), so for a large turn the inner pair spans more than 180°. Two keys 140° apart with repeated ends give control
+points at −35° and 175°: 210° apart, so the shortest path goes the other way around and the middle lands 90° off.
+This happens once neighbouring keys differ by more than about 120°. Squad needs a slerp that follows the arc as given;
+shortest-path alignment belongs to the keys, not to the blends.
+
+We hit this in the machinima: a two-waypoint look-at pass with a 140° turn swung the camera about 86° off mid-way.
+
 ### Measured (4.4.3 binary, standalone repro)
 
-| Case | Expected at t = 0.5 | Stride | With inverse instead of `Exponential` |
-|---|---|---|---|
-| A: q0 = q1 = q2 = q3 (yaw 0.7, pitch 0.2 rad) | 41.65° | 21.05° | 41.65° |
-| B: yaw 0°, 30°, 60°, 90°; middle of 30° → 60° | 45.00° | 22.88° | 45.00° |
-| C: all identity | 0.00° | 0.00° | 0.00° |
+| Case | Expected at t = 0.5 | Stride as is | Fixed setup + Stride `Squad` | Fixed setup + no-flip squad |
+|---|---|---|---|---|
+| A: q0 = q1 = q2 = q3 (yaw 0.7, pitch 0.2 rad) | 41.65° | 21.05° | 41.65° | 41.65° |
+| B: yaw 0°, 30°, 60°, 90°; middle of 30° → 60° | 45.00° | 22.88° | 45.00° | 45.00° |
+| C: all identity | 0.00° | 0.00° | 0.00° | 0.00° |
+| D: yaw 0°, 0°, 140°, 140°; middle of 0° → 140° | 70.00° | 39.04° | 20.00° (90° off) | 70.00° |
 
 The repro code is in the issue draft.
 
@@ -74,12 +89,14 @@ The repro code is in the issue draft.
 Stride's `left * right` (`Quaternion.Multiply`) computes the Hamilton product **right ⊗ left** (checked in the source), so the
 rotation `left` is applied first, then `right`. Mind this when porting textbook quaternion
 formulas. For `SquadSetup` it does not matter: with Stride's order the expression is the mirrored form of the same
-formula (q·exp(X) = exp(qXq⁻¹)·q), so replacing `Exponential(q)` with `Invert(q)` is the complete fix.
+formula (q·exp(X) = exp(qXq⁻¹)·q), so replacing `Exponential(q)` with `Invert(q)` fixes the setup.
 
 ### What we do
 
 - `MchTrackSampler` (`Extra/Machinima/Evaluation/`) computes control points itself (`SquadControl`) with an explicit
-  Hamilton product (`Hamilton`) and its own unit-quaternion `Log`/`Exp`, and blends with Stride's `Slerp` (correct).
-- Guarding tests: `MchTrackSamplerTests.Sample_SmoothSteadyYaw_StaysSteady` (case B) and
-  `Sample_OppositeSignQuaternions_TakeShortWay(Smooth)` (case A; this is the test that found the bug).
-- When Stride fixes it, `SquadControl` could switch back to `SquadSetup`; the tests above show whether it works.
+  Hamilton product (`Hamilton`) and its own unit-quaternion `Log`/`Exp`, and blends with its own `SlerpNoFlip`.
+  Stride's shortest-path `Slerp` is still used for plain two-key slerp (Linear interpolation), where it is right.
+- Guarding tests in `MchTrackSamplerTests`: `Sample_SmoothSteadyYaw_StaysSteady` (case B),
+  `Sample_OppositeSignQuaternions_TakeShortWay(Smooth)` (case A; it found the setup bug) and
+  `Sample_SmoothLargeTurn_TurnsTheRightWay` (case D; it found the `Squad` bug).
+- When Stride fixes both, the sampler could switch back to `SquadSetup` + `Squad`; the tests above show whether it works.

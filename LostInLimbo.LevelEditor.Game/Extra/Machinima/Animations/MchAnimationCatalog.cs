@@ -26,6 +26,7 @@ public static class MchAnimationCatalog
   /// <exception cref="ArgumentOutOfRangeException">The id is unknown.</exception>
   public static MchAnimation Build(EnMchAnimationId id) => id switch
   {
+    EnMchAnimationId.RoomCirclingAround => MchRoomCirclingAround.Build(),
     EnMchAnimationId.RoomSneakPeek => MchRoomSneakPeek.Build(),
     _ => throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown animation."),
   };
