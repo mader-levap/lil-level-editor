@@ -250,7 +250,8 @@ public static class GumUiFactory
   /// <see cref="ListBoxVisual.MakeHeightSizedToChildren"/> (Gum's default is a fixed 256 px),
   /// up to <see cref="DropDownMaxVisibleRows"/> rows; longer lists scroll. Gum never opens the
   /// list above the combo box (when it does not fit below, Gum slides it up over the combo box),
-  /// so that is done on open (see <see cref="PlaceDropDownAboveIfNeeded"/>).
+  /// so that is done on open (see <see cref="PlaceDropDownAboveIfNeeded"/>). On open, a list
+  /// that scrolls is also centered on the selected row (see <see cref="ScrollSelectionToCenter"/>).
   /// </remarks>
   /// <exception cref="InvalidOperationException">Gum's dropdown list is not a V3 <see cref="ListBoxVisual"/>.</exception>
   public static ComboBox CreateComboBox(float width)
@@ -269,7 +270,8 @@ public static class GumUiFactory
   /// <summary>
   /// Adjusts a just-opened combo box dropdown: removes row keyboard focus, so the selected row
   /// shows Gum's Selected state, caps the list at <see cref="DropDownMaxVisibleRows"/> rows, and
-  /// moves it above the combo box when Gum could not open it below (see <see cref="CreateComboBox"/>).
+  /// moves it above the combo box when Gum could not open it below, and scrolls the selected row
+  /// to the middle (see <see cref="CreateComboBox"/>).
   /// </summary>
   /// <param name="sender">Combo box that opened.</param>
   /// <param name="e">Event data.</param>
@@ -279,6 +281,20 @@ public static class GumUiFactory
     listBox.DoListItemsHaveFocus = false;
     CapDropDownHeight(listBox); // first: placement needs the final height
     PlaceDropDownAboveIfNeeded(listBox, comboBox);
+    ScrollSelectionToCenter(listBox); // last: needs the final height and position
+  }
+
+  /// <summary>
+  /// Scrolls a just-opened dropdown so the selected row sits in the middle of the visible rows,
+  /// instead of the list showing its first rows. Gum's own scroll-on-select runs before
+  /// <see cref="CapDropDownHeight"/> limits the height, when every row still fits, so it does nothing.
+  /// A list that fits without scrolling is not moved.
+  /// </summary>
+  /// <param name="listBox">Dropdown list box (visible, laid out, already capped).</param>
+  private static void ScrollSelectionToCenter(ListBox listBox)
+  {
+    if (listBox.SelectedIndex < 0) return; // nothing selected
+    listBox.ScrollIndexIntoView(listBox.SelectedIndex, ScrollIntoViewStyle.Center);
   }
 
   /// <summary>

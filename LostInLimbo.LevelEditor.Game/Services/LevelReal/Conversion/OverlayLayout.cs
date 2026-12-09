@@ -16,7 +16,7 @@ public static class OverlayLayout
   /// How much a reserved cell's box is shrunk on each side, metres, so it does not z-fight with the floor,
   /// the walls or the box of a neighbouring reserved cell.
   /// </summary>
-  public const float ReservedCellInset = 0.005f;
+  public const float ReservedCellInset = 0.0075f;
 
   /// <summary>
   /// Box of a chunk (<see cref="LilSpace.ChunkBox"/>).
