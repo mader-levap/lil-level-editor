@@ -152,7 +152,9 @@ public static class MchAnimationSerializer
       }
       catch (ArgumentException exception)
       {
-        throw new ArgumentException($"{label}, waypoint {i + 1}: {exception.Message}", exception);
+        string? waypointName = CleanName(data.Waypoints[i]?.Name);
+        string waypointLabel = waypointName == null ? $"waypoint {i + 1}" : $"waypoint {i + 1} ('{waypointName}')";
+        throw new ArgumentException($"{label}, {waypointLabel}: {exception.Message}", exception);
       }
     }
 
@@ -183,12 +185,22 @@ public static class MchAnimationSerializer
   /// Converts one waypoint from file data, applying the rotation rules (see the class remarks).
   /// </summary>
   /// <param name="data">Waypoint data; may be null (a JSON null in the array).</param>
-  /// <returns>The waypoint.</returns>
+  /// <returns>The waypoint, named when the data has a non-empty name.</returns>
   /// <exception cref="ArgumentException">The waypoint is null, a vector has the wrong length, or the rotation is missing or doubled.</exception>
   private static MchWaypoint ToWaypoint(DatMchWaypoint? data)
   {
     if (data == null) throw new ArgumentException("The waypoint is null.");
+    return ToUnnamedWaypoint(data) with { Name = CleanName(data.Name) };
+  }
 
+  /// <summary>
+  /// Converts the pose, time and easing of a waypoint (everything but its name).
+  /// </summary>
+  /// <param name="data">Waypoint data.</param>
+  /// <returns>The waypoint, without a name.</returns>
+  /// <exception cref="ArgumentException">A vector has the wrong length, or the rotation is missing or doubled.</exception>
+  private static MchWaypoint ToUnnamedWaypoint(DatMchWaypoint data)
+  {
     Vector3 position = ToVector3(data.Position ?? throw new ArgumentException("The position is missing."), "position");
     Vector3? lookAt = data.LookAt == null ? null : ToVector3(data.LookAt, "lookAt");
     EnMchEasing easing = data.Easing ?? EnMchEasing.Linear;
@@ -219,6 +231,13 @@ public static class MchAnimationSerializer
     if (rotation is not { } plainRotation) throw new ArgumentException("The rotation is missing: give lookAt, yawPitchRoll or rotation.");
     return new MchWaypoint(data.Time, position, plainRotation, easing);
   }
+
+  /// <summary>
+  /// Normalizes an optional name: trimmed, and null when missing, empty or whitespace.
+  /// </summary>
+  /// <param name="name">Name as given.</param>
+  /// <returns>The name, or null.</returns>
+  private static string? CleanName(string? name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
 
   /// <summary>
   /// Converts a number array to a vector.
@@ -291,6 +310,7 @@ public static class MchAnimationSerializer
 
     return new DatMchWaypoint
     {
+      Name = CleanName(waypoint.Name),
       Time = waypoint.TimeSeconds,
       Position = ToArray(waypoint.Position),
       LookAt = lookAt,

@@ -69,6 +69,9 @@ public sealed record DatMchTarget
 /// </summary>
 public sealed record DatMchWaypoint
 {
+  /// <summary>Optional name, only a label for people; missing or empty means no name. Written first, when set.</summary>
+  public string? Name { get; init; }
+
   /// <summary>Time in seconds from the start of the track (after pre-roll).</summary>
   public float Time { get; init; }
 

@@ -114,6 +114,54 @@ public sealed class MchAnimationSerializerTests
     Assert.Equal(EnMchEasing.EaseIn, track.Waypoints[2].Easing);
   }
 
+  /// <summary>
+  /// Waypoint names: written first when set and left out when not; read back trimmed; a missing, empty or blank name
+  /// reads as no name.
+  /// </summary>
+  [Fact]
+  public void WaypointName_OptionalLabel()
+  {
+    // Arrange: One named and one unnamed waypoint.
+    var animation = new MchAnimation("Named",
+    [
+      new MchTrack("Camera", MchTarget.MainCamera,
+      [
+        MchWaypoint.FromLookAt(0f, new Vector3(5f, 1f, 0f), Vector3.Zero) with { Name = "door" },
+        MchWaypoint.FromYawPitchRoll(2f, new Vector3(0f, 1f, 5f), 0f, 0f, 0f),
+      ]),
+    ]);
+
+    // Act: Write and read back; read a hand-written file with blank and padded names.
+    string json = MchAnimationSerializer.Serialize(animation);
+    MchTrack loaded = MchAnimationSerializer.Deserialize(json).Tracks[0];
+    MchTrack handWritten = MchAnimationSerializer.Deserialize(FileWith("""
+      { "name": "  ", "time": 0, "position": [0, 0, 0], "rotation": [0, 0, 0, 1] },
+      { "name": " lamp ", "time": 1, "position": [0, 0, 0], "rotation": [0, 0, 0, 1] }
+      """)).Tracks[0];
+
+    // Assert: Name first on its line, absent for the unnamed one; names restored.
+    Assert.Contains("{\"name\":\"door\",\"time\":0,", json);
+    Assert.Contains("{\"time\":2,", json);
+    Assert.Equal("door", loaded.Waypoints[0].Name);
+    Assert.Null(loaded.Waypoints[1].Name);
+    Assert.Null(handWritten.Waypoints[0].Name);
+    Assert.Equal("lamp", handWritten.Waypoints[1].Name);
+  }
+
+  /// <summary>An error in a named waypoint names it in the message.</summary>
+  [Fact]
+  public void Deserialize_InvalidNamedWaypoint_MessageHasName()
+  {
+    // Arrange: A named waypoint without rotation.
+    string json = FileWith("""{ "name": "door", "time": 0, "position": [0, 0, 0] }""");
+
+    // Act: Read.
+    var exception = Assert.Throws<ArgumentException>(() => MchAnimationSerializer.Deserialize(json));
+
+    // Assert: Index and name in the message.
+    Assert.Contains("Track 1, waypoint 1 ('door')", exception.Message);
+  }
+
   /// <summary>A look-at waypoint with angles keeps the angles as its key rotation.</summary>
   [Fact]
   public void Deserialize_LookAtWithAngles_KeepsKeyRotation()

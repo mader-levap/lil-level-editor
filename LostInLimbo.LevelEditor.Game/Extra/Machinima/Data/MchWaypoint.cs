@@ -53,6 +53,12 @@ public sealed record MchWaypoint
     LookAtPoint = lookAtPoint;
   }
 
+  /// <summary>
+  /// Gets the optional name of the waypoint, or null. Only a label for people (to refer to the waypoint when talking
+  /// about the animation); it has no effect on playback. Set it with <c>with { Name = ... }</c>.
+  /// </summary>
+  public string? Name { get; init; }
+
   /// <summary>Gets the time of the waypoint in seconds from the start of the track (after pre-roll).</summary>
   public float TimeSeconds { get; }
 

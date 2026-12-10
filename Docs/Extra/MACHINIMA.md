@@ -51,7 +51,7 @@ All types are immutable `sealed record`s. Constructors validate their input and 
 | `MchAnimation` | `Name`, `Tracks` (≥ 1), `PreRollSeconds` (hold first poses, so recording can start cleanly), `PostRollSeconds` (hold last poses), `Loop` (repeat the motion until stopped; default false). `DurationSeconds` = pre-roll + longest track + post-roll (one playthrough). |
 | `MchTrack` | `Name`, `Target`, `Waypoints` (≥ 1, strictly rising times, first ≥ 0), `Interpolation` (default `Smooth`). One track animates one object. Look-at and plain waypoints can be mixed: `LookAtWaypoints` lists the look-at ones, `UsesLookAt` is true when there is at least one. |
 | `MchTarget` | `Kind` (`MainCamera`, `EntityByName`) and `EntityName`. Factories `MchTarget.MainCamera`, `MchTarget.Entity(name)`. |
-| `MchWaypoint` | `TimeSeconds` (relative to the end of pre-roll), `Position`, `Rotation` (normalized), `Easing` — applies to the segment that **leaves** this waypoint. Optional `LookAtPoint` (set by `FromLookAt`). Factories `FromLookAt(...)` and `FromYawPitchRoll(...)`. |
+| `MchWaypoint` | Optional `Name` (label only, no effect), `TimeSeconds` (relative to the end of pre-roll), `Position`, `Rotation` (normalized), `Easing` — applies to the segment that **leaves** this waypoint. Optional `LookAtPoint` (set by `FromLookAt`). Factories `FromLookAt(...)` and `FromYawPitchRoll(...)`. |
 | `MchPose` | `Position` + `Rotation`: what the sampler returns for one track at one time. |
 | `EnMchEasing` | `Linear`, `EaseIn`, `EaseOut`, `EaseInOut` (cubic). |
 | `EnMchInterpolation` | `Linear` (lerp + slerp) or `Smooth` (time-knotted cubic Hermite / Catmull-Rom position + squad rotation). |
@@ -149,7 +149,7 @@ them; `MchLibrary` lists them (invalid files too, with the reason), keeps the se
       "target": {"kind":"MainCamera"},
       "interpolation": "Smooth",
       "waypoints": [
-        {"time":0,"position":[-15,1.33,27],"lookAt":[0,1,0]},
+        {"name":"start","time":0,"position":[-15,1.33,27],"lookAt":[0,1,0]},
         {"time":2,"position":[27,1.33,-15],"yawPitchRoll":[45,-10,0],"easing":"EaseOut"},
         {"time":8,"position":[217,1.33,-205],"rotation":[0,0.38268343,0,0.9238795]}
       ]
@@ -161,6 +161,8 @@ them; `MchLibrary` lists them (invalid files too, with the reason), keeps the se
 - Positions are Stride world coordinates (Y up), vectors are number arrays.
 - Rotation of a waypoint: `lookAt` (aim at a point), or `yawPitchRoll` in degrees, or `rotation` as a quaternion
   `[x, y, z, w]`. `lookAt` may come with one of the other two as its key rotation; without `lookAt`, give exactly one.
+- Waypoint `name` is optional and only a label (to refer to a waypoint, for example in error messages or when asking
+  for changes); missing or empty means no name. It has no effect on playback.
 - Optional, with defaults: `name` (file name), `preRollSeconds`/`postRollSeconds` (1.5), `loop` (false), track
   `name` ("Track N"), `target` (main camera; `{"kind":"EntityByName","entityName":"..."}` for an entity),
   `interpolation` (`Smooth`), `easing` (`Linear`). Unknown members are ignored.
