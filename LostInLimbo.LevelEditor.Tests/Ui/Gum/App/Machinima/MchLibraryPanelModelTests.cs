@@ -55,6 +55,24 @@ public sealed class MchLibraryPanelModelTests
     Assert.Equal("20 s, loops (+1.5 s pre-roll)", loopingDetails?.Length);
   }
 
+  /// <summary>The description is passed on as written (lines kept); an empty one gives no description line.</summary>
+  [Fact]
+  public void Details_Description()
+  {
+    // Arrange: A described and an undescribed entry.
+    MchAnimation animation = Animation("Fly-in", 8f);
+    var described = new MchLibraryEntry("a.json", animation with { Description = "One\nTwo" }, null);
+    var plain = new MchLibraryEntry("b.json", animation, null);
+
+    // Act: Details.
+    string? describedText = MchLibraryPanelModel.Details(described)?.Description;
+    string? plainText = MchLibraryPanelModel.Details(plain)?.Description;
+
+    // Assert: Lines kept; nothing for an empty description.
+    Assert.Equal("One\nTwo", describedText);
+    Assert.Null(plainText);
+  }
+
   /// <summary>Details of an invalid entry show only the file and the problem; nothing selected gives no details.</summary>
   [Fact]
   public void Details_InvalidAndNone()

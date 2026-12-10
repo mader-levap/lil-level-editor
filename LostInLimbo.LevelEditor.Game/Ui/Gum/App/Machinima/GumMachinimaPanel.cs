@@ -47,14 +47,17 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
   /// <summary>Vertical spacing between the card's parts, in pixels.</summary>
   private const float ItemSpacing = 8;
 
-  /// <summary>Width of the card's content, in pixels.</summary>
-  private const float ContentWidth = 440;
+  /// <summary>Width of the whole card, padding included, in pixels.</summary>
+  private const float PanelWidth = 520;
+
+  /// <summary>Width of the card's content (the card without its padding), in pixels.</summary>
+  private const float ContentWidth = PanelWidth - 2 * PanelPadding;
 
   /// <summary>Height of the animation list, in pixels.</summary>
   private const float ListHeight = 220;
 
   /// <summary>Width of the detail labels, in pixels.</summary>
-  private const float DetailLabelWidth = 70;
+  private const float DetailLabelWidth = 110;
 
   /// <summary>Horizontal spacing between the action buttons, in pixels.</summary>
   private const float ButtonSpacing = 6;
@@ -96,7 +99,7 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
   private Label? _emptyText;
 
   /// <summary>Detail rows and their value labels; null until built.</summary>
-  private DetailRow? _fileRow, _lengthRow, _tracksRow, _problemRow;
+  private DetailRow? _fileRow, _descriptionRow, _lengthRow, _tracksRow, _problemRow;
 
   /// <summary>Action buttons; null until built.</summary>
   private Button? _playButton, _deleteButton;
@@ -153,6 +156,7 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
     stack.AddChild(CreateButtons());
 
     _fileRow = new DetailRow(stack, "File");
+    _descriptionRow = new DetailRow(stack, "Description");
     _lengthRow = new DetailRow(stack, "Length");
     _tracksRow = new DetailRow(stack, "Tracks");
     _problemRow = new DetailRow(stack, "Problem");
@@ -351,6 +355,7 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
     MchLibraryEntry? selected = _library.SelectedEntry;
     MchEntryDetails? details = MchLibraryPanelModel.Details(selected);
     _fileRow?.Show(details?.File);
+    _descriptionRow?.Show(details?.Description);
     _lengthRow?.Show(details?.Length);
     _tracksRow?.Show(details?.Tracks);
     _problemRow?.Show(details?.Problem);
@@ -383,7 +388,8 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
   #endregion
 
   /// <summary>
-  /// One detail line: a fixed-width label and a wrapping value, hidden when there is no value.
+  /// One detail line: a fixed-width label and a wrapping value, hidden when there is no value. Both sit at the top of
+  /// the row, so the label stays on the first line of a value that spans lines (wrapped, or with <c>\n</c>).
   /// </summary>
   private sealed class DetailRow
   {
@@ -397,8 +403,14 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
     /// <param name="label">Label text.</param>
     public DetailRow(StackPanel parent, string label)
     {
+      // Built here rather than with GumUiFactory.CreateFormRow, which centres both children vertically.
+      _row = new StackPanel { Orientation = Orientation.Horizontal };
+      Label name = GumUiFactory.CreateLabel(label, EditorTheme.Palette.TextPrimary);
+      name.Width = DetailLabelWidth;
+      name.WidthUnits = DimensionUnitType.Absolute;
+      _row.AddChild(name);
       Value = GumUiFactory.CreateWrappedLabel(string.Empty, EditorTheme.Palette.TextPrimary, ContentWidth - DetailLabelWidth);
-      _row = GumUiFactory.CreateFormRow(label, Value, DetailLabelWidth);
+      _row.AddChild(Value);
       _row.IsVisible = false;
       parent.AddChild(_row);
     }

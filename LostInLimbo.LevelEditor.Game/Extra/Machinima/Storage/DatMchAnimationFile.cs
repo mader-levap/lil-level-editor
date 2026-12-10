@@ -20,6 +20,12 @@ public sealed record DatMchAnimationFile
   /// <summary>Animation name shown in the editor; when missing, the file name is used.</summary>
   public string? Name { get; init; }
 
+  /// <summary>
+  /// Optional description for people; may span lines (<c>\n</c> in JSON). Missing, empty or blank means none.
+  /// Written right after the name, when set.
+  /// </summary>
+  public string? Description { get; init; }
+
   /// <summary>Hold of the first poses before the motion starts, in seconds.</summary>
   public float PreRollSeconds { get; init; } = MchAnimation.DefaultPreRollSeconds;
 

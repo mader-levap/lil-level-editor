@@ -48,7 +48,7 @@ All types are immutable `sealed record`s. Constructors validate their input and 
 
 | Type | Contents |
 |---|---|
-| `MchAnimation` | `Name`, `Tracks` (≥ 1), `PreRollSeconds` (hold first poses, so recording can start cleanly), `PostRollSeconds` (hold last poses), `Loop` (repeat the motion until stopped; default false). `DurationSeconds` = pre-roll + longest track + post-roll (one playthrough). |
+| `MchAnimation` | `Name`, optional `Description` (free text, may span lines with `\n`; empty when none; no effect on playback), `Tracks` (≥ 1), `PreRollSeconds` (hold first poses, so recording can start cleanly), `PostRollSeconds` (hold last poses), `Loop` (repeat the motion until stopped; default false). `DurationSeconds` = pre-roll + longest track + post-roll (one playthrough). |
 | `MchTrack` | `Name`, `Target`, `Waypoints` (≥ 1, strictly rising times, first ≥ 0), `Interpolation` (default `Smooth`). One track animates one object. Look-at and plain waypoints can be mixed: `LookAtWaypoints` lists the look-at ones, `UsesLookAt` is true when there is at least one. |
 | `MchTarget` | `Kind` (`MainCamera`, `EntityByName`) and `EntityName`. Factories `MchTarget.MainCamera`, `MchTarget.Entity(name)`. |
 | `MchWaypoint` | Optional `Name` (label only, no effect), `TimeSeconds` (relative to the end of pre-roll), `Position`, `Rotation` (normalized), `Easing` — applies to the segment that **leaves** this waypoint. Optional `LookAtPoint` (set by `FromLookAt`). Factories `FromLookAt(...)` and `FromYawPitchRoll(...)`. |
@@ -140,6 +140,7 @@ them; `MchLibrary` lists them (invalid files too, with the reason), keeps the se
 {
   "formatVersion": 1,
   "name": "Room sneak-peek",
+  "description": "Low pass across the scene at eye height (1.33 m), looking at the room,\nthen a fast fly-off into the distance.",
   "preRollSeconds": 2,
   "postRollSeconds": 2,
   "loop": false,
@@ -163,6 +164,7 @@ them; `MchLibrary` lists them (invalid files too, with the reason), keeps the se
   `[x, y, z, w]`. `lookAt` may come with one of the other two as its key rotation; without `lookAt`, give exactly one.
 - Waypoint `name` is optional and only a label (to refer to a waypoint, for example in error messages or when asking
   for changes); missing or empty means no name. It has no effect on playback.
+- `description` is optional free text (empty when missing); `\n` starts a new line. The panel shows it.
 - Optional, with defaults: `name` (file name), `preRollSeconds`/`postRollSeconds` (1.5), `loop` (false), track
   `name` ("Track N"), `target` (main camera; `{"kind":"EntityByName","entityName":"..."}` for an entity),
   `interpolation` (`Smooth`), `easing` (`Linear`). Unknown members are ignored.
@@ -174,7 +176,7 @@ them; `MchLibrary` lists them (invalid files too, with the reason), keeps the se
 ## Machinima panel
 
 The **Machinima** button of the editor toolbar (under Level information) opens a card that lists the files (name,
-length, loop; invalid files in red and listed first, then the rest alphabetically). Choosing a row selects it (choosing it again deselects it), and the card shows its file, length with holds,
+length, loop; invalid files in red and listed first, then the rest alphabetically). Choosing a row selects it (choosing it again deselects it), and the card shows its file, description (when set), length with holds,
 track and waypoint counts, or the problem of an invalid file. Buttons above the details: **Play**, **Delete…** (asks in a
 confirmation dialog; Enter confirms, Esc cancels), **Refresh** (rescan; opening the card rescans too). The selection
 is saved with the editor settings (`machinima.selectedAnimation`) and restored at startup, so F12 works without

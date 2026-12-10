@@ -148,6 +148,50 @@ public sealed class MchAnimationSerializerTests
     Assert.Equal("lamp", handWritten.Waypoints[1].Name);
   }
 
+  /// <summary>
+  /// The description: written right after the name with line breaks as <c>\n</c>, left out when empty, read back
+  /// as written; missing, null or blank reads as empty; <c>\r\n</c> becomes <c>\n</c> and the ends are trimmed.
+  /// </summary>
+  [Fact]
+  public void Description_OptionalMultiLine()
+  {
+    // Arrange: A described and an undescribed animation.
+    MchAnimation plain = MchAnimationSerializer.Deserialize(FileWith("""{ "time": 0, "position": [0, 0, 0], "rotation": [0, 0, 0, 1] }"""));
+    MchAnimation described = plain with { Description = "First line\nSecond \"line\"" };
+
+    // Act: Write both and read the described one back; read hand-written variants.
+    string describedJson = MchAnimationSerializer.Serialize(described);
+    string plainJson = MchAnimationSerializer.Serialize(plain);
+    MchAnimation loaded = MchAnimationSerializer.Deserialize(describedJson);
+    string Read(string descriptionMember) => MchAnimationSerializer.Deserialize(
+      FileWith("""{ "time": 0, "position": [0, 0, 0], "rotation": [0, 0, 0, 1] }""").Replace("\"name\": \"Test\",", "\"name\": \"Test\", " + descriptionMember)).Description;
+
+    // Assert: Written after the name, escaped; absent when empty; restored; normalized when read.
+    Assert.Contains("\"description\": \"First line\\nSecond \\\"line\\\"\",", describedJson);
+    Assert.True(describedJson.IndexOf("\"name\"", StringComparison.Ordinal) < describedJson.IndexOf("\"description\"", StringComparison.Ordinal));
+    Assert.True(describedJson.IndexOf("\"description\"", StringComparison.Ordinal) < describedJson.IndexOf("\"preRollSeconds\"", StringComparison.Ordinal));
+    Assert.DoesNotContain("description", plainJson);
+    Assert.Equal("First line\nSecond \"line\"", loaded.Description);
+    Assert.Equal(string.Empty, plain.Description);
+    Assert.Equal(string.Empty, Read("\"description\": null,"));
+    Assert.Equal(string.Empty, Read("\"description\": \"  \\n \","));
+    Assert.Equal("a\nb\nc", Read("\"description\": \"  a\\r\\nb\\rc \\n\","));
+  }
+
+  /// <summary>A null description is stored as empty.</summary>
+  [Fact]
+  public void Description_Null_IsEmpty()
+  {
+    // Arrange: An animation from a file.
+    MchAnimation animation = MchAnimationSerializer.Deserialize(FileWith("""{ "time": 0, "position": [0, 0, 0], "rotation": [0, 0, 0, 1] }"""));
+
+    // Act: Set a null description.
+    MchAnimation changed = animation with { Description = null! }; // null! on purpose: tests the null guard.
+
+    // Assert: Empty, not null.
+    Assert.Equal(string.Empty, changed.Description);
+  }
+
   /// <summary>An error in a named waypoint names it in the message.</summary>
   [Fact]
   public void Deserialize_InvalidNamedWaypoint_MessageHasName()

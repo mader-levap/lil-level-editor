@@ -14,7 +14,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Machinima;
 /// <param name="Length">Length line (motion, loop, holds); null for invalid files.</param>
 /// <param name="Tracks">Tracks and waypoints line; null for invalid files.</param>
 /// <param name="Problem">Why the file is unusable; null for valid files.</param>
-public sealed record MchEntryDetails(string File, string? Length, string? Tracks, string? Problem);
+/// <param name="Description">The animation's description (may span lines); null when empty and for invalid files.</param>
+public sealed record MchEntryDetails(string File, string? Length, string? Tracks, string? Problem, string? Description = null);
 
 /// <summary>
 /// Which Machinima panel actions are available.
@@ -68,7 +69,8 @@ public static class MchLibraryPanelModel
   {
     if (entry == null) return null;
     if (entry.Animation is not { } animation) return new MchEntryDetails(entry.FileName, null, null, entry.Error ?? "Unknown problem.");
-    return new MchEntryDetails(entry.FileName, LengthText(animation), TracksText(animation), null);
+    string? description = animation.Description.Length > 0 ? animation.Description : null;
+    return new MchEntryDetails(entry.FileName, LengthText(animation), TracksText(animation), null, description);
   }
 
   /// <summary>

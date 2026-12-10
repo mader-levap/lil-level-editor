@@ -66,6 +66,7 @@ public static class MchAnimationSerializer
     var file = new DatMchAnimationFile
     {
       Name = animation.Name,
+      Description = CleanDescription(animation.Description) is { Length: > 0 } description ? description : null,
       PreRollSeconds = animation.PreRollSeconds,
       PostRollSeconds = animation.PostRollSeconds,
       Loop = animation.Loop,
@@ -117,7 +118,10 @@ public static class MchAnimationSerializer
 
     try
     {
-      return new MchAnimation(name, tracks, file.PreRollSeconds, file.PostRollSeconds, file.Loop);
+      return new MchAnimation(name, tracks, file.PreRollSeconds, file.PostRollSeconds, file.Loop)
+      {
+        Description = CleanDescription(file.Description),
+      };
     }
     catch (ArgumentException exception)
     {
@@ -238,6 +242,14 @@ public static class MchAnimationSerializer
   /// <param name="name">Name as given.</param>
   /// <returns>The name, or null.</returns>
   private static string? CleanName(string? name) => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+
+  /// <summary>
+  /// Normalizes a description: line breaks become <c>\n</c>, the ends are trimmed, inner line breaks are kept.
+  /// </summary>
+  /// <param name="description">Description as given.</param>
+  /// <returns>The description, or empty when missing or blank.</returns>
+  private static string CleanDescription(string? description) =>
+    string.IsNullOrWhiteSpace(description) ? string.Empty : description.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
 
   /// <summary>
   /// Converts a number array to a vector.

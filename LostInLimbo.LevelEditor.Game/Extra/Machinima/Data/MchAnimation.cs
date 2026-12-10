@@ -67,6 +67,19 @@ public sealed record MchAnimation
   /// <summary>Gets the animation name, for logs.</summary>
   public string Name { get; }
 
+  /// <summary>
+  /// Gets the optional description: free text for people, lines separated by <c>\n</c>; empty when there is none.
+  /// It has no effect on playback. Set it with <c>with { Description = ... }</c>; null is stored as empty.
+  /// </summary>
+  public string Description
+  {
+    get => _description;
+    init => _description = value ?? string.Empty;
+  }
+
+  /// <summary>Backing field of <see cref="Description"/>; never null.</summary>
+  private readonly string _description = string.Empty;
+
   /// <summary>Gets the tracks (at least one), each animating one object.</summary>
   public IReadOnlyList<MchTrack> Tracks { get; }
 
