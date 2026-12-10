@@ -295,6 +295,111 @@ public sealed class LevelGenTransportTests
     Assert.True(_transport.IsAwaitingResult);
   }
 
+  /// <summary>
+  /// Clear on any non-running generation clears it synchronously: logged, state applied at once, nothing awaited.
+  /// </summary>
+  /// <param name="result">Result of the generation to clear.</param>
+  [Theory]
+  [InlineData(EnGenResult.Finished)]
+  [InlineData(EnGenResult.Paused)]
+  [InlineData(EnGenResult.Cancelled)]
+  [InlineData(EnGenResult.Error)]
+  [InlineData(EnGenResult.ValidationError)]
+  public void Clear_Generation_ClearsAtOnce(EnGenResult result)
+  {
+    // Arrange: A generation exists; the clear is accepted.
+    _levelGen.SetResult(result);
+    _levelGen.ClearResult = true;
+
+    // Act: Clear.
+    _transport.Clear();
+
+    // Assert: Cleared, logged, current state applied, nothing awaited.
+    Assert.Equal([nameof(ILevelGenService.Clear)], _levelGen.Calls);
+    Assert.Equal(LevelGenStatusMessages.MapCleared, LastEntry);
+    Assert.Equal(LevelGenUiState.For(result), _view.LastState); // the fake keeps its result after a clear
+    Assert.False(_transport.IsAwaitingResult);
+  }
+
+  /// <summary>
+  /// A refused clear logs a failure and changes nothing.
+  /// </summary>
+  [Fact]
+  public void Clear_Refused_LogsClearFailed()
+  {
+    // Arrange: Finished generation; the clear is refused.
+    _levelGen.SetResult(EnGenResult.Finished);
+    _levelGen.ClearResult = false;
+
+    // Act: Clear.
+    _transport.Clear();
+
+    // Assert: Failure logged, no state applied.
+    Assert.Equal(LevelGenStatusMessages.ClearFailed, LastEntry);
+    Assert.Empty(_view.States);
+  }
+
+  /// <summary>
+  /// Clear does nothing when no generation exists (None) or a run is running: no service call, no log, no state.
+  /// </summary>
+  /// <param name="result">Current generation result.</param>
+  [Theory]
+  [InlineData(EnGenResult.None)]
+  [InlineData(EnGenResult.Running)]
+  public void Clear_NothingToClearOrRunning_DoesNothing(EnGenResult result)
+  {
+    // Arrange: No generation, or a running one.
+    _levelGen.SetResult(result);
+
+    // Act: Clear.
+    _transport.Clear();
+
+    // Assert: Nothing happened.
+    Assert.Empty(_levelGen.Calls);
+    Assert.Empty(_log.Entries);
+    Assert.Empty(_view.States);
+  }
+
+  /// <summary>
+  /// Clear does nothing while a request is in flight (a step that has not reported yet).
+  /// </summary>
+  [Fact]
+  public void Clear_WhileAwaitingResult_DoesNothing()
+  {
+    // Arrange: A step is accepted; the fake reports Paused already, but the outcome was not polled yet.
+    _transport.Step();
+    _levelGen.SetResult(EnGenResult.Paused);
+    int entries = _log.Entries.Count;
+
+    // Act: Clear.
+    _transport.Clear();
+
+    // Assert: No clear, no new message.
+    Assert.DoesNotContain(nameof(ILevelGenService.Clear), _levelGen.Calls);
+    Assert.Equal(entries, _log.Entries.Count);
+  }
+
+  /// <summary>
+  /// Clear does nothing during loop generation, even between runs.
+  /// </summary>
+  [Fact]
+  public void Clear_WhileLooping_DoesNothing()
+  {
+    // Arrange: A loop runs; its first run finished and the next waits for the realization.
+    _levelReal.IsInSync = false;
+    _transport.ToggleLoop();
+    EndRun(EnGenResult.Finished);
+    _transport.Update();
+    Assert.True(_transport.IsLooping);
+    Assert.False(_transport.IsAwaitingResult);
+
+    // Act: Clear.
+    _transport.Clear();
+
+    // Assert: No clear.
+    Assert.DoesNotContain(nameof(ILevelGenService.Clear), _levelGen.Calls);
+  }
+
   #endregion
 
   #region Polling

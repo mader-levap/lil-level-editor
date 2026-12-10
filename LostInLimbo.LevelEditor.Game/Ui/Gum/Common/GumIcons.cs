@@ -34,6 +34,8 @@ public static class GumIcons
   public const string Pause = "Gen/Pause.png";
   /// <summary>Stop generation icon.</summary>
   public const string Stop = "Gen/Stop.png";
+  /// <summary>Clear generated map icon.</summary>
+  public const string Clear = "Gen/Clear.png";
   /// <summary>Start generation loop icon.</summary>
   public const string Loop = "Gen/Loop.png";
   /// <summary>Stop generation loop icon.</summary>

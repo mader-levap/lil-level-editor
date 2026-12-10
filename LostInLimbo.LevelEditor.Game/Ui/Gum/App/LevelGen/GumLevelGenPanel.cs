@@ -122,6 +122,8 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
   private Button? _btnPause;
   /// <summary>Stop button.</summary>
   private Button? _btnStop;
+  /// <summary>Clear button (discards the generated map).</summary>
+  private Button? _btnClear;
   /// <summary>Loop button. Starts or stops loop.</summary>
   private Button? _btnLoop;
 
@@ -262,6 +264,10 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
     _btnStop = GumUiFactory.CreateIconButton(GumIcons.Stop, "Stop generation");
     _btnStop.Click += (_, _) => _transport.Stop();
     stack.AddChild(_btnStop);
+
+    _btnClear = GumUiFactory.CreateIconButton(GumIcons.Clear, "Clear generated map");
+    _btnClear.Click += (_, _) => _transport.Clear();
+    stack.AddChild(_btnClear);
 
     _btnLoop = GumUiFactory.CreateIconButton(GumIcons.Loop, ToolTipLoopStart);
     _btnLoop.Click += (_, _) => _transport.ToggleLoop();
@@ -405,6 +411,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
     if (_btnStep != null) _btnStep.IsEnabled = state.Step;
     if (_btnPause != null) _btnPause.IsEnabled = state.Pause;
     if (_btnStop != null) _btnStop.IsEnabled = state.Stop;
+    if (_btnClear != null) _btnClear.IsEnabled = state.Clear;
     if (_btnLoop != null) _btnLoop.IsEnabled = state.Loop;
 
     if (!state.PropsVisible)

@@ -58,7 +58,7 @@ public interface ILevelGenTransportView
 }
 
 /// <summary>
-/// Transport logic of the level generation panel: Start/Step/Pause/Stop, loop generation and quick generation, and
+/// Transport logic of the level generation panel: Start/Step/Pause/Stop/Clear, loop generation and quick generation, and
 /// the polling that reports a run's outcome. Engine- and Gum-free; the panel only forwards button clicks and frames.
 /// </summary>
 /// <remarks>
@@ -245,6 +245,27 @@ public sealed class LevelGenTransport
     // disabled until Update sees a non-running state and applies the real one.
     _view.ApplyUiState(LevelGenUiState.AllDisabled);
     IsAwaitingResult = true;
+  }
+
+  /// <summary>
+  /// Clears the generated map (any non-running generation), returning to the never-ran state. Does nothing when no
+  /// generation exists, while a run is running or a request is in flight, or during a loop. Clearing is synchronous,
+  /// so the new state is applied right away; the realized level is removed by the level realization's next sync.
+  /// </summary>
+  public void Clear()
+  {
+    if (IsAwaitingResult || _loop.IsActive) return; // a request is in flight or a loop drives generation
+    EnGenResult result = _levelGenService.Status().Result;
+    if (result is EnGenResult.None or EnGenResult.Running) return; // nothing to clear, or stopped instead
+
+    if (!_levelGenService.Clear())
+    {
+      _statusLog.Add(LevelGenStatusMessages.ClearFailed);
+      return;
+    }
+
+    _statusLog.Add(LevelGenStatusMessages.MapCleared);
+    _view.ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
   }
 
   /// <summary>

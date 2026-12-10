@@ -46,6 +46,12 @@ public static class LevelGenStatusMessages
   /// <summary>Message when Stop was refused.</summary>
   public static StatusEntry StopFailed { get; } = new("Failed to stop generation.", EnStatusSeverity.Error);
 
+  /// <summary>Message after Clear discarded the generated map.</summary>
+  public static StatusEntry MapCleared { get; } = new("Cleared generated map.", EnStatusSeverity.Info);
+
+  /// <summary>Message when Clear was refused.</summary>
+  public static StatusEntry ClearFailed { get; } = new("Failed to clear generated map.", EnStatusSeverity.Error);
+
   /// <summary>
   /// Message when a run reached a non-running state.
   /// </summary>

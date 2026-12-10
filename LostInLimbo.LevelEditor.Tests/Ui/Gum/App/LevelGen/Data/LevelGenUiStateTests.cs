@@ -11,23 +11,24 @@ public sealed class LevelGenUiStateTests
   /// <summary>
   /// Verifies the state for every generation result (matrix carried over from the UGS overlay,
   /// plus form visibility: hidden while running or paused). Stop is enabled while paused: it
-  /// clears the paused run. Loop is enabled only when no run is in progress.
+  /// clears the paused run. Clear is enabled whenever a non-running generation exists (not before the first run).
+  /// Loop is enabled only when no run is in progress.
   /// </summary>
   [Theory]
-  [InlineData(EnGenResult.None, true, true, false, false, true, true)]
-  [InlineData(EnGenResult.Running, false, false, true, true, false, false)]
-  [InlineData(EnGenResult.Paused, true, true, false, true, false, false)]
-  [InlineData(EnGenResult.Finished, true, true, false, false, true, true)]
-  [InlineData(EnGenResult.Cancelled, true, true, false, false, true, true)]
-  [InlineData(EnGenResult.Error, true, true, false, false, true, true)]
-  [InlineData(EnGenResult.ValidationError, true, true, false, false, true, true)]
-  public void For_Result_ReturnsExpectedState(EnGenResult result, bool start, bool step, bool pause, bool stop, bool loop, bool propsVisible)
+  [InlineData(EnGenResult.None, true, true, false, false, false, true, true)]
+  [InlineData(EnGenResult.Running, false, false, true, true, false, false, false)]
+  [InlineData(EnGenResult.Paused, true, true, false, true, true, false, false)]
+  [InlineData(EnGenResult.Finished, true, true, false, false, true, true, true)]
+  [InlineData(EnGenResult.Cancelled, true, true, false, false, true, true, true)]
+  [InlineData(EnGenResult.Error, true, true, false, false, true, true, true)]
+  [InlineData(EnGenResult.ValidationError, true, true, false, false, true, true, true)]
+  public void For_Result_ReturnsExpectedState(EnGenResult result, bool start, bool step, bool pause, bool stop, bool clear, bool loop, bool propsVisible)
   {
     // Act: Resolve the UI state.
     LevelGenUiState state = LevelGenUiState.For(result);
 
     // Assert: Buttons and form visibility match.
-    Assert.Equal(new LevelGenUiState(start, step, pause, stop, loop, propsVisible), state);
+    Assert.Equal(new LevelGenUiState(start, step, pause, stop, clear, loop, propsVisible), state);
   }
 
   /// <summary>
@@ -56,7 +57,7 @@ public sealed class LevelGenUiStateTests
     LevelGenUiState state = LevelGenUiState.Looping;
 
     // Assert: Only Loop enabled, form hidden.
-    Assert.Equal(new LevelGenUiState(false, false, false, false, true, false), state);
+    Assert.Equal(new LevelGenUiState(false, false, false, false, false, true, false), state);
   }
 
   /// <summary>
