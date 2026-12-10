@@ -361,7 +361,7 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
   }
 
   /// <summary>
-  /// Replaces the list rows with the library's entries; invalid files are dimmed.
+  /// Replaces the list rows with the library's entries; invalid files are shown in the danger (red) color.
   /// </summary>
   private void RebuildRows()
   {
@@ -374,7 +374,7 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
     for (int i = 0; i < _shownEntries.Count && i < _list.ListBoxItems.Count; i++)
     {
       if (!_shownEntries[i].IsValid && _list.ListBoxItems[i].Visual is ListBoxItemVisual itemVisual)
-        itemVisual.ForegroundColor = EditorTheme.ToSkColor(EditorTheme.Palette.TextMuted);
+        itemVisual.ForegroundColor = EditorTheme.ToSkColor(EditorTheme.Palette.Danger);
     }
 
     if (_emptyText != null) _emptyText.IsVisible = _shownEntries.Count == 0;

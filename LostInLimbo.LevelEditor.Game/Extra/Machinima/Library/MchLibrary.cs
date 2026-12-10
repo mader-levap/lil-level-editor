@@ -35,7 +35,7 @@ public sealed class MchLibrary
   /// <summary>Logger for this class.</summary>
   private static readonly Logger Log = GlobalLogger.GetLogger(nameof(MchLibrary));
 
-  /// <summary>Entries from the last scan, sorted by file name.</summary>
+  /// <summary>Entries from the last scan, invalid first, then sorted by shown name.</summary>
   private MchLibraryEntry[] _entries = [];
 
   /// <summary>
@@ -55,7 +55,10 @@ public sealed class MchLibrary
   /// <summary>Gets the full path of the folder holding the animation files.</summary>
   public string FolderPath { get; }
 
-  /// <summary>Gets the entries found by the last scan, sorted by file name (case-insensitive).</summary>
+  /// <summary>
+  /// Gets the entries found by the last scan: invalid files first, then valid ones, each group sorted alphabetically
+  /// (case-insensitive) by <see cref="MchLibraryEntry.DisplayName"/>, then by file name.
+  /// </summary>
   public IReadOnlyList<MchLibraryEntry> Entries => _entries;
 
   /// <summary>Gets the file name of the selected entry, or null when nothing is selected.</summary>
@@ -84,7 +87,13 @@ public sealed class MchLibrary
       Log.Error($"Machinima: Could not list \"{FolderPath}\" - {exception.Message}");
     }
 
-    _entries = entries.OrderBy(entry => entry.FileName, StringComparer.OrdinalIgnoreCase).ToArray();
+    // Invalid files first (they need attention), then alphabetical by the shown name; the file name breaks ties so
+    // the order is stable.
+    _entries = entries
+      .OrderBy(entry => entry.IsValid)
+      .ThenBy(entry => entry.DisplayName, StringComparer.InvariantCultureIgnoreCase)
+      .ThenBy(entry => entry.FileName, StringComparer.OrdinalIgnoreCase)
+      .ToArray();
     if (SelectedFileName != null && Find(SelectedFileName) == null) SelectedFileName = null;
     Changed?.Invoke(this, EventArgs.Empty);
   }

@@ -68,6 +68,25 @@ public sealed class MchLibraryTests : IDisposable
     Assert.Equal("Valid", library.Entries[1].DisplayName);
   }
 
+  /// <summary>Invalid files come first, then valid ones; each group alphabetical by shown name, not by file name.</summary>
+  [Fact]
+  public void Rescan_SortsByShownName()
+  {
+    // Arrange: File names in the opposite order of the animation names; an invalid file shows its file name.
+    WriteFile("a.json", ValidJson.Replace("\"Valid\"", "\"Zeta\""));
+    WriteFile("b.json", ValidJson.Replace("\"Valid\"", "\"alpha\""));
+    WriteFile("c.json", ValidJson.Replace("\"Valid\"", "\"Beta\""));
+    WriteFile("broken.json", "{ not json");
+    WriteFile("Another-broken.json", "{ not json");
+    var library = new MchLibrary(_folder);
+
+    // Act: Scan.
+    library.Rescan();
+
+    // Assert: Invalid first, then valid; alphabetical by shown name within each, case ignored.
+    Assert.Equal(["Another-broken.json", "broken.json", "alpha", "Beta", "Zeta"], library.Entries.Select(entry => entry.DisplayName));
+  }
+
   /// <summary>A file without a name uses its file name without extension.</summary>
   [Fact]
   public void Rescan_FileWithoutName_UsesFileName()
