@@ -1,0 +1,39 @@
+using System.Net;
+using System.Text;
+
+namespace LostInLimbo.LevelEditor.Mcp.Tests.Inspect;
+
+/// <summary>
+/// HTTP handler for headless tests: records every request address and answers with a scripted response, or throws
+/// <see cref="HttpRequestException"/> to imitate an editor that is not running. Never touches the network.
+/// </summary>
+internal sealed class FakeHttpHandler : HttpMessageHandler
+{
+  /// <summary>Status code of the scripted answer.</summary>
+  public HttpStatusCode StatusCode { get; set; } = HttpStatusCode.OK;
+
+  /// <summary>Body of the scripted answer.</summary>
+  public string Body { get; set; } = "{}";
+
+  /// <summary>Whether requests fail as if the connection was refused.</summary>
+  public bool RefuseConnection { get; set; }
+
+  /// <summary>Absolute addresses of the requests, in order.</summary>
+  public List<Uri> Requests { get; } = [];
+
+  /// <summary>Address of the last request, relative to the base address (route and query).</summary>
+  public string LastPathAndQuery => Requests[^1].PathAndQuery.TrimStart('/');
+
+  /// <inheritdoc />
+  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+  {
+    cancellationToken.ThrowIfCancellationRequested();
+    Requests.Add(request.RequestUri ?? throw new InvalidOperationException("Request without an address."));
+    if (RefuseConnection) throw new HttpRequestException("Connection refused (fake).");
+
+    return Task.FromResult(new HttpResponseMessage(StatusCode)
+    {
+      Content = new StringContent(Body, Encoding.UTF8, "application/json"),
+    });
+  }
+}

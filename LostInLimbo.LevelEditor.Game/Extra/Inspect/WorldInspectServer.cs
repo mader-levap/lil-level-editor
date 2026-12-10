@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Net;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using LostInLimbo.LevelEditor.Services;
+using LostInLimbo.LevelEditor.Services.LevelGen;
+
+namespace LostInLimbo.LevelEditor.Extra.Inspect;
+
+/// <summary>
+/// Local HTTP endpoint for inspecting the generated world from outside the editor (tools, scripts, the
+/// <c>LostInLimbo.LevelEditor.Mcp</c> server). Thin shell: <see cref="WorldInspector"/> answers, this class only moves
+/// requests and snapshots between threads.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Listens on <c>http://localhost:{port}/</c> (GET only, local clients only); try <c>/help</c>. Created by the editor in
+/// Debug builds only. <see cref="Update"/> must be called every frame on the game thread: it takes the snapshot that
+/// waiting requests are answered from. Everything else runs on pool threads and only reads the snapshot.
+/// </para>
+/// <para>Failing to listen (port in use) is logged and leaves the editor running without the endpoint.</para>
+/// </remarks>
+public sealed class WorldInspectServer : GameServiceBase, IDisposable
+{
+  /// <summary>Default port; the MCP server uses the same one.</summary>
+  public const int DefaultPort = 47811;
+
+  /// <summary>Longest wait for the game thread to take a snapshot.</summary>
+  private static readonly TimeSpan SnapshotTimeout = TimeSpan.FromSeconds(5);
+
+  /// <summary>HTTP status code for a non-local client.</summary>
+  private const int Forbidden = 403;
+
+  /// <summary>HTTP status code for a method other than GET.</summary>
+  private const int MethodNotAllowed = 405;
+
+  /// <summary>Level generation service the snapshots are taken from.</summary>
+  private readonly ILevelGenService _levelGenService;
+
+  /// <summary>Answers the requests.</summary>
+  private readonly WorldInspector _inspector = new();
+
+  /// <summary>Hands snapshots from the game thread to the request handlers.</summary>
+  private readonly InspectSnapshotPump _pump = new();
+
+  /// <summary>
+  /// Cancelled on <see cref="Dispose"/>. Not disposed itself: handlers still running may read its token, and a source
+  /// without timers holds nothing that needs releasing.
+  /// </summary>
+  private readonly CancellationTokenSource _stopping = new();
+
+  /// <summary>HTTP listener; null until <see cref="Start"/> succeeded.</summary>
+  private HttpListener? _listener;
+
+  /// <summary>
+  /// Creates the server; it listens once <see cref="Start"/> is called.
+  /// </summary>
+  /// <param name="levelGenService">Level generation service.</param>
+  /// <param name="port">Port to listen on.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="levelGenService"/> is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> is not a valid port.</exception>
+  public WorldInspectServer(ILevelGenService levelGenService, int port = DefaultPort)
+  {
+    _levelGenService = levelGenService ?? throw new ArgumentNullException(nameof(levelGenService));
+    ArgumentOutOfRangeException.ThrowIfLessThan(port, IPEndPoint.MinPort + 1);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(port, IPEndPoint.MaxPort);
+    Port = port;
+  }
+
+  /// <summary>Port the server listens (or would listen) on.</summary>
+  public int Port { get; }
+
+  /// <summary>Whether the server listens.</summary>
+  public bool IsListening => _listener?.IsListening ?? false;
+
+  /// <summary>
+  /// Starts listening. Does nothing when already listening or disposed; logs and gives up when the port is taken.
+  /// </summary>
+  public void Start()
+  {
+    if (_listener != null || _stopping.IsCancellationRequested) return;
+
+    var listener = new HttpListener();
+    // "localhost" needs no URL reservation (no admin rights); "+" or "*" would.
+    listener.Prefixes.Add($"http://localhost:{Port}/");
+    try
+    {
+      listener.Start();
+    }
+    catch (HttpListenerException exception)
+    {
+      Log.Warning($"World inspection: could not listen on port {Port} - {exception.Message}");
+      listener.Close();
+      return;
+    }
+
+    _listener = listener;
+    // Runs until Dispose closes the listener; failures are logged inside.
+    _ = AcceptLoopAsync(listener, _stopping.Token);
+    Log.Info($"World inspection: listening on http://localhost:{Port}/ (try /help).");
+  }
+
+  /// <summary>
+  /// Answers waiting requests with a snapshot. Call every frame on the game thread; nothing happens when none waits.
+  /// </summary>
+  public void Update() => _pump.Pump(() => InspectSnapshot.Take(_levelGenService));
+
+  /// <summary>
+  /// Stops listening and fails the requests still waiting for a snapshot.
+  /// </summary>
+  public void Dispose()
+  {
+    if (_stopping.IsCancellationRequested) return;
+    _stopping.Cancel();
+    _pump.Close();
+    _listener?.Close();
+    _listener = null;
+  }
+
+  #region Requests
+
+  /// <summary>
+  /// Accepts requests until the listener closes; each one is handled on its own.
+  /// </summary>
+  /// <param name="listener">Listener.</param>
+  /// <param name="stopping">Cancelled on shutdown.</param>
+  /// <returns>Task that ends when the listener closes.</returns>
+  private async Task AcceptLoopAsync(HttpListener listener, CancellationToken stopping)
+  {
+    while (!stopping.IsCancellationRequested)
+    {
+      HttpListenerContext context;
+      try
+      {
+        context = await listener.GetContextAsync().ConfigureAwait(false);
+      }
+      catch (Exception exception) when (exception is HttpListenerException or ObjectDisposedException or InvalidOperationException)
+      {
+        // Closing the listener ends the wait with one of these; anything else while running is worth a line.
+        if (!stopping.IsCancellationRequested) Log.Warning($"World inspection: stopped accepting requests - {exception.Message}");
+        return;
+      }
+
+      // Not awaited: requests are independent. HandleAsync never throws.
+      _ = HandleAsync(context, stopping);
+    }
+  }
+
+  /// <summary>
+  /// Answers one request.
+  /// </summary>
+  /// <param name="context">Request context.</param>
+  /// <param name="stopping">Cancelled on shutdown.</param>
+  /// <returns>Task that ends when the answer was sent (or could not be).</returns>
+  private async Task HandleAsync(HttpListenerContext context, CancellationToken stopping)
+  {
+    InspectResponse response;
+    try
+    {
+      HttpListenerRequest httpRequest = context.Request;
+      if (!httpRequest.IsLocal)
+      {
+        response = InspectResponse.Error(Forbidden, "Only local clients may inspect the world.");
+      }
+      else if (!string.Equals(httpRequest.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase))
+      {
+        response = InspectResponse.Error(MethodNotAllowed, "Only GET is supported.");
+      }
+      else
+      {
+        InspectRequest request = InspectRequest.Create(httpRequest.Url?.AbsolutePath, QueryOf(httpRequest.QueryString));
+        InspectSnapshot snapshot = await _pump.Request().WaitAsync(SnapshotTimeout, stopping).ConfigureAwait(false);
+        response = _inspector.Handle(request, snapshot);
+      }
+    }
+    catch (TimeoutException)
+    {
+      response = InspectResponse.Error(InspectResponse.Unavailable,
+        $"The editor did not answer within {SnapshotTimeout.TotalSeconds} s (frame loop stalled or paused in a debugger?).");
+    }
+    catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+    {
+      response = InspectResponse.Error(InspectResponse.Unavailable, "The editor is shutting down.");
+    }
+    catch (Exception exception)
+    {
+      // Unexpected: a bug in the inspector or broken world data. Logged and reported to the client in full.
+      Log.Error($"World inspection: request {context.Request.Url} failed - {exception}");
+      response = InspectResponse.Error(InspectResponse.InternalError, exception.ToString());
+    }
+
+    await WriteAsync(context, response).ConfigureAwait(false);
+  }
+
+  /// <summary>
+  /// Sends an answer.
+  /// </summary>
+  /// <param name="context">Request context.</param>
+  /// <param name="response">Answer.</param>
+  /// <returns>Task that ends when the answer was sent (or could not be).</returns>
+  private async Task WriteAsync(HttpListenerContext context, InspectResponse response)
+  {
+    try
+    {
+      byte[] body = Encoding.UTF8.GetBytes(response.Json);
+      context.Response.StatusCode = response.StatusCode;
+      context.Response.ContentType = "application/json; charset=utf-8";
+      context.Response.ContentLength64 = body.Length;
+      await context.Response.OutputStream.WriteAsync(body).ConfigureAwait(false);
+      context.Response.Close();
+    }
+    catch (Exception exception) when (exception is HttpListenerException or ObjectDisposedException or InvalidOperationException)
+    {
+      // The client went away or the editor is closing; nobody is left to tell.
+      Log.Verbose($"World inspection: could not send the answer - {exception.Message}");
+    }
+  }
+
+  /// <summary>
+  /// Converts the query string collection (already URL-decoded) into pairs; parameters without a name are skipped.
+  /// </summary>
+  /// <param name="query">Query string collection.</param>
+  /// <returns>Parameters.</returns>
+  private static IEnumerable<KeyValuePair<string, string>> QueryOf(NameValueCollection query)
+  {
+    foreach (string? key in query.AllKeys)
+    {
+      if (key == null) continue;
+      yield return new KeyValuePair<string, string>(key, query[key] ?? string.Empty);
+    }
+  }
+
+  #endregion
+}

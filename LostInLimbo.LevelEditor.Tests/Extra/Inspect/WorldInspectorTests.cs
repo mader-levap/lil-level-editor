@@ -1,0 +1,482 @@
+using System.Text.Json;
+using LostInLimbo.LevelEditor.Extra.Inspect;
+using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using NumVector3 = System.Numerics.Vector3;
+
+namespace LostInLimbo.LevelEditor.Tests.Extra.Inspect;
+
+/// <summary>
+/// Headless tests for <see cref="WorldInspector"/> on a small world written through the library's public map editor.
+/// </summary>
+public sealed class WorldInspectorTests
+{
+  /// <summary>Graph node realized by the test area.</summary>
+  private static readonly Guid NodeA = Guid.Parse("0000000a-0000-0000-0000-000000000000");
+
+  /// <summary>Second graph node.</summary>
+  private static readonly Guid NodeB = Guid.Parse("0000000b-0000-0000-0000-000000000000");
+
+  /// <summary>Edge between the two nodes.</summary>
+  private static readonly Guid EdgeAb = Guid.Parse("000000ab-0000-0000-0000-000000000000");
+
+  /// <summary>Cell owned by the test area, with a boundary on its −X face.</summary>
+  private static readonly LilPoint OwnedCell = new(1, 0, 0);
+
+  /// <summary>Asset key of the test piece.</summary>
+  private const string PieceKey = "test.piece";
+
+  #region Fixtures
+
+  /// <summary>
+  /// A world with two linked graph nodes and one space: two solid cells at (0..1, 0, 0), the second owned by area 1
+  /// (theme "home", tag "bathroom", realizes <see cref="NodeA"/>) and walled on its −X face; a removed area 2; one piece.
+  /// </summary>
+  /// <returns>World.</returns>
+  private static LilWorld BuildWorld()
+  {
+    var editor = new LevelMapEditor(new LilMap(), worldSeed: 1);
+    int space = editor.AddSpace();
+    int area = editor.AddArea(new LilAreaSpec { SpaceId = space, Theme = "home", Tags = ["bathroom"], GraphNodeIds = [NodeA] });
+    int removedArea = editor.AddArea(new LilAreaSpec { SpaceId = space });
+    editor.RemoveArea(removedArea);
+
+    // Revision 1: the written chunk gets stamped with it, as during generation.
+    editor.BeginRevision();
+    editor.FillCells(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(2, 1, 1)), LilCell.Solid());
+    editor.SetOwner(space, OwnedCell, area);
+    ushort wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Thickness = 0.1f });
+    editor.SetFace(space, new LilFaceRef(OwnedCell, EnDimension.X), new LilFace(wall, 0, 0, 0));
+    editor.AddPiece(new LilPieceSpec
+    {
+      Key = PieceKey,
+      SpaceId = space,
+      Position = new NumVector3(0.5f, 0.5f, 0.5f),
+      Source = new LilPieceSource(EnPieceSource.Cells, LilBox.FromCell(new LilPoint(0, 0, 0)), null, 0),
+    });
+
+    var world = new LilWorld { Map = editor.Map, RunId = 3 };
+    world.Graph.Nodes.Add(new LilNode { Id = NodeA, RelSize = 2, MaxEdges = 3, BuildOrder = 1 });
+    world.Graph.Nodes.Add(new LilNode { Id = NodeB, RelSize = 1, MaxEdges = 1, BuildOrder = 2 });
+    world.Graph.Edges.Add(new LilEdge { Id = EdgeAb, From = NodeA, To = NodeB });
+    return world;
+  }
+
+  /// <summary>
+  /// A snapshot with a world.
+  /// </summary>
+  /// <param name="world">World; null for <see cref="BuildWorld"/>.</param>
+  /// <param name="status">Status; null for the default one.</param>
+  /// <param name="runInputs">Run inputs; null for none.</param>
+  /// <returns>Snapshot.</returns>
+  private static InspectSnapshot Snapshot(LilWorld? world = null, GenerationStatus? status = null, LevelGenRunInputs? runInputs = null) =>
+    new(status ?? GenerationStatus.Default, world ?? BuildWorld(), runInputs, CommandVersion: 4);
+
+  /// <summary>A snapshot without a world.</summary>
+  private static InspectSnapshot EmptySnapshot { get; } = new(GenerationStatus.Default, null, null, 0);
+
+  /// <summary>
+  /// Answers a request.
+  /// </summary>
+  /// <param name="snapshot">Snapshot.</param>
+  /// <param name="route">Route.</param>
+  /// <param name="query">Query parameters as name, value pairs.</param>
+  /// <returns>Answer.</returns>
+  private static InspectResponse Ask(InspectSnapshot snapshot, string route, params (string Name, string Value)[] query) =>
+    new WorldInspector().Handle(
+      InspectRequest.Create(route, query.Select(pair => new KeyValuePair<string, string>(pair.Name, pair.Value))),
+      snapshot);
+
+  /// <summary>
+  /// Asserts a successful answer and parses it.
+  /// </summary>
+  /// <param name="response">Answer.</param>
+  /// <returns>Root element.</returns>
+  private static JsonElement Ok(InspectResponse response)
+  {
+    Assert.True(response.StatusCode == InspectResponse.Ok, response.Json);
+    return JsonDocument.Parse(response.Json).RootElement;
+  }
+
+  /// <summary>
+  /// Asserts an error answer with a status code.
+  /// </summary>
+  /// <param name="response">Answer.</param>
+  /// <param name="statusCode">Expected status code.</param>
+  /// <returns>Error message.</returns>
+  private static string Fails(InspectResponse response, int statusCode)
+  {
+    Assert.Equal(statusCode, response.StatusCode);
+    return JsonDocument.Parse(response.Json).RootElement.GetProperty("error").GetString() ?? "";
+  }
+
+  #endregion
+
+  #region Routing and status
+
+  [Fact]
+  public void Help_ListsEveryRoute()
+  {
+    // Act: Empty route and "help".
+    JsonElement empty = Ok(Ask(EmptySnapshot, "/"));
+    JsonElement help = Ok(Ask(EmptySnapshot, "help"));
+
+    // Assert: Both list the routes, including the cell query.
+    Assert.Equal(WorldInspector.Routes.Count, empty.GetArrayLength());
+    Assert.Equal(empty.GetRawText(), help.GetRawText());
+    Assert.Contains(help.EnumerateArray(), route => route.GetProperty("route").GetString() == "map/cells");
+  }
+
+  [Fact]
+  public void UnknownRoute_IsNotFound()
+  {
+    // Act + Assert: An unknown route names the help route.
+    Assert.Contains("help", Fails(Ask(EmptySnapshot, "nope"), InspectResponse.NotFound));
+  }
+
+  [Fact]
+  public void WorldRoutes_WithoutWorld_AreConflict()
+  {
+    // Act + Assert: Every world route refuses without a world.
+    foreach (string route in new[] { "summary", "graph/nodes", "map/objects", "map/cells", "export" })
+      Fails(Ask(EmptySnapshot, route), InspectResponse.Conflict);
+  }
+
+  [Fact]
+  public void Status_ReportsResultIssuesAndWorld()
+  {
+    // Arrange: A paused run with one error and two warnings.
+    var status = new GenerationStatus
+    {
+      Result = EnGenResult.Paused,
+      Seed = 42,
+      Completion = 0.5f,
+      ValidationIssues =
+      [
+        new LilIssue(EnIssueSeverity.Error, EnIssueCode.NodeIdEmpty, "e1"),
+        new LilIssue(EnIssueSeverity.Warning, EnIssueCode.BuildFailure, "w1"),
+        new LilIssue(EnIssueSeverity.Warning, EnIssueCode.BuildFailure, "w2"),
+      ],
+    };
+
+    // Act: Status with a world, and without one.
+    JsonElement withWorld = Ok(Ask(Snapshot(status: status), "status"));
+    JsonElement withoutWorld = Ok(Ask(EmptySnapshot, "status"));
+
+    // Assert: Result, seed, issue counts and world data; no run id without a world.
+    Assert.Equal("Paused", withWorld.GetProperty("result").GetString());
+    Assert.Equal(42, withWorld.GetProperty("seed").GetInt64());
+    Assert.Equal(1, withWorld.GetProperty("errorIssues").GetInt32());
+    Assert.Equal(2, withWorld.GetProperty("warningIssues").GetInt32());
+    Assert.Equal(4, withWorld.GetProperty("commandVersion").GetInt64());
+    Assert.True(withWorld.GetProperty("hasWorld").GetBoolean());
+    Assert.Equal(3, withWorld.GetProperty("runId").GetInt64());
+    Assert.False(withoutWorld.GetProperty("hasWorld").GetBoolean());
+    Assert.False(withoutWorld.TryGetProperty("runId", out _));
+  }
+
+  [Fact]
+  public void Summary_CountsLiveObjects()
+  {
+    // Act: Summary of the test world.
+    JsonElement summary = Ok(Ask(Snapshot(), "summary"));
+
+    // Assert: The removed area is not counted; graph and pieces are; the space is listed.
+    JsonElement counts = summary.GetProperty("counts");
+    Assert.Equal(2, counts.GetProperty("graphNodes").GetInt32());
+    Assert.Equal(1, counts.GetProperty("graphEdges").GetInt32());
+    Assert.Equal(1, counts.GetProperty("spaces").GetInt32());
+    Assert.Equal(1, counts.GetProperty("areas").GetInt32());
+    Assert.Equal(1, counts.GetProperty("pieces").GetInt32());
+    Assert.Equal(3, summary.GetProperty("runId").GetInt64());
+    Assert.Equal(1, summary.GetProperty("spaces")[0].GetProperty("id").GetInt32());
+  }
+
+  [Fact]
+  public void Issues_FilterBySeverityAndCarrySubjects()
+  {
+    // Arrange: An error about node A and a warning about cells.
+    var status = new GenerationStatus
+    {
+      ValidationIssues =
+      [
+        new LilIssue(EnIssueSeverity.Error, EnIssueCode.NodeIdEmpty, "e1", [LilIssueSubject.Node(NodeA)]),
+        new LilIssue(EnIssueSeverity.Warning, EnIssueCode.BuildFailure, "w1", [LilIssueSubject.Cell(1, OwnedCell)]),
+      ],
+    };
+
+    // Act: Warnings only.
+    JsonElement page = Ok(Ask(Snapshot(status: status), "issues", ("severity", "warning")));
+
+    // Assert: Only the warning, with its index and a cell subject in short form.
+    Assert.Equal(1, page.GetProperty("total").GetInt32());
+    JsonElement issue = page.GetProperty("items")[0];
+    Assert.Equal(1, issue.GetProperty("index").GetInt32());
+    JsonElement subject = issue.GetProperty("subjects")[0];
+    Assert.Equal("Cells", subject.GetProperty("kind").GetString());
+    Assert.Equal(1, subject.GetProperty("spaceId").GetInt32());
+    Assert.Equal("[1,0,0]", subject.GetProperty("box").GetProperty("min").GetRawText());
+    Assert.False(subject.TryGetProperty("graphId", out _));
+  }
+
+  [Fact]
+  public void Issues_UnknownSeverity_IsBadRequest()
+  {
+    // Act + Assert: Unknown severity.
+    Fails(Ask(Snapshot(), "issues", ("severity", "fatal")), InspectResponse.BadRequest);
+  }
+
+  [Fact]
+  public void RunInputs_WriteCanonicalJson()
+  {
+    // Arrange: Default props and configuration.
+    var inputs = new LevelGenRunInputs(PropMain.Default, CnfLevelGeneration.Default);
+
+    // Act: Run inputs, and without a run.
+    JsonElement answer = Ok(Ask(Snapshot(runInputs: inputs), "run-inputs"));
+    InspectResponse none = Ask(Snapshot(), "run-inputs");
+
+    // Assert: Props and config are the canonical JSON (not strings); no run is a conflict.
+    Assert.Equal(JsonValueKind.Object, answer.GetProperty("props").ValueKind);
+    Assert.Equal(JsonValueKind.Object, answer.GetProperty("config").ValueKind);
+    Assert.False(answer.TryGetProperty("error", out _));
+    Fails(none, InspectResponse.Conflict);
+  }
+
+  #endregion
+
+  #region Graph
+
+  [Fact]
+  public void GraphNodes_ReportDegree()
+  {
+    // Act: All nodes.
+    JsonElement page = Ok(Ask(Snapshot(), "graph/nodes"));
+
+    // Assert: Both nodes, each touched by the one edge.
+    Assert.Equal(2, page.GetProperty("total").GetInt32());
+    Assert.All(page.GetProperty("items").EnumerateArray(), node => Assert.Equal(1, node.GetProperty("degree").GetInt32()));
+  }
+
+  [Fact]
+  public void GraphNode_ListsEdgesAndAreas()
+  {
+    // Act: Node A.
+    JsonElement node = Ok(Ask(Snapshot(), "graph/node", ("id", NodeA.ToString())));
+
+    // Assert: Its edge and the area that realizes it.
+    Assert.Equal(EdgeAb, node.GetProperty("edges")[0].GetProperty("id").GetGuid());
+    Assert.Equal("[1]", node.GetProperty("areaIds").GetRawText());
+  }
+
+  [Fact]
+  public void GraphNode_BadOrUnknownId_Fails()
+  {
+    // Act + Assert: Not a GUID, and no such node.
+    Fails(Ask(Snapshot(), "graph/node", ("id", "x")), InspectResponse.BadRequest);
+    Fails(Ask(Snapshot(), "graph/node", ("id", Guid.NewGuid().ToString())), InspectResponse.NotFound);
+  }
+
+  [Fact]
+  public void Paging_CutsPagesAndValidatesLimits()
+  {
+    // Act: Second node only; and limits out of range.
+    JsonElement page = Ok(Ask(Snapshot(), "graph/nodes", ("offset", "1"), ("limit", "1")));
+
+    // Assert: Total stays 2, the page holds node B.
+    Assert.Equal(2, page.GetProperty("total").GetInt32());
+    Assert.Equal(1, page.GetProperty("count").GetInt32());
+    Assert.Equal(NodeB, page.GetProperty("items")[0].GetProperty("id").GetGuid());
+    Fails(Ask(Snapshot(), "graph/nodes", ("limit", "0")), InspectResponse.BadRequest);
+    Fails(Ask(Snapshot(), "graph/nodes", ("limit", (WorldInspector.MaxPageSize + 1).ToString())), InspectResponse.BadRequest);
+    Fails(Ask(Snapshot(), "graph/nodes", ("offset", "-1")), InspectResponse.BadRequest);
+  }
+
+  #endregion
+
+  #region Map objects
+
+  [Fact]
+  public void MapObjects_Areas_SkipRemovedAndResolveStrings()
+  {
+    // Act: Areas, without and with removed ones.
+    JsonElement live = Ok(Ask(Snapshot(), "map/objects", ("kind", "areas")));
+    JsonElement all = Ok(Ask(Snapshot(), "map/objects", ("kind", "areas"), ("includeRemoved", "true")));
+
+    // Assert: One live area with its theme and tags resolved; two with removed ones.
+    Assert.Equal(1, live.GetProperty("total").GetInt32());
+    JsonElement area = live.GetProperty("items")[0];
+    Assert.Equal("home", area.GetProperty("themeName").GetString());
+    Assert.Equal("[\"bathroom\"]", area.GetProperty("tagNames").GetRawText());
+    Assert.Equal(1, area.GetProperty("area").GetProperty("id").GetInt32());
+    Assert.Equal(2, all.GetProperty("total").GetInt32());
+  }
+
+  [Fact]
+  public void MapObjects_SpaceFilter_KeepsOnlyThatSpace()
+  {
+    // Act: Pieces of space 1 and of space 2.
+    JsonElement inSpace = Ok(Ask(Snapshot(), "map/objects", ("kind", "pieces"), ("space", "1")));
+    JsonElement elsewhere = Ok(Ask(Snapshot(), "map/objects", ("kind", "pieces"), ("space", "2")));
+
+    // Assert: The piece is in space 1, with id 1 and its asset key resolved.
+    Assert.Equal(1, inSpace.GetProperty("total").GetInt32());
+    JsonElement piece = inSpace.GetProperty("items")[0];
+    Assert.Equal(1, piece.GetProperty("id").GetInt32());
+    Assert.Equal(PieceKey, piece.GetProperty("assetKeyName").GetString());
+    Assert.Equal("[0.5,0.5,0.5]", piece.GetProperty("piece").GetProperty("position").GetRawText());
+    Assert.Equal(0, elsewhere.GetProperty("total").GetInt32());
+  }
+
+  [Fact]
+  public void MapObject_FindsByIdAcrossKindSpellings()
+  {
+    // Act: Boundary type 1 spelled two ways; the removed area by id.
+    JsonElement wall = Ok(Ask(Snapshot(), "map/object", ("kind", "boundary-types"), ("id", "1")));
+    JsonElement same = Ok(Ask(Snapshot(), "map/object", ("kind", "boundaryTypes"), ("id", "1")));
+    JsonElement removed = Ok(Ask(Snapshot(), "map/object", ("kind", "areas"), ("id", "2")));
+
+    // Assert: The wall with its key resolved; removed objects are still found by id.
+    Assert.Equal("wall", wall.GetProperty("keyName").GetString());
+    Assert.Equal(wall.GetRawText(), same.GetRawText());
+    Assert.True(removed.GetProperty("area").GetProperty("removed").GetBoolean());
+  }
+
+  [Fact]
+  public void MapObject_UnknownKindOrId_Fails()
+  {
+    // Act + Assert: Unknown kind, missing kind, and no such id.
+    Fails(Ask(Snapshot(), "map/objects", ("kind", "dragons")), InspectResponse.BadRequest);
+    Fails(Ask(Snapshot(), "map/objects"), InspectResponse.BadRequest);
+    Fails(Ask(Snapshot(), "map/object", ("kind", "areas"), ("id", "99")), InspectResponse.NotFound);
+  }
+
+  #endregion
+
+  #region Cells and chunks
+
+  [Fact]
+  public void Cells_ReturnNonEmptyCellsWithOwnerAndFaces()
+  {
+    // Act: A 4 × 2 × 2 box around the two solid cells, with faces.
+    JsonElement answer = Ok(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "-1,-1,-1,4,2,2"), ("faces", "true")));
+
+    // Assert: Only the two solid cells; the owned one has its owner and the wall on −X.
+    Assert.Equal(2, answer.GetProperty("matching").GetInt32());
+    Assert.False(answer.GetProperty("truncated").GetBoolean());
+    JsonElement owned = answer.GetProperty("cells")[1];
+    Assert.Equal("[1,0,0]", owned.GetProperty("position").GetRawText());
+    Assert.Equal("Solid", owned.GetProperty("fill").GetString());
+    Assert.Equal(1, owned.GetProperty("owner").GetInt32());
+    JsonElement face = owned.GetProperty("faces")[0];
+    Assert.Equal("-X", face.GetProperty("side").GetString());
+    Assert.Equal(1, face.GetProperty("boundaryType").GetInt32());
+  }
+
+  [Fact]
+  public void Cells_LimitTruncatesAndEmptyCellsCanBeAsked()
+  {
+    // Act: Limit 1; and empty cells included.
+    JsonElement limited = Ok(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,2,1,1"), ("limit", "1")));
+    JsonElement withEmpty = Ok(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,3,1,1"), ("includeEmpty", "1")));
+
+    // Assert: Two match, one returned; every cell of the box with empty ones.
+    Assert.Equal(2, limited.GetProperty("matching").GetInt32());
+    Assert.Equal(1, limited.GetProperty("cells").GetArrayLength());
+    Assert.True(limited.GetProperty("truncated").GetBoolean());
+    Assert.Equal(3, withEmpty.GetProperty("cells").GetArrayLength());
+  }
+
+  [Fact]
+  public void Cells_BadBox_IsBadRequest()
+  {
+    // Act + Assert: Too large, zero size, wrong count, unknown space.
+    Fails(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,100,100,100")), InspectResponse.BadRequest);
+    Fails(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,0,1,1")), InspectResponse.BadRequest);
+    Fails(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0")), InspectResponse.BadRequest);
+    Fails(Ask(Snapshot(), "map/cells", ("space", "9"), ("box", "0,0,0,1,1,1")), InspectResponse.NotFound);
+  }
+
+  [Fact]
+  public void Cell_ShowsAllSidesAndOwnerArea()
+  {
+    // Act: The cell west of the wall (its +X face is the wall) and the owned cell.
+    JsonElement west = Ok(Ask(Snapshot(), "map/cell", ("space", "1"), ("cell", "0,0,0")));
+    JsonElement owned = Ok(Ask(Snapshot(), "map/cell", ("space", "1"), ("cell", "1,0,0")));
+
+    // Assert: The wall shows as +X of the west cell; the owned cell has its area.
+    JsonElement westFace = west.GetProperty("cell").GetProperty("faces")[0];
+    Assert.Equal("+X", westFace.GetProperty("side").GetString());
+    Assert.Equal("[1,0,0]", westFace.GetProperty("cell").GetRawText());
+    Assert.False(west.TryGetProperty("ownerArea", out _));
+    Assert.Equal("home", owned.GetProperty("ownerArea").GetProperty("themeName").GetString());
+  }
+
+  [Fact]
+  public void Chunks_ListTheWrittenChunk()
+  {
+    // Act: Chunks of space 1.
+    JsonElement page = Ok(Ask(Snapshot(), "map/chunks", ("space", "1")));
+
+    // Assert: The origin chunk, stamped with the revision it was written in.
+    Assert.Equal(1, page.GetProperty("total").GetInt32());
+    JsonElement chunk = page.GetProperty("items")[0];
+    Assert.Equal("[0,0,0]", chunk.GetProperty("key").GetRawText());
+    Assert.Equal(1, chunk.GetProperty("revision").GetInt64());
+  }
+
+  #endregion
+
+  #region Export
+
+  [Fact]
+  public void Export_WritesReadableWorld()
+  {
+    // Arrange: Inspector writing into memory.
+    var target = new KeepOpenMemoryStream();
+    string? openedPath = null;
+    var inspector = new WorldInspector(path => { openedPath = path; return target; });
+    string path = Path.Combine(Path.GetTempPath(), "world.lilworld");
+
+    // Act: Export.
+    InspectResponse response = inspector.Handle(InspectRequest.Create("export", [new("path", path)]), Snapshot());
+
+    // Assert: The file holds the world (same area count after reading it back), and its size is reported.
+    JsonElement answer = Ok(response);
+    Assert.Equal(path, openedPath);
+    Assert.Equal(target.Length, answer.GetProperty("bytes").GetInt64());
+    target.Position = 0;
+    LilWorld read = LevelGenWorldSerializer.Read(target);
+    Assert.Equal(2, read.Map.Areas.Count);
+  }
+
+  [Fact]
+  public void Export_RelativeOrMissingPath_IsBadRequest()
+  {
+    // Act + Assert: Relative path, no path.
+    Fails(Ask(Snapshot(), "export", ("path", "world.lilworld")), InspectResponse.BadRequest);
+    Fails(Ask(Snapshot(), "export"), InspectResponse.BadRequest);
+  }
+
+  /// <summary>Memory stream that survives the inspector's dispose, so the test can read it back.</summary>
+  private sealed class KeepOpenMemoryStream : MemoryStream
+  {
+    /// <inheritdoc />
+    protected override void Dispose(bool disposing)
+    {
+      // Kept open on purpose.
+    }
+  }
+
+  #endregion
+}

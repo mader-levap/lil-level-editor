@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "lil-editor": {
+      "type": "stdio",
+      "command": "dotnet",
+      "args": ["run", "--project", "LostInLimbo.LevelEditor.Mcp", "--verbosity", "quiet"]
+    }
+  }
+}

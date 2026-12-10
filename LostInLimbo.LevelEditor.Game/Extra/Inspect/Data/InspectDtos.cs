@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Nodes;
+using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelEditor.Extra.Inspect.Data;
+
+/// <summary>One page of a long list.</summary>
+/// <param name="Total">Number of matching items in the whole list.</param>
+/// <param name="Offset">Index of the first item of this page among the matching items.</param>
+/// <param name="Count">Number of items in this page.</param>
+/// <param name="Items">Items of this page.</param>
+public sealed record DatInspectPage(int Total, int Offset, int Count, IReadOnlyList<object> Items);
+
+/// <summary>One route of the inspection endpoint, for the help answer.</summary>
+/// <param name="Route">Route, for example <c>graph/node</c>.</param>
+/// <param name="Description">What it answers.</param>
+/// <param name="Parameters">Query parameters; null when it has none.</param>
+public sealed record DatInspectRoute(string Route, string Description, string? Parameters);
+
+/// <summary>Generation status.</summary>
+/// <param name="Result">Generation result (None, Running, Paused, Finished, ...).</param>
+/// <param name="Seed">Numeric seed of the run.</param>
+/// <param name="TextSeed">Seed text the run was started with; null when no run was started.</param>
+/// <param name="Completion">Completion, 0 to 1.</param>
+/// <param name="ElapsedMs">Elapsed run time in milliseconds.</param>
+/// <param name="Error">Exception of a failed run; null when none.</param>
+/// <param name="ErrorIssues">Number of validation errors.</param>
+/// <param name="WarningIssues">Number of validation warnings.</param>
+/// <param name="CommandVersion">Command version of the level generation service (raised by every accepted command).</param>
+/// <param name="HasWorld">Whether a world is available.</param>
+/// <param name="RunId">Run id of the world; null without a world.</param>
+/// <param name="Phase">Generation phase of the world; null without a world.</param>
+public sealed record DatInspectStatus(
+  string Result, long Seed, string? TextSeed, float Completion, double ElapsedMs, string? Error, int ErrorIssues,
+  int WarningIssues, long CommandVersion, bool HasWorld, long? RunId, string? Phase);
+
+/// <summary>Overview of a world.</summary>
+/// <param name="Phase">Generation phase.</param>
+/// <param name="Steps">Generation steps taken.</param>
+/// <param name="RunId">Run id.</param>
+/// <param name="Revision">Map revision.</param>
+/// <param name="RealizedRevision">Realized map revision.</param>
+/// <param name="Counts">Number of objects by list (removed ones excluded, tables and strings included).</param>
+/// <param name="Spaces">Live spaces.</param>
+public sealed record DatInspectSummary(
+  string Phase, long Steps, long RunId, long Revision, long RealizedRevision, IReadOnlyDictionary<string, int> Counts,
+  IReadOnlyList<DatInspectSpace> Spaces);
+
+/// <summary>A space.</summary>
+/// <param name="Id">Space id.</param>
+/// <param name="Removed">Whether it is removed.</param>
+/// <param name="Bounds">Cell bounds; null when empty.</param>
+/// <param name="ChunkCount">Number of chunks with a revision.</param>
+public sealed record DatInspectSpace(int Id, bool Removed, LilBox? Bounds, int ChunkCount);
+
+/// <summary>A graph node, short form.</summary>
+/// <param name="Id">Node id.</param>
+/// <param name="BuildOrder">Build order (debug).</param>
+/// <param name="RelSize">Relative size.</param>
+/// <param name="MaxEdges">Most edges allowed.</param>
+/// <param name="Degree">Number of edges that touch the node.</param>
+/// <param name="Secret">Whether the node is secret.</param>
+/// <param name="Group">Style group; null when none.</param>
+/// <param name="PoiCount">Number of points of interest.</param>
+public sealed record DatInspectNodeSummary(
+  Guid Id, int BuildOrder, int RelSize, int MaxEdges, int Degree, bool Secret, string? Group, int PoiCount);
+
+/// <summary>A graph node with its surroundings.</summary>
+/// <param name="Node">Node.</param>
+/// <param name="Edges">Edges that touch the node.</param>
+/// <param name="AreaIds">Map areas that realize the node.</param>
+public sealed record DatInspectNodeDetail(LilNode Node, IReadOnlyList<LilEdge> Edges, IReadOnlyList<int> AreaIds);
+
+/// <summary>A graph edge with its surroundings.</summary>
+/// <param name="Edge">Edge.</param>
+/// <param name="PassageIds">Map passages that realize the edge.</param>
+public sealed record DatInspectEdgeDetail(LilEdge Edge, IReadOnlyList<int> PassageIds);
+
+/// <summary>A validation issue.</summary>
+/// <param name="Index">Index in the status' issue list.</param>
+/// <param name="Severity">Severity.</param>
+/// <param name="Code">Issue code.</param>
+/// <param name="Message">Message.</param>
+/// <param name="Subjects">Objects the issue is about.</param>
+public sealed record DatInspectIssue(
+  int Index, string Severity, string Code, string Message, IReadOnlyList<DatInspectIssueSubject> Subjects);
+
+/// <summary>Object an issue is about; only the fields of its kind are set.</summary>
+/// <param name="Kind">Subject kind.</param>
+/// <param name="GraphId">Graph object id (node, edge, POI).</param>
+/// <param name="MapId">Map object id or table index.</param>
+/// <param name="SpaceId">Space of cells or faces.</param>
+/// <param name="Box">Cells.</param>
+/// <param name="Rect">Faces.</param>
+public sealed record DatInspectIssueSubject(
+  string Kind, Guid? GraphId, int? MapId, int? SpaceId, LilBox? Box, LilFaceRect? Rect);
+
+/// <summary>A map area, with its string ids resolved.</summary>
+/// <param name="Area">Area as stored.</param>
+/// <param name="ThemeName">Theme string; null when inherited.</param>
+/// <param name="SubthemeName">Subtheme string; null when inherited.</param>
+/// <param name="ZoneName">Zone string; null when inherited.</param>
+/// <param name="BuilderName">Builder string; null when none.</param>
+/// <param name="TagNames">Tag strings.</param>
+public sealed record DatInspectArea(
+  LilMapArea Area, string? ThemeName, string? SubthemeName, string? ZoneName, string? BuilderName,
+  IReadOnlyList<string> TagNames);
+
+/// <summary>A piece, with its id (list index + 1) and asset key resolved.</summary>
+/// <param name="Id">List index + 1.</param>
+/// <param name="AssetKeyName">Asset key string.</param>
+/// <param name="Piece">Piece as stored.</param>
+public sealed record DatInspectPiece(int Id, string? AssetKeyName, LilPiece Piece);
+
+/// <summary>An entry of a map table (boundary types, finishes, entity types), with its key resolved.</summary>
+/// <param name="Id">Table index.</param>
+/// <param name="KeyName">Key string.</param>
+/// <param name="Entry">Entry as stored.</param>
+public sealed record DatInspectTableEntry(int Id, string? KeyName, object Entry);
+
+/// <summary>An entry of the map's string table.</summary>
+/// <param name="Id">String id (index).</param>
+/// <param name="Value">String.</param>
+public sealed record DatInspectString(int Id, string Value);
+
+/// <summary>A cell.</summary>
+/// <param name="Position">Cell coordinates.</param>
+/// <param name="Fill">Fill.</param>
+/// <param name="Shape">Shape.</param>
+/// <param name="Material">Material (finish index).</param>
+/// <param name="Feature">Feature id; 0 for none.</param>
+/// <param name="Owner">Owning area id; 0 for none.</param>
+/// <param name="Faces">Non-empty faces: its own −X, −Y, −Z faces, plus +X, +Y, +Z for a single-cell query; null when not asked.</param>
+public sealed record DatInspectCell(
+  LilPoint Position, EnCellFill Fill, EnCellShape Shape, int Material, int Feature, int Owner,
+  IReadOnlyList<DatInspectFace>? Faces);
+
+/// <summary>One cell with what it belongs to.</summary>
+/// <param name="SpaceId">Space.</param>
+/// <param name="Cell">Cell, with all six non-empty faces around it.</param>
+/// <param name="OwnerArea">Owning area; null when none.</param>
+/// <param name="Feature">Feature of a feature cell; null when none.</param>
+public sealed record DatInspectCellDetail(int SpaceId, DatInspectCell Cell, DatInspectArea? OwnerArea, LilFeature? Feature);
+
+/// <summary>A face.</summary>
+/// <param name="Side">Side of the queried cell: <c>-X</c>, <c>+X</c>, <c>-Y</c>, ...</param>
+/// <param name="Cell">Owning cell (side B of the face).</param>
+/// <param name="Axis">Face normal.</param>
+/// <param name="BoundaryType">Boundary type index; 0 for none.</param>
+/// <param name="FinishA">Finish on side A (the minus neighbour).</param>
+/// <param name="FinishB">Finish on side B (the owning cell).</param>
+/// <param name="Opening">Opening id; 0 for none.</param>
+public sealed record DatInspectFace(
+  string Side, LilPoint Cell, EnDimension Axis, int BoundaryType, int FinishA, int FinishB, int Opening);
+
+/// <summary>Cells of a box.</summary>
+/// <param name="SpaceId">Space.</param>
+/// <param name="Box">Queried box.</param>
+/// <param name="Matching">Number of cells that matched (non-empty, or all when empty cells were asked).</param>
+/// <param name="Truncated">Whether more cells matched than were returned.</param>
+/// <param name="Cells">Returned cells, in z, y, x order.</param>
+public sealed record DatInspectCells(int SpaceId, LilBox Box, int Matching, bool Truncated, IReadOnlyList<DatInspectCell> Cells);
+
+/// <summary>A chunk of a space.</summary>
+/// <param name="Key">Chunk key.</param>
+/// <param name="Box">Cells of the chunk.</param>
+/// <param name="Revision">Revision of its last change.</param>
+public sealed record DatInspectChunk(LilPoint Key, LilBox Box, long Revision);
+
+/// <summary>Inputs of the current or last run.</summary>
+/// <param name="TextSeed">Seed text.</param>
+/// <param name="Props">Properties in the canonical LevelGen JSON format; null when they could not be written.</param>
+/// <param name="Config">Generated configuration in the canonical LevelGen JSON format; null when it could not be written.</param>
+/// <param name="Error">Why props or config could not be written; null when both were.</param>
+public sealed record DatInspectRunInputs(string? TextSeed, JsonNode? Props, JsonNode? Config, string? Error);
+
+/// <summary>Result of an export.</summary>
+/// <param name="Path">Written file.</param>
+/// <param name="Bytes">File size.</param>
+public sealed record DatInspectExport(string Path, long Bytes);

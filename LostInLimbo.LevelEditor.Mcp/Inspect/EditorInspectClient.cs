@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using ModelContextProtocol;
+
+namespace LostInLimbo.LevelEditor.Mcp.Inspect;
+
+/// <summary>
+/// Calls the world inspection endpoint of a running editor and returns its JSON answers.
+/// </summary>
+public sealed class EditorInspectClient : IDisposable
+{
+  /// <summary>Environment variable that overrides the endpoint address.</summary>
+  public const string BaseAddressVariable = "LIL_INSPECT_URL";
+
+  /// <summary>Default endpoint address; the port matches <c>WorldInspectServer.DefaultPort</c> in the editor.</summary>
+  public const string DefaultBaseAddress = "http://localhost:47811/";
+
+  /// <summary>Longest wait for one answer (the editor itself waits at most 5 s for its game thread).</summary>
+  private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
+
+  /// <summary>HTTP client bound to the endpoint.</summary>
+  private readonly HttpClient _http;
+
+  /// <summary>
+  /// Creates the client.
+  /// </summary>
+  /// <param name="baseAddress">Endpoint address, ending with a slash.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="baseAddress"/> is null.</exception>
+  public EditorInspectClient(Uri baseAddress) : this(baseAddress, new HttpClientHandler())
+  {
+  }
+
+  /// <summary>
+  /// Creates the client over a given message handler (tests use a fake one).
+  /// </summary>
+  /// <param name="baseAddress">Endpoint address, ending with a slash.</param>
+  /// <param name="handler">Message handler; disposed with the client.</param>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public EditorInspectClient(Uri baseAddress, HttpMessageHandler handler)
+  {
+    ArgumentNullException.ThrowIfNull(baseAddress);
+    ArgumentNullException.ThrowIfNull(handler);
+    _http = new HttpClient(handler, disposeHandler: true) { BaseAddress = baseAddress, Timeout = RequestTimeout };
+  }
+
+  /// <summary>
+  /// Resolves the endpoint address from the environment variable value.
+  /// </summary>
+  /// <param name="configured">Value of <see cref="BaseAddressVariable"/>; null or blank for the default.</param>
+  /// <returns>Absolute address ending with a slash.</returns>
+  /// <exception cref="ArgumentException">The value is not an absolute HTTP address.</exception>
+  public static Uri ResolveBaseAddress(string? configured)
+  {
+    string text = string.IsNullOrWhiteSpace(configured) ? DefaultBaseAddress : configured.Trim();
+    if (!text.EndsWith('/')) text += "/";
+    if (!Uri.TryCreate(text, UriKind.Absolute, out Uri? address) || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
+      throw new ArgumentException($"{BaseAddressVariable} must be an absolute http address, got '{configured}'.", nameof(configured));
+    return address;
+  }
+
+  /// <summary>
+  /// Builds the relative request address of a route and its parameters; parameters without a value are left out.
+  /// </summary>
+  /// <param name="route">Route, for example <c>graph/node</c>.</param>
+  /// <param name="parameters">Parameters by name.</param>
+  /// <returns>Relative address.</returns>
+  public static string BuildRequestUri(string route, IEnumerable<KeyValuePair<string, string?>> parameters)
+  {
+    string query = string.Join("&", parameters
+      .Where(parameter => !string.IsNullOrEmpty(parameter.Value))
+      .Select(parameter => $"{Uri.EscapeDataString(parameter.Key)}={Uri.EscapeDataString(parameter.Value!)}"));
+    return query.Length == 0 ? route : $"{route}?{query}";
+  }
+
+  /// <summary>
+  /// Asks the editor.
+  /// </summary>
+  /// <param name="route">Route, for example <c>graph/node</c>.</param>
+  /// <param name="parameters">Query parameters by name; null values are left out.</param>
+  /// <param name="cancellationToken">Cancels the request.</param>
+  /// <returns>JSON answer.</returns>
+  /// <exception cref="McpException">The editor is not reachable, or answered with an error (its message is included).</exception>
+  public async Task<string> GetAsync(string route, IEnumerable<KeyValuePair<string, string?>> parameters,
+                                     CancellationToken cancellationToken)
+  {
+    string requestUri = BuildRequestUri(route, parameters);
+    HttpResponseMessage response;
+    try
+    {
+      response = await _http.GetAsync(requestUri, cancellationToken).ConfigureAwait(false);
+    }
+    catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+    {
+      throw new McpException(
+        $"The level editor is not reachable at {_http.BaseAddress}: {exception.Message} " +
+        "Start it in a Debug build (dotnet run --project LostInLimbo.LevelEditor.Windows); the endpoint exists only there.",
+        exception);
+    }
+
+    using (response)
+    {
+      string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+      if (!response.IsSuccessStatusCode)
+        throw new McpException($"The editor answered {(int)response.StatusCode} for '{requestUri}': {body}");
+      return body;
+    }
+  }
+
+  /// <inheritdoc />
+  public void Dispose() => _http.Dispose();
+}

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Gum;
+using LostInLimbo.LevelEditor.Extra.Inspect;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelGen;
@@ -41,6 +42,12 @@ public sealed class LostInLimboEditor : Game
 
   /// <summary>Window service; attached to the window in <see cref="BeginRun"/>, disposed in <see cref="Destroy"/>.</summary>
   private WindowService? _windowService;
+
+  /// <summary>
+  /// Local HTTP endpoint for inspecting the generated world (Extra/Inspect); created in Debug builds only, disposed in
+  /// <see cref="Destroy"/>.
+  /// </summary>
+  private WorldInspectServer? _inspectServer;
 
   /// <summary>Applies the UI scale option to Gum; created once Gum is initialized.</summary>
   private GumUiScaler? _uiScaler;
@@ -118,7 +125,13 @@ public sealed class LostInLimboEditor : Game
 
     // Register global services here.
     Services.AddService<ISystemInfoService>(new SystemInfoService());
-    Services.AddService<ILevelGenService>(new LevelGenService());
+    var levelGenService = new LevelGenService();
+    Services.AddService<ILevelGenService>(levelGenService);
+#if DEBUG
+    // Lets tools (and the LostInLimbo.LevelEditor.Mcp server) read the generated world; never in Release builds.
+    _inspectServer = new WorldInspectServer(levelGenService);
+    _inspectServer.Start();
+#endif
     Services.AddService<ISettingsService>(settingsService);
     // User options in effect (mouse sensitivity, ...); applied from the Options panel.
     Services.AddService<IOptionsService>(new OptionsService());
@@ -174,6 +187,9 @@ public sealed class LostInLimboEditor : Game
     // Zooms the Gum UI by the UI scale option (Auto follows the display scale of the window's monitor).
     _uiScaler?.Update(new WindowSize(Window.ClientBounds.Width, Window.ClientBounds.Height));
 
+    // Answers waiting world inspection requests (Debug builds only); nothing happens when none waits.
+    _inspectServer?.Update();
+
     base.Update(gameTime);
   }
 
@@ -204,7 +220,7 @@ public sealed class LostInLimboEditor : Game
 
   /// <summary>
   /// Releases the game. The level realization service releases its GPU resources and the window service stops
-  /// listening to option changes; the other services hold nothing to release. UI resources are released by the <c>UiMain</c> script.
+  /// listening to option changes, the world inspection server stops listening; the other services hold nothing to release. UI resources are released by the <c>UiMain</c> script.
   /// </summary>
   protected override void Destroy()
   {
@@ -213,6 +229,8 @@ public sealed class LostInLimboEditor : Game
     _levelRealService = null;
     _windowService?.Dispose();
     _windowService = null;
+    _inspectServer?.Dispose();
+    _inspectServer = null;
     base.Destroy();
   }
 }

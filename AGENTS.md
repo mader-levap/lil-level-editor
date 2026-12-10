@@ -20,6 +20,7 @@ Stride runs on **Direct3D 12** (`StrideGraphicsApi` in the root `Directory.Build
 lil-level-editor/
 ├ LostInLimbo.LevelEditor.slnx            - Solution (all projects; Windows is startup project).
 ├ AGENTS.md                               - This file.
+├ .mcp.json                               - Registers the lil-editor MCP server (world inspection) for Claude Code.
 ├ README.md, TODO.md                      - Project notes and current tasks.
 ├ Directory.Build.props                   - Settings shared by all projects (Stride graphics API).
 ├ Bin/                                    - Build output (gitignored).
@@ -30,11 +31,14 @@ lil-level-editor/
 │  ├ LostInLimbo.LevelEditor.Game.sdpkg   - Stride package manifest (asset/resource handling).
 │  ├ Assets/                              - Stride assets, YAML-serialized (.sdscene, .sdmat, .sdtex, ...).
 │  ├ Extra/                               - Extra code handling various side things like machinima.
+│  │  └ Inspect/                          - World inspection: local HTTP endpoint (Debug builds only) over the generated world.
 │  ├ Input/                               - Input handling.
 │  ├ Main/                                - Main start point.
 │  └ Resources/                           - Raw imported files, usually binary (textures, sounds, meshes etc).
 │  └ Services/                            - Services.
 │  └ Ui/                                  - All scripts related to user interface.
+├ LostInLimbo.LevelEditor.Mcp/            - MCP server (stdio) forwarding tool calls to the editor's inspection endpoint.
+├ LostInLimbo.LevelEditor.Mcp.Tests/      - xUnit tests of the MCP server (net10.0, no Stride; folders mirror the Mcp project).
 ├ LostInLimbo.LevelEditor.Tests/          - xUnit test project (namespace LostInLimbo.LevelEditor.Tests).
 │  ├ LostInLimbo.LevelEditor.Tests.csproj - References the Game project; net10.0-windows7.0.
 │  └ */                                   - Directories reflect directory structure of main LostInLimbo.LevelEditor.Game folder.
@@ -46,6 +50,7 @@ lil-level-editor/
 - **LostInLimbo.LevelEditor.Game** holds everything game-related. New features (scripts, components, scenes, UI) go here.
 - **LostInLimbo.LevelEditor.Tests** holds xUnit tests for editor code.
 - **LostInLimbo.LevelEditor.Windows** is only the launcher. Do not touch it.
+- **LostInLimbo.LevelEditor.Mcp** is a plain `net10.0` console app; it references neither Stride nor LevelGen, only HTTP.
 - Game output goes to `Bin/Windows/<Configuration>/`.
 - Do not add generated or machine-specific files (`Bin/`, `obj/`, `*.user`, `.vs/`) to the repository.
 
@@ -192,7 +197,7 @@ Reference implementation: `Ui/Gum/Components/GraphVisualizer/`.
 
 ## Tests
 
-Tests reference the Game project directly (`ProjectReference`); Stride packages flow transitively. The Stride asset compiler does not run for test builds (it is gated on executable projects), so tests only need the compiled assemblies.
+Tests reference the Game project directly (`ProjectReference`); Stride packages flow transitively. The MCP server has its own test project, `LostInLimbo.LevelEditor.Mcp.Tests`, which talks to a fake HTTP handler, never to a real editor. The Stride asset compiler does not run for test builds (it is gated on executable projects), so tests only need the compiled assemblies.
 
 Rules:
 - Tests must not initialize the engine, load scenes or require graphics — keep them fast and headless. Engine-independent editor logic (adapters, serializers, conversion helpers) should be written as plain, injectable classes so it *can* be tested.
@@ -208,6 +213,15 @@ Notes and quirks:
 - Window resize is janky (and sometimes outright buggy). Wait second or so after resize before taking screenshot.
 
 ## Debugging
+
+### World inspection
+
+Debug builds of the editor serve the generated world read-only on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; GET only, local clients only, try `/help`). Routes cover status, summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell, chunks, and binary export. Lists are paged (`offset`, `limit`).
+
+- With Claude Code, the `lil-editor` MCP server (`.mcp.json` → `LostInLimbo.LevelEditor.Mcp`) exposes the same routes as tools; the editor must be running. Override the address with `LIL_INSPECT_URL`.
+- Without MCP, `curl http://localhost:47811/summary` gives the same answers.
+- Answers come from one snapshot taken on the game thread (`InspectSnapshotPump`); queries and serialization run on pool threads and only read the shared world.
+- Query logic lives in `WorldInspector` (engine-free, tested). Add routes there and a matching tool in `LostInLimbo.LevelEditor.Mcp/Inspect/WorldInspectTools.cs`.
 
 ### Crashes
 

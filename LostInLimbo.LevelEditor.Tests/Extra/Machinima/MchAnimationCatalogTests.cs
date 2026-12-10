@@ -47,7 +47,7 @@ public sealed class MchAnimationCatalogTests
 
   /// <summary>
   /// The room circle loop loops, ends on its starting pose, and keeps every waypoint on the circle: 20 m from the Y
-  /// axis, 2 m up, looking at (0, 1, 0).
+  /// axis, 1.5 m up, looking at (0, 1, 0).
   /// </summary>
   [Fact]
   public void RoomCircleLoop_IsClosedCircle()
@@ -65,7 +65,7 @@ public sealed class MchAnimationCatalogTests
     {
       // Assert: On the circle, looking at the focus.
       Assert.Equal(20f, new Vector2(waypoint.Position.X, waypoint.Position.Z).Length(), 1e-3f);
-      Assert.Equal(2f, waypoint.Position.Y, MchTestHelpers.Tolerance);
+      Assert.Equal(1.5f, waypoint.Position.Y, MchTestHelpers.Tolerance);
       Assert.Equal(new Vector3(0f, 1f, 0f), waypoint.LookAtPoint);
     }
   }
@@ -113,7 +113,7 @@ public sealed class MchAnimationCatalogTests
     MchTrack camera = Assert.Single(MchRoomCircleLoop.Build(direction).Tracks);
 
     // Assert: Same start, closed loop, quarter lap on the expected side.
-    MchTestHelpers.AssertNear(new Vector3(20f, 2f, 0f), camera.Waypoints[0].Position);
+    MchTestHelpers.AssertNear(new Vector3(20f, 1.5f, 0f), camera.Waypoints[0].Position);
     Assert.Equal(camera.Waypoints[0].Position, camera.Waypoints[^1].Position);
     MchPose quarter = MchTrackSampler.Sample(camera, camera.EndSeconds / 4f);
     Assert.Equal(0f, quarter.Position.X, 1e-3f);
