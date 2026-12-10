@@ -216,7 +216,7 @@ Notes and quirks:
 
 ### World inspection
 
-Debug builds of the editor serve the generated world read-only on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; GET only, local clients only, try `/help`). Routes cover status, summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell, chunks, and binary export. Lists are paged (`offset`, `limit`).
+Debug builds of the editor serve the generated world read-only on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; GET only, local clients only, try `/help`). Routes cover status, main camera pose (Stride and LevelGen frames), summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell, chunks, and binary export. Lists are paged (`offset`, `limit`).
 
 - With Claude Code, the `lil-editor` MCP server (`.mcp.json` → `LostInLimbo.LevelEditor.Mcp`) exposes the same routes as tools; the editor must be running. Override the address with `LIL_INSPECT_URL`.
 - Without MCP, `curl http://localhost:47811/summary` gives the same answers.

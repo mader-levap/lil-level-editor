@@ -93,6 +93,21 @@ public sealed class LevelCoordinatesTests
   /// Verifies the centre of cell (1, 2, 3): library (1.5, 2.5, 3.5) → Stride (1.5, 3.5, −2.5).
   /// </summary>
   [Fact]
+  public void ToLevelPosition_IsInverseOfToStridePosition()
+  {
+    // Arrange: A general library point.
+    var level = new NumVector3(1.5f, -2.25f, 3f);
+
+    // Act: To Stride and back; and Stride up converted alone.
+    NumVector3 roundTrip = LevelCoordinates.ToLevelPosition(LevelCoordinates.ToStridePosition(level));
+    NumVector3 up = LevelCoordinates.ToLevelPosition(Vector3.UnitY);
+
+    // Assert: Same point; Stride +Y (up) is library +Z (up).
+    Assert.Equal(level, roundTrip);
+    Assert.Equal(NumVector3.UnitZ, up);
+  }
+
+  [Fact]
   public void CellCenter_Cell123_IsAtExpectedStridePosition()
   {
     // Arrange: The E1 test cell.

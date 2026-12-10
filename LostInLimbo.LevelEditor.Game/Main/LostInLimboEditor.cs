@@ -129,7 +129,7 @@ public sealed class LostInLimboEditor : Game
     Services.AddService<ILevelGenService>(levelGenService);
 #if DEBUG
     // Lets tools (and the LostInLimbo.LevelEditor.Mcp server) read the generated world; never in Release builds.
-    _inspectServer = new WorldInspectServer(levelGenService);
+    _inspectServer = new WorldInspectServer(levelGenService, ReadMainCameraPose);
     _inspectServer.Start();
 #endif
     Services.AddService<ISettingsService>(settingsService);
@@ -216,6 +216,18 @@ public sealed class LostInLimboEditor : Game
       _uiScaler = new GumUiScaler(options, window);
     // Gum UI itself is built by the UiMain script once Gum reports IsInitialized.
     _gumInitialized = true;
+  }
+
+  /// <summary>
+  /// Reads the main camera pose for world inspection: the compositor's first camera slot, the same lookup as
+  /// <c>MchPlayerScript</c> and <c>LevelRealService</c>. Game thread only.
+  /// </summary>
+  /// <returns>Local position and rotation of the camera entity; null while there is no camera.</returns>
+  private InspectCamera? ReadMainCameraPose()
+  {
+    var compositor = SceneSystem.GraphicsCompositor;
+    TransformComponent? camera = compositor?.Cameras.Count > 0 ? compositor.Cameras[0].Camera?.Entity?.Transform : null;
+    return camera == null ? null : new InspectCamera(camera.Position, camera.Rotation);
   }
 
   /// <summary>

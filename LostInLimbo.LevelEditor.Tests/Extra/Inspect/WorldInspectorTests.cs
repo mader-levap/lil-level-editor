@@ -12,6 +12,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using Stride.Core.Mathematics;
 using NumVector3 = System.Numerics.Vector3;
 
 namespace LostInLimbo.LevelEditor.Tests.Extra.Inspect;
@@ -251,6 +252,53 @@ public sealed class WorldInspectorTests
     Assert.Equal(JsonValueKind.Object, answer.GetProperty("config").ValueKind);
     Assert.False(answer.TryGetProperty("error", out _));
     Fails(none, InspectResponse.Conflict);
+  }
+
+  [Fact]
+  public void Camera_ReportsBothFramesWithoutWorld()
+  {
+    // Arrange: Camera at Stride (1, 2, 3), unrotated (looking along Stride −Z), no world.
+    var snapshot = new InspectSnapshot(GenerationStatus.Default, null, null, 0,
+                                       new InspectCamera(new Vector3(1f, 2f, 3f), Quaternion.Identity));
+
+    // Act: Camera.
+    JsonElement camera = Ok(Ask(snapshot, "camera"));
+
+    // Assert: Stride pose as given; level frame is (x, −z, y); Stride −Z forward is library +Y; waypoint line present.
+    Assert.Equal("[1,2,3]", camera.GetProperty("position").GetRawText());
+    Assert.Equal("[0,0,0,1]", camera.GetProperty("rotation").GetRawText());
+    Assert.Equal("[0,0,-1]", camera.GetProperty("forward").GetRawText());
+    Assert.Equal("[1,-3,2]", camera.GetProperty("levelPosition").GetRawText());
+    Assert.Equal("[0,1,0]", camera.GetProperty("levelForward").GetRawText());
+    Assert.StartsWith("MchWaypoint.FromYawPitchRoll(0f, new Vector3(1.00f, 2.00f, 3.00f)",
+                      camera.GetProperty("waypointCode").GetString());
+  }
+
+  [Fact]
+  public void Camera_Turned_ReportsYawAndForward()
+  {
+    // Arrange: Camera yawed 90° (left turn about Stride +Y): it looks along Stride −X.
+    Quaternion yaw = Quaternion.RotationYawPitchRoll(MathUtil.PiOverTwo, 0f, 0f);
+    var snapshot = new InspectSnapshot(GenerationStatus.Default, null, null, 0, new InspectCamera(Vector3.Zero, yaw));
+
+    // Act: Camera.
+    JsonElement camera = Ok(Ask(snapshot, "camera"));
+
+    // Assert: Yaw 90°, forward −X in both frames.
+    JsonElement angles = camera.GetProperty("yawPitchRollDegrees");
+    Assert.Equal(90f, angles[0].GetSingle(), 1e-3f);
+    Assert.Equal(0f, angles[1].GetSingle(), 1e-3f);
+    JsonElement forward = camera.GetProperty("forward");
+    Assert.Equal(-1f, forward[0].GetSingle(), 1e-5f);
+    Assert.Equal(0f, forward[2].GetSingle(), 1e-5f);
+    Assert.Equal(-1f, camera.GetProperty("levelForward")[0].GetSingle(), 1e-5f);
+  }
+
+  [Fact]
+  public void Camera_WithoutCamera_IsConflict()
+  {
+    // Act + Assert: No camera in the snapshot.
+    Assert.Contains("camera", Fails(Ask(EmptySnapshot, "camera"), InspectResponse.Conflict));
   }
 
   #endregion

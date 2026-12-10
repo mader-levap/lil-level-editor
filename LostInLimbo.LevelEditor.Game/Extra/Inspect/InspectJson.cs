@@ -1,5 +1,7 @@
 using System;
 using System.Numerics;
+using StrideQuaternion = Stride.Core.Mathematics.Quaternion;
+using StrideVector3 = Stride.Core.Mathematics.Vector3;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -13,7 +15,8 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 /// <remarks>
 /// Short forms: <see cref="LilPoint"/> and <see cref="Vector3"/> are <c>[x, y, z]</c>, <see cref="Quaternion"/> is
 /// <c>[x, y, z, w]</c>, <see cref="LilBox"/> is <c>{ "min": [x, y, z], "size": [x, y, z] }</c> and
-/// <see cref="LilFaceRect"/> keeps only its six primary values. Write-only: the endpoint never reads JSON.
+/// <see cref="LilFaceRect"/> keeps only its six primary values. Stride's <c>Vector3</c> and <c>Quaternion</c> get the same
+/// short forms as the <c>System.Numerics</c> ones. Write-only: the endpoint never reads JSON.
 /// </remarks>
 public static class InspectJson
 {
@@ -49,6 +52,8 @@ public static class InspectJson
         new LilFaceRectConverter(),
         new Vector3Converter(),
         new QuaternionConverter(),
+        new StrideVector3Converter(),
+        new StrideQuaternionConverter(),
       },
     };
     options.MakeReadOnly(populateMissingResolver: true);
@@ -125,6 +130,35 @@ public static class InspectJson
     }
   }
 
+  /// <summary>Writes a Stride <c>Vector3</c> as <c>[x, y, z]</c> (its fields are not serialized otherwise).</summary>
+  private sealed class StrideVector3Converter : WriteOnlyConverter<StrideVector3>
+  {
+    /// <inheritdoc />
+    public override void Write(Utf8JsonWriter writer, StrideVector3 value, JsonSerializerOptions options)
+    {
+      writer.WriteStartArray();
+      WriteFloat(writer, value.X);
+      WriteFloat(writer, value.Y);
+      WriteFloat(writer, value.Z);
+      writer.WriteEndArray();
+    }
+  }
+
+  /// <summary>Writes a Stride <c>Quaternion</c> as <c>[x, y, z, w]</c>.</summary>
+  private sealed class StrideQuaternionConverter : WriteOnlyConverter<StrideQuaternion>
+  {
+    /// <inheritdoc />
+    public override void Write(Utf8JsonWriter writer, StrideQuaternion value, JsonSerializerOptions options)
+    {
+      writer.WriteStartArray();
+      WriteFloat(writer, value.X);
+      WriteFloat(writer, value.Y);
+      WriteFloat(writer, value.Z);
+      WriteFloat(writer, value.W);
+      writer.WriteEndArray();
+    }
+  }
+
   /// <summary>Converter that only writes; reading is not part of the inspection format.</summary>
   /// <typeparam name="T">Converted type.</typeparam>
   private abstract class WriteOnlyConverter<T> : JsonConverter<T>
@@ -146,12 +180,16 @@ public static class InspectJson
     writer.WriteEndArray();
   }
 
-  /// <summary>Writes a float; NaN and infinities as strings, like the options' number handling does.</summary>
+  /// <summary>
+  /// Writes a float; NaN and infinities as strings, like the options' number handling does. Negative zero (common after
+  /// rotating an axis) is written as 0.
+  /// </summary>
   /// <param name="writer">Writer.</param>
   /// <param name="value">Value.</param>
   private static void WriteFloat(Utf8JsonWriter writer, float value)
   {
-    if (float.IsFinite(value)) writer.WriteNumberValue(value);
+    if (value == 0f) writer.WriteNumberValue(0f);
+    else if (float.IsFinite(value)) writer.WriteNumberValue(value);
     else writer.WriteStringValue(value.ToString(System.Globalization.CultureInfo.InvariantCulture));
   }
 

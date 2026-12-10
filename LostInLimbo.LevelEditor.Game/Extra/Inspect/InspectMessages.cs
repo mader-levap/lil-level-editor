@@ -4,6 +4,7 @@ using System.Globalization;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
+using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
@@ -14,21 +15,32 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 /// <param name="World">Generated world (shared and read-only); null when there is none.</param>
 /// <param name="RunInputs">Inputs of the current or last run; null when none was started.</param>
 /// <param name="CommandVersion">Command version of the level generation service.</param>
-public sealed record InspectSnapshot(GenerationStatus Status, LilWorld? World, LevelGenRunInputs? RunInputs, long CommandVersion)
+/// <param name="Camera">Pose of the main camera; null when there is none (yet).</param>
+public sealed record InspectSnapshot(
+  GenerationStatus Status, LilWorld? World, LevelGenRunInputs? RunInputs, long CommandVersion, InspectCamera? Camera = null)
 {
   /// <summary>
   /// Takes a snapshot from the level generation service. Call on the game thread.
   /// </summary>
   /// <param name="levelGenService">Level generation service.</param>
+  /// <param name="camera">Pose of the main camera, read by the caller; null when there is none.</param>
   /// <returns>Snapshot.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="levelGenService"/> is null.</exception>
-  public static InspectSnapshot Take(ILevelGenService levelGenService)
+  public static InspectSnapshot Take(ILevelGenService levelGenService, InspectCamera? camera)
   {
     ArgumentNullException.ThrowIfNull(levelGenService);
     return new InspectSnapshot(levelGenService.Status(), levelGenService.World(), levelGenService.RunInputs(),
-                               levelGenService.CommandVersion);
+                               levelGenService.CommandVersion, camera);
   }
 }
+
+/// <summary>
+/// Pose of the main camera in the Stride frame: the local transform of the camera entity, as the camera controller and
+/// machinima use it.
+/// </summary>
+/// <param name="Position">Position.</param>
+/// <param name="Rotation">Rotation.</param>
+public sealed record InspectCamera(Vector3 Position, Quaternion Rotation);
 
 /// <summary>
 /// One inspection request: a route and its query parameters. Transport-free, so the inspector can be tested.

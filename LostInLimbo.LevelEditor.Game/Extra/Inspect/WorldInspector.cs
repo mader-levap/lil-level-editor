@@ -5,12 +5,15 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LostInLimbo.LevelEditor.Extra.Inspect.Data;
+using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
@@ -66,6 +69,7 @@ public sealed class WorldInspector
   [
     new("help", "This list.", null),
     new("status", "Generation status: result, seed, completion, error, issue counts, run id.", null),
+    new("camera", "Main camera pose: Stride frame (machinima waypoints) and LevelGen frame (map data), plus a waypoint line.", null),
     new("summary", "World overview: phase, steps, revisions, object counts, spaces.", null),
     new("issues", "Validation issues of the run (paged).", "severity=error|warning, offset, limit"),
     new("run-inputs", "Properties and generated configuration of the run, in the canonical LevelGen JSON format.", null),
@@ -101,6 +105,7 @@ public sealed class WorldInspector
       {
         "" or "help" => Routes,
         "status" => Status(snapshot),
+        "camera" => Camera(snapshot),
         "summary" => Summary(RequireWorld(snapshot)),
         "issues" => Issues(request, snapshot.Status),
         "run-inputs" => RunInputs(snapshot),
@@ -148,6 +153,30 @@ public sealed class WorldInspector
       snapshot.World != null,
       snapshot.World?.RunId,
       snapshot.World?.Phase.ToString());
+  }
+
+  /// <summary>
+  /// Builds the camera answer. Needs no world.
+  /// </summary>
+  /// <param name="snapshot">Snapshot.</param>
+  /// <returns>Camera pose in both frames.</returns>
+  /// <exception cref="InspectException">There is no main camera.</exception>
+  private static DatInspectCamera Camera(InspectSnapshot snapshot)
+  {
+    InspectCamera camera = snapshot.Camera
+      ?? throw new InspectException("No main camera (the scene may still be loading).", InspectResponse.Conflict);
+    Quaternion rotation = Quaternion.Normalize(camera.Rotation);
+    Vector3 angles = rotation.YawPitchRoll;
+    // Stride cameras look along their local −Z.
+    Vector3 forward = Vector3.Transform(-Vector3.UnitZ, rotation);
+    return new DatInspectCamera(
+      camera.Position,
+      rotation,
+      new Vector3(MathUtil.RadiansToDegrees(angles.X), MathUtil.RadiansToDegrees(angles.Y), MathUtil.RadiansToDegrees(angles.Z)),
+      forward,
+      LevelCoordinates.ToLevelPosition(camera.Position),
+      LevelCoordinates.ToLevelPosition(forward),
+      MchWaypointCodeFormatter.Format(camera.Position, rotation));
   }
 
   /// <summary>

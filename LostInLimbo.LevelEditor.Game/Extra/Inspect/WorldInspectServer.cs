@@ -40,6 +40,9 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// <summary>Level generation service the snapshots are taken from.</summary>
   private readonly ILevelGenService _levelGenService;
 
+  /// <summary>Reads the main camera pose on the game thread; returns null when there is no camera.</summary>
+  private readonly Func<InspectCamera?> _readCamera;
+
   /// <summary>Answers the requests.</summary>
   private readonly WorldInspector _inspector = new();
 
@@ -59,12 +62,14 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// Creates the server; it listens once <see cref="Start"/> is called.
   /// </summary>
   /// <param name="levelGenService">Level generation service.</param>
+  /// <param name="readCamera">Reads the main camera pose (called on the game thread); returns null when there is none.</param>
   /// <param name="port">Port to listen on.</param>
-  /// <exception cref="ArgumentNullException"><paramref name="levelGenService"/> is null.</exception>
+  /// <exception cref="ArgumentNullException">A delegate or service is null.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> is not a valid port.</exception>
-  public WorldInspectServer(ILevelGenService levelGenService, int port = DefaultPort)
+  public WorldInspectServer(ILevelGenService levelGenService, Func<InspectCamera?> readCamera, int port = DefaultPort)
   {
     _levelGenService = levelGenService ?? throw new ArgumentNullException(nameof(levelGenService));
+    _readCamera = readCamera ?? throw new ArgumentNullException(nameof(readCamera));
     ArgumentOutOfRangeException.ThrowIfLessThan(port, IPEndPoint.MinPort + 1);
     ArgumentOutOfRangeException.ThrowIfGreaterThan(port, IPEndPoint.MaxPort);
     Port = port;
@@ -106,7 +111,7 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// <summary>
   /// Answers waiting requests with a snapshot. Call every frame on the game thread; nothing happens when none waits.
   /// </summary>
-  public void Update() => _pump.Pump(() => InspectSnapshot.Take(_levelGenService));
+  public void Update() => _pump.Pump(() => InspectSnapshot.Take(_levelGenService, _readCamera()));
 
   /// <summary>
   /// Stops listening and fails the requests still waiting for a snapshot.

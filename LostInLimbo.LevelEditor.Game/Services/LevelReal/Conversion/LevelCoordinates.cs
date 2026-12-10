@@ -38,6 +38,16 @@ public static class LevelCoordinates
   }
 
   /// <summary>
+  /// Converts a Stride position (or direction) back to the library frame; inverse of <see cref="ToStridePosition"/>.
+  /// </summary>
+  /// <param name="position">Stride position, metres.</param>
+  /// <returns>Library position: (x, −z, y).</returns>
+  public static NumVector3 ToLevelPosition(Vector3 position)
+  {
+    return new NumVector3(position.X, -position.Z, position.Y);
+  }
+
+  /// <summary>
   /// Converts a library rotation to Stride. The vector part transforms like a direction; the scalar part stays.
   /// </summary>
   /// <param name="rotation">Library rotation (unit quaternion).</param>

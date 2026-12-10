@@ -45,6 +45,7 @@ public sealed class WorldInspectToolsTests : IDisposable
   {
     // Act + Assert: Route per tool (run_inputs maps to the hyphenated route).
     Assert.Equal("status", await Requested(tools => tools.Status(CancellationToken.None)));
+    Assert.Equal("camera", await Requested(tools => tools.Camera(CancellationToken.None)));
     Assert.Equal("summary", await Requested(tools => tools.Summary(CancellationToken.None)));
     Assert.Equal("run-inputs", await Requested(tools => tools.RunInputs(CancellationToken.None)));
   }

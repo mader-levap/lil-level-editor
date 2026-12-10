@@ -178,6 +178,19 @@ public sealed record DatInspectChunk(LilPoint Key, LilBox Box, long Revision);
 /// <param name="Error">Why props or config could not be written; null when both were.</param>
 public sealed record DatInspectRunInputs(string? TextSeed, JsonNode? Props, JsonNode? Config, string? Error);
 
+/// <summary>Pose of the main camera, in the Stride frame and in the LevelGen frame.</summary>
+/// <param name="Position">Position, Stride frame (Y up, −Z forward); what machinima waypoints use.</param>
+/// <param name="Rotation">Rotation quaternion <c>[x, y, z, w]</c>, Stride frame.</param>
+/// <param name="YawPitchRollDegrees">Yaw, pitch and roll in degrees, as <c>MchWaypoint.FromYawPitchRoll</c> takes them.</param>
+/// <param name="Forward">Viewing direction (unit), Stride frame.</param>
+/// <param name="LevelPosition">Position in the LevelGen frame (Z up), comparable with map cells, entities and pieces.</param>
+/// <param name="LevelForward">Viewing direction (unit) in the LevelGen frame.</param>
+/// <param name="WaypointCode">Ready-to-paste C# waypoint line (same as Ctrl+F12 in the editor).</param>
+public sealed record DatInspectCamera(
+  Stride.Core.Mathematics.Vector3 Position, Stride.Core.Mathematics.Quaternion Rotation,
+  Stride.Core.Mathematics.Vector3 YawPitchRollDegrees, Stride.Core.Mathematics.Vector3 Forward,
+  System.Numerics.Vector3 LevelPosition, System.Numerics.Vector3 LevelForward, string WaypointCode);
+
 /// <summary>Result of an export.</summary>
 /// <param name="Path">Written file.</param>
 /// <param name="Bytes">File size.</param>
