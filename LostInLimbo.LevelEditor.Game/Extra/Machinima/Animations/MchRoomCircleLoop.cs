@@ -33,7 +33,7 @@ public static class MchRoomCircleLoop
   private const float Height = 1.5f;
 
   /// <summary>Time of one full revolution, in seconds.</summary>
-  private const float RevolutionSeconds = 40f;
+  private const float RevolutionSeconds = 20f;
 
   /// <summary>Number of evenly spaced waypoints on the circle (the closing waypoint not counted).</summary>
   private const int WaypointCount = 120;
