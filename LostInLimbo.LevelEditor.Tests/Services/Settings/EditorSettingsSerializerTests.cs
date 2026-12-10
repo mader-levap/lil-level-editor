@@ -26,6 +26,11 @@ public sealed class EditorSettingsSerializerTests
       Graphics = new DatGraphicsOptions { WindowMode = EnWindowMode.Borderless, WindowedWidth = 1600, WindowedHeight = 900 },
     },
     Window = new DatWindowPlacement { X = -1200, Y = 40 },
+    Camera = new DatCameraPose
+    {
+      Position = new DatVector3(12.5f, -3f, 40.25f),
+      Rotation = new DatQuaternion(0.1f, 0.2f, 0.3f, 0.9f),
+    },
   };
 
   /// <summary>
@@ -164,6 +169,61 @@ public sealed class EditorSettingsSerializerTests
 
     // Assert: Default placement.
     Assert.Equal(DatWindowPlacement.Default, result.Window);
+  }
+
+  /// <summary>
+  /// Verifies that the camera pose is saved as nested camelCase objects and the computed
+  /// <see cref="DatCameraPose.HasPose"/> is not saved.
+  /// </summary>
+  [Fact]
+  public void Serialize_Camera_UsesNestedObjectsAndSkipsComputedMember()
+  {
+    // Act: Write the sample.
+    string json = EditorSettingsSerializer.Serialize(Sample);
+
+    // Assert: Section, position and rotation present, computed member absent.
+    Assert.Contains("\"camera\":", json);
+    Assert.Contains("\"position\":", json);
+    Assert.Contains("\"rotation\":", json);
+    Assert.Contains("\"z\": 40.25", json);
+    Assert.Contains("\"w\": 0.9", json);
+    Assert.DoesNotContain("hasPose", json, StringComparison.OrdinalIgnoreCase);
+  }
+
+  /// <summary>
+  /// Verifies that a file without a camera section (written before it existed) or with a null one loads the default.
+  /// </summary>
+  /// <param name="json">Settings JSON.</param>
+  [Theory]
+  [InlineData("""{ "settingsVersion": 1 }""")]
+  [InlineData("""{ "settingsVersion": 1, "camera": null }""")]
+  public void Deserialize_MissingOrNullCamera_UsesDefault(string json)
+  {
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: No saved pose.
+    Assert.Equal(DatCameraPose.Default, result.Camera);
+    Assert.False(result.Camera.HasPose);
+  }
+
+  /// <summary>
+  /// Verifies that a hand-written camera section is read, including missing components (zero).
+  /// </summary>
+  [Fact]
+  public void Deserialize_HandWrittenCamera_IsRead()
+  {
+    // Arrange: Position with a missing component, full rotation.
+    const string json = """
+      { "settingsVersion": 1, "camera": { "position": { "x": 1, "y": 2 }, "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 } } }
+      """;
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Values read, missing component zero.
+    Assert.Equal(new DatVector3(1f, 2f, 0f), result.Camera.Position);
+    Assert.Equal(new DatQuaternion(0f, 0f, 0f, 1f), result.Camera.Rotation);
   }
 
   /// <summary>

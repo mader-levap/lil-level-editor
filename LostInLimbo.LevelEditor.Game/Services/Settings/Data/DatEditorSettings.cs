@@ -43,5 +43,8 @@ public sealed record DatEditorSettings
   /// <summary>Where the framed editor window was (restored at startup). Read leniently, like <see cref="Options"/>.</summary>
   public DatWindowPlacement Window { get; init; } = DatWindowPlacement.Default;
 
+  /// <summary>Main camera pose at quit (restored at startup). Read leniently, like <see cref="Window"/>.</summary>
+  public DatCameraPose Camera { get; init; } = DatCameraPose.Default;
+
   #endregion
 }

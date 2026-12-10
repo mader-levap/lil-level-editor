@@ -1,6 +1,7 @@
 using System;
 using Gum;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
+using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Options;
@@ -17,6 +18,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
 using LostInLimbo.LevelEditor.Ui.Gum.App.View;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.WorldLabels;
+using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Games;
 using Stride.Input;
@@ -79,6 +81,12 @@ public sealed class UiMain : SyncScript
   /// <summary>Machinima playback flag; null until the Gum UI is built. The UI hides while a machinima plays.</summary>
   private MchPlaybackState? _machinima;
 
+  /// <summary>
+  /// Main camera transform, found once it is available (see <see cref="EnsureMainCameraResolved"/>); null until then.
+  /// Kept so the pose can be saved on shutdown, when the compositor's camera slot may already be empty.
+  /// </summary>
+  private TransformComponent? _mainCamera;
+
   /// <summary>Settings loaded when the UI was built; sections are replaced with the current state on shutdown.</summary>
   private DatEditorSettings _loadedSettings = DatEditorSettings.Default;
 
@@ -91,7 +99,7 @@ public sealed class UiMain : SyncScript
   /// <inheritdoc />
   public override void Cancel()
   {
-    // Shutdown: keep the level generation forms, the basic UI state and the options for the next start.
+    // Shutdown: keep the level generation forms, the basic UI state, the options and the camera pose for the next start.
     if (_optionsService != null) _optionsService.Changed -= OnOptionsChanged;
     if (_machinima != null) _machinima.IsPlayingChanged -= OnMachinimaPlayingChanged;
     SaveSettings();
@@ -109,6 +117,10 @@ public sealed class UiMain : SyncScript
   public override void Update()
   {
     EnsureGumUiBuilt();
+
+    // Camera where the last session left it, as soon as the camera exists. Generation frames the camera only when the
+    // user starts a run, so nothing moves it away again at startup.
+    EnsureMainCameraResolved();
 
     // Raw key, not gated by keyboard capture: Esc closes the open overlay even while one of its
     // text boxes or dropdowns has the keyboard (hiding an overlay releases its focus and popups).
@@ -150,7 +162,8 @@ public sealed class UiMain : SyncScript
 
   /// <summary>
   /// Saves the editor settings once, with every section taken from the current state: the level generation forms,
-  /// the basic UI state (open overlay, view toggles), the options in effect and the window placement. Does nothing when the UI was never built.
+  /// the basic UI state (open overlay, view toggles), the options in effect, the window placement and the camera pose.
+  /// Does nothing when the UI was never built.
   /// </summary>
   private void SaveSettings()
   {
@@ -162,9 +175,77 @@ public sealed class UiMain : SyncScript
       Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible),
       Options = _optionsService?.Current ?? _loadedSettings.Options,
       Window = _windowService?.CapturePlacement() ?? _loadedSettings.Window,
+      Camera = CaptureCameraPose(),
     };
     if (_settingsService.Save(settings)) _loadedSettings = settings;
   }
+
+  #region Camera pose
+
+  /// <summary>
+  /// Captures the main camera pose for saving.
+  /// </summary>
+  /// <returns>
+  /// The current pose; the previously saved one while a machinima plays (a scripted shot is not the user's view) or
+  /// when there is no camera.
+  /// </returns>
+  private DatCameraPose CaptureCameraPose()
+  {
+    if (_machinima?.IsPlaying == true) return _loadedSettings.Camera;
+
+    // The transform found while running: on shutdown the compositor's camera slot may already be empty.
+    TransformComponent? camera = _mainCamera ?? FindMainCamera();
+    if (camera == null)
+    {
+      Log.Warning("Settings: No main camera was found; the camera pose of the last session is kept.");
+      return _loadedSettings.Camera;
+    }
+    return CameraPoseSettings.Capture(camera.Position, camera.Rotation);
+  }
+
+  /// <summary>
+  /// Finds the main camera once it is available (it may not be in the compositor's slot yet when the UI is built),
+  /// remembers it for saving, and then moves it to the pose saved by the last session.
+  /// </summary>
+  private void EnsureMainCameraResolved()
+  {
+    if (_mainCamera != null || !_uiBuilt) return; // already resolved, or settings not loaded yet
+    TransformComponent? camera = FindMainCamera();
+    if (camera == null) return; // retry next frame
+    _mainCamera = camera;
+    RestoreCameraPose(camera, _loadedSettings.Camera);
+  }
+
+  /// <summary>
+  /// Moves the main camera to the saved pose; does nothing when none was saved or it is unusable.
+  /// </summary>
+  /// <param name="camera">Main camera transform.</param>
+  /// <param name="pose">Saved pose.</param>
+  private void RestoreCameraPose(TransformComponent camera, DatCameraPose pose)
+  {
+    if (!CameraPoseSettings.TryRestore(pose, out Vector3 position, out Quaternion rotation))
+    {
+      if (pose.HasPose) Log.Warning("Settings: The saved camera pose is not usable; the camera keeps its scene pose.");
+      return;
+    }
+
+    camera.Position = position;
+    camera.Rotation = rotation;
+  }
+
+  /// <summary>
+  /// Finds the transform of the main camera.
+  /// </summary>
+  /// <returns>The transform, or null when the compositor has no camera.</returns>
+  private TransformComponent? FindMainCamera()
+  {
+    // Same lookup as LevelRealService.FrameCamera, WorldLabelsScript and MchPlayerScript: the compositor's first camera slot.
+    var compositor = SceneSystem.GraphicsCompositor;
+    CameraComponent? camera = compositor?.Cameras.Count > 0 ? compositor.Cameras[0].Camera : null;
+    return camera?.Entity?.Transform;
+  }
+
+  #endregion
 
   /// <summary>
   /// Saves the settings right after options were applied (Options panel), so applied options survive a crash.
