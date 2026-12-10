@@ -246,8 +246,9 @@ public static class GumUiFactory
     label.Width = width;
     label.WidthUnits = DimensionUnitType.Absolute;
 
-    // Gum's label text sizes itself to its content (one long line); filling the label's width makes it wrap.
-    if (label.TextComponent is TextRuntime textRuntime)
+    // A text of fixed width wraps. Gum's V3 label visual is itself the text runtime, so the width set above already
+    // applies to the text; only a visual with a separate text child needs that child to fill the label.
+    if (label.TextComponent is TextRuntime textRuntime && !ReferenceEquals(textRuntime, label.Visual))
     {
       textRuntime.Width = 0;
       textRuntime.WidthUnits = DimensionUnitType.RelativeToParent;

@@ -16,12 +16,13 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Machinima;
 
 /// <summary>
 /// Gum Machinima overlay: a card next to the editor toolbar listing the animation files of the machinima library, with
-/// details of the selected one and actions to play, deselect, delete (after confirmation) and rescan.
+/// details of the selected one and actions to play, delete (after confirmation) and rescan.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The selection is the library's (<see cref="MchLibrary.SelectedFileName"/>): F12 plays it, and it is saved with the
-/// settings. The list follows <see cref="MchLibrary.Changed"/>; texts and enabled states come from
+/// settings. Clicking the selected row again deselects it. The list follows <see cref="MchLibrary.Changed"/>; texts and
+/// enabled states come from
 /// <see cref="MchLibraryPanelModel"/>. Showing the overlay rescans the folder, so files added meanwhile appear.
 /// </para>
 /// <para>
@@ -79,6 +80,12 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
   /// <summary>Whether the list selection is being set from code (its change must not reach the library again).</summary>
   private bool _syncing;
 
+  /// <summary>Whether the user changed the list selection since the last press on a row (set by the selection event).</summary>
+  private bool _selectionChangedSincePress;
+
+  /// <summary>Whether the current press on a row selected it (it was not selected before the press).</summary>
+  private bool _pressSelectedRow;
+
   /// <summary>Overlay root; null until built.</summary>
   private ContainerRuntime? _root;
 
@@ -92,7 +99,7 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
   private DetailRow? _fileRow, _lengthRow, _tracksRow, _problemRow;
 
   /// <summary>Action buttons; null until built.</summary>
-  private Button? _playButton, _deselectButton, _deleteButton;
+  private Button? _playButton, _deleteButton;
 
   /// <summary>
   /// Creates the panel. Call <see cref="Build"/> to create its visuals.
@@ -143,14 +150,14 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
     _emptyText = GumUiFactory.CreateWrappedLabel(MchLibraryPanelModel.EmptyLibraryText, EditorTheme.Palette.TextMuted, ContentWidth);
     stack.AddChild(_emptyText);
 
+    stack.AddChild(CreateButtons());
+
     _fileRow = new DetailRow(stack, "File");
     _lengthRow = new DetailRow(stack, "Length");
     _tracksRow = new DetailRow(stack, "Tracks");
     _problemRow = new DetailRow(stack, "Problem");
     GumUiFactory.ApplyTextColor(_problemRow.Value, EditorTheme.Palette.Danger);
 
-    stack.AddChild(CreateButtons());
-    stack.AddChild(GumUiFactory.CreateWrappedLabel(MchLibraryPanelModel.PlayHintText, EditorTheme.Palette.TextMuted, ContentWidth));
 
     card.AddChild(stack.Visual);
     card.AddToRoot();
@@ -196,12 +203,13 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
       GumScrollBarSizing.ApplyThickness(scrollBar);
 
     list.SelectionChanged += (_, _) => OnListSelectionChanged();
-    list.ItemClicked += (_, _) => ReleaseListFocus();
+    list.ItemPushed += (_, _) => OnListItemPushed();
+    list.ItemClicked += (_, _) => OnListItemClicked();
     return list;
   }
 
   /// <summary>
-  /// Creates the row of action buttons: Play, Deselect, Delete, Refresh.
+  /// Creates the row of action buttons: Play, Delete, Refresh.
   /// </summary>
   /// <returns>Horizontal stack panel.</returns>
   private StackPanel CreateButtons()
@@ -210,8 +218,6 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
 
     _playButton = CreateButton("Play", OnPlayClicked);
     buttons.AddChild(_playButton);
-    _deselectButton = CreateButton("Deselect", () => _library.Select(null));
-    buttons.AddChild(_deselectButton);
     _deleteButton = CreateButton("Delete…", OnDeleteClicked);
     buttons.AddChild(_deleteButton);
     buttons.AddChild(CreateButton("Refresh", _library.Rescan));
@@ -261,13 +267,42 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
   }
 
   /// <summary>
-  /// Forwards a selection made in the list to the library.
+  /// Forwards a selection made in the list to the library, noting whether it really changed.
   /// </summary>
+  /// <remarks>
+  /// Gum raises the selection event on every press of a row, also of the row already selected (its single-select path
+  /// always reports the pressed row as added), so only a change of the library's selection counts as selecting.
+  /// </remarks>
   private void OnListSelectionChanged()
   {
     if (_syncing || _list == null) return;
     int index = _list.SelectedIndex;
-    _library.Select(index >= 0 && index < _shownEntries.Count ? _shownEntries[index].FileName : null);
+    string? fileName = index >= 0 && index < _shownEntries.Count ? _shownEntries[index].FileName : null;
+    _selectionChangedSincePress |= !string.Equals(fileName, _library.SelectedFileName, StringComparison.OrdinalIgnoreCase);
+    _library.Select(fileName);
+  }
+
+  /// <summary>
+  /// Notes whether this press selected the row. With the mouse, Gum selects a row when it is pressed, before raising
+  /// the push event, so a selection change seen since the last press belongs to this press.
+  /// </summary>
+  private void OnListItemPushed()
+  {
+    _pressSelectedRow = _selectionChangedSincePress;
+    _selectionChangedSincePress = false;
+  }
+
+  /// <summary>
+  /// Finishes a click on a row: a click on the row that was already selected deselects it. Gum selects on click
+  /// instead of press for touch input, before raising the click event; that counts as selecting too.
+  /// </summary>
+  private void OnListItemClicked()
+  {
+    bool clickSelectedRow = _pressSelectedRow || _selectionChangedSincePress;
+    _pressSelectedRow = false;
+    _selectionChangedSincePress = false;
+    ReleaseListFocus();
+    if (!clickSelectedRow) _library.Select(null);
   }
 
   /// <summary>
@@ -322,7 +357,6 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
 
     MchPanelActions actions = MchLibraryPanelModel.Actions(selected);
     if (_playButton != null) _playButton.IsEnabled = actions.CanPlay;
-    if (_deselectButton != null) _deselectButton.IsEnabled = actions.CanDeselect;
     if (_deleteButton != null) _deleteButton.IsEnabled = actions.CanDelete;
   }
 

@@ -20,9 +20,8 @@ public sealed record MchEntryDetails(string File, string? Length, string? Tracks
 /// Which Machinima panel actions are available.
 /// </summary>
 /// <param name="CanPlay">Play: a valid animation is selected.</param>
-/// <param name="CanDeselect">Deselect: something is selected.</param>
 /// <param name="CanDelete">Delete: something is selected (invalid files can be deleted too).</param>
-public sealed record MchPanelActions(bool CanPlay, bool CanDeselect, bool CanDelete);
+public sealed record MchPanelActions(bool CanPlay, bool CanDelete);
 
 /// <summary>
 /// Plain logic of the Machinima panel (<see cref="GumMachinimaPanel"/>): row texts, details, enabled actions and
@@ -38,9 +37,6 @@ public static class MchLibraryPanelModel
 
   /// <summary>Text shown in place of the list when the folder holds no animation files.</summary>
   public const string EmptyLibraryText = "No animations yet. Put .json animation files into the folder, then press Refresh.";
-
-  /// <summary>Hint shown at the bottom of the panel.</summary>
-  public const string PlayHintText = "F12 plays the selected animation; F12 or Esc stops it.";
 
   /// <summary>Title of the delete confirmation.</summary>
   public const string DeleteTitle = "Delete animation";
@@ -81,7 +77,7 @@ public static class MchLibraryPanelModel
   /// <param name="selected">Selected entry, or null.</param>
   /// <returns>Available actions.</returns>
   public static MchPanelActions Actions(MchLibraryEntry? selected) =>
-    new(selected?.IsValid == true, selected != null, selected != null);
+    new(selected?.IsValid == true, selected != null);
 
   /// <summary>
   /// Builds the delete confirmation question.

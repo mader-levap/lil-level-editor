@@ -65,15 +65,15 @@ public sealed class MchLibraryPanelModelTests
     Assert.Null(MchLibraryPanelModel.Details(null));
   }
 
-  /// <summary>Play needs a valid selection; deselect and delete need any selection.</summary>
+  /// <summary>Play needs a valid selection; delete needs any selection.</summary>
   [Fact]
   public void Actions_FollowSelection()
   {
     // Act + Assert: Nothing, valid and invalid selections.
-    Assert.Equal(new MchPanelActions(false, false, false), MchLibraryPanelModel.Actions(null));
-    Assert.Equal(new MchPanelActions(true, true, true),
+    Assert.Equal(new MchPanelActions(false, false), MchLibraryPanelModel.Actions(null));
+    Assert.Equal(new MchPanelActions(true, true),
       MchLibraryPanelModel.Actions(new MchLibraryEntry("a.json", Animation("A", 1f), null)));
-    Assert.Equal(new MchPanelActions(false, true, true),
+    Assert.Equal(new MchPanelActions(false, true),
       MchLibraryPanelModel.Actions(new MchLibraryEntry("b.json", null, "Bad.")));
   }
 

@@ -172,8 +172,8 @@ them; `MchLibrary` lists them (invalid files too, with the reason), keeps the se
 ## Machinima panel
 
 The **Machinima** button of the editor toolbar (under Level information) opens a card that lists the files (name,
-length, loop; invalid files dimmed). Choosing a row selects it, and the card shows its file, length with holds,
-track and waypoint counts, or the problem of an invalid file. Buttons: **Play**, **Deselect**, **Delete…** (asks in a
+length, loop; invalid files dimmed). Choosing a row selects it (choosing it again deselects it), and the card shows its file, length with holds,
+track and waypoint counts, or the problem of an invalid file. Buttons above the details: **Play**, **Delete…** (asks in a
 confirmation dialog; Enter confirms, Esc cancels), **Refresh** (rescan; opening the card rescans too). The selection
 is saved with the editor settings (`machinima.selectedAnimation`) and restored at startup, so F12 works without
 opening the card.
