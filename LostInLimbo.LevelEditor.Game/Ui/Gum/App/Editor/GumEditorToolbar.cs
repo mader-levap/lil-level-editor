@@ -30,6 +30,9 @@ public sealed class GumEditorToolbar
   /// <summary>Toggles the level information overlay; null until built.</summary>
   private ToggleButton? _btnLevelInfo;
 
+  /// <summary>Toggles the machinima overlay; null until built.</summary>
+  private ToggleButton? _btnMachinima;
+
   /// <summary>
   /// Creates the toolbar. Call <see cref="Build"/> to create its visuals.
   /// </summary>
@@ -69,6 +72,10 @@ public sealed class GumEditorToolbar
     _btnLevelInfo.Click += (_, _) => OnToggleClicked(EnOverlay.LevelInfo);
     stack.AddChild(_btnLevelInfo);
 
+    _btnMachinima = GumUiFactory.CreateIconToggleButton(GumIcons.Machinima, "Machinima");
+    _btnMachinima.Click += (_, _) => OnToggleClicked(EnOverlay.Machinima);
+    stack.AddChild(_btnMachinima);
+
     // Not an overlay: opens the main menu, like Esc.
     Button btnMenu = GumUiFactory.CreateIconButton(GumIcons.Menu, "Main menu");
     btnMenu.Click += (_, _) => _openMenu();
@@ -100,5 +107,6 @@ public sealed class GumEditorToolbar
   {
     if (_btnLevelGen != null) _btnLevelGen.IsChecked = _switcher.Current == EnOverlay.LevelGen;
     if (_btnLevelInfo != null) _btnLevelInfo.IsChecked = _switcher.Current == EnOverlay.LevelInfo;
+    if (_btnMachinima != null) _btnMachinima.IsChecked = _switcher.Current == EnOverlay.Machinima;
   }
 }

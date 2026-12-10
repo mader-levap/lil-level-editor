@@ -46,5 +46,8 @@ public sealed record DatEditorSettings
   /// <summary>Main camera pose at quit (restored at startup). Read leniently, like <see cref="Window"/>.</summary>
   public DatCameraPose Camera { get; init; } = DatCameraPose.Default;
 
+  /// <summary>Machinima state (selected animation). Read leniently, like <see cref="Window"/>.</summary>
+  public DatMachinimaSettings Machinima { get; init; } = DatMachinimaSettings.Default;
+
   #endregion
 }

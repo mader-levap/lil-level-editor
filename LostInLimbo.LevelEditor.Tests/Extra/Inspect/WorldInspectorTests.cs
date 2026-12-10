@@ -270,7 +270,7 @@ public sealed class WorldInspectorTests
     Assert.Equal("[0,0,-1]", camera.GetProperty("forward").GetRawText());
     Assert.Equal("[1,-3,2]", camera.GetProperty("levelPosition").GetRawText());
     Assert.Equal("[0,1,0]", camera.GetProperty("levelForward").GetRawText());
-    Assert.StartsWith("MchWaypoint.FromYawPitchRoll(0f, new Vector3(1.00f, 2.00f, 3.00f)",
+    Assert.StartsWith("{\"time\":0,\"position\":[1,2,3]",
                       camera.GetProperty("waypointCode").GetString());
   }
 

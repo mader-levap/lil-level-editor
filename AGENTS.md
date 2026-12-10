@@ -31,7 +31,8 @@ lil-level-editor/
 │  ├ LostInLimbo.LevelEditor.Game.sdpkg   - Stride package manifest (asset/resource handling).
 │  ├ Assets/                              - Stride assets, YAML-serialized (.sdscene, .sdmat, .sdtex, ...).
 │  ├ Extra/                               - Extra code handling various side things like machinima.
-│  │  └ Inspect/                          - World inspection: local HTTP endpoint (Debug builds only) over the generated world.
+│  │  ├ Inspect/                          - World inspection: local HTTP endpoint (Debug builds only) over the generated world.
+│  │  └ Machinima/                        - Scripted camera clips; animations are JSON files (see Docs/Extra/MACHINIMA.md).
 │  ├ Input/                               - Input handling.
 │  ├ Main/                                - Main start point.
 │  └ Resources/                           - Raw imported files, usually binary (textures, sounds, meshes etc).

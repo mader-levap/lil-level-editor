@@ -19,4 +19,7 @@ public enum EnEscapeAction
 
   /// <summary>The playing machinima is stopped (the UI is hidden meanwhile, so nothing else reacts).</summary>
   StopMachinima,
+
+  /// <summary>The open confirmation dialog is cancelled.</summary>
+  CancelDialog,
 }

@@ -185,7 +185,7 @@ public sealed record DatInspectRunInputs(string? TextSeed, JsonNode? Props, Json
 /// <param name="Forward">Viewing direction (unit), Stride frame.</param>
 /// <param name="LevelPosition">Position in the LevelGen frame (Z up), comparable with map cells, entities and pieces.</param>
 /// <param name="LevelForward">Viewing direction (unit) in the LevelGen frame.</param>
-/// <param name="WaypointCode">Ready-to-paste C# waypoint line (same as Ctrl+F12 in the editor).</param>
+/// <param name="WaypointCode">Ready-to-paste JSON waypoint line for a machinima file (same as Ctrl+F12 in the editor).</param>
 public sealed record DatInspectCamera(
   Stride.Core.Mathematics.Vector3 Position, Stride.Core.Mathematics.Quaternion Rotation,
   Stride.Core.Mathematics.Vector3 YawPitchRollDegrees, Stride.Core.Mathematics.Vector3 Forward,

@@ -196,4 +196,35 @@ public sealed class MchPlaybackTests
     Assert.Equal([true, false], raised);
     Assert.False(state.IsStopRequested);
   }
+
+  /// <summary>A play request is taken once; a later request replaces one not yet taken.</summary>
+  [Fact]
+  public void State_PlayRequest_TakenOnceLatestWins()
+  {
+    // Arrange: State and two animations.
+    var state = new MchPlaybackState();
+    MchAnimation first = OneWaypointAnimation("First");
+    MchAnimation second = OneWaypointAnimation("Second");
+
+    // Act: Request twice, then take twice.
+    state.RequestPlay(first);
+    state.RequestPlay(second);
+    bool pendingBefore = state.IsPlayRequested;
+    bool tookFirst = state.TryTakePlayRequest(out MchAnimation? taken);
+    bool tookAgain = state.TryTakePlayRequest(out MchAnimation? takenAgain);
+
+    // Assert: The later request is taken once; nothing is left.
+    Assert.True(pendingBefore);
+    Assert.True(tookFirst);
+    Assert.Same(second, taken);
+    Assert.False(tookAgain);
+    Assert.Null(takenAgain);
+    Assert.False(state.IsPlayRequested);
+  }
+
+  /// <summary>Builds an animation of one still camera waypoint.</summary>
+  /// <param name="name">Animation name.</param>
+  /// <returns>Animation.</returns>
+  private static MchAnimation OneWaypointAnimation(string name) =>
+    new(name, [new MchTrack("Camera", MchTarget.MainCamera, [new MchWaypoint(0f, Vector3.Zero, Quaternion.Identity)])]);
 }

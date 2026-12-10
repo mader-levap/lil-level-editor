@@ -11,4 +11,6 @@ public enum EnOverlay
   LevelGen,
   /// <summary>Overlay for level information.</summary>
   LevelInfo,
+  /// <summary>Overlay for machinima animations.</summary>
+  Machinima,
 }

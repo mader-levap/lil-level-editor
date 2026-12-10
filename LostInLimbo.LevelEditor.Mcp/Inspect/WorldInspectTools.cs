@@ -43,7 +43,7 @@ public sealed class WorldInspectTools
   [McpServerTool(Name = "camera", ReadOnly = true), Description(
     "Pose of the editor's main camera. Stride frame (Y up, -Z forward; what machinima waypoints use): position, " +
     "rotation quaternion, yaw/pitch/roll in degrees, forward. LevelGen frame (Z up; comparable with map cells, entities " +
-    "and pieces): levelPosition, levelForward. Also a ready-to-paste MchWaypoint line. Needs no generated world.")]
+    "and pieces): levelPosition, levelForward. Also a ready-to-paste JSON waypoint line for machinima files. Needs no generated world.")]
   public Task<string> Camera(CancellationToken cancellationToken) => Get("camera", cancellationToken);
 
   /// <summary>World overview.</summary>

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using LostInLimbo.LevelEditor.Extra.Machinima.Animations;
 using LostInLimbo.LevelEditor.Extra.Machinima.Data;
 using LostInLimbo.LevelEditor.Extra.Machinima.Evaluation;
+using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using Stride.Core.Mathematics;
 using Stride.Engine;
@@ -11,14 +11,15 @@ using Stride.Input;
 namespace LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 
 /// <summary>
-/// Plays the selected machinima (see <see cref="MchAnimationCatalog"/>): moves the animated objects every frame and
-/// puts them back where they were when playback ends.
+/// Plays machinima animations: the one selected in the library (<see cref="MchLibrary"/>) on F12, or one asked for
+/// through <see cref="MchPlaybackState.RequestPlay"/> (Machinima panel). Moves the animated objects every frame and puts
+/// them back where they were when playback ends.
 /// </summary>
 /// <remarks>
 /// <para>Add it in Game Studio to the <c>Machinima</c> entity of <c>MapScene</c>.</para>
 /// <para>
 /// Keys (raw, not gated by keyboard capture: they type nothing): F12 starts the selected animation or stops the one
-/// playing; Ctrl+F12 logs the main camera's pose as a C# waypoint line. Both are ignored while the main menu is open.
+/// playing; Ctrl+F12 logs the main camera's pose as a JSON waypoint line. Both are ignored while the main menu is open.
 /// Esc during playback stops it too; that is routed by <c>UiMain</c> through <see cref="MchPlaybackState.RequestStop"/>.
 /// </para>
 /// <para>While playing, <see cref="MchPlaybackState.IsPlaying"/> is set: the camera controller ignores input and the UI hides.</para>
@@ -43,6 +44,9 @@ public sealed class MchPlayerScript : SyncScript
   /// <summary>Modal UI flag resolved from the service registry in <see cref="Start"/>; keys are ignored while it is set.</summary>
   private UiModalState _modalState = default!;
 
+  /// <summary>Animation library resolved from the service registry in <see cref="Start"/>; F12 plays its selection.</summary>
+  private MchLibrary _library = default!;
+
   /// <inheritdoc />
   public override void Start()
   {
@@ -50,6 +54,8 @@ public sealed class MchPlayerScript : SyncScript
       ?? throw new InvalidOperationException("MchPlaybackState is not registered; register it in LostInLimboEditor.PrepareContext.");
     _modalState = Game.Services.GetService<UiModalState>()
       ?? throw new InvalidOperationException("UiModalState is not registered; register it in LostInLimboEditor.PrepareContext.");
+    _library = Game.Services.GetService<MchLibrary>()
+      ?? throw new InvalidOperationException("MchLibrary is not registered; register it in LostInLimboEditor.PrepareContext.");
   }
 
   /// <inheritdoc />
@@ -63,6 +69,13 @@ public sealed class MchPlayerScript : SyncScript
   public override void Update()
   {
     HandleKeys();
+
+    // A play request (Machinima panel) replaces whatever plays.
+    if (_state.TryTakePlayRequest(out MchAnimation? requested))
+    {
+      if (_playback.IsPlaying) StopPlayback();
+      StartPlayback(requested);
+    }
 
     if (!_playback.IsPlaying) return;
     if (_state.IsStopRequested)
@@ -90,7 +103,9 @@ public sealed class MchPlayerScript : SyncScript
     }
 
     if (_playback.IsPlaying) StopPlayback();
-    else StartPlayback(MchAnimationCatalog.BuildSelected());
+    else if (_library.TryGetSelected(out MchAnimation? selected)) StartPlayback(selected);
+    else if (_library.SelectedEntry is { } invalid) Log.Warning($"Machinima: \"{invalid.FileName}\" is not a usable animation - {invalid.Error}");
+    else Log.Warning("Machinima: no animation is selected; select one in the Machinima panel.");
   }
 
   /// <summary>
@@ -164,7 +179,7 @@ public sealed class MchPlayerScript : SyncScript
       Log.Warning("Machinima: no main camera; nothing to log.");
       return;
     }
-    Log.Info($"Machinima waypoint: {MchWaypointCodeFormatter.Format(camera.Position, camera.Rotation)}");
+    Log.Info($"Machinima waypoint: {MchWaypointJsonFormatter.Format(camera.Position, camera.Rotation)}");
   }
 
   /// <summary>

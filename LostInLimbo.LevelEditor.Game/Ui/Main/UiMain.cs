@@ -1,5 +1,6 @@
 using System;
 using Gum;
+using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelGen;
@@ -14,9 +15,11 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Info;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
+using LostInLimbo.LevelEditor.Ui.Gum.App.Machinima;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
 using LostInLimbo.LevelEditor.Ui.Gum.App.View;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.ConfirmDialog;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.WorldLabels;
 using Stride.Core.Mathematics;
 using Stride.Engine;
@@ -42,6 +45,9 @@ public sealed class UiMain : SyncScript
   /// <summary>Key that closes the main menu or the open overlay, or opens the main menu (see <see cref="EscapeKeyRouter"/>).</summary>
   private const Keys EscapeKey = Keys.Escape;
 
+  /// <summary>Key that confirms the open confirmation dialog.</summary>
+  private const Keys ConfirmKey = Keys.Enter;
+
   /// <summary>
   /// Whether the Gum UI was built. The toolbars are not kept in fields: the Gum root
   /// holds their visuals, and their button handlers keep them alive.
@@ -60,8 +66,17 @@ public sealed class UiMain : SyncScript
   /// <summary>Gum level information overlay; null until the Gum UI is built.</summary>
   private GumLevelInfoPanel? _gumLevelInfoPanel;
 
+  /// <summary>Gum machinima overlay; null until the Gum UI is built.</summary>
+  private GumMachinimaPanel? _gumMachinimaPanel;
+
   /// <summary>Modal main menu; null until the Gum UI is built.</summary>
   private GumMainMenu? _mainMenu;
+
+  /// <summary>Modal confirmation dialog (asked before deleting an animation); null until the Gum UI is built.</summary>
+  private GumConfirmDialog? _confirmDialog;
+
+  /// <summary>Machinima animation files and selection; null until the Gum UI is built. Its selection is saved.</summary>
+  private MchLibrary? _machinimaLibrary;
 
   /// <summary>Debug overlay labels pinned to 3D points; null until the Gum UI is built.</summary>
   private GumWorldLabels? _worldLabels;
@@ -109,6 +124,8 @@ public sealed class UiMain : SyncScript
     _gumLevelGenPanel = null;
     _gumLevelInfoPanel?.Dispose();
     _gumLevelInfoPanel = null;
+    _gumMachinimaPanel?.Dispose();
+    _gumMachinimaPanel = null;
     _worldLabels?.Dispose();
     _worldLabels = null;
   }
@@ -127,11 +144,15 @@ public sealed class UiMain : SyncScript
     // Before F5, so a menu opened this frame already blocks it. During machinima playback it stops the playback.
     if (Input.IsKeyPressed(EscapeKey)) HandleEscapeKey();
 
+    // Raw key: Enter confirms the open confirmation dialog (it holds no text box that could want the key).
+    if (Input.IsKeyPressed(ConfirmKey) && _confirmDialog?.IsOpen == true) _confirmDialog.Confirm();
+
     // Raw key, not gated by keyboard capture: F5 types nothing, and the capture would also
     // block it while the pointer is over the level graph. Before the panels' Update, so the
     // new run is polled this frame already. Ignored while the modal main menu is open.
     // Also ignored during machinima playback: regenerating would move the level out from under the camera path.
-    if (Input.IsKeyPressed(QuickGenerateKey) && _mainMenu?.IsOpen != true && _machinima?.IsPlaying != true)
+    if (Input.IsKeyPressed(QuickGenerateKey) && _mainMenu?.IsOpen != true && _confirmDialog?.IsOpen != true
+        && _machinima?.IsPlaying != true)
       _gumLevelGenPanel?.QuickGenerate();
 
     float deltaSeconds = (float)Game.UpdateTime.Elapsed.TotalSeconds;
@@ -144,16 +165,18 @@ public sealed class UiMain : SyncScript
   }
 
   /// <summary>
-  /// Handles an Esc press: stops a playing machinima, else closes the main menu, else closes the open overlay,
-  /// else opens the main menu.
+  /// Handles an Esc press: stops a playing machinima, else cancels the confirmation dialog, else closes the main menu,
+  /// else closes the open overlay, else opens the main menu.
   /// </summary>
   private void HandleEscapeKey()
   {
     EnEscapeAction action = EscapeKeyRouter.Decide(
-      _mainMenu?.IsOpen == true, _overlaySwitcher.Current != EnOverlay.None, _machinima?.IsPlaying == true);
+      _mainMenu?.IsOpen == true, _overlaySwitcher.Current != EnOverlay.None, _machinima?.IsPlaying == true,
+      _confirmDialog?.IsOpen == true);
     switch (action)
     {
       case EnEscapeAction.StopMachinima: _machinima?.RequestStop(); break;
+      case EnEscapeAction.CancelDialog: _confirmDialog?.Cancel(); break;
       case EnEscapeAction.MenuBack: _mainMenu?.Back(); break;
       case EnEscapeAction.CloseOverlay: _overlaySwitcher.CloseCurrent(); break;
       case EnEscapeAction.OpenMenu: _mainMenu?.Open(); break;
@@ -162,7 +185,8 @@ public sealed class UiMain : SyncScript
 
   /// <summary>
   /// Saves the editor settings once, with every section taken from the current state: the level generation forms,
-  /// the basic UI state (open overlay, view toggles), the options in effect, the window placement and the camera pose.
+  /// the basic UI state (open overlay, view toggles), the options in effect, the window placement, the camera pose and
+  /// the selected machinima animation.
   /// Does nothing when the UI was never built.
   /// </summary>
   private void SaveSettings()
@@ -176,6 +200,9 @@ public sealed class UiMain : SyncScript
       Options = _optionsService?.Current ?? _loadedSettings.Options,
       Window = _windowService?.CapturePlacement() ?? _loadedSettings.Window,
       Camera = CaptureCameraPose(),
+      Machinima = _machinimaLibrary == null
+        ? _loadedSettings.Machinima
+        : new DatMachinimaSettings { SelectedAnimation = _machinimaLibrary.SelectedFileName },
     };
     if (_settingsService.Save(settings)) _loadedSettings = settings;
   }
@@ -248,6 +275,20 @@ public sealed class UiMain : SyncScript
   #endregion
 
   /// <summary>
+  /// Scans the machinima folder and selects the animation saved by the last session; a file that is gone is reported
+  /// and leaves nothing selected.
+  /// </summary>
+  /// <param name="library">Machinima library.</param>
+  /// <param name="settings">Saved machinima section.</param>
+  private void RestoreMachinimaSelection(MchLibrary library, DatMachinimaSettings settings)
+  {
+    library.Rescan();
+    if (string.IsNullOrWhiteSpace(settings.SelectedAnimation)) return;
+    if (!library.Select(settings.SelectedAnimation))
+      Log.Warning($"Settings: The selected machinima animation \"{settings.SelectedAnimation}\" was not found in \"{library.FolderPath}\".");
+  }
+
+  /// <summary>
   /// Saves the settings right after options were applied (Options panel), so applied options survive a crash.
   /// </summary>
   /// <param name="sender">Options service.</param>
@@ -293,6 +334,8 @@ public sealed class UiMain : SyncScript
       ?? throw new InvalidOperationException("IWindowService was not registered.");
     MchPlaybackState machinima = Game.Services.GetService<MchPlaybackState>()
       ?? throw new InvalidOperationException("MchPlaybackState was not registered.");
+    MchLibrary machinimaLibrary = Game.Services.GetService<MchLibrary>()
+      ?? throw new InvalidOperationException("MchLibrary was not registered.");
 
     // Set before building: a build that fails part-way must not run again and add duplicates.
     _uiBuilt = true;
@@ -302,6 +345,7 @@ public sealed class UiMain : SyncScript
     _windowService = windowService;
     _machinima = machinima;
     machinima.IsPlayingChanged += OnMachinimaPlayingChanged;
+    _machinimaLibrary = machinimaLibrary;
 
     // Basic UI state of the last session. The debug overlay flag goes first: the view toolbar reads it when built.
     _loadedSettings = settingsService.Load();
@@ -311,6 +355,9 @@ public sealed class UiMain : SyncScript
     // Changed, so restoring them does not rewrite the file; before the main menu, so its panel shows them.
     optionsService.Apply(_loadedSettings.Options);
     optionsService.Changed += OnOptionsChanged;
+
+    // Machinima animations and the selection of the last session (F12 plays it even before the panel is opened).
+    RestoreMachinimaSelection(machinimaLibrary, _loadedSettings.Machinima);
 
     // World labels first, so the app bar, overlays and toolbars are drawn over them. Their script is added in code
     // (not in the scene) with a priority that runs it after the camera controller.
@@ -336,6 +383,16 @@ public sealed class UiMain : SyncScript
     levelInfoPanel.Build();
     _gumLevelInfoPanel = levelInfoPanel;
     _overlaySwitcher.Register(EnOverlay.LevelInfo, levelInfoPanel);
+
+    // Asked before deleting an animation; modal (Gum's modal root) while open.
+    var confirmDialog = new GumConfirmDialog(modalState);
+    confirmDialog.Build();
+    _confirmDialog = confirmDialog;
+
+    var machinimaPanel = new GumMachinimaPanel(machinimaLibrary, machinima, confirmDialog);
+    machinimaPanel.Build();
+    _gumMachinimaPanel = machinimaPanel;
+    _overlaySwitcher.Register(EnOverlay.Machinima, machinimaPanel);
 
     // Toolbars last, so they are drawn over the overlays' full-window roots.
     new GumViewToolbar(levelRealService).Build();

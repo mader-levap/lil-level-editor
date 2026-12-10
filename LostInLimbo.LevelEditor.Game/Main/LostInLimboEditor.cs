@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Gum;
 using LostInLimbo.LevelEditor.Extra.Inspect;
+using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelGen;
@@ -33,6 +34,9 @@ public sealed class LostInLimboEditor : Game
 
   /// <summary>File name of the editor settings.</summary>
   private const string SettingsFileName = "editor-settings.json";
+
+  /// <summary>Folder of the machinima animation files, next to the settings file.</summary>
+  private const string MachinimaFolderName = "Machinima";
 
   /// <summary>Whether Gum has been initialized against the live compositor.</summary>
   private bool _gumInitialized;
@@ -104,6 +108,17 @@ public sealed class LostInLimboEditor : Game
   }
 
   /// <summary>
+  /// Resolves the machinima folder: the <see cref="MachinimaFolderName"/> folder next to the settings file.
+  /// </summary>
+  /// <returns>Full path of the folder holding the animation files.</returns>
+  private static string ResolveMachinimaFolder()
+  {
+    string settingsFolder = Path.GetDirectoryName(ResolveSettingsPath())
+      ?? throw new InvalidOperationException("The settings file path has no folder.");
+    return Path.Combine(settingsFolder, MachinimaFolderName);
+  }
+
+  /// <summary>
   /// Prepares context.
   /// </summary>
   protected override void PrepareContext()
@@ -148,6 +163,8 @@ public sealed class LostInLimboEditor : Game
 
     // Set while a machinima plays (Extra/Machinima): the camera controller ignores input and the UI hides.
     Services.AddService(new MchPlaybackState());
+    // Machinima animation files (JSON) and the selected one; scanned when the UI is built (UiMain).
+    Services.AddService(new MchLibrary(ResolveMachinimaFolder()));
 
     // Gameplay keyboard input. InputManager does not exist yet during PrepareContext
     // (Game.Initialize creates it later), so it is resolved lazily on every query.

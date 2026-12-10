@@ -234,6 +234,28 @@ public static class GumUiFactory
   }
 
   /// <summary>
+  /// Creates a label of fixed width whose text wraps onto more lines; its height follows the text.
+  /// </summary>
+  /// <param name="text">Label text.</param>
+  /// <param name="color">Text color.</param>
+  /// <param name="width">Width in pixels.</param>
+  /// <returns>Label.</returns>
+  public static Label CreateWrappedLabel(string text, UiRgba color, float width)
+  {
+    Label label = CreateLabel(text, color);
+    label.Width = width;
+    label.WidthUnits = DimensionUnitType.Absolute;
+
+    // Gum's label text sizes itself to its content (one long line); filling the label's width makes it wrap.
+    if (label.TextComponent is TextRuntime textRuntime)
+    {
+      textRuntime.Width = 0;
+      textRuntime.WidthUnits = DimensionUnitType.RelativeToParent;
+    }
+    return label;
+  }
+
+  /// <summary>
   /// Creates a combo box whose open dropdown shows the current selection as a filled row.
   /// </summary>
   /// <param name="width">Width in pixels.</param>

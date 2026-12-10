@@ -31,6 +31,7 @@ public sealed class EditorSettingsSerializerTests
       Position = new DatVector3(12.5f, -3f, 40.25f),
       Rotation = new DatQuaternion(0.1f, 0.2f, 0.3f, 0.9f),
     },
+    Machinima = new DatMachinimaSettings { SelectedAnimation = "room-circle-loop.json" },
   };
 
   /// <summary>
@@ -205,6 +206,39 @@ public sealed class EditorSettingsSerializerTests
     // Assert: No saved pose.
     Assert.Equal(DatCameraPose.Default, result.Camera);
     Assert.False(result.Camera.HasPose);
+  }
+
+  /// <summary>
+  /// Verifies that a missing or null machinima section restores as nothing selected.
+  /// </summary>
+  /// <param name="json">Settings JSON.</param>
+  [Theory]
+  [InlineData("""{ "settingsVersion": 1 }""")]
+  [InlineData("""{ "settingsVersion": 1, "machinima": null }""")]
+  public void Deserialize_MissingOrNullMachinima_UsesDefault(string json)
+  {
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Nothing selected.
+    Assert.Equal(DatMachinimaSettings.Default, result.Machinima);
+    Assert.Null(result.Machinima.SelectedAnimation);
+  }
+
+  /// <summary>
+  /// Verifies that the selected animation is written as a file name under "machinima" and read back.
+  /// </summary>
+  [Fact]
+  public void Machinima_SelectedAnimation_WrittenAndRead()
+  {
+    // Act: Write, then read.
+    string json = EditorSettingsSerializer.Serialize(Sample);
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Camel-case section with the file name; same value back.
+    Assert.Contains("\"machinima\"", json);
+    Assert.Contains("\"selectedAnimation\": \"room-circle-loop.json\"", json);
+    Assert.Equal("room-circle-loop.json", result.Machinima.SelectedAnimation);
   }
 
   /// <summary>

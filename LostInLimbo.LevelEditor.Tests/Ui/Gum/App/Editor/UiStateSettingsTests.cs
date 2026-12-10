@@ -17,6 +17,7 @@ public sealed class UiStateSettingsTests
   [InlineData(EnOverlay.None, false)]
   [InlineData(EnOverlay.LevelGen, true)]
   [InlineData(EnOverlay.LevelInfo, false)]
+  [InlineData(EnOverlay.Machinima, true)]
   public void CaptureThenRestore_KeepsState(EnOverlay overlay, bool debugOverlayVisible)
   {
     // Act: Capture, then restore.

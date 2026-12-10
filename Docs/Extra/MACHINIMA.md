@@ -8,7 +8,7 @@ Scripted camera (and object) motion for devlog clips, trailers and sneak-peeks. 
 | Phase | Content | State |
 |---|---|---|
 | 1 | Data model, engine-free sampler, player script, hardcoded animation, F12 start/stop, Ctrl+F12 pose logging | **done** |
-| 2 | Save/load animations as JSON; select an animation without recompiling | planned |
+| 2 | Save/load animations as JSON files; Machinima panel (browse, select, play, delete); selection saved | **done** |
 | 3 | In-editor authoring: record/edit waypoints, path preview gizmos, scrubbing | planned |
 | 4 | More channels (FOV, entity visibility, timed events); fixed-timestep capture mode and frame export | planned |
 | 5 | Anchors: positions relative to level bounds or rooms, so clips survive a seed change | planned |
@@ -20,6 +20,7 @@ Scripted camera (and object) motion for devlog clips, trailers and sneak-peeks. 
 - **During playback:** the Gum UI is hidden and `BasicCameraController` ignores input. F5 is ignored.
   On stop, every animated object gets back the pose it had before playback.
 - **Rotation:** stored as a `Quaternion`; factory helpers build it from a look-at point or from yaw/pitch/roll in degrees.
+  Files may use any of the three forms (see "Animation files").
 - **Time source:** `Game.UpdateTime.Elapsed` (real time). Frame drops do not slow the motion down. A fixed-timestep
   capture mode is phase 4.
 
@@ -34,8 +35,11 @@ Scripted camera (and object) motion for devlog clips, trailers and sneak-peeks. 
 Extra/Machinima/
 ├ Data/         - Immutable data model (Mch* records and enums). Engine-free; Stride.Core.Mathematics only.
 ├ Evaluation/   - Easing, track sampling, playback clock. Engine-free and unit tested.
-├ Playback/     - MchPlaybackState (service) and MchPlayerScript (Stride script).
-└ Animations/   - Hardcoded animations and MchAnimationCatalog (which animation is selected).
+├ Storage/      - JSON file format (DatMch* records) and MchAnimationSerializer. Engine-free and unit tested.
+├ Library/      - MchLibrary (service): the animation files of the folder, the selected one, save and delete.
+└ Playback/     - MchPlaybackState (service), MchPlayerScript (Stride script), MchWaypointJsonFormatter.
+
+UI: Ui/Gum/App/Machinima/ (GumMachinimaPanel, MchLibraryPanelModel) and Ui/Gum/Components/ConfirmDialog/.
 ```
 
 ## Data model
@@ -111,25 +115,78 @@ up to about 16°, then lag it by about 11°, so the point swings across the fram
 ## Playback
 
 - `MchPlaybackState` — service registered in `LostInLimboEditor.PrepareContext`. `IsPlaying`, `IsPlayingChanged`,
-  `RequestStop()`. Lets the camera controller and the UI react to playback without knowing the player.
+  `RequestStop()`, `RequestPlay(animation)`. Lets the camera controller and the UI react to playback, and the
+  Machinima panel start it, without knowing the player.
 - `MchPlayerScript` — Stride script on the `Machinima` entity of `MapScene` (added in Game Studio).
-  - **F12** starts the selected animation, or stops the one playing. Ignored while the main menu is open.
+  - **F12** starts the animation selected in the library, or stops the one playing. With nothing (or an invalid file)
+    selected it logs a warning. Ignored while the main menu or a dialog is open.
+  - **Play** in the Machinima panel starts the selected animation (through `RequestPlay`).
   - **Esc** during playback stops it (routed through `EscapeKeyRouter`; the main menu does not open).
-  - **Ctrl+F12** logs the main camera's pose as a ready-to-paste C# line:
-    `MchWaypoint.FromYawPitchRoll(0f, new Vector3(...), yaw, pitch, roll),`.
+  - **Ctrl+F12** logs the main camera's pose as a ready-to-paste JSON waypoint line:
+    `{"time":0,"position":[x,y,z],"yawPitchRoll":[yaw,pitch,roll]},`. The `camera` tool of the `lil-editor` MCP
+    server returns the same line (`waypointCode`).
   - Resolves targets on start (`MainCamera` = compositor camera slot 0; `EntityByName` = search of the root scene).
     A missing target logs a warning and its track is skipped.
   - Saves each target's pose on start and restores it on stop.
 
-## Authoring a clip (phase 1 workflow)
+## Animation files
+
+Animations are JSON files in the `Machinima` folder next to the editor settings
+(`%LOCALAPPDATA%\LostInLimbo\LevelEditor\Machinima\*.json`); the file name is the animation's id. The folder path is
+resolved in `LostInLimboEditor` (the only place that knows machine paths). `MchAnimationSerializer` reads and writes
+them; `MchLibrary` lists them (invalid files too, with the reason), keeps the selection, saves and deletes.
+
+```json
+{
+  "formatVersion": 1,
+  "name": "Room sneak-peek",
+  "preRollSeconds": 2,
+  "postRollSeconds": 2,
+  "loop": false,
+  "tracks": [
+    {
+      "name": "Camera",
+      "target": {"kind":"MainCamera"},
+      "interpolation": "Smooth",
+      "waypoints": [
+        {"time":0,"position":[-15,1.33,27],"lookAt":[0,1,0]},
+        {"time":2,"position":[27,1.33,-15],"yawPitchRoll":[45,-10,0],"easing":"EaseOut"},
+        {"time":8,"position":[217,1.33,-205],"rotation":[0,0.38268343,0,0.9238795]}
+      ]
+    }
+  ]
+}
+```
+
+- Positions are Stride world coordinates (Y up), vectors are number arrays.
+- Rotation of a waypoint: `lookAt` (aim at a point), or `yawPitchRoll` in degrees, or `rotation` as a quaternion
+  `[x, y, z, w]`. `lookAt` may come with one of the other two as its key rotation; without `lookAt`, give exactly one.
+- Optional, with defaults: `name` (file name), `preRollSeconds`/`postRollSeconds` (1.5), `loop` (false), track
+  `name` ("Track N"), `target` (main camera; `{"kind":"EntityByName","entityName":"..."}` for an entity),
+  `interpolation` (`Smooth`), `easing` (`Linear`). Unknown members are ignored.
+- Errors name the track and waypoint (for example `Track 1 ('Camera'), waypoint 3: The position is missing.`); the
+  panel shows them for invalid files.
+- Writing puts each waypoint on one line, writes `lookAt` alone when the key rotation is just the aim, otherwise
+  `yawPitchRoll` (the quaternion only when rounded angles would not rebuild the rotation).
+
+## Machinima panel
+
+The **Machinima** button of the editor toolbar (under Level information) opens a card that lists the files (name,
+length, loop; invalid files dimmed). Choosing a row selects it, and the card shows its file, length with holds,
+track and waypoint counts, or the problem of an invalid file. Buttons: **Play**, **Deselect**, **Delete…** (asks in a
+confirmation dialog; Enter confirms, Esc cancels), **Refresh** (rescan; opening the card rescans too). The selection
+is saved with the editor settings (`machinima.selectedAnimation`) and restored at startup, so F12 works without
+opening the card.
+
+## Authoring a clip
 
 1. Generate the level with the seed you want to show.
 2. Fly the editor camera to each spot of the planned path and press **Ctrl+F12**; copy the logged lines.
-3. Paste them into an animation class in `Extra/Machinima/Animations/`, fix up the times (first argument) and
-   easing, and select the animation in `MchAnimationCatalog`. To keep the camera on a subject, write the waypoints
-   with `MchWaypoint.FromLookAt(time, position, subjectPoint)` instead. Look-at and plain waypoints can be mixed to
-   ease onto and off the subject (see "Look-at and mixing").
-4. Rebuild, generate the same seed, turn off the debug overlay, start recording, press **F12**.
+3. Paste them into the `waypoints` of a file in the Machinima folder and fix up the times and easing. To keep the
+   camera on a subject, give `lookAt` instead of `yawPitchRoll`. Look-at and plain waypoints can be mixed to ease onto
+   and off the subject (see "Look-at and mixing").
+4. Open the Machinima panel (or press Refresh), select the file, turn off the debug overlay, start recording,
+   press **F12**.
 
 ### Seamless loops
 
@@ -139,9 +196,10 @@ The loop jump is instant, so a seamless loop is the author's job:
 - The motion must also match across the seam. `Smooth` uses one-sided tangents at the track's ends, so its direction
   of travel kinks at the seam. Prefer `Linear` with dense, evenly spaced waypoints (every waypoint is then the same
   small bend, the seam included), or place `Smooth` waypoints so the end tangents match.
-- Example: `MchRoomCircleLoop` (the default): 120 generated look-at waypoints on a 20 m circle, 2 m up, plus a
-  closing waypoint equal to the first; `Linear`, 40 s per revolution, default 1.5 s pre-roll before the first lap.
-  Its `Direction` field (`EnMchCircleDirection`: `Clockwise` or `CounterClockwise`, seen from above) sets the way of travel.
+- Example: `room-circle-loop.json`: 120 generated look-at waypoints on a 20 m circle, 1.5 m up, plus a closing
+  waypoint equal to the first; `Linear`, 20 s per revolution, default 1.5 s pre-roll before the first lap. It was
+  generated in code (angle `±2π·i/120`; the sign picks clockwise or counter-clockwise seen from above); generate such
+  files with a small script rather than by hand.
 
 ## Hooking up (Game Studio)
 

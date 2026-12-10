@@ -176,7 +176,7 @@ public sealed class WorldInspector
       forward,
       LevelCoordinates.ToLevelPosition(camera.Position),
       LevelCoordinates.ToLevelPosition(forward),
-      MchWaypointCodeFormatter.Format(camera.Position, rotation));
+      MchWaypointJsonFormatter.Format(camera.Position, rotation));
   }
 
   /// <summary>

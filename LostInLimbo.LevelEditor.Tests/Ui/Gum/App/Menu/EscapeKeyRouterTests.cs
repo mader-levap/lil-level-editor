@@ -29,6 +29,28 @@ public sealed class EscapeKeyRouterTests
     Assert.Equal(EnEscapeAction.CloseOverlay, action);
   }
 
+  /// <summary>A confirmation dialog is open: Esc cancels it, before the menu or an overlay.</summary>
+  [Fact]
+  public void Decide_DialogOpen_CancelsDialog()
+  {
+    // Act: Decide with a dialog open over an open overlay.
+    EnEscapeAction action = EscapeKeyRouter.Decide(isMenuOpen: false, isOverlayOpen: true, isDialogOpen: true);
+
+    // Assert: The dialog is cancelled; the overlay stays.
+    Assert.Equal(EnEscapeAction.CancelDialog, action);
+  }
+
+  /// <summary>A machinima plays: Esc stops it even when a dialog is open.</summary>
+  [Fact]
+  public void Decide_PlayingWithDialog_StopsMachinima()
+  {
+    // Act: Decide while playing with a dialog open.
+    EnEscapeAction action = EscapeKeyRouter.Decide(isMenuOpen: false, isOverlayOpen: false, isMachinimaPlaying: true, isDialogOpen: true);
+
+    // Assert: Playback stops first.
+    Assert.Equal(EnEscapeAction.StopMachinima, action);
+  }
+
   /// <summary>The menu is open: Esc goes back one level in the menu.</summary>
   [Fact]
   public void Decide_MenuOpen_GoesMenuBack()
