@@ -10,7 +10,7 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Animations;
 public static class MchAnimationCatalog
 {
   /// <summary>The animation F12 plays.</summary>
-  public const EnMchAnimationId Selected = EnMchAnimationId.RoomSneakPeek;
+  public const EnMchAnimationId Selected = EnMchAnimationId.RoomCircleLoop;
 
   /// <summary>
   /// Builds the selected animation.
@@ -28,6 +28,7 @@ public static class MchAnimationCatalog
   {
     EnMchAnimationId.RoomCirclingAround => MchRoomCirclingAround.Build(),
     EnMchAnimationId.RoomSneakPeek => MchRoomSneakPeek.Build(),
+    EnMchAnimationId.RoomCircleLoop => MchRoomCircleLoop.Build(),
     _ => throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown animation."),
   };
 }

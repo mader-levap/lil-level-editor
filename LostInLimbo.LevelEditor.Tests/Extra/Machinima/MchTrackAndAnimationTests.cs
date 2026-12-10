@@ -125,4 +125,27 @@ public sealed class MchTrackAndAnimationTests
     Assert.Throws<ArgumentException>(() => new MchAnimation("anim", []));
     Assert.Throws<ArgumentOutOfRangeException>(() => new MchAnimation("anim", [track], preRollSeconds: -1f));
   }
+
+  /// <summary>Animations do not loop unless asked to.</summary>
+  [Fact]
+  public void Animation_Loop_DefaultsToFalse()
+  {
+    // Arrange + Act: Build without the loop option.
+    var animation = new MchAnimation("anim", [new MchTrack("a", MchTarget.MainCamera, [At(0f), At(1f)])]);
+
+    // Assert: Not looping.
+    Assert.False(animation.Loop);
+  }
+
+  /// <summary>A looping animation without motion (every track ends at 0 s) is rejected: there is nothing to wrap at.</summary>
+  [Fact]
+  public void Animation_LoopWithoutMotion_Throws()
+  {
+    // Arrange: A single-waypoint track at 0 s.
+    var track = new MchTrack("a", MchTarget.MainCamera, [At(0f)]);
+
+    // Act + Assert: Rejected when looping, accepted otherwise.
+    Assert.Throws<ArgumentException>(() => new MchAnimation("anim", [track], loop: true));
+    Assert.False(new MchAnimation("anim", [track]).Loop);
+  }
 }

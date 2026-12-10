@@ -44,7 +44,7 @@ All types are immutable `sealed record`s. Constructors validate their input and 
 
 | Type | Contents |
 |---|---|
-| `MchAnimation` | `Name`, `Tracks` (≥ 1), `PreRollSeconds` (hold first poses, so recording can start cleanly), `PostRollSeconds` (hold last poses). `DurationSeconds` = pre-roll + longest track + post-roll. |
+| `MchAnimation` | `Name`, `Tracks` (≥ 1), `PreRollSeconds` (hold first poses, so recording can start cleanly), `PostRollSeconds` (hold last poses), `Loop` (repeat the motion until stopped; default false). `DurationSeconds` = pre-roll + longest track + post-roll (one playthrough). |
 | `MchTrack` | `Name`, `Target`, `Waypoints` (≥ 1, strictly rising times, first ≥ 0), `Interpolation` (default `Smooth`). One track animates one object. Look-at and plain waypoints can be mixed: `LookAtWaypoints` lists the look-at ones, `UsesLookAt` is true when there is at least one. |
 | `MchTarget` | `Kind` (`MainCamera`, `EntityByName`) and `EntityName`. Factories `MchTarget.MainCamera`, `MchTarget.Entity(name)`. |
 | `MchWaypoint` | `TimeSeconds` (relative to the end of pre-roll), `Position`, `Rotation` (normalized), `Easing` — applies to the segment that **leaves** this waypoint. Optional `LookAtPoint` (set by `FromLookAt`). Factories `FromLookAt(...)` and `FromYawPitchRoll(...)`. |
@@ -71,8 +71,12 @@ timed events on `MchTrack`, anchors on `MchTarget`/`MchWaypoint`, a per-waypoint
     `Docs/Stride/STRIDE-MATH.md`. All key quaternions of a track are sign-aligned to their predecessor first, so the
     turn from key to key takes the short way.
   - **Look-at** (tracks with `UsesLookAt`): see "Look-at and mixing" below.
-- `MchPlayback`: plain state machine (start, advance by delta time, finished, sample a track). Handles pre/post-roll,
-  so the script has no timing logic.
+- `MchPlayback`: plain state machine (start, advance by delta time, finished, sample a track). Handles pre/post-roll
+  and looping, so the script has no timing logic.
+  - **Looping** (`MchAnimation.Loop`): pre-roll plays once, then the motion repeats until F12/Esc. At `MotionSeconds`
+    track time jumps back to 0 instantly (no blending); post-roll is not used and the animation never finishes.
+    Tracks shorter than the longest hold their last pose until the jump. A looping animation needs motion
+    (`MotionSeconds > 0`).
 
 ### Look-at and mixing
 
@@ -126,6 +130,18 @@ up to about 16°, then lag it by about 11°, so the point swings across the fram
    with `MchWaypoint.FromLookAt(time, position, subjectPoint)` instead. Look-at and plain waypoints can be mixed to
    ease onto and off the subject (see "Look-at and mixing").
 4. Rebuild, generate the same seed, turn off the debug overlay, start recording, press **F12**.
+
+### Seamless loops
+
+The loop jump is instant, so a seamless loop is the author's job:
+
+- The last waypoint must equal the first (same position and rotation or look-at point), placed at the end time.
+- The motion must also match across the seam. `Smooth` uses one-sided tangents at the track's ends, so its direction
+  of travel kinks at the seam. Prefer `Linear` with dense, evenly spaced waypoints (every waypoint is then the same
+  small bend, the seam included), or place `Smooth` waypoints so the end tangents match.
+- Example: `MchRoomCircleLoop` (the default): 120 generated look-at waypoints on a 20 m circle, 2 m up, plus a
+  closing waypoint equal to the first; `Linear`, 40 s per revolution, default 1.5 s pre-roll before the first lap.
+  Its `Direction` field (`EnMchCircleDirection`: `Clockwise` or `CounterClockwise`, seen from above) sets the way of travel.
 
 ## Hooking up (Game Studio)
 

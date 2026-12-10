@@ -24,6 +24,72 @@ public sealed class MchPlaybackTests
     preRollSeconds: 1f,
     postRollSeconds: 1f);
 
+  /// <summary>Same as <see cref="Animation"/>, but looping (1 s pre-roll, 2 s motion; post-roll unused).</summary>
+  /// <returns>Looping animation.</returns>
+  private static MchAnimation LoopingAnimation()
+  {
+    MchAnimation once = Animation();
+    return new MchAnimation(once.Name, once.Tracks, once.PreRollSeconds, once.PostRollSeconds, loop: true);
+  }
+
+  /// <summary>A looping animation never finishes, however long it plays.</summary>
+  [Fact]
+  public void Advance_Looping_NeverFinishes()
+  {
+    // Arrange: Started looping playback.
+    var playback = new MchPlayback();
+    playback.Start(LoopingAnimation());
+
+    // Act: Many frames, far past the one-pass duration (4 s).
+    for (int i = 0; i < 1000; i++) playback.Advance(1f / 60f);
+
+    // Assert: Still playing, not finished.
+    Assert.True(playback.IsPlaying);
+    Assert.False(playback.IsFinished);
+  }
+
+  /// <summary>
+  /// At the end of the motion, track time jumps back to 0 instantly; pre-roll is not played again.
+  /// </summary>
+  /// <param name="delta">Single advance from the start, in seconds.</param>
+  /// <param name="expectedTrackSeconds">Track time after it.</param>
+  [Theory]
+  [InlineData(2.5f, 1.5f)]   // inside the first pass
+  [InlineData(3.5f, 0.5f)]   // just after the first wrap (pre-roll 1 + motion 2 = 3)
+  [InlineData(8.25f, 1.25f)] // several passes in one delta
+  public void Advance_Looping_WrapsTrackTime(float delta, float expectedTrackSeconds)
+  {
+    // Arrange: Started looping playback.
+    var playback = new MchPlayback();
+    playback.Start(LoopingAnimation());
+
+    // Act: One big step.
+    playback.Advance(delta);
+
+    // Assert: Wrapped track time and matching pose (X moves 5 units per second).
+    Assert.Equal(expectedTrackSeconds, playback.TrackSeconds, MchTestHelpers.Tolerance);
+    MchTestHelpers.AssertNear(new Vector3(5f * expectedTrackSeconds, 0f, 0f), playback.SampleTrack(0).Position);
+  }
+
+  /// <summary>After a wrap the clock never goes back into pre-roll: track time stays in [0, motion).</summary>
+  [Fact]
+  public void Advance_Looping_PreRollOnlyOnce()
+  {
+    // Arrange: Started looping playback, already past the first wrap.
+    var playback = new MchPlayback();
+    playback.Start(LoopingAnimation());
+    playback.Advance(3.1f);
+
+    for (int i = 0; i < 500; i++)
+    {
+      // Act: Small frames.
+      playback.Advance(0.033f);
+
+      // Assert: Never in pre-roll again, never at or past the motion's end.
+      Assert.InRange(playback.TrackSeconds, 0f, 2f - 1e-6f);
+    }
+  }
+
   /// <summary>During pre-roll the track holds its first pose.</summary>
   [Fact]
   public void Advance_DuringPreRoll_HoldsFirstPose()

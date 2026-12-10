@@ -114,7 +114,10 @@ public sealed class MchPlayerScript : SyncScript
     _state.SetPlaying(true);
     // First pose right away, so the frame rendered now already shows the animation.
     ApplyPoses();
-    Log.Info($"Machinima: playing '{animation.Name}' ({animation.DurationSeconds:0.##} s). F12 or Esc stops it.");
+    string length = animation.Loop
+      ? $"loops every {animation.MotionSeconds:0.##} s"
+      : $"{animation.DurationSeconds:0.##} s";
+    Log.Info($"Machinima: playing '{animation.Name}' ({length}). F12 or Esc stops it.");
   }
 
   /// <summary>

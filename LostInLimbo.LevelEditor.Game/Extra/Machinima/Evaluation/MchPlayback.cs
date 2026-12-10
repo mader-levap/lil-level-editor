@@ -15,11 +15,14 @@ public sealed class MchPlayback
   /// <summary>Gets whether an animation is playing (started and not stopped; may already be finished).</summary>
   public bool IsPlaying => Animation != null;
 
-  /// <summary>Gets the time since the start, pre-roll included, in seconds; never beyond the animation's duration.</summary>
+  /// <summary>
+  /// Gets the time since the start, pre-roll included, in seconds; never beyond the animation's duration. For a looping
+  /// animation it wraps back to the end of pre-roll after each pass of the motion.
+  /// </summary>
   public float ElapsedSeconds { get; private set; }
 
-  /// <summary>Gets whether the playing animation reached its end (post-roll included).</summary>
-  public bool IsFinished => Animation != null && ElapsedSeconds >= Animation.DurationSeconds;
+  /// <summary>Gets whether the playing animation reached its end (post-roll included); never true for a looping animation.</summary>
+  public bool IsFinished => Animation is { Loop: false } && ElapsedSeconds >= Animation.DurationSeconds;
 
   /// <summary>Gets the current track time (waypoint time base): elapsed time minus pre-roll; negative during pre-roll.</summary>
   public float TrackSeconds => Animation == null ? 0f : ElapsedSeconds - Animation.PreRollSeconds;
@@ -45,7 +48,8 @@ public sealed class MchPlayback
   }
 
   /// <summary>
-  /// Moves the clock forward; stops at the animation's end. Does nothing when nothing is playing.
+  /// Moves the clock forward; stops at the animation's end, or, for a looping animation, jumps back to the start of the
+  /// motion (track time 0) each time the motion ends. Does nothing when nothing is playing.
   /// </summary>
   /// <param name="deltaSeconds">Frame time in seconds; finite, at least 0.</param>
   /// <exception cref="ArgumentOutOfRangeException">The delta is negative or not finite.</exception>
@@ -55,7 +59,19 @@ public sealed class MchPlayback
       throw new ArgumentOutOfRangeException(nameof(deltaSeconds), deltaSeconds, "Frame time must be finite and not negative.");
     if (Animation == null) return;
 
-    ElapsedSeconds = Math.Min(ElapsedSeconds + deltaSeconds, Animation.DurationSeconds);
+    if (!Animation.Loop)
+    {
+      ElapsedSeconds = Math.Min(ElapsedSeconds + deltaSeconds, Animation.DurationSeconds);
+      return;
+    }
+
+    // Looping: pre-roll once, then the motion repeats. The remainder also handles a delta longer than a whole pass,
+    // and keeps the clock small, so precision does not degrade during long recordings.
+    float elapsed = ElapsedSeconds + deltaSeconds;
+    float motionEnd = Animation.PreRollSeconds + Animation.MotionSeconds;
+    if (elapsed >= motionEnd)
+      elapsed = Animation.PreRollSeconds + (elapsed - Animation.PreRollSeconds) % Animation.MotionSeconds;
+    ElapsedSeconds = elapsed;
   }
 
   /// <summary>
