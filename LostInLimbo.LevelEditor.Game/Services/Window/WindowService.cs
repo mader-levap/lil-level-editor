@@ -262,7 +262,7 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
     switch (_sizeGuard.Decide(real, reported, new WindowSize(backBuffer.Width, backBuffer.Height), wanted))
     {
       case EnWindowSizeAction.RestoreSize:
-        Log.Info($"Window client is {real} (reported {reported}), changed from outside (display scale change?); restoring {wanted}.");
+        Log.Debug($"Window client is {real} (reported {reported}), changed from outside (display scale change?); restoring {wanted}.");
         // Through Windows, not SetSize: WinForms ignores a request for the size it (wrongly) believes it already has.
         // When the real size is already right, nudge by a pixel first so Windows sends resize messages that refresh
         // WinForms' and Stride's sizes.
@@ -271,7 +271,7 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
         break;
 
       case EnWindowSizeAction.ResyncBackBuffer:
-        Log.Info($"Back buffer {backBuffer.Width} × {backBuffer.Height} does not match the window {real}; resizing it.");
+        Log.Debug($"Back buffer {backBuffer.Width} × {backBuffer.Height} does not match the window {real}; resizing it.");
         // Setting the current size again raises ClientSizeChanged, on which Stride resizes the back buffer.
         _window.SetSize(clientSize);
         break;
@@ -412,7 +412,7 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
     WindowSize size = output == null
       ? requested
       : WindowSizeMath.FitToDesktop(requested, ToScreenRect(output.DesktopBounds).Size, GetSizeChoices());
-    if (size != requested) Log.Info($"Window size {requested} does not fit the monitor; using {size}.");
+    if (size != requested) Log.Debug($"Window size {requested} does not fit the monitor; using {size}.");
 
     if (_framedPosition is { } framedPosition)
     {
@@ -440,7 +440,7 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
     int screenIndex = WindowSizeMath.FindWindowScreenIndex(GetScreens(), x, y, new WindowSize(client.Width, client.Height));
     if (screenIndex < 0)
     {
-      Log.Info($"Saved window position ({x}, {y}) is on no monitor; using the default position.");
+      Log.Debug($"Saved window position ({x}, {y}) is on no monitor; using the default position.");
       return;
     }
 

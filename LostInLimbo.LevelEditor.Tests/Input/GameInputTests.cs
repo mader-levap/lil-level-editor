@@ -104,4 +104,51 @@ public sealed class GameInputTests
       isKeyDown: key => true,
       isKeyboardCaptured: null!));
   }
+
+  /// <summary>
+  /// Verifies the modifier queries: either side of Ctrl or Alt counts, other keys do not.
+  /// </summary>
+  [Theory]
+  [InlineData(Keys.LeftCtrl, true, false)]
+  [InlineData(Keys.RightCtrl, true, false)]
+  [InlineData(Keys.LeftAlt, false, true)]
+  [InlineData(Keys.RightAlt, false, true)]
+  [InlineData(Keys.LeftShift, false, false)]
+  public void ModifierQueries_ReportHeldModifier(Keys held, bool expectedCtrl, bool expectedAlt)
+  {
+    // Arrange: Only one key is down; the keyboard is not captured.
+    GameInput gameInput = new(
+      hasKeyboard: () => true,
+      isKeyDown: key => key == held,
+      isKeyboardCaptured: () => false);
+
+    // Act: Query the modifiers.
+    bool ctrl = gameInput.IsCtrlDown();
+    bool alt = gameInput.IsAltDown();
+    bool ctrlOrAlt = gameInput.IsCtrlOrAltDown();
+
+    // Assert: Each query matches the held key.
+    Assert.Equal(expectedCtrl, ctrl);
+    Assert.Equal(expectedAlt, alt);
+    Assert.Equal(expectedCtrl || expectedAlt, ctrlOrAlt);
+  }
+
+  /// <summary>
+  /// Verifies that the modifier queries are gated by keyboard capture like every other key.
+  /// </summary>
+  [Fact]
+  public void ModifierQueries_WhenKeyboardCaptured_ReturnFalse()
+  {
+    // Arrange: Ctrl and Alt are down, but the keyboard is captured.
+    GameInput gameInput = new(
+      hasKeyboard: () => true,
+      isKeyDown: key => key is Keys.LeftCtrl or Keys.LeftAlt,
+      isKeyboardCaptured: () => true);
+
+    // Act: Query the modifiers.
+    bool ctrlOrAlt = gameInput.IsCtrlOrAltDown();
+
+    // Assert: Capture hides them.
+    Assert.False(ctrlOrAlt);
+  }
 }

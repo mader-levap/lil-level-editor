@@ -43,6 +43,60 @@ public sealed class MchTrackSamplerTests
     }
   }
 
+  /// <summary>
+  /// Smooth interpolation keeps a hold still: between two equal waypoints the pose does not drift, although the
+  /// neighbours move. Regression: the hold's waypoints got a Catmull-Rom velocity from their neighbours, so the camera
+  /// moved away and back during the hold.
+  /// </summary>
+  [Fact]
+  public void Sample_Smooth_HoldStaysStill()
+  {
+    // Arrange: Move, hold 2 s (position and rotation equal), move again.
+    MchTrack track = new("t", MchTarget.MainCamera,
+    [
+      MchWaypoint.FromYawPitchRoll(0f, new Vector3(-4f, 0f, 0f), -60f, 0f, 0f),
+      MchWaypoint.FromYawPitchRoll(1f, new Vector3(0f, 0f, 0f), 0f, 0f, 0f),
+      MchWaypoint.FromYawPitchRoll(3f, new Vector3(0f, 0f, 0f), 0f, 0f, 0f),
+      MchWaypoint.FromYawPitchRoll(4f, new Vector3(4f, 0f, 2f), 90f, 0f, 0f),
+    ], EnMchInterpolation.Smooth);
+
+    foreach (float time in new[] { 1.25f, 2f, 2.75f })
+    {
+      // Act: Sample inside the hold.
+      MchPose pose = MchTrackSampler.Sample(track, time);
+
+      // Assert: The held pose.
+      MchTestHelpers.AssertNear(Vector3.Zero, pose.Position);
+      MchTestHelpers.AssertSameRotation(Quaternion.Identity, pose.Rotation);
+    }
+  }
+
+  /// <summary>
+  /// Smooth interpolation eases into and out of a hold: the speed falls to zero at the hold's first waypoint and
+  /// rises from zero at its last one, with no jump.
+  /// </summary>
+  [Fact]
+  public void Sample_Smooth_EasesIntoAndOutOfHold()
+  {
+    // Arrange: Move, hold, move.
+    MchTrack track = new("t", MchTarget.MainCamera,
+    [
+      MchWaypoint.FromYawPitchRoll(0f, new Vector3(-4f, 0f, 0f), 0f, 0f, 0f),
+      MchWaypoint.FromYawPitchRoll(1f, new Vector3(0f, 0f, 0f), 0f, 0f, 0f),
+      MchWaypoint.FromYawPitchRoll(2f, new Vector3(0f, 0f, 0f), 0f, 0f, 0f),
+      MchWaypoint.FromYawPitchRoll(3f, new Vector3(4f, 0f, 0f), 0f, 0f, 0f),
+    ], EnMchInterpolation.Smooth);
+    const float step = 0.001f;
+
+    // Act: Speed just before the hold starts and just after it ends.
+    float speedIn = Vector3.Distance(MchTrackSampler.Sample(track, 1f - step).Position, MchTrackSampler.Sample(track, 1f).Position) / step;
+    float speedOut = Vector3.Distance(MchTrackSampler.Sample(track, 2f).Position, MchTrackSampler.Sample(track, 2f + step).Position) / step;
+
+    // Assert: Near zero on both sides (a full-speed approach would be several m/s).
+    Assert.True(speedIn < 0.05f, $"Speed into the hold {speedIn} m/s.");
+    Assert.True(speedOut < 0.05f, $"Speed out of the hold {speedOut} m/s.");
+  }
+
   /// <summary>Before the first and after the last waypoint the track holds the end poses.</summary>
   [Fact]
   public void Sample_OutsideTrack_Clamps()

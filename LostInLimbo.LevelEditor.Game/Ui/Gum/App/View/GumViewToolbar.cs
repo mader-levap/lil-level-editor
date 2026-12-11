@@ -8,7 +8,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.View;
 
 /// <summary>
 /// Gum view toolbar: a horizontal row of independent toggle buttons at the top-left, directly
-/// under the app bar, that switch what the 3D view shows (for now only the debug overlay).
+/// under the app bar, that switch what the 3D view shows (for now only the debug overlay; Ctrl+D toggles it too).
 /// Always visible; the editor toolbar and the overlay panels sit below it.
 /// </summary>
 public sealed class GumViewToolbar
@@ -71,6 +71,17 @@ public sealed class GumViewToolbar
 
     stack.AddToRoot();
     Root = stack;
+  }
+
+  /// <summary>
+  /// Switches the debug overlay on or off, as a click on its button does, and keeps the button in step. Used by the
+  /// Ctrl+D shortcut.
+  /// </summary>
+  public void ToggleDebugOverlay()
+  {
+    bool visible = !_levelReal.DebugOverlayVisible;
+    _levelReal.DebugOverlayVisible = visible;
+    if (_btnDebugOverlay != null) _btnDebugOverlay.IsChecked = visible;
   }
 
   /// <summary>

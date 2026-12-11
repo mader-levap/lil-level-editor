@@ -1,11 +1,5 @@
 # Current
 
-- We will also likely need to reshuffle some files.
-  - CameraFraming does not have much to do with level realization itself, move it to utils
-  - Some classes probably will stay, other are part of placeholder realization and should go to separate namespace
-
-- First video for LiL on this, post in discord on my server.
-
 # Later
 
 - Apparently, it is possible to show Gum text in 3D while it being still hidden by geometry via render target.

@@ -69,6 +69,7 @@ timed events on `MchTrack`, anchors on `MchTarget`/`MchWaypoint`, a per-waypoint
   - **Position, Smooth:** cubic Hermite with tangents `(p[i+1] − p[i−1]) / (t[i+1] − t[i−1])`, time used as the knots,
     so speed stays continuous across segments of different lengths. End tangents are one-sided.
     Easing other than `Linear` breaks that continuity on purpose (for example `EaseInOut` stops at the waypoint).
+  - **Holds, Smooth:** a waypoint equal to a neighbour (same position, look-at point or key rotation; a hold such as a repeated waypoint) gets zero velocity in that channel. The camera eases into the hold, stays still during it and eases out, instead of overshooting and drifting during the hold.
   - **Rotation, Smooth:** squad with control points and blends computed in `MchTrackSampler`. Stride's
     `Quaternion.SquadSetup` uses `Exponential(q)` where the inverse belongs, and `Quaternion.Squad` blends with the
     shortest-path `Slerp`, which sends turns over about 120° between neighbouring keys the wrong way; see

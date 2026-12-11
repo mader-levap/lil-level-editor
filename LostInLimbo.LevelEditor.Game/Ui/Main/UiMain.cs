@@ -42,6 +42,9 @@ public sealed class UiMain : SyncScript
   /// <summary>Key that generates one map with the next seed (see <see cref="GumLevelGenPanel.QuickGenerate"/>).</summary>
   private const Keys QuickGenerateKey = Keys.F5;
 
+  /// <summary>Key that, with Ctrl (and without Alt), toggles the 3D debug overlay (see <see cref="GumViewToolbar.ToggleDebugOverlay"/>).</summary>
+  private const Keys DebugOverlayKey = Keys.D;
+
   /// <summary>Key that closes the main menu or the open overlay, or opens the main menu (see <see cref="EscapeKeyRouter"/>).</summary>
   private const Keys EscapeKey = Keys.Escape;
 
@@ -68,6 +71,12 @@ public sealed class UiMain : SyncScript
 
   /// <summary>Gum machinima overlay; null until the Gum UI is built.</summary>
   private GumMachinimaPanel? _gumMachinimaPanel;
+
+  /// <summary>View toolbar (debug overlay button); null until the Gum UI is built.</summary>
+  private GumViewToolbar? _viewToolbar;
+
+  /// <summary>Capture-gated keyboard reads for shortcuts; null until the Gum UI is built.</summary>
+  private GameInput? _gameInput;
 
   /// <summary>Modal main menu; null until the Gum UI is built.</summary>
   private GumMainMenu? _mainMenu;
@@ -139,6 +148,22 @@ public sealed class UiMain : SyncScript
     // user starts a run, so nothing moves it away again at startup.
     EnsureMainCameraResolved();
 
+    UpdateKeys();
+
+    float deltaSeconds = (float)Game.UpdateTime.Elapsed.TotalSeconds;
+    _gumLevelGenPanel?.Update(deltaSeconds);
+    _gumLevelInfoPanel?.Update(deltaSeconds);
+
+    // Rendered frames, not update ticks. Stride averages them and recalculates about once per second.
+    GameTime drawTime = Game.DrawTime;
+    if (drawTime.FramePerSecondUpdated) _appBar?.UpdateFps(drawTime.FramePerSecond, drawTime.TimePerFrame);
+  }
+
+  /// <summary>
+  /// Check keys.
+  /// </summary>
+  private void UpdateKeys()
+  {
     // Raw key, not gated by keyboard capture: Esc closes the open overlay even while one of its
     // text boxes or dropdowns has the keyboard (hiding an overlay releases its focus and popups).
     // Before F5, so a menu opened this frame already blocks it. During machinima playback it stops the playback.
@@ -155,13 +180,12 @@ public sealed class UiMain : SyncScript
         && _machinima?.IsPlaying != true)
       _gumLevelGenPanel?.QuickGenerate();
 
-    float deltaSeconds = (float)Game.UpdateTime.Elapsed.TotalSeconds;
-    _gumLevelGenPanel?.Update(deltaSeconds);
-    _gumLevelInfoPanel?.Update(deltaSeconds);
-
-    // Rendered frames, not update ticks. Stride averages them and recalculates about once per second.
-    GameTime drawTime = Game.DrawTime;
-    if (drawTime.FramePerSecondUpdated) _appBar?.UpdateFps(drawTime.FramePerSecond, drawTime.TimePerFrame);
+    // Ctrl+D toggles the 3D debug overlay. Read through GameInput, so it is ignored while typing in a text box, while a
+    // modal (menu, dialog) is open, or while the pointer is over an element that uses keys (the level graph pans on D).
+    // Ctrl+Alt+D is not taken: on some keyboard layouts Ctrl+Alt is AltGr, which types characters.
+    if (Input.IsKeyPressed(DebugOverlayKey) && _gameInput?.IsKeyDown(DebugOverlayKey) == true
+        && _gameInput.IsCtrlDown() && !_gameInput.IsAltDown())
+      _viewToolbar?.ToggleDebugOverlay();
   }
 
   /// <summary>
@@ -336,6 +360,8 @@ public sealed class UiMain : SyncScript
       ?? throw new InvalidOperationException("MchPlaybackState was not registered.");
     MchLibrary machinimaLibrary = Game.Services.GetService<MchLibrary>()
       ?? throw new InvalidOperationException("MchLibrary was not registered.");
+    GameInput gameInput = Game.Services.GetService<GameInput>()
+      ?? throw new InvalidOperationException("GameInput was not registered.");
 
     // Set before building: a build that fails part-way must not run again and add duplicates.
     _uiBuilt = true;
@@ -346,6 +372,7 @@ public sealed class UiMain : SyncScript
     _machinima = machinima;
     machinima.IsPlayingChanged += OnMachinimaPlayingChanged;
     _machinimaLibrary = machinimaLibrary;
+    _gameInput = gameInput;
 
     // Basic UI state of the last session. The debug overlay flag goes first: the view toolbar reads it when built.
     _loadedSettings = settingsService.Load();
@@ -395,7 +422,8 @@ public sealed class UiMain : SyncScript
     _overlaySwitcher.Register(EnOverlay.Machinima, machinimaPanel);
 
     // Toolbars last, so they are drawn over the overlays' full-window roots.
-    new GumViewToolbar(levelRealService).Build();
+    _viewToolbar = new GumViewToolbar(levelRealService);
+    _viewToolbar.Build();
     // The menu button reads _mainMenu when clicked: the menu is built below.
     new GumEditorToolbar(_overlaySwitcher, () => _mainMenu?.Open()).Build();
 

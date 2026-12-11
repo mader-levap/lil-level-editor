@@ -105,7 +105,7 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
     _listener = listener;
     // Runs until Dispose closes the listener; failures are logged inside.
     _ = AcceptLoopAsync(listener, _stopping.Token);
-    Log.Info($"World inspection: listening on http://localhost:{Port}/ (try /help).");
+    Log.Debug($"World inspection: listening on http://localhost:{Port}/ (try /help).");
   }
 
   /// <summary>

@@ -711,37 +711,6 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Logs one summary line per draw, plus the first few broken pieces.
-  /// </summary>
-  /// <param name="kind">What kind of draw it was.</param>
-  /// <param name="counts">Pieces drawn, by kind, with unknown keys and broken pieces.</param>
-  /// <param name="overlay">What went into the debug overlay.</param>
-  private void LogBuild(string kind, BuildCounts counts, OverlayCounts overlay)
-  {
-    SortedDictionary<string, int> unknownByKey = counts.UnknownByKey;
-    List<string> problems = counts.Problems;
-    string unknown = unknownByKey.Count == 0
-      ? "none"
-      : string.Join(", ", unknownByKey.Select(entry => $"{entry.Key} × {entry.Value}"));
-    int drawnCount = counts.DrawnByKind.Values.Sum();
-    string drawn = drawnCount == 0
-      ? "nothing"
-      : $"{drawnCount} piece(s) ({string.Join(", ", counts.DrawnByKind.Select(entry => $"{entry.Key} × {entry.Value}"))})";
-    Log.Info($"LevelReal: {kind} ({_chunkEntities.Count} chunks shown, {_realizer.Name} realizer); drew {drawn}; "
-             + $"unknown keys: {unknown}; broken: {problems.Count}; "
-             + $"overlay: {overlay.Chunks} chunk(s), {overlay.ReservedCells} reserved cell(s), {overlay.Areas} area(s), {overlay.Problems.Count} broken reservation(s).");
-
-    foreach (string problem in problems.Take(MaxReportedProblems))
-    {
-      Log.Warning($"LevelReal: broken {problem}");
-    }
-    foreach (string problem in overlay.Problems.Take(MaxReportedProblems))
-    {
-      Log.Warning($"LevelReal: broken {problem}");
-    }
-  }
-
-  /// <summary>
   /// Moves the scene's main camera to a 3/4 view of the given bounds.
   /// </summary>
   /// <param name="bounds">Bounds to show, Stride coordinates.</param>
@@ -790,6 +759,67 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     camera.Entity.Transform.Position = placement.Position;
     camera.Entity.Transform.Rotation = placement.Rotation;
     return true;
+  }
+
+  #endregion
+
+  #region Logging
+
+  /// <summary>
+  /// Logs one summary line per draw, plus the first few broken pieces.
+  /// </summary>
+  /// <param name="kind">What kind of draw it was.</param>
+  /// <param name="counts">Pieces drawn, by kind, with unknown keys and broken pieces.</param>
+  /// <param name="overlay">What went into the debug overlay.</param>
+  private void LogBuild(string kind, BuildCounts counts, OverlayCounts overlay)
+  {
+    string drawn = ResolveDrawnCount(counts);
+    string unknown = ResolveUnknown(counts);
+    List<string> problems = counts.Problems;
+
+    string logMsg = $"LevelReal: {kind} ({_chunkEntities.Count} chunks shown, {_realizer.Name} realizer);"
+             + $"\ndrew {drawn};";
+    if (unknown != "none" || problems.Count > 0) logMsg += $"\nunknown keys: {unknown}; broken: {problems.Count};";
+    logMsg += $"\noverlay: {overlay.Chunks} chunk(s), {overlay.ReservedCells} reserved cell(s), {overlay.Areas} area(s)";
+    if (overlay.Problems.Count > 0) logMsg += $", {overlay.Problems.Count} broken reservation(s)";
+    logMsg += ".";
+
+    Log.Info(logMsg);
+
+    foreach (string problem in problems.Take(MaxReportedProblems))
+    {
+      Log.Warning($"LevelReal: broken {problem}");
+    }
+    foreach (string problem in overlay.Problems.Take(MaxReportedProblems))
+    {
+      Log.Warning($"LevelReal: broken {problem}");
+    }
+  }
+
+  /// <summary>
+  /// Resolves string for unknown pieces for logging purposes.
+  /// </summary>
+  /// <param name="counts">Pieces drawn, by kind, with unknown keys and broken pieces.</param>
+  /// <returns>String for unknown pieces.</returns>
+  private static string ResolveUnknown(BuildCounts counts)
+  {
+    SortedDictionary<string, int> unknownByKey = counts.UnknownByKey;
+    return unknownByKey.Count == 0
+      ? "none"
+      : string.Join(", ", unknownByKey.Select(entry => $"{entry.Key} = {entry.Value}"));
+  }
+
+  /// <summary>
+  /// Resolves string for drawn pieces for logging purposes.
+  /// </summary>
+  /// <param name="counts">Pieces drawn, by kind, with unknown keys and broken pieces.</param>
+  /// <returns>String for drawn pieces.</returns>
+  private static string ResolveDrawnCount(BuildCounts counts)
+  {
+    int drawnCount = counts.DrawnByKind.Values.Sum();
+    return drawnCount == 0
+      ? "nothing"
+      : $"{drawnCount} piece(s) ({string.Join(", ", counts.DrawnByKind.Select(entry => $"{entry.Key} = {entry.Value}"))})";
   }
 
   #endregion

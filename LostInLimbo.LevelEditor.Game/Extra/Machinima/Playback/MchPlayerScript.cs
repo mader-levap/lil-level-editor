@@ -132,7 +132,7 @@ public sealed class MchPlayerScript : SyncScript
     string length = animation.Loop
       ? $"loops every {animation.MotionSeconds:0.##} s"
       : $"{animation.DurationSeconds:0.##} s";
-    Log.Info($"Machinima: playing '{animation.Name}' ({length}). F12 or Esc stops it.");
+    Log.Debug($"Machinima: playing '{animation.Name}' ({length}). F12 or Esc stops it.");
   }
 
   /// <summary>
@@ -149,7 +149,7 @@ public sealed class MchPlayerScript : SyncScript
     _savedPoses.Clear();
     _targets.Clear();
     _state.SetPlaying(false);
-    Log.Info("Machinima: stopped.");
+    Log.Debug("Machinima: stopped.");
   }
 
   /// <summary>
@@ -179,7 +179,7 @@ public sealed class MchPlayerScript : SyncScript
       Log.Warning("Machinima: no main camera; nothing to log.");
       return;
     }
-    Log.Info($"Machinima waypoint: {MchWaypointJsonFormatter.Format(camera.Position, camera.Rotation)}");
+    Log.Debug($"Machinima waypoint: {MchWaypointJsonFormatter.Format(camera.Position, camera.Rotation)}");
   }
 
   /// <summary>

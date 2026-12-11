@@ -176,7 +176,7 @@ public sealed class MchLibrary
     {
       File.Delete(path);
       deleted = true;
-      Log.Info($"Machinima: Deleted \"{path}\".");
+      Log.Debug($"Machinima: Deleted \"{path}\".");
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
     {

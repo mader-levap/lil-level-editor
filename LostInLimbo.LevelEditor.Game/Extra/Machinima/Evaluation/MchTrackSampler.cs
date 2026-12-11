@@ -14,7 +14,9 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Evaluation;
 /// Between waypoints the local segment time is eased with the leaving waypoint's <see cref="MchWaypoint.Easing"/>, then:
 /// <see cref="EnMchInterpolation.Linear"/> uses lerp and slerp; <see cref="EnMchInterpolation.Smooth"/> uses a cubic
 /// Hermite curve with Catmull-Rom tangents in units per second (time is used as the knots, so speed stays continuous
-/// across segments of different lengths; end tangents are one-sided) and squad for rotation.
+/// across segments of different lengths; end tangents are one-sided) and squad for rotation. A waypoint equal to a
+/// neighbour (a hold: same position, look-at point or rotation) gets zero velocity in that channel, so the curve eases
+/// into and out of the hold and stays still during it instead of overshooting.
 /// </para>
 /// <para>Quaternions are sign-aligned to their neighbour before interpolation, so rotation takes the short way.</para>
 /// <para>
@@ -33,6 +35,12 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Evaluation;
 /// </remarks>
 public static class MchTrackSampler
 {
+  /// <summary>Largest distance at which two channel values count as the same (a hold), in metres.</summary>
+  private const float HoldDistance = 1e-4f;
+
+  /// <summary>Smallest |dot| at which two rotations count as the same (a hold): about 0.01° apart.</summary>
+  private const float HoldRotationDot = 1f - 1e-8f;
+
   /// <summary>
   /// Computes the pose of a track at a time.
   /// </summary>
@@ -217,7 +225,8 @@ public static class MchTrackSampler
 
   /// <summary>
   /// Computes the Catmull-Rom velocity at a waypoint, with time as the knots: the difference of its neighbours over
-  /// their time difference; one-sided at the ends of the track.
+  /// their time difference; one-sided at the ends of the track. Zero at a hold: when the waypoint's value equals a
+  /// neighbour's, so the curve eases into and out of the hold and stays still during it.
   /// </summary>
   /// <param name="waypoints">Waypoints in time order, at least two.</param>
   /// <param name="index">Waypoint index.</param>
@@ -227,11 +236,35 @@ public static class MchTrackSampler
   {
     MchWaypoint previous = waypoints[Math.Max(index - 1, 0)];
     MchWaypoint next = waypoints[Math.Min(index + 1, waypoints.Count - 1)];
+    Vector3 value = select(waypoints[index]);
+
+    // A neighbour equal to the waypoint (not the waypoint itself, as at the track ends) makes a hold.
+    bool holdBefore = index > 0 && IsSameValue(select(previous), value);
+    bool holdAfter = index < waypoints.Count - 1 && IsSameValue(select(next), value);
+    if (holdBefore || holdAfter) return Vector3.Zero;
+
     return (select(next) - select(previous)) / (next.TimeSeconds - previous.TimeSeconds);
   }
 
   /// <summary>
+  /// Tells whether two channel values are the same, so the waypoints between them form a hold.
+  /// </summary>
+  /// <param name="a">First value.</param>
+  /// <param name="b">Second value.</param>
+  /// <returns>True when they are within <see cref="HoldDistance"/>.</returns>
+  private static bool IsSameValue(Vector3 a, Vector3 b) => Vector3.DistanceSquared(a, b) <= HoldDistance * HoldDistance;
+
+  /// <summary>
+  /// Tells whether two unit rotations are the same, so the waypoints between them form a hold.
+  /// </summary>
+  /// <param name="a">First rotation.</param>
+  /// <param name="b">Second rotation.</param>
+  /// <returns>True when they are within about 0.01° (either sign).</returns>
+  private static bool IsSameRotation(Quaternion a, Quaternion b) => MathF.Abs(Quaternion.Dot(a, b)) >= HoldRotationDot;
+
+  /// <summary>
   /// Evaluates squad rotation inside a segment, using the neighbouring waypoints (repeated at the track's ends).
+  /// At a hold (equal neighbouring rotations) the rotation eases to a stop instead of overshooting.
   /// </summary>
   /// <param name="waypoints">Waypoints in time order.</param>
   /// <param name="segment">Index of the segment's start waypoint.</param>
@@ -249,8 +282,12 @@ public static class MchTrackSampler
     // inverse belongs and gives wrong curves. Squad = slerp(slerp(q1, q2, t), slerp(a1, b2, t), 2t(1 − t)).
     // The slerps must not take the shortest path (Stride's Slerp and Squad do): for a large turn the control points
     // span more than 180°, and a shortest-path slerp would go around the other way.
-    Quaternion startControl = SquadControl(before, start, end);
-    Quaternion endControl = SquadControl(start, end, after);
+    // At a hold (a neighbour with the same rotation) the control point is the rotation itself: no angular velocity,
+    // so the turn eases into and out of the hold and the rotation stays still during it.
+    bool startHolds = (segment > 0 && IsSameRotation(before, start)) || IsSameRotation(start, end);
+    bool endHolds = IsSameRotation(start, end) || (segment + 2 < waypoints.Count && IsSameRotation(end, after));
+    Quaternion startControl = startHolds ? start : SquadControl(before, start, end);
+    Quaternion endControl = endHolds ? end : SquadControl(start, end, after);
     Quaternion outer = SlerpNoFlip(start, end, t);
     Quaternion inner = SlerpNoFlip(startControl, endControl, t);
     return Quaternion.Normalize(SlerpNoFlip(outer, inner, 2f * t * (1f - t)));

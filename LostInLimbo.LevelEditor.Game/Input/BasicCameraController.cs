@@ -170,7 +170,8 @@ public sealed class BasicCameraController : SyncScript
         }
       }
 
-      if (_gameInput.HasKeyboard)
+      // Keys held with Ctrl or Alt are shortcuts (Ctrl+D toggles the debug overlay), not movement.
+      if (_gameInput.HasKeyboard && !_gameInput.IsCtrlOrAltDown())
       {
         // Forward/backward: W and Up versus S and Down.
         if (_gameInput.IsKeyDown(Keys.W) || _gameInput.IsKeyDown(Keys.Up)) dir.Z += 1;

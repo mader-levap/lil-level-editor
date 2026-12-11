@@ -66,4 +66,26 @@ public sealed class GameInput
     // Capture claims every key: typed input belongs to the capturing side, not to gameplay.
     return !_isKeyboardCaptured() && _isKeyDown(key);
   }
+
+  /// <summary>
+  /// Determines whether Ctrl or Alt (either side) is held down, as gameplay may see it. Keys pressed with one of these
+  /// form a shortcut (for example Ctrl+D), so gameplay should not also act on them.
+  /// </summary>
+  /// <returns>
+  /// <see langword="true"/> when a Ctrl or Alt key is physically down and the keyboard is not captured;
+  /// otherwise <see langword="false"/>.
+  /// </returns>
+  public bool IsCtrlOrAltDown() => IsCtrlDown() || IsAltDown();
+
+  /// <summary>
+  /// Determines whether Ctrl (either side) is held down, as gameplay may see it.
+  /// </summary>
+  /// <returns><see langword="true"/> when a Ctrl key is down and the keyboard is not captured.</returns>
+  public bool IsCtrlDown() => IsKeyDown(Keys.LeftCtrl) || IsKeyDown(Keys.RightCtrl);
+
+  /// <summary>
+  /// Determines whether Alt (either side) is held down, as gameplay may see it.
+  /// </summary>
+  /// <returns><see langword="true"/> when an Alt key is down and the keyboard is not captured.</returns>
+  public bool IsAltDown() => IsKeyDown(Keys.LeftAlt) || IsKeyDown(Keys.RightAlt);
 }
