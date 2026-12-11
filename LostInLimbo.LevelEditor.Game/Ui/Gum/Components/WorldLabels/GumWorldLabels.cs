@@ -40,6 +40,13 @@ public sealed class GumWorldLabels : IDisposable
   /// <summary>Full-window container; null until built and after disposal.</summary>
   private ContainerRuntime? _root;
 
+  /// <summary>
+  /// Gets the full-window container of the labels (a child of the Gum root), or null until built and after disposal.
+  /// Machinima playback hides the rest of the UI but keeps this container, so the debug overlay's labels can be
+  /// recorded.
+  /// </summary>
+  public GraphicalUiElement? Container => _root;
+
   /// <summary>Whether the labels are shown; false at start.</summary>
   public bool IsVisible
   {

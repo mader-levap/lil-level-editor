@@ -17,7 +17,9 @@ Scripted camera (and object) motion for devlog clips, trailers and sneak-peeks. 
 
 - **Coordinates:** world space (Stride coordinates). An animation is authored for one known seed; generate that
   seed, then play.
-- **During playback:** the Gum UI is hidden and `BasicCameraController` ignores input. F5 is ignored.
+- **During playback:** the Gum UI is hidden and `BasicCameraController` ignores input. F5 is ignored. The debug
+  overlay stays as it is, area tags included, so it can be recorded; Ctrl+D toggles it (`PlaybackUiHider` hides the
+  Gum root's children except the world labels, and shows exactly those again afterwards).
   On stop, every animated object gets back the pose it had before playback.
 - **Rotation:** stored as a `Quaternion`; factory helpers build it from a look-at point or from yaw/pitch/roll in degrees.
   Files may use any of the three forms (see "Animation files").

@@ -1,5 +1,6 @@
 using System;
 using Gum;
+using Gum.Wireframe;
 using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Input;
@@ -84,11 +85,14 @@ public sealed class UiMain : SyncScript
   /// <summary>Modal confirmation dialog (asked before deleting an animation); null until the Gum UI is built.</summary>
   private GumConfirmDialog? _confirmDialog;
 
+  /// <summary>Debug overlay labels pinned to 3D points; null until the Gum UI is built.</summary>
+  private GumWorldLabels? _worldLabels;
+
   /// <summary>Machinima animation files and selection; null until the Gum UI is built. Its selection is saved.</summary>
   private MchLibrary? _machinimaLibrary;
 
-  /// <summary>Debug overlay labels pinned to 3D points; null until the Gum UI is built.</summary>
-  private GumWorldLabels? _worldLabels;
+  /// <summary>Hides the UI during machinima playback, except the world labels.</summary>
+  private readonly PlaybackUiHider<GraphicalUiElement> _playbackHider = new();
 
   /// <summary>Editor settings service; null until the Gum UI is built. The only writer of the settings file.</summary>
   private ISettingsService? _settingsService;
@@ -323,13 +327,25 @@ public sealed class UiMain : SyncScript
   }
 
   /// <summary>
-  /// Hides the whole Gum UI while a machinima plays (clean frames for recording) and shows it again afterwards.
+  /// Hides the Gum UI while a machinima plays (clean frames for recording) and shows it again afterwards. The debug
+  /// overlay's world labels are kept: they follow the overlay as usual (Ctrl+D), like its 3D geometry.
   /// </summary>
   /// <param name="sender">Playback state.</param>
   /// <param name="isPlaying">Whether a machinima plays now.</param>
   private void OnMachinimaPlayingChanged(object? sender, bool isPlaying)
   {
-    GumService.Default.Root.Visible = !isPlaying;
+    // Per element, not the whole root: hiding the root would hide the world labels too (they are one of its children).
+    if (isPlaying)
+    {
+      GraphicalUiElement? labels = _worldLabels?.Container;
+      _playbackHider.Hide(GumService.Default.Root.Children, element => element.Visible,
+        (element, visible) => element.Visible = visible, element => ReferenceEquals(element, labels));
+    }
+    else
+    {
+      _playbackHider.Restore((element, visible) => element.Visible = visible);
+    }
+
     GumService.Default.PopupRoot.Visible = !isPlaying;
   }
 
