@@ -1,7 +1,7 @@
 <Solution>
   <Project Path="LostInLimbo.LevelEditor.Game/LostInLimbo.LevelEditor.Game.csproj" />
-  <Project Path="LostInLimbo.LevelEditor.Mcp/LostInLimbo.LevelEditor.Mcp.csproj" />
   <Project Path="LostInLimbo.LevelEditor.Mcp.Tests/LostInLimbo.LevelEditor.Mcp.Tests.csproj" />
+  <Project Path="LostInLimbo.LevelEditor.Mcp/LostInLimbo.LevelEditor.Mcp.csproj" />
   <Project Path="LostInLimbo.LevelEditor.Tests/LostInLimbo.LevelEditor.Tests.csproj" />
   <Project Path="LostInLimbo.LevelEditor.Windows/LostInLimbo.LevelEditor.Windows.csproj" DefaultStartup="true" />
 </Solution>
