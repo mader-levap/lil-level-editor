@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -13,7 +14,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="TypeKey">Key of the entity's type (also the piece key).</param>
 /// <param name="BoxMin">Minimum corner of the type's local box relative to the pivot, metres, library axes.</param>
 /// <param name="BoxMax">Maximum corner of the type's local box relative to the pivot, metres, library axes.</param>
-public sealed record EntityPieceData(int EntityId, string TypeKey, NumVector3 BoxMin, NumVector3 BoxMax);
+/// <param name="Surfaces">Places where other entities may stand, in the type's local frame (library axes); empty when none.</param>
+public sealed record EntityPieceData(int EntityId, string TypeKey, NumVector3 BoxMin, NumVector3 BoxMax, IReadOnlyList<LilEntitySurface> Surfaces);
 
 /// <summary>
 /// Reads an entity piece's entity, type key and box from the map (UNDERTAKING_03, "Pieces by key": sizes
@@ -52,7 +54,7 @@ public static class EntityPieceReader
 
     if (!EntityTypeReader.TryRead(map, id, map.Entities[id - 1].Type, out EntityTypeData? type, out problem)) return false;
 
-    data = new EntityPieceData(id, type.Key, type.BoxMin, type.BoxMax);
+    data = new EntityPieceData(id, type.Key, type.BoxMin, type.BoxMax, [.. type.Type.Surfaces]);
     return true;
   }
 }

@@ -129,6 +129,7 @@ public sealed class DebugAssetCatalogTests
     [
       DebugAssetCatalog.SpawnKey, DebugAssetCatalog.StandingLampKey, DebugAssetCatalog.ChairKey, DebugAssetCatalog.TableKey,
       DebugAssetCatalog.WardrobeKey, DebugAssetCatalog.CarpetKey, DebugAssetCatalog.PaintingKey, DebugAssetCatalog.WallClockKey,
+      DebugAssetCatalog.BookcaseKey, DebugAssetCatalog.BookKey, DebugAssetCatalog.VaseKey,
     ];
 
     // Act
@@ -156,6 +157,22 @@ public sealed class DebugAssetCatalogTests
     Assert.False(DebugAssetCatalog.HasFacingTab(DebugAssetCatalog.CarpetKey));
     Assert.False(DebugAssetCatalog.HasFacingTab(DebugAssetCatalog.SpawnKey));
     Assert.True(DebugAssetCatalog.HasFacingTab(DebugAssetCatalog.PaintingKey));
+  }
+
+  /// <summary>
+  /// The stacking keys (bookcase, book, vase) are known entities with their colours; carried items keep a facing tab.
+  /// </summary>
+  [Fact]
+  public void StackingKeys_KnownWithColoursAndTabs()
+  {
+    // Act + Assert: Known, coloured as listed; book and vase show their turn with a tab.
+    Assert.True(DebugAssetCatalog.IsKnownEntity("debug.ent.bookcase") && DebugAssetCatalog.IsKnownEntity("debug.ent.book")
+      && DebugAssetCatalog.IsKnownEntity("debug.ent.vase"), "A stacking key is unknown.");
+    Assert.Equal(DebugAssetCatalog.BookcaseColor, DebugAssetCatalog.EntityColor(DebugAssetCatalog.BookcaseKey));
+    Assert.Equal(DebugAssetCatalog.BookColor, DebugAssetCatalog.EntityColor(DebugAssetCatalog.BookKey));
+    Assert.Equal(DebugAssetCatalog.VaseColor, DebugAssetCatalog.EntityColor(DebugAssetCatalog.VaseKey));
+    Assert.True(DebugAssetCatalog.HasFacingTab(DebugAssetCatalog.BookKey) && DebugAssetCatalog.HasFacingTab(DebugAssetCatalog.VaseKey),
+      "Book and vase need a facing tab.");
   }
 
   /// <summary>

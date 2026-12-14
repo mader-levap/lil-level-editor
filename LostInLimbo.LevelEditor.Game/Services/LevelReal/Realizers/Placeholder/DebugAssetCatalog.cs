@@ -9,7 +9,10 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 /// What the editor draws for the placeholder room's piece and finish keys (UNDERTAKING_03, "Pieces by key").
 /// Engine-free: only keys and colours; the shell turns colours into materials.
 /// </summary>
-/// <remarks>Phase E2 covers face pieces and finishes, E3 openings, E4 entities, lamps and lights.</remarks>
+/// <remarks>
+/// Phase E2 covers face pieces and finishes, E3 openings, E4 entities, lamps and lights; UNDERTAKING_03a S2 the
+/// bookcase, books and vases.
+/// </remarks>
 public static class DebugAssetCatalog
 {
   #region Keys
@@ -70,6 +73,15 @@ public static class DebugAssetCatalog
 
   /// <summary>Entity key of a wall clock.</summary>
   public const string WallClockKey = "debug.ent.wallclock";
+
+  /// <summary>Entity key of a bookcase (drawn as an open shelf, see <see cref="ShelfLayout"/>).</summary>
+  public const string BookcaseKey = "debug.ent.bookcase";
+
+  /// <summary>Entity key of a book (carried by a table or a bookcase).</summary>
+  public const string BookKey = "debug.ent.book";
+
+  /// <summary>Entity key of a vase (carried by a table or a bookcase top).</summary>
+  public const string VaseKey = "debug.ent.vase";
 
   /// <summary>Finish key of interior walls.</summary>
   public const string WallpaperFinishKey = "debug.fin.wallpaper";
@@ -143,6 +155,15 @@ public static class DebugAssetCatalog
 
   /// <summary>Colour of wall clocks: white.</summary>
   public static readonly Color WallClockColor = new(240, 240, 240);
+
+  /// <summary>Colour of bookcases: pale tan.</summary>
+  public static readonly Color BookcaseColor = new(220, 200, 160);
+
+  /// <summary>Colour of books: teal.</summary>
+  public static readonly Color BookColor = new(0, 150, 140);
+
+  /// <summary>Colour of vases: lavender.</summary>
+  public static readonly Color VaseColor = new(180, 160, 230);
 
   /// <summary>Brightness of a facing tab relative to its entity's colour.</summary>
   public const float FacingTabBrightness = 0.4f;
@@ -337,6 +358,9 @@ public static class DebugAssetCatalog
     CarpetKey => CarpetColor,
     PaintingKey => PaintingColor,
     WallClockKey => WallClockColor,
+    BookcaseKey => BookcaseColor,
+    BookKey => BookColor,
+    VaseKey => VaseColor,
     _ => null,
   };
 

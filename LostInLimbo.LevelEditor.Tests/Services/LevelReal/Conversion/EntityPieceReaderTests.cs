@@ -25,7 +25,7 @@ public sealed class EntityPieceReaderTests
   /// Builds a map with one chair entity and its piece.
   /// </summary>
   /// <returns>The map and the entity id.</returns>
-  private static (LilMap Map, int EntityId) BuildMap()
+  private static (LilMap Map, int EntityId) BuildMap(IReadOnlyList<LilEntitySurface>? surfaces = null)
   {
     var map = new LilMap();
     var editor = new LevelMapEditor(map, 1L);
@@ -36,6 +36,7 @@ public sealed class EntityPieceReaderTests
       BoxMin = BoxMin,
       BoxMax = BoxMax,
       Occupancy = EnOccupancy.Body,
+      Surfaces = surfaces ?? [],
     });
 
     // Entities must stand in cells owned by an area.
@@ -79,7 +80,32 @@ public sealed class EntityPieceReaderTests
 
     // Assert: Everything read, no problem.
     Assert.True(ok, problem);
-    Assert.Equal(new EntityPieceData(entityId, DebugAssetCatalog.ChairKey, BoxMin, BoxMax), data);
+    Assert.NotNull(data);
+    Assert.Equal((entityId, DebugAssetCatalog.ChairKey, BoxMin, BoxMax), (data.EntityId, data.TypeKey, data.BoxMin, data.BoxMax));
+    Assert.Empty(data.Surfaces);
+  }
+
+  /// <summary>
+  /// The surfaces of the entity's type reach the piece data, in order.
+  /// </summary>
+  [Fact]
+  public void TryRead_TypeWithSurfaces_ReadsThem()
+  {
+    // Arrange: The chair with a seat surface and a 0.1 m high compartment under it.
+    LilEntitySurface[] surfaces =
+    [
+      new(new NumVector3(-0.25f, -0.25f, 0.45f), new NumVector3(0.25f, 0.25f, 0.45f)),
+      new(new NumVector3(-0.2f, -0.2f, 0.2f), new NumVector3(0.2f, 0.2f, 0.3f)),
+    ];
+    (LilMap map, _) = BuildMap(surfaces);
+
+    // Act
+    bool ok = EntityPieceReader.TryRead(map, map.Pieces[0], out EntityPieceData? data, out string? problem);
+
+    // Assert: Both surfaces, in the type's order.
+    Assert.True(ok, problem);
+    Assert.NotNull(data);
+    Assert.Equal(surfaces, data.Surfaces);
   }
 
   /// <summary>

@@ -15,8 +15,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 /// </summary>
 /// <remarks>
 /// Faces (E2) are two half-thickness boxes, openings (E3) frame members, sill and glass, notch fillers one box,
-/// entities (E4) a type box with facing tab and lamp light, or the spawn marker. A dark ambient light is kept while
-/// anything is drawn, so the lamps matter.
+/// entities (E4) a type box with facing tab and lamp light, the spawn marker, or an open shelf (UNDERTAKING_03a S2).
+/// A dark ambient light is kept while anything is drawn, so the lamps matter.
 /// </remarks>
 public sealed class PlaceholderRealizer : ILevelRealizer
 {
@@ -198,6 +198,19 @@ public sealed class PlaceholderRealizer : ILevelRealizer
       context.SpawnMesh(entity, "Capsule", meshes.UnitCapsule, LevelEntities.UnitCapsuleHalfExtent, marker.Capsule, material);
       context.SpawnMesh(entity, "Arrow shaft", meshes.UnitCylinder, LevelEntities.UnitHalfExtent, marker.ArrowShaft, material);
       context.SpawnMesh(entity, "Arrow head", meshes.UnitCone, LevelEntities.UnitHalfExtent, marker.ArrowHead, material);
+      context.ChunkEntity.AddChild(entity);
+      return;
+    }
+
+    if (ShelfLayout.IsShelf(data))
+    {
+      // An open shelf: no tab (its open front shows the facing), no light.
+      ShelfParts shelf = ShelfLayout.Layout(piece.Position, piece.Rotation, data);
+      Material panelMaterial = materials.Get(EnMaterialKind.Standard, color);
+      for (int index = 0; index < shelf.Panels.Count; index++)
+      {
+        context.SpawnBox(entity, $"Panel {index}", shelf.Panels[index], panelMaterial);
+      }
       context.ChunkEntity.AddChild(entity);
       return;
     }

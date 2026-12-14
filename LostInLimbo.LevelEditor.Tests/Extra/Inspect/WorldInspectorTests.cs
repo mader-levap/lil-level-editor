@@ -387,6 +387,48 @@ public sealed class WorldInspectorTests
   }
 
   [Fact]
+  public void MapObjects_Stacking_ShowsSupportSurfacesAndRestFaces()
+  {
+    // Arrange: One owned cell with an unmounted table (its top a surface at 0.75 m) and keys resting on it.
+    var editor = new LevelMapEditor(new LilMap(), worldSeed: 1);
+    int space = editor.AddSpace();
+    int area = editor.AddArea(new LilAreaSpec { SpaceId = space });
+    editor.SetOwner(space, new LilPoint(0, 0, 0), area);
+    ushort tableType = editor.AddEntityType(new LilEntityTypeSpec
+    {
+      Key = "table", BoxMin = new NumVector3(-0.4f, -0.3f, 0.0f), BoxMax = new NumVector3(0.4f, 0.3f, 0.75f), Occupancy = EnOccupancy.Body,
+      Surfaces = [new LilEntitySurface(new NumVector3(-0.4f, -0.3f, 0.75f), new NumVector3(0.4f, 0.3f, 0.75f))],
+    });
+    ushort keysType = editor.AddEntityType(new LilEntityTypeSpec
+    {
+      Key = "keys", BoxMin = new NumVector3(-0.05f, -0.05f, 0.0f), BoxMax = new NumVector3(0.05f, 0.05f, 0.02f), Occupancy = EnOccupancy.Body,
+      RestFaces = EnRestFaces.Bottom | EnRestFaces.Top,
+    });
+    int table = editor.AddEntity(new LilEntitySpec
+    {
+      Kind = EnEntityKind.Prop, Type = tableType, SpaceId = space, Position = new NumVector3(0.5f, 0.5f, 0.0f), Anchor = new LilPoint(0, 0, 0), Mount = EnMount.None,
+    });
+    editor.AddEntity(new LilEntitySpec
+    {
+      Kind = EnEntityKind.Prop, Type = keysType, SpaceId = space, Position = new NumVector3(0.5f, 0.5f, 0.75f), Anchor = new LilPoint(0, 0, 0),
+      Mount = EnMount.None, Support = table,
+    });
+    InspectSnapshot snapshot = Snapshot(new LilWorld { Map = editor.Map, RunId = 1 });
+
+    // Act: The entities and the entity types.
+    JsonElement entities = Ok(Ask(snapshot, "map/objects", ("kind", "entities"))).GetProperty("items");
+    JsonElement types = Ok(Ask(snapshot, "map/objects", ("kind", "entityTypes"))).GetProperty("items");
+
+    // Assert: The keys name their support; the table type lists its surface, the keys type its rest faces by name.
+    Assert.Equal(0, entities[0].GetProperty("support").GetInt32());
+    Assert.Equal(table, entities[1].GetProperty("support").GetInt32());
+    JsonElement tableEntry = types[tableType].GetProperty("entry");
+    Assert.Equal(1, tableEntry.GetProperty("surfaces").GetArrayLength());
+    Assert.Equal("[-0.4,-0.3,0.75]", tableEntry.GetProperty("surfaces")[0].GetProperty("min").GetRawText());
+    Assert.Equal("Bottom, Top", types[keysType].GetProperty("entry").GetProperty("restFaces").GetString());
+  }
+
+  [Fact]
   public void MapObject_FindsByIdAcrossKindSpellings()
   {
     // Act: Boundary type 1 spelled two ways; the removed area by id.

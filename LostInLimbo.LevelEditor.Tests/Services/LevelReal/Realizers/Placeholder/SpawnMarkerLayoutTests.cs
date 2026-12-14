@@ -15,7 +15,7 @@ public sealed class SpawnMarkerLayoutTests
   private const float Tolerance = 1e-5f;
 
   /// <summary>The spawn's type box: 0.6 × 0.6 × 1.8 m, pivot at the bottom centre.</summary>
-  private static readonly EntityPieceData Spawn = new(1, "debug.ent.spawn.start", new NumVector3(-0.3f, -0.3f, 0.0f), new NumVector3(0.3f, 0.3f, 1.8f));
+  private static readonly EntityPieceData Spawn = new(1, "debug.ent.spawn.start", new NumVector3(-0.3f, -0.3f, 0.0f), new NumVector3(0.3f, 0.3f, 1.8f), []);
 
   /// <summary>Asserts two Stride vectors are equal within <see cref="Tolerance"/>.</summary>
   private static void AssertNear(Vector3 expected, Vector3 actual)

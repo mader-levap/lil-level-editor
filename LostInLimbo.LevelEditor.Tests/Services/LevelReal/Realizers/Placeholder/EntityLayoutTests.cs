@@ -42,7 +42,7 @@ public sealed class EntityLayoutTests
     => Assert.True(Vector3.Distance(expected, actual) < Tolerance, $"Expected {expected}, got {actual}.");
 
   /// <summary>A table: 1.6 × 0.8 × 0.75 m, pivot at the bottom centre.</summary>
-  private static EntityPieceData Table => new(1, "debug.ent.table", new NumVector3(-0.8f, -0.4f, 0.0f), new NumVector3(0.8f, 0.4f, 0.75f));
+  private static EntityPieceData Table => new(1, "debug.ent.table", new NumVector3(-0.8f, -0.4f, 0.0f), new NumVector3(0.8f, 0.4f, 0.75f), []);
 
   /// <summary>
   /// The body spans the type box around the pivot, also when turned.
@@ -95,7 +95,7 @@ public sealed class EntityLayoutTests
   public void Layout_Carpet_NoTabNoLight()
   {
     // Arrange
-    var carpet = new EntityPieceData(1, "debug.ent.carpet", new NumVector3(-1, -1, 0), new NumVector3(1, 1, 0.01f));
+    var carpet = new EntityPieceData(1, "debug.ent.carpet", new NumVector3(-1, -1, 0), new NumVector3(1, 1, 0.01f), []);
 
     // Act
     EntityVisual visual = EntityLayout.Layout(Pivot, NumQuaternion.Identity, carpet);
@@ -113,8 +113,8 @@ public sealed class EntityLayoutTests
   public void Layout_PointLamps_LightPositions()
   {
     // Arrange
-    var standing = new EntityPieceData(1, "debug.ent.lamp.standing", new NumVector3(-0.2f, -0.2f, 0.0f), new NumVector3(0.2f, 0.2f, 1.7f));
-    var ceiling = new EntityPieceData(2, "debug.ent.lamp.ceiling", new NumVector3(-0.25f, -0.25f, -0.4f), new NumVector3(0.25f, 0.25f, 0.0f));
+    var standing = new EntityPieceData(1, "debug.ent.lamp.standing", new NumVector3(-0.2f, -0.2f, 0.0f), new NumVector3(0.2f, 0.2f, 1.7f), []);
+    var ceiling = new EntityPieceData(2, "debug.ent.lamp.ceiling", new NumVector3(-0.25f, -0.25f, -0.4f), new NumVector3(0.25f, 0.25f, 0.0f), []);
     var ceilingPivot = new NumVector3(1.0f, 2.0f, 3.0f);
 
     // Act
@@ -138,7 +138,7 @@ public sealed class EntityLayoutTests
   public void Layout_WallLamp_PointInFrontOfFacing(float yawDegrees)
   {
     // Arrange: Pivot at the back centre, box towards +Y (as the generator places wall items).
-    var wallLamp = new EntityPieceData(1, "debug.ent.lamp.wall", new NumVector3(-0.15f, 0.0f, -0.15f), new NumVector3(0.15f, 0.2f, 0.15f));
+    var wallLamp = new EntityPieceData(1, "debug.ent.lamp.wall", new NumVector3(-0.15f, 0.0f, -0.15f), new NumVector3(0.15f, 0.2f, 0.15f), []);
     NumQuaternion rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathUtil.DegreesToRadians(yawDegrees));
 
     // Act
