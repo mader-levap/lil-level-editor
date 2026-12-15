@@ -98,6 +98,49 @@ public sealed class PlaceholderRealizerTests
   }
 
   /// <summary>
+  /// A staircase piece whose feature is gone, or that names a staircase over another kind of feature, is reported
+  /// as broken without drawing anything.
+  /// </summary>
+  /// <param name="removed">Remove the feature (true) or turn it into a ramp (false).</param>
+  [Theory]
+  [InlineData(true, "unknown or removed")]
+  [InlineData(false, "is a Ramp")]
+  public void RealizePiece_BrokenFeaturePiece_ReturnsBrokenWithProblem(bool removed, string expected)
+  {
+    // Arrange: The staircase map; break its feature.
+    (LevelMapEditor editor, _, int featureId) = Conversion.FeaturePieceReaderTests.BuildMap();
+    LilMap map = editor.Map;
+    if (removed) map.Features[featureId - 1].Removed = true; // RemoveFeature would drop the piece too.
+    else map.Features[featureId - 1].Kind = EnFeatureKind.Ramp;
+    var realizer = new PlaceholderRealizer();
+
+    // Act
+    PieceRealization result = realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.StairsStraightKey);
+
+    // Assert: Broken with the reason.
+    Assert.Equal(EnPieceOutcome.Broken, result.Outcome);
+    Assert.Contains(expected, result.Problem);
+  }
+
+  /// <summary>
+  /// A staircase shape the placeholder never emits stays unknown (its magenta box), even over a sound feature.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_UTurnStairsKey_ReturnsUnknown()
+  {
+    // Arrange: The staircase map.
+    (LevelMapEditor editor, _, _) = Conversion.FeaturePieceReaderTests.BuildMap();
+    LilMap map = editor.Map;
+    var realizer = new PlaceholderRealizer();
+
+    // Act
+    PieceRealization result = realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], "debug.feat.stairs.uturn");
+
+    // Assert: Unknown.
+    Assert.Equal(EnPieceOutcome.Unknown, result.Outcome);
+  }
+
+  /// <summary>
   /// Finishing a draw with nothing drawn and no root, and clearing, need no engine.
   /// </summary>
   [Fact]

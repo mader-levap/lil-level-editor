@@ -1,6 +1,7 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering;
@@ -15,7 +16,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 /// </summary>
 /// <remarks>
 /// Faces (E2) are two half-thickness boxes, openings (E3) frame members, sill and glass, notch fillers one box,
-/// entities (E4) a type box with facing tab and lamp light, the spawn marker, or an open shelf (UNDERTAKING_03a S2).
+/// entities (E4) a type box with facing tab and lamp light, the spawn marker, or an open shelf (UNDERTAKING_03a S2),
+/// features (UNDERTAKING_03a R1) a straight staircase's steps or a ladder's rails and rungs.
 /// A dark ambient light is kept while anything is drawn, so the lamps matter.
 /// </remarks>
 public sealed class PlaceholderRealizer : ILevelRealizer
@@ -31,6 +33,9 @@ public sealed class PlaceholderRealizer : ILevelRealizer
 
   /// <summary>Log kind of entity pieces.</summary>
   private const string EntityKind = "entity";
+
+  /// <summary>Log kind of feature pieces.</summary>
+  private const string FeatureKind = "feature";
 
   /// <summary>The level's ambient light under the root; null while nothing is drawn.</summary>
   private Entity? _ambientLight;
@@ -67,6 +72,15 @@ public sealed class PlaceholderRealizer : ILevelRealizer
       if (!EntityPieceReader.TryRead(map, piece, out EntityPieceData? entityData, out string? problem)) return PieceRealization.Broken(problem);
       SpawnEntityPiece(context, key, piece, entityData);
       return PieceRealization.Drawn(EntityKind);
+    }
+
+    if (DebugAssetCatalog.IsFeaturePiece(key))
+    {
+      if (!FeaturePieceReader.TryRead(map, piece, out FeaturePieceData? feature, out string? problem)) return PieceRealization.Broken(problem);
+      EnFeatureKind expected = DebugAssetCatalog.IsStairs(key) ? EnFeatureKind.Stairs : EnFeatureKind.Ladder;
+      if (feature.Kind != expected) return PieceRealization.Broken($"feature {feature.FeatureId} is a {feature.Kind}, the key a {expected}");
+      SpawnFeaturePiece(context, key, piece, feature);
+      return PieceRealization.Drawn(FeatureKind);
     }
 
     return PieceRealization.Unknown;
@@ -225,6 +239,41 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     if (visual.Light != null)
     {
       entity.AddChild(CreateLampLight(visual.Light));
+    }
+    context.ChunkEntity.AddChild(entity);
+  }
+
+  /// <summary>
+  /// Spawns a feature piece: a staircase's steps or a ladder's rails and rungs, all in the feature's colour.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="data">Feature data read from the map.</param>
+  private static void SpawnFeaturePiece(RealizerContext context, string key, LilPiece piece, FeaturePieceData data)
+  {
+    Material material = context.Materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FeatureColor(key));
+    var entity = new Entity($"{key} #{data.FeatureId}");
+
+    if (DebugAssetCatalog.IsStairs(key))
+    {
+      StairsParts stairs = StairsLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
+      for (int index = 0; index < stairs.Steps.Count; index++)
+      {
+        context.SpawnBox(entity, $"Step {index}", stairs.Steps[index], material);
+      }
+    }
+    else
+    {
+      LadderParts ladder = LadderLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
+      for (int index = 0; index < ladder.Rails.Count; index++)
+      {
+        context.SpawnBox(entity, $"Rail {index}", ladder.Rails[index], material);
+      }
+      for (int index = 0; index < ladder.Rungs.Count; index++)
+      {
+        context.SpawnBox(entity, $"Rung {index}", ladder.Rungs[index], material);
+      }
     }
     context.ChunkEntity.AddChild(entity);
   }

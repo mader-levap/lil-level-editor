@@ -83,6 +83,12 @@ public static class DebugAssetCatalog
   /// <summary>Entity key of a vase (carried by a table or a bookcase top).</summary>
   public const string VaseKey = "debug.ent.vase";
 
+  /// <summary>Feature key of a straight staircase (drawn as steps, see <see cref="StairsLayout"/>).</summary>
+  public const string StairsStraightKey = "debug.feat.stairs.straight";
+
+  /// <summary>Feature key of a ladder (drawn as rails and rungs, see <see cref="LadderLayout"/>).</summary>
+  public const string LadderKey = "debug.feat.ladder";
+
   /// <summary>Finish key of interior walls.</summary>
   public const string WallpaperFinishKey = "debug.fin.wallpaper";
 
@@ -165,6 +171,12 @@ public static class DebugAssetCatalog
   /// <summary>Colour of vases: lavender.</summary>
   public static readonly Color VaseColor = new(180, 160, 230);
 
+  /// <summary>Colour of <see cref="StairsStraightKey"/>: stone grey.</summary>
+  public static readonly Color StairsColor = new(150, 150, 150);
+
+  /// <summary>Colour of <see cref="LadderKey"/>: steel grey.</summary>
+  public static readonly Color LadderColor = new(110, 120, 135);
+
   /// <summary>Brightness of a facing tab relative to its entity's colour.</summary>
   public const float FacingTabBrightness = 0.4f;
 
@@ -224,6 +236,38 @@ public static class DebugAssetCatalog
     ArgumentNullException.ThrowIfNull(pieceKey);
     return pieceKey is FillerKey or Filler3Key;
   }
+
+  /// <summary>
+  /// Whether a piece key is a feature the placeholder draws: a straight staircase or a ladder. Other stair shapes
+  /// (<c>debug.feat.stairs.uturn</c>, <c>.spiral</c>) are not emitted by the placeholder and stay unknown.
+  /// </summary>
+  /// <param name="pieceKey">Piece key.</param>
+  /// <returns>True for <see cref="StairsStraightKey"/> and <see cref="LadderKey"/>.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="pieceKey"/> is null.</exception>
+  public static bool IsFeaturePiece(string pieceKey)
+  {
+    ArgumentNullException.ThrowIfNull(pieceKey);
+    return pieceKey is StairsStraightKey or LadderKey;
+  }
+
+  /// <summary>
+  /// Whether a feature key is a staircase (drawn as steps); otherwise it is a ladder.
+  /// </summary>
+  /// <param name="pieceKey">Feature key.</param>
+  /// <returns>True for <see cref="StairsStraightKey"/>.</returns>
+  public static bool IsStairs(string pieceKey) => pieceKey == StairsStraightKey;
+
+  /// <summary>
+  /// Colour of a feature piece.
+  /// </summary>
+  /// <param name="pieceKey">Feature key.</param>
+  /// <returns><see cref="StairsColor"/> or <see cref="LadderColor"/>; <see cref="LevelRealColors.Error"/> for any other key.</returns>
+  public static Color FeatureColor(string pieceKey) => pieceKey switch
+  {
+    StairsStraightKey => StairsColor,
+    LadderKey => LadderColor,
+    _ => LevelRealColors.Error,
+  };
 
   /// <summary>
   /// Whether a notch filler key needs one material per axis (its finishes differ).

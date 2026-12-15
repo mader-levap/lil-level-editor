@@ -176,6 +176,37 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
+  /// The straight staircase and the ladder are feature pieces; other stair shapes and other keys are not.
+  /// </summary>
+  [Theory]
+  [InlineData("debug.feat.stairs.straight", true)]
+  [InlineData("debug.feat.ladder", true)]
+  [InlineData("debug.feat.stairs.uturn", false)]
+  [InlineData("debug.feat.stairs.spiral", false)]
+  [InlineData("debug.ent.chair", false)]
+  [InlineData("", false)]
+  public void IsFeaturePiece_KnowsStraightStairsAndLadder(string key, bool expected)
+  {
+    // Act + Assert: Classification matches.
+    Assert.True(DebugAssetCatalog.IsFeaturePiece(key) == expected, $"{key}: expected {expected}.");
+  }
+
+  /// <summary>
+  /// Feature keys have their colours, only the staircase is stairs, and a null key throws.
+  /// </summary>
+  [Fact]
+  public void FeaturePieces_ColoursStairsAndNull()
+  {
+    // Act + Assert: Colours, the stairs flag, the error colour for others, null refused.
+    Assert.Equal(DebugAssetCatalog.StairsColor, DebugAssetCatalog.FeatureColor(DebugAssetCatalog.StairsStraightKey));
+    Assert.Equal(DebugAssetCatalog.LadderColor, DebugAssetCatalog.FeatureColor(DebugAssetCatalog.LadderKey));
+    Assert.Equal(new Color(255, 0, 255), DebugAssetCatalog.FeatureColor("debug.feat.stairs.uturn"));
+    Assert.True(DebugAssetCatalog.IsStairs(DebugAssetCatalog.StairsStraightKey) && !DebugAssetCatalog.IsStairs(DebugAssetCatalog.LadderKey),
+      "Only the staircase key is stairs.");
+    Assert.Throws<ArgumentNullException>(() => DebugAssetCatalog.IsFeaturePiece(null!));
+  }
+
+  /// <summary>
   /// Lamp keys map to their lamp kinds; other keys are not lamps.
   /// </summary>
   [Fact]

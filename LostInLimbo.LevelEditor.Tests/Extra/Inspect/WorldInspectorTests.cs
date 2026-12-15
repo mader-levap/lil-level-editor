@@ -425,7 +425,48 @@ public sealed class WorldInspectorTests
     JsonElement tableEntry = types[tableType].GetProperty("entry");
     Assert.Equal(1, tableEntry.GetProperty("surfaces").GetArrayLength());
     Assert.Equal("[-0.4,-0.3,0.75]", tableEntry.GetProperty("surfaces")[0].GetProperty("min").GetRawText());
+    Assert.Equal("Bottom", tableEntry.GetProperty("surfaces")[0].GetProperty("face").GetString());
     Assert.Equal("Bottom, Top", types[keysType].GetProperty("entry").GetProperty("restFaces").GetString());
+  }
+
+  [Fact]
+  public void MapObjects_Features_ShowShapeAndHole()
+  {
+    // Arrange: An area owning (0..2, 0..5, 0..3), a slab on plane Z = 3, a Straight staircase 1 × 5 × 4 heading N
+    // through it, and a hole in the slab over cell (2, 0).
+    var editor = new LevelMapEditor(new LilMap(), worldSeed: 1);
+    int space = editor.AddSpace();
+    int area = editor.AddArea(new LilAreaSpec { SpaceId = space });
+    editor.FillOwners(space, new LilBox(new LilPoint(0, 0, 0), new LilPoint(3, 6, 4)), area);
+    ushort slab = editor.AddBoundaryType(new LilBoundaryTypeSpec
+    {
+      Key = "slab", Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.2f,
+    });
+    editor.FillFaces(space, new LilFaceRect(EnDimension.Z, 3, 0, 0, 3, 6), new LilFace(slab, 0, 0, 0));
+    int stairs = editor.AddFeature(new LilFeatureSpec
+    {
+      SpaceId = space, Kind = EnFeatureKind.Stairs, Box = new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 5, 4)),
+      Direction = EnDir.N, Shape = EnFeatureShape.Straight,
+    });
+    int hole = editor.AddOpening(new LilOpeningSpec
+    {
+      SpaceId = space, Rect = new LilFaceRect(EnDimension.Z, 3, 2, 0, 1, 1), Kind = EnOpeningKind.Hole, PassableFrom = EnOpeningPass.Both,
+    });
+    InspectSnapshot snapshot = Snapshot(new LilWorld { Map = editor.Map, RunId = 1 });
+
+    // Act: The features, the openings and a cell of the staircase.
+    JsonElement features = Ok(Ask(snapshot, "map/objects", ("kind", "features"))).GetProperty("items");
+    JsonElement openings = Ok(Ask(snapshot, "map/objects", ("kind", "openings"))).GetProperty("items");
+    JsonElement cell = Ok(Ask(snapshot, "map/cell", ("space", space.ToString()), ("cell", "0,2,1")));
+
+    // Assert: The staircase's kind and shape by name, the hole's kind by name, and the cell's feature with its shape.
+    JsonElement feature = features[0];
+    Assert.True(feature.GetProperty("id").GetInt32() == stairs && feature.GetProperty("kind").GetString() == "Stairs",
+      $"Feature: {feature.GetRawText()}");
+    Assert.True(feature.GetProperty("shape").GetString() == "Straight", $"Feature shape: {feature.GetRawText()}");
+    JsonElement opening = openings[0];
+    Assert.True(opening.GetProperty("id").GetInt32() == hole && opening.GetProperty("kind").GetString() == "Hole", $"Opening: {opening.GetRawText()}");
+    Assert.True(cell.GetProperty("feature").GetProperty("shape").GetString() == "Straight", $"Cell: {cell.GetRawText()}");
   }
 
   [Fact]

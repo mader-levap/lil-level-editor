@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
@@ -19,11 +20,15 @@ public sealed record ShelfParts(IReadOnlyList<LevelBox> Panels);
 /// in its compartments stays visible (UNDERTAKING_03, "Pieces by key"). Engine-free; everything comes from the type.
 /// </summary>
 /// <remarks>
+/// Only surfaces for the <see cref="EnRestFaces.Bottom"/> rest face count: the shelf is drawn upright in its type's
+/// frame, and a surface offered while the type rests on another face lies in that pose's frame, not this one.
+/// <para>
 /// Local frame, library axes (Z up, local +Y = facing = the open front). The back fills the gap between the box's −Y
 /// face and the surfaces below the top, each side the gap between its X face and those surfaces, at full height; each surface gets a
 /// <see cref="BoardThickness"/> board under it, spanning the box in X and Y. A gap thinner than
 /// <see cref="MinPanelThickness"/> gets a <see cref="BoardThickness"/> panel growing inwards. No facing tab: the open
 /// front shows the facing.
+/// </para>
 /// </remarks>
 public static class ShelfLayout
 {
@@ -37,8 +42,8 @@ public static class ShelfLayout
   public const float ShelfEpsilon = 0.001f;
 
   /// <summary>
-  /// Whether an entity is drawn as an open shelf: it has a surface below the top of its box. A table, whose only
-  /// surface is its top, stays a plain box.
+  /// Whether an entity is drawn as an open shelf: it has a <see cref="EnRestFaces.Bottom"/> surface below the top of
+  /// its box. A table, whose only surface is its top, stays a plain box.
   /// </summary>
   /// <param name="data">Entity data read from the map.</param>
   /// <returns>True for a shelf.</returns>
@@ -46,8 +51,12 @@ public static class ShelfLayout
   public static bool IsShelf(EntityPieceData data)
   {
     ArgumentNullException.ThrowIfNull(data);
-    return data.Surfaces.Any(surface => surface.Min.Z < data.BoxMax.Z - ShelfEpsilon);
+    return Upright(data).Any(surface => surface.Min.Z < data.BoxMax.Z - ShelfEpsilon);
   }
+
+  /// <summary>The surfaces offered while the type rests on its bottom, in type order.</summary>
+  private static IEnumerable<LilEntitySurface> Upright(EntityPieceData data) =>
+    data.Surfaces.Where(surface => surface.Face == EnRestFaces.Bottom);
 
   /// <summary>
   /// Lays out an open shelf.
@@ -62,7 +71,7 @@ public static class ShelfLayout
   {
     if (!IsShelf(data)) throw new ArgumentException($"Entity {data.EntityId} ({data.TypeKey}) has no surface below its top.", nameof(data));
     NumVector3 min = data.BoxMin, max = data.BoxMax;
-    IReadOnlyList<LilEntitySurface> surfaces = data.Surfaces;
+    var surfaces = Upright(data).ToList();
 
     // Back and sides enclose the compartments; a surface on the top face (the open top) has no walls.
     var inner = surfaces.Where(surface => surface.Min.Z < max.Z - ShelfEpsilon).ToList();

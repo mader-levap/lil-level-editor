@@ -1,6 +1,7 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
@@ -24,13 +25,13 @@ public sealed class ShelfLayoutTests
   private const float CompartmentHeight = 0.4f;
 
   /// <summary>
-  /// The placeholder's bookcase: 0.9 × 0.3 × 1.8 m, pivot at the bottom centre, four compartments of
-  /// 0.86 × 0.28 × 0.4 m, and its open top.
+  /// The placeholder's bookcase: 0.8 × 0.3 × 1.8 m, pivot at the bottom centre, four compartments of
+  /// 0.76 × 0.28 × 0.4 m, and its open top.
   /// </summary>
-  private static EntityPieceData Bookcase => new(1, DebugAssetCatalog.BookcaseKey, new NumVector3(-0.45f, -0.15f, 0.0f), new NumVector3(0.45f, 0.15f, 1.8f),
+  private static EntityPieceData Bookcase => new(1, DebugAssetCatalog.BookcaseKey, new NumVector3(-0.4f, -0.15f, 0.0f), new NumVector3(0.4f, 0.15f, 1.8f),
   [
-    .. CompartmentFloors.Select(floor => new LilEntitySurface(new NumVector3(-0.43f, -0.14f, floor), new NumVector3(0.43f, 0.14f, floor + CompartmentHeight))),
-    new LilEntitySurface(new NumVector3(-0.45f, -0.15f, 1.8f), new NumVector3(0.45f, 0.15f, 1.8f)),
+    .. CompartmentFloors.Select(floor => new LilEntitySurface(new NumVector3(-0.38f, -0.14f, floor), new NumVector3(0.38f, 0.14f, floor + CompartmentHeight))),
+    new LilEntitySurface(new NumVector3(-0.4f, -0.15f, 1.8f), new NumVector3(0.4f, 0.15f, 1.8f)),
   ]);
 
   /// <summary>
@@ -77,6 +78,28 @@ public sealed class ShelfLayoutTests
   }
 
   /// <summary>
+  /// Only surfaces for the bottom rest face count: a type whose only inner surface is offered while it lies on its
+  /// side is no shelf, and a bookcase with such an extra surface gets the same panels as without it.
+  /// </summary>
+  [Fact]
+  public void SurfacesForOtherRestFaces_AreIgnored()
+  {
+    // Arrange: A crate whose only inner surface is for XMinus; the bookcase plus one XMinus surface inside it.
+    var side = new LilEntitySurface(new NumVector3(-0.3f, -0.1f, 0.5f), new NumVector3(-0.3f, 0.1f, 0.9f), EnRestFaces.XMinus);
+    var crate = new EntityPieceData(4, "test.crate", new NumVector3(-0.3f, -0.3f, 0.0f), new NumVector3(0.3f, 0.3f, 1.0f), [side]);
+    EntityPieceData bookcase = Bookcase;
+    EntityPieceData withSide = bookcase with { Surfaces = [.. bookcase.Surfaces, side] };
+
+    // Act
+    ShelfParts plain = ShelfLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, bookcase);
+    ShelfParts extended = ShelfLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, withSide);
+
+    // Assert: The crate is a plain box; the extra surface changes no panel.
+    Assert.False(ShelfLayout.IsShelf(crate), "A side surface made the crate a shelf.");
+    Assert.True(extended.Panels.SequenceEqual(plain.Panels), $"{extended.Panels.Count} panels with the side surface, {plain.Panels.Count} without.");
+  }
+
+  /// <summary>
   /// The bookcase gets a back, two sides and a board under each of its five surfaces, all inside its box; the back
   /// and sides stay out of every compartment, and each board's top is its surface.
   /// </summary>
@@ -105,7 +128,7 @@ public sealed class ShelfLayoutTests
 
     // Assert: Back (0.01 m), sides (0.02 m), at full height.
     Assert.True(MathF.Abs(panels[0].Max.Y - (-0.14f)) <= Tolerance && MathF.Abs(panels[0].Max.Z - 1.8f) <= Tolerance, $"Back {panels[0]}.");
-    Assert.True(MathF.Abs(panels[1].Max.X - (-0.43f)) <= Tolerance && MathF.Abs(panels[2].Min.X - 0.43f) <= Tolerance, $"Sides {panels[1]}, {panels[2]}.");
+    Assert.True(MathF.Abs(panels[1].Max.X - (-0.38f)) <= Tolerance && MathF.Abs(panels[2].Min.X - 0.38f) <= Tolerance, $"Sides {panels[1]}, {panels[2]}.");
 
     // Assert: Each board ends at its surface, 2 cm thick; back and sides never reach into a compartment.
     for (int index = 0; index < data.Surfaces.Count; index++)

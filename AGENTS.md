@@ -245,6 +245,10 @@ $p.WaitForExit()
 
 - **Never commit or push.** The user reviews and commits manually. Human has last word.
 
+## Library updates
+
+When updating editor to conform to library changes, ensure MCP and related stuff (inspector, tests) is also up to date.
+
 ## When uncertain
 
 Stop and ask before implementing changes that involve:
