@@ -72,8 +72,20 @@ public interface ILevelRealService
   bool DebugOverlayVisible { get; set; }
 
   /// <summary>
+  /// Which parts of the debug overlay (chunk borders, areas, reservations) are shown while it is visible. All parts
+  /// at start.
+  /// </summary>
+  /// <remarks>
+  /// Set by the view toolbar's overlay parts dropdown. Takes effect at once: the parts of the last build are attached
+  /// to or detached from the overlay, without a rebuild. Independent of <see cref="DebugOverlayVisible"/>.
+  /// </remarks>
+  /// <exception cref="ArgumentNullException">The value set is null.</exception>
+  DebugOverlayParts DebugOverlayParts { get; set; }
+
+  /// <summary>
   /// Labels of the debug overlay from the last build (area tags, one block per area box, one row per area); empty
-  /// after <see cref="Clear"/>. The UI shows them while <see cref="DebugOverlayVisible"/> is true.
+  /// after <see cref="Clear"/>. The UI shows them while <see cref="DebugOverlayVisible"/> is true and
+  /// <see cref="DebugOverlayParts"/> shows areas.
   /// </summary>
   IReadOnlyList<OverlayLabel> OverlayLabels { get; }
 
@@ -109,8 +121,9 @@ public interface ILevelRealService
 /// and the content manager exist; they are resolved on first use. Driven by <see cref="LevelRealScript"/>.
 /// Hierarchy: <c>Level</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> → piece entities (a chunk entity is the unit
 /// of redrawing, see <see cref="ILevelRealService.Sync"/>); the debug overlay
-/// mirrors it under <c>Level</c> → <c>Debug overlay</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c>, attached
-/// only while it is visible.
+/// mirrors it once per part under <c>Level</c> → <c>Debug overlay</c> → <c>Chunk borders</c> / <c>Reservations</c> /
+/// <c>Areas</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> (areas: area entities). The overlay is attached only
+/// while it is visible, each part root only while its part is shown (see <see cref="ILevelRealService.DebugOverlayParts"/>).
 /// </para>
 /// <para>
 /// The work is split: this service does what every realizer shares (syncing with generation, the hierarchy, partial
@@ -125,6 +138,15 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>Name of the debug overlay's root entity.</summary>
   private const string OverlayEntityName = "Debug overlay";
+
+  /// <summary>Name of the overlay part root holding chunk boundary wires.</summary>
+  private const string ChunkBordersEntityName = "Chunk borders";
+
+  /// <summary>Name of the overlay part root holding reserved cells.</summary>
+  private const string ReservationsEntityName = "Reservations";
+
+  /// <summary>Name of the overlay part root holding area wireframes.</summary>
+  private const string AreasEntityName = "Areas";
 
   /// <summary>Most broken pieces described one by one in the log per build; the rest are only counted.</summary>
   private const int MaxReportedProblems = 5;
@@ -185,6 +207,18 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// draws an overlay, and after <see cref="Clear"/>.
   /// </summary>
   private Entity? _overlayRoot;
+
+  /// <summary>Backing field of <see cref="DebugOverlayParts"/>.</summary>
+  private DebugOverlayParts _debugOverlayParts = DebugOverlayParts.All;
+
+  /// <summary>Part root of chunk boundary wires in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
+  private Entity? _overlayChunkBorders;
+
+  /// <summary>Part root of reserved cells in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
+  private Entity? _overlayReservations;
+
+  /// <summary>Part root of area wireframes in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
+  private Entity? _overlayAreas;
 
   /// <summary>Backing field of <see cref="OverlayLabels"/>.</summary>
   private IReadOnlyList<OverlayLabel> _overlayLabels = [];
@@ -265,6 +299,19 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <inheritdoc />
+  public DebugOverlayParts DebugOverlayParts
+  {
+    get => _debugOverlayParts;
+    set
+    {
+      ArgumentNullException.ThrowIfNull(value);
+      if (_debugOverlayParts == value) return;
+      _debugOverlayParts = value;
+      ApplyOverlayParts();
+    }
+  }
+
+  /// <inheritdoc />
   public IReadOnlyList<OverlayLabel> OverlayLabels
   {
     get => _overlayLabels;
@@ -314,6 +361,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     // is not a child; dropping the reference is enough.
     _root?.Transform.Children.Clear();
     _overlayRoot = null;
+    _overlayChunkBorders = null;
+    _overlayReservations = null;
+    _overlayAreas = null;
     _spaceEntities.Clear();
     _chunkEntities.Clear();
     _chunkBounds.Clear();
@@ -609,8 +659,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>
   /// Builds the debug overlay of a map: the boundary wires of every chunk a live space has touched, the
   /// reserved cells (one translucent self-lit box with edge lines per cell), grouped like the pieces, and the area
-  /// wireframes; sets <see cref="OverlayLabels"/> to the area labels. Attaches it
-  /// to the root only while <see cref="DebugOverlayVisible"/> is true. Does not grow the camera bounds.
+  /// wireframes, each part under its own part root; sets <see cref="OverlayLabels"/> to the area labels. Attaches it
+  /// to the root only while <see cref="DebugOverlayVisible"/> is true, and each part root to it only while
+  /// <see cref="DebugOverlayParts"/> shows that part. Does not grow the camera bounds.
   /// </summary>
   /// <param name="map">The map.</param>
   /// <returns>What was drawn.</returns>
@@ -621,6 +672,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     {
       _overlayRoot.Transform.Parent = null;
       _overlayRoot = null;
+      _overlayChunkBorders = null;
+      _overlayReservations = null;
+      _overlayAreas = null;
     }
 
     ReservedCellsResult reserved = ReservedCells.Collect(map);
@@ -639,51 +693,54 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     Material edgeMaterial = materials.Get(EnMaterialKind.Unlit, LevelRealColors.Reservation);
     BoundingBox ignoredBounds = BoundingBox.Empty; // the overlay does not take part in camera framing
 
+    // Part roots are filled while detached; ApplyOverlayParts attaches the shown ones.
     var overlay = new Entity(OverlayEntityName);
+    var chunkBorders = new Entity(ChunkBordersEntityName);
+    var reservations = new Entity(ReservationsEntityName);
+    var areaWires = new Entity(AreasEntityName);
     foreach (OverlayChunk overlayChunk in chunks)
     {
       LilPoint key = overlayChunk.ChunkKey;
-      Entity chunk = ChunkEntity(overlay, overlayChunk.SpaceId, key);
-      SpawnOverlayMesh(chunk, "Bounds", meshes.UnitWireCube, OverlayLayout.ChunkBounds(key), wireMaterial, ref ignoredBounds);
+      Entity borderChunk = ChunkEntity(chunkBorders, overlayChunk.SpaceId, key);
+      SpawnOverlayMesh(borderChunk, "Bounds", meshes.UnitWireCube, OverlayLayout.ChunkBounds(key), wireMaterial, ref ignoredBounds);
 
+      if (overlayChunk.Cells.Count == 0) continue;
+      Entity reservedChunk = ChunkEntity(reservations, overlayChunk.SpaceId, key);
       foreach (ReservedCell cell in overlayChunk.Cells)
       {
         var cellEntity = new Entity($"Reserved ({cell.Cell.X}, {cell.Cell.Y}, {cell.Cell.Z}): {string.Join(", ", cell.Keys)}");
         LevelBox box = OverlayLayout.ReservedCell(cell.Cell);
         SpawnOverlayMesh(cellEntity, "Fill", meshes.UnitCube, box, fillMaterial, ref ignoredBounds);
         SpawnOverlayMesh(cellEntity, "Edges", meshes.UnitWireCube, box, edgeMaterial, ref ignoredBounds);
-        chunk.AddChild(cellEntity);
+        reservedChunk.AddChild(cellEntity);
       }
     }
 
-    SpawnAreaWireframes(overlay, areas, meshes, materials);
+    SpawnAreaWireframes(areaWires, areas, meshes, materials);
 
     _overlayRoot = overlay;
+    _overlayChunkBorders = chunkBorders;
+    _overlayReservations = reservations;
+    _overlayAreas = areaWires;
+    ApplyOverlayParts();
     if (_debugOverlayVisible) Root().AddChild(overlay);
     return new OverlayCounts(chunks.Count, reserved.Cells.Count, areas.Count, reserved.Problems);
   }
 
   /// <summary>
-  /// Spawns the wireframe of every live area under <c>Space {id}</c> → <c>Areas</c> of the overlay: 12 thick unlit bars
+  /// Spawns the wireframe of every live area under <c>Space {id}</c> of the areas part root: 12 thick unlit bars
   /// around the area box, grown by its rank, coloured by depth.
   /// </summary>
-  /// <param name="overlay">Overlay root.</param>
+  /// <param name="areasRoot">Areas part root of the overlay.</param>
   /// <param name="areas">Live areas from <see cref="AreaOverlay.Collect"/>.</param>
   /// <param name="meshes">Shared meshes.</param>
   /// <param name="materials">Material cache.</param>
-  private static void SpawnAreaWireframes(Entity overlay, IReadOnlyList<AreaOverlayItem> areas, LevelMeshes meshes, LevelMaterials materials)
+  private static void SpawnAreaWireframes(Entity areasRoot, IReadOnlyList<AreaOverlayItem> areas, LevelMeshes meshes, LevelMaterials materials)
   {
     BoundingBox ignoredBounds = BoundingBox.Empty; // the overlay does not take part in camera framing
-    var areasBySpace = new Dictionary<int, Entity>();
     foreach (AreaOverlayItem area in areas)
     {
-      if (!areasBySpace.TryGetValue(area.SpaceId, out Entity? spaceAreas))
-      {
-        spaceAreas = new Entity("Areas");
-        SpaceEntity(overlay, area.SpaceId).AddChild(spaceAreas);
-        areasBySpace[area.SpaceId] = spaceAreas;
-      }
-
+      Entity spaceAreas = SpaceEntity(areasRoot, area.SpaceId);
       Material material = materials.Get(EnMaterialKind.Unlit, LevelRealColors.AreaColor(area.Depth));
       var areaEntity = new Entity($"Area {area.AreaId} ({area.LabelText})");
       IReadOnlyList<LevelBox> bars = AreaOverlayLayout.Bars(area.Bounds, AreaOverlayLayout.Grow(area.Rank));
@@ -693,6 +750,33 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       }
       spaceAreas.AddChild(areaEntity);
     }
+  }
+
+  /// <summary>
+  /// Attaches each part root of the current overlay to it while <see cref="DebugOverlayParts"/> shows that part, and
+  /// detaches it otherwise. Does nothing before the first overlay is built.
+  /// </summary>
+  private void ApplyOverlayParts()
+  {
+    if (_overlayRoot == null) return;
+    SetChildAttached(_overlayRoot, _overlayChunkBorders, _debugOverlayParts.ChunkBorders);
+    SetChildAttached(_overlayRoot, _overlayReservations, _debugOverlayParts.Reservations);
+    SetChildAttached(_overlayRoot, _overlayAreas, _debugOverlayParts.Areas);
+  }
+
+  /// <summary>
+  /// Makes an entity a child of a parent, or takes it away from that parent; nothing happens when it already is as
+  /// asked.
+  /// </summary>
+  /// <param name="parent">Parent entity.</param>
+  /// <param name="child">Child entity; null does nothing.</param>
+  /// <param name="attached">Whether the child should be attached.</param>
+  private static void SetChildAttached(Entity parent, Entity? child, bool attached)
+  {
+    if (child == null) return;
+    bool isChild = child.Transform.Parent == parent.Transform;
+    if (attached && !isChild) parent.AddChild(child);
+    else if (!attached && isChild) parent.RemoveChild(child);
   }
 
   /// <summary>

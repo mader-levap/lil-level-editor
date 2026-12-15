@@ -333,6 +333,45 @@ public sealed class EditorSettingsSerializerTests
   }
 
   /// <summary>
+  /// Verifies that a UI section without debug overlay parts (files from older builds) shows every part.
+  /// </summary>
+  [Fact]
+  public void Deserialize_MissingDebugOverlayParts_AllShown()
+  {
+    // Arrange: A UI section written before the parts existed.
+    const string json = """{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true } }""";
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Every part on.
+    Assert.True(result.Ui.DebugOverlayChunkBorders);
+    Assert.True(result.Ui.DebugOverlayAreas);
+    Assert.True(result.Ui.DebugOverlayReservations);
+  }
+
+  /// <summary>
+  /// Verifies that debug overlay parts switched off survive a save and a load.
+  /// </summary>
+  [Fact]
+  public void SerializeThenDeserialize_DebugOverlayPartsOff_Kept()
+  {
+    // Arrange: Settings with every part off.
+    DatEditorSettings settings = DatEditorSettings.Default with
+    {
+      Ui = new DatUiSettings { DebugOverlayChunkBorders = false, DebugOverlayAreas = false, DebugOverlayReservations = false },
+    };
+
+    // Act: Write, then read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(settings));
+
+    // Assert: Every part still off.
+    Assert.False(result.Ui.DebugOverlayChunkBorders);
+    Assert.False(result.Ui.DebugOverlayAreas);
+    Assert.False(result.Ui.DebugOverlayReservations);
+  }
+
+  /// <summary>
   /// Verifies that members this editor does not know are ignored (files from newer builds).
   /// </summary>
   [Fact]

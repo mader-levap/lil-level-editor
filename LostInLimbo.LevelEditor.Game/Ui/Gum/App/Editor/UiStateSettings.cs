@@ -1,4 +1,5 @@
 using System;
+using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
@@ -13,12 +14,21 @@ public static class UiStateSettings
   /// </summary>
   /// <param name="openOverlay">Overlay currently open.</param>
   /// <param name="debugOverlayVisible">Whether the debug overlay toggle is on.</param>
+  /// <param name="debugOverlayParts">Parts of the debug overlay checked in the overlay parts dropdown.</param>
   /// <returns>Settings section.</returns>
-  public static DatUiSettings Capture(EnOverlay openOverlay, bool debugOverlayVisible) => new()
+  /// <exception cref="ArgumentNullException"><paramref name="debugOverlayParts"/> is null.</exception>
+  public static DatUiSettings Capture(EnOverlay openOverlay, bool debugOverlayVisible, DebugOverlayParts debugOverlayParts)
   {
-    OpenOverlay = openOverlay.ToString(),
-    DebugOverlayVisible = debugOverlayVisible,
-  };
+    ArgumentNullException.ThrowIfNull(debugOverlayParts);
+    return new DatUiSettings
+    {
+      OpenOverlay = openOverlay.ToString(),
+      DebugOverlayVisible = debugOverlayVisible,
+      DebugOverlayChunkBorders = debugOverlayParts.ChunkBorders,
+      DebugOverlayAreas = debugOverlayParts.Areas,
+      DebugOverlayReservations = debugOverlayParts.Reservations,
+    };
+  }
 
   /// <summary>
   /// Reads the overlay to open from saved settings.
@@ -37,5 +47,22 @@ public static class UiStateSettings
       if (string.Equals(overlay.ToString(), name, StringComparison.OrdinalIgnoreCase)) return overlay;
     }
     return EnOverlay.None;
+  }
+
+  /// <summary>
+  /// Reads the debug overlay parts from saved settings.
+  /// </summary>
+  /// <param name="settings">Settings section.</param>
+  /// <returns>The saved parts (a part missing from the file is shown).</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
+  public static DebugOverlayParts RestoreDebugOverlayParts(DatUiSettings settings)
+  {
+    ArgumentNullException.ThrowIfNull(settings);
+    return new DebugOverlayParts
+    {
+      ChunkBorders = settings.DebugOverlayChunkBorders,
+      Areas = settings.DebugOverlayAreas,
+      Reservations = settings.DebugOverlayReservations,
+    };
   }
 }

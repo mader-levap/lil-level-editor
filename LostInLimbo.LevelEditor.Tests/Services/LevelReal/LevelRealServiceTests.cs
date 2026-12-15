@@ -52,6 +52,49 @@ public sealed class LevelRealServiceTests
   }
 
   /// <summary>
+  /// Verifies that every debug overlay part is shown when the service is created.
+  /// </summary>
+  [Fact]
+  public void DebugOverlayParts_NewService_AllShown()
+  {
+    // Arrange: A service with an empty registry (no engine systems).
+    using var service = new LevelRealService(new ServiceRegistry());
+
+    // Act + Assert: Every part shown.
+    Assert.Equal(DebugOverlayParts.All, service.DebugOverlayParts);
+  }
+
+  /// <summary>
+  /// Verifies that the debug overlay parts keep the value they were last set to, also before anything was built.
+  /// </summary>
+  [Fact]
+  public void DebugOverlayParts_Set_KeepsValue()
+  {
+    // Arrange: A service with an empty registry (no engine systems), and parts with areas hidden.
+    using var service = new LevelRealService(new ServiceRegistry());
+    var parts = new DebugOverlayParts { Areas = false };
+
+    // Act: Set the parts.
+    service.DebugOverlayParts = parts;
+
+    // Assert: The parts are kept.
+    Assert.Equal(parts, service.DebugOverlayParts);
+  }
+
+  /// <summary>
+  /// Verifies that null debug overlay parts are refused.
+  /// </summary>
+  [Fact]
+  public void DebugOverlayParts_SetNull_Throws()
+  {
+    // Arrange: A service with an empty registry (no engine systems).
+    using var service = new LevelRealService(new ServiceRegistry());
+
+    // Act + Assert: Null is refused (null! on purpose: the guard is what is tested).
+    Assert.Throws<ArgumentNullException>(() => service.DebugOverlayParts = null!);
+  }
+
+  /// <summary>
   /// Creates a service whose registry holds only a fake generation service.
   /// </summary>
   /// <param name="levelGen">The fake generation service.</param>

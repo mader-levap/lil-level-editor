@@ -1,3 +1,4 @@
+using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 
@@ -21,13 +22,51 @@ public sealed class UiStateSettingsTests
   public void CaptureThenRestore_KeepsState(EnOverlay overlay, bool debugOverlayVisible)
   {
     // Act: Capture, then restore.
-    DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible);
+    DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.All);
     EnOverlay restored = UiStateSettings.RestoreOverlay(settings);
 
     // Assert: Same overlay; the toggle kept; the overlay stored by name.
     Assert.Equal(overlay, restored);
     Assert.Equal(debugOverlayVisible, settings.DebugOverlayVisible);
     Assert.Equal(overlay.ToString(), settings.OpenOverlay);
+  }
+
+  /// <summary>
+  /// Every combination of debug overlay parts survives capture and restore.
+  /// </summary>
+  /// <param name="chunkBorders">Chunk borders part.</param>
+  /// <param name="areas">Areas part.</param>
+  /// <param name="reservations">Reservations part.</param>
+  [Theory]
+  [InlineData(true, true, true)]
+  [InlineData(false, true, true)]
+  [InlineData(true, false, true)]
+  [InlineData(true, true, false)]
+  [InlineData(false, false, false)]
+  public void CaptureThenRestore_KeepsDebugOverlayParts(bool chunkBorders, bool areas, bool reservations)
+  {
+    // Arrange: Parts to save.
+    var parts = new DebugOverlayParts { ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations };
+
+    // Act: Capture, then restore.
+    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts);
+    DebugOverlayParts restored = UiStateSettings.RestoreDebugOverlayParts(settings);
+
+    // Assert: Same parts.
+    Assert.Equal(parts, restored);
+  }
+
+  /// <summary>
+  /// Default settings (no parts saved) restore every part as shown.
+  /// </summary>
+  [Fact]
+  public void RestoreDebugOverlayParts_Default_AllShown()
+  {
+    // Act: Restore from the default section.
+    DebugOverlayParts restored = UiStateSettings.RestoreDebugOverlayParts(DatUiSettings.Default);
+
+    // Assert: Every part shown.
+    Assert.Equal(DebugOverlayParts.All, restored);
   }
 
   /// <summary>

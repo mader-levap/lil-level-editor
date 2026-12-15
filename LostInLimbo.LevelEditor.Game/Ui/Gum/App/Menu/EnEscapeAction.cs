@@ -22,4 +22,7 @@ public enum EnEscapeAction
 
   /// <summary>The open confirmation dialog is cancelled.</summary>
   CancelDialog,
+
+  /// <summary>The open toolbar dropdown (debug overlay parts) is closed.</summary>
+  CloseDropDown,
 }

@@ -87,4 +87,29 @@ public sealed class EscapeKeyRouterTests
     // Assert: Playback stops; nothing else reacts.
     Assert.Equal(EnEscapeAction.StopMachinima, action);
   }
+
+  /// <summary>A toolbar dropdown is open: Esc closes it, before an open overlay.</summary>
+  [Fact]
+  public void Decide_DropDownOpen_ClosesDropDown()
+  {
+    // Act: Decide with a dropdown open over an open overlay.
+    EnEscapeAction action = EscapeKeyRouter.Decide(isMenuOpen: false, isOverlayOpen: true, isDropDownOpen: true);
+
+    // Assert: The dropdown closes; the overlay stays.
+    Assert.Equal(EnEscapeAction.CloseDropDown, action);
+  }
+
+  /// <summary>A toolbar dropdown is open under the menu or a dialog: those react first.</summary>
+  [Fact]
+  public void Decide_DropDownOpenUnderMenuOrDialog_MenuAndDialogWin()
+  {
+    // Act: Decide with the menu open, then with a dialog open, a dropdown open in both cases.
+    EnEscapeAction withMenu = EscapeKeyRouter.Decide(isMenuOpen: true, isOverlayOpen: false, isDropDownOpen: true);
+    EnEscapeAction withDialog = EscapeKeyRouter.Decide(isMenuOpen: false, isOverlayOpen: false, isDialogOpen: true,
+                                                       isDropDownOpen: true);
+
+    // Assert: The menu and the dialog react, not the dropdown.
+    Assert.Equal(EnEscapeAction.MenuBack, withMenu);
+    Assert.Equal(EnEscapeAction.CancelDialog, withDialog);
+  }
 }

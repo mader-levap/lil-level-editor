@@ -13,7 +13,7 @@ public sealed record DatUiSettings
 
   #region Defaults
 
-  /// <summary>Default instance: no overlay open, every toggle off.</summary>
+  /// <summary>Default instance: no overlay open, debug overlay off with every part of it checked.</summary>
   public static DatUiSettings Default { get; } = new();
 
   #endregion
@@ -28,6 +28,15 @@ public sealed record DatUiSettings
 
   /// <summary>Whether the view toolbar's debug overlay toggle was on.</summary>
   public bool DebugOverlayVisible { get; init; }
+
+  /// <summary>Whether the debug overlay's chunk borders were checked in the overlay parts dropdown.</summary>
+  public bool DebugOverlayChunkBorders { get; init; } = true;
+
+  /// <summary>Whether the debug overlay's areas (wireframes and labels) were checked in the overlay parts dropdown.</summary>
+  public bool DebugOverlayAreas { get; init; } = true;
+
+  /// <summary>Whether the debug overlay's reserved cells were checked in the overlay parts dropdown.</summary>
+  public bool DebugOverlayReservations { get; init; } = true;
 
   #endregion
 }

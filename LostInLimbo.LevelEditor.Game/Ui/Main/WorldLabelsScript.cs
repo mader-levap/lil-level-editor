@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelEditor.Ui.Main;
 
 /// <summary>
 /// Keeps the debug overlay's world labels in step with the level realization and the camera: refreshes them when
-/// the labels change, shows them while the overlay is visible, and places them every frame.
+/// the labels change, shows them while the overlay and its areas part are visible, and places them every frame.
 /// </summary>
 /// <remarks>
 /// Added in code by <see cref="UiMain"/> (not in the scene) with a priority above the camera controller's default 0,
@@ -54,7 +54,8 @@ public sealed class WorldLabelsScript : SyncScript
       _shownVersion = _levelReal.OverlayLabelsVersion;
     }
 
-    bool visible = _levelReal.DebugOverlayVisible && _levelReal.OverlayLabels.Count > 0;
+    // Labels are area tags: they follow the overlay's areas part.
+    bool visible = _levelReal.DebugOverlayVisible && _levelReal.DebugOverlayParts.Areas && _levelReal.OverlayLabels.Count > 0;
     _labels.IsVisible = visible;
     if (!visible) return;
 

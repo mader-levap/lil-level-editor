@@ -153,6 +153,7 @@ public sealed class UiMain : SyncScript
     EnsureMainCameraResolved();
 
     UpdateKeys();
+    _viewToolbar?.Update();
 
     float deltaSeconds = (float)Game.UpdateTime.Elapsed.TotalSeconds;
     _gumLevelGenPanel?.Update(deltaSeconds);
@@ -194,18 +195,19 @@ public sealed class UiMain : SyncScript
 
   /// <summary>
   /// Handles an Esc press: stops a playing machinima, else cancels the confirmation dialog, else closes the main menu,
-  /// else closes the open overlay, else opens the main menu.
+  /// else closes the open toolbar dropdown, else closes the open overlay, else opens the main menu.
   /// </summary>
   private void HandleEscapeKey()
   {
     EnEscapeAction action = EscapeKeyRouter.Decide(
       _mainMenu?.IsOpen == true, _overlaySwitcher.Current != EnOverlay.None, _machinima?.IsPlaying == true,
-      _confirmDialog?.IsOpen == true);
+      _confirmDialog?.IsOpen == true, _viewToolbar?.IsDropDownOpen == true);
     switch (action)
     {
       case EnEscapeAction.StopMachinima: _machinima?.RequestStop(); break;
       case EnEscapeAction.CancelDialog: _confirmDialog?.Cancel(); break;
       case EnEscapeAction.MenuBack: _mainMenu?.Back(); break;
+      case EnEscapeAction.CloseDropDown: _viewToolbar?.CloseDropDown(); break;
       case EnEscapeAction.CloseOverlay: _overlaySwitcher.CloseCurrent(); break;
       case EnEscapeAction.OpenMenu: _mainMenu?.Open(); break;
     }
@@ -224,7 +226,8 @@ public sealed class UiMain : SyncScript
     DatEditorSettings settings = _loadedSettings with
     {
       LevelGen = _gumLevelGenPanel?.CaptureSettings() ?? _loadedSettings.LevelGen,
-      Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible),
+      Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible,
+                                   _levelRealService.DebugOverlayParts),
       Options = _optionsService?.Current ?? _loadedSettings.Options,
       Window = _windowService?.CapturePlacement() ?? _loadedSettings.Window,
       Camera = CaptureCameraPose(),
@@ -337,6 +340,7 @@ public sealed class UiMain : SyncScript
     // Per element, not the whole root: hiding the root would hide the world labels too (they are one of its children).
     if (isPlaying)
     {
+      _viewToolbar?.CloseDropDown();
       GraphicalUiElement? labels = _worldLabels?.Container;
       _playbackHider.Hide(GumService.Default.Root.Children, element => element.Visible,
         (element, visible) => element.Visible = visible, element => ReferenceEquals(element, labels));
@@ -390,9 +394,10 @@ public sealed class UiMain : SyncScript
     _machinimaLibrary = machinimaLibrary;
     _gameInput = gameInput;
 
-    // Basic UI state of the last session. The debug overlay flag goes first: the view toolbar reads it when built.
+    // Basic UI state of the last session. The debug overlay flag and parts go first: the view toolbar reads them when built.
     _loadedSettings = settingsService.Load();
     levelRealService.DebugOverlayVisible = _loadedSettings.Ui.DebugOverlayVisible;
+    levelRealService.DebugOverlayParts = UiStateSettings.RestoreDebugOverlayParts(_loadedSettings.Ui);
 
     // Options of the last session, through the same entry point as the Options panel's Apply. Before subscribing to
     // Changed, so restoring them does not rewrite the file; before the main menu, so its panel shows them.
@@ -437,11 +442,12 @@ public sealed class UiMain : SyncScript
     _gumMachinimaPanel = machinimaPanel;
     _overlaySwitcher.Register(EnOverlay.Machinima, machinimaPanel);
 
-    // Toolbars last, so they are drawn over the overlays' full-window roots.
-    _viewToolbar = new GumViewToolbar(levelRealService);
-    _viewToolbar.Build();
+    // Toolbars last, so they are drawn over the overlays' full-window roots. The view toolbar after the editor
+    // toolbar: its dropdown opens over the editor toolbar.
     // The menu button reads _mainMenu when clicked: the menu is built below.
     new GumEditorToolbar(_overlaySwitcher, () => _mainMenu?.Open()).Build();
+    _viewToolbar = new GumViewToolbar(levelRealService);
+    _viewToolbar.Build();
 
     // Main menu: closed until Esc; while open it lives in Gum's modal root, above everything else.
     // Scripts see the game as IGame; Exit lives on GameBase.

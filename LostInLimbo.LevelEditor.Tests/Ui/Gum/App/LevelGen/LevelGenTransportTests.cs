@@ -76,6 +76,9 @@ public sealed class LevelGenTransportTests
     public bool DebugOverlayVisible { get; set; }
 
     /// <inheritdoc />
+    public DebugOverlayParts DebugOverlayParts { get; set; } = DebugOverlayParts.All;
+
+    /// <inheritdoc />
     public IReadOnlyList<OverlayLabel> OverlayLabels => [];
 
     /// <inheritdoc />

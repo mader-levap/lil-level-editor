@@ -129,8 +129,30 @@ public static class GumUiFactory
   }
 
   /// <summary>
-  /// Adds the icon sprite and tooltip to a button. A missing icon file is logged and the
-  /// tooltip text is shown instead, so a broken install still has usable buttons.
+  /// Creates a narrow push button showing an icon: as tall as an icon button of the same scale, but only as wide as
+  /// its icon plus padding on the left and right (for example the arrow half of a split button).
+  /// </summary>
+  /// <param name="iconFile">Icon file name from <see cref="GumIcons"/>.</param>
+  /// <param name="toolTip">Tooltip text; also shown as the button text if the icon is missing.</param>
+  /// <param name="iconWidth">Width and height of the icon at normal size, in pixels; must be positive (capped at <see cref="IconSize"/>).</param>
+  /// <param name="horizontalPadding">Space left and right of the icon at normal size, in pixels; must not be negative.</param>
+  /// <param name="scale">Size of the button and its icon relative to the normal size; must be positive.</param>
+  /// <returns>Button.</returns>
+  /// <exception cref="ArgumentOutOfRangeException">An argument is out of range.</exception>
+  public static Button CreateNarrowIconButton(string iconFile, string toolTip, float iconWidth, float horizontalPadding, float scale = 1f)
+  {
+    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(iconWidth);
+    ArgumentOutOfRangeException.ThrowIfNegative(horizontalPadding);
+    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(scale);
+    var button = new Button();
+    float iconSize = MathF.Min(IconSize, iconWidth) * scale;
+    float buttonWidth = iconSize + 2 * horizontalPadding * scale;
+    SetUpIconButton(button, iconFile, toolTip, buttonWidth, IconButtonSize * scale, iconSize);
+    return button;
+  }
+
+  /// <summary>
+  /// Adds the icon sprite and tooltip to a square button (see <see cref="SetUpIconButton(ButtonBase, string, string, float, float, float)"/>).
   /// </summary>
   /// <param name="button">Button to set up.</param>
   /// <param name="iconFile">Icon file name from <see cref="GumIcons"/>.</param>
@@ -140,13 +162,26 @@ public static class GumUiFactory
   private static void SetUpIconButton(ButtonBase button, string iconFile, string toolTip, float scale)
   {
     ArgumentOutOfRangeException.ThrowIfNegativeOrZero(scale);
+    SetUpIconButton(button, iconFile, toolTip, IconButtonSize * scale, IconButtonSize * scale, IconSize * scale);
+  }
 
+  /// <summary>
+  /// Sizes a button and adds the icon sprite and tooltip to it. A missing icon file is logged and the
+  /// tooltip text is shown instead, so a broken install still has usable buttons.
+  /// </summary>
+  /// <param name="button">Button to set up.</param>
+  /// <param name="iconFile">Icon file name from <see cref="GumIcons"/>.</param>
+  /// <param name="toolTip">Tooltip text.</param>
+  /// <param name="width">Button width, in pixels.</param>
+  /// <param name="height">Button height, in pixels.</param>
+  /// <param name="iconSize">Width and height of the icon, in pixels.</param>
+  private static void SetUpIconButton(ButtonBase button, string iconFile, string toolTip, float width, float height, float iconSize)
+  {
     // Gum's default button visuals size height relative to children, which turns Height into
-    // extra padding around the content; force a fixed square instead.
-    float buttonSize = IconButtonSize * scale;
-    button.Width = buttonSize;
+    // extra padding around the content; force a fixed size instead.
+    button.Width = width;
     button.WidthUnits = DimensionUnitType.Absolute;
-    button.Height = buttonSize;
+    button.Height = height;
     button.HeightUnits = DimensionUnitType.Absolute;
     button.ToolTip = toolTip;
 
@@ -162,9 +197,9 @@ public static class GumUiFactory
     var sprite = new SpriteRuntime
     {
       SourceFileName = iconPath,
-      Width = IconSize * scale,
+      Width = iconSize,
       WidthUnits = DimensionUnitType.Absolute,
-      Height = IconSize * scale,
+      Height = iconSize,
       HeightUnits = DimensionUnitType.Absolute,
     };
     sprite.Anchor(Anchor.Center);
