@@ -39,6 +39,20 @@ public sealed class OverlayChunkPlanTests
   }
 
   /// <summary>
+  /// A reservation box starting at a cell and running <paramref name="lengthX"/> cells along X, one cell deep and high.
+  /// </summary>
+  /// <param name="spaceId">Space id.</param>
+  /// <param name="entityId">Entity id.</param>
+  /// <param name="firstCell">Minimum cell.</param>
+  /// <param name="lengthX">Length along X, metres.</param>
+  /// <returns>The box.</returns>
+  private static ReservedBox Box(int spaceId, int entityId, LilPoint firstCell, float lengthX)
+  {
+    var min = new System.Numerics.Vector3(firstCell.X, firstCell.Y, firstCell.Z);
+    return new ReservedBox(spaceId, entityId, "reserve.test", firstCell, min, min + new System.Numerics.Vector3(lengthX, 1.0f, 1.0f));
+  }
+
+  /// <summary>
   /// Projects chunks to comparable tuples.
   /// </summary>
   /// <param name="chunks">Chunks.</param>
@@ -47,7 +61,7 @@ public sealed class OverlayChunkPlanTests
     chunks.Select(chunk => (chunk.SpaceId, chunk.ChunkKey.X, chunk.ChunkKey.Y, chunk.ChunkKey.Z)).ToArray();
 
   /// <summary>
-  /// Changed chunks of live spaces are drawn even without reserved cells, each once, sorted by space then key.
+  /// Changed chunks of live spaces are drawn even without reservation boxes, each once, sorted by space then key.
   /// </summary>
   [Fact]
   public void Collect_ChangedChunks_SortedBySpaceThenKey()
@@ -58,7 +72,7 @@ public sealed class OverlayChunkPlanTests
     // Act
     IReadOnlyList<OverlayChunk> chunks = OverlayChunkPlan.Collect(test.Map, []);
 
-    // Assert: Every changed chunk once, no cells, in deterministic order.
+    // Assert: Every changed chunk once, no boxes, in deterministic order.
     (int, int, int, int)[] expected = new[]
       {
         (test.SpaceA, 0, 0, 0), (test.SpaceA, 1, 0, 0), (test.SpaceB, -1, 0, 0),
@@ -66,57 +80,59 @@ public sealed class OverlayChunkPlanTests
       .OrderBy(key => key.Item1).ThenBy(key => key.Item2).ThenBy(key => key.Item3).ThenBy(key => key.Item4)
       .ToArray();
     Assert.Equal(expected, Keys(chunks));
-    Assert.All(chunks, chunk => Assert.Empty(chunk.Cells));
+    Assert.All(chunks, chunk => Assert.Empty(chunk.Boxes));
   }
 
   /// <summary>
-  /// Reserved cells join their changed chunk, or add a chunk of their own; cells in a chunk keep their given order.
+  /// Reservation boxes join the changed chunk of their first cell, or add a chunk of their own; boxes in a chunk keep
+  /// their given order. A box reaching into the next chunk is filed once, under its first cell's chunk.
   /// </summary>
   [Fact]
-  public void Collect_ReservedCells_JoinOrAddChunks()
+  public void Collect_ReservedBoxes_JoinOrAddChunks()
   {
-    // Arrange: Two cells in A's chunk (0,0,0), given in reverse order, and one in A's untouched chunk (0,0,1).
+    // Arrange: Two boxes from A's chunk (0,0,0), given in reverse order (the second reaching into chunk (1,0,0)), and
+    // one in A's untouched chunk (0,0,1).
     TestMap test = BuildMap();
-    var second = new ReservedCell(test.SpaceA, new LilPoint(3, 3, 0), ["b"]);
-    var first = new ReservedCell(test.SpaceA, new LilPoint(1, 1, 0), ["a"]);
-    var upper = new ReservedCell(test.SpaceA, new LilPoint(0, 0, 5), ["c"]);
+    var second = Box(test.SpaceA, 2, new LilPoint(15, 3, 0), 2.0f);
+    var first = Box(test.SpaceA, 1, new LilPoint(1, 1, 0), 1.0f);
+    var upper = Box(test.SpaceA, 3, new LilPoint(0, 0, 5), 1.0f);
 
     // Act
     IReadOnlyList<OverlayChunk> chunks = OverlayChunkPlan.Collect(test.Map, [second, upper, first]);
 
-    // Assert: Chunk (0,0,0) holds both cells in input order; chunk (0,0,1) was added; nothing else gained cells.
+    // Assert: Chunk (0,0,0) holds both boxes in input order; chunk (0,0,1) was added; nothing else gained boxes.
     OverlayChunk origin = chunks.Single(chunk => chunk.SpaceId == test.SpaceA && chunk.ChunkKey == new LilPoint(0, 0, 0));
-    Assert.Equal([second, first], origin.Cells);
+    Assert.Equal([second, first], origin.Boxes);
     OverlayChunk added = chunks.Single(chunk => chunk.SpaceId == test.SpaceA && chunk.ChunkKey == new LilPoint(0, 0, 1));
-    Assert.Equal([upper], added.Cells);
+    Assert.Equal([upper], added.Boxes);
     Assert.Equal(4, chunks.Count);
-    Assert.Equal(3, chunks.Sum(chunk => chunk.Cells.Count));
+    Assert.Equal(3, chunks.Sum(chunk => chunk.Boxes.Count));
   }
 
   /// <summary>
-  /// A removed space adds no chunks of its own, but a reserved cell in it still adds its chunk.
+  /// A removed space adds no chunks of its own, but a reservation box in it still adds its chunk.
   /// </summary>
   [Fact]
   public void Collect_RemovedSpace_OnlyReservedChunks()
   {
-    // Arrange: Remove space B; one reserved cell stays in it.
+    // Arrange: Remove space B; one reservation box stays in it.
     TestMap test = BuildMap();
     test.Map.Spaces.Single(space => space.Id == test.SpaceB).Removed = true;
-    var cell = new ReservedCell(test.SpaceB, new LilPoint(-1, -1, 0), ["x"]);
+    var cell = Box(test.SpaceB, 1, new LilPoint(-1, -1, 0), 1.0f);
 
     // Act
     IReadOnlyList<OverlayChunk> withoutCell = OverlayChunkPlan.Collect(test.Map, []);
     IReadOnlyList<OverlayChunk> withCell = OverlayChunkPlan.Collect(test.Map, [cell]);
 
-    // Assert: B's chunk is gone without the cell, and back (holding the cell) with it.
+    // Assert: B's chunk is gone without the box, and back (holding the box) with it.
     Assert.DoesNotContain(withoutCell, chunk => chunk.SpaceId == test.SpaceB);
     OverlayChunk chunkB = Assert.Single(withCell, chunk => chunk.SpaceId == test.SpaceB);
     Assert.Equal(new LilPoint(-1, -1, 0), chunkB.ChunkKey);
-    Assert.Equal([cell], chunkB.Cells);
+    Assert.Equal([cell], chunkB.Boxes);
   }
 
   /// <summary>
-  /// An empty map without reserved cells has no overlay chunks.
+  /// An empty map without reservation boxes has no overlay chunks.
   /// </summary>
   [Fact]
   public void Collect_EmptyMap_Empty()

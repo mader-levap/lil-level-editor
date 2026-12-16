@@ -1,11 +1,12 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
+using NumVector3 = System.Numerics.Vector3;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Headless tests for <see cref="OverlayLayout"/>: chunk and reserved cell boxes in Stride coordinates
+/// Headless tests for <see cref="OverlayLayout"/>: chunk and reservation boxes in Stride coordinates
 /// (library (x, y, z) → Stride (x, z, −y)).
 /// </summary>
 public sealed class OverlayLayoutTests
@@ -53,17 +54,44 @@ public sealed class OverlayLayoutTests
   }
 
   /// <summary>
-  /// A reserved cell's box is the cell, shrunk by the inset on each side.
+  /// A reservation's box is its world box, shrunk by the inset on each side.
   /// </summary>
   [Fact]
-  public void ReservedCell_Cell_ShrunkCellBox()
+  public void ReservedBox_InsetClearance_ShrunkWorldBox()
   {
-    // Act: Box of cell (1, 2, 0).
-    LevelBox box = OverlayLayout.ReservedCell(new LilPoint(1, 2, 0));
+    // Act: Box of a clearance (1.15, 2.15, 0)..(1.85, 2.85, 0.85).
+    LevelBox box = OverlayLayout.ReservedBox(new NumVector3(1.15f, 2.15f, 0.0f), new NumVector3(1.85f, 2.85f, 0.85f));
 
-    // Assert: Library centre (1.5, 2.5, 0.5) → Stride (1.5, 0.5, −2.5); size 1 minus twice the inset.
-    float size = 1.0f - 2.0f * OverlayLayout.ReservedCellInset;
-    AssertNear(new Vector3(1.5f, 0.5f, -2.5f), box.Center);
-    AssertNear(new Vector3(size), box.Scale);
+    // Assert: Library centre (1.5, 2.5, 0.425) → Stride (1.5, 0.425, −2.5); each size less twice the inset.
+    float inset2 = 2.0f * OverlayLayout.ReservedBoxInset;
+    AssertNear(new Vector3(1.5f, 0.425f, -2.5f), box.Center);
+    AssertNear(new Vector3(0.7f - inset2, 0.85f - inset2, 0.7f - inset2), box.Scale);
+  }
+
+  /// <summary>
+  /// A flat reservation (no extent along one axis, e.g. a bare wall face) is drawn with the flat thickness, centred
+  /// on its plane; its other axes shrink as usual.
+  /// </summary>
+  [Fact]
+  public void ReservedBox_Flat_DrawnWithFlatThickness()
+  {
+    // Act: A 1 × 1 m rectangle on the plane y = 2.
+    LevelBox box = OverlayLayout.ReservedBox(new NumVector3(1.0f, 2.0f, 0.0f), new NumVector3(2.0f, 2.0f, 1.0f));
+
+    // Assert: Library centre (1.5, 2, 0.5) → Stride (1.5, 0.5, −2); library Y (Stride −Z) is the flat thickness.
+    float size = 1.0f - 2.0f * OverlayLayout.ReservedBoxInset;
+    AssertNear(new Vector3(1.5f, 0.5f, -2.0f), box.Center);
+    AssertNear(new Vector3(size, size, OverlayLayout.FlatReservationThickness), box.Scale);
+  }
+
+  /// <summary>
+  /// A box with a corner not finite, or max below min, is refused.
+  /// </summary>
+  [Fact]
+  public void ReservedBox_BadCorners_Throws()
+  {
+    // Act + Assert: NaN corner and inverted axis both throw.
+    Assert.Throws<ArgumentException>(() => OverlayLayout.ReservedBox(new NumVector3(float.NaN, 0, 0), NumVector3.One));
+    Assert.Throws<ArgumentException>(() => OverlayLayout.ReservedBox(NumVector3.One, NumVector3.Zero));
   }
 }

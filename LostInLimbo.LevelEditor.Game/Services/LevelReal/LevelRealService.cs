@@ -35,7 +35,7 @@ public interface ILevelRealService
   /// <param name="world">World to show.</param>
   /// <remarks>
   /// The realizer decides what each piece key looks like; a key it does not know is a magenta box. The debug overlay
-  /// (E5: chunk boundaries, reserved cells, area bounds with labels) is built every time and shown while
+  /// (E5: chunk boundaries, reservation boxes, area bounds with labels) is built every time and shown while
   /// <see cref="DebugOverlayVisible"/> is true.
   /// </remarks>
   void Rebuild(LilWorld world);
@@ -63,7 +63,7 @@ public interface ILevelRealService
   bool IsInSync { get; }
 
   /// <summary>
-  /// Whether the debug overlay (reserved cells, chunk boundaries, area bounds and labels) is shown. False at start.
+  /// Whether the debug overlay (reservation boxes, chunk boundaries, area bounds and labels) is shown. False at start.
   /// </summary>
   /// <remarks>
   /// Set by the view toolbar's debug overlay toggle. Takes effect at once: the overlay of the last build is
@@ -142,7 +142,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Name of the overlay part root holding chunk boundary wires.</summary>
   private const string ChunkBordersEntityName = "Chunk borders";
 
-  /// <summary>Name of the overlay part root holding reserved cells.</summary>
+  /// <summary>Name of the overlay part root holding reservation boxes.</summary>
   private const string ReservationsEntityName = "Reservations";
 
   /// <summary>Name of the overlay part root holding area wireframes.</summary>
@@ -173,10 +173,10 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// What one build put into the debug overlay.
   /// </summary>
   /// <param name="Chunks">Chunks drawn (boundary wires).</param>
-  /// <param name="ReservedCells">Reserved cells drawn.</param>
+  /// <param name="Reservations">Reservation boxes drawn.</param>
   /// <param name="Areas">Area wireframes drawn.</param>
   /// <param name="Problems">Reservations that could not be read (not drawn).</param>
-  private sealed record OverlayCounts(int Chunks, int ReservedCells, int Areas, IReadOnlyList<string> Problems);
+  private sealed record OverlayCounts(int Chunks, int Reservations, int Areas, IReadOnlyList<string> Problems);
 
   /// <summary>Game services; the engine systems are resolved from them on first use.</summary>
   private readonly IServiceRegistry _services;
@@ -214,7 +214,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Part root of chunk boundary wires in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
   private Entity? _overlayChunkBorders;
 
-  /// <summary>Part root of reserved cells in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
+  /// <summary>Part root of reservation boxes in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
   private Entity? _overlayReservations;
 
   /// <summary>Part root of area wireframes in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
@@ -658,7 +658,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>
   /// Builds the debug overlay of a map: the boundary wires of every chunk a live space has touched, the
-  /// reserved cells (one translucent self-lit box with edge lines per cell), grouped like the pieces, and the area
+  /// reservation boxes (one translucent self-lit box with edge lines per reservation, at its world box), grouped like the pieces, and the area
   /// wireframes, each part under its own part root; sets <see cref="OverlayLabels"/> to the area labels. Attaches it
   /// to the root only while <see cref="DebugOverlayVisible"/> is true, and each part root to it only while
   /// <see cref="DebugOverlayParts"/> shows that part. Does not grow the camera bounds.
@@ -677,8 +677,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       _overlayAreas = null;
     }
 
-    ReservedCellsResult reserved = ReservedCells.Collect(map);
-    IReadOnlyList<OverlayChunk> chunks = OverlayChunkPlan.Collect(map, reserved.Cells);
+    ReservedBoxesResult reserved = ReservedBoxes.Collect(map);
+    IReadOnlyList<OverlayChunk> chunks = OverlayChunkPlan.Collect(map, reserved.Boxes);
 
     IReadOnlyList<AreaOverlayItem> areas = AreaOverlay.Collect(map);
     OverlayLabels = AreaLabelBuilder.Build(areas);
@@ -704,15 +704,15 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       Entity borderChunk = ChunkEntity(chunkBorders, overlayChunk.SpaceId, key);
       SpawnOverlayMesh(borderChunk, "Bounds", meshes.UnitWireCube, OverlayLayout.ChunkBounds(key), wireMaterial, ref ignoredBounds);
 
-      if (overlayChunk.Cells.Count == 0) continue;
+      if (overlayChunk.Boxes.Count == 0) continue;
       Entity reservedChunk = ChunkEntity(reservations, overlayChunk.SpaceId, key);
-      foreach (ReservedCell cell in overlayChunk.Cells)
+      foreach (ReservedBox reservation in overlayChunk.Boxes)
       {
-        var cellEntity = new Entity($"Reserved ({cell.Cell.X}, {cell.Cell.Y}, {cell.Cell.Z}): {string.Join(", ", cell.Keys)}");
-        LevelBox box = OverlayLayout.ReservedCell(cell.Cell);
-        SpawnOverlayMesh(cellEntity, "Fill", meshes.UnitCube, box, fillMaterial, ref ignoredBounds);
-        SpawnOverlayMesh(cellEntity, "Edges", meshes.UnitWireCube, box, edgeMaterial, ref ignoredBounds);
-        reservedChunk.AddChild(cellEntity);
+        var boxEntity = new Entity($"Reserved #{reservation.EntityId}: {reservation.Key}");
+        LevelBox box = OverlayLayout.ReservedBox(reservation.Min, reservation.Max);
+        SpawnOverlayMesh(boxEntity, "Fill", meshes.UnitCube, box, fillMaterial, ref ignoredBounds);
+        SpawnOverlayMesh(boxEntity, "Edges", meshes.UnitWireCube, box, edgeMaterial, ref ignoredBounds);
+        reservedChunk.AddChild(boxEntity);
       }
     }
 
@@ -724,7 +724,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _overlayAreas = areaWires;
     ApplyOverlayParts();
     if (_debugOverlayVisible) Root().AddChild(overlay);
-    return new OverlayCounts(chunks.Count, reserved.Cells.Count, areas.Count, reserved.Problems);
+    return new OverlayCounts(chunks.Count, reserved.Boxes.Count, areas.Count, reserved.Problems);
   }
 
   /// <summary>
@@ -864,7 +864,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     string logMsg = $"LevelReal: {kind} ({_chunkEntities.Count} chunks shown, {_realizer.Name} realizer);"
              + $"\ndrew {drawn};";
     if (unknown != "none" || problems.Count > 0) logMsg += $"\nunknown keys: {unknown}; broken: {problems.Count};";
-    logMsg += $"\noverlay: {overlay.Chunks} chunk(s), {overlay.ReservedCells} reserved cell(s), {overlay.Areas} area(s)";
+    logMsg += $"\noverlay: {overlay.Chunks} chunk(s), {overlay.Reservations} reservation(s), {overlay.Areas} area(s)";
     if (overlay.Problems.Count > 0) logMsg += $", {overlay.Problems.Count} broken reservation(s)";
     logMsg += ".";
 

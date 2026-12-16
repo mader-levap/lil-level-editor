@@ -17,7 +17,7 @@ public static class LevelRealColors
   public static readonly Color ChunkWire = new(0, 0, 0);
 
   /// <summary>
-  /// Colour of the debug overlay's reserved cells: pink, for both the translucent self-lit fill and the
+  /// Colour of the debug overlay's reservation boxes: pink, for both the translucent self-lit fill and the
   /// edge lines.
   /// </summary>
   public static readonly Color Reservation = new(255, 95, 176);

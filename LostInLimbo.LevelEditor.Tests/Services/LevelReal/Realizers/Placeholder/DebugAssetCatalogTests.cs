@@ -10,10 +10,11 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder
 public sealed class DebugAssetCatalogTests
 {
   /// <summary>
-  /// Walls and slabs are face pieces; other keys are not.
+  /// Walls (thin and thick) and slabs are face pieces; other keys are not.
   /// </summary>
   [Theory]
   [InlineData("debug.geo.wall", true)]
+  [InlineData("debug.geo.wall.thick", true)]
   [InlineData("debug.geo.slab", true)]
   [InlineData("debug.geo.door", false)]
   [InlineData("", false)]
@@ -129,7 +130,7 @@ public sealed class DebugAssetCatalogTests
     [
       DebugAssetCatalog.SpawnKey, DebugAssetCatalog.StandingLampKey, DebugAssetCatalog.ChairKey, DebugAssetCatalog.TableKey,
       DebugAssetCatalog.WardrobeKey, DebugAssetCatalog.CarpetKey, DebugAssetCatalog.PaintingKey, DebugAssetCatalog.WallClockKey,
-      DebugAssetCatalog.BookcaseKey, DebugAssetCatalog.BookKey, DebugAssetCatalog.VaseKey,
+      DebugAssetCatalog.BookcaseKey, DebugAssetCatalog.BookKey, DebugAssetCatalog.VaseKey, DebugAssetCatalog.PictureKey,
     ];
 
     // Act
@@ -173,6 +174,29 @@ public sealed class DebugAssetCatalogTests
     Assert.Equal(DebugAssetCatalog.VaseColor, DebugAssetCatalog.EntityColor(DebugAssetCatalog.VaseKey));
     Assert.True(DebugAssetCatalog.HasFacingTab(DebugAssetCatalog.BookKey) && DebugAssetCatalog.HasFacingTab(DebugAssetCatalog.VaseKey),
       "Book and vase need a facing tab.");
+  }
+
+  /// <summary>
+  /// The small picture (UNDERTAKING_03a G1) is a known entity with its own colour and a facing tab; its key matches the
+  /// library's placeholder (whose constant is internal).
+  /// </summary>
+  [Fact]
+  public void PictureKey_KnownWithColourAndTab()
+  {
+    // Act + Assert: Known by the library's key, coloured, with a tab.
+    Assert.True(DebugAssetCatalog.IsKnownEntity("debug.ent.picture"), "The picture key is unknown.");
+    Assert.Equal(DebugAssetCatalog.PictureColor, DebugAssetCatalog.EntityColor("debug.ent.picture"));
+    Assert.True(DebugAssetCatalog.HasFacingTab("debug.ent.picture"));
+  }
+
+  /// <summary>
+  /// The thick wall key (UNDERTAKING_03a G1) matches the library's placeholder boundary type key.
+  /// </summary>
+  [Fact]
+  public void ThickWallKey_MatchesLibrary()
+  {
+    // Act + Assert: Same text as the library's PlaceholderRoom.ThickWallKey.
+    Assert.Equal("debug.geo.wall.thick", DebugAssetCatalog.ThickWallKey);
   }
 
   /// <summary>

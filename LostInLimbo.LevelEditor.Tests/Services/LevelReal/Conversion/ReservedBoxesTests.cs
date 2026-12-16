@@ -11,9 +11,9 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Headless tests for <see cref="ReservedCells"/> on maps built with the library's map editor.
+/// Headless tests for <see cref="ReservedBoxes"/> on maps built with the library's map editor.
 /// </summary>
-public sealed class ReservedCellsTests
+public sealed class ReservedBoxesTests
 {
   /// <summary>Key of the test door clearance type.</summary>
   private const string DoorClearanceKey = "debug.ent.reserve.clearance.door";
@@ -94,67 +94,101 @@ public sealed class ReservedCellsTests
     }
   }
 
+  /// <summary>Tolerance for float comparisons, metres.</summary>
+  private const float Tolerance = 1e-5f;
+
+  /// <summary>Asserts two vectors are equal within <see cref="Tolerance"/>.</summary>
+  /// <param name="expected">Expected vector.</param>
+  /// <param name="actual">Actual vector.</param>
+  private static void AssertNear(NumVector3 expected, NumVector3 actual) =>
+    Assert.True(NumVector3.Distance(expected, actual) <= Tolerance, $"Expected {expected}, got {actual}.");
+
   /// <summary>
-  /// Two reservations covering the same cell give that cell once, carrying both keys.
+  /// An inset clearance (as the placeholder's, 0.15 m in from its cell) gives its own world box, not the whole cell
+  /// (UNDERTAKING_03a C2: the box is what other entities' drawn boxes must keep out of).
   /// </summary>
   [Fact]
-  public void Collect_TwoReservationsShareCell_OneEntryWithBothKeys()
+  public void Collect_InsetClearance_GivesItsWorldBox()
   {
-    // Arrange: A door clearance and a wardrobe clearance in cell (1, 1, 0).
+    // Arrange: A 0.7 × 0.7 × 0.85 m clearance centred in cell (1, 1, 0).
     var test = new TestMap();
-    ushort door = test.AddCellType(DoorClearanceKey);
-    ushort wardrobe = test.AddCellType(WardrobeClearanceKey);
-    test.AddEntity(EnEntityKind.Reserve, wardrobe, new NumVector3(1.5f, 1.5f, 0.0f));
-    test.AddEntity(EnEntityKind.Reserve, door, new NumVector3(1.5f, 1.5f, 0.0f));
+    ushort door = test.AddType(DoorClearanceKey, new NumVector3(-0.35f, -0.35f, 0.0f), new NumVector3(0.35f, 0.35f, 0.85f));
+    int id = test.AddEntity(EnEntityKind.Reserve, door, new NumVector3(1.5f, 1.5f, 0.0f));
 
     // Act: Collect.
-    ReservedCellsResult result = ReservedCells.Collect(test.Map);
+    ReservedBoxesResult result = ReservedBoxes.Collect(test.Map);
 
-    // Assert: One cell, both keys sorted, no problems.
-    ReservedCell cell = Assert.Single(result.Cells);
-    Assert.Equal(test.SpaceId, cell.SpaceId);
-    Assert.Equal(new LilPoint(1, 1, 0), cell.Cell);
-    Assert.Equal([DoorClearanceKey, WardrobeClearanceKey], cell.Keys);
+    // Assert: One box at (1.15, 1.15, 0)..(1.85, 1.85, 0.85), with its id, key and cell; no problems.
+    ReservedBox box = Assert.Single(result.Boxes);
+    Assert.Equal((test.SpaceId, id, DoorClearanceKey, new LilPoint(1, 1, 0)), (box.SpaceId, box.EntityId, box.Key, box.FirstCell));
+    AssertNear(new NumVector3(1.15f, 1.15f, 0.0f), box.Min);
+    AssertNear(new NumVector3(1.85f, 1.85f, 0.85f), box.Max);
     Assert.Empty(result.Problems);
   }
 
   /// <summary>
-  /// Two reservations of the same type in one cell give one entry with the key once.
+  /// Two reservations over the same cell each give their own box, even of the same type.
   /// </summary>
   [Fact]
-  public void Collect_SameKeyTwiceInCell_KeyListedOnce()
+  public void Collect_ReservationsShareCell_OneBoxEach()
   {
-    // Arrange: Two door clearances in cell (0, 0, 0).
+    // Arrange: A wardrobe clearance and two door clearances in cell (1, 1, 0).
     var test = new TestMap();
     ushort door = test.AddCellType(DoorClearanceKey);
-    test.AddEntity(EnEntityKind.Reserve, door, new NumVector3(0.5f, 0.5f, 0.0f));
-    test.AddEntity(EnEntityKind.Reserve, door, new NumVector3(0.5f, 0.5f, 0.0f));
+    ushort wardrobe = test.AddCellType(WardrobeClearanceKey);
+    int first = test.AddEntity(EnEntityKind.Reserve, wardrobe, new NumVector3(1.5f, 1.5f, 0.0f));
+    int second = test.AddEntity(EnEntityKind.Reserve, door, new NumVector3(1.5f, 1.5f, 0.0f));
+    int third = test.AddEntity(EnEntityKind.Reserve, door, new NumVector3(1.5f, 1.5f, 0.0f));
 
     // Act: Collect.
-    ReservedCellsResult result = ReservedCells.Collect(test.Map);
+    ReservedBoxesResult result = ReservedBoxes.Collect(test.Map);
 
-    // Assert: One cell with one key.
-    ReservedCell cell = Assert.Single(result.Cells);
-    Assert.Equal([DoorClearanceKey], cell.Keys);
+    // Assert: Three boxes in id order, with their keys.
+    Assert.Equal([first, second, third], result.Boxes.Select(box => box.EntityId));
+    Assert.Equal([WardrobeClearanceKey, DoorClearanceKey, DoorClearanceKey], result.Boxes.Select(box => box.Key));
   }
 
   /// <summary>
-  /// Reservations overlapping in part give every covered cell once.
+  /// A reservation spanning several cells gives one box; its first cell is the footprint's minimum cell.
   /// </summary>
   [Fact]
-  public void Collect_PartialOverlap_EachCellOnce()
+  public void Collect_WideReservation_OneBoxFromItsMinimumCell()
   {
-    // Arrange: Two 2 m wide clearances along X, overlapping in cell (1, 0, 0).
+    // Arrange: A 2 m wide clearance along X over cells (1, 0, 0) and (2, 0, 0).
     var test = new TestMap();
     ushort wide = test.AddType(DoorClearanceKey, new NumVector3(-1.0f, -0.5f, 0.0f), new NumVector3(1.0f, 0.5f, 1.0f));
-    test.AddEntity(EnEntityKind.Reserve, wide, new NumVector3(1.0f, 0.5f, 0.0f));
     test.AddEntity(EnEntityKind.Reserve, wide, new NumVector3(2.0f, 0.5f, 0.0f));
 
     // Act: Collect.
-    ReservedCellsResult result = ReservedCells.Collect(test.Map);
+    ReservedBoxesResult result = ReservedBoxes.Collect(test.Map);
 
-    // Assert: Cells 0, 1 and 2 along X, each once.
-    Assert.Equal([new LilPoint(0, 0, 0), new LilPoint(1, 0, 0), new LilPoint(2, 0, 0)], result.Cells.Select(cell => cell.Cell));
+    // Assert: One box (1, 0, 0)..(3, 1, 1), filed under cell (1, 0, 0).
+    ReservedBox box = Assert.Single(result.Boxes);
+    Assert.Equal(new LilPoint(1, 0, 0), box.FirstCell);
+    AssertNear(new NumVector3(1.0f, 0.0f, 0.0f), box.Min);
+    AssertNear(new NumVector3(3.0f, 1.0f, 1.0f), box.Max);
+  }
+
+  /// <summary>
+  /// A quarter-turned reservation's box follows its rotation.
+  /// </summary>
+  [Fact]
+  public void Collect_RotatedReservation_BoxFollowsRotation()
+  {
+    // Arrange: A 2 × 1 × 1 m type turned 90° about Z: long along Y.
+    var test = new TestMap();
+    ushort wide = test.AddType(DoorClearanceKey, new NumVector3(-1.0f, -0.5f, 0.0f), new NumVector3(1.0f, 0.5f, 1.0f));
+    test.AddEntity(EnEntityKind.Reserve, wide, new NumVector3(3.5f, 2.0f, 0.0f),
+                   NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathF.PI / 2.0f));
+
+    // Act: Collect.
+    ReservedBoxesResult result = ReservedBoxes.Collect(test.Map);
+
+    // Assert: (3, 1, 0)..(4, 3, 1), first cell (3, 1, 0).
+    ReservedBox box = Assert.Single(result.Boxes);
+    Assert.Equal(new LilPoint(3, 1, 0), box.FirstCell);
+    AssertNear(new NumVector3(3.0f, 1.0f, 0.0f), box.Min);
+    AssertNear(new NumVector3(4.0f, 3.0f, 1.0f), box.Max);
   }
 
   /// <summary>
@@ -168,14 +202,14 @@ public sealed class ReservedCellsTests
     ushort chair = test.AddCellType(DebugAssetCatalog.ChairKey);
     ushort door = test.AddCellType(DoorClearanceKey);
     test.AddEntity(EnEntityKind.Prop, chair, new NumVector3(0.5f, 0.5f, 0.0f));
-    test.AddEntity(EnEntityKind.Reserve, door, new NumVector3(2.5f, 2.5f, 0.0f));
+    int id = test.AddEntity(EnEntityKind.Reserve, door, new NumVector3(2.5f, 2.5f, 0.0f));
 
     // Act: Collect.
-    ReservedCellsResult result = ReservedCells.Collect(test.Map);
+    ReservedBoxesResult result = ReservedBoxes.Collect(test.Map);
 
-    // Assert: Only the reservation's cell.
-    ReservedCell cell = Assert.Single(result.Cells);
-    Assert.Equal(new LilPoint(2, 2, 0), cell.Cell);
+    // Assert: Only the reservation.
+    ReservedBox box = Assert.Single(result.Boxes);
+    Assert.Equal(id, box.EntityId);
   }
 
   /// <summary>
@@ -191,46 +225,25 @@ public sealed class ReservedCellsTests
     test.Map.Entities[id - 1].Removed = true;
 
     // Act: Collect.
-    ReservedCellsResult result = ReservedCells.Collect(test.Map);
+    ReservedBoxesResult result = ReservedBoxes.Collect(test.Map);
 
     // Assert: Nothing, no problems.
-    Assert.Empty(result.Cells);
+    Assert.Empty(result.Boxes);
     Assert.Empty(result.Problems);
   }
 
   /// <summary>
-  /// A reservation 2 m long along its local X covers two cells along X, and along Y after a quarter turn.
+  /// A reservation whose type cannot be read, or whose position is broken, is reported, not drawn.
   /// </summary>
-  [Fact]
-  public void Collect_RotatedReservation_CellsFollowRotation()
-  {
-    // Arrange: The same 2 × 1 × 1 m type, once unrotated, once turned 90° about Z (in another place).
-    var test = new TestMap();
-    ushort wide = test.AddType(DoorClearanceKey, new NumVector3(-1.0f, -0.5f, 0.0f), new NumVector3(1.0f, 0.5f, 1.0f));
-    test.AddEntity(EnEntityKind.Reserve, wide, new NumVector3(1.0f, 0.5f, 0.0f));
-    test.AddEntity(EnEntityKind.Reserve, wide, new NumVector3(3.5f, 2.0f, 0.0f),
-                   NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathF.PI / 2.0f));
-
-    // Act: Collect.
-    ReservedCellsResult result = ReservedCells.Collect(test.Map);
-
-    // Assert: (0, 0) and (1, 0) for the first; (3, 1) and (3, 2) for the turned one; sorted by X, then Y.
-    Assert.Equal(
-      [new LilPoint(0, 0, 0), new LilPoint(1, 0, 0), new LilPoint(3, 1, 0), new LilPoint(3, 2, 0)],
-      result.Cells.Select(cell => cell.Cell));
-  }
-
-  /// <summary>
-  /// A reservation whose type cannot be read is reported, not drawn.
-  /// </summary>
-  /// <param name="breakage">How the type is broken: 0 = type none, 1 = type out of range, 2 = empty box.</param>
+  /// <param name="breakage">How it is broken: 0 = type none, 1 = type out of range, 2 = empty box, 3 = NaN position.</param>
   [Theory]
   [InlineData(0)]
   [InlineData(1)]
   [InlineData(2)]
-  public void Collect_BrokenType_Reported(int breakage)
+  [InlineData(3)]
+  public void Collect_BrokenReservation_Reported(int breakage)
   {
-    // Arrange: One reservation, then break its type behind the editor's back.
+    // Arrange: One reservation, then break it behind the editor's back.
     var test = new TestMap();
     ushort door = test.AddCellType(DoorClearanceKey);
     int id = test.AddEntity(EnEntityKind.Reserve, door, new NumVector3(0.5f, 0.5f, 0.0f));
@@ -243,42 +256,20 @@ public sealed class ReservedCellsTests
       case 1:
         entity.Type = (ushort)test.Map.EntityTypes.Count;
         break;
-      default:
+      case 2:
         test.Map.EntityTypes[door].BoxMax = test.Map.EntityTypes[door].BoxMin;
+        break;
+      default:
+        entity.Position = new NumVector3(float.NaN, 0.5f, 0.0f);
         break;
     }
 
     // Act: Collect.
-    ReservedCellsResult result = ReservedCells.Collect(test.Map);
+    ReservedBoxesResult result = ReservedBoxes.Collect(test.Map);
 
-    // Assert: No cells, one problem naming the reservation.
-    Assert.Empty(result.Cells);
+    // Assert: No boxes, one problem naming the reservation.
+    Assert.Empty(result.Boxes);
     string problem = Assert.Single(result.Problems);
     Assert.Contains($"reservation {id}", problem);
-  }
-
-  /// <summary>
-  /// The result does not depend on the order the reservations were added in.
-  /// </summary>
-  [Fact]
-  public void Collect_OrderOfEntities_DoesNotChangeResult()
-  {
-    // Arrange: The same three reservations, added in two orders.
-    var positions = new[] { new NumVector3(2.5f, 0.5f, 0.0f), new NumVector3(0.5f, 1.5f, 0.0f), new NumVector3(0.5f, 0.5f, 0.0f) };
-    var forward = new TestMap();
-    var backward = new TestMap();
-    ushort forwardType = forward.AddCellType(DoorClearanceKey);
-    ushort backwardType = backward.AddCellType(DoorClearanceKey);
-    foreach (NumVector3 position in positions) forward.AddEntity(EnEntityKind.Reserve, forwardType, position);
-    foreach (NumVector3 position in positions.Reverse()) backward.AddEntity(EnEntityKind.Reserve, backwardType, position);
-
-    // Act: Collect both.
-    ReservedCellsResult first = ReservedCells.Collect(forward.Map);
-    ReservedCellsResult second = ReservedCells.Collect(backward.Map);
-
-    // Assert: Same cells in the same order: by X, then Y, then Z.
-    LilPoint[] expected = [new LilPoint(0, 0, 0), new LilPoint(0, 1, 0), new LilPoint(2, 0, 0)];
-    Assert.Equal(expected, first.Cells.Select(cell => cell.Cell));
-    Assert.Equal(expected, second.Cells.Select(cell => cell.Cell));
   }
 }

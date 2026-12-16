@@ -15,6 +15,6 @@ public sealed record DebugOverlayParts
   /// <summary>Whether area wireframes and their labels (area tags) are shown.</summary>
   public bool Areas { get; init; } = true;
 
-  /// <summary>Whether reserved cells (translucent boxes with edge lines) are shown.</summary>
+  /// <summary>Whether reservation boxes (translucent boxes with edge lines) are shown.</summary>
   public bool Reservations { get; init; } = true;
 }

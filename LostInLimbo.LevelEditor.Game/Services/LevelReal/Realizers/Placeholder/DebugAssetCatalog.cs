@@ -11,7 +11,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 /// </summary>
 /// <remarks>
 /// Phase E2 covers face pieces and finishes, E3 openings, E4 entities, lamps and lights; UNDERTAKING_03a S2 the
-/// bookcase, books and vases.
+/// bookcase, books and vases; G1 the thick wall and small pictures.
 /// </remarks>
 public static class DebugAssetCatalog
 {
@@ -19,6 +19,9 @@ public static class DebugAssetCatalog
 
   /// <summary>Piece key of a wall face.</summary>
   public const string WallKey = "debug.geo.wall";
+
+  /// <summary>Piece key of a thick wall face (the placeholder room's one 0.5 m outer wall, UNDERTAKING_03a G1).</summary>
+  public const string ThickWallKey = "debug.geo.wall.thick";
 
   /// <summary>Piece key of a slab face (floor, ceiling, roof).</summary>
   public const string SlabKey = "debug.geo.slab";
@@ -82,6 +85,9 @@ public static class DebugAssetCatalog
 
   /// <summary>Entity key of a vase (carried by a table or a bookcase top).</summary>
   public const string VaseKey = "debug.ent.vase";
+
+  /// <summary>Piece key of a small picture, hung in groups on one wall face (UNDERTAKING_03a G1).</summary>
+  public const string PictureKey = "debug.ent.picture";
 
   /// <summary>Feature key of a straight staircase (drawn as steps, see <see cref="StairsLayout"/>).</summary>
   public const string StairsStraightKey = "debug.feat.stairs.straight";
@@ -171,6 +177,9 @@ public static class DebugAssetCatalog
   /// <summary>Colour of vases: lavender.</summary>
   public static readonly Color VaseColor = new(180, 160, 230);
 
+  /// <summary>Colour of small pictures: deep purple (unlike the overlay's reservation pink and the lavender vase).</summary>
+  public static readonly Color PictureColor = new(120, 40, 160);
+
   /// <summary>Colour of <see cref="StairsStraightKey"/>: stone grey.</summary>
   public static readonly Color StairsColor = new(150, 150, 150);
 
@@ -202,15 +211,16 @@ public static class DebugAssetCatalog
   #endregion
 
   /// <summary>
-  /// Whether a piece key is a face piece (wall or slab), drawn as two half-thickness boxes.
+  /// Whether a piece key is a face piece (wall or slab), drawn as two half-thickness boxes. The thickness comes from
+  /// the face's boundary type, so a thick wall looks like a wall, only deeper.
   /// </summary>
   /// <param name="pieceKey">Piece asset key.</param>
-  /// <returns>True for <see cref="WallKey"/> and <see cref="SlabKey"/>.</returns>
+  /// <returns>True for <see cref="WallKey"/>, <see cref="ThickWallKey"/> and <see cref="SlabKey"/>.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="pieceKey"/> is null.</exception>
   public static bool IsFacePiece(string pieceKey)
   {
     ArgumentNullException.ThrowIfNull(pieceKey);
-    return pieceKey == WallKey || pieceKey == SlabKey;
+    return pieceKey is WallKey or ThickWallKey or SlabKey;
   }
 
   /// <summary>
@@ -405,6 +415,7 @@ public static class DebugAssetCatalog
     BookcaseKey => BookcaseColor,
     BookKey => BookColor,
     VaseKey => VaseColor,
+    PictureKey => PictureColor,
     _ => null,
   };
 

@@ -35,7 +35,7 @@ public sealed record DatUiSettings
   /// <summary>Whether the debug overlay's areas (wireframes and labels) were checked in the overlay parts dropdown.</summary>
   public bool DebugOverlayAreas { get; init; } = true;
 
-  /// <summary>Whether the debug overlay's reserved cells were checked in the overlay parts dropdown.</summary>
+  /// <summary>Whether the debug overlay's reservation boxes were checked in the overlay parts dropdown.</summary>
   public bool DebugOverlayReservations { get; init; } = true;
 
   #endregion

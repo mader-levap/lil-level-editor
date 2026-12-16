@@ -81,16 +81,19 @@ public sealed class PlaceholderRealizerTests
   /// <summary>
   /// A wall piece whose face has been opened is reported as broken with the reader's reason, without drawing anything.
   /// </summary>
-  [Fact]
-  public void RealizePiece_BrokenFacePiece_ReturnsBrokenWithProblem()
+  /// <param name="key">Face piece key: a thin or a thick wall (UNDERTAKING_03a G1), both drawn as face pieces.</param>
+  [Theory]
+  [InlineData("debug.geo.wall")]
+  [InlineData("debug.geo.wall.thick")]
+  public void RealizePiece_BrokenFacePiece_ReturnsBrokenWithProblem(string key)
   {
     // Arrange: Open the face after the piece was placed.
-    (LilMap map, int spaceId) = BuildMap(DebugAssetCatalog.WallKey);
+    (LilMap map, int spaceId) = BuildMap(key);
     new LevelMapEditor(map, 1L).SetFace(spaceId, Face, default);
     var realizer = new PlaceholderRealizer();
 
     // Act
-    PieceRealization result = realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.WallKey);
+    PieceRealization result = realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], key);
 
     // Assert: Broken with the reader's reason.
     Assert.Equal(EnPieceOutcome.Broken, result.Outcome);

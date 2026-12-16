@@ -1,3 +1,4 @@
+using System;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
@@ -7,16 +8,22 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Boxes of the debug overlay (UNDERTAKING_03, E5): chunk boundaries and reserved cells, axis-aligned,
+/// Boxes of the debug overlay (UNDERTAKING_03, E5): chunk boundaries and reservation boxes, axis-aligned,
 /// for the shared unit cube and unit wire cube. Engine-free.
 /// </summary>
 public static class OverlayLayout
 {
   /// <summary>
-  /// How much a reserved cell's box is shrunk on each side, metres, so it does not z-fight with the floor,
-  /// the walls or the box of a neighbouring reserved cell.
+  /// How much a reservation's box is shrunk on each side, metres, so a full-cell reservation does not z-fight with
+  /// the floor, the walls or the box of a neighbouring reservation.
   /// </summary>
-  public const float ReservedCellInset = 0.0075f;
+  public const float ReservedBoxInset = 0.0075f;
+
+  /// <summary>
+  /// Thickness a flat reservation (a <c>Surface</c>-only one, e.g. a bare wall face, with no extent on one axis) is
+  /// drawn with, metres, centred on its plane, so it stays visible. Also the least extent a shrunk axis keeps.
+  /// </summary>
+  public const float FlatReservationThickness = 0.01f;
 
   /// <summary>
   /// Box of a chunk (<see cref="LilSpace.ChunkBox"/>).
@@ -44,14 +51,42 @@ public static class OverlayLayout
   }
 
   /// <summary>
-  /// Box of one reserved cell, shrunk by <see cref="ReservedCellInset"/> on each side.
+  /// Box of one reservation: its world box shrunk by <see cref="ReservedBoxInset"/> on each side. An axis too thin to
+  /// shrink (a flat reservation's plane) is drawn <see cref="FlatReservationThickness"/> thick about its middle.
   /// </summary>
-  /// <param name="cell">The cell.</param>
+  /// <param name="min">Minimum corner of the world box, library frame.</param>
+  /// <param name="max">Maximum corner of the world box, library frame; at least <paramref name="min"/> on every axis.</param>
   /// <returns>Stride box.</returns>
-  public static LevelBox ReservedCell(LilPoint cell)
+  /// <exception cref="ArgumentException">A corner is not finite, or <paramref name="max"/> lies below <paramref name="min"/> on an axis.</exception>
+  public static LevelBox ReservedBox(NumVector3 min, NumVector3 max)
   {
-    var max = new LilPoint(cell.X + 1, cell.Y + 1, cell.Z + 1);
-    return CellBox(cell, max, ReservedCellInset);
+    if (!(float.IsFinite(min.X) && float.IsFinite(min.Y) && float.IsFinite(min.Z)
+          && float.IsFinite(max.X) && float.IsFinite(max.Y) && float.IsFinite(max.Z)))
+      throw new ArgumentException($"Reservation box {min}..{max} has a corner that is not finite.", nameof(min));
+    if (max.X < min.X || max.Y < min.Y || max.Z < min.Z)
+      throw new ArgumentException($"Reservation box {min}..{max} has max below min on an axis.", nameof(max));
+
+    (float minX, float maxX) = ShrinkAxis(min.X, max.X);
+    (float minY, float maxY) = ShrinkAxis(min.Y, max.Y);
+    (float minZ, float maxZ) = ShrinkAxis(min.Z, max.Z);
+    return LocalFrame.ToStrideBox(NumVector3.Zero, NumQuaternion.Identity,
+                                  new NumVector3(minX, minY, minZ), new NumVector3(maxX, maxY, maxZ));
+  }
+
+  /// <summary>
+  /// Shrinks one axis of a reservation box by <see cref="ReservedBoxInset"/> at each end; an axis that would end up
+  /// thinner than <see cref="FlatReservationThickness"/> gets exactly that thickness about its middle instead.
+  /// </summary>
+  /// <param name="min">Lower bound.</param>
+  /// <param name="max">Upper bound, at least <paramref name="min"/>.</param>
+  /// <returns>The drawn bounds.</returns>
+  private static (float Min, float Max) ShrinkAxis(float min, float max)
+  {
+    if (max - min - 2.0f * ReservedBoxInset >= FlatReservationThickness) return (min + ReservedBoxInset, max - ReservedBoxInset);
+
+    float middle = (min + max) / 2.0f;
+    float half = FlatReservationThickness / 2.0f;
+    return (middle - half, middle + half);
   }
 
   /// <summary>

@@ -28,7 +28,7 @@ public enum EnMaterialKind
   /// <summary>
   /// Translucent and self-lit: black diffuse plus emissive colour like <see cref="Unlit"/>, alpha-blended
   /// (Transparent stage), so overlay volumes stay visible in a dark room without hiding what is behind them
-  /// (reserved cells). Spawn it with <c>IsShadowCaster = false</c>.
+  /// (reservation boxes). Spawn it with <c>IsShadowCaster = false</c>.
   /// </summary>
   OverlayTranslucent,
 }
