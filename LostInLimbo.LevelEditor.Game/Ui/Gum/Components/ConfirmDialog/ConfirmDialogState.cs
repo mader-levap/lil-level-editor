@@ -3,7 +3,8 @@ using System;
 namespace LostInLimbo.LevelEditor.Ui.Gum.Components.ConfirmDialog;
 
 /// <summary>
-/// State of a yes/no confirmation dialog: whether it is open, what it asks, and the action run on confirmation.
+/// State of a yes/no confirmation dialog: whether it is open, what it asks, and the action run on confirmation. It can
+/// also show a notice, which has only an OK button.
 /// Engine-free, so the rules are unit-testable; <see cref="GumConfirmDialog"/> draws it.
 /// </summary>
 /// <remarks>
@@ -12,6 +13,9 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.Components.ConfirmDialog;
 /// </remarks>
 public sealed class ConfirmDialogState
 {
+  /// <summary>Text of a notice's only button.</summary>
+  public const string NoticeConfirmText = "OK";
+
   /// <summary>Action run on confirmation; null while closed.</summary>
   private Action? _onConfirm;
 
@@ -30,6 +34,9 @@ public sealed class ConfirmDialogState
   /// <summary>Gets the text of the confirming button; empty while closed.</summary>
   public string ConfirmText { get; private set; } = string.Empty;
 
+  /// <summary>Gets whether the dialog offers to cancel: true for a question, false for a notice and while closed.</summary>
+  public bool HasCancel { get; private set; }
+
   /// <summary>
   /// Opens the dialog with a question, replacing an open one.
   /// </summary>
@@ -39,7 +46,27 @@ public sealed class ConfirmDialogState
   /// <param name="onConfirm">Action run once when the user confirms.</param>
   /// <exception cref="ArgumentException">A text is null, empty or whitespace.</exception>
   /// <exception cref="ArgumentNullException"><paramref name="onConfirm"/> is null.</exception>
-  public void Open(string title, string message, string confirmText, Action onConfirm)
+  public void Open(string title, string message, string confirmText, Action onConfirm) =>
+    Show(title, message, confirmText, onConfirm, hasCancel: true);
+
+  /// <summary>
+  /// Opens the dialog with a notice the user can only close, replacing an open dialog.
+  /// </summary>
+  /// <param name="title">Dialog title.</param>
+  /// <param name="message">Notice.</param>
+  /// <exception cref="ArgumentException">A text is null, empty or whitespace.</exception>
+  public void OpenNotice(string title, string message) =>
+    Show(title, message, NoticeConfirmText, () => { }, hasCancel: false);
+
+  /// <summary>
+  /// Opens the dialog.
+  /// </summary>
+  /// <param name="title">Dialog title.</param>
+  /// <param name="message">Question or notice.</param>
+  /// <param name="confirmText">Text of the confirming button.</param>
+  /// <param name="onConfirm">Action run once when the user confirms.</param>
+  /// <param name="hasCancel">Whether the dialog offers to cancel.</param>
+  private void Show(string title, string message, string confirmText, Action onConfirm, bool hasCancel)
   {
     ArgumentException.ThrowIfNullOrWhiteSpace(title);
     ArgumentException.ThrowIfNullOrWhiteSpace(message);
@@ -49,6 +76,7 @@ public sealed class ConfirmDialogState
     Title = title;
     Message = message;
     ConfirmText = confirmText;
+    HasCancel = hasCancel;
     IsOpen = true;
     Changed?.Invoke(this, EventArgs.Empty);
   }
@@ -81,6 +109,7 @@ public sealed class ConfirmDialogState
     Title = string.Empty;
     Message = string.Empty;
     ConfirmText = string.Empty;
+    HasCancel = false;
     IsOpen = false;
     Changed?.Invoke(this, EventArgs.Empty);
   }

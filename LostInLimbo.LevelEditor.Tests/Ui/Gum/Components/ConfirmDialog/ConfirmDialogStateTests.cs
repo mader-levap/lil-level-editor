@@ -92,4 +92,27 @@ public sealed class ConfirmDialogStateTests
     // Act + Assert: Rejected.
     Assert.Throws<ArgumentException>(() => new ConfirmDialogState().Open("T", " ", "C", () => { }));
   }
+
+  /// <summary>
+  /// A notice has only an OK button; confirming closes it; the next question has Cancel again.
+  /// </summary>
+  [Fact]
+  public void OpenNotice_OkOnlyThenQuestionHasCancel()
+  {
+    // Arrange
+    var state = new ConfirmDialogState();
+
+    // Act + Assert: Notice.
+    state.OpenNotice("Maps", "Something went wrong.");
+    Assert.True(state.IsOpen);
+    Assert.False(state.HasCancel);
+    Assert.Equal(ConfirmDialogState.NoticeConfirmText, state.ConfirmText);
+    Assert.Equal("Something went wrong.", state.Message);
+    state.Confirm();
+    Assert.False(state.IsOpen);
+
+    // Act + Assert: Question.
+    state.Open("Delete", "Sure?", "Delete", () => { });
+    Assert.True(state.HasCancel);
+  }
 }

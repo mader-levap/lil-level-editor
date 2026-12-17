@@ -26,10 +26,11 @@ public sealed record LevelInfoRow(string Label, string Value, EnStatusSeverity? 
 /// library's world by the panel, so the formatting stays testable without building a world.
 /// </summary>
 /// <param name="Phase">Generation phase the world is in.</param>
-/// <param name="NumericSeed">Numeric seed the library actually used (reproduces the run).</param>
-/// <param name="Elapsed">Processing time the library reported for the run.</param>
+/// <param name="NumericSeed">Numeric seed the library actually used (reproduces the run); null when unknown (imported map).</param>
+/// <param name="Elapsed">Processing time the library reported for the run; null when unknown (imported map).</param>
 /// <param name="Steps">Map generation steps.</param>
-public sealed record LevelWorldFacts(EnPhase Phase, long NumericSeed, TimeSpan Elapsed, long Steps);
+/// <param name="ImportedFrom">Name of the file the world was imported from; null for a generated world.</param>
+public sealed record LevelWorldFacts(EnPhase Phase, long? NumericSeed, TimeSpan? Elapsed, long Steps, string? ImportedFrom = null);
 
 /// <summary>
 /// Builds the rows of the level information card's three columns: generation status, the
@@ -55,7 +56,7 @@ public static class LevelInfoSummary
   /// <summary>Value shown when a run ended without a world (cancelled or failed).</summary>
   public const string NoLevelAvailable = "No level available.";
 
-  /// <summary>Text shown centered in a column that has no rows (no run inputs known).</summary>
+  /// <summary>Text shown centered in a column that has no rows (no run inputs known), and as an unknown value.</summary>
   public const string NotAvailable = "Not available.";
 
   /// <summary>Text for a true flag.</summary>
@@ -98,9 +99,10 @@ public static class LevelInfoSummary
       return rows;
     }
 
+    if (world.ImportedFrom != null) rows.Add(new("Imported from:", world.ImportedFrom));
     rows.Add(new("Phase:", world.Phase.ToString()));
-    rows.Add(new("Numeric seed:", world.NumericSeed.ToString(CultureInfo.InvariantCulture)));
-    rows.Add(new("Elapsed time:", LevelGenTimeFormat.Milliseconds(world.Elapsed)));
+    rows.Add(new("Numeric seed:", world.NumericSeed?.ToString(CultureInfo.InvariantCulture) ?? NotAvailable));
+    rows.Add(new("Elapsed time:", world.Elapsed is { } elapsed ? LevelGenTimeFormat.Milliseconds(elapsed) : NotAvailable));
     rows.Add(new("Map steps:", world.Steps.ToString(CultureInfo.InvariantCulture)));
     return rows;
   }

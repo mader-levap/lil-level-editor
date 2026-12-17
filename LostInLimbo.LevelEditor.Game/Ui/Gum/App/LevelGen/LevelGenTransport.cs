@@ -1,6 +1,7 @@
 using System;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
+using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
@@ -66,7 +67,7 @@ public interface ILevelGenTransportView
 /// leaves the running state, applies the real button state and logs the outcome (or, in a loop, starts the next
 /// iteration once the realization shows the finished map).
 /// </remarks>
-public sealed class LevelGenTransport
+public sealed class LevelGenTransport : IMapImportTarget
 {
   /// <summary>Level generation service.</summary>
   private readonly ILevelGenService _levelGenService;
@@ -282,6 +283,32 @@ public sealed class LevelGenTransport
     _statusLog.Add(LevelGenStatusMessages.Cleared);
     _view.ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
   }
+
+  #endregion
+
+  #region Maps
+
+  /// <inheritdoc />
+  public bool CanImport => !IsAwaitingResult && !_loop.IsActive && _levelGenService.Status().Result != EnGenResult.Running;
+
+  /// <inheritdoc />
+  public bool Import(ImportedMap map)
+  {
+    ArgumentNullException.ThrowIfNull(map);
+    if (!CanImport || !_levelGenService.Import(map)) return false;
+
+    _levelRealService?.RequestFraming(EnCameraFraming.Always);
+    GenerationStatus status = _levelGenService.Status();
+    _view.ApplyUiState(LevelGenUiState.For(status.Result));
+    (int errorCount, int warningCount) = CountIssues(status);
+    _statusLog.Add(LevelGenStatusMessages.ForImport(
+      map.FilePath, map.World.Phase, map.World.Graph.Nodes.Count, map.World.Graph.Edges.Count, map.World.Stats.Steps,
+      LevelMapCounts.Of(map.World.Map), errorCount, warningCount));
+    return true;
+  }
+
+  /// <inheritdoc />
+  public void ReportExport(string filePath) => _statusLog.Add(LevelGenStatusMessages.ForExport(filePath));
 
   #endregion
 

@@ -1,3 +1,6 @@
+using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelEditor.Services.Maps.Data;
+using LostInLimbo.LevelGen.Data.Result;
 using System.Diagnostics;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Config.Graph;
@@ -178,4 +181,107 @@ public sealed class LevelGenServiceTests
     Assert.Equal(0, service.CommandVersion);
     Assert.Null(service.RunInputs());
   }
+
+  #region Import
+
+  /// <summary>
+  /// An imported map without errors.
+  /// </summary>
+  /// <param name="issues">Validation issues; none when null.</param>
+  /// <returns>Map.</returns>
+  private static ImportedMap Map(IReadOnlyList<LilIssue>? issues = null) =>
+    new(@"C:\maps\level.lilmap", new LilWorld { Phase = EnPhase.Completed }, issues ?? []);
+
+  /// <summary>
+  /// Importing over a paused run discards it: the imported world and a finished status are reported, run inputs are
+  /// dropped and the command version rises.
+  /// </summary>
+  [Fact]
+  public void Import_OverPausedRun_ReplacesIt()
+  {
+    // Arrange: A paused run.
+    var service = new LevelGenService();
+    Assert.True(service.Step(PropMain.Default));
+    WaitWhileRunning(service);
+    Assert.Equal(EnGenResult.Paused, service.Status().Result);
+    long version = service.CommandVersion;
+    ImportedMap map = Map();
+
+    // Act
+    bool imported = service.Import(map);
+
+    // Assert
+    Assert.True(imported);
+    Assert.Same(map, service.Imported());
+    Assert.Same(map.World, service.World());
+    Assert.Equal(EnGenResult.Finished, service.Status().Result);
+    Assert.Equal(1f, service.Status().Completion);
+    Assert.Null(service.RunInputs());
+    Assert.Equal(version + 1, service.CommandVersion);
+  }
+
+  /// <summary>
+  /// A map with an error issue reports a validation error and carries its issues; warnings alone do not.
+  /// </summary>
+  [Fact]
+  public void Import_Issues_ReportedInStatus()
+  {
+    // Arrange
+    var service = new LevelGenService();
+    var warning = new LilIssue(EnIssueSeverity.Warning, EnIssueCode.BuildFailure, "w");
+    var error = new LilIssue(EnIssueSeverity.Error, EnIssueCode.NodeIdEmpty, "e");
+
+    // Act + Assert: Warning only.
+    Assert.True(service.Import(Map([warning])));
+    Assert.Equal(EnGenResult.Finished, service.Status().Result);
+
+    // Act + Assert: With an error.
+    Assert.True(service.Import(Map([warning, error])));
+    Assert.Equal(EnGenResult.ValidationError, service.Status().Result);
+    Assert.Equal([warning, error], service.Status().ValidationIssues);
+  }
+
+  /// <summary>
+  /// Clear removes the imported map; a new run replaces it.
+  /// </summary>
+  [Fact]
+  public void Import_ThenClearOrRun_Dropped()
+  {
+    // Arrange + Act + Assert: Clear.
+    var service = new LevelGenService();
+    Assert.True(service.Import(Map()));
+    Assert.True(service.Clear());
+    Assert.Null(service.Imported());
+    Assert.Null(service.World());
+
+    // Arrange + Act + Assert: Step from scratch.
+    Assert.True(service.Import(Map()));
+    Assert.True(service.Step(PropMain.Default));
+    Assert.Null(service.Imported());
+    Assert.NotNull(service.RunInputs());
+    WaitWhileRunning(service);
+    Assert.NotSame(Map().World, service.World());
+  }
+
+  /// <summary>
+  /// A start the library refuses keeps the imported map.
+  /// </summary>
+  [Fact]
+  public void Import_ThenRefusedStart_Kept()
+  {
+    // Arrange
+    var service = new LevelGenService();
+    ImportedMap map = Map();
+    Assert.True(service.Import(map));
+
+    // Act
+    bool started = service.Start(PropMain.Default with { Difficulty = -1 });
+
+    // Assert
+    Assert.False(started);
+    Assert.Same(map, service.Imported());
+    Assert.Same(map.World, service.World());
+  }
+
+  #endregion
 }

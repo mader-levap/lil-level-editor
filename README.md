@@ -53,6 +53,10 @@ Open **Stride Game Studio** (the asset/scene editor):
 stride studio
 ```
 
+## Maps
+
+Generated maps can be saved and loaded through **Esc → Maps**: the Export tab writes the current map, the Import tab replaces it with a saved one. Map files have the `.lilmap` extension and go to `%LOCALAPPDATA%\LostInLimbo\LevelEditor\Maps\` by default. Files keep the map only, not the seed or the generation settings. A file written by an older version of the library may not import after an update.
+
 ## Debugging
 
 For development we use Visual Studio Code with the C# Dev Kit extension.

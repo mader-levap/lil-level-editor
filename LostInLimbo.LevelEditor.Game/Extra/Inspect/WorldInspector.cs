@@ -68,11 +68,11 @@ public sealed class WorldInspector
   public static IReadOnlyList<DatInspectRoute> Routes { get; } =
   [
     new("help", "This list.", null),
-    new("status", "Generation status: result, seed, completion, error, issue counts, run id.", null),
+    new("status", "Generation status: result, seed, completion, error, issue counts, run id, file an imported map came from.", null),
     new("camera", "Main camera pose: Stride frame (machinima waypoints) and LevelGen frame (map data), plus a waypoint line.", null),
     new("summary", "World overview: phase, steps, revisions, object counts, spaces.", null),
     new("issues", "Validation issues of the run (paged).", "severity=error|warning, offset, limit"),
-    new("run-inputs", "Properties and generated configuration of the run, in the canonical LevelGen JSON format.", null),
+    new("run-inputs", "Properties and generated configuration of the run, in the canonical LevelGen JSON format (none for an imported map).", null),
     new("graph/nodes", "Graph nodes, short form (paged).", "offset, limit"),
     new("graph/node", "One graph node with its edges and the map areas that realize it.", "id (GUID)"),
     new("graph/edges", "Graph edges (paged).", "offset, limit"),
@@ -152,7 +152,8 @@ public sealed class WorldInspector
       snapshot.CommandVersion,
       snapshot.World != null,
       snapshot.World?.RunId,
-      snapshot.World?.Phase.ToString());
+      snapshot.World?.Phase.ToString(),
+      snapshot.ImportedFrom);
   }
 
   /// <summary>
@@ -246,7 +247,7 @@ public sealed class WorldInspector
   private static DatInspectRunInputs RunInputs(InspectSnapshot snapshot)
   {
     if (snapshot.RunInputs is not { } inputs)
-      throw new InspectException("No run was started (or the generation was cleared).", InspectResponse.Conflict);
+      throw new InspectException("No run inputs: no run was started, the generation was cleared, or the map was imported from a file.", InspectResponse.Conflict);
 
     var errors = new List<string>();
     JsonNode? props = ToJsonNode(() => LevelGenSerializer.SerializeProperties(inputs.Props), "props", errors);

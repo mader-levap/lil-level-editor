@@ -37,6 +37,7 @@ lil-level-editor/
 │  ├ Main/                                - Main start point.
 │  └ Resources/                           - Raw imported files, usually binary (textures, sounds, meshes etc).
 │  └ Services/                            - Services.
+│     └ Maps/                             - Map files (`.lilmap`, the library's binary world format): import and export.
 │  └ Ui/                                  - All scripts related to user interface.
 ├ LostInLimbo.LevelEditor.Mcp/            - MCP server (stdio) forwarding tool calls to the editor's inspection endpoint.
 ├ LostInLimbo.LevelEditor.Mcp.Tests/      - xUnit tests of the MCP server (net10.0, no Stride; folders mirror the Mcp project).
@@ -212,6 +213,10 @@ You can do live testing (opening app on your own and doing app tests), but ask f
 Notes and quirks:
 - After starting app wait for 5 seconds. App starts quickly.
 - Window resize is janky (and sometimes outright buggy). Wait second or so after resize before taking screenshot.
+
+## Map files
+
+The main menu (Esc) has a **Maps** panel that imports and exports `.lilmap` files. Reading and writing is done by the library's `LevelGenWorldSerializer`; `Services/Maps/` only finds directories, lists files and validates read worlds. The default directory is `%LOCALAPPDATA%\LostInLimbo\LevelEditor\Maps\`. An imported map is held by `LevelGenService` next to the generation session (`Imported()`); it has no seed or run inputs.
 
 ## Debugging
 

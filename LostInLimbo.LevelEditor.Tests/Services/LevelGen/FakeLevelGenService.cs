@@ -1,4 +1,5 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
@@ -21,7 +22,13 @@ internal sealed class FakeLevelGenService : ILevelGenService
   /// <summary>Run inputs returned by <see cref="RunInputs"/>.</summary>
   public LevelGenRunInputs? CurrentRunInputs { get; set; }
 
-  /// <summary>Result of <see cref="Start"/>.</summary>
+  /// <summary>Imported map returned by <see cref="Imported"/>; set by a successful <see cref="Import"/>.</summary>
+  public ImportedMap? CurrentImport { get; set; }
+
+  /// <summary>Result of <see cref="Import"/>.</summary>
+  public bool ImportResult { get; set; } = true;
+
+  /// <summary>Result of <see cref="Start"/>.
   public bool StartResult { get; set; } = true;
 
   /// <summary>Result of <see cref="Step"/>.</summary>
@@ -86,6 +93,21 @@ internal sealed class FakeLevelGenService : ILevelGenService
     Calls.Add(nameof(Clear));
     return Counted(ClearResult);
   }
+
+  /// <inheritdoc />
+  public bool Import(ImportedMap map)
+  {
+    Calls.Add(nameof(Import));
+    if (!Counted(ImportResult)) return false;
+    CurrentImport = map;
+    CurrentWorld = map.World;
+    CurrentRunInputs = null;
+    SetResult(EnGenResult.Finished);
+    return true;
+  }
+
+  /// <inheritdoc />
+  public ImportedMap? Imported() => CurrentImport;
 
   /// <inheritdoc />
   public GenerationStatus Status() => CurrentStatus;

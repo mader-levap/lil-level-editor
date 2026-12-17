@@ -618,4 +618,22 @@ public sealed class WorldInspectorTests
   }
 
   #endregion
+
+  /// <summary>
+  /// Status names the file of an imported map, and leaves the member out for a generated one.
+  /// </summary>
+  [Fact]
+  public void Status_ImportedMap_NamesFile()
+  {
+    // Arrange: A snapshot of an imported map.
+    InspectSnapshot imported = Snapshot() with { ImportedFrom = @"C:\maps\level.lilmap" };
+
+    // Act
+    JsonElement withFile = Ok(Ask(imported, "status"));
+    JsonElement generated = Ok(Ask(Snapshot(), "status"));
+
+    // Assert
+    Assert.Equal(@"C:\maps\level.lilmap", withFile.GetProperty("importedFrom").GetString());
+    Assert.False(generated.TryGetProperty("importedFrom", out JsonElement value) && value.ValueKind != JsonValueKind.Null);
+  }
 }

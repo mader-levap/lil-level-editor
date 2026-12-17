@@ -8,6 +8,7 @@ using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
+using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Options;
 using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Services.Settings;
@@ -37,6 +38,9 @@ public sealed class LostInLimboEditor : Game
 
   /// <summary>Folder of the machinima animation files, next to the settings file.</summary>
   private const string MachinimaFolderName = "Machinima";
+
+  /// <summary>Default folder of the map files, next to the settings file.</summary>
+  private const string MapsFolderName = "Maps";
 
   /// <summary>Whether Gum has been initialized against the live compositor.</summary>
   private bool _gumInitialized;
@@ -111,11 +115,18 @@ public sealed class LostInLimboEditor : Game
   /// Resolves the machinima folder: the <see cref="MachinimaFolderName"/> folder next to the settings file.
   /// </summary>
   /// <returns>Full path of the folder holding the animation files.</returns>
-  private static string ResolveMachinimaFolder()
+  private static string ResolveMachinimaFolder() => ResolveUserFolder(MachinimaFolderName);
+
+  /// <summary>
+  /// Resolves a folder next to the settings file.
+  /// </summary>
+  /// <param name="name">Folder name.</param>
+  /// <returns>Full path of the folder.</returns>
+  private static string ResolveUserFolder(string name)
   {
     string settingsFolder = Path.GetDirectoryName(ResolveSettingsPath())
       ?? throw new InvalidOperationException("The settings file path has no folder.");
-    return Path.Combine(settingsFolder, MachinimaFolderName);
+    return Path.Combine(settingsFolder, name);
   }
 
   /// <summary>
@@ -165,6 +176,8 @@ public sealed class LostInLimboEditor : Game
     Services.AddService(new MchPlaybackState());
     // Machinima animation files (JSON) and the selected one; scanned when the UI is built (UiMain).
     Services.AddService(new MchLibrary(ResolveMachinimaFolder()));
+    // Reads and writes map files (Maps panel).
+    Services.AddService<IMapFileService>(new MapFileService(ResolveUserFolder(MapsFolderName)));
 
     // Gameplay keyboard input. InputManager does not exist yet during PrepareContext
     // (Game.Initialize creates it later), so it is resolved lazily on every query.

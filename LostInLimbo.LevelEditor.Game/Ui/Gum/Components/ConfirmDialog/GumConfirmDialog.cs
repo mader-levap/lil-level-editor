@@ -52,6 +52,9 @@ public sealed class GumConfirmDialog
   /// <summary>Confirming button; null until built.</summary>
   private Button? _confirmButton;
 
+  /// <summary>Cancelling button, hidden for a notice; null until built.</summary>
+  private Button? _cancelButton;
+
   /// <summary>
   /// Creates the dialog. Call <see cref="Build"/> to create its visuals.
   /// </summary>
@@ -114,7 +117,8 @@ public sealed class GumConfirmDialog
     buttons.Anchor(Anchor.TopRight); // right-aligned under the message
     _confirmButton = CreateButton(string.Empty, Confirm);
     buttons.AddChild(_confirmButton);
-    buttons.AddChild(CreateButton(CancelText, Cancel));
+    _cancelButton = CreateButton(CancelText, Cancel);
+    buttons.AddChild(_cancelButton);
     stack.AddChild(buttons);
 
     card.AddChild(stack);
@@ -150,13 +154,14 @@ public sealed class GumConfirmDialog
       if (_title != null) _title.Text = State.Title;
       if (_message != null) _message.Text = State.Message;
       if (_confirmButton != null) _confirmButton.Text = State.ConfirmText;
+      if (_cancelButton != null) _cancelButton.IsVisible = State.HasCancel;
       if (Root.Parent == null) GumService.Default.ModalRoot.AddChild(Root);
-      _modalState.IsOpen = true;
+      _modalState.Set(this, true);
     }
     else
     {
       Root.RemoveFromRoot();
-      _modalState.IsOpen = false;
+      _modalState.Set(this, false);
     }
   }
 

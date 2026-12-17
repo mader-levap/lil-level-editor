@@ -34,9 +34,13 @@ public sealed record DatInspectRoute(string Route, string Description, string? P
 /// <param name="HasWorld">Whether a world is available.</param>
 /// <param name="RunId">Run id of the world; null without a world.</param>
 /// <param name="Phase">Generation phase of the world; null without a world.</param>
+/// <param name="ImportedFrom">
+/// Path of the map file the world was imported from; null when it was generated. An imported map has no seed (0),
+/// elapsed time or run inputs.
+/// </param>
 public sealed record DatInspectStatus(
   string Result, long Seed, string? TextSeed, float Completion, double ElapsedMs, string? Error, int ErrorIssues,
-  int WarningIssues, long CommandVersion, bool HasWorld, long? RunId, string? Phase);
+  int WarningIssues, long CommandVersion, bool HasWorld, long? RunId, string? Phase, string? ImportedFrom);
 
 /// <summary>Overview of a world.</summary>
 /// <param name="Phase">Generation phase.</param>

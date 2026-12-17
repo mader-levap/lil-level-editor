@@ -6,6 +6,7 @@ using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
+using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Options;
 using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Services.Settings;
@@ -18,6 +19,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.Info;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Machinima;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
+using LostInLimbo.LevelEditor.Ui.Gum.App.Menu.Maps;
 using LostInLimbo.LevelEditor.Ui.Gum.App.View;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.ConfirmDialog;
@@ -89,6 +91,9 @@ public sealed class UiMain : SyncScript
   /// <summary>Main camera pose restore and capture; null until the Gum UI is built (the settings are loaded then).</summary>
   private UiCameraHandling? _camera;
 
+  /// <summary>Maps panel state (tab and directory are saved); null until the Gum UI is built.</summary>
+  private MapsPanelModel? _maps;
+
   /// <summary>Settings loaded when the UI was built; sections are replaced with the current state on shutdown.</summary>
   private DatEditorSettings _loadedSettings = DatEditorSettings.Default;
 
@@ -128,6 +133,7 @@ public sealed class UiMain : SyncScript
 
     _keyboard?.Update(); // before the panels' Update: F5 starts a run they poll this frame
     _viewToolbar?.Update();
+    _mainMenu?.Update(); // finishes a running map import or export
 
     float deltaSeconds = (float)Game.UpdateTime.Elapsed.TotalSeconds;
     _gumLevelGenPanel?.Update(deltaSeconds);
@@ -150,8 +156,8 @@ public sealed class UiMain : SyncScript
 
   /// <summary>
   /// Saves the editor settings once, with every section taken from the current state: the level generation forms,
-  /// the basic UI state (open overlay, view toggles), the options in effect, the window placement, the camera pose and
-  /// the selected machinima animation.
+  /// the basic UI state (open overlay, view toggles), the options in effect, the window placement, the camera pose,
+  /// the selected machinima animation and the Maps panel's tab and directory.
   /// Does nothing when the UI was never built.
   /// </summary>
   private void SaveSettings()
@@ -167,6 +173,7 @@ public sealed class UiMain : SyncScript
       Window = _windowService?.CapturePlacement() ?? _loadedSettings.Window,
       Camera = _camera?.CapturePose(_loadedSettings.Camera) ?? _loadedSettings.Camera,
       Machinima = _machinimaHandler?.CaptureSettings() ?? _loadedSettings.Machinima,
+      Maps = _maps?.Capture() ?? _loadedSettings.Maps,
     };
     if (_settingsService.Save(settings)) _loadedSettings = settings;
   }
@@ -200,6 +207,8 @@ public sealed class UiMain : SyncScript
       ?? throw new InvalidOperationException("MchLibrary was not registered.");
     GameInput gameInput = Game.Services.GetService<GameInput>()
       ?? throw new InvalidOperationException("GameInput was not registered.");
+    IMapFileService mapFiles = Game.Services.GetService<IMapFileService>()
+      ?? throw new InvalidOperationException("IMapFileService was not registered.");
 
     // Set before building: a build that fails part-way must not run again and add duplicates.
     _uiBuilt = true;
@@ -252,7 +261,7 @@ public sealed class UiMain : SyncScript
     _gumLevelInfoPanel = levelInfoPanel;
     _overlaySwitcher.Register(EnOverlay.LevelInfo, levelInfoPanel);
 
-    // Asked before deleting an animation; modal (Gum's modal root) while open.
+    // Asked before deleting an animation or overwriting a map file, and shows map file problems; modal (Gum's modal root) while open.
     var confirmDialog = new GumConfirmDialog(modalState);
     confirmDialog.Build();
 
@@ -273,7 +282,12 @@ public sealed class UiMain : SyncScript
     // Scripts see the game as IGame; Exit lives on GameBase.
     GameBase game = Game as GameBase
       ?? throw new InvalidOperationException("The running game does not derive from GameBase; cannot quit from the main menu.");
-    var mainMenu = new GumMainMenu(modalState, optionsService, windowService, game.Exit);
+    // Maps panel state: imports go through the level generation panel (it knows about runs and loops); the confirm
+    // dialog asks before overwriting and shows problems.
+    var maps = new MapsPanelModel(mapFiles, levelGenService.World, levelGenPanel, confirmDialog.State);
+    maps.Restore(_loadedSettings.Maps);
+    _maps = maps;
+    var mainMenu = new GumMainMenu(modalState, optionsService, windowService, maps, game.Exit);
     mainMenu.Build();
     _mainMenu = mainMenu;
 

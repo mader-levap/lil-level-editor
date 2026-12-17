@@ -1,3 +1,5 @@
+using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
@@ -746,6 +748,94 @@ public sealed class LevelGenTransportTests
     // Assert: The next run started at once.
     Assert.Equal(2, _levelGen.Calls.Count);
     Assert.Equal("6", _view.Seed);
+  }
+
+  #endregion
+
+  #region Maps
+
+  /// <summary>
+  /// An idle transport imports: the service takes the map, the camera frames it, the buttons follow and the import is
+  /// logged with its counts and issues.
+  /// </summary>
+  [Fact]
+  public void Import_Idle_FramesAndLogs()
+  {
+    // Arrange: An incomplete map with one warning.
+    var world = new LilWorld { Phase = EnPhase.Map };
+    var map = new ImportedMap(@"C:\maps\a.lilmap", world, []);
+    _levelGen.CurrentStatus = GenerationStatus.Default with
+    {
+      ValidationIssues = [new LilIssue(EnIssueSeverity.Warning, EnIssueCode.BuildFailure, "w")],
+    };
+    _levelGen.ImportResult = true;
+    Assert.True(_transport.CanImport);
+
+    // Act
+    bool imported = _transport.Import(map);
+
+    // Assert
+    Assert.True(imported);
+    Assert.Same(map, _levelGen.CurrentImport);
+    Assert.Equal([EnCameraFraming.Always], _levelReal.Framings);
+    Assert.Equal(LevelGenUiState.For(EnGenResult.Finished), _view.LastState);
+    Assert.Equal(LevelGenStatusMessages.ForImport(map.FilePath, EnPhase.Map, 0, 0, 0, LevelMapCounts.Of(world.Map), 0, 1),
+                 LastEntry);
+  }
+
+  /// <summary>
+  /// While a command waits for its result or a loop runs, imports are refused without asking the service.
+  /// </summary>
+  /// <param name="looping">Whether a loop runs (otherwise a started run is awaited).</param>
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void Import_Busy_Refused(bool looping)
+  {
+    // Arrange
+    if (looping) _transport.ToggleLoop();
+    else _transport.Start();
+    int entries = _log.Entries.Count;
+
+    // Act
+    bool imported = _transport.Import(new ImportedMap(@"C:\maps\a.lilmap", new LilWorld(), []));
+
+    // Assert
+    Assert.False(_transport.CanImport);
+    Assert.False(imported);
+    Assert.DoesNotContain(nameof(ILevelGenService.Import), _levelGen.Calls);
+    Assert.Equal(entries, _log.Entries.Count);
+  }
+
+  /// <summary>
+  /// A refusal by the service is passed on without framing or logging.
+  /// </summary>
+  [Fact]
+  public void Import_ServiceRefuses_NothingElse()
+  {
+    // Arrange
+    _levelGen.ImportResult = false;
+
+    // Act
+    bool imported = _transport.Import(new ImportedMap(@"C:\maps\a.lilmap", new LilWorld(), []));
+
+    // Assert
+    Assert.False(imported);
+    Assert.Empty(_levelReal.Framings);
+    Assert.Empty(_log.Entries);
+  }
+
+  /// <summary>
+  /// An export is logged.
+  /// </summary>
+  [Fact]
+  public void ReportExport_Logs()
+  {
+    // Act
+    _transport.ReportExport(@"C:\maps\a.lilmap");
+
+    // Assert
+    Assert.Equal(LevelGenStatusMessages.ForExport(@"C:\maps\a.lilmap"), LastEntry);
   }
 
   #endregion

@@ -32,6 +32,7 @@ public sealed class EditorSettingsSerializerTests
       Rotation = new DatQuaternion(0.1f, 0.2f, 0.3f, 0.9f),
     },
     Machinima = new DatMachinimaSettings { SelectedAnimation = "room-circle-loop.json" },
+    Maps = new DatMapsSettings { Tab = "Export", Directory = @"D:\Levels" },
   };
 
   /// <summary>
@@ -405,5 +406,37 @@ public sealed class EditorSettingsSerializerTests
   {
     // Act + Assert: Rejected as an argument error.
     Assert.Throws<ArgumentException>(() => EditorSettingsSerializer.Deserialize(json));
+  }
+
+  /// <summary>
+  /// Verifies that the maps section is written under "maps" and read back.
+  /// </summary>
+  [Fact]
+  public void Maps_TabAndDirectory_WrittenAndRead()
+  {
+    // Act: Write, then read.
+    string json = EditorSettingsSerializer.Serialize(Sample);
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Camel-case section; same values back.
+    Assert.Contains("\"maps\"", json);
+    Assert.Contains("\"tab\": \"Export\"", json);
+    Assert.Equal(Sample.Maps, result.Maps);
+  }
+
+  /// <summary>
+  /// Verifies that a missing or null maps section restores as the defaults (Import tab, default directory).
+  /// </summary>
+  /// <param name="json">Settings JSON.</param>
+  [Theory]
+  [InlineData("""{ "settingsVersion": 1 }""")]
+  [InlineData("""{ "settingsVersion": 1, "maps": null }""")]
+  public void Deserialize_MissingOrNullMaps_UsesDefault(string json)
+  {
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Defaults.
+    Assert.Equal(DatMapsSettings.Default, result.Maps);
   }
 }

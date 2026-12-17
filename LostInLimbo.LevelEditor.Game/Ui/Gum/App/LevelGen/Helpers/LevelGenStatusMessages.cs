@@ -1,5 +1,6 @@
 using System;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
+using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
@@ -163,6 +164,42 @@ public static class LevelGenStatusMessages
   /// <returns>Status entry.</returns>
   public static StatusEntry ForQuickGenerateStartFailed(string seed) =>
     new($"F5: failed to start generation with seed {Quote(seed)}.", EnStatusSeverity.Error);
+
+  #endregion
+
+  #region Maps
+
+  /// <summary>
+  /// Message after a map file was imported. Warns when generation of the map was not complete or validators reported
+  /// warnings; validation errors make it an error, as for a run.
+  /// </summary>
+  /// <param name="filePath">Path of the file.</param>
+  /// <param name="phase">Generation phase the map was exported in.</param>
+  /// <param name="nodes">Graph node count.</param>
+  /// <param name="edges">Graph edge count.</param>
+  /// <param name="steps">Map generation steps.</param>
+  /// <param name="map">Map counts.</param>
+  /// <param name="errorCount">Number of validation errors.</param>
+  /// <param name="warningCount">Number of validation warnings.</param>
+  /// <returns>Status entry.</returns>
+  public static StatusEntry ForImport(
+    string filePath, EnPhase phase, int nodes, int edges, long steps, LevelMapCounts map, int errorCount, int warningCount)
+  {
+    bool incomplete = phase != EnPhase.Completed;
+    string incompleteText = incomplete ? $" The map is incomplete (phase {phase})." : string.Empty;
+    EnStatusSeverity severity = errorCount > 0 ? EnStatusSeverity.Error
+      : incomplete ? EnStatusSeverity.Warning
+      : FinishedSeverity(warningCount);
+    return new(
+      $"Imported map \"{filePath}\". {Counts(nodes, edges, steps, map)}{Issues(errorCount, warningCount)}{incompleteText}", severity);
+  }
+
+  /// <summary>
+  /// Message after the map was exported.
+  /// </summary>
+  /// <param name="filePath">Path of the written file.</param>
+  /// <returns>Status entry.</returns>
+  public static StatusEntry ForExport(string filePath) => new($"Exported map to \"{filePath}\".", EnStatusSeverity.Success);
 
   #endregion
 

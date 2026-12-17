@@ -72,4 +72,18 @@ public sealed class LevelGraphSourceTests
     // Assert: Different.
     Assert.NotEqual(Finished, noWorld);
   }
+
+  /// <summary>
+  /// Verifies that two imported maps with equal facts differ by their import version, so the second graph is shown.
+  /// </summary>
+  [Fact]
+  public void ImportedMaps_DifferByImportVersion()
+  {
+    // Arrange: Two imports without run inputs and with the same phase and steps.
+    LevelGraphSource first = Finished with { RunInputs = null, ImportVersion = 5 };
+    LevelGraphSource second = first with { ImportVersion = 6 };
+
+    // Assert: Different.
+    Assert.NotEqual(first, second);
+  }
 }

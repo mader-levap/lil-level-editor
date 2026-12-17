@@ -5,6 +5,7 @@ using Gum.GueDeriving;
 using Gum.Wireframe;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
+using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
@@ -32,7 +33,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 /// <see cref="GumConfigPanel"/>, and the reusable <see cref="GumStatusLogView"/>; this class only
 /// builds visuals and wires them to the service.
 /// </remarks>
-public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTransportView
+public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTransportView, IMapImportTarget
 {
   /// <summary>Distance between panels and the window edge, in pixels.</summary>
   private const float Margin = 5;
@@ -396,6 +397,19 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
     if (_root == null) return; // not built
     _transport.QuickGenerate();
   }
+
+  #endregion
+
+  #region Maps
+
+  /// <inheritdoc />
+  public bool CanImport => _transport.CanImport;
+
+  /// <inheritdoc />
+  public bool Import(ImportedMap map) => _transport.Import(map);
+
+  /// <inheritdoc />
+  public void ReportExport(string filePath) => _transport.ReportExport(filePath);
 
   #endregion
 

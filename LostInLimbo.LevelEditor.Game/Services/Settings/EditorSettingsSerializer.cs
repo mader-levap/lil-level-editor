@@ -20,8 +20,9 @@ namespace LostInLimbo.LevelEditor.Services.Settings;
 /// <para>
 /// The user options section is read leniently: a missing or null section, or out-of-range values, are corrected to
 /// valid values (<see cref="DatOptions.Sanitized"/>) instead of rejecting the file, so one bad option never discards
-/// the other sections. The window placement, camera pose and machinima sections are read leniently too (a null section
-/// becomes the default; an unusable camera pose or a missing animation file is ignored when it is restored).
+/// the other sections. The window placement, camera pose, machinima and maps sections are read leniently too (a null
+/// section becomes the default; an unusable camera pose, a missing animation file or a missing maps directory is handled
+/// when it is restored).
 /// </para>
 /// <para>Only strings cross this boundary; file reading and writing stay with the callers.</para>
 /// </remarks>
@@ -93,6 +94,7 @@ public static class EditorSettingsSerializer
       Window = settings.Window ?? DatWindowPlacement.Default,
       Camera = settings.Camera ?? DatCameraPose.Default,
       Machinima = settings.Machinima ?? DatMachinimaSettings.Default,
+      Maps = settings.Maps ?? DatMapsSettings.Default,
     };
   }
 

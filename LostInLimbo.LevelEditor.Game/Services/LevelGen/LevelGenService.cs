@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
@@ -50,9 +52,27 @@ public interface ILevelGenService
   bool Clear();
 
   /// <summary>
+  /// Try to show a map read from a file instead of the generated one. Discards the current world, also that of a paused
+  /// run. Never blocks.
+  /// </summary>
+  /// <param name="map">Map to show; its world must not be changed afterwards.</param>
+  /// <returns>True if the map is now the current world, otherwise false (while running).</returns>
+  /// <remarks>The map stays until a run starts, another map is imported or <see cref="Clear"/> succeeds.</remarks>
+  bool Import(ImportedMap map);
+
+  /// <summary>
+  /// Get the imported map.
+  /// </summary>
+  /// <returns>Map whose world <see cref="World"/> returns, or null if the world does not come from a file.</returns>
+  ImportedMap? Imported();
+
+  /// <summary>
   /// Get status of generation.
   /// </summary>
-  /// <returns>Status of generation.</returns>
+  /// <returns>
+  /// Status of generation. For an imported map: <see cref="EnGenResult.ValidationError"/> if its issues contain an
+  /// error, otherwise <see cref="EnGenResult.Finished"/>, with seed 0 and no elapsed time (the file holds neither).
+  /// </returns>
   GenerationStatus Status();
 
   /// <summary>
@@ -75,8 +95,8 @@ public interface ILevelGenService
   LevelGenRunInputs? RunInputs();
 
   /// <summary>
-  /// Raised by one whenever <see cref="Start"/>, <see cref="Step"/> or <see cref="Clear"/> succeeds (resuming
-  /// included); 0 before the first. Cheap.
+  /// Raised by one whenever <see cref="Start"/>, <see cref="Step"/>, <see cref="Clear"/> or <see cref="Import"/>
+  /// succeeds (resuming included); 0 before the first. Cheap.
   /// </summary>
   /// <remarks>
   /// For consumers that poll the status once per frame: a run can be claimed and finish between two polls (a Step on
@@ -97,6 +117,12 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
 
   /// <summary>Properties and configuration of the run last started from scratch; null before the first run and after <see cref="Clear"/>.</summary>
   private LevelGenRunInputs? _runInputs;
+
+  /// <summary>Imported map shown instead of the session's world; null when there is none. The session is idle meanwhile.</summary>
+  private ImportedMap? _imported;
+
+  /// <summary>Status reported for <see cref="_imported"/>; one instance per import.</summary>
+  private GenerationStatus _importedStatus = GenerationStatus.Default;
 
   /// <summary>World returned by the last <see cref="World"/> call that copied it; shared by all callers.</summary>
   private LilWorld? _cachedWorld;
@@ -167,9 +193,29 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     if (cleared)
     {
       _runInputs = null;
+      _imported = null;
       CommandVersion++;
     }
     return cleared;
+  }
+
+  /// <inheritdoc />
+  public bool Import(ImportedMap map)
+  {
+    ArgumentNullException.ThrowIfNull(map);
+    if (_levelGenSession.Status().Result == EnGenResult.Running) return false; // the run would publish over the map
+    if (!_levelGenSession.Clear(TimeSpan.Zero)) return false;
+
+    _runInputs = null;
+    _imported = map;
+    _importedStatus = new GenerationStatus
+    {
+      Result = map.Issues.Any(issue => issue.IsError) ? EnGenResult.ValidationError : EnGenResult.Finished,
+      Completion = 1f,
+      ValidationIssues = map.Issues,
+    };
+    CommandVersion++;
+    return true;
   }
 
   #endregion
@@ -179,7 +225,13 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// <inheritdoc />
   public GenerationStatus Status()
   {
-    return _levelGenSession.Status();
+    return _imported == null ? _levelGenSession.Status() : _importedStatus;
+  }
+
+  /// <inheritdoc />
+  public ImportedMap? Imported()
+  {
+    return _imported;
   }
 
   /// <inheritdoc />
@@ -192,6 +244,8 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// </remarks>
   public LilWorld? World()
   {
+    if (_imported != null) return _imported.World;
+
     GenerationStatus status = _levelGenSession.Status();
     long version = CommandVersion;
     if (ReferenceEquals(status, _cachedWorldStatus) && version == _cachedWorldVersion) return _cachedWorld;
@@ -245,6 +299,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     else
     {
       _runInputs = new LevelGenRunInputs(props, config);
+      _imported = null; // the run replaces it
     }
     return started;
   }

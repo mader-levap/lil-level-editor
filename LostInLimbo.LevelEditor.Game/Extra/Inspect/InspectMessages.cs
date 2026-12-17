@@ -16,8 +16,10 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 /// <param name="RunInputs">Inputs of the current or last run; null when none was started.</param>
 /// <param name="CommandVersion">Command version of the level generation service.</param>
 /// <param name="Camera">Pose of the main camera; null when there is none (yet).</param>
+/// <param name="ImportedFrom">Path of the map file the world was imported from; null when it was generated.</param>
 public sealed record InspectSnapshot(
-  GenerationStatus Status, LilWorld? World, LevelGenRunInputs? RunInputs, long CommandVersion, InspectCamera? Camera = null)
+  GenerationStatus Status, LilWorld? World, LevelGenRunInputs? RunInputs, long CommandVersion, InspectCamera? Camera = null,
+  string? ImportedFrom = null)
 {
   /// <summary>
   /// Takes a snapshot from the level generation service. Call on the game thread.
@@ -30,7 +32,7 @@ public sealed record InspectSnapshot(
   {
     ArgumentNullException.ThrowIfNull(levelGenService);
     return new InspectSnapshot(levelGenService.Status(), levelGenService.World(), levelGenService.RunInputs(),
-                               levelGenService.CommandVersion, camera);
+                               levelGenService.CommandVersion, camera, levelGenService.Imported()?.FilePath);
   }
 }
 

@@ -49,5 +49,8 @@ public sealed record DatEditorSettings
   /// <summary>Machinima state (selected animation). Read leniently, like <see cref="Window"/>.</summary>
   public DatMachinimaSettings Machinima { get; init; } = DatMachinimaSettings.Default;
 
+  /// <summary>Maps panel state (tab, directory). Read leniently, like <see cref="Window"/>.</summary>
+  public DatMapsSettings Maps { get; init; } = DatMapsSettings.Default;
+
   #endregion
 }

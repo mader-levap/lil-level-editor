@@ -282,4 +282,29 @@ public sealed class LevelInfoSummaryTests
   }
 
   #endregion
+
+  /// <summary>
+  /// Verifies the facts of an imported world: the source file before the phase, seed and time not available.
+  /// </summary>
+  [Fact]
+  public void Build_ImportedWorld_ShowsSourceAndNotAvailable()
+  {
+    // Arrange: Facts of an imported world.
+    var facts = new LevelWorldFacts(EnPhase.Completed, null, null, 12L, "level.lilmap");
+
+    // Act: Build rows.
+    IReadOnlyList<LevelInfoRow> rows = LevelInfoSummary.Build(EnGenResult.Finished, [], facts);
+
+    // Assert: Source row, then the usual rows with missing values marked.
+    Assert.Equal(
+      [
+        new LevelInfoRow("Status:", "Finished"),
+        new LevelInfoRow("Imported from:", "level.lilmap"),
+        new LevelInfoRow("Phase:", "Completed"),
+        new LevelInfoRow("Numeric seed:", LevelInfoSummary.NotAvailable),
+        new LevelInfoRow("Elapsed time:", LevelInfoSummary.NotAvailable),
+        new LevelInfoRow("Map steps:", "12"),
+      ],
+      rows);
+  }
 }
