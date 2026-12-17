@@ -441,12 +441,13 @@ public sealed class MapsPanelModelTests
   /// Read failures are explained by kind; the panel stays open and nothing is handed over.
   /// </summary>
   /// <param name="kind">Failure kind: "missing", "invalid" or "other".</param>
+  /// <param name="expectedTitle">Title of the notice.</param>
   /// <param name="expectedText">Text the notice contains.</param>
   [Theory]
-  [InlineData("missing", "no longer exists")]
-  [InlineData("invalid", "not a valid map file")]
-  [InlineData("other", "could not be imported")]
-  public void Import_ReadFails_NoticeByKind(string kind, string expectedText)
+  [InlineData("missing", MapsPanelModel.ProblemTitle, "no longer exists")]
+  [InlineData("invalid", MapsPanelModel.InvalidFileTitle, "not a valid map file")]
+  [InlineData("other", MapsPanelModel.ProblemTitle, "could not be imported")]
+  public void Import_ReadFails_NoticeByKind(string kind, string expectedTitle, string expectedText)
   {
     // Arrange
     OpenOn(EnMapsTab.Import);
@@ -462,8 +463,14 @@ public sealed class MapsPanelModelTests
     _model.Import();
     _model.Update();
 
-    // Assert
+    // Assert: Titled by kind, wide, with the full path in bold.
+    Assert.Equal(expectedTitle, _dialog.Title);
     Assert.Contains(expectedText, _dialog.Message);
+    Assert.Contains("\n" + DialogMarkup.Bold(@"C:\maps\a.lilmap") + "\n", _dialog.Message);
+    Assert.Equal(EnDialogIcon.Warning, _dialog.Icon);
+    Assert.Equal(kind == "missing" ? string.Empty : _files.ReadFailure.Message, _dialog.Detail);
+    Assert.DoesNotContain(_files.ReadFailure.Message, _dialog.Message);
+    Assert.Equal(EnDialogWidth.Wide, _dialog.Width);
     Assert.False(_dialog.HasCancel);
     Assert.Empty(_target.Imports);
     Assert.True(_model.IsOpen);
@@ -576,8 +583,10 @@ public sealed class MapsPanelModelTests
     // Act
     _model.Export();
 
-    // Assert
+    // Assert: An information notice titled "Missing map".
+    Assert.Equal(MapsPanelModel.NoMapTitle, _dialog.Title);
     Assert.Equal(MapsPanelModel.NoMapToExport, _dialog.Message);
+    Assert.Equal(EnDialogIcon.Information, _dialog.Icon);
     Assert.Empty(_files.Writes);
   }
 

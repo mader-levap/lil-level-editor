@@ -20,11 +20,11 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Menu.Maps;
 /// </remarks>
 public sealed class GumMapsTab
 {
-  /// <summary>Width of the tab content, in pixels.</summary>
+  /// <summary>
+  /// Intended width of the tab content, in pixels; sizes the tab control. The controls themselves stretch to the page,
+  /// so the page's real width (the tab control's content area is inset) decides the layout.
+  /// </summary>
   public const float ContentWidth = 696;
-
-  /// <summary>Height of the directory view, in pixels.</summary>
-  private const float ListHeight = 260;
 
   /// <summary>Width of the row labels, in pixels.</summary>
   private const float LabelWidth = 90;
@@ -100,29 +100,35 @@ public sealed class GumMapsTab
   {
     if (_list != null) throw new InvalidOperationException("Maps tab was already built.");
 
+    // Every row fills the stack's width, and the list takes the height the other rows leave; the stack's size is set
+    // by the panel (page size minus padding).
     var stack = new StackPanel { Orientation = Orientation.Vertical, Spacing = Spacing };
 
-    _directoryBox = new TextBox { Width = ContentWidth - LabelWidth, Placeholder = "Directory" };
+    _directoryBox = new TextBox { Placeholder = "Directory" };
     _directoryBox.EditCommitted += (_, _) => CommitDirectory(byFocusLoss: false);
-    stack.AddChild(GumUiFactory.CreateFormRow("Directory:", _directoryBox, LabelWidth));
+    stack.AddChild(CreateStretchedFormRow("Directory:", _directoryBox));
 
     _list = new ListBox
     {
-      Width = ContentWidth,
-      WidthUnits = DimensionUnitType.Absolute,
-      Height = ListHeight,
-      HeightUnits = DimensionUnitType.Absolute,
+      Width = 0,
+      WidthUnits = DimensionUnitType.RelativeToParent,
+      Height = 1, // the height the directory and name rows leave
+      HeightUnits = DimensionUnitType.Ratio,
     };
     if (_list.Visual is ListBoxVisual { VerticalScrollBarInstance.FormsControl: ScrollBar scrollBar })
       GumScrollBarSizing.ApplyThickness(scrollBar);
     _list.ItemClicked += (_, _) => OnRowClicked();
     stack.AddChild(_list);
 
-    float nameWidth = ContentWidth - LabelWidth - 2 * ButtonWidth - 3 * Spacing;
-    _nameBox = new TextBox { Width = nameWidth, IsReadOnly = _tab == EnMapsTab.Import };
+    _nameBox = new TextBox { IsReadOnly = _tab == EnMapsTab.Import };
     _nameBox.TextChanged += (_, _) => OnNameChanged();
     var bottom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Spacing };
-    bottom.AddChild(GumUiFactory.CreateFormRow("File name:", _nameBox, LabelWidth));
+    StretchWidth(bottom);
+    StackPanel nameRow = CreateStretchedFormRow("File name:", _nameBox);
+    nameRow.Width = 1; // takes what the buttons leave
+    nameRow.WidthUnits = DimensionUnitType.Ratio;
+    nameRow.Anchor(Anchor.CenterVertically); // the buttons are taller: center the row between them
+    bottom.AddChild(nameRow);
     _actionButton = CreateButton(Header, OnActionClicked);
     _actionButton.Anchor(Anchor.CenterVertically);
     bottom.AddChild(_actionButton);
@@ -132,6 +138,31 @@ public sealed class GumMapsTab
     stack.AddChild(bottom);
 
     return stack;
+  }
+
+  /// <summary>
+  /// Creates a form row that fills its parent's width: the label keeps <see cref="LabelWidth"/>, the control takes the rest.
+  /// </summary>
+  /// <param name="labelText">Label text.</param>
+  /// <param name="control">Control after the label.</param>
+  /// <returns>Row.</returns>
+  private static StackPanel CreateStretchedFormRow(string labelText, FrameworkElement control)
+  {
+    StackPanel row = GumUiFactory.CreateFormRow(labelText, control, LabelWidth);
+    StretchWidth(row);
+    control.Width = 1; // the space the label leaves
+    control.WidthUnits = DimensionUnitType.Ratio;
+    return row;
+  }
+
+  /// <summary>
+  /// Makes an element exactly as wide as its parent.
+  /// </summary>
+  /// <param name="element">Element.</param>
+  private static void StretchWidth(FrameworkElement element)
+  {
+    element.Width = 0;
+    element.WidthUnits = DimensionUnitType.RelativeToParent;
   }
 
   /// <summary>

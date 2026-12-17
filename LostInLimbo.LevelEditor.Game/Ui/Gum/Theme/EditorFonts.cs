@@ -16,6 +16,12 @@ public static class EditorFonts
   /// <summary>Font family name the theme registers and Gum text styles refer to.</summary>
   public const string FamilyName = "Inter";
 
+  /// <summary>
+  /// Windows system font for color emoji (for example the information sign, a blue box with a white "i"). Not
+  /// registered: Gum finds unregistered families among the installed fonts. Part of Windows since Windows 8.
+  /// </summary>
+  public const string EmojiFamilyName = "Segoe UI Emoji";
+
   /// <summary>Folder (relative to the application base directory) that holds the Inter files.</summary>
   public static readonly string ContentFolder = Path.Combine("GumContent", "Fonts", "Inter");
 

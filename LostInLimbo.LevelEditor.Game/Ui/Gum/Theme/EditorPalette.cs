@@ -42,6 +42,8 @@ public sealed record EditorPalette
   public required UiRgba TextPrimary { get; init; }
   /// <summary>Secondary text color (placeholders, hints).</summary>
   public required UiRgba TextMuted { get; init; }
+  /// <summary>Light gray for secondary details in messages (for example the reason of a failure).</summary>
+  public required UiRgba TextDetail { get; init; }
 
   /// <summary>Gum: color of built-in icons (check marks, dropdown arrows).</summary>
   public required UiRgba IconDefault { get; init; }
@@ -54,6 +56,8 @@ public sealed record EditorPalette
   public required UiRgba Success { get; init; }
   /// <summary>Warning color.</summary>
   public required UiRgba Danger { get; init; }
+  /// <summary>Yellow of warning signs (the dialog's warning triangle).</summary>
+  public required UiRgba Warning { get; init; }
 
   #endregion
 
@@ -118,11 +122,13 @@ public sealed record EditorPalette
 
     TextPrimary = new UiRgba(0xE6, 0xE6, 0xE6),
     TextMuted = new UiRgba(0x9A, 0xA0, 0xA6),
+    TextDetail = new UiRgba(0xB4, 0xB8, 0xBD),
 
     IconDefault = new UiRgba(0xF8, 0xF8, 0xF8),
 
     Success = new UiRgba(0x6C, 0xC0, 0x70),
     Danger = new UiRgba(0xE5, 0x53, 0x4B),
+    Warning = new UiRgba(0xF5, 0xC5, 0x18),
 
     ProgressTrack = new UiRgba(0x16, 0x17, 0x19),
     ProgressFill = new UiRgba(0x2B, 0x8A, 0x63),

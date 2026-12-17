@@ -31,6 +31,21 @@ public sealed class GumConfirmDialog
   /// <summary>Width of the message (it wraps), in pixels.</summary>
   private const float MessageWidth = 360;
 
+  /// <summary>Width of a wide message (<see cref="EnDialogWidth.Wide"/>), in pixels.</summary>
+  private const float WideMessageWidth = 700;
+
+  /// <summary>Horizontal spacing between the icon and the title, in pixels.</summary>
+  private const float IconSpacing = 6;
+
+  /// <summary>Warning triangle (U+26A0; the Inter font has it).</summary>
+  private const string WarningGlyph = "\u26A0";
+
+  /// <summary>
+  /// Information emoji: U+2139 with the emoji presentation selector (U+FE0F), drawn with
+  /// <see cref="EditorFonts.EmojiFamilyName"/> in its own colors, as Inter has no such sign.
+  /// </summary>
+  private const string InformationGlyph = "\u2139\uFE0F";
+
   /// <summary>Horizontal spacing between the buttons, in pixels.</summary>
   private const float ButtonSpacing = 8;
 
@@ -45,6 +60,9 @@ public sealed class GumConfirmDialog
 
   /// <summary>Title label; null until built.</summary>
   private Label? _title;
+
+  /// <summary>Icon before the title; null until built.</summary>
+  private Label? _icon;
 
   /// <summary>Message label; null until built.</summary>
   private Label? _message;
@@ -108,8 +126,15 @@ public sealed class GumConfirmDialog
       Spacing = ItemSpacing,
     };
 
+    var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = IconSpacing };
+    titleRow.Anchor(Anchor.CenterHorizontally); // icon and title centered over the message
+    _icon = GumUiFactory.CreateSectionLabel(string.Empty);
+    _icon.Anchor(Anchor.CenterVertically);
+    titleRow.AddChild(_icon);
     _title = GumUiFactory.CreateSectionLabel(string.Empty);
-    stack.AddChild(_title);
+    _title.Anchor(Anchor.CenterVertically);
+    titleRow.AddChild(_title);
+    stack.AddChild(titleRow);
     _message = GumUiFactory.CreateWrappedLabel(string.Empty, EditorTheme.Palette.TextPrimary, MessageWidth);
     stack.AddChild(_message);
 
@@ -152,7 +177,15 @@ public sealed class GumConfirmDialog
     if (State.IsOpen)
     {
       if (_title != null) _title.Text = State.Title;
-      if (_message != null) _message.Text = State.Message;
+      if (_icon != null) ShowIcon(_icon, State.Icon);
+      if (_message != null)
+      {
+        _message.Width = State.Width == EnDialogWidth.Wide ? WideMessageWidth : MessageWidth;
+        // The detail follows after a blank line, in a lighter color.
+        _message.Text = State.Detail.Length == 0
+          ? State.Message
+          : State.Message + "\n\n" + DialogMarkup.Colored(State.Detail, EditorTheme.Palette.TextDetail);
+      }
       if (_confirmButton != null) _confirmButton.Text = State.ConfirmText;
       if (_cancelButton != null) _cancelButton.IsVisible = State.HasCancel;
       if (Root.Parent == null) GumService.Default.ModalRoot.AddChild(Root);
@@ -163,6 +196,22 @@ public sealed class GumConfirmDialog
       Root.RemoveFromRoot();
       _modalState.Set(this, false);
     }
+  }
+
+  /// <summary>
+  /// Shows the icon before the title: its glyph and color, or nothing.
+  /// </summary>
+  /// <param name="label">Icon label.</param>
+  /// <param name="icon">Icon.</param>
+  private static void ShowIcon(Label label, EnDialogIcon icon)
+  {
+    label.IsVisible = icon != EnDialogIcon.None;
+    if (icon == EnDialogIcon.None) return;
+    bool warning = icon == EnDialogIcon.Warning;
+    label.Text = warning ? WarningGlyph : InformationGlyph;
+    if (label.TextComponent is TextRuntime text) text.Font = warning ? EditorFonts.FamilyName : EditorFonts.EmojiFamilyName;
+    // The emoji brings its own colors; white leaves them untinted.
+    GumUiFactory.ApplyTextColor(label, warning ? EditorTheme.Palette.Warning : UiRgba.White);
   }
 
   /// <summary>

@@ -196,6 +196,12 @@ public sealed class GumMapsPanel
       StackPanel content = tab.Build();
       content.X = TabPagePadding;
       content.Y = TabPagePadding;
+      // As wide as the page minus the padding on both sides; the tab control's content area is narrower than the
+      // control, so a fixed width would leave less room on the right than on the left.
+      content.Width = -2 * TabPagePadding;
+      content.WidthUnits = DimensionUnitType.RelativeToParent;
+      content.Height = -2 * TabPagePadding; // same padding at the bottom as at the top
+      content.HeightUnits = DimensionUnitType.RelativeToParent;
       page.AddChild(content);
       // Content must be set before the tab is added to Items.
       tabControl.Items.Add(new TabItem { Header = tab.Header, Content = page });

@@ -59,6 +59,9 @@ public sealed class MapsPanelModel
   /// <summary>Title of notices about problems.</summary>
   public const string ProblemTitle = "Maps";
 
+  /// <summary>Title of the notice about a file that is not a valid map file.</summary>
+  public const string InvalidFileTitle = "Invalid map file";
+
   /// <summary>Title of the overwrite question.</summary>
   public const string OverwriteTitle = "Overwrite map";
 
@@ -68,8 +71,23 @@ public sealed class MapsPanelModel
   /// <summary>Notice when there is no map to export.</summary>
   public const string NoMapToExport = "There is no map to export. Generate or import one first.";
 
+  /// <summary>Title of the notice when there is no map to export.</summary>
+  public const string NoMapTitle = "Missing map";
+
   /// <summary>Notice when generation blocks an import.</summary>
   public const string ImportBlocked = "A map cannot be imported while generation is running. Stop it or wait until it ends.";
+
+  /// <summary>
+  /// A notice to show.
+  /// </summary>
+  /// <param name="Title">Dialog title.</param>
+  /// <param name="Message">Message; may hold bold tags.</param>
+  /// <param name="Detail">Reason given by the system or the library; null for none.</param>
+  /// <param name="Icon">Icon before the title: a warning for problems, information for plain facts.</param>
+  private sealed record MapsNotice(string Title, string Message, string? Detail = null, EnDialogIcon Icon = EnDialogIcon.Warning);
+
+  /// <summary>Notice when there is no map to export: not a failure, so it informs.</summary>
+  private static readonly MapsNotice NoMapNotice = new(NoMapTitle, NoMapToExport, Icon: EnDialogIcon.Information);
 
   /// <summary>Logger for this class.</summary>
   private static readonly Logger Log = GlobalLogger.GetLogger(nameof(MapsPanelModel));
@@ -102,7 +120,7 @@ public sealed class MapsPanelModel
   private Action? _onWorkDone;
 
   /// <summary>Describes a failure of <see cref="_work"/>.</summary>
-  private Func<Exception, string>? _describeFailure;
+  private Func<Exception, MapsNotice>? _describeFailure;
 
   /// <summary>
   /// Creates the model.
@@ -315,7 +333,7 @@ public sealed class MapsPanelModel
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
     {
       Log.Warning($"Maps: Could not list \"{directory}\" - {exception.Message}");
-      if (report) _dialog.OpenNotice(ProblemTitle, $"The directory \"{directory}\" cannot be opened.\n{exception.Message}");
+      if (report) Notice(new MapsNotice(ProblemTitle, $"The directory\n{Bold(directory)}\ncannot be opened.", exception.Message));
       return false;
     }
 
@@ -354,7 +372,7 @@ public sealed class MapsPanelModel
     if (ReportCorrection()) return;
     if (!_target.CanImport)
     {
-      _dialog.OpenNotice(ProblemTitle, ImportBlocked);
+      Notice(new MapsNotice(ProblemTitle, ImportBlocked));
       return;
     }
 
@@ -374,19 +392,19 @@ public sealed class MapsPanelModel
     if (ReportCorrection()) return;
     if (!MapFileName.TryCreate(ExportName, out string? fileName, out string? problem))
     {
-      _dialog.OpenNotice(ProblemTitle, problem);
+      Notice(new MapsNotice(ProblemTitle, problem));
       return;
     }
     if (_currentWorld() == null)
     {
-      _dialog.OpenNotice(ProblemTitle, NoMapToExport);
+      Notice(NoMapNotice);
       return;
     }
 
     string path = Path.Combine(Listing.Directory, fileName);
     if (_files.Exists(path))
-      _dialog.Open(OverwriteTitle, $"\"{fileName}\" already exists in this directory. Replace it?", OverwriteConfirmText,
-                   () => StartExport(path));
+      _dialog.Open(OverwriteTitle, $"The file\n{Bold(path)}\nalready exists. Replace it?", OverwriteConfirmText,
+                   () => StartExport(path), EnDialogWidth.Wide, EnDialogIcon.Warning);
     else StartExport(path);
   }
 
@@ -398,7 +416,7 @@ public sealed class MapsPanelModel
     if (_work is not { IsCompleted: true } work) return;
 
     Action? onDone = _onWorkDone;
-    Func<Exception, string>? describe = _describeFailure;
+    Func<Exception, MapsNotice>? describe = _describeFailure;
     _work = null;
     _onWorkDone = null;
     _describeFailure = null;
@@ -407,7 +425,7 @@ public sealed class MapsPanelModel
     {
       Log.Warning($"Maps: {exception}");
       Refresh(); // the file or directory may be gone
-      _dialog.OpenNotice(ProblemTitle, describe?.Invoke(exception) ?? exception.Message);
+      Notice(describe?.Invoke(exception) ?? new MapsNotice(ProblemTitle, "The operation failed.", exception.Message));
       return;
     }
     onDone?.Invoke();
@@ -423,7 +441,7 @@ public sealed class MapsPanelModel
     LilWorld? world = _currentWorld();
     if (world == null)
     {
-      _dialog.OpenNotice(ProblemTitle, NoMapToExport);
+      Notice(NoMapNotice);
       return;
     }
 
@@ -433,7 +451,7 @@ public sealed class MapsPanelModel
             _target.ReportExport(path);
             Complete();
           },
-          exception => $"The map could not be written to \"{path}\".\n{exception.Message}");
+          exception => new MapsNotice(ProblemTitle, $"The map could not be written to\n{Bold(path)}", exception.Message));
   }
 
   /// <summary>
@@ -444,7 +462,7 @@ public sealed class MapsPanelModel
   {
     if (!_target.Import(map))
     {
-      _dialog.OpenNotice(ProblemTitle, ImportBlocked);
+      Notice(new MapsNotice(ProblemTitle, ImportBlocked));
       Changed();
       return;
     }
@@ -456,12 +474,12 @@ public sealed class MapsPanelModel
   /// </summary>
   /// <param name="path">Full path of the file.</param>
   /// <param name="exception">Failure.</param>
-  /// <returns>Notice text.</returns>
-  private static string ImportFailure(string path, Exception exception) => exception switch
+  /// <returns>Notice.</returns>
+  private static MapsNotice ImportFailure(string path, Exception exception) => exception switch
   {
-    FileNotFoundException or DirectoryNotFoundException => $"The file \"{path}\" no longer exists.",
-    InvalidDataException => $"The file \"{path}\" is not a valid map file.\n{exception.Message}",
-    _ => $"The file \"{path}\" could not be imported.\n{exception.Message}",
+    FileNotFoundException or DirectoryNotFoundException => new(ProblemTitle, $"The file\n{Bold(path)}\nno longer exists."),
+    InvalidDataException => new(InvalidFileTitle, $"The file\n{Bold(path)}\nis not a valid map file.", exception.Message),
+    _ => new(ProblemTitle, $"The file\n{Bold(path)}\ncould not be imported.", exception.Message),
   };
 
   /// <summary>
@@ -470,7 +488,7 @@ public sealed class MapsPanelModel
   /// <param name="work">Work (file access).</param>
   /// <param name="onDone">Runs on the game thread after it succeeded.</param>
   /// <param name="describeFailure">Describes a failure for the notice.</param>
-  private void Start(Action work, Action onDone, Func<Exception, string> describeFailure)
+  private void Start(Action work, Action onDone, Func<Exception, MapsNotice> describeFailure)
   {
     _onWorkDone = onDone;
     _describeFailure = describeFailure;
@@ -495,13 +513,27 @@ public sealed class MapsPanelModel
   private bool ReportCorrection()
   {
     if (_correctedFrom == null) return false;
-    _dialog.OpenNotice(ProblemTitle,
-      $"The directory \"{_correctedFrom}\" does not exist, so \"{Directory}\" is shown instead. Check it and try again.");
+    Notice(new MapsNotice(ProblemTitle,
+      $"The directory\n{Bold(_correctedFrom)}\ndoes not exist, so this one is shown instead:\n{Bold(Directory ?? string.Empty)}\nCheck it and try again."));
     _correctedFrom = null;
     return true;
   }
 
   #endregion
+
+  /// <summary>
+  /// Shows a notice; wide, because Maps notices often hold full paths.
+  /// </summary>
+  /// <param name="notice">Notice.</param>
+  private void Notice(MapsNotice notice) =>
+    _dialog.OpenNotice(notice.Title, notice.Message, EnDialogWidth.Wide, notice.Icon, notice.Detail);
+
+  /// <summary>
+  /// Marks a path (or name) as bold in a notice.
+  /// </summary>
+  /// <param name="text">Path.</param>
+  /// <returns>Marked text.</returns>
+  private static string Bold(string text) => DialogMarkup.Bold(text);
 
   /// <summary>Marks the shown state as changed.</summary>
   private void Changed() => Version++;

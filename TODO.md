@@ -1,5 +1,6 @@
 # Current
 
+
 # Later
 
 - Apparently, it is possible to show Gum text in 3D while it being still hidden by geometry via render target.

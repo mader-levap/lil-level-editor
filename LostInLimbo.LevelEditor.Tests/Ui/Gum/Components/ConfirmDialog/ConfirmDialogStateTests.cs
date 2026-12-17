@@ -1,3 +1,4 @@
+using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.ConfirmDialog;
 
 namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.Components.ConfirmDialog;
@@ -102,17 +103,37 @@ public sealed class ConfirmDialogStateTests
     // Arrange
     var state = new ConfirmDialogState();
 
-    // Act + Assert: Notice.
-    state.OpenNotice("Maps", "Something went wrong.");
+    // Act + Assert: Wide notice.
+    state.OpenNotice("Maps", "Something went wrong.", EnDialogWidth.Wide, detail: "  Disk full.  ");
     Assert.True(state.IsOpen);
+    Assert.Equal(EnDialogWidth.Wide, state.Width);
+    Assert.Equal(EnDialogIcon.Warning, state.Icon);
+    Assert.Equal("Disk full.", state.Detail);
     Assert.False(state.HasCancel);
     Assert.Equal(ConfirmDialogState.NoticeConfirmText, state.ConfirmText);
     Assert.Equal("Something went wrong.", state.Message);
     state.Confirm();
     Assert.False(state.IsOpen);
+    Assert.Equal(EnDialogWidth.Normal, state.Width);
+    Assert.Equal(EnDialogIcon.None, state.Icon);
+    Assert.Empty(state.Detail);
 
-    // Act + Assert: Question.
+    // Act + Assert: Question of normal width, with the information icon and no detail.
     state.Open("Delete", "Sure?", "Delete", () => { });
     Assert.True(state.HasCancel);
+    Assert.Equal(EnDialogWidth.Normal, state.Width);
+    Assert.Equal(EnDialogIcon.Information, state.Icon);
+    Assert.Empty(state.Detail);
+  }
+
+  /// <summary>
+  /// Markup helpers write Gum's BBCode tags; colors are opaque hex.
+  /// </summary>
+  [Fact]
+  public void DialogMarkup_WritesTags()
+  {
+    // Act + Assert
+    Assert.Equal("[IsBold=true]C:\\a[/IsBold]", DialogMarkup.Bold("C:\\a"));
+    Assert.Equal("[Color=0xB4080D]why[/Color]", DialogMarkup.Colored("why", new UiRgba(0xB4, 0x08, 0x0D, 0x10)));
   }
 }
