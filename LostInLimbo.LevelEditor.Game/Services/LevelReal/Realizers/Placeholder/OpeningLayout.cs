@@ -22,8 +22,8 @@ public sealed record OpeningBoxes(IReadOnlyList<LevelBox> Frame, LevelBox? Sill,
 /// The frame is exactly the opening's inset bands in the panel frame: jambs at min and max U over the
 /// full height, sill and lintel at min and max V between the jambs (so no member overlaps another). A
 /// zero margin gives no member. The bottom member (window sill, door threshold) is returned on its own,
-/// so it can be coloured differently. The frame stands <see cref="FrameProtrusion"/> proud of both wall
-/// surfaces; it stays inside the opening's rect, so it never overlaps the walls around it.
+/// so it can be coloured differently. The frame stands <see cref="OpeningPieceData.FrameProtrusion"/> proud of both
+/// wall surfaces; it stays inside the opening's rect, so it never overlaps the walls around it.
 /// <para>
 /// A part of a wide window (joined openings) has no jamb on a joined side; its sill, lintel and glass
 /// reach that edge instead, so they meet the neighbouring part flush and the parts read as one window.
@@ -31,9 +31,6 @@ public sealed record OpeningBoxes(IReadOnlyList<LevelBox> Frame, LevelBox? Sill,
 /// </remarks>
 public static class OpeningLayout
 {
-  /// <summary>How far the frame stands out of each wall surface, metres.</summary>
-  public const float FrameProtrusion = 0.02f;
-
   /// <summary>
   /// Thickness of the glass pane's placement box, metres; centred on the wall plane. The pane itself is drawn
   /// flat, so this only sizes the box (bounds).
@@ -50,7 +47,7 @@ public static class OpeningLayout
   /// <param name="joined">Sides joined to a neighbouring part of the same wide opening; no jamb there.</param>
   /// <returns>Frame members, sill and glass, Stride coordinates.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
-  /// <exception cref="ArgumentOutOfRangeException">The size or depth is not positive.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">The size or depth is not positive, or the frame protrusion is negative or not finite.</exception>
   public static OpeningBoxes Layout(NumVector3 position, NumQuaternion rotation, OpeningPieceData data, bool withGlass,
                                   EnJoinedSides joined = EnJoinedSides.None)
   {
@@ -58,6 +55,10 @@ public static class OpeningLayout
     if (!(data.Width > 0.0f) || !(data.Height > 0.0f) || !(data.Depth > 0.0f))
     {
       throw new ArgumentOutOfRangeException(nameof(data), data, "Width, height and depth must be positive.");
+    }
+    if (!(data.FrameProtrusion >= 0.0f) || !float.IsFinite(data.FrameProtrusion))
+    {
+      throw new ArgumentOutOfRangeException(nameof(data), data, "Frame protrusion must be finite and not negative.");
     }
 
     // A joined side has no margin: the clear area (and with it sill, lintel and glass) reaches that edge.
@@ -67,7 +68,7 @@ public static class OpeningLayout
     float width = data.Width, height = data.Height;
     float clearMinX = marginMinU, clearMaxX = width - marginMaxU;
     float clearMinZ = data.Inset.MinV, clearMaxZ = height - data.Inset.MaxV;
-    float frameHalfDepth = data.Depth / 2.0f + FrameProtrusion;
+    float frameHalfDepth = data.Depth / 2.0f + data.FrameProtrusion;
 
     var frame = new List<LevelBox>();
 

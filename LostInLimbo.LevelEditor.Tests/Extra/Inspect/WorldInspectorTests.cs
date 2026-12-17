@@ -452,6 +452,7 @@ public sealed class WorldInspectorTests
     int hole = editor.AddOpening(new LilOpeningSpec
     {
       SpaceId = space, Rect = new LilFaceRect(EnDimension.Z, 3, 2, 0, 1, 1), Kind = EnOpeningKind.Hole, PassableFrom = EnOpeningPass.Both,
+      FrameProtrusion = 0.25f,
     });
     InspectSnapshot snapshot = Snapshot(new LilWorld { Map = editor.Map, RunId = 1 });
 
@@ -460,7 +461,7 @@ public sealed class WorldInspectorTests
     JsonElement openings = Ok(Ask(snapshot, "map/objects", ("kind", "openings"))).GetProperty("items");
     JsonElement cell = Ok(Ask(snapshot, "map/cell", ("space", space.ToString()), ("cell", "0,2,1")));
 
-    // Assert: The staircase's kind and shape by name, the hole's kind by name, and the cell's feature with its shape.
+    // Assert: The staircase's kind and shape by name, the hole's kind by name and its frame, and the cell's feature with its shape.
     JsonElement feature = features[0];
     Assert.True(feature.GetProperty("id").GetInt32() == stairs && feature.GetProperty("kind").GetString() == "Stairs",
       $"Feature: {feature.GetRawText()}");
@@ -472,6 +473,7 @@ public sealed class WorldInspectorTests
     }
     JsonElement opening = openings[0];
     Assert.True(opening.GetProperty("id").GetInt32() == hole && opening.GetProperty("kind").GetString() == "Hole", $"Opening: {opening.GetRawText()}");
+    Assert.True(opening.GetProperty("frameProtrusion").GetSingle() == 0.25f, $"Opening frame: {opening.GetRawText()}");
     Assert.True(cell.GetProperty("feature").GetProperty("shape").GetString() == "Straight", $"Cell: {cell.GetRawText()}");
   }
 

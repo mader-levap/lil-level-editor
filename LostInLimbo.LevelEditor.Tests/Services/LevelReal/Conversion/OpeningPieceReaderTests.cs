@@ -24,6 +24,9 @@ public sealed class OpeningPieceReaderTests
   /// <summary>The door's inset: 0.1 m jambs and lintel, 0.05 m threshold.</summary>
   private static readonly LilInset DoorInset = new(0.1f, 0.05f, 0.1f, 0.1f);
 
+  /// <summary>How far the door's frame stands out of the wall, metres.</summary>
+  private const float DoorProtrusion = 0.03f;
+
   /// <summary>
   /// Builds a map with a wall, a door cut into it and the door's piece.
   /// </summary>
@@ -50,6 +53,7 @@ public sealed class OpeningPieceReaderTests
       Rect = DoorRect,
       Kind = EnOpeningKind.Doorway,
       Inset = DoorInset,
+      FrameProtrusion = DoorProtrusion,
     });
     editor.AddPiece(new LilPieceSpec
     {
@@ -64,7 +68,7 @@ public sealed class OpeningPieceReaderTests
   }
 
   /// <summary>
-  /// A sound opening piece yields its opening's id, kind, size, depth and inset.
+  /// A sound opening piece yields its opening's id, kind, size, depth, inset and frame protrusion.
   /// </summary>
   [Fact]
   public void TryRead_SoundPiece_ReadsOpening()
@@ -77,7 +81,7 @@ public sealed class OpeningPieceReaderTests
 
     // Assert: Everything read, no problem.
     Assert.True(ok, problem);
-    Assert.Equal(new OpeningPieceData(openingId, EnOpeningKind.Doorway, 1.0f, 2.0f, Thickness, DoorInset), data);
+    Assert.Equal(new OpeningPieceData(openingId, EnOpeningKind.Doorway, 1.0f, 2.0f, Thickness, DoorInset, DoorProtrusion), data);
   }
 
   /// <summary>
@@ -140,6 +144,51 @@ public sealed class OpeningPieceReaderTests
     Assert.False(ok);
     Assert.Null(data);
     Assert.Contains("thickness", problem);
+  }
+
+  /// <summary>
+  /// A frame protrusion outside the library's range (a corrupt map) is reported, not handed to the layout.
+  /// </summary>
+  /// <param name="protrusion">Corrupt protrusion.</param>
+  [Theory]
+  [InlineData(-0.01f)]
+  [InlineData(0.5f)]
+  [InlineData(float.NaN)]
+  [InlineData(float.PositiveInfinity)]
+  public void TryRead_BadFrameProtrusion_ReportsProblem(float protrusion)
+  {
+    // Arrange: Corrupt the value after the map was built.
+    (LilMap map, int openingId) = BuildMap();
+    map.Openings[openingId - 1].FrameProtrusion = protrusion;
+
+    // Act
+    bool ok = OpeningPieceReader.TryRead(map, map.Pieces[0], out OpeningPieceData? data, out string? problem);
+
+    // Assert: Rejected with a reason.
+    Assert.False(ok);
+    Assert.Null(data);
+    Assert.Contains("frame protrusion", problem);
+  }
+
+  /// <summary>
+  /// Both ends of the valid range are read: a flush frame, and one just under the limit.
+  /// </summary>
+  /// <param name="protrusion">Valid protrusion.</param>
+  [Theory]
+  [InlineData(0.0f)]
+  [InlineData(0.499f)]
+  public void TryRead_FrameProtrusionInRange_IsRead(float protrusion)
+  {
+    // Arrange
+    (LilMap map, int openingId) = BuildMap();
+    map.Openings[openingId - 1].FrameProtrusion = protrusion;
+
+    // Act
+    bool ok = OpeningPieceReader.TryRead(map, map.Pieces[0], out OpeningPieceData? data, out string? problem);
+
+    // Assert: Read as it is.
+    Assert.True(ok, problem);
+    Assert.Equal(protrusion, data!.FrameProtrusion);
   }
 
   /// <summary>Tolerance of rebased margins and sizes, metres.</summary>

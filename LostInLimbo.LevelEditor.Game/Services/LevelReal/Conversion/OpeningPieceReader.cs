@@ -17,10 +17,12 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="Depth">Thickness of the boundary the opening cuts, metres.</param>
 /// <param name="Inset">Frame margins inside the piece (the opening's rect-relative inset less each edge's trim, at least 0);
 /// the clear area is what remains.</param>
-public sealed record OpeningPieceData(int OpeningId, EnOpeningKind Kind, float Width, float Height, float Depth, LilInset Inset);
+/// <param name="FrameProtrusion">How far the frame stands out of each wall surface, metres; 0 = flush.</param>
+public sealed record OpeningPieceData(int OpeningId, EnOpeningKind Kind, float Width, float Height, float Depth, LilInset Inset,
+                                      float FrameProtrusion);
 
 /// <summary>
-/// Reads an opening piece's opening, size, depth and inset from the map (UNDERTAKING_03, "Reading pieces").
+/// Reads an opening piece's opening, size, depth, inset and frame protrusion from the map (UNDERTAKING_03, "Reading pieces").
 /// Engine-free; a broken piece is reported with a reason, never guessed.
 /// </summary>
 /// <remarks>
@@ -36,6 +38,9 @@ public static class OpeningPieceReader
 
   /// <summary>Size of one cell edge, metres.</summary>
   private const float CellSize = LevelCoordinates.CellSize;
+
+  /// <summary>Upper limit (exclusive) of a frame's protrusion, metres: the library's rule for <see cref="LilOpening.FrameProtrusion"/>.</summary>
+  private const float MaxFrameProtrusion = 0.5f;
 
   /// <summary>How far a piece edge may lie outside its opening's rect (float noise), metres.</summary>
   private const float EdgeTolerance = 1e-4f;
@@ -105,6 +110,13 @@ public static class OpeningPieceReader
       return false;
     }
 
+    float protrusion = opening.FrameProtrusion;
+    if (!(protrusion >= 0.0f && protrusion < MaxFrameProtrusion)) // NaN fails too.
+    {
+      problem = $"opening {id} has frame protrusion {protrusion} (must be at least 0 and below {MaxFrameProtrusion})";
+      return false;
+    }
+
     // The piece's size is the trimmed rect's.
     float width = piece.Scale.X * CellSize, height = piece.Scale.Z * CellSize;
     if (!(float.IsFinite(width) && width > 0.0f && float.IsFinite(height) && height > 0.0f))
@@ -133,7 +145,7 @@ public static class OpeningPieceReader
       return false;
     }
 
-    data = new OpeningPieceData(id, opening.Kind, width, height, thickness, inset);
+    data = new OpeningPieceData(id, opening.Kind, width, height, thickness, inset, protrusion);
     problem = null;
     return true;
   }
