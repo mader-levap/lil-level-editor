@@ -17,17 +17,15 @@ public sealed record LadderParts(IReadOnlyList<LevelBox> Rails, IReadOnlyList<Le
 /// Lays out a <c>debug.feat.ladder</c> piece as two rails with rungs (UNDERTAKING_03, "Pieces by key"). Engine-free.
 /// </summary>
 /// <remarks>
-/// Local frame, library axes (Z up): the pivot is the bottom middle of the wall face the ladder stands on, on the
-/// floor; local +Y points away from the wall; the scale is (1, 1, height), the height reaching the floor above. The
-/// measures below are for scale 1 across; local X and Y are multiplied by the scale's X and Y. The rails stand
-/// <see cref="StandOff"/> off the wall and run the full height; a rung sits at every multiple of
-/// <see cref="RungSpacing"/> below the top, between the rails and centred in their depth.
+/// Local frame, library axes (Z up): the pivot is the bottom middle of the ladder's side at the wall, on the wall's
+/// surface and the floor; local +Y points away from the wall; the scale is (width, depth, height) in metres, the height
+/// reaching the floor above. The rails' outer faces are the width apart; they stand <see cref="StandOff"/> off the wall
+/// and run the full height; a rung sits at every multiple of <see cref="RungSpacing"/> below the top, between the rails
+/// and centred in their depth. In a ladder too small for these measures they shrink, so nothing leaves its width and
+/// depth: across to a third of the width per rail, and off the wall all in proportion to the depth.
 /// </remarks>
 public static class LadderLayout
 {
-  /// <summary>Width across the rails' outer faces, metres.</summary>
-  public const float Width = 0.45f;
-
   /// <summary>Rail cross-section (width and depth), metres.</summary>
   public const float RailSize = 0.05f;
 
@@ -45,7 +43,7 @@ public static class LadderLayout
   /// </summary>
   /// <param name="position">Piece position (the pivot), library frame.</param>
   /// <param name="rotation">Piece rotation, library frame.</param>
-  /// <param name="scale">Piece scale: X and Y multiply the ladder's measures, Z is its height in metres; each positive and finite.</param>
+  /// <param name="scale">Piece scale: the ladder's width, depth and height, metres; each positive and finite.</param>
   /// <returns>The parts, Stride coordinates.</returns>
   /// <exception cref="ArgumentOutOfRangeException">A scale component is not positive and finite.</exception>
   public static LadderParts Layout(NumVector3 position, NumQuaternion rotation, NumVector3 scale)
@@ -53,8 +51,9 @@ public static class LadderLayout
     if (!(IsSize(scale.X) && IsSize(scale.Y) && IsSize(scale.Z)))
       throw new ArgumentOutOfRangeException(nameof(scale), scale, "Each scale component must be positive and finite.");
     float height = scale.Z;
-    float outer = Width / 2.0f * scale.X, inner = (Width / 2.0f - RailSize) * scale.X;
-    float front = StandOff * scale.Y, back = (StandOff + RailSize) * scale.Y;
+    float outer = scale.X / 2.0f, inner = outer - MathF.Min(RailSize, scale.X / 3.0f);
+    float shrink = MathF.Min(1.0f, scale.Y / (StandOff + RailSize));
+    float front = StandOff * shrink, back = (StandOff + RailSize) * shrink;
 
     var rails = new[]
     {
@@ -62,7 +61,7 @@ public static class LadderLayout
       LocalFrame.ToStrideBox(position, rotation, new NumVector3(inner, front, 0.0f), new NumVector3(outer, back, height)),
     };
 
-    float middle = (front + back) / 2.0f, halfDepth = RungSize / 2.0f * scale.Y, halfHeight = RungSize / 2.0f;
+    float middle = (front + back) / 2.0f, halfDepth = RungSize / 2.0f * shrink, halfHeight = RungSize / 2.0f;
     var rungs = new List<LevelBox>();
     for (int index = 1; index * RungSpacing + halfHeight < height; index++)
     {

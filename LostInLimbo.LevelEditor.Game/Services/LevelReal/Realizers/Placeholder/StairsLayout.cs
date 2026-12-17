@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
@@ -20,27 +21,25 @@ public sealed record StairsParts(IReadOnlyList<LevelBox> Steps);
 /// Local frame, library axes (Z up): the pivot is the middle of the near end's bottom edge, on the lower floor; local
 /// +Y runs along the climb; the scale is (width, length, rise). With n = <see cref="StepCount"/> steps, step i (from 0)
 /// spans X [−width / 2, width / 2], Y [i · length / n, (i + 1) · length / n] and Z [0, (i + 1) · rise / n], so the steps
-/// tile the length without overlap and the last one is level with the floor it arrives at, beyond the far end.
+/// tile the length without overlap. The last one ends <see cref="TopStepDrop"/> below the floor it arrives at, beyond
+/// the far end: stairs may clip into that floor, and level tops would z-fight.
 /// </remarks>
 public static class StairsLayout
 {
-  /// <summary>Highest riser, metres: the same rule the library sizes and checks staircases by.</summary>
-  public const float MaxRiser = 0.18f;
-
-  /// <summary>Slack against float noise, so a rise of exactly k risers gives k steps.</summary>
-  private const float Slack = 1e-4f;
+  /// <summary>
+  /// How far the last step's top lies below the floor it arrives at, metres, so the two do not z-fight where the stairs
+  /// clip into the floor. At most half a riser, so the last step stays above the one before it.
+  /// </summary>
+  public const float TopStepDrop = 0.002f;
 
   /// <summary>
-  /// Number of steps of a rise: ceil(rise / <see cref="MaxRiser"/>), at least 1.
+  /// Number of steps of a rise: one per riser (<see cref="MapMetrics.Risers"/>), the rule the library sizes and checks
+  /// staircases by.
   /// </summary>
   /// <param name="rise">Rise, metres; positive and finite.</param>
   /// <returns>Step count.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="rise"/> is not positive and finite.</exception>
-  public static int StepCount(float rise)
-  {
-    if (!(float.IsFinite(rise) && rise > 0.0f)) throw new ArgumentOutOfRangeException(nameof(rise), rise, "The rise must be positive and finite.");
-    return Math.Max(1, (int)MathF.Ceiling(rise / MaxRiser - Slack));
-  }
+  public static int StepCount(float rise) => MapMetrics.Risers(rise);
 
   /// <summary>
   /// Lays out the steps.
@@ -60,9 +59,11 @@ public static class StairsLayout
     var steps = new LevelBox[count];
     for (int index = 0; index < count; index++)
     {
+      float top = (index + 1) * riser;
+      if (index == count - 1) top -= Math.Min(TopStepDrop, riser / 2.0f);
       steps[index] = LocalFrame.ToStrideBox(position, rotation,
         new NumVector3(-halfWidth, index * run, 0.0f),
-        new NumVector3(halfWidth, (index + 1) * run, (index + 1) * riser));
+        new NumVector3(halfWidth, (index + 1) * run, top));
     }
     return new StairsParts(steps);
   }

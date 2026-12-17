@@ -61,8 +61,28 @@ public sealed class StairsLayoutTests
   }
 
   /// <summary>
+  /// Stairs narrowed beside a wall are as wide as their scale says, centred on the pivot.
+  /// </summary>
+  /// <param name="width">Stairs width, metres.</param>
+  [Theory]
+  [InlineData(0.75f)]
+  [InlineData(0.925f)]
+  public void Layout_NarrowedStairs_HaveTheirWidth(float width)
+  {
+    // Act: The pivot in the middle of the width, off the wall.
+    StairsParts stairs = StairsLayout.Layout(new NumVector3(1.0f - width / 2, 0, 0), NumQuaternion.Identity, Scale with { X = width });
+
+    // Assert: Every step ends at the cell's edge and starts its width before it.
+    foreach (LevelBox step in stairs.Steps)
+    {
+      (NumVector3 min, NumVector3 max) = Bounds(step);
+      Assert.True(Near(min.X, 1.0f - width) && Near(max.X, 1.0f), $"Step spans X {min.X}..{max.X}.");
+    }
+  }
+
+  /// <summary>
   /// Unturned, the steps stand on the floor, tile the length from the pivot without gaps or overlap, rise one riser
-  /// each, span the width around the pivot, and the last one is level with the rise at the far end.
+  /// each, span the width around the pivot, and the last one ends the top step drop below the rise at the far end.
   /// </summary>
   [Fact]
   public void Layout_Unturned_StepsTileTheBoxUpToTheRise()
@@ -82,10 +102,31 @@ public sealed class StairsLayoutTests
       Assert.True(Near(min.X, pivot.X - 0.5f) && Near(max.X, pivot.X + 0.5f), $"Step {index} spans X {min.X}..{max.X}.");
       Assert.True(Near(min.Y, pivot.Y + index * Scale.Y / count) && Near(max.Y, pivot.Y + (index + 1) * Scale.Y / count),
         $"Step {index} spans Y {min.Y}..{max.Y}.");
-      Assert.True(Near(min.Z, pivot.Z) && Near(max.Z, pivot.Z + (index + 1) * Scale.Z / count), $"Step {index} spans Z {min.Z}..{max.Z}.");
+      float drop = index == count - 1 ? StairsLayout.TopStepDrop : 0.0f;
+      Assert.True(Near(min.Z, pivot.Z) && Near(max.Z, pivot.Z + (index + 1) * Scale.Z / count - drop), $"Step {index} spans Z {min.Z}..{max.Z}.");
     }
     (NumVector3 _, NumVector3 top) = Bounds(stairs.Steps[^1]);
-    Assert.True(Near(top.Y, pivot.Y + Scale.Y) && Near(top.Z, pivot.Z + Scale.Z), $"The last step ends at {top}.");
+    Assert.True(Near(top.Y, pivot.Y + Scale.Y) && Near(top.Z, pivot.Z + Scale.Z - StairsLayout.TopStepDrop), $"The last step ends at {top}.");
+  }
+
+  /// <summary>
+  /// The last step ends a hair below the rise, so it does not z-fight with the upper floor where the stairs clip into
+  /// it, yet stays above the step before it, however small the rise.
+  /// </summary>
+  [Theory]
+  [InlineData(3.0f)]
+  [InlineData(0.01f)]
+  [InlineData(0.001f)]
+  public void Layout_LastStep_EndsJustBelowTheRise(float rise)
+  {
+    // Act
+    StairsParts stairs = StairsLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, Scale with { Z = rise });
+
+    // Assert: Below the rise by at most 5 mm, and still a step of its own.
+    float top = Bounds(stairs.Steps[^1]).Max.Z;
+    float previousTop = stairs.Steps.Count > 1 ? Bounds(stairs.Steps[^2]).Max.Z : 0.0f;
+    Assert.True(top < rise && rise - top <= 0.005f, $"Rise {rise}: the last step ends at {top}.");
+    Assert.True(top > previousTop, $"Rise {rise}: the last step ends at {top}, the one before at {previousTop}.");
   }
 
   /// <summary>
@@ -100,11 +141,11 @@ public sealed class StairsLayoutTests
     // Act
     StairsParts stairs = StairsLayout.Layout(NumVector3.Zero, rotation, Scale);
 
-    // Assert: The first step starts at X 0, the last ends at X 5 at the full rise; all within Y ±0.5.
+    // Assert: The first step starts at X 0, the last ends at X 5 just below the full rise; all within Y ±0.5.
     (NumVector3 firstMin, NumVector3 firstMax) = Bounds(stairs.Steps[0]);
     (NumVector3 lastMin, NumVector3 lastMax) = Bounds(stairs.Steps[^1]);
     Assert.True(Near(firstMin.X, 0.0f) && firstMax.X < lastMin.X, $"First step X {firstMin.X}..{firstMax.X}, last from {lastMin.X}.");
-    Assert.True(Near(lastMax.X, Scale.Y) && Near(lastMax.Z, Scale.Z), $"Last step ends at {lastMax}.");
+    Assert.True(Near(lastMax.X, Scale.Y) && Near(lastMax.Z, Scale.Z - StairsLayout.TopStepDrop), $"Last step ends at {lastMax}.");
     Assert.True(Near(firstMin.Y, -0.5f) && Near(firstMax.Y, 0.5f), $"First step Y {firstMin.Y}..{firstMax.Y}.");
   }
 }

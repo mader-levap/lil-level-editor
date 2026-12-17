@@ -447,6 +447,7 @@ public sealed class WorldInspectorTests
     {
       SpaceId = space, Kind = EnFeatureKind.Stairs, Box = new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 5, 4)),
       Direction = EnDir.N, Shape = EnFeatureShape.Straight,
+      OuterMin = new System.Numerics.Vector3(0.25f, 0, 0), OuterMax = new System.Numerics.Vector3(1, 5, 4),
     });
     int hole = editor.AddOpening(new LilOpeningSpec
     {
@@ -464,6 +465,11 @@ public sealed class WorldInspectorTests
     Assert.True(feature.GetProperty("id").GetInt32() == stairs && feature.GetProperty("kind").GetString() == "Stairs",
       $"Feature: {feature.GetRawText()}");
     Assert.True(feature.GetProperty("shape").GetString() == "Straight", $"Feature shape: {feature.GetRawText()}");
+    foreach (JsonElement shown in new[] { feature, cell.GetProperty("feature") })
+    {
+      Assert.True(shown.GetProperty("outerMin").GetRawText() == "[0.25,0,0]" && shown.GetProperty("outerMax").GetRawText() == "[1,5,4]",
+        $"Outer box: {shown.GetRawText()}");
+    }
     JsonElement opening = openings[0];
     Assert.True(opening.GetProperty("id").GetInt32() == hole && opening.GetProperty("kind").GetString() == "Hole", $"Opening: {opening.GetRawText()}");
     Assert.True(cell.GetProperty("feature").GetProperty("shape").GetString() == "Straight", $"Cell: {cell.GetRawText()}");
