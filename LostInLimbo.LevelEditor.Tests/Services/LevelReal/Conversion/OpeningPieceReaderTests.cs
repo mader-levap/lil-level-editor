@@ -141,4 +141,108 @@ public sealed class OpeningPieceReaderTests
     Assert.Null(data);
     Assert.Contains("thickness", problem);
   }
+
+  /// <summary>Tolerance of rebased margins and sizes, metres.</summary>
+  private const float Tolerance = 1e-5f;
+
+  /// <summary>
+  /// Builds the door map, then gives the opening a rect-relative inset and moves and scales its piece as the library
+  /// does after trimming.
+  /// </summary>
+  private static LilMap TrimmedDoor(LilInset inset, NumVector3 position, NumVector3 scale)
+  {
+    (LilMap map, int openingId) = BuildMap();
+    map.Openings[openingId - 1].Inset = inset;
+    map.Pieces[0].Position = position;
+    map.Pieces[0].Scale = scale;
+    return map;
+  }
+
+  /// <summary>Asserts every margin of an inset within <see cref="Tolerance"/>.</summary>
+  private static void AssertInset(LilInset expected, LilInset actual)
+  {
+    Assert.Equal(expected.MinU, actual.MinU, Tolerance);
+    Assert.Equal(expected.MinV, actual.MinV, Tolerance);
+    Assert.Equal(expected.MaxU, actual.MaxU, Tolerance);
+    Assert.Equal(expected.MaxV, actual.MaxV, Tolerance);
+  }
+
+  /// <summary>
+  /// A piece trimmed 0.25 m at min U (a corner by a 0.5 m wall) reads the piece's width, and the inset that reaches
+  /// past the trim is rebased onto the piece.
+  /// </summary>
+  [Fact]
+  public void TryRead_PieceTrimmedAtMinU_ReadsItsWidthAndRebasesTheInset()
+  {
+    // Arrange: Inset 0.35 m at min U (0.25 trim + 0.1 frame); piece from U 0.25, 0.75 m wide.
+    LilMap map = TrimmedDoor(new LilInset(0.35f, 0.05f, 0.1f, 0.1f), new NumVector3(0.25f, 0, 0), new NumVector3(0.75f, 1, 2));
+
+    // Act
+    bool ok = OpeningPieceReader.TryRead(map, map.Pieces[0], out OpeningPieceData? data, out string? problem);
+
+    // Assert: The piece's size; a 0.1 m jamb on the trimmed side, the other margins unchanged.
+    Assert.True(ok, problem);
+    Assert.Equal(0.75f, data!.Width, Tolerance);
+    Assert.Equal(2.0f, data.Height, Tolerance);
+    AssertInset(new LilInset(0.1f, 0.05f, 0.1f, 0.1f), data.Inset);
+  }
+
+  /// <summary>
+  /// A rect-relative margin the trim swallows becomes 0 on the piece (a hand-made map with a short inset).
+  /// </summary>
+  [Fact]
+  public void TryRead_MarginSmallerThanTheTrim_ClampsToZero()
+  {
+    // Arrange: 0.05 m at max U under a 0.25 m trim there.
+    LilMap map = TrimmedDoor(new LilInset(0.1f, 0.05f, 0.05f, 0.1f), NumVector3.Zero, new NumVector3(0.75f, 1, 2));
+
+    // Act
+    bool ok = OpeningPieceReader.TryRead(map, map.Pieces[0], out OpeningPieceData? data, out string? problem);
+
+    // Assert: No jamb at max U.
+    Assert.True(ok, problem);
+    AssertInset(new LilInset(0.1f, 0.05f, 0.0f, 0.1f), data!.Inset);
+  }
+
+  /// <summary>
+  /// A piece trimmed on V (raised by a slab below, cut by one above) is rebased on V too.
+  /// </summary>
+  [Fact]
+  public void TryRead_PieceTrimmedOnV_RebasesBottomAndTop()
+  {
+    // Arrange: Piece raised 0.2 m and cut 0.3 m at the top (1.5 m tall); inset 0.25 at the bottom, 0.4 at the top.
+    LilMap map = TrimmedDoor(new LilInset(0.1f, 0.25f, 0.1f, 0.4f), new NumVector3(0, 0, 0.2f), new NumVector3(1, 1, 1.5f));
+
+    // Act
+    bool ok = OpeningPieceReader.TryRead(map, map.Pieces[0], out OpeningPieceData? data, out string? problem);
+
+    // Assert: 1.5 m tall; 0.05 m at the bottom, 0.1 m at the top.
+    Assert.True(ok, problem);
+    Assert.Equal(1.5f, data!.Height, Tolerance);
+    AssertInset(new LilInset(0.1f, 0.05f, 0.1f, 0.1f), data.Inset);
+  }
+
+  /// <summary>
+  /// A piece reaching outside its rect, or one with a zero scale, is reported, not drawn.
+  /// </summary>
+  /// <param name="x">Piece position along U.</param>
+  /// <param name="width">Piece scale along U.</param>
+  /// <param name="expected">Expected part of the problem.</param>
+  [Theory]
+  [InlineData(-0.2f, 1.0f, "outside its rect")]
+  [InlineData(0.25f, 1.0f, "outside its rect")]
+  [InlineData(0.0f, 0.0f, "scale")]
+  public void TryRead_PieceOutsideItsRectOrFlat_ReportsProblem(float x, float width, string expected)
+  {
+    // Arrange
+    LilMap map = TrimmedDoor(DoorInset, new NumVector3(x, 0, 0), new NumVector3(width, 1, 2));
+
+    // Act
+    bool ok = OpeningPieceReader.TryRead(map, map.Pieces[0], out OpeningPieceData? data, out string? problem);
+
+    // Assert: Rejected with a reason.
+    Assert.False(ok);
+    Assert.Null(data);
+    Assert.Contains(expected, problem);
+  }
 }

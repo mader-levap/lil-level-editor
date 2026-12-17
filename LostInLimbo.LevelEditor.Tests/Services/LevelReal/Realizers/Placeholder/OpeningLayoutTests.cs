@@ -108,6 +108,28 @@ public sealed class OpeningLayoutTests
   }
 
   /// <summary>
+  /// A trimmed piece (narrower than a cell, as at a corner by a thick wall) keeps every member within its width.
+  /// </summary>
+  [Theory]
+  [MemberData(nameof(Panels))]
+  public void Layout_TrimmedWindow_StaysWithinItsWidth(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
+  {
+    // Arrange: 0.75 × 1 m window, 0.05 m frame all round.
+    var data = new OpeningPieceData(1, EnOpeningKind.Window, 0.75f, 1.0f, Depth, new LilInset(0.05f, 0.05f, 0.05f, 0.05f));
+
+    // Act
+    OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true);
+
+    // Assert: The max-U jamb ends at the piece's width; the glass spans 0.05..0.7.
+    float halfDepth = Depth / 2.0f + OpeningLayout.FrameProtrusion;
+    AssertSpan(Bounds(boxes.Frame[1]), axis, pivot, (0.7f, 0.75f), (0.0f, 1.0f), halfDepth);
+    (EnDimension uAxis, _) = InPlaneAxes(axis);
+    LibraryBox glass = Bounds(boxes.Glass!);
+    Assert.Equal(Along(pivot, uAxis) + 0.05f, Along(glass.Min, uAxis), Tolerance);
+    Assert.Equal(Along(pivot, uAxis) + 0.7f, Along(glass.Max, uAxis), Tolerance);
+  }
+
+  /// <summary>
   /// A zero bottom margin gives no sill.
   /// </summary>
   [Fact]

@@ -43,7 +43,7 @@ public static class OpeningLayout
   /// <summary>
   /// Lays out the boxes of an opening piece.
   /// </summary>
-  /// <param name="position">Piece position (pivot: the rect's minimum corner), library frame.</param>
+  /// <param name="position">Piece position (pivot: the piece's minimum corner, inside the rect when trimmed), library frame.</param>
   /// <param name="rotation">Piece rotation, library frame.</param>
   /// <param name="data">Opening data read from the map.</param>
   /// <param name="withGlass">Whether to add a glass pane over the clear area.</param>

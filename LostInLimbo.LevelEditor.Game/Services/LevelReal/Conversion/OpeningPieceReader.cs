@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using NumVector3 = System.Numerics.Vector3;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
@@ -11,16 +12,23 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </summary>
 /// <param name="OpeningId">Id of the opening.</param>
 /// <param name="Kind">Kind of the opening.</param>
-/// <param name="Width">Width of the opening's rect along U, metres.</param>
-/// <param name="Height">Height of the opening's rect along V, metres.</param>
+/// <param name="Width">Width of the piece along U, metres: the opening's rect less what perpendicular boundaries cover.</param>
+/// <param name="Height">Height of the piece along V, metres.</param>
 /// <param name="Depth">Thickness of the boundary the opening cuts, metres.</param>
-/// <param name="Inset">Frame margins inside the rect; the clear area is what remains.</param>
+/// <param name="Inset">Frame margins inside the piece (the opening's rect-relative inset less each edge's trim, at least 0);
+/// the clear area is what remains.</param>
 public sealed record OpeningPieceData(int OpeningId, EnOpeningKind Kind, float Width, float Height, float Depth, LilInset Inset);
 
 /// <summary>
 /// Reads an opening piece's opening, size, depth and inset from the map (UNDERTAKING_03, "Reading pieces").
 /// Engine-free; a broken piece is reported with a reason, never guessed.
 /// </summary>
+/// <remarks>
+/// The library draws an opening over its rect less the strips perpendicular boundaries cover (a wall at a corner, a
+/// slab above or below): the piece's position is the trimmed minimum corner and its scale the trimmed size. The
+/// opening's inset stays measured from the rect, so each margin is rebased onto the piece by subtracting how far that
+/// piece edge lies inside the rect's (its trim); a margin the trim swallows becomes 0.
+/// </remarks>
 public static class OpeningPieceReader
 {
   /// <summary>Index of "no boundary" (open face).</summary>
@@ -28,6 +36,9 @@ public static class OpeningPieceReader
 
   /// <summary>Size of one cell edge, metres.</summary>
   private const float CellSize = LevelCoordinates.CellSize;
+
+  /// <summary>How far a piece edge may lie outside its opening's rect (float noise), metres.</summary>
+  private const float EdgeTolerance = 1e-4f;
 
   /// <summary>
   /// Reads the data of an opening piece.
@@ -94,9 +105,47 @@ public static class OpeningPieceReader
       return false;
     }
 
-    data = new OpeningPieceData(id, opening.Kind, rect.SizeU * CellSize, rect.SizeV * CellSize,
-                                thickness, opening.Inset);
+    // The piece's size is the trimmed rect's.
+    float width = piece.Scale.X * CellSize, height = piece.Scale.Z * CellSize;
+    if (!(float.IsFinite(width) && width > 0.0f && float.IsFinite(height) && height > 0.0f))
+    {
+      problem = $"opening {id}'s piece has scale {piece.Scale} (its width and height must be positive)";
+      return false;
+    }
+
+    // How far each piece edge lies inside the rect's edge, metres.
+    LilPoint corner = FaceAddressing.ToPoint(rect.Axis, rect.Plane, rect.MinU, rect.MinV);
+    NumVector3 offset = (piece.Position - new NumVector3(corner.X, corner.Y, corner.Z)) * CellSize;
+    float trimMinU = Along(offset, rect.Axis.GetU()), trimMinV = Along(offset, rect.Axis.GetV());
+    float trimMaxU = rect.SizeU * CellSize - trimMinU - width, trimMaxV = rect.SizeV * CellSize - trimMinV - height;
+    if (Math.Min(Math.Min(trimMinU, trimMaxU), Math.Min(trimMinV, trimMaxV)) < -EdgeTolerance)
+    {
+      problem = $"opening {id}'s piece (at {piece.Position}, scale {piece.Scale}) reaches outside its rect";
+      return false;
+    }
+
+    LilInset rectInset = opening.Inset;
+    var inset = new LilInset(Rebase(rectInset.MinU, trimMinU), Rebase(rectInset.MinV, trimMinV),
+                             Rebase(rectInset.MaxU, trimMaxU), Rebase(rectInset.MaxV, trimMaxV));
+    if (!(inset.MinU + inset.MaxU < width && inset.MinV + inset.MaxV < height))
+    {
+      problem = $"opening {id}'s inset leaves no clear area in its piece";
+      return false;
+    }
+
+    data = new OpeningPieceData(id, opening.Kind, width, height, thickness, inset);
     problem = null;
     return true;
   }
+
+  /// <summary>The component of a vector along an axis.</summary>
+  private static float Along(NumVector3 vector, EnDimension axis) => axis switch
+  {
+    EnDimension.X => vector.X,
+    EnDimension.Y => vector.Y,
+    _ => vector.Z,
+  };
+
+  /// <summary>A rect-relative margin rebased onto a piece edge that lies <paramref name="trim"/> inside the rect's; at least 0.</summary>
+  private static float Rebase(float margin, float trim) => Math.Max(0.0f, margin - Math.Max(0.0f, trim));
 }
