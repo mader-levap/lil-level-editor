@@ -12,6 +12,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 /// <remarks>
 /// Phase E2 covers face pieces and finishes, E3 openings, E4 entities, lamps and lights; UNDERTAKING_03a S2 the
 /// bookcase, books and vases; G1 the thick wall and small pictures.
+/// Besides the fixed finish keys, <see cref="CustomFinishPrefix"/> followed by a <c>#rrggbb</c> colour gives any colour
+/// (used by the library's picture tool, so its maps look like its pictures).
 /// </remarks>
 public static class DebugAssetCatalog
 {
@@ -109,6 +111,18 @@ public static class DebugAssetCatalog
 
   /// <summary>Finish key of exterior walls.</summary>
   public const string FacadeFinishKey = "debug.fin.facade";
+
+  /// <summary>
+  /// Start of a custom finish key: followed by exactly <c>#rrggbb</c> (hex digits in either case), for example
+  /// <c>debug.fin.custom.#c3cad3</c>. Anything else after it is an unknown finish.
+  /// </summary>
+  public const string CustomFinishPrefix = "debug.fin.custom.";
+
+  /// <summary>Length of a custom finish colour, <c>#rrggbb</c>.</summary>
+  private const int CustomColorLength = 7;
+
+  /// <summary>Hex digits per colour channel.</summary>
+  private const int HexDigitsPerChannel = 2;
 
   #endregion
 
@@ -423,10 +437,15 @@ public static class DebugAssetCatalog
   /// Colour of a face side by its finish key.
   /// </summary>
   /// <param name="finishKey">Finish key; null or empty for no finish (finish 0).</param>
-  /// <returns>The finish's colour, <see cref="NoFinishColor"/> for none, <see cref="LevelRealColors.Error"/> for an unknown key.</returns>
+  /// <returns>
+  /// The finish's colour, the colour of a valid custom key (<see cref="CustomFinishPrefix"/>), <see cref="NoFinishColor"/>
+  /// for none, <see cref="LevelRealColors.Error"/> for an unknown key.
+  /// </returns>
   public static Color FinishColor(string? finishKey)
   {
     if (string.IsNullOrEmpty(finishKey)) return NoFinishColor;
+    if (finishKey.StartsWith(CustomFinishPrefix, StringComparison.Ordinal))
+      return TryParseCustomColor(finishKey.Substring(CustomFinishPrefix.Length), out Color custom) ? custom : LevelRealColors.Error;
 
     return finishKey switch
     {
@@ -438,6 +457,36 @@ public static class DebugAssetCatalog
       _ => LevelRealColors.Error,
     };
   }
+
+  /// <summary>
+  /// Reads the colour of a custom finish key.
+  /// </summary>
+  /// <param name="hex">What follows <see cref="CustomFinishPrefix"/>: exactly <c>#rrggbb</c>, hex digits in either case.</param>
+  /// <param name="color">The opaque colour; default when the text is not such a colour.</param>
+  /// <returns>True for a valid colour.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="hex"/> is null.</exception>
+  public static bool TryParseCustomColor(string hex, out Color color)
+  {
+    ArgumentNullException.ThrowIfNull(hex);
+    color = default;
+    if (hex.Length != CustomColorLength || hex[0] != '#') return false;
+    for (int index = 1; index < hex.Length; index++)
+    {
+      if (!char.IsAsciiHexDigit(hex[index])) return false;
+    }
+
+    color = new Color(Channel(hex, 1), Channel(hex, 1 + HexDigitsPerChannel), Channel(hex, 1 + 2 * HexDigitsPerChannel));
+    return true;
+  }
+
+  /// <summary>
+  /// One colour channel of checked <c>#rrggbb</c> text.
+  /// </summary>
+  /// <param name="hex">The text; its digits are known to be hex.</param>
+  /// <param name="start">Index of the channel's first digit.</param>
+  /// <returns>The channel.</returns>
+  private static byte Channel(string hex, int start) =>
+    byte.Parse(hex.AsSpan(start, HexDigitsPerChannel), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture);
 }
 
 /// <summary>

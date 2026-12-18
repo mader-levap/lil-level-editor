@@ -51,6 +51,43 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
+  /// A custom finish with a <c>#rrggbb</c> colour is drawn in that colour, in either letter case.
+  /// </summary>
+  [Theory]
+  [InlineData("#c3cad3", 195, 202, 211)]
+  [InlineData("#C3CAD3", 195, 202, 211)]
+  [InlineData("#000000", 0, 0, 0)]
+  [InlineData("#ffffff", 255, 255, 255)]
+  public void FinishColor_CustomHexColour_IsThatColour(string hex, int red, int green, int blue)
+  {
+    // Act + Assert: The custom key's colour, opaque.
+    Assert.Equal(new Color((byte)red, (byte)green, (byte)blue), DebugAssetCatalog.FinishColor(DebugAssetCatalog.CustomFinishPrefix + hex));
+  }
+
+  /// <summary>
+  /// A custom finish without exactly <c>#rrggbb</c> after the prefix is the error colour.
+  /// </summary>
+  [Theory]
+  [InlineData("debug.fin.custom.")]
+  [InlineData("debug.fin.custom.#abc")]
+  [InlineData("debug.fin.custom.#c3cad3ff")]
+  [InlineData("debug.fin.custom.c3cad3")]
+  [InlineData("debug.fin.custom.0c3cad3")]
+  [InlineData("debug.fin.custom.#c3cad")]
+  [InlineData("debug.fin.custom.#g3cad3")]
+  [InlineData("debug.fin.custom. #c3cad3")]
+  [InlineData("debug.fin.custom.#c3cad3 ")]
+  [InlineData("debug.fin.custom.#+3cad3")]
+  [InlineData("debug.fin.custom.#c3-ad3")]
+  [InlineData("debug.fin.customx#c3cad3")]
+  [InlineData("debug.fin.custom#c3cad3")]
+  public void FinishColor_CustomWithoutHexColour_IsMagenta(string key)
+  {
+    // Act + Assert: Anything but a valid colour is an error.
+    Assert.Equal(LevelRealColors.Error, DebugAssetCatalog.FinishColor(key));
+  }
+
+  /// <summary>
   /// Doors and windows are opening pieces with their frame colours; only windows have glass.
   /// </summary>
   [Fact]
