@@ -3,7 +3,7 @@
     "lil-editor": {
       "type": "stdio",
       "command": "dotnet",
-      "args": ["run", "--project", "LostInLimbo.LevelEditor.Mcp", "--verbosity", "quiet"]
+      "args": ["run", "--project", "LostInLimbo.LevelEditor.Mcp", "--artifacts-path", "Bin/McpServer", "--verbosity", "quiet"]
     }
   }
 }

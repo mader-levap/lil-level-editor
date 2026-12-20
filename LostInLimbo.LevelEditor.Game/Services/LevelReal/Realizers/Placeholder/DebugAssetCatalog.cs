@@ -112,6 +112,9 @@ public static class DebugAssetCatalog
   /// <summary>Finish key of exterior walls.</summary>
   public const string FacadeFinishKey = "debug.fin.facade";
 
+  /// <summary>Finish key of the fundament: a floor's underside with outside below it.</summary>
+  public const string FundamentFinishKey = "debug.fin.fundament";
+
   /// <summary>
   /// Start of a custom finish key: followed by exactly <c>#rrggbb</c> (hex digits in either case), for example
   /// <c>debug.fin.custom.#c3cad3</c>. Anything else after it is an unknown finish.
@@ -145,6 +148,9 @@ public static class DebugAssetCatalog
 
   /// <summary>Colour of <see cref="FacadeFinishKey"/>: stone.</summary>
   public static readonly Color FacadeColor = new(170, 160, 145);
+
+  /// <summary>Colour of <see cref="FundamentFinishKey"/>: teal green (#3f8f7f), apart from walls, floors and roofs.</summary>
+  public static readonly Color FundamentColor = new(63, 143, 127);
 
   /// <summary>Colour of door frames: dark wood brown.</summary>
   public static readonly Color DoorFrameColor = new(90, 60, 35);
@@ -454,6 +460,7 @@ public static class DebugAssetCatalog
       WoodFloorFinishKey => WoodFloorColor,
       RoofFinishKey => RoofColor,
       FacadeFinishKey => FacadeColor,
+      FundamentFinishKey => FundamentColor,
       _ => LevelRealColors.Error,
     };
   }

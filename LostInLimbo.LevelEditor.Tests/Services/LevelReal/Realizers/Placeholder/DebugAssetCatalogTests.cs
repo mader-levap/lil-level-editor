@@ -36,6 +36,7 @@ public sealed class DebugAssetCatalogTests
     Assert.Equal(DebugAssetCatalog.WoodFloorColor, DebugAssetCatalog.FinishColor("debug.fin.floor.wood"));
     Assert.Equal(DebugAssetCatalog.RoofColor, DebugAssetCatalog.FinishColor("debug.fin.roof"));
     Assert.Equal(DebugAssetCatalog.FacadeColor, DebugAssetCatalog.FinishColor("debug.fin.facade"));
+    Assert.Equal(DebugAssetCatalog.FundamentColor, DebugAssetCatalog.FinishColor("debug.fin.fundament"));
   }
 
   /// <summary>
