@@ -65,8 +65,10 @@ public sealed class GumMapsTab
   /// <summary>Rows shown in the view (the model's at the last sync).</summary>
   private IReadOnlyList<MapsEntry> _shownEntries = [];
 
-  /// <summary>Whether the directory box had focus at the last update.</summary>
-  private bool _directoryBoxWasFocused;
+  /// <summary>
+  /// Whether code is taking focus from the directory box (Enter, hiding); its <c>LostFocus</c> must then not commit.
+  /// </summary>
+  private bool _unfocusingByCode;
 
   /// <summary>Row clicked and not yet acted on (acted on in <see cref="Update"/>, outside Gum's event); -1 when none.</summary>
   private int _clickedRow = -1;
@@ -106,6 +108,7 @@ public sealed class GumMapsTab
 
     _directoryBox = new TextBox { Placeholder = "Directory" };
     _directoryBox.EditCommitted += (_, _) => CommitDirectory(byFocusLoss: false);
+    _directoryBox.LostFocus += (_, _) => OnDirectoryBoxLostFocus();
     stack.AddChild(CreateStretchedFormRow("Directory:", _directoryBox));
 
     _list = new ListBox
@@ -166,15 +169,12 @@ public sealed class GumMapsTab
   }
 
   /// <summary>
-  /// Follows the model and handles input polled per frame. Call every frame while this tab is shown.
+  /// Follows the model: acts on a clicked row, shows changes and enables the buttons. Call every frame while this tab is
+  /// shown.
   /// </summary>
   public void Update()
   {
     if (_directoryBox == null) return;
-
-    bool focused = _directoryBox.IsFocused;
-    if (_directoryBoxWasFocused && !focused) CommitDirectory(byFocusLoss: true);
-    _directoryBoxWasFocused = focused;
 
     if (_clickedRow >= 0)
     {
@@ -198,23 +198,66 @@ public sealed class GumMapsTab
   /// </summary>
   public void ReleaseInput()
   {
-    if (_directoryBox != null) _directoryBox.IsFocused = false;
+    UnfocusDirectoryBox();
     if (_nameBox != null) _nameBox.IsFocused = false;
     if (_list != null) _list.IsFocused = false;
-    _directoryBoxWasFocused = false;
     _clickedRow = -1;
   }
 
   /// <summary>
-  /// Commits the directory box.
+  /// Commits the directory box when the user leaves it (clicking elsewhere). Focus taken by code commits nothing.
+  /// </summary>
+  private void OnDirectoryBoxLostFocus()
+  {
+    if (!_unfocusingByCode) CommitDirectory(byFocusLoss: true);
+  }
+
+  /// <summary>
+  /// Takes focus from the directory box without committing it.
+  /// </summary>
+  private void UnfocusDirectoryBox()
+  {
+    if (_directoryBox is not { IsFocused: true }) return;
+    _unfocusingByCode = true;
+    try
+    {
+      _directoryBox.IsFocused = false;
+    }
+    finally
+    {
+      _unfocusingByCode = false;
+    }
+  }
+
+  /// <summary>
+  /// Commits the directory box, then shows the directory in use at once. The box then matches the model, so a second
+  /// commit of the same leave (the box's <c>LostFocus</c> and the action button's click, in either order) changes nothing.
   /// </summary>
   /// <param name="byFocusLoss">Whether the box was left (see <see cref="MapsPanelModel.CommitDirectory"/>).</param>
   private void CommitDirectory(bool byFocusLoss)
   {
     if (_directoryBox == null) return;
     _model.CommitDirectory(_directoryBox.Text, byFocusLoss);
-    if (!byFocusLoss) _directoryBox.IsFocused = false; // Enter ends typing; the blur commits nothing new
-    _directoryBoxWasFocused = _directoryBox.IsFocused;
+    if (!byFocusLoss) UnfocusDirectoryBox(); // Enter ends typing
+    SetDirectoryText(_model.Directory ?? string.Empty);
+  }
+
+  /// <summary>
+  /// Puts text into the directory box without it counting as typing.
+  /// </summary>
+  /// <param name="text">Text.</param>
+  private void SetDirectoryText(string text)
+  {
+    if (_directoryBox == null || _directoryBox.Text == text) return;
+    _syncing = true;
+    try
+    {
+      _directoryBox.Text = text;
+    }
+    finally
+    {
+      _syncing = false;
+    }
   }
 
   /// <summary>
