@@ -41,14 +41,14 @@ public sealed class WorldInspectorTests
 
   /// <summary>
   /// A world with two linked graph nodes and one space: two solid cells at (0..1, 0, 0), the second owned by area 1
-  /// (theme "home", tag "bathroom", realizes <see cref="NodeA"/>) and walled on its −X face; a removed area 2; one piece.
+  /// (theme "home", tag "f.bathroom", realizes <see cref="NodeA"/>) and walled on its −X face; a removed area 2; one piece.
   /// </summary>
   /// <returns>World.</returns>
   private static LilWorld BuildWorld()
   {
     var editor = new LevelMapEditor(new LilMap(), worldSeed: 1);
     int space = editor.AddSpace();
-    int area = editor.AddArea(new LilAreaSpec { SpaceId = space, Theme = "home", Tags = ["bathroom"], GraphNodeIds = [NodeA] });
+    int area = editor.AddArea(new LilAreaSpec { SpaceId = space, Theme = "home", Tags = ["f.bathroom"], GraphNodeIds = [NodeA] });
     int removedArea = editor.AddArea(new LilAreaSpec { SpaceId = space });
     editor.RemoveArea(removedArea);
 
@@ -365,7 +365,7 @@ public sealed class WorldInspectorTests
     Assert.Equal(1, live.GetProperty("total").GetInt32());
     JsonElement area = live.GetProperty("items")[0];
     Assert.Equal("home", area.GetProperty("themeName").GetString());
-    Assert.Equal("[\"bathroom\"]", area.GetProperty("tagNames").GetRawText());
+    Assert.Equal("[\"f.bathroom\"]", area.GetProperty("tagNames").GetRawText());
     Assert.Equal(1, area.GetProperty("area").GetProperty("id").GetInt32());
     Assert.Equal(2, all.GetProperty("total").GetInt32());
   }

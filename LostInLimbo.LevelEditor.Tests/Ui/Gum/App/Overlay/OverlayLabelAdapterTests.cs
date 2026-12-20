@@ -21,8 +21,8 @@ public sealed class OverlayLabelAdapterTests
     var anchor = new Vector3(1, 2, 3);
     var overlay = new OverlayLabel(anchor,
     [
-      new OverlayLabelRow("outside", new Color(0, 220, 255)),
-      new OverlayLabelRow("outside.rest", new Color(255, 230, 0, 128)),
+      new OverlayLabelRow("s.outside", new Color(0, 220, 255)),
+      new OverlayLabelRow("s.outside.rest", new Color(255, 230, 0, 128)),
     ]);
 
     // Act: Convert.
@@ -30,7 +30,7 @@ public sealed class OverlayLabelAdapterTests
 
     // Assert: Same anchor, rows in order, colours as UI colours.
     Assert.Equal(anchor, label.Anchor);
-    Assert.Equal(["outside", "outside.rest"], label.Rows.Select(row => row.Text));
+    Assert.Equal(["s.outside", "s.outside.rest"], label.Rows.Select(row => row.Text));
     Assert.Equal(new UiRgba(0, 220, 255), label.Rows[0].Color);
     Assert.Equal(new UiRgba(255, 230, 0, 128), label.Rows[1].Color);
   }

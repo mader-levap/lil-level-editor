@@ -13,7 +13,7 @@ public sealed class FramingBoundsTests
   private static readonly LilBox AreaBounds = new(new LilPoint(0, 0, 0), new LilPoint(4, 3, 2));
 
   /// <summary>One live area with <see cref="AreaBounds"/>.</summary>
-  private static readonly AreaOverlayItem[] Areas = [new AreaOverlayItem(1, 1, 0, AreaBounds, ["room"], 0)];
+  private static readonly AreaOverlayItem[] Areas = [new AreaOverlayItem(1, 1, 0, AreaBounds, ["s.room"], 0)];
 
   /// <summary>
   /// Drawn chunks are merged, and the areas are then ignored.

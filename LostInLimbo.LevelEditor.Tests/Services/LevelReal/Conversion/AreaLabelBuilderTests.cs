@@ -22,9 +22,9 @@ public sealed class AreaLabelBuilderTests
   /// <returns>outside (rank 0), inside (rank 0), outside.rest (rank 1).</returns>
   private static IReadOnlyList<AreaOverlayItem> PlaceholderAreas() =>
   [
-    new AreaOverlayItem(1, 1, 0, OutsideBounds, ["outside"], 0),
-    new AreaOverlayItem(2, 1, 1, InsideBounds, ["inside"], 0),
-    new AreaOverlayItem(3, 1, 1, OutsideBounds, ["outside.rest"], 1),
+    new AreaOverlayItem(1, 1, 0, OutsideBounds, ["s.outside"], 0),
+    new AreaOverlayItem(2, 1, 1, InsideBounds, ["s.inside"], 0),
+    new AreaOverlayItem(3, 1, 1, OutsideBounds, ["s.outside.rest"], 1),
   ];
 
   /// <summary>
@@ -41,13 +41,13 @@ public sealed class AreaLabelBuilderTests
 
     // Assert: The shared outside box lists outside then outside.rest, anchored where rank 1 is drawn.
     OverlayLabel outside = labels.Single(label => label.Rows.Count == 2);
-    Assert.Equal(["outside", "outside.rest"], outside.Rows.Select(row => row.Text));
+    Assert.Equal(["s.outside", "s.outside.rest"], outside.Rows.Select(row => row.Text));
     Assert.Equal([LevelRealColors.AreaColor(0), LevelRealColors.AreaColor(1)], outside.Rows.Select(row => row.Color));
     Assert.Equal(AreaOverlayLayout.LabelAnchor(OutsideBounds, AreaOverlayLayout.Grow(1)), outside.Anchor);
 
     // Assert: The room has one row, anchored at rank 0.
     OverlayLabel inside = labels.Single(label => label.Rows.Count == 1);
-    Assert.Equal("inside", inside.Rows[0].Text);
+    Assert.Equal("s.inside", inside.Rows[0].Text);
     Assert.Equal(LevelRealColors.AreaColor(1), inside.Rows[0].Color);
     Assert.Equal(AreaOverlayLayout.LabelAnchor(InsideBounds, AreaOverlayLayout.Grow(0)), inside.Anchor);
   }

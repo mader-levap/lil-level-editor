@@ -45,9 +45,9 @@ public sealed class AreaOverlayTests
 
   /// <summary>The placeholder map: outside (1), inside (2), outside.rest (3).</summary>
   private static LilMap PlaceholderMap() => BuildMap(
-    (0, OutsideBounds, ["outside"]),
-    (1, InsideBounds, ["inside"]),
-    (1, OutsideBounds, ["outside.rest"]));
+    (0, OutsideBounds, ["s.outside"]),
+    (1, InsideBounds, ["s.inside"]),
+    (1, OutsideBounds, ["s.outside.rest"]));
 
   /// <summary>
   /// Areas sharing a box are ranked by depth, then id; an area with its own box has rank 0.
@@ -61,7 +61,7 @@ public sealed class AreaOverlayTests
     // Assert: Ordered by depth, then id; outside rank 0, outside.rest rank 1 (same box), inside rank 0.
     Assert.Equal([1, 2, 3], items.Select(item => item.AreaId));
     Assert.Equal([0, 0, 1], items.Select(item => item.Rank));
-    Assert.Equal(["outside", "inside", "outside.rest"], items.Select(item => item.LabelText));
+    Assert.Equal(["s.outside", "s.inside", "s.outside.rest"], items.Select(item => item.LabelText));
   }
 
   /// <summary>
@@ -71,7 +71,7 @@ public sealed class AreaOverlayTests
   public void Collect_RemovedAndEmptyAreas_Skipped()
   {
     // Arrange: outside, an empty area, and a removed area with outside's box.
-    LilMap map = BuildMap((0, OutsideBounds, ["outside"]), (1, null, ["empty"]), (1, OutsideBounds, ["gone"]));
+    LilMap map = BuildMap((0, OutsideBounds, ["s.outside"]), (1, null, ["s.empty"]), (1, OutsideBounds, ["s.gone"]));
     map.Areas[2].Removed = true;
 
     // Act: Collect.
@@ -108,13 +108,13 @@ public sealed class AreaOverlayTests
   public void LabelText_SeveralTags_Joined()
   {
     // Arrange: An area with two tags.
-    LilMap map = BuildMap((0, OutsideBounds, ["storey", "bathroom"]));
+    LilMap map = BuildMap((0, OutsideBounds, ["s.storey", "f.bathroom"]));
 
     // Act: Collect.
     AreaOverlayItem item = Assert.Single(AreaOverlay.Collect(map));
 
     // Assert: Joined with ", " in tag order.
-    Assert.Equal("storey, bathroom", item.LabelText);
+    Assert.Equal("s.storey, f.bathroom", item.LabelText);
   }
 
   /// <summary>
@@ -132,9 +132,9 @@ public sealed class AreaOverlayTests
     // Assert: Outside box with rows outside, outside.rest; inside box with one row.
     Assert.Equal(2, groups.Count);
     Assert.Equal(OutsideBounds, groups[0].Bounds);
-    Assert.Equal(["outside", "outside.rest"], groups[0].Rows.Select(row => row.LabelText));
+    Assert.Equal(["s.outside", "s.outside.rest"], groups[0].Rows.Select(row => row.LabelText));
     Assert.Equal(InsideBounds, groups[1].Bounds);
-    Assert.Equal(["inside"], groups[1].Rows.Select(row => row.LabelText));
+    Assert.Equal(["s.inside"], groups[1].Rows.Select(row => row.LabelText));
   }
 
   /// <summary>
