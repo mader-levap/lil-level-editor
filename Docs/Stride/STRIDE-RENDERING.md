@@ -10,7 +10,7 @@ API names were checked by reflection against the 4.4.3 assemblies.
 
 ### Findings
 
-- **No custom shader is needed.** Stride's built-in material features cover all three debug materials:
+- **No custom shader is needed** for flat colours (textures by world position do need one, see section 8). Stride's built-in material features cover all three debug materials:
   - standard: `MaterialDiffuseMapFeature(ComputeColor)` + `MaterialDiffuseLambertModelFeature`, plus `MaterialGlossinessMapFeature` / `MaterialMetalnessMapFeature` / `MaterialSpecularMicrofacetModelFeature`;
   - emissive: the above plus `MaterialEmissiveMapFeature(ComputeColor) { Intensity = new ComputeFloat(i) }`;
   - glass: the above plus `MaterialTransparencyBlendFeature { Alpha = ComputeFloat, Tint = ComputeColor }`. A blend-transparent material goes into the compositor's existing **Transparent** stage (back-to-front sorted) on its own. No compositor change is needed.
@@ -200,6 +200,69 @@ Used in E5c: `Ui/Main/WorldLabelsScript` is added to the `UiMain` entity **in co
 
 - Colour space of `ComputeColor` in a runtime descriptor: settled, both paths match.
 - 3D labels: settled. Both label kinds are available (`Stride.UI` added).
+
+## 8. World-tiled textures, PNG loading and instancing
+
+Research for UNDERTAKING_03b, phase P1 (2026-12-22), on Stride **4.4.4**. Everything here ran in the app unless marked otherwise. The code is in `LostInLimbo.LevelEditor.Game/Spike/` (temporary). To run it, set the environment variable `LIL_SPIKE` to an output folder and start the editor: it writes images and `report.txt` there and closes itself. `LIL_SPIKE_ONLY=3,5` runs only those checks.
+
+### Custom shader in a material built in code
+
+- A `.sdsl` file under `Assets/` is compiled without being an asset itself. No Game Studio step is needed. The build also generates a class with its parameter keys (`ComputeColorWorldTiledKeys.TextureSize`).
+- The shader inherits `ComputeColor` and overrides `Compute()`. `PositionStream4` gives `streams.PositionWS`, `NormalStream` gives `streams.meshNormalWS`; both are correct for instances too. `DynamicTexture<TTexture, PerMaterial>` and `DynamicSampler<TSampler, PerMaterial>` bind texture and sampler.
+- In the material it is a `ComputeShaderClassColor`; `ComputeBinaryColor` multiplies it by the tint:
+
+  ```csharp
+  var texture = new ComputeColorParameterTexture();
+  texture.Texture.Texture = pattern;
+  var shader = new ComputeShaderClassColor { MixinReference = "ComputeColorWorldTiled" };
+  shader.Generics.Add("TTexture", texture);                            // order = order in the shader
+  shader.Generics.Add("TSampler", new ComputeColorParameterSampler()); // linear, wrapping
+  var diffuse = new ComputeBinaryColor(shader, new ComputeColor(tint), BinaryOperator.Multiply);
+  ```
+
+- **Pass the `ContentManager` to `Material.New`.** Without it the first draw crashes with a `NullReferenceException` in `DescriptorSet.Record`: the specular feature's own lookup texture then stays an unloaded stand-in.
+- **A value declared in `cbuffer PerMaterial` can change at run time**, per material and without a new shader: `material.Passes[0].Parameters.Set(ComputeColorWorldTiledKeys.TextureSize, 2.0f)`. It shows in the next frame.
+- The first draw waits until the shader is compiled. With an empty cache the app started about 3 s later; there were no frames with a stand-in effect.
+- The generated key class has no XML comments, so the build shows two CS1591 warnings per shader parameter file.
+
+### Textures from PNG files
+
+- `Image.Load(stream, loadAsSRGB: true)`, then `Texture.New2D` with one `DataBox` per mipmap level and `R8G8B8A8_UNorm_SRgb`. The colours are right: white × tint equals the flat material exactly (difference 0).
+- Mipmaps averaged in linear colour, on a wall seen at a flat angle, 15 to 60 m away:
+
+  | | Brightness | Change per 13 mm camera step |
+  |---|---|---|
+  | average colour of the image (target) | 62.0 | 0 |
+  | without mipmaps | 54.4 | 7.3 |
+  | mipmaps | 60.4 | 0.3 |
+  | mipmaps, anisotropic filter | 59.3 | 0.5 |
+
+- `Dispose` gives the memory back, once nothing drawn uses the texture any more.
+
+### Instancing
+
+One entity with a `ModelComponent` and an `InstancingComponent` draws all its instances in one call:
+
+```csharp
+var instances = new InstancingUserArray { ModelTransformUsage = ModelTransformUsage.Ignore };
+instances.UpdateWorldMatrices(matrices, matrices.Length);
+entity.Add(new InstancingComponent { Type = instances });
+```
+
+- **Lighting** equals that of `UnitCube` on all six sides, with the sun and with point lights (difference at most 2/255).
+- **The mesh needs the bounding box of a cube (±0.5 on every axis), also if it is flat.** Stride adds the mesh's *unrotated* size to the instances' positions. With its real, flat bounds the rectangle was missing in 28 of 84 views at the screen edge, with cube bounds in none.
+- **Shadows:** shadow maps are drawn without back-face culling, so one-sided rectangles block light from both sides. A room with both sides of its walls drawn matches one made of cubes, except for a few pixels on edges. **A room made of inner sides only lets light in along its corners**, as a thin bright line: a shell without thickness is too thin for the shadow bias.
+- **Joints:** walls whose rectangles meet edge to edge show no gaps (0 pixels in 30 views), also strips and far from the origin. Where one long edge meets several short ones, single pixels show through, about one per 1920 × 1080 view.
+- **Draw calls:** 1000 cubes need 5000 calls, 1000 instances need 5 (five passes each, presumably the image and four shadow cascades).
+- **Memory:** flat over 300 rebuilds with changing instance counts (239.6 MB of GPU memory throughout, as reported by Windows).
+
+### Measuring
+
+- `GraphicsDevice.BuffersMemory` falls with every rebuilt instanced group and becomes negative; reading textures back does the same to `TextureMemory`. Use Windows' counter `\GPU Process Memory(pid_*)\Dedicated Usage` instead.
+- `FrameTriangleCount` counts indices, so divide it by 3.
+- The tone mapping adapts its exposure. To compare images of different scenes, replace the `ToneMap` in the post effects by a new one with `AutoExposure = false`; changing the existing one has no effect.
+- FXAA turns tiny numeric differences into visible ones on single pixels (up to 39/255). Switch it off (`PostProcessingEffects.Antialiasing = null`) before comparing pixels.
+- The back buffer's alpha holds leftovers of the post effects. Set it to 255 before saving an image.
 
 ## Links
 

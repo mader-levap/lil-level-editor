@@ -15,6 +15,7 @@ using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Services.SystemInfo;
 using LostInLimbo.LevelEditor.Services.Window;
+using LostInLimbo.LevelEditor.Spike;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Theme;
 using Stride.Engine;
@@ -205,6 +206,8 @@ public sealed class LostInLimboEditor : Game
   protected override Task LoadContent()
   {
     EnsureGumInitialized();
+    // TEMPORARY: rectangle rendering spike; does nothing unless its environment variable is set.
+    RectangleSpike.StartIfRequested(this);
     return base.LoadContent();
   }
 
