@@ -445,7 +445,7 @@ public sealed class LevelGenServiceTests
       // Assert: The latest import is shown.
       Assert.Same(map, service.Imported());
       Assert.Equal(map == complete ? EnGenResult.Finished : EnGenResult.Paused, service.Status().Result);
-      Assert.Equal(map.World.Props?.TextSeed, service.RunInputs()?.Props?.TextSeed);
+      Assert.Equal(map.World.Meta.Props?.TextSeed, service.RunInputs()?.Props?.TextSeed);
       Assert.Equal(Bytes(map.World), Bytes(service.World()));
     }
   }
@@ -505,7 +505,7 @@ public sealed class LevelGenServiceTests
   public void Import_PausedMapWithoutProps_CanBeContinued()
   {
     // Arrange
-    ImportedMap map = ExportAndRead(Stepped(2, PropMain.Default), world => world.Props = null);
+    ImportedMap map = ExportAndRead(Stepped(2, PropMain.Default), world => world.Meta.Props = null);
     var service = new LevelGenService();
 
     // Act
@@ -516,7 +516,7 @@ public sealed class LevelGenServiceTests
     LevelGenRunInputs? inputs = service.RunInputs();
     Assert.NotNull(inputs);
     Assert.Null(inputs.Props);
-    Assert.Equal(map.World.Config, inputs.Config);
+    Assert.Equal(map.World.Meta.Config, inputs.Config);
   }
 
   #endregion

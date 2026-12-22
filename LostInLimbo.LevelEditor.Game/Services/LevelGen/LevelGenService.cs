@@ -225,8 +225,8 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     bool continuable = map.ContinueProblem == null && !hasErrors;
     if (!(continuable ? _levelGenSession.Restore(map.World) : _levelGenSession.Clear(TimeSpan.Zero))) return false;
 
-    CnfLevelGeneration? config = map.World.Config;
-    _runInputs = config == null ? null : new LevelGenRunInputs(map.World.Props, config);
+    CnfLevelGeneration? config = map.World.Meta.Config;
+    _runInputs = config == null ? null : new LevelGenRunInputs(map.World.Meta.Props, config);
     _imported = map;
     _importedStatus = continuable ? null : new GenerationStatus
     {

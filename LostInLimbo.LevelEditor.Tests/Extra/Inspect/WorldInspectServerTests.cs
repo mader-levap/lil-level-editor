@@ -59,7 +59,7 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Directory.CreateDirectory(_folder);
     File.WriteAllText(Target, OldContent);
 
-    var levelGen = new FakeLevelGenService { CurrentWorld = new LilWorld { Props = PropMain.Default with { TextSeed = Seed } } };
+    var levelGen = new FakeLevelGenService { CurrentWorld = new LilWorld { Meta = { Props = PropMain.Default with { TextSeed = Seed } } } };
     for (int attempt = 0; attempt < PortAttempts; attempt++)
     {
       var host = new InspectCommandHost(() => _control, () => false, path => throw new FileNotFoundException(path));
@@ -160,7 +160,7 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     // Assert: The file is the served world.
     Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
     using FileStream stream = File.OpenRead(Target);
-    Assert.Equal(Seed, LevelGenWorldSerializer.Read(stream).Props?.TextSeed);
+    Assert.Equal(Seed, LevelGenWorldSerializer.Read(stream).Meta.Props?.TextSeed);
   }
 
   [Fact]

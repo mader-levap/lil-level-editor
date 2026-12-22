@@ -104,7 +104,7 @@ internal sealed class FakeLevelGenService : ILevelGenService
     if (!Counted(ImportResult)) return false;
     CurrentImport = map;
     CurrentWorld = map.World;
-    CurrentRunInputs = map.World.Config is { } config ? new LevelGenRunInputs(map.World.Props, config) : null;
+    CurrentRunInputs = map.World.Meta.Config is { } config ? new LevelGenRunInputs(map.World.Meta.Props, config) : null;
     SetResult(ImportedStatus);
     return true;
   }

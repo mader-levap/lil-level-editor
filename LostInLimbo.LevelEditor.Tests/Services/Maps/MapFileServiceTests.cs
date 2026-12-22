@@ -172,7 +172,7 @@ public sealed class MapFileServiceTests : IDisposable
     // Arrange: A complete map, one paused before its first step and one without a configuration.
     string path = Path.Combine(_root, "level.lilmap");
     LilWorld complete = GeneratedWorld.Value;
-    var paused = new LilWorld { Props = complete.Props, Config = complete.Config };
+    var paused = new LilWorld { Meta = { Props = complete.Meta.Props, Config = complete.Meta.Config } };
     var foreign = new LilWorld();
 
     // Act

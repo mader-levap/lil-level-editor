@@ -34,11 +34,11 @@ public sealed class WorldFileWriterTests : IDisposable
   public void Write_ReplacesFileAndReturnsSize()
   {
     // Act: Write a world.
-    long size = WorldFileWriter.Write(_path, new LilWorld { Props = PropMain.Default with { TextSeed = "mordor" } });
+    long size = WorldFileWriter.Write(_path, new LilWorld { Meta = { Props = PropMain.Default with { TextSeed = "mordor" } } });
 
     // Assert: Size, content, and nothing else in the folder.
     Assert.Equal(new FileInfo(_path).Length, size);
-    using (FileStream stream = File.OpenRead(_path)) Assert.Equal("mordor", LevelGenWorldSerializer.Read(stream).Props?.TextSeed);
+    using (FileStream stream = File.OpenRead(_path)) Assert.Equal("mordor", LevelGenWorldSerializer.Read(stream).Meta.Props?.TextSeed);
     Assert.Equal([_path], Directory.GetFiles(_folder));
   }
 

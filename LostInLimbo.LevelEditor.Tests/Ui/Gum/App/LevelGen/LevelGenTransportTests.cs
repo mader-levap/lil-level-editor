@@ -1160,7 +1160,7 @@ public sealed class LevelGenTransportTests
 
     // Assert
     Assert.Equal(LevelGenUiState.For(EnGenResult.Paused), _view.LastState);
-    Assert.Equal(map.World.Props, Assert.Single(_view.Shown).Properties);
+    Assert.Equal(map.World.Meta.Props, Assert.Single(_view.Shown).Properties);
     Assert.False(_transport.IsAwaitingResult);
     Assert.Equal(LevelGenStatusMessages.ForImport(map.FilePath, EnGenResult.Paused, EnPhase.Map, 0, 0, 0,
                                                   LevelMapCounts.Of(map.World.Map), 0, 0, null), LastEntry);
@@ -1233,7 +1233,7 @@ public sealed class LevelGenTransportTests
   private static ImportedMap GeneratedMap(string seed, int difficulty, EnPhase phase, string? continueProblem)
   {
     PropMain props = PropMain.Default with { TextSeed = seed, Difficulty = difficulty };
-    var world = new LilWorld { Phase = phase, Props = props, Config = LevelGenConfig.Execute(props) };
+    var world = new LilWorld { Phase = phase, Meta = { Props = props, Config = LevelGenConfig.Execute(props) } };
     return new ImportedMap(@"C:\maps\a.lilmap", world, [], continueProblem);
   }
 
