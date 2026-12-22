@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-22
 - **Reviewed:** editor commit `3c2309d`, `LostInLimbo.LevelGen` 0.0.39 (`df7c6c3`), Stride 4.4.3, Gum.Stride 2026.12.2.1
-- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02, BUG-10, BUG-11.
+- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02, BUG-10, BUG-11, BUG-12.
 
 No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
@@ -18,7 +18,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 | [BUG-08](#bug-08) | Low | Confirmed | Deleting an animation file named `.json` throws | `Extra/Machinima/Library/MchLibrary.cs:171` |
 | [BUG-09](#bug-09) | Low | Plausible | Directory access on the game thread can freeze the UI | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:220`, `:271`, `:307`, `:331` |
 | [BUG-11](#bug-11) | Low | **Fixed** 2026-12-22 | Level stays on screen after a resumed run is stopped | `Services/LevelReal/PublishedWorldCheck.cs:46` |
-| [BUG-12](#bug-12) | Low | Confirmed (by hand) | UI drag stays on after switching to another window | `Ui/Gum/Components/GraphVisualizer/GumGraphViewport.cs:386` and Gum's own controls |
+| [BUG-12](#bug-12) | Low | **Fixed** 2026-12-22 | UI drag stays on after switching to another window | `Ui/Gum/Components/GraphVisualizer/GumGraphViewport.cs:386` and Gum's own controls |
 
 **Severity.** High: crash, hang, lost data or wrong level shown. Medium: wrong behavior with a workaround, or limited loss. Low: rare or cosmetic, even if the effect itself is a crash.
 
@@ -151,6 +151,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
 **UI drag stays on after switching to another window**
 
+- **Fixed (2026-12-22):** When the window loses focus while the left button is held, `LostPressGuard` ends the press: Stride gets the normal release message, and Gum forgets the press, so nothing is clicked. The value reached so far stays. Tested headless and in the running editor with mouse messages sent to its window (slider, graph view, Start button); the bug showed the same way before the fix. The user confirmed the fix by hand. A press on a graph node without moving still selects that node when the window loses focus. The text below describes the state before the fix.
 - **What happens:** After returning to the editor, a slider, a scroll bar or the graph view keeps following the mouse although no button is held. This is BUG-10 for the left button.
 - **Trigger:** Drag one of them with the left mouse button, press Alt+Tab, release the button in the other window, return.
 - **Cause:** The same as for BUG-10: Stride keeps reporting the button as held. Gum's cursor appears to take its button state from Stride (`StrideGum.dll` refers to `DownButtons`), and the graph view reads that cursor.

@@ -60,6 +60,9 @@ public sealed class LostInLimboEditor : Game
   /// <summary>Applies the UI scale option to Gum; created once Gum is initialized.</summary>
   private GumUiScaler? _uiScaler;
 
+  /// <summary>Ends a press of the left mouse button when the window loses focus; created once Gum is initialized.</summary>
+  private LostPressGuard? _lostPressGuard;
+
   /// <summary>
   /// Settings read at startup for the window (size before the window is created, position once it exists).
   /// The rest of the settings is loaded and applied by <c>UiMain</c>.
@@ -222,6 +225,9 @@ public sealed class LostInLimboEditor : Game
     // Zooms the Gum UI by the UI scale option (Auto follows the display scale of the window's monitor).
     _uiScaler?.Update(new WindowSize(Window.ClientBounds.Width, Window.ClientBounds.Height));
 
+    // Before the scripts and Gum read the mouse.
+    _lostPressGuard?.Update();
+
     // Handles waiting world inspection requests and commands (Debug builds only); nothing happens when none waits.
     _inspectServer?.Update();
 
@@ -249,6 +255,12 @@ public sealed class LostInLimboEditor : Game
     EditorTheme.Apply(EditorPalette.Default);
     if (Services.GetService<IOptionsService>() is { } options && Services.GetService<IWindowService>() is { } window)
       _uiScaler = new GumUiScaler(options, window);
+    // Stride and Gum miss a release in another window, so a drag would go on after the user returns.
+    _lostPressGuard = new LostPressGuard(
+      isReportedHeld: () => Input.IsMouseButtonDown(MouseButton.Left),
+      isWindowFocused: () => Window.Focused,
+      releaseInEngine: () => NativeMouseMethods.SendLeftButtonUp(Window.NativeWindow?.Handle ?? IntPtr.Zero),
+      forgetInUi: () => GumService.Default.Cursor?.ClearInputValues());
     // Gum UI itself is built by the UiMain script once Gum reports IsInitialized.
     _gumInitialized = true;
   }
