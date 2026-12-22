@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core;
 using Stride.Core.Mathematics;
@@ -13,7 +14,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 
 /// <summary>
 /// Shared meshes of the level realization. Every box is the same unit cube, sized through its
-/// transform scale and given its own material per entity (see <c>Docs/STRIDE-RENDERING.md</c>).
+/// transform scale and given its own material per entity (see <c>Docs/STRIDE-RENDERING.md</c>); flat rectangles are
+/// instances of one unit rectangle.
 /// </summary>
 /// <remarks>Owns the GPU buffers of the generated models and disposes them.</remarks>
 public sealed class LevelMeshes : IDisposable
@@ -44,6 +46,9 @@ public sealed class LevelMeshes : IDisposable
 
   /// <summary>Unit wire cube; null until first requested.</summary>
   private Model? _unitWireCube;
+
+  /// <summary>Unit rectangle for instancing; null until first requested.</summary>
+  private Model? _unitRectangle;
 
   /// <summary>Radius of the unit round meshes (diameter 1).</summary>
   private const float UnitRadius = 0.5f;
@@ -113,6 +118,23 @@ public sealed class LevelMeshes : IDisposable
         GenerateBackFace = true,
       });
       return _unitPane;
+    }
+  }
+
+  /// <summary>
+  /// Unit rectangle for instanced groups (<see cref="LevelEntities.SpawnRectangles"/>): the shape of
+  /// <see cref="Conversion.UnitRectangle"/>, seen from its front only, with the bounds of a unit cube. One material slot
+  /// (index 0).
+  /// </summary>
+  /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
+  /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
+  public Model UnitRectangle
+  {
+    get
+    {
+      ObjectDisposedException.ThrowIf(_disposed, this);
+      _unitRectangle ??= CreateRectangle();
+      return _unitRectangle;
     }
   }
 
@@ -250,6 +272,7 @@ public sealed class LevelMeshes : IDisposable
     _unitCylinder = null;
     _unitCone = null;
     _unitWireCube = null;
+    _unitRectangle = null;
   }
 
   /// <summary>
@@ -294,6 +317,43 @@ public sealed class LevelMeshes : IDisposable
       });
       model.Materials.Add(new MaterialInstance());
     }
+    return model;
+  }
+
+  /// <summary>
+  /// Builds <see cref="UnitRectangle"/>.
+  /// </summary>
+  /// <returns>The model; its buffers are owned by this mesh set.</returns>
+  /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
+  private Model CreateRectangle()
+  {
+    GraphicsDevice graphicsDevice = _services.GetService<IGraphicsDeviceService>()?.GraphicsDevice
+      ?? throw new InvalidOperationException("LevelMeshes: the graphics device does not exist yet.");
+
+    // Texture coordinates run from the top left corner, like an image.
+    VertexPositionNormalTexture[] vertices = Conversion.UnitRectangle.Corners
+      .Select(corner => new VertexPositionNormalTexture(corner, Conversion.UnitRectangle.Normal, new Vector2(corner.X + 0.5f, 0.5f - corner.Y)))
+      .ToArray();
+    ushort[] indices = [.. Conversion.UnitRectangle.Indices];
+    Buffer vertexBuffer = Buffer.Vertex.New(graphicsDevice, vertices, GraphicsResourceUsage.Immutable);
+    _ownedBuffers.Add(vertexBuffer);
+    Buffer indexBuffer = Buffer.Index.New(graphicsDevice, indices, GraphicsResourceUsage.Immutable);
+    _ownedBuffers.Add(indexBuffer);
+
+    var model = new Model();
+    model.Meshes.Add(new Mesh
+    {
+      Draw = new MeshDraw
+      {
+        PrimitiveType = PrimitiveType.TriangleList,
+        DrawCount = indices.Length,
+        VertexBuffers = [new VertexBufferBinding(vertexBuffer, VertexPositionNormalTexture.Layout, vertices.Length)],
+        IndexBuffer = new IndexBufferBinding(indexBuffer, is32Bit: false, indices.Length),
+      },
+      BoundingBox = Conversion.UnitRectangle.MeshBounds,
+      MaterialIndex = 0,
+    });
+    model.Materials.Add(new MaterialInstance());
     return model;
   }
 

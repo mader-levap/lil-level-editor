@@ -203,7 +203,9 @@ Used in E5c: `Ui/Main/WorldLabelsScript` is added to the `UiMain` entity **in co
 
 ## 8. World-tiled textures, PNG loading and instancing
 
-Research for UNDERTAKING_03b, phase P1 (2026-12-22), on Stride **4.4.4**. Everything here ran in the app unless marked otherwise. The code is in `LostInLimbo.LevelEditor.Game/Spike/` (temporary). To run it, set the environment variable `LIL_SPIKE` to an output folder and start the editor: it writes images and `report.txt` there and closes itself. `LIL_SPIKE_ONLY=3,5` runs only those checks.
+Research for UNDERTAKING_03b, phase P1 (2026-12-22), on Stride **4.4.4**. Everything here ran in the app unless marked otherwise. The spike was removed in P3; its code is in git, in `LostInLimbo.LevelEditor.Game/Spike/` and `Assets/Spike/` (shader) of commit `a5da215`. To run it there, set the environment variable `LIL_SPIKE` to an output folder and start the editor: it writes images and `report.txt` there and closes itself. `LIL_SPIKE_ONLY=3,5` runs only those checks.
+
+The rectangle and the instanced groups are now real code: `LevelRectangle` and `UnitRectangle` (`Services/LevelReal/Conversion/`), `LevelMeshes.UnitRectangle` and `LevelEntities.SpawnRectangles` (`Services/LevelReal/Shell/`). The shader and the PNG loading follow in P5.
 
 ### Custom shader in a material built in code
 
@@ -252,6 +254,7 @@ entity.Add(new InstancingComponent { Type = instances });
 - **Lighting** equals that of `UnitCube` on all six sides, with the sun and with point lights (difference at most 2/255).
 - **The mesh needs the bounding box of a cube (±0.5 on every axis), also if it is flat.** Stride adds the mesh's *unrotated* size to the instances' positions. With its real, flat bounds the rectangle was missing in 28 of 84 views at the screen edge, with cube bounds in none.
 - **Shadows:** shadow maps are drawn without back-face culling, so one-sided rectangles block light from both sides. A room with both sides of its walls drawn matches one made of cubes, except for a few pixels on edges. **A room made of inner sides only lets light in along its corners**, as a thin bright line: a shell without thickness is too thin for the shadow bias.
+- **Dividing a rectangle** into parts of at most 1 m opens no gaps. It moves the rounding, so single pixels differ where a shadow has fine stripes (387 of 2 million in the worst view, next to a strong point light; cubes show the same stripes).
 - **Joints:** walls whose rectangles meet edge to edge show no gaps (0 pixels in 30 views), also strips and far from the origin. Where one long edge meets several short ones, single pixels show through, about one per 1920 × 1080 view.
 - **Draw calls:** 1000 cubes need 5000 calls, 1000 instances need 5 (five passes each, presumably the image and four shadow cascades).
 - **Memory:** flat over 300 rebuilds with changing instance counts (239.6 MB of GPU memory throughout, as reported by Windows).

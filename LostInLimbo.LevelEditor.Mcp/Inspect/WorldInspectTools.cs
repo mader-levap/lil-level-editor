@@ -135,7 +135,7 @@ public sealed class WorldInspectTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "map_objects", ReadOnly = true), Description(
     "Objects of one map list (paged). Areas come with theme/zone/builder/tag strings resolved, pieces with their asset " +
-    "key, table entries with their key. Removed objects (tombstones) are skipped unless asked.")]
+    "key and the sides others cover (hiddenSides, along the piece's own axes), table entries with their key. Removed objects (tombstones) are skipped unless asked.")]
   public Task<string> MapObjects(
     [Description("spaces, areas, openings, features, passages, portals, entities, objectLinks, pieces, strings, boundaryTypes, finishes or entityTypes.")] string kind,
     [Description("Only objects in this space (kinds with a space: areas, openings, features, entities, pieces).")] int? space = null,

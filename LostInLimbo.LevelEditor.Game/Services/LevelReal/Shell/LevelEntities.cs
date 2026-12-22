@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core.Mathematics;
 using Stride.Engine;
@@ -53,6 +54,46 @@ public static class LevelEntities
     var unit = new BoundingBox(-halfExtent, halfExtent);
     BoundingBox.Transform(ref unit, ref world, out BoundingBox boxBounds);
     bounds = BoundingBox.Merge(bounds, boxBounds);
+    return entity;
+  }
+
+  /// <summary>
+  /// Spawns one entity that draws many rectangles of one material in one instanced draw call. Stride culls them together.
+  /// </summary>
+  /// <param name="parent">Parent entity. Its transform is ignored: rectangles are placed in the world.</param>
+  /// <param name="name">Entity name.</param>
+  /// <param name="mesh">Model of the <see cref="UnitRectangle"/> (<see cref="LevelMeshes.UnitRectangle"/>).</param>
+  /// <param name="rectangles">Placements, Stride coordinates; at least one.</param>
+  /// <param name="material">Material of this entity (slot 0).</param>
+  /// <param name="bounds">Bounds of everything spawned so far; grown by the rectangles.</param>
+  /// <returns>The spawned entity.</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  /// <exception cref="ArgumentException">There are no rectangles.</exception>
+  public static Entity SpawnRectangles(Entity parent, string name, Model mesh, IReadOnlyList<LevelRectangle> rectangles, Material material,
+                                       ref BoundingBox bounds)
+  {
+    ArgumentNullException.ThrowIfNull(parent);
+    ArgumentNullException.ThrowIfNull(name);
+    ArgumentNullException.ThrowIfNull(mesh);
+    ArgumentNullException.ThrowIfNull(rectangles);
+    ArgumentNullException.ThrowIfNull(material);
+    if (rectangles.Count == 0) throw new ArgumentException("A group needs at least one rectangle.", nameof(rectangles));
+
+    var matrices = new Matrix[rectangles.Count];
+    for (int index = 0; index < matrices.Length; index++)
+    {
+      matrices[index] = rectangles[index].ToMatrix();
+      bounds = BoundingBox.Merge(bounds, rectangles[index].Bounds);
+    }
+    var instances = new InstancingUserArray { ModelTransformUsage = ModelTransformUsage.Ignore };
+    instances.UpdateWorldMatrices(matrices, matrices.Length);
+
+    var model = new ModelComponent(mesh);
+    // Material slot 0 overridden for this component only; the shared model stays untouched.
+    model.Materials[0] = material;
+
+    var entity = new Entity(name) { model, new InstancingComponent { Type = instances } };
+    parent.AddChild(entity);
     return entity;
   }
 }

@@ -20,7 +20,7 @@
   <ItemGroup>
     <AssemblyMetadata Include="BuildType" Value="$(Configuration)" />
 
-    <PackageReference Include="LostInLimbo.LevelGen" Version="0.0.40" />
+    <PackageReference Include="LostInLimbo.LevelGen" Version="0.0.41" />
     <PackageReference Include="Stride.Engine" Version="4.4.4" />
     <PackageReference Include="Stride.Video" Version="4.4.4" />
     <PackageReference Include="Stride.Physics" Version="4.4.4" />
@@ -43,8 +43,5 @@
     <!-- Theme fonts (Inter + its OFL license), loaded by Ui/Gum/Theme/EditorTheme.cs. Same pattern as icons. -->
     <None Remove="Resources\Fonts\**" />
     <None Include="Resources\Fonts\**\*.*" Link="GumContent\Fonts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-
-    <!-- TEMPORARY: test textures of the rectangle rendering spike (Spike/). -->
-    <None Include="Resources\Graphics\Textures\Test\TEX_Arrows.png;Resources\Graphics\Textures\Test\TEX_UV_Grid_Coord.png" Link="SpikeContent\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

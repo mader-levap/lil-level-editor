@@ -64,6 +64,7 @@ public sealed class WorldInspectorTests
       SpaceId = space,
       Position = new NumVector3(0.5f, 0.5f, 0.5f),
       Source = new LilPieceSource(EnPieceSource.Cells, LilBox.FromCell(new LilPoint(0, 0, 0)), null, 0),
+      HiddenSides = EnPieceSides.MinX | EnPieceSides.MaxZ,
     });
 
     var world = new LilWorld { Map = editor.Map, RunId = 3 };
@@ -433,6 +434,8 @@ public sealed class WorldInspectorTests
     Assert.Equal(1, piece.GetProperty("id").GetInt32());
     Assert.Equal(PieceKey, piece.GetProperty("assetKeyName").GetString());
     Assert.Equal("[0.5,0.5,0.5]", piece.GetProperty("piece").GetProperty("position").GetRawText());
+    // Assert: Its hidden sides are shown by name.
+    Assert.Equal("MinX, MaxZ", piece.GetProperty("piece").GetProperty("hiddenSides").GetString());
     Assert.Equal(0, elsewhere.GetProperty("total").GetInt32());
   }
 

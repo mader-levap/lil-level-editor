@@ -576,6 +576,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       }
     }
 
+    // Before the bounds are kept: they include what is spawned here.
+    _realizer.FinishChunk(context);
     if (context.HasChunkEntity) _chunkBounds[new SpaceChunk(group.SpaceId, group.ChunkKey)] = context.Bounds;
   }
 

@@ -28,6 +28,13 @@ public interface ILevelRealizer
   PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key);
 
   /// <summary>
+  /// Called once for every chunk drawn, after <see cref="RealizePiece"/> got all its pieces, also when none could be
+  /// drawn. For what is drawn per chunk instead of per piece. Must not touch the context when there is nothing to spawn.
+  /// </summary>
+  /// <param name="context">The chunk's context, the same as for its pieces.</param>
+  void FinishChunk(RealizerContext context);
+
+  /// <summary>
   /// Called at the end of every draw, after the pieces and the debug overlay. For level-wide entities such as
   /// lighting.
   /// </summary>

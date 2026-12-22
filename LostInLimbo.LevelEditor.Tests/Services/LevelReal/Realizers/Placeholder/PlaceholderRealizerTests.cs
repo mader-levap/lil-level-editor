@@ -144,6 +144,23 @@ public sealed class PlaceholderRealizerTests
   }
 
   /// <summary>
+  /// Finishing a chunk spawns nothing: the context would throw.
+  /// </summary>
+  [Fact]
+  public void FinishChunk_TouchesNothing()
+  {
+    // Arrange
+    var realizer = new PlaceholderRealizer();
+    RealizerContext context = ThrowingContext();
+
+    // Act
+    realizer.FinishChunk(context);
+
+    // Assert
+    Assert.False(context.HasChunkEntity);
+  }
+
+  /// <summary>
   /// Finishing a draw with nothing drawn and no root, and clearing, need no engine.
   /// </summary>
   [Fact]

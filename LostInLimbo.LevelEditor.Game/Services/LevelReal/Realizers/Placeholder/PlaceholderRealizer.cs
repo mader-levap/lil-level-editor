@@ -88,6 +88,12 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   }
 
   /// <inheritdoc />
+  /// <remarks>Does nothing: every piece has entities of its own.</remarks>
+  public void FinishChunk(RealizerContext context)
+  {
+  }
+
+  /// <inheritdoc />
   public void FinishDraw(Entity? root, bool hasPieces)
   {
     if (!hasPieces || root == null)

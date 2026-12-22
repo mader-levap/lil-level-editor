@@ -1,11 +1,19 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core;
+using Stride.Engine;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 
@@ -122,6 +130,79 @@ public sealed class LevelRealServiceTests
     // Assert: Still empty; the labels did not change, so their version did not move.
     Assert.Empty(service.OverlayLabels);
     Assert.Equal(0, service.OverlayLabelsVersion);
+  }
+
+  /// <summary>
+  /// Realizer that draws nothing and notes the calls it gets.
+  /// </summary>
+  /// <param name="outcome">What it reports for every piece.</param>
+  private sealed class RecordingRealizer(PieceRealization outcome) : ILevelRealizer
+  {
+    /// <summary>Calls so far, in order.</summary>
+    public List<string> Calls { get; } = [];
+
+    /// <summary>Contexts of the calls that got one.</summary>
+    public List<RealizerContext> Contexts { get; } = [];
+
+    /// <inheritdoc />
+    public string Name => "recording";
+
+    /// <inheritdoc />
+    public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
+    {
+      Calls.Add($"piece {pieceIndex}");
+      Contexts.Add(context);
+      return outcome;
+    }
+
+    /// <inheritdoc />
+    public void FinishChunk(RealizerContext context)
+    {
+      Calls.Add("chunk");
+      Contexts.Add(context);
+    }
+
+    /// <inheritdoc />
+    public void FinishDraw(Entity? root, bool hasPieces) => Calls.Add("draw");
+
+    /// <inheritdoc />
+    public void Clear() => Calls.Clear();
+  }
+
+  /// <summary>
+  /// Every chunk is finished once, with its own context, after its last piece and before the next chunk's first one,
+  /// whether its pieces were drawn or broken.
+  /// </summary>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Rebuild_FinishesEveryChunkAfterItsPieces(bool isDrawn)
+  {
+    // Arrange: Pieces 0 and 2 in one chunk, piece 1 in the next. The space is marked as removed: the overlay then draws
+    // nothing, so no graphics device is needed.
+    var map = new LilMap();
+    var editor = new LevelMapEditor(map, 1L);
+    int space = editor.AddSpace();
+    foreach (float x in new[] { 0.5f, 20.5f, 1.5f })
+    {
+      editor.AddPiece(new LilPieceSpec
+      {
+        Key = "test", SpaceId = space, Position = new System.Numerics.Vector3(x, 0.5f, 0.5f),
+        Source = new LilPieceSource(EnPieceSource.Cells, LilBox.FromCell(new LilPoint((int)x, 0, 0)), null, 0),
+      });
+    }
+    map.Spaces[0].Removed = true;
+    var realizer = new RecordingRealizer(isDrawn ? PieceRealization.Drawn("test") : PieceRealization.Broken("test"));
+    using var service = new LevelRealService(new ServiceRegistry(), realizer);
+
+    // Act
+    service.Rebuild(new LilWorld { Map = map });
+
+    // Assert
+    Assert.Equal(["piece 0", "piece 2", "chunk", "piece 1", "chunk", "draw"], realizer.Calls);
+    Assert.Same(realizer.Contexts[0], realizer.Contexts[2]);
+    Assert.Same(realizer.Contexts[3], realizer.Contexts[4]);
+    Assert.NotSame(realizer.Contexts[2], realizer.Contexts[3]);
   }
 
   /// <summary>

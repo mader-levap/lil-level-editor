@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
@@ -60,7 +61,7 @@ public sealed class RealizerContext
   /// <summary>Material cache.</summary>
   public LevelMaterials Materials => _materials();
 
-  /// <summary>Bounds of everything spawned through <see cref="SpawnMesh"/> and <see cref="SpawnBox"/>, Stride coordinates.</summary>
+  /// <summary>Bounds of everything spawned through this context, Stride coordinates.</summary>
   public BoundingBox Bounds => _bounds;
 
   /// <summary>
@@ -86,4 +87,15 @@ public sealed class RealizerContext
   /// <returns>The spawned entity.</returns>
   public Entity SpawnBox(Entity parent, string name, LevelBox box, Material material)
     => SpawnMesh(parent, name, Meshes.UnitCube, LevelEntities.UnitHalfExtent, box, material);
+
+  /// <summary>
+  /// Spawns one entity drawing many rectangles of one material in one draw call, and grows <see cref="Bounds"/>.
+  /// </summary>
+  /// <param name="parent">Parent entity. Its transform is ignored: rectangles are placed in the world.</param>
+  /// <param name="name">Entity name.</param>
+  /// <param name="rectangles">Placements, Stride coordinates; at least one.</param>
+  /// <param name="material">Material of this entity.</param>
+  /// <returns>The spawned entity.</returns>
+  public Entity SpawnRectangles(Entity parent, string name, IReadOnlyList<LevelRectangle> rectangles, Material material)
+    => LevelEntities.SpawnRectangles(parent, name, Meshes.UnitRectangle, rectangles, material, ref _bounds);
 }
