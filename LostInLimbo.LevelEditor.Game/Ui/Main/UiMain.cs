@@ -5,7 +5,7 @@ using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelGen;
-using LostInLimbo.LevelEditor.Services.LevelReal;
+using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Options;
 using LostInLimbo.LevelEditor.Services.Options.Data;

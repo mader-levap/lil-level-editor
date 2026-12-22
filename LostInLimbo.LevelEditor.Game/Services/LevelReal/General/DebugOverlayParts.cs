@@ -1,4 +1,4 @@
-namespace LostInLimbo.LevelEditor.Services.LevelReal;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.General;
 
 /// <summary>
 /// Which parts of the debug overlay are shown while the overlay itself is visible (see

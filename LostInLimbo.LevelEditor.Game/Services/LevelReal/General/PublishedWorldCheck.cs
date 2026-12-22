@@ -1,7 +1,7 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Status;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.General;
 
 /// <summary>
 /// Decides when the level realization should look for a newly published world. Engine-free.

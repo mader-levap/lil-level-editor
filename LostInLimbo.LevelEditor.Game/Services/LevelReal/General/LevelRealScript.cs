@@ -1,7 +1,7 @@
 using System;
 using Stride.Engine;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.General;
 
 /// <summary>
 /// Drives <see cref="ILevelRealService"/> from the scene: a service does not tick on its own.

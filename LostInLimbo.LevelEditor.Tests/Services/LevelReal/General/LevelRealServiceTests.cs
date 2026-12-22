@@ -1,13 +1,13 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
-using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Status;
 using Stride.Core;
 
-namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal;
+namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 
 /// <summary>
 /// Headless tests for the engine-free state of <see cref="LevelRealService"/>. Nothing here touches

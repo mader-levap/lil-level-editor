@@ -1,7 +1,8 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using Stride.Engine;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 
 /// <summary>
 /// Turns level pieces into Stride entities: decides what each piece key looks like. Everything else (syncing with

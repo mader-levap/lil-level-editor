@@ -1,11 +1,12 @@
 using System;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 
 /// <summary>
 /// What a realizer gets to draw the pieces of one chunk: the chunk entity, the shared meshes and materials, and

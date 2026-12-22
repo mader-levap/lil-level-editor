@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
-using LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result;
@@ -17,7 +17,7 @@ using Stride.Engine;
 using Stride.Graphics;
 using Stride.Rendering;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.General;
 
 /// <summary>
 /// Level realization: turns generated level data into Stride entities under one root entity.

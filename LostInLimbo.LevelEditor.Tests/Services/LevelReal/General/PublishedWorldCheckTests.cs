@@ -1,10 +1,10 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
-using LostInLimbo.LevelEditor.Services.LevelReal;
+using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Status;
 
-namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal;
+namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 
 /// <summary>
 /// Headless tests for <see cref="PublishedWorldCheck"/>.

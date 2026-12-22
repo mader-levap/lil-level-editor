@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Stride.Core.Mathematics;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.General;
 
 /// <summary>
 /// One row of a debug overlay label: a line of text in a colour.

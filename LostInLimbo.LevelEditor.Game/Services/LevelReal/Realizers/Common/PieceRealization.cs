@@ -1,6 +1,6 @@
 using System;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 
 /// <summary>
 /// What a realizer did with one piece.

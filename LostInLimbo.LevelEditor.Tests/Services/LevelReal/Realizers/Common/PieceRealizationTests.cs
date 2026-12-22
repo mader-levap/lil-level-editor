@@ -1,6 +1,6 @@
-using LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 
-namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers;
+namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Common;
 
 /// <summary>
 /// Headless tests for <see cref="PieceRealization"/>.

@@ -1,5 +1,5 @@
 using System;
-using LostInLimbo.LevelEditor.Services.LevelReal;
+using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.Editor;

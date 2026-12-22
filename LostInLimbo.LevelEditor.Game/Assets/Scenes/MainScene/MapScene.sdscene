@@ -119,5 +119,5 @@ Hierarchy:
                         Rotation: {X: 0.0, Y: 0.0, Z: 0.0, W: 1.0}
                         Scale: {X: 1.0, Y: 1.0, Z: 1.0}
                         Children: {}
-                    73f7a20d731688c6ff795bb7d35e43ff: !LostInLimbo.LevelEditor.Services.LevelReal.LevelRealScript,LostInLimbo.LevelEditor.Game
+                    73f7a20d731688c6ff795bb7d35e43ff: !LostInLimbo.LevelEditor.Services.LevelReal.General.LevelRealScript,LostInLimbo.LevelEditor.Game
                         Id: 3c83bb47-647c-4948-83a5-63778f1fe4b5
