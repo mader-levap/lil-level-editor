@@ -185,7 +185,7 @@ public sealed class LevelGenTransport : IMapImportTarget
   {
     bool wasPaused = _levelGenService.Status().Result == EnGenResult.Paused;
     bool started = _levelGenService.Start(_view.BuildProps(), _view.BuildOverrides());
-    _statusLog.Add(LevelGenStatusMessages.ForStart(wasPaused, started, _view.Seed));
+    _statusLog.Add(LevelGenStatusMessages.ForStart(wasPaused, started, _view.Seed, ResumeError()));
     if (!started) return;
 
     // Generating in one go (also a resumed run): frame the level when its world is drawn.
@@ -200,12 +200,23 @@ public sealed class LevelGenTransport : IMapImportTarget
   public void Step()
   {
     bool stepped = _levelGenService.Step(_view.BuildProps(), _view.BuildOverrides());
-    _statusLog.Add(LevelGenStatusMessages.ForStep(stepped));
+    _statusLog.Add(LevelGenStatusMessages.ForStep(stepped, ResumeError()));
     if (!stepped) return;
 
     // The step runs on the worker; keep everything disabled until Update sees it finish.
     _view.ApplyUiState(LevelGenUiState.AllDisabled);
     IsAwaitingResult = true;
+  }
+
+  /// <summary>
+  /// Why the paused run could not be resumed. The error of any other result belongs to an earlier run, so it is
+  /// not the reason why a command was refused.
+  /// </summary>
+  /// <returns>Error message; null when the run is not paused or was not refused with an error.</returns>
+  private string? ResumeError()
+  {
+    GenerationStatus status = _levelGenService.Status();
+    return status.Result == EnGenResult.Paused ? status.Error?.Message : null;
   }
 
   /// <summary>

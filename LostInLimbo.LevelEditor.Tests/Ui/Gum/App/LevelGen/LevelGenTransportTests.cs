@@ -219,6 +219,88 @@ public sealed class LevelGenTransportTests
   }
 
   /// <summary>
+  /// A paused run that could not be resumed stays paused; the log tells the reason and nothing else changes.
+  /// </summary>
+  /// <param name="step">Whether Step is clicked instead of Start.</param>
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void ResumeFailed_StillPaused_LogsReason(bool step)
+  {
+    // Arrange: The service refuses and the paused status holds the reason.
+    _levelGen.StartResult = false;
+    _levelGen.StepResult = false;
+    _levelGen.CurrentStatus = new GenerationStatus
+    {
+      Result = EnGenResult.Paused,
+      Error = new InvalidOperationException("no thread"),
+    };
+
+    // Act
+    if (step) _transport.Step();
+    else _transport.Start();
+
+    // Assert: Reason logged; no framing, no state change, nothing awaited.
+    string text = step ? "Failed to make one generation step - no thread." : "Failed to resume generation - no thread.";
+    Assert.Equal(new StatusEntry(text, EnStatusSeverity.Error), LastEntry);
+    Assert.Empty(_levelReal.Framings);
+    Assert.Empty(_view.States);
+    Assert.False(_transport.IsAwaitingResult, "A refused command must not be awaited.");
+  }
+
+  /// <summary>
+  /// The error of an earlier failed run is not the reason why a new start or step was refused.
+  /// </summary>
+  /// <param name="step">Whether Step is clicked instead of Start.</param>
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void StartRefused_AfterFailedRun_DoesNotShowOldError(bool step)
+  {
+    // Arrange: The last run failed; the service refuses the next one (e.g. invalid properties).
+    _levelGen.StartResult = false;
+    _levelGen.StepResult = false;
+    _levelGen.CurrentStatus = new GenerationStatus
+    {
+      Result = EnGenResult.Error,
+      Error = new InvalidOperationException("old"),
+    };
+
+    // Act
+    if (step) _transport.Step();
+    else _transport.Start();
+
+    // Assert
+    string text = step ? "Failed to make one generation step." : "Failed to start generation.";
+    Assert.Equal(new StatusEntry(text, EnStatusSeverity.Error), LastEntry);
+  }
+
+  /// <summary>
+  /// The result decides whether a run failed: a paused status with an error is reported as paused.
+  /// </summary>
+  [Fact]
+  public void Update_PausedWithError_ReportedAsPaused()
+  {
+    // Arrange: A step ended paused, with an error in the status.
+    _transport.Step();
+    _levelGen.CurrentStatus = new GenerationStatus
+    {
+      Result = EnGenResult.Paused,
+      Error = new InvalidOperationException("no thread"),
+    };
+
+    // Act
+    _transport.Update();
+
+    // Assert: Paused buttons, no error entry, no error text.
+    Assert.Equal(LevelGenUiState.For(EnGenResult.Paused), _view.LastState);
+    Assert.Equal(
+      LevelGenStatusMessages.ForOutcome(
+        EnGenResult.Paused, null, 0, 0, 0, LevelMapCounts.Empty, null, TimeSpan.Zero, 0, 0),
+      LastEntry);
+  }
+
+  /// <summary>
   /// Pause disables everything until the pause takes effect; a refused Pause logs a failure.
   /// </summary>
   /// <param name="accepted">Whether the service accepts the pause.</param>

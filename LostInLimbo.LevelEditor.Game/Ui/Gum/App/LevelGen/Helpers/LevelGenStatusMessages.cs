@@ -20,23 +20,32 @@ public static class LevelGenStatusMessages
   /// Text seed of a fresh start, shown in quotes; empty or null means a time-based seed. Not
   /// shown on resume (a resumed run keeps the seed it was started with).
   /// </param>
+  /// <param name="error">Why the request failed, shown on failure only; null or empty when unknown.</param>
   /// <returns>Status entry.</returns>
-  public static StatusEntry ForStart(bool wasPaused, bool succeeded, string? seedText) => (wasPaused, succeeded) switch
+  public static StatusEntry ForStart(bool wasPaused, bool succeeded, string? seedText, string? error = null) => (wasPaused, succeeded) switch
   {
     (true, true) => new("Resumed generation.", EnStatusSeverity.Info),
     (false, true) => new($"Started generation with {SeedLabel(seedText)}.", EnStatusSeverity.Info),
-    (true, false) => new("Failed to resume generation.", EnStatusSeverity.Error),
-    (false, false) => new("Failed to start generation.", EnStatusSeverity.Error),
+    (true, false) => new($"Failed to resume generation{Reason(error)}.", EnStatusSeverity.Error),
+    (false, false) => new($"Failed to start generation{Reason(error)}.", EnStatusSeverity.Error),
   };
 
   /// <summary>
   /// Message after Step was clicked.
   /// </summary>
   /// <param name="succeeded">Whether the service accepted the request.</param>
+  /// <param name="error">Why the request failed, shown on failure only; null or empty when unknown.</param>
   /// <returns>Status entry.</returns>
-  public static StatusEntry ForStep(bool succeeded) => succeeded
+  public static StatusEntry ForStep(bool succeeded, string? error = null) => succeeded
     ? new("Made one generation step.", EnStatusSeverity.Info)
-    : new("Failed to make one generation step.", EnStatusSeverity.Error);
+    : new($"Failed to make one generation step{Reason(error)}.", EnStatusSeverity.Error);
+
+  /// <summary>
+  /// Reason of a failure as the end of a sentence, without its period.
+  /// </summary>
+  /// <param name="error">Reason; null or empty when unknown.</param>
+  /// <returns>Separator and reason; empty when unknown.</returns>
+  private static string Reason(string? error) => string.IsNullOrEmpty(error) ? string.Empty : $" - {error.TrimEnd('.')}";
 
   /// <summary>Message when Pause was refused.</summary>
   public static StatusEntry PauseFailed { get; } = new("Failed to pause generation.", EnStatusSeverity.Error);

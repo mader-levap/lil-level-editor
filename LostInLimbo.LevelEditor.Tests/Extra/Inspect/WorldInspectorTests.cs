@@ -187,6 +187,24 @@ public sealed class WorldInspectorTests
   }
 
   [Fact]
+  public void Status_PausedWithError_StaysPausedAndTellsError()
+  {
+    // Arrange: A paused run that could not be resumed.
+    var status = new GenerationStatus
+    {
+      Result = EnGenResult.Paused,
+      Error = new InvalidOperationException("no thread"),
+    };
+
+    // Act
+    JsonElement answer = Ok(Ask(Snapshot(status: status), "status"));
+
+    // Assert: The result is not turned into a failure; the reason is there.
+    Assert.Equal("Paused", answer.GetProperty("result").GetString());
+    Assert.Contains("no thread", answer.GetProperty("error").GetString());
+  }
+
+  [Fact]
   public void Summary_CountsLiveObjects()
   {
     // Act: Summary of the test world.

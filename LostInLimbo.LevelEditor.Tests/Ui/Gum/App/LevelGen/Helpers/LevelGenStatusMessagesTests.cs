@@ -34,6 +34,41 @@ public sealed class LevelGenStatusMessagesTests
   }
 
   /// <summary>
+  /// A failed start, resume or step tells the reason when there is one, ending with a single period.
+  /// </summary>
+  /// <param name="error">Reason given.</param>
+  /// <param name="suffix">Expected end of the text.</param>
+  [Theory]
+  [InlineData(null, ".")]
+  [InlineData("", ".")]
+  [InlineData("no thread", " - no thread.")]
+  [InlineData("No thread.", " - No thread.")]
+  public void ForStartAndForStep_Failed_TellReason(string? error, string suffix)
+  {
+    // Act: Build the failure messages.
+    StatusEntry start = LevelGenStatusMessages.ForStart(false, false, "5", error);
+    StatusEntry resume = LevelGenStatusMessages.ForStart(true, false, "5", error);
+    StatusEntry step = LevelGenStatusMessages.ForStep(false, error);
+
+    // Assert: The reason follows the usual text; still errors.
+    Assert.Equal(new StatusEntry("Failed to start generation" + suffix, EnStatusSeverity.Error), start);
+    Assert.Equal(new StatusEntry("Failed to resume generation" + suffix, EnStatusSeverity.Error), resume);
+    Assert.Equal(new StatusEntry("Failed to make one generation step" + suffix, EnStatusSeverity.Error), step);
+  }
+
+  /// <summary>
+  /// A reason given with a success is ignored.
+  /// </summary>
+  [Fact]
+  public void ForStartAndForStep_Succeeded_IgnoreReason()
+  {
+    // Act + Assert: Same entries as without a reason.
+    Assert.Equal(LevelGenStatusMessages.ForStart(false, true, "5"), LevelGenStatusMessages.ForStart(false, true, "5", "boom"));
+    Assert.Equal(LevelGenStatusMessages.ForStart(true, true, "5"), LevelGenStatusMessages.ForStart(true, true, "5", "boom"));
+    Assert.Equal(LevelGenStatusMessages.ForStep(true), LevelGenStatusMessages.ForStep(true, "boom"));
+  }
+
+  /// <summary>
   /// Verifies outcome messages: quoted seed (time-based when empty), generation time in whole
   /// milliseconds, and counts for finished and validation-error runs.
   /// </summary>

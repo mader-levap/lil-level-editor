@@ -325,8 +325,13 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
 
     if (!resumed)
     {
-      // Another run already holds the claim, or the worker thread failed to launch.
-      Log.Warning("LevelGen: Generation was not resumed.");
+      // A run that failed to launch stays paused and its status holds the reason; otherwise another run already
+      // holds the claim.
+      GenerationStatus status = _levelGenSession.Status();
+      if (status is { Result: EnGenResult.Paused, Error: { } error })
+        Log.Error($"LevelGen: Could not resume generation, it stays paused - {error}");
+      else
+        Log.Warning("LevelGen: Generation was not resumed.");
     }
     return resumed;
   }

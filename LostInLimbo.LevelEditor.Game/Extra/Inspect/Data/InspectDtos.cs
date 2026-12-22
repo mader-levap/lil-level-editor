@@ -27,7 +27,10 @@ public sealed record DatInspectRoute(string Route, string Description, string? P
 /// <param name="TextSeed">Seed text the run was started with; null when no run was started.</param>
 /// <param name="Completion">Completion, 0 to 1.</param>
 /// <param name="ElapsedMs">Elapsed run time in milliseconds.</param>
-/// <param name="Error">Exception of a failed run; null when none.</param>
+/// <param name="Error">
+/// Exception of a failed run, or the reason why a paused run could not be resumed (it stays Paused); null when none.
+/// Check <paramref name="Result"/>, not this value, to detect a failed run.
+/// </param>
 /// <param name="ErrorIssues">Number of validation errors.</param>
 /// <param name="WarningIssues">Number of validation warnings.</param>
 /// <param name="CommandVersion">Command version of the level generation service (raised by every accepted command).</param>
