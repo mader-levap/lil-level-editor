@@ -234,10 +234,13 @@ public sealed class BasicCameraController : SyncScript
     {
       if (Input.HasMouse)
       {
-        // Right-look only when the right button is held and the pointer is not over
-        // Gum UI (WindowOver), so interacting with panels never rotates the camera.
-        bool processRightLook = Input.IsMouseButtonDown(MouseButton.Right)
-          && GumFocus.ShouldProcessCameraRightLook(GumFocus.IsPointerOverUi());
+        // Right-look only when the right button is really held in the focused window and the pointer is not over
+        // Gum UI, so neither interacting with panels nor a release in another window leaves the camera turning.
+        bool processRightLook = MouseLookGate.ShouldLook(
+          isReportedHeld: Input.IsMouseButtonDown(MouseButton.Right),
+          isReallyHeld: NativeMouseMethods.IsRightButtonHeld(),
+          isWindowFocused: Game.Window.Focused,
+          isPointerOffUi: GumFocus.ShouldProcessCameraRightLook(GumFocus.IsPointerOverUi()));
 
         if (processRightLook)
         {

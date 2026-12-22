@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-22
 - **Reviewed:** editor commit `3c2309d`, `LostInLimbo.LevelGen` 0.0.39 (`df7c6c3`), Stride 4.4.3, Gum.Stride 2026.12.2.1
-- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02, BUG-11.
+- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02, BUG-10, BUG-11.
 
 No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
@@ -10,7 +10,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 |---|---|---|---|---|
 | [BUG-01](#bug-01) | Medium | **Fixed** 2026-12-22 | One unreadable value discards the whole settings file | `Services/Settings/EditorSettingsSerializer.cs:73`, `:115` |
 | [BUG-02](#bug-02) | Medium | **Fixed** 2026-12-22 | Any web page can make the editor overwrite a file | `Extra/Inspect/WorldInspectServer.cs:173`, `Extra/Inspect/WorldInspector.cs:586` |
-| [BUG-10](#bug-10) | Medium | Confirmed (by hand) | Mouse look stays on after switching to another window | `Input/BasicCameraController.cs:239` |
+| [BUG-10](#bug-10) | Medium | **Fixed** 2026-12-22 | Mouse look stays on after switching to another window | `Input/BasicCameraController.cs:239` |
 | [BUG-03](#bug-03) | Low | Confirmed | Window jumps between two sizes at startup | `Services/Window/WindowService.cs:414` |
 | [BUG-04](#bug-04) | Low | Confirmed | Maps panel blocks an export with an outdated directory notice | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:272` |
 | [BUG-06](#bug-06) | Low | Confirmed (by hand) | Monitor changes after startup are not noticed | `Services/Window/WindowService.cs:458`, `:484` |
@@ -18,6 +18,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 | [BUG-08](#bug-08) | Low | Confirmed | Deleting an animation file named `.json` throws | `Extra/Machinima/Library/MchLibrary.cs:171` |
 | [BUG-09](#bug-09) | Low | Plausible | Directory access on the game thread can freeze the UI | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:220`, `:271`, `:307`, `:331` |
 | [BUG-11](#bug-11) | Low | **Fixed** 2026-12-22 | Level stays on screen after a resumed run is stopped | `Services/LevelReal/PublishedWorldCheck.cs:46` |
+| [BUG-12](#bug-12) | Low | Confirmed (by hand) | UI drag stays on after switching to another window | `Ui/Gum/Components/GraphVisualizer/GumGraphViewport.cs:386` and Gum's own controls |
 
 **Severity.** High: crash, hang, lost data or wrong level shown. Medium: wrong behavior with a workaround, or limited loss. Low: rare or cosmetic, even if the effect itself is a crash.
 
@@ -58,6 +59,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
 **Mouse look stays on after switching to another window**
 
+- **Fixed (2026-12-22):** `MouseLookGate` lets the camera turn only while Stride and Windows both report the right button as held, the editor's window has focus, and the pointer is not over the UI. Nothing has to be remembered between frames, so this is simpler than the suggestion below. The decision is tested headless, and the user confirmed the fix in the running editor. The text below describes the state before the fix.
 - **What happens:** After returning to the editor, the camera still turns with the mouse although no button is held. Pressing the right button again fixes it.
 - **Trigger:** Hold the right mouse button over the level, press Alt+Tab, release the button in the other window, return.
 - **Cause:** The other window receives the release. Stride's `MouseWinforms` does not clear held buttons when focus is lost, so `Input.IsMouseButtonDown(MouseButton.Right)` stays true and `BasicCameraController` continues the look. Keys do not have this problem: Stride compares held keys with Windows every frame.
@@ -145,6 +147,17 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 - **Suggested fix:** In `Decide`, keep the level only while the result is `Running`; clear it for every other result without a world. Update the comments of `Decide` and `ILevelRealService.Sync`.
 - **Test:** `Decide` without a world and with unchanged run inputs: `Keep` for `Running`, `Clear` for `Cancelled` and `Error`. This changes the existing test.
 
+### BUG-12
+
+**UI drag stays on after switching to another window**
+
+- **What happens:** After returning to the editor, a slider, a scroll bar or the graph view keeps following the mouse although no button is held. This is BUG-10 for the left button.
+- **Trigger:** Drag one of them with the left mouse button, press Alt+Tab, release the button in the other window, return.
+- **Cause:** The same as for BUG-10: Stride keeps reporting the button as held. Gum's cursor appears to take its button state from Stride (`StrideGum.dll` refers to `DownButtons`), and the graph view reads that cursor.
+- **Evidence:** Confirmed by the user in the running editor, 2026-12-22. The cause is from the Stride source and the references of `StrideGum.dll`.
+- **Suggested fix:** Not the one of BUG-10, because Gum reads the button itself. Reporting the missed release to Gum could click the control under the pointer, so the drag has to be cancelled instead.
+- **Test:** By hand: the steps above with a slider in Options and with the graph view.
+
 ## Pause, Stop, Resume
 
 This check was postponed because generation ends too fast to press the buttons in time. Done on 2026-12-22 in the running app with the generation tools of the MCP server, which give the same commands as the buttons (seed `mordor`, graph builder Linear):
@@ -162,7 +175,7 @@ Not covered: the mouse clicks themselves, and a Pause or Stop in the middle of a
 ## Bugs outside this repository
 
 - **LevelGen:** `LilBox.Volume` overflows for very large boxes without a warning in its documentation (cause of BUG-07).
-- **Stride:** `GraphicsAdapter.Outputs` is never refreshed on Direct3D (cause of BUG-06). Mouse buttons are not released when the window loses focus (cause of BUG-10).
+- **Stride:** `GraphicsAdapter.Outputs` is never refreshed on Direct3D (cause of BUG-06). Mouse buttons are not released when the window loses focus (cause of BUG-10 and BUG-12).
 - **Dependencies:** `dotnet build` reports known vulnerabilities (NU1902, NU1903) in the indirect packages `SixLabors.ImageSharp` 3.1.12 and `System.Security.Cryptography.Pkcs` 8.0.1.
 
 ## Coverage
