@@ -2,6 +2,7 @@ using System;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
+using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
@@ -32,6 +33,12 @@ public interface ILevelGenTransportView
   /// </summary>
   /// <returns>Overrides.</returns>
   LevelGenConfigOverrides BuildOverrides();
+
+  /// <summary>
+  /// Fills the forms with the given values.
+  /// </summary>
+  /// <param name="settings">State of both forms.</param>
+  void ShowSettings(DatLevelGenSettings settings);
 
   /// <summary>
   /// Applies button enable states and form visibility.
@@ -143,10 +150,11 @@ public sealed class LevelGenTransport : IMapImportTarget
     _view.ApplyUiState(LevelGenUiState.For(status.Result));
 
     LilWorld? world = _levelGenService.World();
+    LevelGenRunInputs? inputs = _levelGenService.RunInputs();
     (int errorCount, int warningCount) = CountIssues(status);
     _statusLog.Add(LevelGenStatusMessages.ForOutcome(
       status.Result,
-      _levelGenService.RunInputs()?.Props.TextSeed,
+      inputs?.Props?.TextSeed,
       world?.Graph.Nodes.Count ?? 0,
       world?.Graph.Edges.Count ?? 0,
       world?.Stats.Steps ?? 0,
@@ -154,7 +162,8 @@ public sealed class LevelGenTransport : IMapImportTarget
       status.Error?.ToString(),
       status.Elapsed,
       errorCount,
-      warningCount));
+      warningCount,
+      numericSeed: inputs is { Props: null } ? status.Seed : null));
   }
 
   /// <summary>
@@ -309,12 +318,17 @@ public sealed class LevelGenTransport : IMapImportTarget
     if (!CanImport || !_levelGenService.Import(map)) return false;
 
     _levelRealService?.RequestFraming(EnCameraFraming.Always);
+    // Filled for a paused map too: its forms are hidden, but show again when the run ends or is discarded.
+    ImportedFormSettings? form = ImportedFormSettings.For(_levelGenService.RunInputs());
+    if (form != null) _view.ShowSettings(form.Settings);
+
     GenerationStatus status = _levelGenService.Status();
     _view.ApplyUiState(LevelGenUiState.For(status.Result));
     (int errorCount, int warningCount) = CountIssues(status);
     _statusLog.Add(LevelGenStatusMessages.ForImport(
-      map.FilePath, map.World.Phase, map.World.Graph.Nodes.Count, map.World.Graph.Edges.Count, map.World.Stats.Steps,
-      LevelMapCounts.Of(map.World.Map), errorCount, warningCount));
+      map.FilePath, status.Result, map.World.Phase, map.World.Graph.Nodes.Count, map.World.Graph.Edges.Count, map.World.Stats.Steps,
+      LevelMapCounts.Of(map.World.Map), errorCount, warningCount, map.ContinueProblem));
+    if (form is { GivesOtherMap: true }) _statusLog.Add(LevelGenStatusMessages.ImportedFormDiffers);
     return true;
   }
 
@@ -448,7 +462,7 @@ public sealed class LevelGenTransport : IMapImportTarget
     if (!LevelGenQuickGenerate.CanStart(_levelGenService.Status().Result, _loop.IsActive, IsAwaitingResult)) return;
 
     // The box holds the seed before the run starts, so a failure is reproducible with Start.
-    string seed = LevelGenQuickGenerate.SeedFor(_view.Seed, _levelGenService.RunInputs()?.Props.TextSeed);
+    string seed = LevelGenQuickGenerate.SeedFor(_view.Seed, _levelGenService.RunInputs()?.Props?.TextSeed);
     _view.Seed = seed;
     if (!_levelGenService.Start(_view.BuildProps(), _view.BuildOverrides()))
     {

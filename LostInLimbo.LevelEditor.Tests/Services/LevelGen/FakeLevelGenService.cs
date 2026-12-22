@@ -28,6 +28,9 @@ internal sealed class FakeLevelGenService : ILevelGenService
   /// <summary>Result of <see cref="Import"/>.</summary>
   public bool ImportResult { get; set; } = true;
 
+  /// <summary>Generation result a successful <see cref="Import"/> reports.</summary>
+  public EnGenResult ImportedStatus { get; set; } = EnGenResult.Finished;
+
   /// <summary>Result of <see cref="Start"/>.
   public bool StartResult { get; set; } = true;
 
@@ -101,8 +104,8 @@ internal sealed class FakeLevelGenService : ILevelGenService
     if (!Counted(ImportResult)) return false;
     CurrentImport = map;
     CurrentWorld = map.World;
-    CurrentRunInputs = null;
-    SetResult(EnGenResult.Finished);
+    CurrentRunInputs = map.World.Config is { } config ? new LevelGenRunInputs(map.World.Props, config) : null;
+    SetResult(ImportedStatus);
     return true;
   }
 

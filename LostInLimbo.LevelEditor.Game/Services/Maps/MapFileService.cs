@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
+using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Graph;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
@@ -51,7 +52,7 @@ public interface IMapFileService
   bool Exists(string path);
 
   /// <summary>
-  /// Reads a map file and validates the map. Validation issues do not fail the read.
+  /// Reads a map file, validates the map and checks whether its generation can be continued. Neither fails the read.
   /// </summary>
   /// <param name="path">Full path of the file.</param>
   /// <returns>The map.</returns>
@@ -131,7 +132,8 @@ public sealed class MapFileService : GameServiceBase, IMapFileService
   {
     using var stream = new MemoryStream(File.ReadAllBytes(path), writable: false);
     LilWorld world = LevelGenWorldSerializer.Read(stream);
-    return new ImportedMap(path, world, Validate(world));
+    LevelGenSession.CanRestore(world, out string? continueProblem);
+    return new ImportedMap(path, world, Validate(world), continueProblem);
   }
 
   /// <inheritdoc />

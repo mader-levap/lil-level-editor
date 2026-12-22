@@ -1,0 +1,50 @@
+using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.Settings.Data;
+using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
+using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Config.Graph;
+using LostInLimbo.LevelGen.Data.Prop;
+
+namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
+
+/// <summary>
+/// State of the level generation forms that describes an imported map.
+/// </summary>
+/// <param name="Settings">State of both forms.</param>
+/// <param name="GivesOtherMap">
+/// Whether a new run from these forms uses another configuration than the map, although its seed is known: the forms
+/// lack the map's difficulty, or the configuration was not made by this version of the editor and library. False for a
+/// map with a time-based seed; the empty seed box already says that every run differs.
+/// </param>
+public sealed record ImportedFormSettings(DatLevelGenSettings Settings, bool GivesOtherMap)
+{
+  /// <summary>
+  /// Finds the form state for the run inputs of a map.
+  /// </summary>
+  /// <param name="inputs">Run inputs of the imported map; null when it has none.</param>
+  /// <returns>Form state, or null when the map has no properties to show.</returns>
+  public static ImportedFormSettings? For(LevelGenRunInputs? inputs)
+  {
+    if (inputs?.Props is not { } props) return null;
+
+    // What the forms make of the properties: a difficulty without a preset becomes the first one.
+    int difficulty = DifficultyPresets.All[DifficultyPresets.FindIndex(props.Difficulty)].Value;
+    PropMain shown = LevelGenPropsBuilder.Build(props.TextSeed, difficulty, props.ManyThemes);
+    EnGraphBuilder builder = inputs.Config.Graph.GraphBuilder.Builder;
+
+    // The library seeds from the clock then, so generating the configuration again would say nothing.
+    if (string.IsNullOrWhiteSpace(props.TextSeed)) return new(Settings(forced: false), GivesOtherMap: false);
+
+    // The file does not say whether the builder was forced: it was if the properties alone lead to another one.
+    DatLevelGenSettings settings = Settings(LevelGenConfig.Execute(props).Graph.GraphBuilder.Builder != builder);
+    CnfLevelGeneration reproduced = settings.Configuration.ToOverrides().Apply(LevelGenConfig.Execute(shown));
+    return new(settings, GivesOtherMap: reproduced != inputs.Config);
+
+    DatLevelGenSettings Settings(bool forced) => new()
+    {
+      Properties = shown,
+      Configuration = new DatConfigFormSettings { Active = forced, GraphBuilder = builder },
+    };
+  }
+}

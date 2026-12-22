@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Data.Result.Stats;
 using System;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
@@ -157,5 +158,51 @@ public sealed class LevelGenStatusMessagesTests
     // Assert: Texts and severities.
     Assert.Equal(new StatusEntry("F5: started generation with seed \"42\".", EnStatusSeverity.Info), start);
     Assert.Equal(new StatusEntry("F5: failed to start generation with seed \"43\".", EnStatusSeverity.Error), startFailed);
+  }
+
+  /// <summary>
+  /// Import messages: a complete map as before; a paused one says how to continue it; an incomplete one that can't be
+  /// continued says why.
+  /// </summary>
+  [Fact]
+  public void ForImport_ReturnsExpectedMessages()
+  {
+    // Arrange
+    const string path = @"C:\maps\a.lilmap";
+    const string text = "Imported map \"C:\\maps\\a.lilmap\". Graph: nodes=5, edges=4. Map: steps=12, faces=30, openings=2, pieces=17, entity pieces=5.";
+
+    // Act
+    StatusEntry complete = Import(EnGenResult.Finished, EnPhase.Completed, 0, 0, "The world is already complete.");
+    StatusEntry paused = Import(EnGenResult.Paused, EnPhase.Map, 0, 0, null);
+    StatusEntry warned = Import(EnGenResult.Paused, EnPhase.Finalization, 0, 1, null);
+    StatusEntry foreign = Import(EnGenResult.Finished, EnPhase.Prepass, 0, 0, "The world has no configuration.");
+    StatusEntry invalid = Import(EnGenResult.ValidationError, EnPhase.Finalization, 2, 0, null);
+
+    // Assert
+    Assert.Equal(new StatusEntry(text, EnStatusSeverity.Success), complete);
+    Assert.Equal(new StatusEntry($"{text} It is paused in phase Map; Start or Step continues it.", EnStatusSeverity.Info), paused);
+    Assert.Equal(new StatusEntry($"{text} Issues: errors=0, warnings=1. It is paused in phase Finalization; Start or Step continues it.",
+                                 EnStatusSeverity.Warning), warned);
+    Assert.Equal(new StatusEntry($"{text} The map is incomplete (phase Prepass) and can't be continued: The world has no configuration.",
+                                 EnStatusSeverity.Warning), foreign);
+    Assert.Equal(new StatusEntry($"{text} Issues: errors=2, warnings=0. The map is incomplete (phase Finalization) and can't be continued: "
+                                 + "It has validation errors.", EnStatusSeverity.Error), invalid);
+
+    static StatusEntry Import(EnGenResult result, EnPhase phase, int errors, int warnings, string? problem) =>
+      LevelGenStatusMessages.ForImport(path, result, phase, 5, 4, 12, Map, errors, warnings, problem);
+  }
+
+  /// <summary>
+  /// A run whose text seed is unknown is named by its numeric seed.
+  /// </summary>
+  [Fact]
+  public void ForOutcome_NumericSeed_ShownInsteadOfText()
+  {
+    // Act
+    StatusEntry paused = LevelGenStatusMessages.ForOutcome(EnGenResult.Paused, null, 0, 0, 0, LevelMapCounts.Empty, null,
+                                                           TimeSpan.FromMilliseconds(3), 0, 0, numericSeed: 123);
+
+    // Assert
+    Assert.Equal(new StatusEntry("LevelGen: numeric seed 123 Paused (3 ms).", EnStatusSeverity.Debug), paused);
   }
 }

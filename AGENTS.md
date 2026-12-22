@@ -216,7 +216,11 @@ Notes and quirks:
 
 ## Map files
 
-The main menu (Esc) has a **Maps** panel that imports and exports `.lilmap` files. Reading and writing is done by the library's `LevelGenWorldSerializer`; `Services/Maps/` only finds directories, lists files and validates read worlds. The default directory is `%LOCALAPPDATA%\LostInLimbo\LevelEditor\Maps\`. An imported map is held by `LevelGenService` next to the generation session (`Imported()`); it has no seed or run inputs.
+The main menu (Esc) has a **Maps** panel that imports and exports `.lilmap` files. Reading and writing is done by the library's `LevelGenWorldSerializer`; `Services/Maps/` only finds directories, lists files and validates read worlds. The default directory is `%LOCALAPPDATA%\LostInLimbo\LevelEditor\Maps\`. A map brings the properties and configuration it was generated from (`LilWorld.Props`, `LilWorld.Config`), unless a tool made it by hand; the forms are filled from them (`ImportedFormSettings`).
+
+An imported map is held by `LevelGenService` (`Imported()`):
+- If it can be continued (`LevelGenSession.CanRestore`, checked when the file is read) and has no validation errors, it is put into the generation session as a paused run. Continuing it makes it an ordinary run, so `Imported()` is null from then on.
+- Any other map is shown next to the idle session, as finished or as a validation error.
 
 ## Debugging
 

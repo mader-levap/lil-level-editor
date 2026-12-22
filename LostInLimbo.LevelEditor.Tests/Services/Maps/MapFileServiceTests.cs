@@ -164,6 +164,35 @@ public sealed class MapFileServiceTests : IDisposable
   }
 
   /// <summary>
+  /// Reading tells whether generation of the map can be continued, and why not.
+  /// </summary>
+  [Fact]
+  public void Read_ReportsWhetherMapCanBeContinued()
+  {
+    // Arrange: A complete map, one paused before its first step and one without a configuration.
+    string path = Path.Combine(_root, "level.lilmap");
+    LilWorld complete = GeneratedWorld.Value;
+    var paused = new LilWorld { Props = complete.Props, Config = complete.Config };
+    var foreign = new LilWorld();
+
+    // Act
+    string? completeProblem = ReadBack(complete).ContinueProblem;
+    string? pausedProblem = ReadBack(paused).ContinueProblem;
+    string? foreignProblem = ReadBack(foreign).ContinueProblem;
+
+    // Assert: The library's reasons, and none for the paused map.
+    Assert.Contains("complete", completeProblem);
+    Assert.Null(pausedProblem);
+    Assert.Contains("configuration", foreignProblem);
+
+    ImportedMap ReadBack(LilWorld world)
+    {
+      _service.Write(path, world);
+      return _service.Read(path);
+    }
+  }
+
+  /// <summary>
   /// Writing over an existing file replaces it.
   /// </summary>
   [Fact]

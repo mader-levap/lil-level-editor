@@ -66,7 +66,7 @@ public sealed class MapsPanelModelTests
     {
       Reads.Add(path);
       if (ReadFailure != null) throw ReadFailure;
-      return new ImportedMap(path, new LilWorld(), []);
+      return new ImportedMap(path, new LilWorld(), [], "The world has no configuration.");
     }
 
     /// <inheritdoc />

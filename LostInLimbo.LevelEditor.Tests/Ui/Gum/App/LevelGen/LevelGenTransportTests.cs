@@ -3,11 +3,13 @@ using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
+using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
@@ -43,6 +45,16 @@ public sealed class LevelGenTransportTests
 
     /// <summary>Last applied UI state; null when none.</summary>
     public LevelGenUiState? LastState => States.Count == 0 ? null : States[^1];
+
+    /// <summary>Settings the forms were filled with, in order.</summary>
+    public List<DatLevelGenSettings> Shown { get; } = [];
+
+    /// <inheritdoc />
+    public void ShowSettings(DatLevelGenSettings settings)
+    {
+      Shown.Add(settings);
+      Seed = settings.Properties.TextSeed ?? string.Empty;
+    }
 
     /// <inheritdoc />
     public PropMain BuildProps() => LevelGenPropsBuilder.Build(Seed, 0, false);
@@ -845,7 +857,7 @@ public sealed class LevelGenTransportTests
   {
     // Arrange: An incomplete map with one warning.
     var world = new LilWorld { Phase = EnPhase.Map };
-    var map = new ImportedMap(@"C:\maps\a.lilmap", world, []);
+    var map = new ImportedMap(@"C:\maps\a.lilmap", world, [], "No reason.");
     _levelGen.CurrentStatus = GenerationStatus.Default with
     {
       ValidationIssues = [new LilIssue(EnIssueSeverity.Warning, EnIssueCode.BuildFailure, "w")],
@@ -861,8 +873,104 @@ public sealed class LevelGenTransportTests
     Assert.Same(map, _levelGen.CurrentImport);
     Assert.Equal([EnCameraFraming.Always], _levelReal.Framings);
     Assert.Equal(LevelGenUiState.For(EnGenResult.Finished), _view.LastState);
-    Assert.Equal(LevelGenStatusMessages.ForImport(map.FilePath, EnPhase.Map, 0, 0, 0, LevelMapCounts.Of(world.Map), 0, 1),
-                 LastEntry);
+    Assert.Equal(LevelGenStatusMessages.ForImport(map.FilePath, EnGenResult.Finished, EnPhase.Map, 0, 0, 0,
+                                                  LevelMapCounts.Of(world.Map), 0, 1, "No reason."), LastEntry);
+
+    // Assert: The map has no properties, so the forms stay as they are.
+    Assert.Empty(_view.Shown);
+    Assert.Equal("5", _view.Seed);
+  }
+
+  /// <summary>
+  /// A paused map is imported with the buttons of a paused run and its settings in the (hidden) forms.
+  /// </summary>
+  [Fact]
+  public void Import_PausedMap_PausedStateAndFilledForms()
+  {
+    // Arrange
+    ImportedMap map = GeneratedMap("mordor", 5, EnPhase.Map, null);
+    _levelGen.ImportedStatus = EnGenResult.Paused;
+
+    // Act
+    Assert.True(_transport.Import(map));
+
+    // Assert
+    Assert.Equal(LevelGenUiState.For(EnGenResult.Paused), _view.LastState);
+    Assert.Equal(map.World.Props, Assert.Single(_view.Shown).Properties);
+    Assert.False(_transport.IsAwaitingResult);
+    Assert.Equal(LevelGenStatusMessages.ForImport(map.FilePath, EnGenResult.Paused, EnPhase.Map, 0, 0, 0,
+                                                  LevelMapCounts.Of(map.World.Map), 0, 0, null), LastEntry);
+  }
+
+  /// <summary>
+  /// After the import of a complete map its seed is in the form, so quick generation goes on to the next one.
+  /// </summary>
+  [Fact]
+  public void Import_CompleteMap_QuickGenerateUsesNextSeed()
+  {
+    // Arrange
+    Assert.True(_transport.Import(GeneratedMap("41", 5, EnPhase.Completed, "Complete.")));
+    Assert.Equal("41", _view.Seed);
+    Assert.Single(_view.Shown);
+
+    // Act
+    _transport.QuickGenerate();
+
+    // Assert
+    Assert.Equal("42", _levelGen.LastProps?.TextSeed);
+  }
+
+  /// <summary>
+  /// Forms that can't describe the map exactly are filled anyway, and a warning follows the import message.
+  /// </summary>
+  [Fact]
+  public void Import_FormsCannotReproduceMap_Warned()
+  {
+    // Arrange: No preset has difficulty 7.
+    ImportedMap map = GeneratedMap("mordor", 7, EnPhase.Completed, "Complete.");
+
+    // Act
+    Assert.True(_transport.Import(map));
+
+    // Assert
+    Assert.Equal("mordor", _view.Seed);
+    Assert.Equal(2, _log.Entries.Count);
+    Assert.Contains(map.FilePath, _log.Entries[0].Text);
+    Assert.Equal(LevelGenStatusMessages.ImportedFormDiffers, LastEntry);
+  }
+
+  /// <summary>
+  /// The outcome of a continued map without properties shows the numeric seed; no text seed is known.
+  /// </summary>
+  [Fact]
+  public void Update_ContinuedMapWithoutProps_ReportsNumericSeed()
+  {
+    // Arrange
+    _transport.Step();
+    _levelGen.CurrentRunInputs = new LevelGenRunInputs(null, CnfLevelGeneration.Default);
+    _levelGen.CurrentStatus = _levelGen.CurrentStatus with { Result = EnGenResult.Paused, Seed = 123 };
+
+    // Act
+    _transport.Update();
+
+    // Assert
+    Assert.Contains("numeric seed 123", LastEntry.Text);
+    Assert.DoesNotContain(LevelGenSeedFormat.TimeBasedNote, LastEntry.Text);
+  }
+
+  /// <summary>
+  /// A map that holds the properties and configuration it was generated from.
+  /// </summary>
+  /// <param name="seed">Text seed.</param>
+  /// <param name="difficulty">Difficulty.</param>
+  /// <param name="phase">Phase of the world.</param>
+  /// <param name="continueProblem">Why it can't be continued; null when it can.</param>
+  /// <returns>Map.</returns>
+  private static ImportedMap GeneratedMap(string seed, int difficulty, EnPhase phase, string? continueProblem)
+  {
+    PropMain props = PropMain.Default with { TextSeed = seed, Difficulty = difficulty };
+    var world = new LilWorld { Phase = phase, Props = props, Config = LevelGenConfig.Execute(props) };
+    return new ImportedMap(@"C:\maps\a.lilmap", world, [], continueProblem);
   }
 
   /// <summary>
@@ -880,10 +988,11 @@ public sealed class LevelGenTransportTests
     int entries = _log.Entries.Count;
 
     // Act
-    bool imported = _transport.Import(new ImportedMap(@"C:\maps\a.lilmap", new LilWorld(), []));
+    bool imported = _transport.Import(GeneratedMap("mordor", 5, EnPhase.Map, null));
 
     // Assert
     Assert.False(_transport.CanImport);
+    Assert.Empty(_view.Shown);
     Assert.False(imported);
     Assert.DoesNotContain(nameof(ILevelGenService.Import), _levelGen.Calls);
     Assert.Equal(entries, _log.Entries.Count);
@@ -899,10 +1008,11 @@ public sealed class LevelGenTransportTests
     _levelGen.ImportResult = false;
 
     // Act
-    bool imported = _transport.Import(new ImportedMap(@"C:\maps\a.lilmap", new LilWorld(), []));
+    bool imported = _transport.Import(GeneratedMap("mordor", 5, EnPhase.Map, null));
 
     // Assert
     Assert.False(imported);
+    Assert.Empty(_view.Shown);
     Assert.Empty(_levelReal.Framings);
     Assert.Empty(_log.Entries);
   }

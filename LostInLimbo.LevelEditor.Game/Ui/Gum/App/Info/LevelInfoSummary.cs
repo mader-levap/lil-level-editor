@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 
@@ -26,11 +30,27 @@ public sealed record LevelInfoRow(string Label, string Value, EnStatusSeverity? 
 /// library's world by the panel, so the formatting stays testable without building a world.
 /// </summary>
 /// <param name="Phase">Generation phase the world is in.</param>
-/// <param name="NumericSeed">Numeric seed the library actually used (reproduces the run); null when unknown (imported map).</param>
+/// <param name="NumericSeed">Numeric seed the library actually used (reproduces the run); null when unknown (a map file without a configuration).</param>
 /// <param name="Elapsed">Processing time the library reported for the run; null when unknown (imported map).</param>
 /// <param name="Steps">Map generation steps.</param>
 /// <param name="ImportedFrom">Name of the file the world was imported from; null for a generated world.</param>
-public sealed record LevelWorldFacts(EnPhase Phase, long? NumericSeed, TimeSpan? Elapsed, long Steps, string? ImportedFrom = null);
+public sealed record LevelWorldFacts(EnPhase Phase, long? NumericSeed, TimeSpan? Elapsed, long Steps, string? ImportedFrom = null)
+{
+  /// <summary>
+  /// Collects the facts about the current world.
+  /// </summary>
+  /// <param name="world">World.</param>
+  /// <param name="status">Status of generation.</param>
+  /// <param name="runInputs">Run inputs, or null if unknown (the status then has no seed).</param>
+  /// <param name="imported">Map file the world was imported from; null for a generated world.</param>
+  /// <returns>Facts.</returns>
+  public static LevelWorldFacts Of(LilWorld world, GenerationStatus status, LevelGenRunInputs? runInputs, ImportedMap? imported) =>
+    new(world.Phase,
+        runInputs == null ? null : status.Seed,
+        imported == null ? status.Elapsed : null,
+        world.Stats.Steps,
+        imported == null ? null : Path.GetFileName(imported.FilePath));
+}
 
 /// <summary>
 /// Builds the rows of the level information card's three columns: generation status, the

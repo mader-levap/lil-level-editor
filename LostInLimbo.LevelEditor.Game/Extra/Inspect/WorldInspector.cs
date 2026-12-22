@@ -72,7 +72,7 @@ public sealed class WorldInspector
     new("camera", "Main camera pose: Stride frame (machinima waypoints) and LevelGen frame (map data), plus a waypoint line.", null),
     new("summary", "World overview: phase, steps, revisions, object counts, spaces.", null),
     new("issues", "Validation issues of the run (paged).", "severity=error|warning, offset, limit"),
-    new("run-inputs", "Properties and generated configuration of the run, in the canonical LevelGen JSON format (none for an imported map).", null),
+    new("run-inputs", "Properties and generated configuration of the run, in the canonical LevelGen JSON format (an imported map brings its own, if its file holds them).", null),
     new("graph/nodes", "Graph nodes, short form (paged).", "offset, limit"),
     new("graph/node", "One graph node with its edges and the map areas that realize it.", "id (GUID)"),
     new("graph/edges", "Graph edges (paged).", "offset, limit"),
@@ -143,7 +143,7 @@ public sealed class WorldInspector
     return new DatInspectStatus(
       status.Result.ToString(),
       status.Seed,
-      snapshot.RunInputs?.Props.TextSeed,
+      snapshot.RunInputs?.Props?.TextSeed,
       status.Completion,
       status.Elapsed.TotalMilliseconds,
       status.Error?.ToString(),
@@ -247,12 +247,12 @@ public sealed class WorldInspector
   private static DatInspectRunInputs RunInputs(InspectSnapshot snapshot)
   {
     if (snapshot.RunInputs is not { } inputs)
-      throw new InspectException("No run inputs: no run was started, the generation was cleared, or the map was imported from a file.", InspectResponse.Conflict);
+      throw new InspectException("No run inputs: no run was started, the generation was cleared, or the imported map file holds no configuration.", InspectResponse.Conflict);
 
     var errors = new List<string>();
-    JsonNode? props = ToJsonNode(() => LevelGenSerializer.SerializeProperties(inputs.Props), "props", errors);
+    JsonNode? props = inputs.Props is { } known ? ToJsonNode(() => LevelGenSerializer.SerializeProperties(known), "props", errors) : null;
     JsonNode? config = ToJsonNode(() => LevelGenSerializer.SerializeConfig(inputs.Config), "config", errors);
-    return new DatInspectRunInputs(inputs.Props.TextSeed, props, config, errors.Count == 0 ? null : string.Join(" ", errors));
+    return new DatInspectRunInputs(inputs.Props?.TextSeed, props, config, errors.Count == 0 ? null : string.Join(" ", errors));
   }
 
   /// <summary>

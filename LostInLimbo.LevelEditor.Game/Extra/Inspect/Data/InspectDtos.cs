@@ -38,8 +38,8 @@ public sealed record DatInspectRoute(string Route, string Description, string? P
 /// <param name="RunId">Run id of the world; null without a world.</param>
 /// <param name="Phase">Generation phase of the world; null without a world.</param>
 /// <param name="ImportedFrom">
-/// Path of the map file the world was imported from; null when it was generated. An imported map has no seed (0),
-/// elapsed time or run inputs.
+/// Path of the map file the world was imported from; null when it was generated or continued since. An imported map has
+/// no elapsed time; its seed is 0 when the file holds no configuration.
 /// </param>
 public sealed record DatInspectStatus(
   string Result, long Seed, string? TextSeed, float Completion, double ElapsedMs, string? Error, int ErrorIssues,
@@ -179,8 +179,10 @@ public sealed record DatInspectCells(int SpaceId, LilBox Box, int Matching, bool
 public sealed record DatInspectChunk(LilPoint Key, LilBox Box, long Revision);
 
 /// <summary>Inputs of the current or last run.</summary>
-/// <param name="TextSeed">Seed text.</param>
-/// <param name="Props">Properties in the canonical LevelGen JSON format; null when they could not be written.</param>
+/// <param name="TextSeed">Seed text; null when the properties are unknown.</param>
+/// <param name="Props">
+/// Properties in the canonical LevelGen JSON format; null when they could not be written or the imported map holds none.
+/// </param>
 /// <param name="Config">Generated configuration in the canonical LevelGen JSON format; null when it could not be written.</param>
 /// <param name="Error">Why props or config could not be written; null when both were.</param>
 public sealed record DatInspectRunInputs(string? TextSeed, JsonNode? Props, JsonNode? Config, string? Error);

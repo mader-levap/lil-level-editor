@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.Forms.Controls;
@@ -274,11 +273,7 @@ public sealed class GumLevelInfoPanel : IOverlayView, IDisposable
     LilWorld? world = _levelGenService.World();
     LevelGenRunInputs? runInputs = _levelGenService.RunInputs(); // shown even without a world: what was attempted
     ImportedMap? imported = _levelGenService.Imported();
-    LevelWorldFacts? facts = world == null
-      ? null
-      : imported == null
-        ? new LevelWorldFacts(world.Phase, status.Seed, status.Elapsed, world.Stats.Steps)
-        : new LevelWorldFacts(world.Phase, null, null, world.Stats.Steps, Path.GetFileName(imported.FilePath));
+    LevelWorldFacts? facts = world == null ? null : LevelWorldFacts.Of(world, status, runInputs, imported);
 
     _shownResult = status.Result;
     _shownRunInputs = runInputs;

@@ -1,5 +1,7 @@
 using LostInLimbo.LevelGen.Data.Result.Stats;
+using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
+using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result;
 using System.Diagnostics;
 using LostInLimbo.LevelEditor.Services.LevelGen;
@@ -190,7 +192,7 @@ public sealed class LevelGenServiceTests
   /// <param name="issues">Validation issues; none when null.</param>
   /// <returns>Map.</returns>
   private static ImportedMap Map(IReadOnlyList<LilIssue>? issues = null) =>
-    new(@"C:\maps\level.lilmap", new LilWorld { Phase = EnPhase.Completed }, issues ?? []);
+    new(@"C:\maps\level.lilmap", new LilWorld { Phase = EnPhase.Completed }, issues ?? [], "The world is already complete.");
 
   /// <summary>
   /// Importing over a paused run discards it: the imported world and a finished status are reported, run inputs are
@@ -281,6 +283,240 @@ public sealed class LevelGenServiceTests
     Assert.False(started);
     Assert.Same(map, service.Imported());
     Assert.Same(map.World, service.World());
+  }
+
+  #endregion
+
+  #region Import of a paused map
+
+  /// <summary>
+  /// A service whose run was stepped the given number of times and is paused.
+  /// </summary>
+  /// <param name="steps">Number of steps.</param>
+  /// <param name="props">Properties of the run.</param>
+  /// <returns>Service.</returns>
+  private static LevelGenService Stepped(int steps, PropMain props)
+  {
+    var service = new LevelGenService();
+    for (int step = 0; step < steps; step++)
+    {
+      Assert.True(service.Step(props));
+      WaitWhileRunning(service);
+    }
+    Assert.Equal(EnGenResult.Paused, service.Status().Result);
+    return service;
+  }
+
+  /// <summary>
+  /// Writes the world of a service to a map file and reads it back, as export and import do.
+  /// </summary>
+  /// <param name="service">Service with a world.</param>
+  /// <param name="change">Changes the exported world first; null for none.</param>
+  /// <returns>Map read from the file.</returns>
+  private static ImportedMap ExportAndRead(LevelGenService service, Action<LilWorld>? change = null)
+  {
+    string directory = Path.Combine(Path.GetTempPath(), "lil-level-gen-tests", Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+      var files = new MapFileService(directory);
+      string path = Path.Combine(directory, "level.lilmap");
+      LilWorld world = WorldCopy.Copy(service.World())!;
+      change?.Invoke(world);
+      files.Write(path, world);
+      return files.Read(path);
+    }
+    finally
+    {
+      Directory.Delete(directory, recursive: true);
+    }
+  }
+
+  /// <summary>
+  /// Content of a world as saved (everything except the run id).
+  /// </summary>
+  /// <param name="world">World.</param>
+  /// <returns>Bytes.</returns>
+  private static byte[] Bytes(LilWorld? world)
+  {
+    Assert.NotNull(world);
+    using var stream = new MemoryStream();
+    LevelGenWorldSerializer.Write(world, stream);
+    return stream.ToArray();
+  }
+
+  /// <summary>
+  /// A paused map exported to a file, imported into another service and stepped to the end is the same as the run that
+  /// never left its service.
+  /// </summary>
+  /// <param name="builder">Graph builder forced by the user; null for none.</param>
+  [Theory]
+  [InlineData(null)]
+  [InlineData(EnGraphBuilder.Linear)]
+  public void Import_PausedMap_ContinuesLikeOriginalRun(EnGraphBuilder? builder)
+  {
+    // Arrange: A paused run, and its map from a file.
+    PropMain props = PropMain.Default with { TextSeed = "continue", Difficulty = 5 };
+    var original = new LevelGenService();
+    Assert.True(original.Step(props, new LevelGenConfigOverrides(builder)));
+    WaitWhileRunning(original);
+    ImportedMap map = ExportAndRead(original);
+    var service = new LevelGenService();
+
+    // Act + Assert: Imported as paused, with its inputs, seed and world.
+    Assert.True(service.Import(map));
+    Assert.Same(map, service.Imported());
+    Assert.Equal(1, service.CommandVersion);
+    Assert.Equal(EnGenResult.Paused, service.Status().Result);
+    Assert.Equal(original.Status().Seed, service.Status().Seed);
+    Assert.Equal(original.Status().Completion, service.Status().Completion);
+    Assert.Equal(original.RunInputs(), service.RunInputs());
+    Assert.Equal(Bytes(original.World()), Bytes(service.World()));
+
+    // Act + Assert: The first step makes it an ordinary run (no longer the map in the file), with the same inputs.
+    // The run id stays too, so only changed chunks are redrawn.
+    LevelGenRunInputs? inputs = service.RunInputs();
+    long runId = service.World()!.RunId;
+    Assert.True(service.Step(PropMain.Default with { TextSeed = "ignored" }));
+    Assert.Null(service.Imported());
+    Assert.Same(inputs, service.RunInputs());
+    WaitWhileRunning(service);
+    Assert.NotEqual(0, runId);
+    Assert.Equal(runId, service.World()!.RunId);
+
+    // Act: Both to the end.
+    foreach (LevelGenService each in new[] { original, service })
+    {
+      while (each.Status().Result != EnGenResult.Finished)
+      {
+        Assert.True(each.Step(PropMain.Default), $"Step refused: {each.Status()}");
+        WaitWhileRunning(each);
+      }
+    }
+
+    // Assert: The same map.
+    Assert.Equal(Bytes(original.World()), Bytes(service.World()));
+  }
+
+  /// <summary>
+  /// An imported paused map can be continued with Start in one go, or discarded with Clear.
+  /// </summary>
+  [Fact]
+  public void Import_PausedMap_StartOrClear()
+  {
+    // Arrange
+    ImportedMap map = ExportAndRead(Stepped(2, PropMain.Default with { TextSeed = "start" }));
+    var service = new LevelGenService();
+
+    // Act + Assert: Start resumes it.
+    Assert.True(service.Import(map));
+    Assert.True(service.Start(PropMain.Default));
+    WaitWhileRunning(service);
+    Assert.Equal(EnGenResult.Finished, service.Status().Result);
+    Assert.Equal("start", service.RunInputs()?.Props?.TextSeed);
+
+    // Act + Assert: Imported again over the finished run, then cleared.
+    Assert.True(service.Import(map));
+    Assert.Equal(EnGenResult.Paused, service.Status().Result);
+    Assert.True(service.Clear());
+    Assert.Equal(EnGenResult.None, service.Status().Result);
+    Assert.Null(service.Imported());
+    Assert.Null(service.RunInputs());
+    Assert.Null(service.World());
+  }
+
+  /// <summary>
+  /// Imports replace each other in any order: paused over paused, complete over paused, paused over complete.
+  /// </summary>
+  [Fact]
+  public void Import_OverImport_Replaces()
+  {
+    // Arrange: Two different paused maps and a complete one; a paused run to begin with.
+    ImportedMap first = ExportAndRead(Stepped(1, PropMain.Default with { TextSeed = "first" }));
+    ImportedMap second = ExportAndRead(Stepped(2, PropMain.Default with { TextSeed = "second" }));
+    ImportedMap complete = Map();
+    LevelGenService service = Stepped(1, PropMain.Default);
+
+    foreach (ImportedMap map in new[] { first, second, complete, first })
+    {
+      // Act
+      Assert.True(service.Import(map));
+
+      // Assert: The latest import is shown.
+      Assert.Same(map, service.Imported());
+      Assert.Equal(map == complete ? EnGenResult.Finished : EnGenResult.Paused, service.Status().Result);
+      Assert.Equal(map.World.Props?.TextSeed, service.RunInputs()?.Props?.TextSeed);
+      Assert.Equal(Bytes(map.World), Bytes(service.World()));
+    }
+  }
+
+  /// <summary>
+  /// A paused map with a validation error keeps showing its errors instead of being continued.
+  /// </summary>
+  [Fact]
+  public void Import_PausedMapWithErrors_ReportsValidationError()
+  {
+    // Arrange
+    var error = new LilIssue(EnIssueSeverity.Error, EnIssueCode.NodeIdEmpty, "e");
+    ImportedMap map = ExportAndRead(Stepped(2, PropMain.Default)) with { Issues = [error] };
+    var service = new LevelGenService();
+
+    // Act
+    Assert.True(service.Import(map));
+
+    // Assert
+    Assert.Equal(EnGenResult.ValidationError, service.Status().Result);
+    Assert.Equal([error], service.Status().ValidationIssues);
+    Assert.Same(map.World, service.World());
+  }
+
+  /// <summary>
+  /// A map that can't be continued still shows its seed and run inputs; the next command starts from scratch.
+  /// </summary>
+  [Fact]
+  public void Import_CompleteMap_ReportsSeedAndRunInputs()
+  {
+    // Arrange: A finished run, exported.
+    var original = new LevelGenService();
+    Assert.True(original.Start(PropMain.Default with { TextSeed = "complete" }));
+    WaitWhileRunning(original);
+    ImportedMap map = ExportAndRead(original);
+    var service = new LevelGenService();
+
+    // Act
+    Assert.True(service.Import(map));
+
+    // Assert
+    Assert.Equal(EnGenResult.Finished, service.Status().Result);
+    Assert.Equal(original.Status().Seed, service.Status().Seed);
+    Assert.Equal(original.RunInputs(), service.RunInputs());
+
+    // Act + Assert: A step starts a new run with the given properties.
+    Assert.True(service.Step(PropMain.Default with { TextSeed = "next" }));
+    Assert.Null(service.Imported());
+    WaitWhileRunning(service);
+    Assert.Equal("next", service.RunInputs()?.Props?.TextSeed);
+  }
+
+  /// <summary>
+  /// A map with a configuration but no properties can be continued; its run inputs have no properties.
+  /// </summary>
+  [Fact]
+  public void Import_PausedMapWithoutProps_CanBeContinued()
+  {
+    // Arrange
+    ImportedMap map = ExportAndRead(Stepped(2, PropMain.Default), world => world.Props = null);
+    var service = new LevelGenService();
+
+    // Act
+    Assert.True(service.Import(map));
+
+    // Assert
+    Assert.Equal(EnGenResult.Paused, service.Status().Result);
+    LevelGenRunInputs? inputs = service.RunInputs();
+    Assert.NotNull(inputs);
+    Assert.Null(inputs.Props);
+    Assert.Equal(map.World.Config, inputs.Config);
   }
 
   #endregion

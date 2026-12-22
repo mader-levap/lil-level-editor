@@ -49,7 +49,7 @@ public sealed class LevelGraphSourceTests
     LevelGraphSource[] changed =
     [
       Finished with { Result = EnGenResult.Paused },
-      Finished with { RunInputs = Inputs with { Props = Inputs.Props with { TextSeed = "007" } } },
+      Finished with { RunInputs = Inputs with { Props = PropMain.Default with { TextSeed = "007" } } },
       Finished with { RunInputs = null },
       Finished with { NumericSeed = 43L },
       Finished with { Phase = EnPhase.Map },

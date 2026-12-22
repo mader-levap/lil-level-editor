@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
@@ -78,13 +79,19 @@ public static class LevelGenStatusMessages
   /// Number of validation warnings; shown for finished and validation-error runs. A finished run
   /// with warnings is reported as a warning instead of a success.
   /// </param>
+  /// <param name="numericSeed">
+  /// Shown instead of the text seed when that is unknown (a continued map whose file holds no properties); null when
+  /// the text seed is known.
+  /// </param>
   /// <returns>Status entry.</returns>
   public static StatusEntry ForOutcome(
     EnGenResult result, string? seedText, int nodes, int edges, long steps, LevelMapCounts map, string? error, TimeSpan elapsed,
-    int errorCount, int warningCount)
+    int errorCount, int warningCount, long? numericSeed = null)
   {
     string counts = Counts(nodes, edges, steps, map);
-    string prefix = $"LevelGen: {SeedLabel(seedText)}";
+    string prefix = numericSeed is { } seed
+      ? $"LevelGen: numeric seed {seed.ToString(CultureInfo.InvariantCulture)}"
+      : $"LevelGen: {SeedLabel(seedText)}";
     string time = Time(elapsed);
     string issues = Issues(errorCount, warningCount);
     return result switch
@@ -179,10 +186,12 @@ public static class LevelGenStatusMessages
   #region Maps
 
   /// <summary>
-  /// Message after a map file was imported. Warns when generation of the map was not complete or validators reported
-  /// warnings; validation errors make it an error, as for a run.
+  /// Message after a map file was imported. Tells how a paused map is continued, or why an incomplete one can't be.
+  /// Warns when an incomplete map can't be continued or validators reported warnings; validation errors make it an
+  /// error, as for a run.
   /// </summary>
   /// <param name="filePath">Path of the file.</param>
+  /// <param name="result">Result the generation service reports for the map; paused when it can be continued.</param>
   /// <param name="phase">Generation phase the map was exported in.</param>
   /// <param name="nodes">Graph node count.</param>
   /// <param name="edges">Graph edge count.</param>
@@ -190,18 +199,28 @@ public static class LevelGenStatusMessages
   /// <param name="map">Map counts.</param>
   /// <param name="errorCount">Number of validation errors.</param>
   /// <param name="warningCount">Number of validation warnings.</param>
+  /// <param name="continueProblem">Why the map can't be continued; null when validation errors are the only reason.</param>
   /// <returns>Status entry.</returns>
   public static StatusEntry ForImport(
-    string filePath, EnPhase phase, int nodes, int edges, long steps, LevelMapCounts map, int errorCount, int warningCount)
+    string filePath, EnGenResult result, EnPhase phase, int nodes, int edges, long steps, LevelMapCounts map, int errorCount,
+    int warningCount, string? continueProblem)
   {
-    bool incomplete = phase != EnPhase.Completed;
-    string incompleteText = incomplete ? $" The map is incomplete (phase {phase})." : string.Empty;
+    bool paused = result == EnGenResult.Paused;
+    bool stuck = !paused && phase != EnPhase.Completed;
+    string state = paused ? $" It is paused in phase {phase}; Start or Step continues it."
+      : stuck ? $" The map is incomplete (phase {phase}) and can't be continued: {continueProblem ?? "It has validation errors."}"
+      : string.Empty;
     EnStatusSeverity severity = errorCount > 0 ? EnStatusSeverity.Error
-      : incomplete ? EnStatusSeverity.Warning
-      : FinishedSeverity(warningCount);
+      : stuck || warningCount > 0 ? EnStatusSeverity.Warning
+      : paused ? EnStatusSeverity.Info
+      : EnStatusSeverity.Success;
     return new(
-      $"Imported map \"{filePath}\". {Counts(nodes, edges, steps, map)}{Issues(errorCount, warningCount)}{incompleteText}", severity);
+      $"Imported map \"{filePath}\". {Counts(nodes, edges, steps, map)}{Issues(errorCount, warningCount)}{state}", severity);
   }
+
+  /// <summary>Message when the filled forms do not describe an imported map exactly.</summary>
+  public static StatusEntry ImportedFormDiffers { get; } =
+    new("The forms can't reproduce the imported map: a new run with them will give a different map.", EnStatusSeverity.Warning);
 
   /// <summary>
   /// Message after the map was exported.

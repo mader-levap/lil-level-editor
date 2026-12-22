@@ -19,8 +19,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Info;
 /// <param name="Phase">Phase of the available world, or null if there is no world.</param>
 /// <param name="Steps">Map steps of the available world, or null if there is no world.</param>
 /// <param name="ImportVersion">
-/// Command version for an imported map, 0 otherwise. An imported map has no seed or run inputs, so without it two
-/// different maps could look the same.
+/// Command version for an imported map, 0 otherwise. An imported map may have no seed or run inputs, or may have been
+/// changed by another tool, so without it two different maps could look the same.
 /// </param>
 public sealed record LevelGraphSource(
   EnGenResult Result, LevelGenRunInputs? RunInputs, long NumericSeed, EnPhase? Phase, long? Steps,

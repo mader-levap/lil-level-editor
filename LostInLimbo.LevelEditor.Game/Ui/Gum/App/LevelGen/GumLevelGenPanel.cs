@@ -490,6 +490,13 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
   LevelGenConfigOverrides ILevelGenTransportView.BuildOverrides() => _configPanel.BuildOverrides();
 
   /// <inheritdoc />
+  void ILevelGenTransportView.ShowSettings(DatLevelGenSettings settings)
+  {
+    _propertiesPanel.Apply(settings.Properties);
+    _configPanel.Apply(settings.Configuration);
+  }
+
+  /// <inheritdoc />
   void ILevelGenTransportView.ResetProgress(float completion) => _progressBar.Reset(completion);
 
   /// <inheritdoc />

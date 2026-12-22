@@ -53,17 +53,23 @@ public interface ILevelGenService
 
   /// <summary>
   /// Try to show a map read from a file instead of the generated one. Discards the current world, also that of a paused
-  /// run. Never blocks.
+  /// run. A map that can be continued and has no validation errors becomes a paused run, which <see cref="Start"/> and
+  /// <see cref="Step"/> continue. Does not wait for a run.
   /// </summary>
   /// <param name="map">Map to show; its world must not be changed afterwards.</param>
   /// <returns>True if the map is now the current world, otherwise false (while running).</returns>
-  /// <remarks>The map stays until a run starts, another map is imported or <see cref="Clear"/> succeeds.</remarks>
+  /// <exception cref="ArgumentException">The map claims that it can be continued, but the library refuses it.</exception>
+  /// <remarks>
+  /// The map stays until a run starts or continues, another map is imported or <see cref="Clear"/> succeeds.
+  /// </remarks>
   bool Import(ImportedMap map);
 
   /// <summary>
   /// Get the imported map.
   /// </summary>
-  /// <returns>Map whose world <see cref="World"/> returns, or null if the world does not come from a file.</returns>
+  /// <returns>
+  /// Map the current world was imported from, or null if the world does not come from a file or was continued since.
+  /// </returns>
   ImportedMap? Imported();
 
   /// <summary>
@@ -71,7 +77,8 @@ public interface ILevelGenService
   /// </summary>
   /// <returns>
   /// Status of generation. For an imported map: <see cref="EnGenResult.ValidationError"/> if its issues contain an
-  /// error, otherwise <see cref="EnGenResult.Finished"/>, with seed 0 and no elapsed time (the file holds neither).
+  /// error, <see cref="EnGenResult.Paused"/> if it can be continued, otherwise <see cref="EnGenResult.Finished"/>. It
+  /// has no elapsed time, and seed 0 when the file holds no configuration.
   /// </returns>
   GenerationStatus Status();
 
@@ -88,9 +95,11 @@ public interface ILevelGenService
 
   /// <summary>
   /// Get the properties and generated configuration of the current or last run, as they were
-  /// when the run was started from scratch (a resumed run keeps them).
+  /// when the run was started from scratch (a resumed run keeps them), or those of the imported map.
   /// </summary>
-  /// <returns>Run inputs, or null if no run was started (or the session was cleared).</returns>
+  /// <returns>
+  /// Run inputs, or null if no run was started, the session was cleared or the imported map holds no configuration.
+  /// </returns>
   /// <remarks>The numeric seed actually used is <see cref="GenerationStatus.Seed"/>.</remarks>
   LevelGenRunInputs? RunInputs();
 
@@ -115,14 +124,20 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// <summary>Level generation session.</summary>
   private readonly LevelGenSession _levelGenSession = new();
 
-  /// <summary>Properties and configuration of the run last started from scratch; null before the first run and after <see cref="Clear"/>.</summary>
+  /// <summary>
+  /// Properties and configuration of the run last started from scratch or of the map last imported; null before the
+  /// first, after <see cref="Clear"/> and for a map without a configuration.
+  /// </summary>
   private LevelGenRunInputs? _runInputs;
 
-  /// <summary>Imported map shown instead of the session's world; null when there is none. The session is idle meanwhile.</summary>
+  /// <summary>Imported map the current world comes from; null when there is none or it was continued.</summary>
   private ImportedMap? _imported;
 
-  /// <summary>Status reported for <see cref="_imported"/>; one instance per import.</summary>
-  private GenerationStatus _importedStatus = GenerationStatus.Default;
+  /// <summary>
+  /// Status reported for an <see cref="_imported"/> map that is shown instead of the session's world (the session is
+  /// idle meanwhile); one instance per import. Null when the session holds the map as a paused run, or without one.
+  /// </summary>
+  private GenerationStatus? _importedStatus;
 
   /// <summary>World returned by the last <see cref="World"/> call that copied it; shared by all callers.</summary>
   private LilWorld? _cachedWorld;
@@ -193,7 +208,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     if (cleared)
     {
       _runInputs = null;
-      _imported = null;
+      DropImported();
       CommandVersion++;
     }
     return cleared;
@@ -204,13 +219,19 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   {
     ArgumentNullException.ThrowIfNull(map);
     if (_levelGenSession.Status().Result == EnGenResult.Running) return false; // the run would publish over the map
-    if (!_levelGenSession.Clear(TimeSpan.Zero)) return false;
 
-    _runInputs = null;
+    // Errors are more useful to see than a paused run: continuing a broken map would only lead to a broken level.
+    bool hasErrors = map.Issues.Any(issue => issue.IsError);
+    bool continuable = map.ContinueProblem == null && !hasErrors;
+    if (!(continuable ? _levelGenSession.Restore(map.World) : _levelGenSession.Clear(TimeSpan.Zero))) return false;
+
+    CnfLevelGeneration? config = map.World.Config;
+    _runInputs = config == null ? null : new LevelGenRunInputs(map.World.Props, config);
     _imported = map;
-    _importedStatus = new GenerationStatus
+    _importedStatus = continuable ? null : new GenerationStatus
     {
-      Result = map.Issues.Any(issue => issue.IsError) ? EnGenResult.ValidationError : EnGenResult.Finished,
+      Result = hasErrors ? EnGenResult.ValidationError : EnGenResult.Finished,
+      Seed = config?.General.Seed ?? 0,
       Completion = 1f,
       ValidationIssues = map.Issues,
     };
@@ -225,7 +246,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// <inheritdoc />
   public GenerationStatus Status()
   {
-    return _imported == null ? _levelGenSession.Status() : _importedStatus;
+    return _importedStatus ?? _levelGenSession.Status();
   }
 
   /// <inheritdoc />
@@ -244,7 +265,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// </remarks>
   public LilWorld? World()
   {
-    if (_imported != null) return _imported.World;
+    if (_imported != null && _importedStatus != null) return _imported.World;
 
     GenerationStatus status = _levelGenSession.Status();
     long version = CommandVersion;
@@ -282,7 +303,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     {
       // Config generation validates the properties, so it belongs inside the try as well.
       config = GenerateConfig(props, overrides);
-      started = _levelGenSession.Start(runKind, config);
+      started = _levelGenSession.Start(runKind, config, props: props);
     }
     catch (Exception exception)
     {
@@ -299,7 +320,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     else
     {
       _runInputs = new LevelGenRunInputs(props, config);
-      _imported = null; // the run replaces it
+      DropImported(); // the run replaces it
     }
     return started;
   }
@@ -333,7 +354,20 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
       else
         Log.Warning("LevelGen: Generation was not resumed.");
     }
+    else
+    {
+      DropImported(); // from now on the world is no longer the one in the file
+    }
     return resumed;
+  }
+
+  /// <summary>
+  /// Forgets the imported map.
+  /// </summary>
+  private void DropImported()
+  {
+    _imported = null;
+    _importedStatus = null;
   }
 
   /// <summary>

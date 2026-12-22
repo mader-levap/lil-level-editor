@@ -1,3 +1,6 @@
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelEditor.Services.Maps.Data;
+using LostInLimbo.LevelEditor.Services.LevelGen;
 using System.Collections.Generic;
 using System.Reflection;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Info;
@@ -306,5 +309,29 @@ public sealed class LevelInfoSummaryTests
         new LevelInfoRow("Map steps:", "12"),
       ],
       rows);
+  }
+
+  /// <summary>
+  /// Facts of a world: a generated one has seed and time; an imported one its file name, and a seed only when the file
+  /// holds the configuration.
+  /// </summary>
+  [Fact]
+  public void WorldFacts_GeneratedAndImported()
+  {
+    // Arrange
+    var world = new LilWorld { Phase = EnPhase.Map, Stats = { Steps = 4 } };
+    GenerationStatus status = GenerationStatus.Default with { Seed = 77, Elapsed = TimeSpan.FromMilliseconds(5) };
+    var inputs = new LevelGenRunInputs(null, CnfLevelGeneration.Default);
+    var map = new ImportedMap(@"C:\maps\a.lilmap", world, [], null);
+
+    // Act
+    LevelWorldFacts generated = LevelWorldFacts.Of(world, status, inputs, null);
+    LevelWorldFacts imported = LevelWorldFacts.Of(world, status, inputs, map);
+    LevelWorldFacts foreign = LevelWorldFacts.Of(world, status with { Seed = 0 }, null, map);
+
+    // Assert
+    Assert.Equal(new LevelWorldFacts(EnPhase.Map, 77, TimeSpan.FromMilliseconds(5), 4), generated);
+    Assert.Equal(new LevelWorldFacts(EnPhase.Map, 77, null, 4, "a.lilmap"), imported);
+    Assert.Equal(new LevelWorldFacts(EnPhase.Map, null, null, 4, "a.lilmap"), foreign);
   }
 }

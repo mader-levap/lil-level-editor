@@ -34,8 +34,8 @@ public sealed class WorldInspectTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "status", ReadOnly = true), Description(
     "Generation status of the running Lost in Limbo level editor: result (None/Running/Paused/Finished/...), seed, " +
-    "completion, error, validation issue counts, whether a world exists, its run id and phase, and the file of an imported map (importedFrom; such a " +
-    "map has no seed or run inputs). Start here.")]
+    "completion, error, validation issue counts, whether a world exists, its run id and phase, and the file of an imported map (importedFrom; " +
+    "gone once the map is continued). Start here.")]
   public Task<string> Status(CancellationToken cancellationToken) => Get("status", cancellationToken);
 
   /// <summary>Main camera pose.</summary>
@@ -74,7 +74,7 @@ public sealed class WorldInspectTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "run_inputs", ReadOnly = true), Description(
     "Properties (PropMain) and generated configuration (CnfLevelGeneration) of the current or last run, in the " +
-    "canonical LevelGen JSON format, plus the seed text. Not available for a map imported from a file.")]
+    "canonical LevelGen JSON format, plus the seed text. For a map imported from a file: those it was generated from, if the file holds them.")]
   public Task<string> RunInputs(CancellationToken cancellationToken) => Get("run-inputs", cancellationToken);
 
   /// <summary>Graph nodes.</summary>

@@ -273,6 +273,23 @@ public sealed class WorldInspectorTests
   }
 
   [Fact]
+  public void RunInputs_WithoutProps_WriteConfigOnly()
+  {
+    // Arrange: Inputs of an imported map that holds no properties.
+    var inputs = new LevelGenRunInputs(null, CnfLevelGeneration.Default);
+
+    // Act
+    JsonElement answer = Ok(Ask(Snapshot(runInputs: inputs), "run-inputs"));
+    JsonElement status = Ok(Ask(Snapshot(runInputs: inputs), "status"));
+
+    // Assert: No props, which is not an error; the status has no text seed.
+    Assert.Equal(JsonValueKind.Object, answer.GetProperty("config").ValueKind);
+    Assert.False(answer.TryGetProperty("props", out _));
+    Assert.False(answer.TryGetProperty("error", out _));
+    Assert.False(status.TryGetProperty("textSeed", out _));
+  }
+
+  [Fact]
   public void Camera_ReportsBothFramesWithoutWorld()
   {
     // Arrange: Camera at Stride (1, 2, 3), unrotated (looking along Stride −Z), no world.
