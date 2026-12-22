@@ -37,6 +37,12 @@ public sealed class MapsPanelModelTests
     /// <summary>Failure thrown by <see cref="Write"/>; null to succeed.</summary>
     public Exception? WriteFailure { get; set; }
 
+    /// <summary>Directories listed, in order.</summary>
+    public List<string> Listed { get; } = [];
+
+    /// <summary>Failure of an unexpected kind thrown by <see cref="Resolve"/>; null to succeed.</summary>
+    public Exception? ResolveFailure { get; set; }
+
     /// <summary>Paths read, in order.</summary>
     public List<string> Reads { get; } = [];
 
@@ -47,11 +53,16 @@ public sealed class MapsPanelModelTests
     public string DefaultDirectory => Home;
 
     /// <inheritdoc />
-    public MapDirectoryResolution Resolve(string? text) => MapDirectoryResolver.Resolve(text, Home, Tree.ContainsKey);
+    public MapDirectoryResolution Resolve(string? text)
+    {
+      if (ResolveFailure != null) throw ResolveFailure;
+      return MapDirectoryResolver.Resolve(text, Home, Tree.ContainsKey);
+    }
 
     /// <inheritdoc />
     public MapDirectoryListing List(string directory)
     {
+      Listed.Add(directory);
       if (Unreadable.Contains(directory)) throw new UnauthorizedAccessException("Access denied.");
       if (!Tree.TryGetValue(directory, out var content)) throw new DirectoryNotFoundException("Gone.");
       return new MapDirectoryListing(directory, Path.GetDirectoryName(directory), content.Directories.ToArray(), content.Files.ToArray());
@@ -105,6 +116,70 @@ public sealed class MapsPanelModelTests
     public void ReportExport(string filePath) => Exports.Add(filePath);
   }
 
+  /// <summary>
+  /// Clock that moves only when the test says so.
+  /// </summary>
+  private sealed class FakeTime : TimeProvider
+  {
+    /// <summary>Time since the start of the test.</summary>
+    private TimeSpan _elapsed;
+
+    /// <inheritdoc />
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    /// <inheritdoc />
+    public override long GetTimestamp() => _elapsed.Ticks;
+
+    /// <summary>
+    /// Moves the clock.
+    /// </summary>
+    /// <param name="time">Time that passes.</param>
+    public void Advance(TimeSpan time) => _elapsed += time;
+  }
+
+  /// <summary>
+  /// Background work that runs only when the test says so, in any order.
+  /// </summary>
+  private sealed class ManualWork
+  {
+    /// <summary>Work started and not yet run, oldest first.</summary>
+    private readonly List<(Action Work, TaskCompletionSource Done)> _waiting = [];
+
+    /// <summary>Number of started pieces of work that have not run yet.</summary>
+    public int Count => _waiting.Count;
+
+    /// <summary>
+    /// Takes work, as <see cref="Task.Run(Action)"/> would.
+    /// </summary>
+    /// <param name="work">Work.</param>
+    /// <returns>Task that ends in <see cref="Finish"/>.</returns>
+    public Task Start(Action work)
+    {
+      var done = new TaskCompletionSource();
+      _waiting.Add((work, done));
+      return done.Task;
+    }
+
+    /// <summary>
+    /// Runs one piece of work to its end.
+    /// </summary>
+    /// <param name="index">Index among the waiting ones, oldest first.</param>
+    public void Finish(int index = 0)
+    {
+      (Action work, TaskCompletionSource done) = _waiting[index];
+      _waiting.RemoveAt(index);
+      try
+      {
+        work();
+        done.SetResult();
+      }
+      catch (Exception exception)
+      {
+        done.SetException(exception);
+      }
+    }
+  }
+
   /// <summary>Fake file system: home with one subdirectory and two maps, an empty subdirectory, the drive root.</summary>
   private readonly FakeMapFiles _files = new();
 
@@ -133,6 +208,33 @@ public sealed class MapsPanelModelTests
     _files.Tree[Sub] = ([], []);
     _model = new MapsPanelModel(_files, () => _world, _target, _dialog, RunAtOnce);
     _model.Completed += (_, _) => _completed++;
+  }
+
+  /// <summary>
+  /// Creates a model whose background work waits until the test runs it, with a clock moved by the test.
+  /// </summary>
+  /// <param name="tab">Tab to open on.</param>
+  /// <param name="directory">Saved directory; null for the default.</param>
+  /// <returns>Model (not opened), its work and its clock.</returns>
+  private (MapsPanelModel Model, ManualWork Work, FakeTime Time) CreateWaiting(EnMapsTab tab, string? directory = null)
+  {
+    var work = new ManualWork();
+    var time = new FakeTime();
+    var model = new MapsPanelModel(_files, () => _world, _target, _dialog, work.Start, time);
+    model.Restore(new DatMapsSettings { Tab = tab.ToString(), Directory = directory });
+    return (model, work, time);
+  }
+
+  /// <summary>
+  /// Runs one piece of background work and lets the model take its result.
+  /// </summary>
+  /// <param name="model">Model.</param>
+  /// <param name="work">Its work.</param>
+  /// <param name="index">Index among the waiting pieces, oldest first.</param>
+  private static void Finish(MapsPanelModel model, ManualWork work, int index = 0)
+  {
+    work.Finish(index);
+    model.Update();
   }
 
   /// <summary>
@@ -368,6 +470,304 @@ public sealed class MapsPanelModelTests
 
   #endregion
 
+  #region Slow directories
+
+  /// <summary>
+  /// Opening does not touch the files itself (BUG-09: a directory on a computer that did not answer froze the editor); the
+  /// directory appears when the background work is done.
+  /// </summary>
+  [Fact]
+  public void Open_FilesReadInBackground()
+  {
+    // Arrange
+    (MapsPanelModel model, ManualWork work, _) = CreateWaiting(EnMapsTab.Import, Sub);
+
+    // Act + Assert: Open at once, nothing listed yet; the box shows what is being opened.
+    model.Open();
+    model.Update();
+    Assert.True(model.IsOpen);
+    Assert.True(model.IsBrowsing);
+    Assert.Empty(_files.Listed);
+    Assert.Empty(model.Entries);
+    Assert.Equal(Sub, model.DirectoryText);
+
+    // Act + Assert: The work is done.
+    Finish(model, work);
+    Assert.False(model.IsBrowsing);
+    Assert.Equal(Sub, model.Directory);
+    Assert.Equal([new MapsEntry(EnMapsEntryKind.Parent, MapsPanelModel.ParentName)], model.Entries);
+  }
+
+  /// <summary>
+  /// The rows stay for a short time, so fast directories do not flicker; then one row tells what is being opened. That row
+  /// does nothing, and the action cannot be used.
+  /// </summary>
+  [Fact]
+  public void Browsing_Slow_ShowsMessageRow()
+  {
+    // Arrange: Home is shown, "sub" is being opened.
+    (MapsPanelModel model, ManualWork work, FakeTime time) = CreateWaiting(EnMapsTab.Export);
+    model.Open();
+    Finish(model, work);
+    IReadOnlyList<MapsEntry> rows = model.Entries;
+    model.ExportName = "new";
+    model.CommitDirectory(Sub, byFocusLoss: false);
+
+    // Act + Assert: Just before the limit nothing changed.
+    time.Advance(MapsPanelModel.MessageDelay - TimeSpan.FromMilliseconds(1));
+    model.Update();
+    Assert.Same(rows, model.Entries);
+    Assert.True(model.CanAct);
+
+    // Act + Assert: At the limit the message replaces the rows.
+    time.Advance(TimeSpan.FromMilliseconds(1));
+    int version = model.Version;
+    model.Update();
+    MapsEntry message = Assert.Single(model.Entries);
+    Assert.Equal(EnMapsEntryKind.Message, message.Kind);
+    Assert.Contains(Sub, message.Text);
+    Assert.NotEqual(version, model.Version);
+    Assert.False(model.CanAct);
+
+    // Act + Assert: A click on it starts nothing.
+    model.Activate(0);
+    Assert.Equal(1, work.Count);
+
+    // Act + Assert: The directory replaces the message.
+    Finish(model, work);
+    Assert.Equal(Sub, model.Directory);
+    Assert.DoesNotContain(model.Entries, entry => entry.Kind == EnMapsEntryKind.Message);
+  }
+
+  /// <summary>
+  /// The panel can be closed while a directory is being opened; the late result changes nothing, also after reopening.
+  /// </summary>
+  [Fact]
+  public void TryClose_WhileBrowsing_LateResultIgnored()
+  {
+    // Arrange: Home is shown, "sub" is being opened.
+    (MapsPanelModel model, ManualWork work, _) = CreateWaiting(EnMapsTab.Import);
+    model.Open();
+    Finish(model, work);
+    model.CommitDirectory(Sub, byFocusLoss: false);
+
+    // Act + Assert: Closed; the directory shown before is kept.
+    Assert.True(model.TryClose());
+    Assert.False(model.IsBrowsing);
+    model.Open();
+    Finish(model, work); // the late result of "sub"
+    Assert.True(model.IsBrowsing);
+    Assert.Equal(Home, model.Directory);
+
+    // Act + Assert: The result of reopening counts.
+    Finish(model, work);
+    Assert.Equal(Home, model.Directory);
+    Assert.False(model.IsBrowsing);
+  }
+
+  /// <summary>
+  /// A directory entered while another one is being opened wins, whichever ends first.
+  /// </summary>
+  /// <param name="firstIndex">Which of the two pieces of work ends first.</param>
+  [Theory]
+  [InlineData(0)]
+  [InlineData(1)]
+  public void CommitDirectory_WhileBrowsing_LastOneWins(int firstIndex)
+  {
+    // Arrange: The saved directory does not answer.
+    (MapsPanelModel model, ManualWork work, _) = CreateWaiting(EnMapsTab.Import, @"C:\");
+    model.Open();
+
+    // Act
+    model.CommitDirectory(Sub, byFocusLoss: false);
+    Assert.Equal(Sub, model.DirectoryText);
+    Finish(model, work, firstIndex);
+    Finish(model, work);
+
+    // Assert
+    Assert.Equal(Sub, model.Directory);
+    Assert.False(model.IsBrowsing);
+  }
+
+  /// <summary>
+  /// Leaving the box, which shows the directory being opened, does not start opening it again.
+  /// </summary>
+  [Fact]
+  public void CommitDirectory_SameWhileBrowsing_NotStartedAgain()
+  {
+    // Arrange
+    (MapsPanelModel model, ManualWork work, _) = CreateWaiting(EnMapsTab.Import);
+    model.Open();
+    model.CommitDirectory(Sub, byFocusLoss: false);
+    int started = work.Count;
+
+    // Act
+    model.CommitDirectory(model.DirectoryText, byFocusLoss: true);
+
+    // Assert
+    Assert.Equal(started, work.Count);
+  }
+
+  /// <summary>
+  /// Export clicked while the just typed directory is being opened waits for it: it writes there, or reports the directory
+  /// that replaces it.
+  /// </summary>
+  /// <param name="typed">Typed directory.</param>
+  /// <param name="isReported">Whether it does not exist, so nothing may be written.</param>
+  [Theory]
+  [InlineData(Sub, false)]
+  [InlineData(@"C:\maps\typo", true)]
+  public void Export_WhileBrowsing_WaitsForDirectory(string typed, bool isReported)
+  {
+    // Arrange: A directory typed and left by clicking Export.
+    (MapsPanelModel model, ManualWork work, _) = CreateWaiting(EnMapsTab.Export);
+    model.Open();
+    Finish(model, work);
+    model.ExportName = "new";
+    model.CommitDirectory(typed, byFocusLoss: true);
+
+    // Act: The click comes before the directory is open.
+    model.Export();
+    Assert.False(_dialog.IsOpen);
+    while (work.Count > 0) Finish(model, work);
+
+    // Assert
+    if (isReported)
+    {
+      Assert.Contains(typed, _dialog.Message);
+      Assert.Empty(_files.Writes);
+    }
+    else Assert.Equal(Path.Combine(typed, "new.lilmap"), Assert.Single(_files.Writes).Path);
+  }
+
+  /// <summary>
+  /// An Export click waiting for a directory is forgotten when the user does something else.
+  /// </summary>
+  /// <param name="action">What the user does.</param>
+  [Theory]
+  [InlineData("close")]
+  [InlineData("tab")]
+  [InlineData("directory")]
+  public void Export_WhileBrowsing_ForgottenAfterOtherAction(string action)
+  {
+    // Arrange: Export clicked while "sub" is being opened.
+    (MapsPanelModel model, ManualWork work, _) = CreateWaiting(EnMapsTab.Export);
+    model.Open();
+    Finish(model, work);
+    model.ExportName = "new";
+    model.CommitDirectory(Sub, byFocusLoss: true);
+    model.Export();
+
+    // Act
+    switch (action)
+    {
+      case "close":
+        model.TryClose();
+        model.Open();
+        break;
+      case "tab":
+        model.SelectTab(EnMapsTab.Import);
+        model.SelectTab(EnMapsTab.Export);
+        break;
+      default:
+        model.CommitDirectory(@"C:\", byFocusLoss: false);
+        break;
+    }
+    while (work.Count > 0) Finish(model, work);
+
+    // Assert
+    Assert.Empty(_files.Writes);
+    Assert.True(model.IsOpen);
+    Assert.False(model.IsBusy);
+  }
+
+  /// <summary>
+  /// The tab can be switched while a directory is being opened; both tabs share it.
+  /// </summary>
+  [Fact]
+  public void SelectTab_WhileBrowsing_KeepsOpeningDirectory()
+  {
+    // Arrange
+    (MapsPanelModel model, ManualWork work, _) = CreateWaiting(EnMapsTab.Import, Sub);
+    model.Open();
+
+    // Act
+    model.SelectTab(EnMapsTab.Export);
+    Assert.Equal(1, work.Count);
+    Finish(model, work);
+
+    // Assert
+    Assert.Equal(EnMapsTab.Export, model.Tab);
+    Assert.Equal(Sub, model.Directory);
+  }
+
+  /// <summary>
+  /// A slow directory that cannot be read: the rows shown before come back, with one notice.
+  /// </summary>
+  [Fact]
+  public void Browsing_SlowAndUnreadable_RowsComeBack()
+  {
+    // Arrange: The message is shown.
+    (MapsPanelModel model, ManualWork work, FakeTime time) = CreateWaiting(EnMapsTab.Import);
+    model.Open();
+    Finish(model, work);
+    MapsEntry[] rows = model.Entries.ToArray();
+    _files.Unreadable.Add(Sub);
+    model.CommitDirectory(Sub, byFocusLoss: false);
+    time.Advance(MapsPanelModel.MessageDelay);
+    model.Update();
+
+    // Act
+    Finish(model, work);
+
+    // Assert
+    Assert.Equal(rows, model.Entries);
+    Assert.Equal(Home, model.DirectoryText);
+    Assert.Contains(Sub, _dialog.Message);
+  }
+
+  /// <summary>
+  /// A slow directory opened first and cancelled leaves no message row behind.
+  /// </summary>
+  [Fact]
+  public void TryClose_WhileMessageShown_MessageGone()
+  {
+    // Arrange
+    (MapsPanelModel model, _, FakeTime time) = CreateWaiting(EnMapsTab.Import, Sub);
+    model.Open();
+    time.Advance(MapsPanelModel.MessageDelay);
+    model.Update();
+    Assert.Single(model.Entries);
+
+    // Act
+    model.TryClose();
+
+    // Assert: Nothing shown, and the saved directory is still the one to open next time.
+    Assert.Empty(model.Entries);
+    Assert.Equal(Sub, model.Capture().Directory);
+  }
+
+  /// <summary>
+  /// An unexpected failure while looking for a directory becomes a notice instead of ending the application.
+  /// </summary>
+  [Fact]
+  public void Browsing_UnexpectedFailure_Notice()
+  {
+    // Arrange
+    _model.Open();
+    _files.ResolveFailure = new InvalidOperationException("Unexpected.");
+
+    // Act
+    _model.CommitDirectory(Sub, byFocusLoss: false);
+
+    // Assert
+    Assert.Equal(Home, _model.Directory);
+    Assert.True(_dialog.IsOpen);
+    Assert.Equal("Unexpected.", _dialog.Detail);
+  }
+
+  #endregion
+
   #region Import
 
   /// <summary>
@@ -483,16 +883,10 @@ public sealed class MapsPanelModelTests
   [Fact]
   public void Busy_IgnoresCommandsUntilDone()
   {
-    // Arrange: Work that ends only when the test says so.
-    var pending = new TaskCompletionSource();
-    Action? work = null;
-    var model = new MapsPanelModel(_files, () => _world, _target, _dialog, action =>
-    {
-      work = action;
-      return pending.Task;
-    });
-    model.Restore(new DatMapsSettings { Tab = nameof(EnMapsTab.Import) });
+    // Arrange: Work that ends only when the test says so; the directory is already shown.
+    (MapsPanelModel model, ManualWork work, _) = CreateWaiting(EnMapsTab.Import);
     model.Open();
+    Finish(model, work);
     model.Activate(model.Entries.ToList().FindIndex(entry => entry.Name == "a.lilmap"));
     model.Import();
 
@@ -506,9 +900,7 @@ public sealed class MapsPanelModelTests
     Assert.True(model.IsOpen);
 
     // Act + Assert: The work ends; the update finishes the import.
-    work!();
-    pending.SetResult();
-    model.Update();
+    Finish(model, work);
     Assert.False(model.IsBusy);
     Assert.False(model.IsOpen);
     Assert.Single(_target.Imports);
@@ -561,7 +953,7 @@ public sealed class MapsPanelModelTests
     Assert.Empty(_files.Writes);
     Assert.True(_model.IsOpen);
 
-    // Act + Assert: Asked again and confirmed: written.
+    // Act + Assert: Asked again and confirmed: written (the check for the file runs in the background).
     _model.Export();
     _dialog.Confirm();
     _model.Update();
@@ -701,6 +1093,29 @@ public sealed class MapsPanelModelTests
 
     // Assert
     Assert.Contains(@"C:\maps\typo", _dialog.Message);
+    Assert.Empty(_files.Writes);
+  }
+
+  /// <summary>
+  /// An emptied box left by clicking elsewhere leads to the default directory; that is reported before exporting there.
+  /// </summary>
+  [Fact]
+  public void Export_AfterBoxEmptied_Reported()
+  {
+    // Arrange: Another directory is shown, then the box is emptied.
+    OpenOn(EnMapsTab.Export);
+    _model.Activate(Row("sub"));
+    _model.ExportName = "new";
+    _model.CommitDirectory("  ", byFocusLoss: true);
+
+    // Act
+    _model.Export();
+    _model.Update();
+
+    // Assert
+    Assert.Equal(Home, _model.Directory);
+    Assert.True(_dialog.IsOpen);
+    Assert.Contains(Home, _dialog.Message);
     Assert.Empty(_files.Writes);
   }
 

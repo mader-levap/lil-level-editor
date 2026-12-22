@@ -24,13 +24,16 @@ public enum EnMapsEntryKind
 
   /// <summary>A map file.</summary>
   File,
+
+  /// <summary>Not an entry: tells that a slow directory is being opened. Shown alone; clicking it does nothing.</summary>
+  Message,
 }
 
 /// <summary>
 /// One row of the directory view.
 /// </summary>
 /// <param name="Kind">What the row stands for.</param>
-/// <param name="Name">Directory or file name; <c>..</c> for the parent.</param>
+/// <param name="Name">Directory or file name; <c>..</c> for the parent; the text of a message.</param>
 public sealed record MapsEntry(EnMapsEntryKind Kind, string Name)
 {
   /// <summary>Text of the row: directories end with a separator, so they stand out from files.</summary>
@@ -44,8 +47,13 @@ public sealed record MapsEntry(EnMapsEntryKind Kind, string Name)
 /// <remarks>
 /// <para>
 /// The directory is shared by both tabs. Problems are shown as notices in the confirmation dialog, never thrown; the
-/// panel then stays open and the current map is kept. Reading and writing run on a worker (<see cref="Update"/> polls
-/// them on the game thread); meanwhile every command is ignored.
+/// panel then stays open and the current map is kept.
+/// </para>
+/// <para>
+/// All file access runs on a worker, because a path on a computer that does not answer blocks for almost half a minute;
+/// <see cref="Update"/> takes the results on the game thread. While an import or export runs (<see cref="IsBusy"/>), every
+/// command is ignored. While a directory is being opened (<see cref="IsBrowsing"/>), the panel can be closed, another
+/// directory can be entered (only the last one counts) and the tab can be switched; an import or export waits for it.
 /// </para>
 /// <para>
 /// Views poll <see cref="Version"/>, which rises whenever something other than the typed export name changed.
@@ -77,6 +85,10 @@ public sealed class MapsPanelModel
   /// <summary>Notice when generation blocks an import.</summary>
   public const string ImportBlocked = "A map cannot be imported while generation is running. Stop it or wait until it ends.";
 
+  /// <summary>How long a directory may take to open before a message replaces the rows; short enough to notice, long enough
+  /// that ordinary directories never show it.</summary>
+  public static readonly TimeSpan MessageDelay = TimeSpan.FromMilliseconds(300);
+
   /// <summary>
   /// A notice to show.
   /// </summary>
@@ -85,6 +97,45 @@ public sealed class MapsPanelModel
   /// <param name="Detail">Reason given by the system or the library; null for none.</param>
   /// <param name="Icon">Icon before the title: a warning for problems, information for plain facts.</param>
   private sealed record MapsNotice(string Title, string Message, string? Detail = null, EnDialogIcon Icon = EnDialogIcon.Warning);
+
+  /// <summary>
+  /// A directory being opened. The worker fills in the results; they are read only after <see cref="Work"/> ended.
+  /// </summary>
+  /// <param name="asked">Directory asked for; blank for the default one.</param>
+  /// <param name="text">The same for the directory box: the default directory instead of a blank.</param>
+  /// <param name="startedAt">Timestamp of the start.</param>
+  private sealed class Browsing(string asked, string text, long startedAt)
+  {
+    /// <summary>Directory asked for; blank for the default one.</summary>
+    public string Asked { get; } = asked;
+
+    /// <summary>Directory asked for, as shown in the directory box.</summary>
+    public string Text { get; } = text;
+
+    /// <summary>Timestamp of the start.</summary>
+    public long StartedAt { get; } = startedAt;
+
+    /// <summary>Whether a replaced directory is reported before the next import or export.</summary>
+    public bool ReportsCorrection { get; set; }
+
+    /// <summary>Whether a failure is shown as a notice.</summary>
+    public bool ReportsFailure { get; init; }
+
+    /// <summary>Whether the message row is shown.</summary>
+    public bool IsMessageShown { get; set; }
+
+    /// <summary>The background work.</summary>
+    public Task Work { get; set; } = Task.CompletedTask;
+
+    /// <summary>Result: whether another directory was found than the one asked for.</summary>
+    public bool IsCorrected { get; set; }
+
+    /// <summary>Result: listing to show; null when nothing could be listed.</summary>
+    public MapDirectoryListing? Listing { get; set; }
+
+    /// <summary>Result: the directory that could not be listed and why; null when it could.</summary>
+    public (string Directory, Exception Reason)? Failure { get; set; }
+  }
 
   /// <summary>Notice when there is no map to export: not a failure, so it informs.</summary>
   private static readonly MapsNotice NoMapNotice = new(NoMapTitle, NoMapToExport, Icon: EnDialogIcon.Information);
@@ -107,11 +158,20 @@ public sealed class MapsPanelModel
   /// <summary>Starts work off the game thread.</summary>
   private readonly Func<Action, Task> _runWork;
 
+  /// <summary>Clock for <see cref="MessageDelay"/>.</summary>
+  private readonly TimeProvider _time;
+
   /// <summary>Directory to show on open, as saved; null for the default.</summary>
   private string? _wantedDirectory;
 
   /// <summary>Typed directory that did not exist and was replaced on losing focus; reported before the next action.</summary>
   private string? _correctedFrom;
+
+  /// <summary>Directory being opened; null when none. Replaced by a newer one, whose result is then the only one used.</summary>
+  private Browsing? _browsing;
+
+  /// <summary>Import or export asked for while a directory is being opened; runs when it is open. Null for none.</summary>
+  private Action? _waitingAction;
 
   /// <summary>Running import or export; null when idle.</summary>
   private Task? _work;
@@ -130,15 +190,17 @@ public sealed class MapsPanelModel
   /// <param name="target">Takes imported maps and logs.</param>
   /// <param name="dialog">Dialog for questions and notices.</param>
   /// <param name="runWork">Starts work off the game thread; null for <see cref="Task.Run(Action)"/>.</param>
+  /// <param name="time">Clock; null for the system's.</param>
   /// <exception cref="ArgumentNullException">A required argument is null.</exception>
   public MapsPanelModel(IMapFileService files, Func<LilWorld?> currentWorld, IMapImportTarget target, ConfirmDialogState dialog,
-                        Func<Action, Task>? runWork = null)
+                        Func<Action, Task>? runWork = null, TimeProvider? time = null)
   {
     _files = files ?? throw new ArgumentNullException(nameof(files));
     _currentWorld = currentWorld ?? throw new ArgumentNullException(nameof(currentWorld));
     _target = target ?? throw new ArgumentNullException(nameof(target));
     _dialog = dialog ?? throw new ArgumentNullException(nameof(dialog));
     _runWork = runWork ?? Task.Run;
+    _time = time ?? TimeProvider.System;
   }
 
   /// <summary>Raised on the game thread after an import or export succeeded and the panel closed.</summary>
@@ -150,16 +212,25 @@ public sealed class MapsPanelModel
   /// <summary>Gets whether an import or export is running.</summary>
   public bool IsBusy => _work != null;
 
+  /// <summary>Gets whether a directory is being opened.</summary>
+  public bool IsBrowsing => _browsing != null;
+
   /// <summary>Gets the selected tab.</summary>
   public EnMapsTab Tab { get; private set; } = EnMapsTab.Import;
 
   /// <summary>Gets the shown directory (full path); null before the panel was first opened.</summary>
   public string? Directory => Listing?.Directory ?? _wantedDirectory;
 
+  /// <summary>Gets the text for the directory box: the directory being opened, otherwise the shown one.</summary>
+  public string DirectoryText => _browsing?.Text ?? Directory ?? string.Empty;
+
   /// <summary>Gets the listing of the shown directory; null before the panel was first opened.</summary>
   public MapDirectoryListing? Listing { get; private set; }
 
-  /// <summary>Gets the rows of the directory view: parent (except at a drive root), directories, files.</summary>
+  /// <summary>
+  /// Gets the rows of the directory view: parent (except at a drive root), directories, files; or a single message while a
+  /// slow directory is being opened.
+  /// </summary>
   public IReadOnlyList<MapsEntry> Entries { get; private set; } = [];
 
   /// <summary>Gets the file chosen in the Import tab; null when none.</summary>
@@ -171,8 +242,11 @@ public sealed class MapsPanelModel
   /// <summary>Gets a number that rises whenever the shown state changed (except <see cref="ExportName"/>).</summary>
   public int Version { get; private set; }
 
-  /// <summary>Gets whether the action button of the selected tab can be used.</summary>
-  public bool CanAct => !IsBusy && (Tab == EnMapsTab.Import
+  /// <summary>
+  /// Gets whether the action button of the selected tab can be used. It stays usable for the short time an ordinary
+  /// directory takes to open, so a click right after typing a directory is not lost.
+  /// </summary>
+  public bool CanAct => !IsBusy && _browsing is not { IsMessageShown: true } && (Tab == EnMapsTab.Import
     ? SelectedFile != null
     : !string.IsNullOrWhiteSpace(MapFileName.WithoutExtension(ExportName.Trim())));
 
@@ -210,33 +284,38 @@ public sealed class MapsPanelModel
   #region Opening
 
   /// <summary>
-  /// Opens the panel on the remembered tab and directory (or the closest existing one). Does nothing when open.
+  /// Opens the panel on the remembered tab and starts opening the remembered directory (or the closest existing one). Does
+  /// nothing when open.
   /// </summary>
   public void Open()
   {
     if (IsOpen) return;
     IsOpen = true;
     _correctedFrom = null;
-    MapDirectoryResolution resolution = _files.Resolve(Directory);
-    if (!TryShow(resolution.Directory) && Listing == null && !TryShow(_files.DefaultDirectory, report: false))
-      Show(new MapDirectoryListing(_files.DefaultDirectory, null, [], [])); // nothing readable: an empty view
-    Changed();
+    StartBrowsing(Directory);
   }
 
   /// <summary>
-  /// Closes the panel, keeping the tab and directory. Refused while busy.
+  /// Closes the panel, keeping the tab and the shown directory; one still being opened is forgotten. Refused while busy.
   /// </summary>
   /// <returns>True when closed (or already closed).</returns>
   public bool TryClose()
   {
     if (IsBusy) return false;
     IsOpen = false;
+    _waitingAction = null;
+    if (_browsing is { } browsing)
+    {
+      _browsing = null; // the work cannot be stopped; its result is ignored
+      if (browsing.IsMessageShown) ShowRows();
+    }
     Changed();
     return true;
   }
 
   /// <summary>
-  /// Selects a tab and reads the directory again (files may have changed meanwhile).
+  /// Selects a tab and reads the directory again (files may have changed meanwhile). A directory being opened already is
+  /// shown in the new tab.
   /// </summary>
   /// <param name="tab">Tab.</param>
   public void SelectTab(EnMapsTab tab)
@@ -244,7 +323,14 @@ public sealed class MapsPanelModel
     if (!IsOpen || IsBusy || tab == Tab) return;
     Tab = tab;
     _correctedFrom = null;
-    Refresh();
+    _waitingAction = null;
+    if (_browsing == null)
+    {
+      Refresh();
+      return;
+    }
+    _browsing.ReportsCorrection = false;
+    Changed();
   }
 
   #endregion
@@ -252,7 +338,8 @@ public sealed class MapsPanelModel
   #region Browsing
 
   /// <summary>
-  /// Goes to a typed directory, or the closest existing one. Text equal to the shown directory changes nothing.
+  /// Goes to a typed directory, or the closest existing one. Text equal to the shown directory (or the one being opened)
+  /// changes nothing.
   /// </summary>
   /// <param name="text">Typed directory.</param>
   /// <param name="byFocusLoss">
@@ -262,18 +349,19 @@ public sealed class MapsPanelModel
   public void CommitDirectory(string? text, bool byFocusLoss)
   {
     if (!IsOpen || IsBusy) return;
-    if (string.Equals(text?.Trim(), Directory, StringComparison.OrdinalIgnoreCase))
+    if (string.Equals(text?.Trim(), DirectoryText, StringComparison.OrdinalIgnoreCase))
     {
       // Enter confirms the shown directory. Leaving the box does not: the view does that by itself after a replacement.
-      if (!byFocusLoss) _correctedFrom = null;
+      if (!byFocusLoss)
+      {
+        if (_browsing == null) _correctedFrom = null;
+        else _browsing.ReportsCorrection = false;
+      }
       Changed(); // the view shows the directory again (a failed commit left other text behind)
       return;
     }
 
-    MapDirectoryResolution resolution = _files.Resolve(text);
-    // The newly shown directory makes an earlier replacement outdated; only its own is still to be reported.
-    if (TryShow(resolution.Directory)) _correctedFrom = resolution.IsCorrected && byFocusLoss ? text?.Trim() ?? string.Empty : null;
-    Changed();
+    StartBrowsing(text, reportCorrection: byFocusLoss);
   }
 
   /// <summary>
@@ -283,15 +371,20 @@ public sealed class MapsPanelModel
   public void Activate(int index)
   {
     if (!IsOpen || IsBusy || Listing == null || index < 0 || index >= Entries.Count) return;
+    if (IsBrowsing)
+    {
+      Changed(); // the rows are outdated or a message: the view only takes its mark off the clicked one
+      return;
+    }
     _correctedFrom = null;
     MapsEntry entry = Entries[index];
     switch (entry.Kind)
     {
       case EnMapsEntryKind.Parent:
-        if (Listing.Parent != null) GoTo(Listing.Parent);
+        if (Listing.Parent != null) StartBrowsing(Listing.Parent);
         break;
       case EnMapsEntryKind.Directory:
-        GoTo(Path.Combine(Listing.Directory, entry.Name));
+        StartBrowsing(Path.Combine(Listing.Directory, entry.Name));
         break;
       case EnMapsEntryKind.File:
         if (Tab == EnMapsTab.Import) SelectedFile = entry.Name;
@@ -302,46 +395,112 @@ public sealed class MapsPanelModel
   }
 
   /// <summary>
-  /// Goes to a directory chosen in the view; one deleted meanwhile leads to its closest existing parent.
+  /// Reads the shown directory again; a deleted one leads to its closest existing parent.
   /// </summary>
-  /// <param name="directory">Full path.</param>
-  private void GoTo(string directory)
+  /// <param name="reportFailure">Whether to show a notice when it cannot be read.</param>
+  private void Refresh(bool reportFailure = true) => StartBrowsing(Directory, reportFailure: reportFailure);
+
+  /// <summary>
+  /// Starts opening a directory, or the closest existing one, on a worker. Replaces one still being opened.
+  /// </summary>
+  /// <param name="directory">Directory, as typed or as a full path; null or blank for the default one.</param>
+  /// <param name="reportCorrection">Whether a replaced directory is reported before the next import or export.</param>
+  /// <param name="reportFailure">Whether to show a notice when it cannot be read.</param>
+  private void StartBrowsing(string? directory, bool reportCorrection = false, bool reportFailure = true)
   {
-    MapDirectoryResolution resolution = _files.Resolve(directory);
-    TryShow(resolution.Directory);
+    string asked = directory?.Trim() ?? string.Empty;
+    string text = asked.Length == 0 ? _files.DefaultDirectory : asked;
+    bool hadMessage = _browsing is { IsMessageShown: true };
+    bool needsListing = Listing == null;
+    var browsing = new Browsing(asked, text, _time.GetTimestamp()) { ReportsCorrection = reportCorrection, ReportsFailure = reportFailure };
+    _waitingAction = null;
+    if (hadMessage) ShowRows(); // the message named the replaced directory
+    browsing.Work = _runWork(() => Browse(browsing, needsListing));
+    _browsing = browsing;
+    Changed();
+    if (browsing.Work.IsCompleted) FinishBrowsing(browsing);
   }
 
   /// <summary>
-  /// Reads the shown directory again; a deleted one leads to its closest existing parent.
+  /// Finds and lists a directory. Runs on a worker, so it touches only the files and the results in <paramref name="browsing"/>.
   /// </summary>
-  private void Refresh()
+  /// <param name="browsing">Directory to open; takes the results.</param>
+  /// <param name="needsListing">Whether nothing is shown yet, so the default directory is listed when this one fails.</param>
+  private void Browse(Browsing browsing, bool needsListing)
   {
-    GoTo(Directory ?? _files.DefaultDirectory);
+    MapDirectoryResolution resolution = _files.Resolve(browsing.Asked);
+    browsing.IsCorrected = resolution.IsCorrected;
+    try
+    {
+      browsing.Listing = _files.List(resolution.Directory);
+      return;
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+    {
+      browsing.Failure = (resolution.Directory, exception);
+    }
+
+    if (!needsListing) return;
+    try
+    {
+      browsing.Listing = _files.List(_files.DefaultDirectory);
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+    {
+      Log.Warning($"Maps: Could not list the default directory \"{_files.DefaultDirectory}\" - {exception.Message}");
+    }
+  }
+
+  /// <summary>
+  /// Takes the result of a directory being opened, or shows a message when it takes long.
+  /// </summary>
+  private void UpdateBrowsing()
+  {
+    if (_browsing is not { } browsing) return;
+    if (browsing.Work.IsCompleted)
+    {
+      FinishBrowsing(browsing);
+      return;
+    }
+
+    if (browsing.IsMessageShown || _time.GetElapsedTime(browsing.StartedAt) < MessageDelay) return;
+    browsing.IsMessageShown = true;
+    Entries = [new MapsEntry(EnMapsEntryKind.Message, $"Opening {browsing.Text} …")];
     Changed();
   }
 
   /// <summary>
-  /// Lists a directory and shows it; a failure is reported and the shown directory stays.
+  /// Shows an opened directory, then runs an import or export that waited for it. A failure is reported and the directory
+  /// shown before stays.
   /// </summary>
-  /// <param name="directory">Full path.</param>
-  /// <param name="report">Whether to show a notice on failure.</param>
-  /// <returns>True when shown.</returns>
-  private bool TryShow(string directory, bool report = true)
+  /// <param name="browsing">Directory whose work ended.</param>
+  private void FinishBrowsing(Browsing browsing)
   {
-    MapDirectoryListing listing;
-    try
+    Action? waitingAction = _waitingAction;
+    _waitingAction = null;
+    _browsing = null;
+
+    // An unexpected failure is an exception of the work itself.
+    (string Directory, Exception Reason)? failure = browsing.Work.Exception?.GetBaseException() is { } unexpected
+      ? (browsing.Text, unexpected)
+      : browsing.Failure;
+
+    if (browsing.Listing != null) Show(browsing.Listing);
+    else if (Listing == null) Show(new MapDirectoryListing(_files.DefaultDirectory, null, [], [])); // nothing readable: an empty view
+    else ShowRows();
+    Changed();
+
+    if (failure is { } failed)
     {
-      listing = _files.List(directory);
-    }
-    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-    {
-      Log.Warning($"Maps: Could not list \"{directory}\" - {exception.Message}");
-      if (report) Notice(new MapsNotice(ProblemTitle, $"The directory\n{Bold(directory)}\ncannot be opened.", exception.Message));
-      return false;
+      Log.Warning($"Maps: Could not list \"{failed.Directory}\" - {failed.Reason.Message}");
+      if (browsing.ReportsFailure)
+        Notice(new MapsNotice(ProblemTitle, $"The directory\n{Bold(failed.Directory)}\ncannot be opened.", failed.Reason.Message));
+      return;
     }
 
-    Show(listing);
-    return true;
+    // The newly shown directory makes an earlier replacement outdated; only its own is still to be reported.
+    _correctedFrom = browsing.IsCorrected && browsing.ReportsCorrection ? browsing.Asked : null;
+    waitingAction?.Invoke();
   }
 
   /// <summary>
@@ -354,6 +513,19 @@ public sealed class MapsPanelModel
     Listing = listing;
     if (!sameDirectory || (SelectedFile != null && !listing.Files.Contains(SelectedFile, StringComparer.OrdinalIgnoreCase)))
       SelectedFile = null;
+    ShowRows();
+  }
+
+  /// <summary>
+  /// Makes the rows of the shown listing; none without a listing.
+  /// </summary>
+  private void ShowRows()
+  {
+    if (Listing is not { } listing)
+    {
+      Entries = [];
+      return;
+    }
 
     var entries = new List<MapsEntry>();
     if (listing.Parent != null) entries.Add(new MapsEntry(EnMapsEntryKind.Parent, ParentName));
@@ -367,11 +539,17 @@ public sealed class MapsPanelModel
   #region Import and export
 
   /// <summary>
-  /// Imports the chosen file: reads it on a worker, then replaces the current map (see <see cref="Update"/>).
+  /// Imports the chosen file: reads it on a worker, then replaces the current map (see <see cref="Update"/>). Waits for a
+  /// directory being opened.
   /// </summary>
   public void Import()
   {
     if (!IsOpen || Tab != EnMapsTab.Import || !CanAct || Listing == null || SelectedFile == null) return;
+    if (IsBrowsing)
+    {
+      _waitingAction = Import;
+      return;
+    }
     if (ReportCorrection()) return;
     if (!_target.CanImport)
     {
@@ -387,11 +565,17 @@ public sealed class MapsPanelModel
   }
 
   /// <summary>
-  /// Exports the current map under the typed name; asks first when the file exists.
+  /// Exports the current map under the typed name; asks first when the file exists. Waits for a directory being opened.
   /// </summary>
   public void Export()
   {
-    if (!IsOpen || Tab != EnMapsTab.Export || !CanAct || Listing == null) return;
+    if (!IsOpen || Tab != EnMapsTab.Export || !CanAct) return;
+    if (IsBrowsing)
+    {
+      _waitingAction = Export;
+      return;
+    }
+    if (Listing == null) return;
     if (ReportCorrection()) return;
     if (!MapFileName.TryCreate(ExportName, out string? fileName, out string? problem))
     {
@@ -405,16 +589,33 @@ public sealed class MapsPanelModel
     }
 
     string path = Path.Combine(Listing.Directory, fileName);
-    if (_files.Exists(path))
-      _dialog.Open(OverwriteTitle, $"The file\n{Bold(path)}\nalready exists. Replace it?", OverwriteConfirmText,
-                   () => StartExport(path), EnDialogWidth.Wide, EnDialogIcon.Warning);
-    else StartExport(path);
+    bool exists = false;
+    Start(() => exists = _files.Exists(path),
+          () =>
+          {
+            if (exists)
+              _dialog.Open(OverwriteTitle, $"The file\n{Bold(path)}\nalready exists. Replace it?", OverwriteConfirmText,
+                           () => StartExport(path), EnDialogWidth.Wide, EnDialogIcon.Warning);
+            else StartExport(path);
+          },
+          exception => ExportFailure(path, exception));
+    FinishWork(); // at once when the work is already done
   }
 
   /// <summary>
-  /// Finishes a running import or export once its worker is done. Call every frame on the game thread; cheap when idle.
+  /// Takes the results of finished background work: a directory being opened, a running import or export. Call every frame
+  /// on the game thread; cheap when idle.
   /// </summary>
   public void Update()
+  {
+    UpdateBrowsing();
+    FinishWork();
+  }
+
+  /// <summary>
+  /// Finishes a running import or export once its worker is done; does nothing before that.
+  /// </summary>
+  private void FinishWork()
   {
     if (_work is not { IsCompleted: true } work) return;
 
@@ -427,7 +628,7 @@ public sealed class MapsPanelModel
     if (work.Exception?.GetBaseException() is { } exception)
     {
       Log.Warning($"Maps: {exception}");
-      Refresh(); // the file or directory may be gone
+      Refresh(reportFailure: false); // the file or directory may be gone; the notice below is about that already
       Notice(describe?.Invoke(exception) ?? new MapsNotice(ProblemTitle, "The operation failed.", exception.Message));
       return;
     }
@@ -454,8 +655,17 @@ public sealed class MapsPanelModel
             _target.ReportExport(path);
             Complete();
           },
-          exception => new MapsNotice(ProblemTitle, $"The map could not be written to\n{Bold(path)}", exception.Message));
+          exception => ExportFailure(path, exception));
   }
+
+  /// <summary>
+  /// Explains why a map could not be exported.
+  /// </summary>
+  /// <param name="path">Full path of the file.</param>
+  /// <param name="exception">Failure.</param>
+  /// <returns>Notice.</returns>
+  private static MapsNotice ExportFailure(string path, Exception exception) =>
+    new(ProblemTitle, $"The map could not be written to\n{Bold(path)}", exception.Message);
 
   /// <summary>
   /// Puts a read map in place, unless generation started meanwhile.

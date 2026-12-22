@@ -230,7 +230,7 @@ public sealed class GumMapsTab
   }
 
   /// <summary>
-  /// Commits the directory box, then shows the directory in use at once. The box then matches the model, so a second
+  /// Commits the directory box, then shows the directory being opened (or in use) at once. The box then matches the model, so a second
   /// commit of the same leave (the box's <c>LostFocus</c> and the action button's click, in either order) changes nothing.
   /// </summary>
   /// <param name="byFocusLoss">Whether the box was left (see <see cref="MapsPanelModel.CommitDirectory"/>).</param>
@@ -239,7 +239,7 @@ public sealed class GumMapsTab
     if (_directoryBox == null) return;
     _model.CommitDirectory(_directoryBox.Text, byFocusLoss);
     if (!byFocusLoss) UnfocusDirectoryBox(); // Enter ends typing
-    SetDirectoryText(_model.Directory ?? string.Empty);
+    SetDirectoryText(_model.DirectoryText);
   }
 
   /// <summary>
@@ -284,7 +284,7 @@ public sealed class GumMapsTab
   /// </summary>
   private void OnActionClicked()
   {
-    if (_directoryBox != null && !string.Equals(_directoryBox.Text, _model.Directory, StringComparison.Ordinal))
+    if (_directoryBox != null && !string.Equals(_directoryBox.Text, _model.DirectoryText, StringComparison.Ordinal))
       CommitDirectory(byFocusLoss: true);
     if (_tab == EnMapsTab.Import) _model.Import();
     else _model.Export();
@@ -300,7 +300,7 @@ public sealed class GumMapsTab
     _syncing = true;
     try
     {
-      if (!_directoryBox.IsFocused) _directoryBox.Text = _model.Directory ?? string.Empty;
+      if (!_directoryBox.IsFocused) _directoryBox.Text = _model.DirectoryText;
 
       if (!ReferenceEquals(_shownEntries, _model.Entries))
       {

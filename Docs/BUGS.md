@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-22
 - **Reviewed:** editor commit `3c2309d`, `LostInLimbo.LevelGen` 0.0.39 (`df7c6c3`), Stride 4.4.3, Gum.Stride 2026.12.2.1
-- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02, BUG-03, BUG-04, BUG-06, BUG-07, BUG-08, BUG-10, BUG-11, BUG-12, BUG-13.
+- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02, BUG-03, BUG-04, BUG-06, BUG-07, BUG-08, BUG-09, BUG-10, BUG-11, BUG-12, BUG-13.
 
 No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
@@ -16,7 +16,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 | [BUG-06](#bug-06) | Low | **Fixed** 2026-12-22 | Monitor changes after startup are not noticed | `Services/Window/WindowService.cs:458`, `:484` |
 | [BUG-07](#bug-07) | Low | **Fixed** 2026-12-22 | Huge `map/cells` box passes the size limit and never ends | `Extra/Inspect/WorldInspector.cs:439` |
 | [BUG-08](#bug-08) | Low | **Fixed** 2026-12-22 | Deleting an animation file named `.json` throws | `Extra/Machinima/Library/MchLibrary.cs:171` |
-| [BUG-09](#bug-09) | Low | Plausible | Directory access on the game thread can freeze the UI | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:220`, `:271`, `:307`, `:331` |
+| [BUG-09](#bug-09) | Low | **Fixed** 2026-12-22 | Directory access on the game thread can freeze the UI | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:220`, `:271`, `:307`, `:331` |
 | [BUG-11](#bug-11) | Low | **Fixed** 2026-12-22 | Level stays on screen after a resumed run is stopped | `Services/LevelReal/PublishedWorldCheck.cs:46` |
 | [BUG-12](#bug-12) | Low | **Fixed** 2026-12-22 | UI drag stays on after switching to another window | `Ui/Gum/Components/GraphVisualizer/GumGraphViewport.cs:386` and Gum's own controls |
 | [BUG-13](#bug-13) | Low | **Fixed** 2026-12-22 | Window shifts at every start on the second monitor | `Services/Window/WindowService.cs:447` |
@@ -134,10 +134,11 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
 **Directory access on the game thread can freeze the UI**
 
+- **Fixed (2026-12-22):** `MapsPanelModel` finds and lists directories on a worker, and also checks there whether an export file exists. After 0.3 seconds the panel shows "Opening …". Meanwhile it can be closed, another directory can be entered and the tab can be switched. Tested headless and in the running editor with a network address that does not answer: the longest time without a reaction was 26.7 seconds before the fix and 0.04 seconds after it. The text below describes the state before the fix.
 - **What happens:** The whole editor stops until Windows gives up on an unreachable directory.
 - **Trigger:** The saved or typed maps directory is on a network drive that is not available. Opening the Maps panel is enough.
 - **Cause:** `Resolve` and `List` run directly in the UI call, while reading and writing maps run in the background. `AGENTS.md` forbids blocking file access in `Update()`. `MchLibrary.Rescan` reads all animation files the same way, but from a local folder.
-- **Evidence:** The calls are proven from code. Missing: a measurement with a real unreachable share.
+- **Evidence:** Reproduced with a saved directory on an address that does not answer: the editor froze for 26.7 seconds after a click on Maps. An unknown computer name blocks for 1 second; a missing local directory or drive letter does not block.
 - **Suggested fix:** Run `Resolve` and `List` through the existing background work of `MapsPanelModel`.
 - **Test:** A fake file service that blocks in `List`; `Open()` must return at once.
 

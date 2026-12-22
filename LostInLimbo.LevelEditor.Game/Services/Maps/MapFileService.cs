@@ -20,7 +20,8 @@ namespace LostInLimbo.LevelEditor.Services.Maps;
 /// </summary>
 /// <remarks>
 /// Failures are thrown (<see cref="IOException"/>, <see cref="UnauthorizedAccessException"/>, ...), so the caller can
-/// tell the user. <see cref="Read"/> and <see cref="Write"/> may run on any thread.
+/// tell the user. All methods may run on any thread. Call them off the game thread: each one can block for almost half a
+/// minute when the path is on a computer that does not answer.
 /// </remarks>
 public interface IMapFileService
 {
