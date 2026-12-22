@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-22
 - **Reviewed:** editor commit `3c2309d`, `LostInLimbo.LevelGen` 0.0.39 (`df7c6c3`), Stride 4.4.3, Gum.Stride 2026.12.2.1
-- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02.
+- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02, BUG-11.
 
 No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
@@ -17,7 +17,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 | [BUG-07](#bug-07) | Low | Confirmed | Huge `map/cells` box passes the size limit and never ends | `Extra/Inspect/WorldInspector.cs:439` |
 | [BUG-08](#bug-08) | Low | Confirmed | Deleting an animation file named `.json` throws | `Extra/Machinima/Library/MchLibrary.cs:171` |
 | [BUG-09](#bug-09) | Low | Plausible | Directory access on the game thread can freeze the UI | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:220`, `:271`, `:307`, `:331` |
-| [BUG-11](#bug-11) | Low | Confirmed | Level stays on screen after a resumed run is stopped | `Services/LevelReal/PublishedWorldCheck.cs:46` |
+| [BUG-11](#bug-11) | Low | **Fixed** 2026-12-22 | Level stays on screen after a resumed run is stopped | `Services/LevelReal/PublishedWorldCheck.cs:46` |
 
 **Severity.** High: crash, hang, lost data or wrong level shown. Medium: wrong behavior with a workaround, or limited loss. Low: rare or cosmetic, even if the effect itself is a crash.
 
@@ -137,6 +137,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
 **Level stays on screen after a resumed run is stopped**
 
+- **Fixed (2026-12-22):** `Decide` keeps the level only while the run is running, and clears it for every other result without a world. The stop was tested in the running editor, with a paused run and with an imported unfinished map; the error only headless. The text below describes the state before the fix.
 - **What happens:** The screen shows a level that no longer exists in the generator, as it was at the last pause. Export answers "There is no map to export". It stays until Clear, a new run or an import. The other ways to stop remove the level: Stop while paused clears it, and a run from scratch already clears it when it starts.
 - **Trigger:** Pause a run (or import a paused map), continue it with Start, and press Stop before it ends. A continued run that ends with an error does the same.
 - **Cause:** The library discards the world of a cancelled or failed run (`LevelGenSession.Cancel`, `World`). `PublishedWorldCheck.Decide` keeps the level for every result without a world, except `None` or when the run inputs changed. That is needed for `Running`, so the level does not disappear on every Step, but it also covers `Cancelled` and `Error`. The test `Decide_SameRunWithoutWorld_Keep` lists both, so this was chosen in the editor, but it does not match what the library does.
@@ -154,7 +155,7 @@ This check was postponed because generation ends too fast to press the buttons i
 | Start on the paused run | `Finished` | Not looked at |
 | Start, then Stop in the same frame | `Cancelled`, no world | Level gone, buttons right |
 | Step, then Stop | `None`, "Discarded paused generation" | Not looked at |
-| Three Steps, Start, then Stop in the same frame | `Cancelled`, no world | **Level stays (BUG-11)**, buttons right |
+| Three Steps, Start, then Stop in the same frame | `Cancelled`, no world | Level stayed (BUG-11), gone since the fix; buttons right |
 
 Not covered: the mouse clicks themselves, and a Pause or Stop in the middle of a long step. Runs still take only 5 to 20 ms once the first one is done.
 

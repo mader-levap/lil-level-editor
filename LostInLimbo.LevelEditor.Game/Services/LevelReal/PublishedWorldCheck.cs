@@ -36,14 +36,14 @@ public static class PublishedWorldCheck
   /// <param name="result">Current result.</param>
   /// <param name="runInputsChanged">Whether the run inputs changed since the last look (a new run, or a Clear).</param>
   /// <returns>
-  /// <see cref="EnSyncAction.Draw"/> when there is a world; <see cref="EnSyncAction.Clear"/> without one after a
-  /// generation Clear (result <see cref="EnGenResult.None"/>) or when a new run has no world yet; otherwise
-  /// <see cref="EnSyncAction.Keep"/> (every Step and Resume passes through Running without a world).
+  /// <see cref="EnSyncAction.Draw"/> when there is a world. Without one, <see cref="EnSyncAction.Keep"/> while the same
+  /// run is running (every Step and Resume passes through that state, and the level must not flicker); otherwise
+  /// <see cref="EnSyncAction.Clear"/>: a new run has no world yet, and after a Clear, a cancel or an error it is gone.
   /// </returns>
   public static EnSyncAction Decide(bool hasWorld, EnGenResult result, bool runInputsChanged)
   {
     if (hasWorld) return EnSyncAction.Draw;
-    return result == EnGenResult.None || runInputsChanged ? EnSyncAction.Clear : EnSyncAction.Keep;
+    return result == EnGenResult.Running && !runInputsChanged ? EnSyncAction.Keep : EnSyncAction.Clear;
   }
 }
 

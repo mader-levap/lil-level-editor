@@ -47,14 +47,15 @@ public interface ILevelRealService
   /// <remarks>
   /// A published world (a Start finished, a Step ended) is drawn by <see cref="RedrawPlanner"/>: fully for a new run,
   /// otherwise only the chunks changed since the drawn world; the debug overlay is always rebuilt. Without a world the
-  /// level is kept, except after a generation Clear or when a new run has no world yet: then it is cleared.
+  /// level is kept only while a Step or a resumed run is running; otherwise (a new run, a Clear, a cancelled or failed
+  /// run) it is cleared.
   /// </remarks>
   /// <exception cref="InvalidOperationException">The level generation service is not registered.</exception>
   void Sync();
 
   /// <summary>
   /// Whether <see cref="Sync"/> has handled the current generation state, so the level shows the
-  /// latest published world (or kept the old one when there is none). Cheap (no world copy).
+  /// latest published world (without one it is empty, or kept while a run goes on). Cheap (no world copy).
   /// </summary>
   /// <remarks>
   /// Loop generation waits for this before starting the next run. Stays false while nothing calls

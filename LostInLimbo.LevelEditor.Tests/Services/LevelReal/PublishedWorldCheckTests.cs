@@ -87,16 +87,25 @@ public sealed class PublishedWorldCheckTests
   }
 
   /// <summary>
-  /// No world within the same run (a Step or Resume running, a cancel, an error): the level is kept.
+  /// No world while the same run goes on (a Step or Resume): the level is kept, so it does not flicker.
+  /// </summary>
+  [Fact]
+  public void Decide_SameRunRunning_Keep()
+  {
+    // Act + Assert: Kept.
+    Assert.Equal(EnSyncAction.Keep, PublishedWorldCheck.Decide(false, EnGenResult.Running, runInputsChanged: false));
+  }
+
+  /// <summary>
+  /// A continued run that was stopped or failed has lost its world for good: the level is cleared (BUG-11).
   /// </summary>
   /// <param name="result">Current result.</param>
   [Theory]
-  [InlineData(EnGenResult.Running)]
   [InlineData(EnGenResult.Cancelled)]
   [InlineData(EnGenResult.Error)]
-  public void Decide_SameRunWithoutWorld_Keep(EnGenResult result)
+  public void Decide_SameRunEndedWithoutWorld_Clear(EnGenResult result)
   {
-    // Act + Assert: Kept.
-    Assert.Equal(EnSyncAction.Keep, PublishedWorldCheck.Decide(false, result, runInputsChanged: false));
+    // Act + Assert: Cleared.
+    Assert.Equal(EnSyncAction.Clear, PublishedWorldCheck.Decide(false, result, runInputsChanged: false));
   }
 }
