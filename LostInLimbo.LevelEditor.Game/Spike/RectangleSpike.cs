@@ -70,7 +70,8 @@ public sealed partial class RectangleSpike : AsyncScript
     try
     {
       await Prepare();
-      await RunChecks();
+      if (DemoMode != null) await RunDemo();
+      else await RunChecks();
       Report("DONE");
     }
     catch (Exception exception)
@@ -92,7 +93,8 @@ public sealed partial class RectangleSpike : AsyncScript
       await Script.NextFrame();
     for (int frame = 0; frame < 30; frame++) await Script.NextFrame();
     _camera = SceneSystem.GraphicsCompositor.Cameras[0].Camera.Entity;
-    _camera.Remove<BasicCameraController>();
+    // In the interactive demo the user moves the camera.
+    if (DemoMode is not ("show" or "test")) _camera.Remove<BasicCameraController>();
     _userCamera = (_camera.Transform.Position, _camera.Transform.Rotation);
     // Gum wraps the asset's renderer into a collection of its own, so the forward renderer is searched for.
     SceneRendererCollection renderers = FindForwardCollection(SceneSystem.GraphicsCompositor.Game)
