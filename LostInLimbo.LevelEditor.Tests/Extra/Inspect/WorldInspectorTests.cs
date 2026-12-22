@@ -137,10 +137,20 @@ public sealed class WorldInspectorTests
     Assert.Equal(empty.GetRawText(), help.GetRawText());
     Assert.Contains(help.EnumerateArray(), route => route.GetProperty("route").GetString() == "map/cells");
 
-    // Assert: Only the export needs a POST.
-    JsonElement post = Assert.Single(help.EnumerateArray(), route => route.GetProperty("method").GetString() != "GET");
-    Assert.Equal("export", post.GetProperty("route").GetString());
-    Assert.Equal("POST", post.GetProperty("method").GetString());
+    // Assert: The export and the commands need a POST, everything else is a GET.
+    string[] post =
+    [
+      "export", "generation/start", "generation/step", "generation/pause", "generation/stop", "generation/clear",
+      "generation/loop", "import",
+    ];
+    Assert.All(help.EnumerateArray(), route => Assert.Equal(
+      post.Contains(route.GetProperty("route").GetString()) ? "POST" : "GET", route.GetProperty("method").GetString()));
+
+    // Assert: Every command is listed, with its parameters.
+    Assert.All(post.Skip(1), name => Assert.True(InspectCommands.Handles(name), name));
+    Assert.All(post, name => Assert.Contains(help.EnumerateArray(), route => route.GetProperty("route").GetString() == name));
+    JsonElement start = help.EnumerateArray().Single(route => route.GetProperty("route").GetString() == "generation/start");
+    Assert.Equal("seed, difficulty, manyThemes, graphBuilder, then, afterMs, wait", start.GetProperty("parameters").GetString());
   }
 
   [Fact]

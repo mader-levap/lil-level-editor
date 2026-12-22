@@ -52,7 +52,7 @@ public sealed class LostInLimboEditor : Game
   private WindowService? _windowService;
 
   /// <summary>
-  /// Local HTTP endpoint for inspecting the generated world (Extra/Inspect); created in Debug builds only, disposed in
+  /// Local HTTP endpoint for inspecting the generated world and operating generation (Extra/Inspect); created in Debug builds only, disposed in
   /// <see cref="Destroy"/>.
   /// </summary>
   private WorldInspectServer? _inspectServer;
@@ -153,11 +153,6 @@ public sealed class LostInLimboEditor : Game
     Services.AddService<ISystemInfoService>(new SystemInfoService());
     var levelGenService = new LevelGenService();
     Services.AddService<ILevelGenService>(levelGenService);
-#if DEBUG
-    // Lets tools (and the LostInLimbo.LevelEditor.Mcp server) read the generated world; never in Release builds.
-    _inspectServer = new WorldInspectServer(levelGenService, ReadMainCameraPose);
-    _inspectServer.Start();
-#endif
     Services.AddService<ISettingsService>(settingsService);
     // User options in effect (mouse sensitivity, ...); applied from the Options panel.
     Services.AddService<IOptionsService>(new OptionsService());
@@ -173,11 +168,21 @@ public sealed class LostInLimboEditor : Game
     Services.AddService(modalState);
 
     // Set while a machinima plays (Extra/Machinima): the camera controller ignores input and the UI hides.
-    Services.AddService(new MchPlaybackState());
+    var playbackState = new MchPlaybackState();
+    Services.AddService(playbackState);
     // Machinima animation files (JSON) and the selected one; scanned when the UI is built (UiMain).
     Services.AddService(new MchLibrary(ResolveMachinimaFolder()));
     // Reads and writes map files (Maps panel).
-    Services.AddService<IMapFileService>(new MapFileService(ResolveUserFolder(MapsFolderName)));
+    var mapFileService = new MapFileService(ResolveUserFolder(MapsFolderName));
+    Services.AddService<IMapFileService>(mapFileService);
+
+#if DEBUG
+    // Lets tools (and the LostInLimbo.LevelEditor.Mcp server) read the generated world and operate generation; never in
+    // Release builds. The control is registered by UiMain once the UI is built.
+    _inspectServer = new WorldInspectServer(levelGenService, ReadMainCameraPose, new InspectCommandHost(
+      () => Services.GetService<ILevelGenControl>(), () => playbackState.IsPlaying, mapFileService.Read));
+    _inspectServer.Start();
+#endif
 
     // Gameplay keyboard input. InputManager does not exist yet during PrepareContext
     // (Game.Initialize creates it later), so it is resolved lazily on every query.
@@ -217,7 +222,7 @@ public sealed class LostInLimboEditor : Game
     // Zooms the Gum UI by the UI scale option (Auto follows the display scale of the window's monitor).
     _uiScaler?.Update(new WindowSize(Window.ClientBounds.Width, Window.ClientBounds.Height));
 
-    // Answers waiting world inspection requests (Debug builds only); nothing happens when none waits.
+    // Handles waiting world inspection requests and commands (Debug builds only); nothing happens when none waits.
     _inspectServer?.Update();
 
     base.Update(gameTime);

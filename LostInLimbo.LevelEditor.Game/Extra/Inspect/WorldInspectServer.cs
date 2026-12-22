@@ -11,15 +11,16 @@ using LostInLimbo.LevelEditor.Services.LevelGen;
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
 /// <summary>
-/// Local HTTP endpoint for inspecting the generated world from outside the editor (tools, scripts, the
-/// <c>LostInLimbo.LevelEditor.Mcp</c> server). Thin shell: <see cref="WorldInspector"/> answers, this class only moves
-/// requests and snapshots between threads.
+/// Local HTTP endpoint for inspecting the generated world and operating level generation from outside the editor (tools,
+/// scripts, the <c>LostInLimbo.LevelEditor.Mcp</c> server). Thin shell: <see cref="WorldInspector"/> answers questions,
+/// <see cref="InspectCommands"/> carries out commands.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Listens on <c>http://localhost:{port}/</c> (local clients only, no foreign web pages; see
-/// <see cref="InspectRequestGuard"/>); try <c>/help</c>. Created by the editor in Debug builds only. <see cref="Update"/> must be called every frame on the game thread: it takes the snapshot that
-/// waiting requests are answered from. Everything else runs on pool threads and only reads the snapshot.
+/// <see cref="InspectRequestGuard"/>); try <c>/help</c>. Created by the editor in Debug builds only. <see cref="Update"/>
+/// must be called every frame on the game thread: it takes the snapshots that requests are answered from and gives the
+/// commands. Everything else runs on pool threads and only reads the snapshot.
 /// </para>
 /// <para>Failing to listen (port in use) is logged and leaves the editor running without the endpoint.</para>
 /// </remarks>
@@ -40,8 +41,11 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// <summary>Answers the requests.</summary>
   private readonly WorldInspector _inspector = new();
 
-  /// <summary>Hands snapshots from the game thread to the request handlers.</summary>
-  private readonly InspectSnapshotPump _pump = new();
+  /// <summary>Carries out the commands.</summary>
+  private readonly InspectCommands _commands;
+
+  /// <summary>Work the request handlers have for the game thread.</summary>
+  private readonly GameThreadQueue _gameThread = new();
 
   /// <summary>
   /// Cancelled on <see cref="Dispose"/>. Not disposed itself: handlers still running may read its token, and a source
@@ -57,16 +61,19 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// </summary>
   /// <param name="levelGenService">Level generation service.</param>
   /// <param name="readCamera">Reads the main camera pose (called on the game thread); returns null when there is none.</param>
+  /// <param name="commandHost">What commands need from the editor.</param>
   /// <param name="port">Port to listen on.</param>
   /// <exception cref="ArgumentNullException">A delegate or service is null.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> is not a valid port.</exception>
-  public WorldInspectServer(ILevelGenService levelGenService, Func<InspectCamera?> readCamera, int port = DefaultPort)
+  public WorldInspectServer(ILevelGenService levelGenService, Func<InspectCamera?> readCamera, InspectCommandHost commandHost,
+                            int port = DefaultPort)
   {
     _levelGenService = levelGenService ?? throw new ArgumentNullException(nameof(levelGenService));
     _readCamera = readCamera ?? throw new ArgumentNullException(nameof(readCamera));
     ArgumentOutOfRangeException.ThrowIfLessThan(port, IPEndPoint.MinPort + 1);
     ArgumentOutOfRangeException.ThrowIfGreaterThan(port, IPEndPoint.MaxPort);
     Port = port;
+    _commands = new InspectCommands(_gameThread, TakeSnapshot, commandHost);
   }
 
   /// <summary>Port the server listens (or would listen) on.</summary>
@@ -103,18 +110,25 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   }
 
   /// <summary>
-  /// Answers waiting requests with a snapshot. Call every frame on the game thread; nothing happens when none waits.
+  /// Takes snapshots and gives commands for waiting requests. Call every frame on the game thread; nothing happens when
+  /// none waits.
   /// </summary>
-  public void Update() => _pump.Pump(() => InspectSnapshot.Take(_levelGenService, _readCamera()));
+  public void Update() => _gameThread.Pump();
 
   /// <summary>
-  /// Stops listening and fails the requests still waiting for a snapshot.
+  /// Takes a snapshot of the generation state. Game thread.
+  /// </summary>
+  /// <returns>Snapshot.</returns>
+  private InspectSnapshot TakeSnapshot() => InspectSnapshot.Take(_levelGenService, _readCamera());
+
+  /// <summary>
+  /// Stops listening and fails the requests still waiting for the game thread.
   /// </summary>
   public void Dispose()
   {
     if (_stopping.IsCancellationRequested) return;
     _stopping.Cancel();
-    _pump.Close();
+    _gameThread.Close();
     _listener?.Close();
     _listener = null;
   }
@@ -177,9 +191,13 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
             context.Response.Headers["Allow"] = WorldInspector.MethodOf(request.Route);
           response = refusal;
         }
+        else if (InspectCommands.Handles(request.Route))
+        {
+          response = await _commands.HandleAsync(request, stopping).ConfigureAwait(false);
+        }
         else
         {
-          InspectSnapshot snapshot = await _pump.Request().WaitAsync(SnapshotTimeout, stopping).ConfigureAwait(false);
+          InspectSnapshot snapshot = await _gameThread.Run(TakeSnapshot, SnapshotTimeout).ConfigureAwait(false);
           response = _inspector.Handle(request, snapshot);
         }
       }
@@ -187,7 +205,7 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
     catch (TimeoutException)
     {
       response = InspectResponse.Error(InspectResponse.Unavailable,
-        $"The editor did not answer within {SnapshotTimeout.TotalSeconds} s (frame loop stalled or paused in a debugger?).");
+        $"The editor did not answer in time (frame loop stalled or paused in a debugger?).");
     }
     catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
     {

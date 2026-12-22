@@ -9,7 +9,7 @@ using ModelContextProtocol;
 namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 
 /// <summary>
-/// Calls the world inspection endpoint of a running editor and returns its JSON answers.
+/// Calls the world inspection endpoint of a running editor, commands included, and returns its JSON answers.
 /// </summary>
 public sealed class EditorInspectClient : IDisposable
 {
@@ -20,7 +20,7 @@ public sealed class EditorInspectClient : IDisposable
   public const string DefaultBaseAddress = "http://localhost:47811/";
 
   /// <summary>
-  /// Header the editor requires for routes that write files, so that web pages cannot use them; the same as
+  /// Header the editor requires for routes that write or change something, so that web pages cannot use them; the same as
   /// <c>InspectRequestGuard.HeaderName</c> in the editor.
   /// </summary>
   public const string WriteHeaderName = "X-Lil-Inspect";
@@ -28,8 +28,11 @@ public sealed class EditorInspectClient : IDisposable
   /// <summary>Value of <see cref="WriteHeaderName"/>.</summary>
   public const string WriteHeaderValue = "1";
 
-  /// <summary>Longest wait for one answer (the editor itself waits at most 5 s for its game thread).</summary>
-  private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
+  /// <summary>
+  /// Longest wait for one answer. A command takes up to 15 s in the editor: 5 s until its follow-up and 10 s until the run
+  /// has ended (<c>InspectCommandTiming</c>); the rest is for an editor that is slow to react.
+  /// </summary>
+  private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
 
   /// <summary>HTTP client bound to the endpoint.</summary>
   private readonly HttpClient _http;
@@ -98,7 +101,7 @@ public sealed class EditorInspectClient : IDisposable
     SendAsync(HttpMethod.Get, route, parameters, cancellationToken);
 
   /// <summary>
-  /// Tells the editor to do something (routes that write files).
+  /// Tells the editor to do something (routes that write files or operate generation).
   /// </summary>
   /// <param name="route">Route, for example <c>export</c>.</param>
   /// <param name="parameters">Query parameters by name; null values are left out.</param>

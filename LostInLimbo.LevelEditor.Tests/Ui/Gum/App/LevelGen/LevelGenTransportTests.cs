@@ -1,6 +1,7 @@
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
@@ -11,6 +12,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
@@ -49,18 +51,25 @@ public sealed class LevelGenTransportTests
     /// <summary>Settings the forms were filled with, in order.</summary>
     public List<DatLevelGenSettings> Shown { get; } = [];
 
+    /// <summary>State of the forms apart from the seed.</summary>
+    private DatLevelGenSettings _settings = DatLevelGenSettings.Default;
+
+    /// <inheritdoc />
+    public DatLevelGenSettings? CaptureSettings() => _settings with { Properties = BuildProps() };
+
     /// <inheritdoc />
     public void ShowSettings(DatLevelGenSettings settings)
     {
       Shown.Add(settings);
+      _settings = settings;
       Seed = settings.Properties.TextSeed ?? string.Empty;
     }
 
     /// <inheritdoc />
-    public PropMain BuildProps() => LevelGenPropsBuilder.Build(Seed, 0, false);
+    public PropMain BuildProps() => _settings.Properties with { TextSeed = Seed };
 
     /// <inheritdoc />
-    public LevelGenConfigOverrides BuildOverrides() => LevelGenConfigOverrides.None;
+    public LevelGenConfigOverrides BuildOverrides() => _settings.Configuration.ToOverrides();
 
     /// <inheritdoc />
     public void ApplyUiState(LevelGenUiState state) => States.Add(state);
@@ -842,6 +851,261 @@ public sealed class LevelGenTransportTests
     // Assert: The next run started at once.
     Assert.Equal(2, _levelGen.Calls.Count);
     Assert.Equal("6", _view.Seed);
+  }
+
+  #endregion
+
+  #region Tools
+
+  /// <summary>
+  /// Brings the transport into a named state the way a user does.
+  /// </summary>
+  /// <param name="state">State name.</param>
+  private void Enter(string state)
+  {
+    _transport.ApplyCurrentState();
+    switch (state)
+    {
+      case "Idle":
+        break;
+      case "Running":
+        _transport.Start();
+        break;
+      case "Pending":
+        _transport.Step();
+        break;
+      case "Looping":
+        _transport.ToggleLoop();
+        break;
+      default:
+        _transport.Start();
+        EndRun(Enum.Parse<EnGenResult>(state));
+        _transport.Update();
+        break;
+    }
+    _levelGen.Calls.Clear();
+  }
+
+  /// <summary>
+  /// A command of a tool is accepted exactly when its button is enabled; a refused one changes and logs nothing.
+  /// </summary>
+  /// <param name="state">State (see <see cref="Enter"/>).</param>
+  /// <param name="allowed">Commands possible in it.</param>
+  [Theory]
+  [InlineData("Idle", "Start Step LoopOn")]
+  [InlineData("Running", "Pause Stop")]
+  [InlineData("Pending", "")]
+  [InlineData("Paused", "Start Step Stop Clear")]
+  [InlineData("Finished", "Start Step Clear LoopOn")]
+  [InlineData("Cancelled", "Start Step Clear LoopOn")]
+  [InlineData("Error", "Start Step Clear LoopOn")]
+  [InlineData("ValidationError", "Start Step Clear LoopOn")]
+  [InlineData("Looping", "LoopOff")]
+  public void Execute_AcceptedExactlyWhenButtonEnabled(string state, string allowed)
+  {
+    foreach (EnLevelGenCommand command in Enum.GetValues<EnLevelGenCommand>())
+    {
+      // Arrange: Fresh objects for every command.
+      var test = new LevelGenTransportTests();
+      test.Enter(state);
+      int entries = test._log.Entries.Count;
+
+      // Act
+      LevelGenCommandResult result = test._transport.Execute(command);
+
+      // Assert
+      bool expected = allowed.Split(' ').Contains(command.ToString());
+      Assert.True(expected == (result.Outcome == EnLevelGenCommandOutcome.Accepted), $"{command} while {state}: {result}");
+      if (expected)
+      {
+        Assert.Equal(LevelGenStatusMessages.ForToolCommand(command), test._log.Entries[entries]);
+      }
+      else
+      {
+        Assert.Equal(EnLevelGenCommandOutcome.Refused, result.Outcome);
+        Assert.False(string.IsNullOrEmpty(result.Reason));
+        Assert.Empty(test._levelGen.Calls);
+        Assert.Equal(entries, test._log.Entries.Count);
+      }
+    }
+  }
+
+  /// <summary>
+  /// Before the panel is built nothing is possible.
+  /// </summary>
+  [Fact]
+  public void Execute_BeforeBuild_Refused()
+  {
+    // Act + Assert
+    Assert.Equal(EnLevelGenCommandOutcome.Refused, _transport.Execute(EnLevelGenCommand.Start).Outcome);
+    Assert.Empty(_levelGen.Calls);
+  }
+
+  /// <summary>
+  /// A start of a tool does what a click does, after a line that names the tool.
+  /// </summary>
+  [Fact]
+  public void Execute_Start_SameAsClick()
+  {
+    // Arrange
+    _transport.ApplyCurrentState();
+    var lines = new List<LevelGenLogLine>();
+    _transport.LogLineAdded += (_, line) => lines.Add(line);
+
+    // Act
+    LevelGenCommandResult result = _transport.Execute(EnLevelGenCommand.Start);
+
+    // Assert
+    Assert.Equal(LevelGenCommandResult.Accepted, result);
+    Assert.Equal([EnCameraFraming.Always], _levelReal.Framings);
+    Assert.Equal(LevelGenUiState.For(EnGenResult.Running), _view.LastState);
+    Assert.True(_transport.IsAwaitingResult);
+    Assert.Equal([LevelGenStatusMessages.ForToolCommand(EnLevelGenCommand.Start), LevelGenStatusMessages.ForStart(false, true, "5")],
+                 _log.Entries);
+    Assert.Equal(_log.Entries.Select(entry => new LevelGenLogLine(entry.Severity.ToString(), entry.Text)), lines);
+    Assert.Empty(_view.Shown);
+  }
+
+  /// <summary>
+  /// Given values go into the forms and the run; the others stay.
+  /// </summary>
+  [Fact]
+  public void Execute_WithInputs_ChangesOnlyThose()
+  {
+    // Arrange
+    _transport.ApplyCurrentState();
+
+    // Act: First two values, then two others.
+    _transport.Execute(EnLevelGenCommand.Start, new LevelGenCommandInputs("mordor", Overrides: new LevelGenConfigOverrides(EnGraphBuilder.Linear)));
+    EndRun(EnGenResult.Finished);
+    _transport.Update();
+    _transport.Execute(EnLevelGenCommand.Step, new LevelGenCommandInputs(Difficulty: 15, ManyThemes: true));
+
+    // Assert
+    Assert.Equal(PropMain.Default with { TextSeed = "mordor", Difficulty = 15, ManyThemes = true }, _levelGen.LastProps);
+    Assert.Equal(new LevelGenConfigOverrides(EnGraphBuilder.Linear), _levelGen.LastOverrides);
+    Assert.Equal(2, _view.Shown.Count);
+
+    // Act + Assert: "No override" switches the form off but keeps its builder.
+    EndRun(EnGenResult.Finished);
+    _transport.Update();
+    _transport.Execute(EnLevelGenCommand.LoopOn, new LevelGenCommandInputs(Overrides: LevelGenConfigOverrides.None));
+    Assert.Equal(LevelGenConfigOverrides.None, _levelGen.LastOverrides);
+    Assert.Equal(new DatConfigFormSettings { Active = false, GraphBuilder = EnGraphBuilder.Linear }, _view.Shown[^1].Configuration);
+  }
+
+  /// <summary>
+  /// Values the form cannot show, and values for a command without a new run, are wrong in every state.
+  /// </summary>
+  [Fact]
+  public void Execute_UnusableInputs_Invalid()
+  {
+    // Arrange
+    _transport.ApplyCurrentState();
+
+    // Act
+    LevelGenCommandResult difficulty = _transport.Execute(EnLevelGenCommand.Start, new LevelGenCommandInputs(Difficulty: 7));
+    LevelGenCommandResult loopOff = _transport.Execute(EnLevelGenCommand.LoopOff, new LevelGenCommandInputs("a"));
+
+    // Assert
+    Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, difficulty.Outcome);
+    Assert.Contains("0, 5, 10, 15, 20", difficulty.Reason);
+    Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, loopOff.Outcome);
+    Assert.Empty(_levelGen.Calls);
+    Assert.Empty(_view.Shown);
+  }
+
+  /// <summary>
+  /// A paused run would ignore the values, so they are refused instead of only changing the hidden forms.
+  /// </summary>
+  [Fact]
+  public void Execute_InputsForPausedRun_Refused()
+  {
+    // Arrange
+    Enter("Paused");
+
+    // Act
+    LevelGenCommandResult result = _transport.Execute(EnLevelGenCommand.Start, new LevelGenCommandInputs("mordor"));
+
+    // Assert
+    Assert.Equal(EnLevelGenCommandOutcome.Refused, result.Outcome);
+    Assert.Empty(_levelGen.Calls);
+    Assert.Empty(_view.Shown);
+  }
+
+  /// <summary>
+  /// A command the service refuses is reported with the message in the log.
+  /// </summary>
+  /// <param name="command">Command.</param>
+  [Theory]
+  [InlineData(EnLevelGenCommand.Start)]
+  [InlineData(EnLevelGenCommand.Step)]
+  [InlineData(EnLevelGenCommand.LoopOn)]
+  public void Execute_ServiceRefuses_ReasonFromLog(EnLevelGenCommand command)
+  {
+    // Arrange
+    _transport.ApplyCurrentState();
+    _levelGen.StartResult = false;
+    _levelGen.StepResult = false;
+
+    // Act
+    LevelGenCommandResult result = _transport.Execute(command);
+
+    // Assert
+    Assert.Equal(LevelGenCommandResult.Refused(LastEntry.Text), result);
+    Assert.Equal(EnStatusSeverity.Error, LastEntry.Severity);
+  }
+
+  /// <summary>
+  /// Settled means: no run, no loop, and the level is drawn.
+  /// </summary>
+  [Fact]
+  public void IsSettled_OnlyWhenNothingGoesOn()
+  {
+    // Arrange + Assert: Idle.
+    Assert.True(_transport.IsSettled);
+
+    // Act + Assert: Running, ended but not drawn, drawn.
+    _transport.Start();
+    Assert.False(_transport.IsSettled);
+    EndRun(EnGenResult.Finished);
+    _levelReal.IsInSync = false;
+    _transport.Update();
+    Assert.False(_transport.IsSettled);
+    _levelReal.IsInSync = true;
+    Assert.True(_transport.IsSettled);
+
+    // Act + Assert: A loop never settles, also between two runs.
+    _transport.ToggleLoop();
+    EndRun(EnGenResult.Finished);
+    _levelReal.IsInSync = false;
+    _transport.Update();
+    _levelReal.IsInSync = true;
+    Assert.False(_transport.IsAwaitingResult);
+    Assert.False(_transport.IsSettled);
+  }
+
+  /// <summary>
+  /// An import of a tool is shown and logged like one of the Maps panel; during a run it is refused.
+  /// </summary>
+  [Fact]
+  public void ImportMap_LikeMapsPanelOrRefused()
+  {
+    // Arrange
+    ImportedMap map = GeneratedMap("41", 5, EnPhase.Completed, "Complete.");
+
+    // Act + Assert: Refused while a run is running.
+    Enter("Running");
+    Assert.Equal(EnLevelGenCommandOutcome.Refused, _transport.ImportMap(map).Outcome);
+    Assert.Empty(_levelGen.Calls);
+
+    // Act + Assert: Shown once it ended.
+    EndRun(EnGenResult.Finished);
+    _transport.Update();
+    Assert.Equal(LevelGenCommandResult.Accepted, _transport.ImportMap(map));
+    Assert.Same(map, _levelGen.CurrentImport);
+    Assert.Equal("41", _view.Seed);
+    Assert.Contains(LevelGenStatusMessages.ToolImport, _log.Entries);
   }
 
   #endregion

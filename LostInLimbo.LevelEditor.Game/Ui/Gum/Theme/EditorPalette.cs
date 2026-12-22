@@ -91,6 +91,8 @@ public sealed record EditorPalette
   public required UiRgba LogWarning { get; init; }
   /// <summary>Color for error log lines.</summary>
   public required UiRgba LogError { get; init; }
+  /// <summary>Color for log lines about commands of tools; keep it for these lines only, so they stand out.</summary>
+  public required UiRgba LogTool { get; init; }
 
   /// <summary>Highlight for development builds in the app bar.</summary>
   public required UiRgba BuildDev { get; init; }
@@ -141,6 +143,7 @@ public sealed record EditorPalette
     LogSuccess = new UiRgba(0x6C, 0xFF, 0x70),
     LogWarning = new UiRgba(0xE0, 0xA0, 0x40),
     LogError = new UiRgba(0xFF, 0x53, 0x4B),
+    LogTool = new UiRgba(0x40, 0xF0, 0xFF),
 
     BuildDev = new UiRgba(0xE0, 0xA0, 0x40),
     BuildDebug = new UiRgba(0xF8, 0xF8, 0x4B),
@@ -160,6 +163,7 @@ public sealed record EditorPalette
     EnStatusSeverity.Success => LogSuccess,
     EnStatusSeverity.Warning => LogWarning,
     EnStatusSeverity.Error => LogError,
+    EnStatusSeverity.Tool => LogTool,
     _ => TextPrimary,
   };
 

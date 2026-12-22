@@ -31,7 +31,7 @@ lil-level-editor/
 │  ├ LostInLimbo.LevelEditor.Game.sdpkg   - Stride package manifest (asset/resource handling).
 │  ├ Assets/                              - Stride assets, YAML-serialized (.sdscene, .sdmat, .sdtex, ...).
 │  ├ Extra/                               - Extra code handling various side things like machinima.
-│  │  ├ Inspect/                          - World inspection: local HTTP endpoint (Debug builds only) over the generated world.
+│  │  ├ Inspect/                          - World inspection: local HTTP endpoint (Debug builds only) over the generated world and its generation.
 │  │  └ Machinima/                        - Scripted camera clips; animations are JSON files (see Docs/Extra/MACHINIMA.md).
 │  ├ Input/                               - Input handling.
 │  ├ Main/                                - Main start point.
@@ -210,6 +210,8 @@ Rules:
 
 You can do live testing (opening app on your own and doing app tests), but ask for permission first before hijacking mouse/keyboard. Permission lasts until end of session or revocation.
 
+The generation tools of the `lil-editor` MCP server need no mouse or keyboard. They replace the level on screen and change the forms, so use them on an editor the user has open only when the task calls for it.
+
 Notes and quirks:
 - After starting app wait for 5 seconds. App starts quickly.
 - Window resize is janky (and sometimes outright buggy). Wait second or so after resize before taking screenshot.
@@ -226,14 +228,16 @@ An imported map is held by `LevelGenService` (`Imported()`):
 
 ### World inspection
 
-Debug builds of the editor serve the generated world read-only on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; local clients only, try `/help`). Routes cover status, main camera pose (Stride and LevelGen frames), summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell, chunks, and binary export. Lists are paged (`offset`, `limit`).
+Debug builds of the editor serve the generated world on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; local clients only, try `/help`). Reading routes cover status, main camera pose (Stride and LevelGen frames), summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell, chunks, and binary export. Lists are paged (`offset`, `limit`). Command routes operate level generation: start, step, pause, stop, clear, loop and map import.
 
 - With Claude Code, the `lil-editor` MCP server (`.mcp.json` → `LostInLimbo.LevelEditor.Mcp`) exposes the same routes as tools; the editor must be running. Override the address with `LIL_INSPECT_URL`.
 - Claude Code starts the server with each session and builds it into `Bin/McpServer/`, apart from the normal build output, so the running server never locks files that `dotnet build` writes. Code changes to the server take effect after it is restarted (`/mcp`).
 - Without MCP, `curl http://localhost:47811/summary` gives the same answers.
-- Which requests are accepted is decided by `InspectRequestGuard`: requests of foreign web pages are refused, routes that only read need GET, and the one that writes a file (`export`) needs POST with the header `X-Lil-Inspect: 1`, so that no web page can make the editor write files. Keep it that way for new routes that write or change something.
-- Answers come from one snapshot taken on the game thread (`InspectSnapshotPump`); queries and serialization run on pool threads and only read the shared world.
-- Query logic lives in `WorldInspector` (engine-free, tested). Add routes there (with their HTTP method) and a matching tool in `LostInLimbo.LevelEditor.Mcp/Inspect/WorldInspectTools.cs`.
+- Which requests are accepted is decided by `InspectRequestGuard`: requests of foreign web pages are refused, routes that only read need GET, and those that write or change something (`export`, `import`, `generation/...`) need POST with the header `X-Lil-Inspect: 1`, so that no web page can use them. Keep it that way for new routes.
+- Answers come from one snapshot taken on the game thread (`GameThreadQueue`); queries and serialization run on pool threads and only read the shared world.
+- Commands (`InspectCommands`, engine-free, tested) also run on the game thread, and only through `ILevelGenControl`, which `LevelGenTransport` implements. Never call the commands of `ILevelGenService` directly: buttons, forms, camera and status log would not follow. A command is accepted exactly when its button is enabled.
+- A run ends within a second, so a separate call to pause or stop it comes too late. Use `then` (and `afterMs`) of `generation_start`.
+- Query logic lives in `WorldInspector` (engine-free, tested). Add routes there (with their HTTP method) and a matching tool in `LostInLimbo.LevelEditor.Mcp/Inspect/WorldInspectTools.cs`; for commands use `InspectCommands` and `GenerationTools.cs`.
 
 ### Crashes
 

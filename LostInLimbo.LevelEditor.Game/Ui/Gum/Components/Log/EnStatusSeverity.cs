@@ -1,7 +1,7 @@
 namespace LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 
 /// <summary>
-/// Severity of a status log entry; decides its color.
+/// Severity (or kind) of a status log entry; decides its color.
 /// </summary>
 public enum EnStatusSeverity
 {
@@ -15,4 +15,6 @@ public enum EnStatusSeverity
   Warning,
   /// <summary>Failure.</summary>
   Error,
+  /// <summary>Not a severity: a command that came from a tool, not from the user. Its color is used for nothing else.</summary>
+  Tool,
 }

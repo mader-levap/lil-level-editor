@@ -413,6 +413,13 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
 
   #endregion
 
+  #region Tools
+
+  /// <summary>Gets the control for callers that are not the UI. It refuses everything before <see cref="Build"/>.</summary>
+  public ILevelGenControl Control => _transport;
+
+  #endregion
+
   #region Form and state
 
   /// <summary>

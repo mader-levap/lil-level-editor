@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -206,3 +207,20 @@ public sealed record DatInspectCamera(
 /// <param name="Path">Written file.</param>
 /// <param name="Bytes">File size.</param>
 public sealed record DatInspectExport(string Path, long Bytes);
+
+/// <summary>State reached by a command (see <see cref="InspectCommands"/>).</summary>
+/// <param name="Status">Generation status when the answer was made.</param>
+/// <param name="Settled">
+/// Whether nothing is going on anymore: no run or loop, and the level on screen follows the status. False when the answer
+/// did not wait, or the wait was too short.
+/// </param>
+/// <param name="FollowUp">What became of the follow-up; null when none was asked for.</param>
+/// <param name="Log">Lines added to the editor's status log since the command.</param>
+public sealed record DatInspectCommand(
+  DatInspectStatus Status, bool Settled, DatInspectFollowUp? FollowUp, IReadOnlyList<LevelGenLogLine> Log);
+
+/// <summary>Follow-up of a start.</summary>
+/// <param name="Command">Command: <c>pause</c> or <c>stop</c>.</param>
+/// <param name="Done">Whether it was given in time.</param>
+/// <param name="Reason">Why it was not given; null when it was.</param>
+public sealed record DatInspectFollowUp(string Command, bool Done, string? Reason);

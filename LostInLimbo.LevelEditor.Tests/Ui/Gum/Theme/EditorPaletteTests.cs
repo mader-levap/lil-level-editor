@@ -52,6 +52,7 @@ public sealed class EditorPaletteTests
     Assert.Equal(palette.LogDebug, palette.ForSeverity(EnStatusSeverity.Debug));
     Assert.Equal(palette.LogInfo, palette.ForSeverity(EnStatusSeverity.Info));
     Assert.Equal(palette.LogSuccess, palette.ForSeverity(EnStatusSeverity.Success));
+    Assert.Equal(palette.LogTool, palette.ForSeverity(EnStatusSeverity.Tool));
     Assert.Equal(palette.LogWarning, palette.ForSeverity(EnStatusSeverity.Warning));
     Assert.Equal(palette.LogError, palette.ForSeverity(EnStatusSeverity.Error));
   }
@@ -145,5 +146,23 @@ public sealed class EditorPaletteTests
 
     // Assert: Neither invisible nor opaque.
     Assert.InRange(backdrop.Alpha, byte.MinValue + 1, byte.MaxValue - 1);
+  }
+
+  /// <summary>
+  /// No other color of the palette is the one of tool commands.
+  /// </summary>
+  [Fact]
+  public void LogTool_UsedByNothingElse()
+  {
+    // Arrange
+    EditorPalette palette = EditorPalette.Default;
+
+    // Act: All palette colors with the same value.
+    IEnumerable<string> same = typeof(EditorPalette).GetProperties()
+      .Where(property => property.PropertyType == typeof(UiRgba) && palette.LogTool.Equals(property.GetValue(palette)))
+      .Select(property => property.Name);
+
+    // Assert
+    Assert.Equal([nameof(EditorPalette.LogTool)], same);
   }
 }

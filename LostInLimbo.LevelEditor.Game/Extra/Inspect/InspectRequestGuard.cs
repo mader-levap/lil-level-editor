@@ -7,12 +7,12 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 /// </summary>
 /// <remarks>
 /// Any web page open in a browser on this computer can send requests to a local endpoint; it only cannot read the
-/// answers. So requests of foreign pages are refused, and a route that writes needs a header which a foreign page may
+/// answers. So requests of foreign pages are refused, and a route that writes or changes something needs a header which a foreign page may
 /// send only with the endpoint's permission (a CORS preflight, an OPTIONS request). The endpoint never gives it.
 /// </remarks>
 public static class InspectRequestGuard
 {
-  /// <summary>Header required by routes that write; the MCP server sends the same one (<c>EditorInspectClient</c>).</summary>
+  /// <summary>Header required by routes that write or change something; the MCP server sends the same one (<c>EditorInspectClient</c>).</summary>
   public const string HeaderName = "X-Lil-Inspect";
 
   /// <summary>Required value of <see cref="HeaderName"/>.</summary>
@@ -21,7 +21,7 @@ public static class InspectRequestGuard
   /// <summary>HTTP method of routes that only read.</summary>
   public const string ReadMethod = "GET";
 
-  /// <summary>HTTP method of routes that write.</summary>
+  /// <summary>HTTP method of routes that write or change something.</summary>
   public const string WriteMethod = "POST";
 
   /// <summary>HTTP status code of a request whose sender is refused.</summary>
@@ -50,7 +50,7 @@ public static class InspectRequestGuard
       return InspectResponse.Error(MethodNotAllowed, $"Route '{route}' needs {required}, got {method}.");
 
     if (required == WriteMethod && headerValue != HeaderValue)
-      return InspectResponse.Error(Forbidden, $"Route '{route}' writes files, so it needs the header '{HeaderName}: {HeaderValue}'.");
+      return InspectResponse.Error(Forbidden, $"Route '{route}' changes something, so it needs the header '{HeaderName}: {HeaderValue}'.");
 
     return null;
   }

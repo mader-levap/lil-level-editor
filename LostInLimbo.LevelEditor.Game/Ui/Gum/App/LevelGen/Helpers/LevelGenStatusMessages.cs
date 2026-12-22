@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
@@ -12,6 +13,25 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 /// </summary>
 public static class LevelGenStatusMessages
 {
+  /// <summary>
+  /// Message before a command that a tool gave (world inspection), so the user knows who gave it.
+  /// </summary>
+  /// <param name="command">Command.</param>
+  /// <returns>Status entry.</returns>
+  public static StatusEntry ForToolCommand(EnLevelGenCommand command)
+  {
+    string name = command switch
+    {
+      EnLevelGenCommand.LoopOn => "loop on",
+      EnLevelGenCommand.LoopOff => "loop off",
+      _ => command.ToString().ToLowerInvariant(),
+    };
+    return new StatusEntry($"Requested by a tool: {name}.", EnStatusSeverity.Tool);
+  }
+
+  /// <summary>Message before a map import that a tool asked for.</summary>
+  public static StatusEntry ToolImport { get; } = new("Requested by a tool: import.", EnStatusSeverity.Tool);
+
   /// <summary>
   /// Message after Start was clicked.
   /// </summary>

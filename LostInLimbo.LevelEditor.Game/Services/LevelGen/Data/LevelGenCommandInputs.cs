@@ -1,0 +1,53 @@
+using System;
+using LostInLimbo.LevelEditor.Services.Settings.Data;
+
+namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
+
+/// <summary>
+/// Form values a command changes before a new run starts. A null member leaves the form as it is.
+/// </summary>
+/// <param name="Seed">Seed text.</param>
+/// <param name="Difficulty">Difficulty; the form offers only some values.</param>
+/// <param name="ManyThemes">Whether the map may use different themes.</param>
+/// <param name="Overrides">
+/// Configuration overrides; <see cref="LevelGenConfigOverrides.None"/> switches the Configuration form off.
+/// </param>
+public sealed record LevelGenCommandInputs(
+  string? Seed = null, int? Difficulty = null, bool? ManyThemes = null, LevelGenConfigOverrides? Overrides = null)
+{
+  /// <summary>Gets whether no form value is changed.</summary>
+  public bool IsEmpty => Seed == null && Difficulty == null && ManyThemes == null && Overrides == null;
+
+  /// <summary>
+  /// Puts the values into the state of the forms.
+  /// </summary>
+  /// <param name="settings">Current state of the forms.</param>
+  /// <returns>New state of the forms.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
+  public DatLevelGenSettings ApplyTo(DatLevelGenSettings settings)
+  {
+    ArgumentNullException.ThrowIfNull(settings);
+
+    DatConfigFormSettings configuration = settings.Configuration;
+    if (Overrides != null)
+    {
+      // Switched off, the form keeps the builder picked last, as when the user switches it off.
+      configuration = configuration with
+      {
+        Active = Overrides.GraphBuilder != null,
+        GraphBuilder = Overrides.GraphBuilder ?? configuration.GraphBuilder,
+      };
+    }
+
+    return settings with
+    {
+      Properties = settings.Properties with
+      {
+        TextSeed = Seed ?? settings.Properties.TextSeed,
+        Difficulty = Difficulty ?? settings.Properties.Difficulty,
+        ManyThemes = ManyThemes ?? settings.Properties.ManyThemes,
+      },
+      Configuration = configuration,
+    };
+  }
+}

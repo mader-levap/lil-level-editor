@@ -1,0 +1,71 @@
+using LostInLimbo.LevelEditor.Mcp.Inspect;
+
+namespace LostInLimbo.LevelEditor.Mcp.Tests.Inspect;
+
+/// <summary>
+/// Headless tests for <see cref="GenerationTools"/>: every tool sends its command as a POST with the editor's header and
+/// parameter names; omitted optional arguments are left out.
+/// </summary>
+public sealed class GenerationToolsTests : IDisposable
+{
+  /// <summary>Fake editor that records the requests.</summary>
+  private readonly FakeHttpHandler _handler = new();
+
+  /// <summary>Client over the fake editor.</summary>
+  private readonly EditorInspectClient _client;
+
+  /// <summary>Tools under test.</summary>
+  private readonly GenerationTools _tools;
+
+  /// <summary>
+  /// Creates the tools over a fake editor.
+  /// </summary>
+  public GenerationToolsTests()
+  {
+    _client = new EditorInspectClient(new Uri("http://localhost:47811/"), _handler);
+    _tools = new GenerationTools(_client);
+  }
+
+  /// <inheritdoc />
+  public void Dispose() => _client.Dispose();
+
+  /// <summary>
+  /// Calls a tool, checks that it sent a POST with the header, and returns the requested route and query.
+  /// </summary>
+  /// <param name="call">Tool call.</param>
+  /// <returns>Requested route and query, relative to the base address.</returns>
+  private async Task<string> Posted(Func<GenerationTools, Task<string>> call)
+  {
+    Assert.Equal(_handler.Body, await call(_tools));
+    Assert.Equal(HttpMethod.Post, _handler.LastMethod);
+    Assert.Equal("1", _handler.LastInspectHeader);
+    return _handler.LastPathAndQuery;
+  }
+
+  [Fact]
+  public async Task WithoutArguments_OnlyTheRoute()
+  {
+    // Act + Assert: Nothing given means the editor's forms and defaults.
+    Assert.Equal("generation/start", await Posted(tools => tools.Start()));
+    Assert.Equal("generation/step", await Posted(tools => tools.Step()));
+    Assert.Equal("generation/pause", await Posted(tools => tools.Pause()));
+    Assert.Equal("generation/stop", await Posted(tools => tools.Stop()));
+    Assert.Equal("generation/clear", await Posted(tools => tools.Clear()));
+    Assert.Equal("generation/loop?on=false", await Posted(tools => tools.Loop(false)));
+  }
+
+  [Fact]
+  public async Task AllArguments_ByTheEditorsNames()
+  {
+    // Act + Assert
+    Assert.Equal("generation/start?seed=a%20b&difficulty=10&manyThemes=true&graphBuilder=Linear&then=pause&afterMs=20&wait=false",
+      await Posted(tools => tools.Start("a b", 10, true, "Linear", "pause", 20, false)));
+    Assert.Equal("generation/step?seed=7&difficulty=0&manyThemes=false&graphBuilder=auto&wait=true",
+      await Posted(tools => tools.Step("7", 0, false, "auto", true)));
+    Assert.Equal("generation/pause?wait=false", await Posted(tools => tools.Pause(false)));
+    Assert.Equal("generation/stop?wait=true", await Posted(tools => tools.Stop(true)));
+    Assert.Equal("generation/loop?on=true&seed=1&difficulty=5&manyThemes=true&graphBuilder=Simple",
+      await Posted(tools => tools.Loop(true, "1", 5, true, "Simple")));
+    Assert.Equal("import?path=C%3A%5Ca%20b%5Cw.lilmap", await Posted(tools => tools.ImportWorld(@"C:\a b\w.lilmap")));
+  }
+}

@@ -140,13 +140,23 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 - **What happens:** The screen shows a level that no longer exists in the generator, as it was at the last pause. Export answers "There is no map to export". It stays until Clear, a new run or an import. The other ways to stop remove the level: Stop while paused clears it, and a run from scratch already clears it when it starts.
 - **Trigger:** Pause a run (or import a paused map), continue it with Start, and press Stop before it ends. A continued run that ends with an error does the same.
 - **Cause:** The library discards the world of a cancelled or failed run (`LevelGenSession.Cancel`, `World`). `PublishedWorldCheck.Decide` keeps the level for every result without a world, except `None` or when the run inputs changed. That is needed for `Running`, so the level does not disappear on every Step, but it also covers `Cancelled` and `Error`. The test `Decide_SameRunWithoutWorld_Keep` lists both, so this was chosen in the editor, but it does not match what the library does.
-- **Evidence:** Proven from code and that test. Not tried in the running app, because runs end too fast to stop by hand.
+- **Evidence:** Reproduced in the running app on 2026-12-22 with the generation tools of the MCP server: three steps, then `generation_start` with `then=stop`. The status is `Cancelled` without a world, `summary` answers "No generated world", and the level is still drawn. The error case is proven from code and that test only.
 - **Suggested fix:** In `Decide`, keep the level only while the result is `Running`; clear it for every other result without a world. Update the comments of `Decide` and `ILevelRealService.Sync`.
 - **Test:** `Decide` without a world and with unchanged run inputs: `Keep` for `Running`, `Clear` for `Cancelled` and `Error`. This changes the existing test.
 
-## Postponed check
+## Pause, Stop, Resume
 
-**Pause, Stop, Resume:** Not tested in the running app, because generation is still too fast to press the buttons in time (see `TODO.md`). To be done when generation takes longer. The only fault found in the code is BUG-11; check it at the same time.
+This check was postponed because generation ends too fast to press the buttons in time. Done on 2026-12-22 in the running app with the generation tools of the MCP server, which give the same commands as the buttons (seed `mordor`, graph builder Linear):
+
+| Commands | Result | Screen and buttons |
+|---|---|---|
+| Start, then Pause in the same frame | `Paused` at 80 % | Not looked at |
+| Start on the paused run | `Finished` | Not looked at |
+| Start, then Stop in the same frame | `Cancelled`, no world | Level gone, buttons right |
+| Step, then Stop | `None`, "Discarded paused generation" | Not looked at |
+| Three Steps, Start, then Stop in the same frame | `Cancelled`, no world | **Level stays (BUG-11)**, buttons right |
+
+Not covered: the mouse clicks themselves, and a Pause or Stop in the middle of a long step. Runs still take only 5 to 20 ms once the first one is done.
 
 ## Bugs outside this repository
 

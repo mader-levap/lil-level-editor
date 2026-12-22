@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using LostInLimbo.LevelEditor.Extra.Inspect;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Prop;
@@ -10,7 +11,8 @@ using LostInLimbo.LevelGen.Data.Result;
 namespace LostInLimbo.LevelEditor.Tests.Extra.Inspect;
 
 /// <summary>
-/// Tests for <see cref="WorldInspectServer"/> over real HTTP on a free local port: who may make the editor write a file.
+/// Tests for <see cref="WorldInspectServer"/> over real HTTP on a free local port: who may make the editor write a file or
+/// give a command.
 /// Needs no engine; a pool task stands in for the game thread.
 /// </summary>
 public sealed class WorldInspectServerTests : IAsyncLifetime
@@ -30,6 +32,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
   /// <summary>Stops the stand-in for the game thread.</summary>
   private readonly CancellationTokenSource _stopping = new();
 
+  /// <summary>Records the commands given.</summary>
+  private readonly FakeLevelGenControl _control = new();
+
   /// <summary>HTTP client.</summary>
   private readonly HttpClient _http = new();
 
@@ -45,6 +50,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
   /// <summary>Address of an export to <see cref="Target"/>.</summary>
   private string ExportAddress => $"http://localhost:{_server.Port}/export?path={Uri.EscapeDataString(Target)}";
 
+  /// <summary>Address of a start with a seed.</summary>
+  private string StartAddress => $"http://localhost:{_server.Port}/generation/start?seed=a%20b";
+
   /// <inheritdoc />
   public Task InitializeAsync()
   {
@@ -54,7 +62,8 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     var levelGen = new FakeLevelGenService { CurrentWorld = new LilWorld { Props = PropMain.Default with { TextSeed = Seed } } };
     for (int attempt = 0; attempt < PortAttempts; attempt++)
     {
-      _server = new WorldInspectServer(levelGen, () => null, FreePort());
+      var host = new InspectCommandHost(() => _control, () => false, path => throw new FileNotFoundException(path));
+      _server = new WorldInspectServer(levelGen, () => null, host, FreePort());
       _server.Start();
       if (_server.IsListening) break;
     }
@@ -189,6 +198,36 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     // Assert: Not accepted, nothing written.
     Assert.NotEqual(HttpStatusCode.OK, status);
     Assert.Equal(OldContent, File.ReadAllText(Target));
+  }
+
+  [Fact]
+  public async Task Command_PostWithHeader_GivenOnGameThread()
+  {
+    // Act: What the MCP server sends.
+    using HttpResponseMessage answer = await Send(HttpMethod.Post, StartAddress,
+      (InspectRequestGuard.HeaderName, InspectRequestGuard.HeaderValue));
+
+    // Assert: Given once, with its parameter.
+    Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+    Assert.Equal([EnLevelGenCommand.Start], _control.Commands);
+    Assert.Equal("a b", _control.LastInputs?.Seed);
+  }
+
+  [Theory]
+  [InlineData("GET", null, HttpStatusCode.MethodNotAllowed)]
+  [InlineData("POST", null, HttpStatusCode.Forbidden)]
+  [InlineData("POST", "https://evil.example", HttpStatusCode.Forbidden)]
+  public async Task Command_NotFromATool_RefusedAndNotGiven(string method, string? origin, HttpStatusCode expected)
+  {
+    // Act: A plain GET, a web form, and a foreign page that somehow got the header through.
+    (string, string)[] headers = origin == null
+      ? []
+      : [("Origin", origin), (InspectRequestGuard.HeaderName, InspectRequestGuard.HeaderValue)];
+    using HttpResponseMessage answer = await Send(new HttpMethod(method), StartAddress, headers);
+
+    // Assert
+    Assert.Equal(expected, answer.StatusCode);
+    Assert.Empty(_control.Commands);
   }
 
   [Fact]

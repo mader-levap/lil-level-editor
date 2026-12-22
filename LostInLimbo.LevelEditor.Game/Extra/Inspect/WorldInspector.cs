@@ -21,6 +21,7 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 /// <summary>
 /// Answers inspection requests about the generated world: status, issues, run inputs, graph, map objects, cells and
 /// chunks, and binary export. Engine- and transport-free (see <see cref="WorldInspectServer"/> for the HTTP shell).
+/// Requests that operate level generation are carried out by <see cref="InspectCommands"/>.
 /// </summary>
 /// <remarks>
 /// Worlds are large, so nothing dumps a whole world: lists are paged (<c>offset</c>, <c>limit</c>) and cells are read
@@ -67,7 +68,10 @@ public sealed class WorldInspector
     "boundaryTypes", "finishes", "entityTypes",
   ];
 
-  /// <summary>Routes the inspector answers, for the help answer.</summary>
+  /// <summary>Hint for routes that write or change something.</summary>
+  private const string HeaderNote = $"Needs the header '{InspectRequestGuard.HeaderName}: {InspectRequestGuard.HeaderValue}'.";
+
+  /// <summary>Routes of the endpoint, for the help answer; commands included (see <see cref="InspectCommands"/>).</summary>
   public static IReadOnlyList<DatInspectRoute> Routes { get; } =
   [
     new("help", "This list.", null),
@@ -87,10 +91,26 @@ public sealed class WorldInspector
         "space, box=x,y,z,sizeX,sizeY,sizeZ, includeEmpty, faces, limit"),
     new("map/cell", "One cell with its six faces, owning area and feature.", "space, cell=x,y,z"),
     new("map/chunks", "Chunks of a space with their revisions (paged).", "space, offset, limit"),
-    new("export", "Writes the world as a binary LevelGen world file, replacing an existing one. " +
-                  $"Needs the header '{InspectRequestGuard.HeaderName}: {InspectRequestGuard.HeaderValue}'.",
+    new("export", "Writes the world as a binary LevelGen world file, replacing an existing one. " + HeaderNote,
         "path (absolute)", InspectRequestGuard.WriteMethod),
+    Command(InspectCommands.StartRoute, "Generates a level, or continues a paused run to its end. Given values are written into the forms first " +
+            $"(graphBuilder 'auto': no override). 'then' (pause or stop) follows after 'afterMs' (0 to {InspectCommands.MaxFollowUpDelayMs})."),
+    Command(InspectCommands.StepRoute, "Makes one generation step; a new run starts when none is paused."),
+    Command(InspectCommands.PauseRoute, "Pauses the running run."),
+    Command(InspectCommands.StopRoute, "Stops the running run, or discards a paused one."),
+    Command(InspectCommands.ClearRoute, "Clears the generated map."),
+    Command(InspectCommands.LoopRoute, "Switches the generation loop on or off ('on', required)."),
+    Command(InspectCommands.ImportRoute, "Shows a map file (absolute path) instead of the current level."),
   ];
+
+  /// <summary>
+  /// Describes a command route.
+  /// </summary>
+  /// <param name="route">Route.</param>
+  /// <param name="description">What it does.</param>
+  /// <returns>Route entry.</returns>
+  private static DatInspectRoute Command(string route, string description) =>
+    new(route, $"{description} {HeaderNote}", InspectCommands.ParametersOf(route), InspectRequestGuard.WriteMethod);
 
   /// <summary>
   /// HTTP method a route needs.
@@ -149,7 +169,7 @@ public sealed class WorldInspector
   /// </summary>
   /// <param name="snapshot">Snapshot.</param>
   /// <returns>Status.</returns>
-  private static DatInspectStatus Status(InspectSnapshot snapshot)
+  internal static DatInspectStatus Status(InspectSnapshot snapshot)
   {
     GenerationStatus status = snapshot.Status;
     int errors = status.ValidationIssues.Count(issue => issue.IsError);

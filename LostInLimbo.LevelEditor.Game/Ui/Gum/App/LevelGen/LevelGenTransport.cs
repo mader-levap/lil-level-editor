@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.LevelReal;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
@@ -35,6 +37,12 @@ public interface ILevelGenTransportView
   LevelGenConfigOverrides BuildOverrides();
 
   /// <summary>
+  /// Reads the current values of the forms.
+  /// </summary>
+  /// <returns>State of both forms; null when they do not exist yet.</returns>
+  DatLevelGenSettings? CaptureSettings();
+
+  /// <summary>
   /// Fills the forms with the given values.
   /// </summary>
   /// <param name="settings">State of both forms.</param>
@@ -68,13 +76,14 @@ public interface ILevelGenTransportView
 /// <summary>
 /// Transport logic of the level generation panel: Start/Step/Pause/Stop/Clear, loop generation and quick generation, and
 /// the polling that reports a run's outcome. Engine- and Gum-free; the panel only forwards button clicks and frames.
+/// Tools give the same commands through <see cref="ILevelGenControl"/>.
 /// </summary>
 /// <remarks>
 /// A command the service accepts sets <see cref="IsAwaitingResult"/>; <see cref="Update"/> then polls until the run
 /// leaves the running state, applies the real button state and logs the outcome (or, in a loop, starts the next
 /// iteration once the realization shows the finished map).
 /// </remarks>
-public sealed class LevelGenTransport : IMapImportTarget
+public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
 {
   /// <summary>Level generation service.</summary>
   private readonly ILevelGenService _levelGenService;
@@ -92,6 +101,12 @@ public sealed class LevelGenTransport : IMapImportTarget
   private readonly LevelGenLoop _loop = new();
 
   /// <summary>
+  /// State last applied to the buttons; <see cref="Execute"/> accepts what they accept. Everything is disabled until
+  /// the panel is built.
+  /// </summary>
+  private LevelGenUiState _uiState = LevelGenUiState.AllDisabled;
+
+  /// <summary>
   /// Creates the transport.
   /// </summary>
   /// <param name="levelGenService">Level generation service.</param>
@@ -106,6 +121,7 @@ public sealed class LevelGenTransport : IMapImportTarget
     _levelRealService = levelRealService;
     _statusLog = statusLog ?? throw new ArgumentNullException(nameof(statusLog));
     _view = view ?? throw new ArgumentNullException(nameof(view));
+    _statusLog.Added += (_, entry) => LogLineAdded?.Invoke(this, new LevelGenLogLine(entry.Severity.ToString(), entry.Text));
   }
 
   /// <summary>
@@ -120,7 +136,17 @@ public sealed class LevelGenTransport : IMapImportTarget
   /// <summary>
   /// Applies the button state of the current generation result (on build).
   /// </summary>
-  public void ApplyCurrentState() => _view.ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
+  public void ApplyCurrentState() => ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
+
+  /// <summary>
+  /// Applies button enable states and form visibility, and remembers them.
+  /// </summary>
+  /// <param name="state">UI state.</param>
+  private void ApplyUiState(LevelGenUiState state)
+  {
+    _uiState = state;
+    _view.ApplyUiState(state);
+  }
 
   /// <summary>
   /// Polls generation status and reports outcomes; in a loop, starts the next iteration when it may. Call every frame;
@@ -147,7 +173,7 @@ public sealed class LevelGenTransport : IMapImportTarget
     }
 
     // Run reached a non-running state: hand the buttons back and report the outcome.
-    _view.ApplyUiState(LevelGenUiState.For(status.Result));
+    ApplyUiState(LevelGenUiState.For(status.Result));
 
     LilWorld? world = _levelGenService.World();
     LevelGenRunInputs? inputs = _levelGenService.RunInputs();
@@ -190,31 +216,35 @@ public sealed class LevelGenTransport : IMapImportTarget
   /// <summary>
   /// Starts generation in one go, or resumes a paused run.
   /// </summary>
-  public void Start()
+  /// <returns>True when accepted; false when the service refused (the reason is logged).</returns>
+  public bool Start()
   {
     bool wasPaused = _levelGenService.Status().Result == EnGenResult.Paused;
     bool started = _levelGenService.Start(_view.BuildProps(), _view.BuildOverrides());
     _statusLog.Add(LevelGenStatusMessages.ForStart(wasPaused, started, _view.Seed, ResumeError()));
-    if (!started) return;
+    if (!started) return false;
 
     // Generating in one go (also a resumed run): frame the level when its world is drawn.
     _levelRealService?.RequestFraming(EnCameraFraming.Always);
-    _view.ApplyUiState(LevelGenUiState.For(EnGenResult.Running));
+    ApplyUiState(LevelGenUiState.For(EnGenResult.Running));
     IsAwaitingResult = true;
+    return true;
   }
 
   /// <summary>
   /// Advances generation by one step.
   /// </summary>
-  public void Step()
+  /// <returns>True when accepted; false when the service refused (the reason is logged).</returns>
+  public bool Step()
   {
     bool stepped = _levelGenService.Step(_view.BuildProps(), _view.BuildOverrides());
     _statusLog.Add(LevelGenStatusMessages.ForStep(stepped, ResumeError()));
-    if (!stepped) return;
+    if (!stepped) return false;
 
     // The step runs on the worker; keep everything disabled until Update sees it finish.
-    _view.ApplyUiState(LevelGenUiState.AllDisabled);
+    ApplyUiState(LevelGenUiState.AllDisabled);
     IsAwaitingResult = true;
+    return true;
   }
 
   /// <summary>
@@ -231,41 +261,41 @@ public sealed class LevelGenTransport : IMapImportTarget
   /// <summary>
   /// Pauses generation.
   /// </summary>
-  public void Pause()
+  /// <returns>True when accepted; false when the service refused (the reason is logged).</returns>
+  public bool Pause()
   {
     if (!_levelGenService.Pause())
     {
       _statusLog.Add(LevelGenStatusMessages.PauseFailed);
-      return;
+      return false;
     }
 
     // Pause is only requested; the worker finishes its current step first. Keep everything
     // disabled until Update sees a non-running state and applies the real one.
-    _view.ApplyUiState(LevelGenUiState.AllDisabled);
+    ApplyUiState(LevelGenUiState.AllDisabled);
     IsAwaitingResult = true;
+    return true;
   }
 
   /// <summary>
   /// Stops generation: cancels a running run, or clears a paused one (paused runs can't be cancelled).
   /// </summary>
-  public void Stop()
+  /// <returns>True when accepted; false when the service refused (the reason is logged).</returns>
+  public bool Stop()
   {
-    if (_levelGenService.Status().Result == EnGenResult.Paused)
-    {
-      ClearPausedRun();
-      return;
-    }
+    if (_levelGenService.Status().Result == EnGenResult.Paused) return ClearPausedRun();
 
     if (!_levelGenService.Cancel())
     {
       _statusLog.Add(LevelGenStatusMessages.StopFailed);
-      return;
+      return false;
     }
 
     // Cancel is only requested; the worker finishes its current step first. Keep everything
     // disabled until Update sees a non-running state and applies the real one.
-    _view.ApplyUiState(LevelGenUiState.AllDisabled);
+    ApplyUiState(LevelGenUiState.AllDisabled);
     IsAwaitingResult = true;
+    return true;
   }
 
   /// <summary>
@@ -273,35 +303,147 @@ public sealed class LevelGenTransport : IMapImportTarget
   /// generation exists, while a run is running or a request is in flight, or during a loop. Clearing is synchronous,
   /// so the new state is applied right away; the realized level is removed by the level realization's next sync.
   /// </summary>
-  public void Clear()
+  /// <returns>True when cleared.</returns>
+  public bool Clear()
   {
-    if (IsAwaitingResult || _loop.IsActive) return; // a request is in flight or a loop drives generation
+    if (IsAwaitingResult || _loop.IsActive) return false; // a request is in flight or a loop drives generation
     EnGenResult result = _levelGenService.Status().Result;
-    if (result is EnGenResult.None or EnGenResult.Running) return; // nothing to clear, or stopped instead
+    if (result is EnGenResult.None or EnGenResult.Running) return false; // nothing to clear, or stopped instead
 
     if (!_levelGenService.Clear())
     {
       _statusLog.Add(LevelGenStatusMessages.ClearFailed);
-      return;
+      return false;
     }
 
     _statusLog.Add(LevelGenStatusMessages.MapCleared);
-    _view.ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
+    ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
+    return true;
   }
 
   /// <summary>
   /// Discards a paused run. Clearing is synchronous, so the new state is applied right away (no polling).
   /// </summary>
-  private void ClearPausedRun()
+  /// <returns>True when discarded; false when the service refused (logged).</returns>
+  private bool ClearPausedRun()
   {
     if (!_levelGenService.Clear())
     {
       _statusLog.Add(LevelGenStatusMessages.StopFailed);
-      return;
+      return false;
     }
 
     _statusLog.Add(LevelGenStatusMessages.Cleared);
-    _view.ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
+    ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
+    return true;
+  }
+
+  #endregion
+
+  #region Tools
+
+  /// <inheritdoc />
+  public event EventHandler<LevelGenLogLine>? LogLineAdded;
+
+  /// <inheritdoc />
+  public bool IsSettled => !IsAwaitingResult && !_loop.IsActive && IsRealizationInSync;
+
+  /// <inheritdoc />
+  public LevelGenCommandResult Execute(EnLevelGenCommand command, LevelGenCommandInputs? inputs = null)
+  {
+    bool hasInputs = inputs is { IsEmpty: false };
+    if (hasInputs && command is not (EnLevelGenCommand.Start or EnLevelGenCommand.Step or EnLevelGenCommand.LoopOn))
+      return LevelGenCommandResult.InvalidInputs("Only a command that starts a new run takes a seed or other form values.");
+    // The form would silently show another value.
+    if (inputs?.Difficulty is { } difficulty && !DifficultyPresets.All.Any(preset => preset.Value == difficulty))
+    {
+      string offered = string.Join(", ", DifficultyPresets.All.Select(preset => preset.Value));
+      return LevelGenCommandResult.InvalidInputs($"The form offers no difficulty {difficulty}, only {offered}.");
+    }
+
+    if (RefusalOf(command) is { } refusal) return LevelGenCommandResult.Refused(refusal);
+    if (hasInputs && _levelGenService.Status().Result == EnGenResult.Paused)
+    {
+      return LevelGenCommandResult.Refused(
+        "The paused run keeps its seed and configuration. Continue it without form values, or stop it first.");
+    }
+
+    // Before the command's own messages, so the user reads why the run started.
+    _statusLog.Add(LevelGenStatusMessages.ForToolCommand(command));
+    if (hasInputs && _view.CaptureSettings() is { } settings) _view.ShowSettings(inputs!.ApplyTo(settings));
+
+    bool accepted;
+    switch (command)
+    {
+      case EnLevelGenCommand.Start:
+        accepted = Start();
+        break;
+      case EnLevelGenCommand.Step:
+        accepted = Step();
+        break;
+      case EnLevelGenCommand.Pause:
+        accepted = Pause();
+        break;
+      case EnLevelGenCommand.Stop:
+        accepted = Stop();
+        break;
+      case EnLevelGenCommand.Clear:
+        accepted = Clear();
+        break;
+      default:
+        ToggleLoop();
+        accepted = _loop.IsActive == (command == EnLevelGenCommand.LoopOn);
+        break;
+    }
+
+    // A command that fails logs the reason last.
+    return accepted ? LevelGenCommandResult.Accepted : LevelGenCommandResult.Refused(_statusLog.Entries[^1].Text);
+  }
+
+  /// <inheritdoc />
+  public LevelGenCommandResult ImportMap(ImportedMap map)
+  {
+    ArgumentNullException.ThrowIfNull(map);
+    if (!CanImport) return LevelGenCommandResult.Refused(BusyReason());
+
+    _statusLog.Add(LevelGenStatusMessages.ToolImport);
+    return Import(map) ? LevelGenCommandResult.Accepted : LevelGenCommandResult.Refused("The map could not be imported.");
+  }
+
+  /// <summary>
+  /// Tells why a command is not possible now: its button is disabled, or the loop is already in the wanted state.
+  /// </summary>
+  /// <param name="command">Command.</param>
+  /// <returns>Reason; null when the command is possible.</returns>
+  /// <exception cref="ArgumentOutOfRangeException">Unknown command.</exception>
+  private string? RefusalOf(EnLevelGenCommand command)
+  {
+    if (command == EnLevelGenCommand.LoopOn && _loop.IsActive) return "A generation loop already runs.";
+    if (command == EnLevelGenCommand.LoopOff && !_loop.IsActive) return "No generation loop runs.";
+
+    bool enabled = command switch
+    {
+      EnLevelGenCommand.Start => _uiState.Start,
+      EnLevelGenCommand.Step => _uiState.Step,
+      EnLevelGenCommand.Pause => _uiState.Pause,
+      EnLevelGenCommand.Stop => _uiState.Stop,
+      EnLevelGenCommand.Clear => _uiState.Clear,
+      EnLevelGenCommand.LoopOn or EnLevelGenCommand.LoopOff => _uiState.Loop,
+      _ => throw new ArgumentOutOfRangeException(nameof(command), command, "Unknown command."),
+    };
+    return enabled ? null : BusyReason();
+  }
+
+  /// <summary>
+  /// Describes the state that makes a command impossible.
+  /// </summary>
+  /// <returns>Reason, as a sentence.</returns>
+  private string BusyReason()
+  {
+    if (_loop.IsActive) return "Not possible while a generation loop runs. Switch the loop off first.";
+    if (IsAwaitingResult && _uiState == LevelGenUiState.AllDisabled)
+      return "Not possible while an earlier step, pause or stop is still being carried out.";
+    return $"Not possible now: the generation result is {_levelGenService.Status().Result}.";
   }
 
   #endregion
@@ -323,7 +465,7 @@ public sealed class LevelGenTransport : IMapImportTarget
     if (form != null) _view.ShowSettings(form.Settings);
 
     GenerationStatus status = _levelGenService.Status();
-    _view.ApplyUiState(LevelGenUiState.For(status.Result));
+    ApplyUiState(LevelGenUiState.For(status.Result));
     (int errorCount, int warningCount) = CountIssues(status);
     _statusLog.Add(LevelGenStatusMessages.ForImport(
       map.FilePath, status.Result, map.World.Phase, map.World.Graph.Nodes.Count, map.World.Graph.Edges.Count, map.World.Stats.Steps,
@@ -378,7 +520,7 @@ public sealed class LevelGenTransport : IMapImportTarget
 
     // Each loop map is framed only when that zooms out, so the view settles on the biggest map seen.
     _levelRealService?.RequestFraming(EnCameraFraming.ZoomOutOnly);
-    _view.ApplyUiState(LevelGenUiState.Looping);
+    ApplyUiState(LevelGenUiState.Looping);
     _view.ResetProgress(_levelGenService.Status().Completion); // new run: no easing from the previous one
     IsAwaitingResult = true;
   }
@@ -429,13 +571,13 @@ public sealed class LevelGenTransport : IMapImportTarget
     if (_levelGenService.Cancel())
     {
       // Cancel is only requested; keep everything disabled until Update sees it end.
-      _view.ApplyUiState(LevelGenUiState.AllDisabled);
+      ApplyUiState(LevelGenUiState.AllDisabled);
       IsAwaitingResult = true;
       return;
     }
 
     // The run is not running anymore (it ended this frame); its result is polled as usual.
-    if (!IsAwaitingResult) _view.ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
+    if (!IsAwaitingResult) ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
   }
 
   /// <summary>
@@ -445,7 +587,7 @@ public sealed class LevelGenTransport : IMapImportTarget
   {
     _loop.End();
     _view.ShowLooping(false);
-    _view.ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
+    ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
   }
 
   #endregion
@@ -472,7 +614,7 @@ public sealed class LevelGenTransport : IMapImportTarget
 
     _levelRealService?.RequestFraming(EnCameraFraming.Always);
     _statusLog.Add(LevelGenStatusMessages.ForQuickGenerateStart(seed));
-    _view.ApplyUiState(LevelGenUiState.For(EnGenResult.Running));
+    ApplyUiState(LevelGenUiState.For(EnGenResult.Running));
     _view.ResetProgress(_levelGenService.Status().Completion); // new run: no easing from the previous one
     IsAwaitingResult = true;
   }

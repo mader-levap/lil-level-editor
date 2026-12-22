@@ -112,6 +112,9 @@ public sealed class UiMain : SyncScript
     _machinimaHandler?.Dispose();
     _machinimaHandler = null;
 
+    // Tools must not operate the panel anymore once it is gone.
+    if (_gumLevelGenPanel != null) Game.Services.RemoveService<ILevelGenControl>();
+
     // Panels release their resources (drawing resources, log subscriptions) with the script.
     _gumLevelGenPanel?.Dispose();
     _gumLevelGenPanel = null;
@@ -253,6 +256,8 @@ public sealed class UiMain : SyncScript
     levelGenPanel.Build();
     _gumLevelGenPanel = levelGenPanel;
     _overlaySwitcher.Register(EnOverlay.LevelGen, levelGenPanel);
+    // Lets tools (world inspection) operate generation through the panel.
+    Game.Services.AddService<ILevelGenControl>(levelGenPanel.Control);
 
     // Raw keys: the graph pans with WASD only while the pointer is over it, and claims the
     // keyboard from gameplay meanwhile (see IClaimsKeyboardWhileHovered).
