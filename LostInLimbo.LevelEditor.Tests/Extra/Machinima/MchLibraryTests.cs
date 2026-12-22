@@ -87,6 +87,31 @@ public sealed class MchLibraryTests : IDisposable
     Assert.Equal(["Another-broken.json", "broken.json", "alpha", "Beta", "Zeta"], library.Entries.Select(entry => entry.DisplayName));
   }
 
+  /// <summary>
+  /// A file named only ".json" is not listed, because the library does not accept its name; every listed file can be
+  /// deleted (BUG-08).
+  /// </summary>
+  [Fact]
+  public void Rescan_FileNamedOnlyExtension_IsSkipped()
+  {
+    // Arrange: Such a file beside a valid and a broken one.
+    WriteFile(".json", ValidJson);
+    WriteFile("clip.json", ValidJson);
+    WriteFile("broken.json", "{ not json");
+    var library = new MchLibrary(_folder);
+
+    // Act: Scan, then delete everything listed.
+    library.Rescan();
+    string[] listed = library.Entries.Select(entry => entry.FileName).ToArray();
+    bool[] deleted = listed.Select(library.Delete).ToArray();
+
+    // Assert: The odd file was not listed and is still there; the others are gone.
+    Assert.Equal(["broken.json", "clip.json"], listed);
+    Assert.All(deleted, Assert.True);
+    Assert.Empty(library.Entries);
+    Assert.True(File.Exists(Path.Combine(_folder, ".json")));
+  }
+
   /// <summary>A file without a name uses its file name without extension.</summary>
   [Fact]
   public void Rescan_FileWithoutName_UsesFileName()

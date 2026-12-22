@@ -658,6 +658,53 @@ public sealed class MapsPanelModelTests
   }
 
   /// <summary>
+  /// A correct directory entered after a replaced one makes the report outdated, so the export goes on at once (BUG-04).
+  /// It may be another directory, or the shown one confirmed with Enter.
+  /// </summary>
+  /// <param name="directory">Directory entered second.</param>
+  /// <param name="byFocusLoss">Whether it was entered by leaving the box.</param>
+  [Theory]
+  [InlineData(Sub, false)]
+  [InlineData(Sub, true)]
+  [InlineData(Home, false)]
+  public void Export_CorrectDirectoryAfterCorrection_NotReported(string directory, bool byFocusLoss)
+  {
+    // Arrange: A missing directory left by clicking elsewhere, then a correct one.
+    OpenOn(EnMapsTab.Export);
+    _model.ExportName = "new";
+    _model.CommitDirectory(@"C:\maps\typo", byFocusLoss: true);
+    _model.CommitDirectory(directory, byFocusLoss);
+
+    // Act
+    _model.Export();
+    _model.Update();
+
+    // Assert: Written to the entered directory, nothing reported.
+    Assert.False(_dialog.IsOpen);
+    Assert.Equal(Path.Combine(directory, "new.lilmap"), Assert.Single(_files.Writes).Path);
+  }
+
+  /// <summary>
+  /// Leaving the box without a change does not count as entering a directory: the replacement is still reported.
+  /// </summary>
+  [Fact]
+  public void Export_BoxLeftUnchangedAfterCorrection_StillReported()
+  {
+    // Arrange: A missing directory left by clicking elsewhere; the box then shows the replacement and is left again.
+    OpenOn(EnMapsTab.Export);
+    _model.ExportName = "new";
+    _model.CommitDirectory(@"C:\maps\typo", byFocusLoss: true);
+    _model.CommitDirectory(Home, byFocusLoss: true);
+
+    // Act
+    _model.Export();
+
+    // Assert
+    Assert.Contains(@"C:\maps\typo", _dialog.Message);
+    Assert.Empty(_files.Writes);
+  }
+
+  /// <summary>
   /// A replacement made on Enter is seen by the user, so the export goes on at once.
   /// </summary>
   [Fact]

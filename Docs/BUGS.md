@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-22
 - **Reviewed:** editor commit `3c2309d`, `LostInLimbo.LevelGen` 0.0.39 (`df7c6c3`), Stride 4.4.3, Gum.Stride 2026.12.2.1
-- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02, BUG-10, BUG-11, BUG-12.
+- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02, BUG-04, BUG-07, BUG-08, BUG-10, BUG-11, BUG-12.
 
 No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
@@ -12,10 +12,10 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 | [BUG-02](#bug-02) | Medium | **Fixed** 2026-12-22 | Any web page can make the editor overwrite a file | `Extra/Inspect/WorldInspectServer.cs:173`, `Extra/Inspect/WorldInspector.cs:586` |
 | [BUG-10](#bug-10) | Medium | **Fixed** 2026-12-22 | Mouse look stays on after switching to another window | `Input/BasicCameraController.cs:239` |
 | [BUG-03](#bug-03) | Low | Confirmed | Window jumps between two sizes at startup | `Services/Window/WindowService.cs:414` |
-| [BUG-04](#bug-04) | Low | Confirmed | Maps panel blocks an export with an outdated directory notice | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:272` |
+| [BUG-04](#bug-04) | Low | **Fixed** 2026-12-22 | Maps panel blocks an export with an outdated directory notice | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:272` |
 | [BUG-06](#bug-06) | Low | Confirmed (by hand) | Monitor changes after startup are not noticed | `Services/Window/WindowService.cs:458`, `:484` |
-| [BUG-07](#bug-07) | Low | Confirmed | Huge `map/cells` box passes the size limit and never ends | `Extra/Inspect/WorldInspector.cs:439` |
-| [BUG-08](#bug-08) | Low | Confirmed | Deleting an animation file named `.json` throws | `Extra/Machinima/Library/MchLibrary.cs:171` |
+| [BUG-07](#bug-07) | Low | **Fixed** 2026-12-22 | Huge `map/cells` box passes the size limit and never ends | `Extra/Inspect/WorldInspector.cs:439` |
+| [BUG-08](#bug-08) | Low | **Fixed** 2026-12-22 | Deleting an animation file named `.json` throws | `Extra/Machinima/Library/MchLibrary.cs:171` |
 | [BUG-09](#bug-09) | Low | Plausible | Directory access on the game thread can freeze the UI | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:220`, `:271`, `:307`, `:331` |
 | [BUG-11](#bug-11) | Low | **Fixed** 2026-12-22 | Level stays on screen after a resumed run is stopped | `Services/LevelReal/PublishedWorldCheck.cs:46` |
 | [BUG-12](#bug-12) | Low | **Fixed** 2026-12-22 | UI drag stays on after switching to another window | `Ui/Gum/Components/GraphVisualizer/GumGraphViewport.cs:386` and Gum's own controls |
@@ -84,6 +84,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
 **Maps panel blocks an export with an outdated directory notice**
 
+- **Fixed (2026-12-22):** A directory that is shown successfully replaces the pending notice, and so does Enter on the directory already shown (a second way into this bug, found while fixing it). Leaving the box unchanged keeps the notice. Tested headless. The text below describes the state before the fix.
 - **What happens:** Export (or Import) shows "The directory X does not exist, so this one is shown instead: Y", although the user has since entered Y correctly. The action does not run; a second click works.
 - **Trigger:** Type a directory that does not exist and click elsewhere. Then type an existing directory and press Enter. Then press Export.
 - **Cause:** `CommitDirectory` sets `_correctedFrom` but never clears it. Only opening the panel, changing the tab, clicking a row and showing the notice clear it.
@@ -106,6 +107,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
 **Huge `map/cells` box passes the size limit and never ends**
 
+- **Fixed (2026-12-22):** A box outside the library's coordinate limits (8192 cells from the origin on every axis) is refused with status 400 before the volume is used. Within the limits the volume cannot overflow. Tested headless and in the running editor. The text below describes the state before the fix.
 - **What happens:** The request never finishes and keeps one processor core busy until the editor closes.
 - **Trigger:** `map/cells` with `box=0,0,0,2097152,2097152,4194304`, over HTTP or the MCP tool `map_cells`.
 - **Cause:** `LilBox.Volume` multiplies in `long`. These sizes give 2^64, which wraps to 0, so the check against 262,144 cells passes.
@@ -117,6 +119,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
 **Deleting an animation file named `.json` throws**
 
+- **Fixed (2026-12-22):** `Rescan` skips files whose name `Save` and `Delete` would refuse, with a warning in the log, so everything listed can be deleted. Tested headless. The text below describes the state before the fix.
 - **What happens:** The delete throws an `ArgumentException` that nothing catches. Confirmed with Enter, it leaves a script's `Update`, which ends the application.
 - **Trigger:** A file named exactly `.json` in the machinima folder; select it, press Delete, confirm.
 - **Cause:** `Rescan` lists the file (`:81`), but `ValidateFileName` rejects a name that is only the extension.

@@ -169,7 +169,8 @@ public sealed class WorldInspectTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "map_cells", ReadOnly = true), Description(
     "Cells of a box in one space: fill, shape, material, feature and owning area per cell, in z, y, x order. " +
-    "Empty cells (no fill, no owner) are skipped unless asked. At most 262144 cells are scanned per call.")]
+    "Empty cells (no fill, no owner) are skipped unless asked. At most 262144 cells are scanned per call; " +
+    "the box must lie within -8192 to 8192 on every axis.")]
   public Task<string> MapCells(
     [Description("Space id (see summary).")] int space,
     [Description("Box as 'x,y,z,sizeX,sizeY,sizeZ' in cells.")] string box,

@@ -68,8 +68,8 @@ public sealed class MchLibrary
   public MchLibraryEntry? SelectedEntry => SelectedFileName == null ? null : Find(SelectedFileName);
 
   /// <summary>
-  /// Reads every animation file of the folder again. A missing folder gives an empty library. The selection is kept
-  /// when its file still exists, otherwise cleared.
+  /// Reads every animation file of the folder again. A missing folder gives an empty library; a file without a usable
+  /// name (<see cref="IsValidFileName"/>) is skipped. The selection is kept when its file still exists, otherwise cleared.
   /// </summary>
   public void Rescan()
   {
@@ -79,7 +79,11 @@ public sealed class MchLibrary
       if (Directory.Exists(FolderPath))
       {
         foreach (string path in Directory.EnumerateFiles(FolderPath, "*" + FileExtension))
-          entries.Add(ReadEntry(path));
+        {
+          // Only names that Save and Delete accept, so everything listed can be used (a file named ".json" cannot).
+          if (IsValidFileName(Path.GetFileName(path))) entries.Add(ReadEntry(path));
+          else Log.Warning($"Machinima: Skipped \"{path}\" - not a usable file name.");
+        }
       }
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -189,20 +193,27 @@ public sealed class MchLibrary
   }
 
   /// <summary>
-  /// Checks that a file name is a plain animation file name: no folders, the <see cref="FileExtension"/> extension.
+  /// Tells whether a file name is a plain animation file name: no folders, the <see cref="FileExtension"/> extension
+  /// and something before it.
+  /// </summary>
+  /// <param name="fileName">File name.</param>
+  /// <returns>True when it is.</returns>
+  public static bool IsValidFileName(string? fileName) =>
+    !string.IsNullOrWhiteSpace(fileName)
+    && string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal)
+    && fileName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+    && fileName.EndsWith(FileExtension, StringComparison.OrdinalIgnoreCase)
+    && fileName.Length > FileExtension.Length;
+
+  /// <summary>
+  /// Checks that a file name is a plain animation file name (<see cref="IsValidFileName"/>).
   /// </summary>
   /// <param name="fileName">File name.</param>
   /// <exception cref="ArgumentException">It is not.</exception>
   public static void ValidateFileName(string fileName)
   {
-    if (string.IsNullOrWhiteSpace(fileName)
-      || !string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal)
-      || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
-      || !fileName.EndsWith(FileExtension, StringComparison.OrdinalIgnoreCase)
-      || fileName.Length == FileExtension.Length)
-    {
+    if (!IsValidFileName(fileName))
       throw new ArgumentException($"\"{fileName}\" is not a plain {FileExtension} file name.", nameof(fileName));
-    }
   }
 
   /// <summary>

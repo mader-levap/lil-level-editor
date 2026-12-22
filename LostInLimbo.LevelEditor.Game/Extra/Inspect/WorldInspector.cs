@@ -462,13 +462,17 @@ public sealed class WorldInspector
   /// <param name="request">Request (<c>space</c>, <c>box</c>, <c>includeEmpty</c>, <c>faces</c>, <c>limit</c>).</param>
   /// <param name="map">Map.</param>
   /// <returns>Cells.</returns>
-  /// <exception cref="InspectException">Bad parameter, too large box, or no such space.</exception>
+  /// <exception cref="InspectException">Bad parameter, box too large or outside the coordinate limits, or no such space.</exception>
   private static DatInspectCells Cells(InspectRequest request, LilMap map)
   {
     LilSpace space = RequireSpace(request, map);
     int[] values = request.RequiredInts("box", 6);
     var box = new LilBox(new LilPoint(values[0], values[1], values[2]), new LilPoint(values[3], values[4], values[5]));
     if (!box.IsValid) throw new InspectException("Parameter 'box' must have a positive size on every axis.");
+    // Before the volume: it overflows for huge boxes, but not within the limits.
+    if (!box.IsWithinLimits)
+      throw new InspectException(
+        $"Box must lie within the coordinate limits, from -{CoordinateLimits.MaxCoordinate} to {CoordinateLimits.MaxCoordinate} on every axis.");
     if (box.Volume > MaxCellsScanned)
       throw new InspectException($"Box holds {box.Volume} cells; at most {MaxCellsScanned} are scanned. Use a smaller box.");
 

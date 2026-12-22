@@ -264,12 +264,15 @@ public sealed class MapsPanelModel
     if (!IsOpen || IsBusy) return;
     if (string.Equals(text?.Trim(), Directory, StringComparison.OrdinalIgnoreCase))
     {
+      // Enter confirms the shown directory. Leaving the box does not: the view does that by itself after a replacement.
+      if (!byFocusLoss) _correctedFrom = null;
       Changed(); // the view shows the directory again (a failed commit left other text behind)
       return;
     }
 
     MapDirectoryResolution resolution = _files.Resolve(text);
-    if (TryShow(resolution.Directory) && resolution.IsCorrected && byFocusLoss) _correctedFrom = text?.Trim() ?? string.Empty;
+    // The newly shown directory makes an earlier replacement outdated; only its own is still to be reported.
+    if (TryShow(resolution.Directory)) _correctedFrom = resolution.IsCorrected && byFocusLoss ? text?.Trim() ?? string.Empty : null;
     Changed();
   }
 

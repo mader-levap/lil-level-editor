@@ -596,6 +596,36 @@ public sealed class WorldInspectorTests
     Fails(Ask(Snapshot(), "map/cells", ("space", "9"), ("box", "0,0,0,1,1,1")), InspectResponse.NotFound);
   }
 
+  [Theory]
+  [InlineData("8192,0,0,1,1,1")] // just past the upper limit
+  [InlineData("0,-8193,0,1,1,1")] // just past the lower limit
+  [InlineData("0,0,8191,1,1,2")] // starts inside, ends outside
+  [InlineData("2147483647,0,0,1,1,1")] // the end of the box overflows
+  public void Cells_BoxOutsideCoordinateLimits_IsBadRequest(string box)
+  {
+    // Act + Assert: Small boxes, but no level can have cells there.
+    Fails(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", box)), InspectResponse.BadRequest);
+  }
+
+  [Fact]
+  public void Cells_BoxWithOverflowingVolume_IsBadRequest()
+  {
+    // Act + Assert: 2^64 cells, which is 0 in the volume of the box; without a check the scan never ends (BUG-07).
+    Fails(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,2097152,2097152,4194304")), InspectResponse.BadRequest);
+  }
+
+  [Fact]
+  public void Cells_BoxEndingAtCoordinateLimit_IsRead()
+  {
+    // Act: The last cell inside the limits, and the first one.
+    JsonElement last = Ok(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "8191,8191,8191,1,1,1"), ("includeEmpty", "1")));
+    JsonElement first = Ok(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "-8192,-8192,-8192,1,1,1"), ("includeEmpty", "1")));
+
+    // Assert: One empty cell each.
+    Assert.Equal(1, last.GetProperty("cells").GetArrayLength());
+    Assert.Equal(1, first.GetProperty("cells").GetArrayLength());
+  }
+
   [Fact]
   public void Cell_ShowsAllSidesAndOwnerArea()
   {
