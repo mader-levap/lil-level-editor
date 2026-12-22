@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
@@ -389,24 +390,185 @@ public sealed class EditorSettingsSerializerTests
   }
 
   /// <summary>
-  /// Verifies that unusable files are rejected.
+  /// Verifies that files of which nothing can be used are rejected.
   /// </summary>
   /// <param name="json">File content.</param>
   [Theory]
   [InlineData("")]
   [InlineData("{ not json")]
+  [InlineData("null")]
+  [InlineData("[]")]
+  [InlineData("5")]
   [InlineData("""{ "settingsVersion": 2 }""")]
-  [InlineData("""{ "settingsVersion": 1, "levelGen": { "properties": { "difficulty": -1 } } }""")]
-  [InlineData("""{ "settingsVersion": 1, "levelGen": { "properties": { "configVersion": 99 } } }""")]
-  [InlineData("""{ "settingsVersion": 1, "levelGen": { "configuration": { "graphBuilder": 1 } } }""")]
-  [InlineData("""{ "settingsVersion": 1, "levelGen": { "configuration": { "graphBuilder": "Nope" } } }""")]
-  [InlineData("""{ "settingsVersion": 1, "levelGen": null }""")]
-  [InlineData("""{ "settingsVersion": 1, "ui": null }""")]
+  [InlineData("""{ "settingsVersion": "1" }""")]
+  [InlineData("""{ "settingsVersion": 1.5 }""")]
+  [InlineData("""{ "settingsVersion": null }""")]
+  [InlineData("""{ "settingsVersion": 1, "\ud800": 1 }""")] // broken Unicode escape in a member name
   public void Deserialize_InvalidContent_Throws(string json)
   {
     // Act + Assert: Rejected as an argument error.
     Assert.Throws<ArgumentException>(() => EditorSettingsSerializer.Deserialize(json));
   }
+
+  #region Damaged sections
+
+  /// <summary>
+  /// Writes <see cref="Sample"/> with one value replaced.
+  /// </summary>
+  /// <param name="path">Place of the value: member names separated by dots.</param>
+  /// <param name="value">New value, as JSON.</param>
+  /// <returns>Settings JSON.</returns>
+  private static string DamagedSample(string path, string value)
+  {
+    JsonNode root = JsonNode.Parse(EditorSettingsSerializer.Serialize(Sample))!;
+    string[] names = path.Split('.');
+    JsonNode parent = names[..^1].Aggregate(root, (node, name) => node[name]!);
+    parent[names[^1]] = JsonNode.Parse(value);
+    return root.ToJsonString();
+  }
+
+  /// <summary>
+  /// <see cref="Sample"/> with one section (or group of sections) at its default.
+  /// </summary>
+  /// <param name="section">Section, as written in the file.</param>
+  /// <returns>Settings.</returns>
+  private static DatEditorSettings SampleWithDefault(string section) => section switch
+  {
+    "levelGen" => Sample with { LevelGen = DatLevelGenSettings.Default },
+    "levelGen.properties" => Sample with { LevelGen = Sample.LevelGen with { Properties = PropMain.Default } },
+    "levelGen.configuration" => Sample with { LevelGen = Sample.LevelGen with { Configuration = DatConfigFormSettings.Default } },
+    "ui" => Sample with { Ui = DatUiSettings.Default },
+    "options" => Sample with { Options = DatOptions.Default },
+    "options.controls" => Sample with { Options = Sample.Options with { Controls = DatControlsOptions.Default } },
+    "options.graphics" => Sample with { Options = Sample.Options with { Graphics = DatGraphicsOptions.Default } },
+    "window" => Sample with { Window = DatWindowPlacement.Default },
+    "camera" => Sample with { Camera = DatCameraPose.Default },
+    "machinima" => Sample with { Machinima = DatMachinimaSettings.Default },
+    "maps" => Sample with { Maps = DatMapsSettings.Default },
+    _ => throw new ArgumentOutOfRangeException(nameof(section), section, "Unknown section."),
+  };
+
+  /// <summary>
+  /// Verifies that one bad value resets only its section and is reported once, with its place in the file.
+  /// </summary>
+  /// <param name="path">Place of the bad value.</param>
+  /// <param name="value">Bad value, as JSON.</param>
+  /// <param name="section">Section expected to be reset.</param>
+  /// <param name="place">Place expected in the problem text.</param>
+  [Theory]
+  // Unreadable values: reported with the exact place.
+  [InlineData("options.graphics.windowMode", "\"Fullscreen\"", "options.graphics", "options.graphics.windowMode")]
+  [InlineData("options.controls.mouseSensitivityX", "\"fast\"", "options.controls", "options.controls.mouseSensitivityX")]
+  [InlineData("levelGen.properties.difficulty", "\"hard\"", "levelGen.properties", "levelGen.properties.difficulty")]
+  [InlineData("levelGen.configuration.graphBuilder", "\"Nope\"", "levelGen.configuration", "levelGen.configuration.graphBuilder")]
+  [InlineData("levelGen.configuration.graphBuilder", "1", "levelGen.configuration", "levelGen.configuration.graphBuilder")]
+  [InlineData("ui.debugOverlayVisible", "\"yes\"", "ui", "ui.debugOverlayVisible")]
+  [InlineData("window.x", "1.5", "window", "window.x")]
+  [InlineData("camera.position.x", "\"left\"", "camera", "camera.position.x")]
+  [InlineData("machinima.selectedAnimation", "5", "machinima", "machinima.selectedAnimation")]
+  [InlineData("maps.directory", "[]", "maps", "maps.directory")]
+  // Readable but unusable properties.
+  [InlineData("levelGen.properties.configVersion", "99", "levelGen.properties", "levelGen.properties")]
+  [InlineData("levelGen.properties.difficulty", "-1", "levelGen.properties", "levelGen.properties")]
+  // A section or group that is not an object.
+  [InlineData("maps", "5", "maps", "maps")]
+  [InlineData("options", "[]", "options", "options")]
+  [InlineData("levelGen", "\"x\"", "levelGen", "levelGen")]
+  // A section or group that is null.
+  [InlineData("levelGen", "null", "levelGen", "levelGen")]
+  [InlineData("levelGen.properties", "null", "levelGen.properties", "levelGen.properties")]
+  [InlineData("levelGen.configuration", "null", "levelGen.configuration", "levelGen.configuration")]
+  [InlineData("options", "null", "options", "options")]
+  [InlineData("options.graphics", "null", "options.graphics", "options.graphics")]
+  [InlineData("ui", "null", "ui", "ui")]
+  [InlineData("camera", "null", "camera", "camera")]
+  public void Deserialize_DamagedSection_ResetsOnlyThatSection(string path, string value, string section, string place)
+  {
+    // Arrange: One bad value in otherwise good settings.
+    string json = DamagedSample(path, value);
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json, out IReadOnlyList<string> problems);
+
+    // Assert: Only that section is at its default, and the only problem names the place.
+    Assert.Equal(SampleWithDefault(section), result);
+    string problem = Assert.Single(problems);
+    Assert.StartsWith(place + ": ", problem);
+    Assert.DoesNotContain('\n', problem);
+  }
+
+  /// <summary>
+  /// Verifies that several damaged sections are all reported, and the rest is kept.
+  /// </summary>
+  [Fact]
+  public void Deserialize_TwoDamagedSections_BothReported()
+  {
+    // Arrange: Bad window mode and a maps section that is a number.
+    JsonNode root = JsonNode.Parse(DamagedSample("options.graphics.windowMode", "\"Fullscreen\""))!;
+    root["maps"] = 5;
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(root.ToJsonString(), out IReadOnlyList<string> problems);
+
+    // Assert: Both reset and reported.
+    Assert.Equal(SampleWithDefault("options.graphics") with { Maps = DatMapsSettings.Default }, result);
+    Assert.Equal(2, problems.Count);
+  }
+
+  /// <summary>
+  /// Verifies that a corrected (out-of-range) option is reported, and the other values of its section are kept.
+  /// </summary>
+  [Fact]
+  public void Deserialize_OutOfRangeOption_CorrectedAndReported()
+  {
+    // Arrange: Windowed width below the minimum.
+    string json = DamagedSample("options.graphics.windowedWidth", "10");
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json, out IReadOnlyList<string> problems);
+
+    // Assert: Clamped, height kept, one problem.
+    Assert.Equal(DatGraphicsOptions.MinWindowWidth, result.Options.Graphics.WindowedWidth);
+    Assert.Equal(Sample.Options.Graphics.WindowedHeight, result.Options.Graphics.WindowedHeight);
+    Assert.StartsWith("options.graphics: ", Assert.Single(problems));
+  }
+
+  /// <summary>
+  /// Verifies that good files, files from older builds (missing members) and from newer builds (unknown members) have
+  /// no problems.
+  /// </summary>
+  /// <param name="json">Settings JSON; null for the written sample.</param>
+  [Theory]
+  [InlineData(null)]
+  [InlineData("{}")]
+  [InlineData("""{ "settingsVersion": 1, "levelGen": {}, "options": {} }""")]
+  [InlineData("""{ "settingsVersion": 1, "futureArea": { "a": 1 }, "ui": { "extra": 2 } }""")]
+  public void Deserialize_UsableFile_NoProblems(string? json)
+  {
+    // Act: Read.
+    EditorSettingsSerializer.Deserialize(json ?? EditorSettingsSerializer.Serialize(Sample), out IReadOnlyList<string> problems);
+
+    // Assert: Nothing to report.
+    Assert.Empty(problems);
+  }
+
+  /// <summary>
+  /// Verifies that section names are found ignoring case, and the last of repeated sections counts.
+  /// </summary>
+  [Fact]
+  public void Deserialize_OtherCaseAndRepeatedSection_LastOneRead()
+  {
+    // Arrange: The maps section twice, in different case.
+    const string json = """{ "SettingsVersion": 1, "maps": { "tab": "Import" }, "MAPS": { "Tab": "Export" } }""";
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Last one.
+    Assert.Equal("Export", result.Maps.Tab);
+  }
+
+  #endregion
 
   /// <summary>
   /// Verifies that the maps section is written under "maps" and read back.

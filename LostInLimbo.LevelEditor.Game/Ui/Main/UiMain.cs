@@ -297,5 +297,8 @@ public sealed class UiMain : SyncScript
 
     // Reopen the overlay of the last session; the editor toolbar follows through CurrentChanged.
     _overlaySwitcher.Show(UiStateSettings.RestoreOverlay(_loadedSettings.Ui));
+
+    // Last, over the finished UI: tell the user when the settings file could not be read completely.
+    if (settingsService.LoadIssues is { } issues) SettingsIssuesNotice.Show(confirmDialog.State, issues);
   }
 }

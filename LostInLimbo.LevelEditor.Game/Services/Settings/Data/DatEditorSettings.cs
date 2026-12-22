@@ -6,7 +6,8 @@ namespace LostInLimbo.LevelEditor.Services.Settings.Data;
 /// Root of the editor settings file: one section per editor area.
 /// </summary>
 /// <remarks>
-/// New areas are added as new sections; a section missing from the file keeps its defaults.
+/// New areas are added as new sections, here and in <see cref="EditorSettingsSerializer"/>, which reads each section on its
+/// own: a section that is missing from the file or cannot be used gets its defaults, without affecting the others.
 /// </remarks>
 public sealed record DatEditorSettings
 {
@@ -35,21 +36,20 @@ public sealed record DatEditorSettings
   public DatUiSettings Ui { get; init; } = DatUiSettings.Default;
 
   /// <summary>
-  /// User options (Options panel: mouse sensitivity, ...). Read leniently: missing, null or out-of-range values are
-  /// corrected to valid ones instead of rejecting the file (see <see cref="EditorSettingsSerializer"/>).
+  /// User options (Options panel: mouse sensitivity, ...). Out-of-range values are corrected to valid ones when read.
   /// </summary>
   public DatOptions Options { get; init; } = DatOptions.Default;
 
-  /// <summary>Where the framed editor window was (restored at startup). Read leniently, like <see cref="Options"/>.</summary>
+  /// <summary>Where the framed editor window was (restored at startup).</summary>
   public DatWindowPlacement Window { get; init; } = DatWindowPlacement.Default;
 
-  /// <summary>Main camera pose at quit (restored at startup). Read leniently, like <see cref="Window"/>.</summary>
+  /// <summary>Main camera pose at quit (restored at startup).</summary>
   public DatCameraPose Camera { get; init; } = DatCameraPose.Default;
 
-  /// <summary>Machinima state (selected animation). Read leniently, like <see cref="Window"/>.</summary>
+  /// <summary>Machinima state (selected animation).</summary>
   public DatMachinimaSettings Machinima { get; init; } = DatMachinimaSettings.Default;
 
-  /// <summary>Maps panel state (tab, directory). Read leniently, like <see cref="Window"/>.</summary>
+  /// <summary>Maps panel state (tab, directory).</summary>
   public DatMapsSettings Maps { get; init; } = DatMapsSettings.Default;
 
   #endregion
