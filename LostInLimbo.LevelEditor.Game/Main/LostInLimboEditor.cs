@@ -218,8 +218,8 @@ public sealed class LostInLimboEditor : Game
     // re-enabled later): initialize on the first frame that has a real compositor.
     EnsureGumInitialized();
 
-    // Keeps the window size and back buffer right (Windows resizes the window on display scale changes), and, while the
-    // Options panel is open, notices when the window moved to another monitor.
+    // Keeps the window size and back buffer right when Windows resizes the window (display scale changes), when it moved to
+    // another monitor and when its monitor got another resolution. Also tells the Options panel about these.
     _windowService?.Update();
 
     // Zooms the Gum UI by the UI scale option (Auto follows the display scale of the window's monitor).

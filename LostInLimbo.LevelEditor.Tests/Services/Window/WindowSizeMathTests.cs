@@ -227,6 +227,102 @@ public sealed class WindowSizeMathTests
     Assert.Equal(new WindowSize(DatGraphicsOptions.MinWindowWidth, DatGraphicsOptions.MinWindowHeight), result);
   }
 
+  /// <summary>
+  /// A size that fits the monitor but not its work area minus the frame becomes the largest offered size, and fitting that
+  /// size again keeps it (BUG-03: the window jumped between the two sizes).
+  /// </summary>
+  /// <param name="monitorWidth">Monitor and requested width.</param>
+  /// <param name="monitorHeight">Monitor and requested height.</param>
+  /// <param name="workHeight">Work area height.</param>
+  /// <param name="expectedWidth">Expected width.</param>
+  /// <param name="expectedHeight">Expected height.</param>
+  [Theory]
+  [InlineData(3840, 2160, 2160, 2560, 1600)] // the case from the report
+  [InlineData(1920, 1080, 1040, 1600, 900)] // the default size on a 1080p monitor
+  public void FitToMonitor_SizeOfMonitor_FittedAndStable(
+    int monitorWidth, int monitorHeight, int workHeight, int expectedWidth, int expectedHeight)
+  {
+    // Arrange: The monitor's own size is requested.
+    var monitor = new WindowSize(monitorWidth, monitorHeight);
+    WindowSize workArea = monitor with { Height = workHeight };
+    var frame = new WindowSize(22, 56);
+    WindowSize[] modes = [new(1280, 720), new(1600, 900), new(1920, 1080), new(2560, 1600), new(3840, 2160)];
+
+    // Act: Fit, then fit the result again.
+    WindowSize fitted = WindowSizeMath.FitToMonitor(monitor, workArea, frame, () => modes);
+    WindowSize again = WindowSizeMath.FitToMonitor(fitted, workArea, frame, () => modes);
+
+    // Assert: The largest size that fits, both times.
+    Assert.Equal(new WindowSize(expectedWidth, expectedHeight), fitted);
+    Assert.Equal(fitted, again);
+  }
+
+  /// <summary>A size that fits is kept without reading the display modes, which is slow.</summary>
+  [Fact]
+  public void FitToMonitor_Fits_ModesNotRead()
+  {
+    // Arrange
+    var requested = new WindowSize(1600, 900);
+    bool wasRead = false;
+
+    // Act
+    WindowSize fitted = WindowSizeMath.FitToMonitor(requested, new WindowSize(1920, 1040), new WindowSize(16, 39), () =>
+    {
+      wasRead = true;
+      return [];
+    });
+
+    // Assert
+    Assert.Equal(requested, fitted);
+    Assert.False(wasRead);
+  }
+
+  /// <summary>A framed window whose old position is still on a monitor returns exactly there.</summary>
+  [Fact]
+  public void PlaceFramedWindow_StillOnScreen_OldPosition()
+  {
+    // Arrange: On the second monitor.
+    var remembered = new ScreenRect(4000, 100, 1280, 720);
+
+    // Act: The work area is that of the first monitor.
+    (int x, int y) = WindowSizeMath.PlaceFramedWindow(remembered, TwoScreens, new ScreenRect(0, 0, 3840, 2100), new WindowSize(22, 56));
+
+    // Assert
+    Assert.Equal((4000, 100), (x, y));
+  }
+
+  /// <summary>
+  /// A framed window whose old position is on no monitor now is centred in the work area, title bar included.
+  /// </summary>
+  [Fact]
+  public void PlaceFramedWindow_OffScreen_Centred()
+  {
+    // Arrange: Only a 1080p monitor is left, with a taskbar of 40 px on top.
+    var remembered = new ScreenRect(5000, 1200, 1280, 720);
+    ScreenRect[] screens = [new(0, 0, 1920, 1080)];
+
+    // Act
+    (int x, int y) = WindowSizeMath.PlaceFramedWindow(remembered, screens, new ScreenRect(0, 40, 1920, 1040), new WindowSize(16, 40));
+
+    // Assert: 320 px left and right; 140 px above the title bar and below the window.
+    Assert.Equal((320, 40 + 140 + 40), (x, y));
+  }
+
+  /// <summary>A window bigger than the work area starts at its corner, so the title bar can be reached.</summary>
+  [Fact]
+  public void PlaceFramedWindow_OffScreenTooBig_TitleBarVisible()
+  {
+    // Arrange
+    var remembered = new ScreenRect(5000, 1200, 1280, 720);
+    ScreenRect[] screens = [new(0, 0, 1024, 600)];
+
+    // Act
+    (int x, int y) = WindowSizeMath.PlaceFramedWindow(remembered, screens, new ScreenRect(0, 0, 1024, 600), new WindowSize(16, 40));
+
+    // Assert: Client area directly below the title bar.
+    Assert.Equal((0, 40), (x, y));
+  }
+
   /// <summary>Points find their monitor; a point right of the second monitor finds none.</summary>
   [Theory]
   [InlineData(100, 100, 0)]

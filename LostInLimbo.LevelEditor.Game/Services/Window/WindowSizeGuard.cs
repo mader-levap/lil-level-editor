@@ -13,13 +13,13 @@ namespace LostInLimbo.LevelEditor.Services.Window;
 /// </para>
 /// <para>
 /// Each mismatching state is acted on once: if the action did not cure it (for example Windows refuses the size), the same
-/// state is not retried every frame. A new state (another size) is acted on again.
+/// state is not retried every frame. A new state (another size, or another wanted size) is acted on again.
 /// </para>
 /// </remarks>
 public sealed class WindowSizeGuard
 {
   /// <summary>Sizes acted on last; null when the last state was fine.</summary>
-  private (WindowSize Real, WindowSize Reported, WindowSize BackBuffer)? _handledState;
+  private (WindowSize Real, WindowSize Reported, WindowSize BackBuffer, WindowSize Wanted)? _handledState;
 
   /// <summary>
   /// Decides what to do this frame.
@@ -37,8 +37,8 @@ public sealed class WindowSizeGuard
       return EnWindowSizeAction.None;
     }
 
-    if (_handledState == (realClient, reportedClient, backBuffer)) return EnWindowSizeAction.None; // already tried
-    _handledState = (realClient, reportedClient, backBuffer);
+    if (_handledState == (realClient, reportedClient, backBuffer, wanted)) return EnWindowSizeAction.None; // already tried
+    _handledState = (realClient, reportedClient, backBuffer, wanted);
 
     return realClient != wanted || reportedClient != realClient
       ? EnWindowSizeAction.RestoreSize

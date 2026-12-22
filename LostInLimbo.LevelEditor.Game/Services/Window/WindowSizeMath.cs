@@ -128,6 +128,49 @@ public static class WindowSizeMath
   }
 
   /// <summary>
+  /// Fits a requested windowed size to a monitor (see <see cref="FitToDesktop"/>): the one rule for the size of a framed
+  /// window, used both when a size is applied and when the window is checked afterwards.
+  /// </summary>
+  /// <param name="requested">Requested size.</param>
+  /// <param name="workArea">Size of the monitor's work area.</param>
+  /// <param name="frame">Size the frame adds to the client area.</param>
+  /// <param name="readModeSizes">
+  /// Reads the sizes of the monitor's display modes. Slow, so called only when the requested size does not fit.
+  /// </param>
+  /// <returns>Size to use.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="readModeSizes"/> is null.</exception>
+  public static WindowSize FitToMonitor(
+    WindowSize requested, WindowSize workArea, WindowSize frame, Func<IEnumerable<WindowSize>> readModeSizes)
+  {
+    ArgumentNullException.ThrowIfNull(readModeSizes);
+
+    WindowSize usable = UsableClientSize(workArea, frame);
+    bool fits = requested.Width <= usable.Width && requested.Height <= usable.Height;
+    return FitToDesktop(requested, usable, fits ? [] : BuildSizeChoices(readModeSizes(), usable));
+  }
+
+  /// <summary>
+  /// Position for a framed window that returns to where it was: the remembered position, or the middle of the work area when
+  /// the window would be on no screen there (its monitor was disconnected or got a lower resolution).
+  /// </summary>
+  /// <param name="remembered">Client area the window had; its size is the size it gets now.</param>
+  /// <param name="screens">Screens, in desktop coordinates.</param>
+  /// <param name="workArea">Work area to centre the window in.</param>
+  /// <param name="frame">Size the frame adds to the client area; nearly all of its height is the title bar on top.</param>
+  /// <returns>Left and top edge of the client area.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="screens"/> is null.</exception>
+  public static (int X, int Y) PlaceFramedWindow(
+    ScreenRect remembered, IReadOnlyList<ScreenRect> screens, ScreenRect workArea, WindowSize frame)
+  {
+    if (FindWindowScreenIndex(screens, remembered.X, remembered.Y, remembered.Size) >= 0) return (remembered.X, remembered.Y);
+
+    // Never above or left of the work area, so the title bar can always be reached.
+    int left = Math.Max(0, (workArea.Width - remembered.Width) / 2);
+    int top = Math.Max(0, (workArea.Height - remembered.Height - frame.Height) / 2) + frame.Height;
+    return (workArea.X + left, workArea.Y + top);
+  }
+
+  /// <summary>
   /// Finds the screen that contains a point.
   /// </summary>
   /// <param name="screens">Screens, in desktop coordinates.</param>

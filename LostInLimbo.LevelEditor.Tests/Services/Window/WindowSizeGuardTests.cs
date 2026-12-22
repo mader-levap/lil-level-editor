@@ -99,6 +99,25 @@ public sealed class WindowSizeGuardTests
     Assert.Equal(EnWindowSizeAction.None, action);
   }
 
+  /// <summary>
+  /// Another wanted size (the monitor got another resolution) is acted on, although the last attempt failed and the window
+  /// is still the same.
+  /// </summary>
+  [Fact]
+  public void Decide_SameBadStateOtherWanted_ActsAgain()
+  {
+    // Arrange: Restore asked once for a size Windows refuses.
+    var guard = new WindowSizeGuard();
+    var refused = new WindowSize(1600, 1000);
+    guard.Decide(refused, refused, refused, Wanted);
+
+    // Act: The same window, but another wanted size.
+    EnWindowSizeAction action = guard.Decide(refused, refused, refused, new WindowSize(1280, 720));
+
+    // Assert: Restore.
+    Assert.Equal(EnWindowSizeAction.RestoreSize, action);
+  }
+
   /// <summary>After things were fine again, the same bad state is acted on again.</summary>
   [Fact]
   public void Decide_BadStateAfterFine_ActsAgain()

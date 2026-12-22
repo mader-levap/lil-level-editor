@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-22
 - **Reviewed:** editor commit `3c2309d`, `LostInLimbo.LevelGen` 0.0.39 (`df7c6c3`), Stride 4.4.3, Gum.Stride 2026.12.2.1
-- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02, BUG-04, BUG-07, BUG-08, BUG-10, BUG-11, BUG-12.
+- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02, BUG-03, BUG-04, BUG-06, BUG-07, BUG-08, BUG-10, BUG-11, BUG-12, BUG-13.
 
 No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
@@ -11,14 +11,15 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 | [BUG-01](#bug-01) | Medium | **Fixed** 2026-12-22 | One unreadable value discards the whole settings file | `Services/Settings/EditorSettingsSerializer.cs:73`, `:115` |
 | [BUG-02](#bug-02) | Medium | **Fixed** 2026-12-22 | Any web page can make the editor overwrite a file | `Extra/Inspect/WorldInspectServer.cs:173`, `Extra/Inspect/WorldInspector.cs:586` |
 | [BUG-10](#bug-10) | Medium | **Fixed** 2026-12-22 | Mouse look stays on after switching to another window | `Input/BasicCameraController.cs:239` |
-| [BUG-03](#bug-03) | Low | Confirmed | Window jumps between two sizes at startup | `Services/Window/WindowService.cs:414` |
+| [BUG-03](#bug-03) | Low | **Fixed** 2026-12-22 | Window jumps between two sizes at startup | `Services/Window/WindowService.cs:414` |
 | [BUG-04](#bug-04) | Low | **Fixed** 2026-12-22 | Maps panel blocks an export with an outdated directory notice | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:272` |
-| [BUG-06](#bug-06) | Low | Confirmed (by hand) | Monitor changes after startup are not noticed | `Services/Window/WindowService.cs:458`, `:484` |
+| [BUG-06](#bug-06) | Low | **Fixed** 2026-12-22 | Monitor changes after startup are not noticed | `Services/Window/WindowService.cs:458`, `:484` |
 | [BUG-07](#bug-07) | Low | **Fixed** 2026-12-22 | Huge `map/cells` box passes the size limit and never ends | `Extra/Inspect/WorldInspector.cs:439` |
 | [BUG-08](#bug-08) | Low | **Fixed** 2026-12-22 | Deleting an animation file named `.json` throws | `Extra/Machinima/Library/MchLibrary.cs:171` |
 | [BUG-09](#bug-09) | Low | Plausible | Directory access on the game thread can freeze the UI | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:220`, `:271`, `:307`, `:331` |
 | [BUG-11](#bug-11) | Low | **Fixed** 2026-12-22 | Level stays on screen after a resumed run is stopped | `Services/LevelReal/PublishedWorldCheck.cs:46` |
 | [BUG-12](#bug-12) | Low | **Fixed** 2026-12-22 | UI drag stays on after switching to another window | `Ui/Gum/Components/GraphVisualizer/GumGraphViewport.cs:386` and Gum's own controls |
+| [BUG-13](#bug-13) | Low | **Fixed** 2026-12-22 | Window shifts at every start on the second monitor | `Services/Window/WindowService.cs:447` |
 
 **Severity.** High: crash, hang, lost data or wrong level shown. Medium: wrong behavior with a workaround, or limited loss. Low: rare or cosmetic, even if the effect itself is a crash.
 
@@ -73,6 +74,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
 **Window jumps between two sizes at startup**
 
+- **Fixed (2026-12-22):** One method (`WindowService.FitWindowedSize`, rule in `WindowSizeMath.FitToMonitor`) decides the size both when a size is applied and when it is checked. Tested headless and in the running editor: with the size from the report saved, the client size is 2560×1600 from the first moment on. The text below describes the state before the fix.
 - **What happens:** The window appears too large, shrinks, grows and shrinks again within about half a second.
 - **Trigger:** The saved windowed size fits the monitor but not its work area (monitor minus task bar and window frame). The default 1920×1080 on a 1920×1080 monitor is such a case. Applying such a size in Options goes through the same code.
 - **Cause:** `ApplyWindowed` fits the size to the full desktop (`:414`). The size guard (`ComputeWantedSize`, `:292`) fits it to the usable client area and corrects it afterwards.
@@ -96,6 +98,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
 **Monitor changes after startup are not noticed**
 
+- **Fixed (2026-12-22):** Monitors and their sizes are read from Windows (`NativeWindowMethods`), and read again when Windows reports a change (`MonitorMessageListener`). A borderless window covers its monitor again after a change, and the Options panel is told about it. Tested headless and in the running editor (starting on, and moving between, two monitors); the user confirmed the change of the resolution by hand. Connecting a monitor was not tried. The text below describes the state before the fix.
 - **What happens:** After a monitor is connected or its resolution changes while the editor runs, the editor still works with the monitors found at startup. On a new monitor the resolution list and borderless size are those of the first monitor. After a resolution change, borderless keeps the old size.
 - **Trigger:** Connect a monitor, or change the resolution in Windows, while the editor is open. Then open Options or switch to borderless.
 - **Cause:** `WindowService` reads `Adapter.Outputs` again on every call, and its documentation relies on that ("Read again on every call: monitors can change while the app runs"). On Direct3D, Stride fills that list once, when the adapter object is created (`GraphicsAdapter.Direct3D.cs:192-211`), and `DesktopBounds` is stored then too.
@@ -161,6 +164,18 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 - **Evidence:** Confirmed by the user in the running editor, 2026-12-22. The cause is from the Stride source and the references of `StrideGum.dll`.
 - **Suggested fix:** Not the one of BUG-10, because Gum reads the button itself. Reporting the missed release to Gum could click the control under the pointer, so the drag has to be cancelled instead.
 - **Test:** By hand: the steps above with a slider in Options and with the graph view.
+
+### BUG-13
+
+**Window shifts at every start on the second monitor**
+
+- **Fixed (2026-12-22):** `WindowService.MoveFramedWindow` sets the position, reads it back and sets it once more if it differs; by then the window has the frame of its new monitor. Tested in the running editor: the position stayed the same over three starts. Going back from borderless to windowed uses the same method, but was not tried. There is no automated test, because the bug needs a real window and two monitors with different display scales. The text below describes the state before the fix.
+- **What happens:** The window opens 3 pixels further left and 14 pixels higher than where it was closed. The new position is saved on exit, so the window creeps further with every start.
+- **Trigger:** Two monitors with different display scales (here 150% on the main one, 100% on the second). Close the editor on the second monitor and start it again.
+- **Cause:** Stride's `GameWindow.Position` is the client area, and its setter computes the outer position from the current frame. At startup that is the frame of the main monitor (11 pixels left, 45 on top). On the second monitor Windows shrinks the frame (8 and 31 pixels) and keeps the outer corner, so the client area moves by the difference.
+- **Evidence:** Reproduced over three starts: 4400,300 became 4397,286, then 4394,272, then 4391,258.
+- **Suggested fix:** Set the position again when it differs after the move.
+- **Test:** In the running editor: the steps above; the position in the settings file must not change.
 
 ## Pause, Stop, Resume
 

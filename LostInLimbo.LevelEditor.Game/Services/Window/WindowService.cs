@@ -38,9 +38,8 @@ public interface IWindowService
   DatWindowPlacement CapturePlacement();
 
   /// <summary>
-  /// Whether the window is watched for moves to another monitor (<see cref="MonitorChanged"/>). Off by default; turned
-  /// on only while something shows monitor-dependent values (the Options panel). Turning it on records the current
-  /// monitor without raising the event.
+  /// Whether <see cref="MonitorChanged"/> is raised. Off by default; turned on only while something shows
+  /// monitor-dependent values (the Options panel). Turning it on does not raise the event.
   /// </summary>
   bool IsMonitorTrackingEnabled { get; set; }
 
@@ -51,9 +50,10 @@ public interface IWindowService
   float DisplayScale { get; }
 
   /// <summary>
-  /// Raised, while <see cref="IsMonitorTrackingEnabled"/>, when the window has moved to another monitor, so
-  /// monitor-dependent values (<see cref="GetSizeChoices"/>, <see cref="GetMonitorSize"/>) changed. Seen once the user
-  /// releases the window: the game loop does not run while Windows moves a window by its title bar.
+  /// Raised, while <see cref="IsMonitorTrackingEnabled"/>, when the window has moved to another monitor or its monitor got
+  /// another resolution, work area or display scale, so monitor-dependent values (<see cref="GetSizeChoices"/>,
+  /// <see cref="GetMonitorSize"/>, <see cref="DisplayScale"/>) changed. A move is seen once the user releases the window:
+  /// the game loop does not run while Windows moves a window by its title bar.
   /// </summary>
   event EventHandler? MonitorChanged;
 }
@@ -63,17 +63,23 @@ public interface IWindowService
 /// startup both go through <see cref="IOptionsService.Apply"/>), and restores the saved window position at startup.
 /// </summary>
 /// <remarks>
+/// <para>
+/// Monitors are read from Windows, not from Stride: <c>GraphicsAdapter.Outputs</c> is filled once at startup, so it does not
+/// show monitors connected or changed later.
+/// </para>
+/// <para>
 /// Borderless fullscreen is done by hand (frame off, window moved to the monitor's top-left and sized to its desktop),
 /// because Stride's own fullscreen does not work on Direct3D 12 in 4.4.3: never set
 /// <c>GraphicsDeviceManager.IsFullScreen</c> or call <c>FindClosestMatchingDisplayMode</c> here (both throw). See
 /// Docs/STRIDE-OPT-GRAPHICS.md §5.
+/// </para>
 /// </remarks>
 public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
 {
   /// <summary>Editor window; null until <see cref="Attach"/>.</summary>
   private GameWindow? _window;
 
-  /// <summary>Graphics device, for the monitor list; null until <see cref="Attach"/>.</summary>
+  /// <summary>Graphics device, for the back buffer size; null until <see cref="Attach"/>.</summary>
   private GraphicsDevice? _graphicsDevice;
 
   /// <summary>Options service whose changes are applied; null until <see cref="Attach"/>.</summary>
@@ -82,14 +88,11 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
   /// <summary>Last trustworthy window placement, for saving; created in <see cref="Attach"/>.</summary>
   private WindowPlacementTracker? _placement;
 
-  /// <summary>Tells when the window moved to another monitor.</summary>
+  /// <summary>Tells when the monitor must be read again; null until <see cref="Attach"/>.</summary>
+  private MonitorMessageListener? _monitorMessages;
+
+  /// <summary>Monitor the window is on, as last read; tells when it changed.</summary>
   private readonly MonitorChangeDetector _monitorChange = new();
-
-  /// <summary>Window position at the last <see cref="Update"/>; the monitor is looked up only when it changed.</summary>
-  private Int2 _lastPosition;
-
-  /// <summary>Window client size at the last <see cref="Update"/>.</summary>
-  private Int2 _lastClientSize;
 
   /// <summary>Keeps the window at the wanted size and the back buffer equal to the window.</summary>
   private readonly WindowSizeGuard _sizeGuard = new();
@@ -97,20 +100,20 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
   /// <summary>Windowed size from the last applied graphics options (before fitting to a monitor).</summary>
   private WindowSize _requestedWindowedSize = new(DatGraphicsOptions.DefaultWindowedWidth, DatGraphicsOptions.DefaultWindowedHeight);
 
-  /// <summary>Size the window should have now; recomputed when the window moved or changed size.</summary>
+  /// <summary>Size the window should have now; null when it must be computed again (options applied, monitor changed).</summary>
   private WindowSize? _wantedSize;
-
-  /// <summary>Window position when <see cref="_wantedSize"/> was computed.</summary>
-  private Int2 _wantedForPosition;
-
-  /// <summary>Window client size when <see cref="_wantedSize"/> was computed.</summary>
-  private Int2 _wantedForClientSize;
 
   /// <summary>Position of the framed window before it went borderless; null while windowed.</summary>
   private Int2? _framedPosition;
 
-  /// <summary>Backing field of <see cref="IsMonitorTrackingEnabled"/>.</summary>
-  private bool _isMonitorTrackingEnabled;
+  /// <summary>Monitor the borderless window covers; only valid while <see cref="IsBorderless"/>.</summary>
+  private MonitorArea _coveredMonitor;
+
+  /// <summary>Device name of <see cref="_coveredMonitor"/>, in case Windows gives the monitor a new handle.</summary>
+  private string? _coveredDeviceName;
+
+  /// <summary>Display mode sizes of the monitor they were last read for; reading them is slow.</summary>
+  private (MonitorArea Monitor, IReadOnlyList<WindowSize> Sizes)? _modeSizes;
 
   /// <inheritdoc />
   public event EventHandler? MonitorChanged;
@@ -120,20 +123,13 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
 
   /// <inheritdoc />
   public float DisplayScale =>
-    NativeWindowMethods.GetDpi(_window?.NativeWindow?.Handle ?? IntPtr.Zero) is { } dpi ? dpi / DefaultDpi : 1f;
+    NativeWindowMethods.GetDpi(WindowHandle) is { } dpi ? dpi / DefaultDpi : 1f;
 
   /// <inheritdoc />
-  public bool IsMonitorTrackingEnabled
-  {
-    get => _isMonitorTrackingEnabled;
-    set
-    {
-      if (_isMonitorTrackingEnabled == value) return;
+  public bool IsMonitorTrackingEnabled { get; set; }
 
-      _isMonitorTrackingEnabled = value;
-      if (value) StartMonitorTracking();
-    }
-  }
+  /// <summary>Native handle of the window; zero before <see cref="Attach"/>.</summary>
+  private IntPtr WindowHandle => _window?.NativeWindow?.Handle ?? IntPtr.Zero;
 
   /// <summary>Whether the window is currently in manual borderless mode.</summary>
   private bool IsBorderless => _framedPosition.HasValue;
@@ -144,7 +140,7 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
   /// is still hidden (<c>Game.BeginRun</c>), so it never shows at the wrong place or mode.
   /// </summary>
   /// <param name="window">Editor window.</param>
-  /// <param name="graphicsDevice">Graphics device, for the monitor list.</param>
+  /// <param name="graphicsDevice">Graphics device, for the back buffer size.</param>
   /// <param name="options">Options service whose changes are applied.</param>
   /// <param name="savedPlacement">Window placement saved by the last session.</param>
   /// <param name="savedGraphics">
@@ -174,7 +170,7 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
 
     RestorePlacement(savedPlacement);
     ApplyGraphics(savedGraphics);
-    if (_isMonitorTrackingEnabled) StartMonitorTracking(); // turned on before attaching
+    _monitorMessages = new MonitorMessageListener(WindowHandle);
     options.Changed += OnOptionsChanged;
     // Stride destroys the window before the settings are saved on exit; capture the placement while it still exists.
     window.Closing += OnWindowClosing;
@@ -183,21 +179,14 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
   /// <inheritdoc />
   public IReadOnlyList<WindowSize> GetSizeChoices()
   {
-    GraphicsOutput? output = FindCurrentOutput();
-    if (output == null) return [];
-
-    WindowSize[] modeSizes = output.SupportedDisplayModes.ToArray()
-      .Select(mode => new WindowSize(mode.Width, mode.Height))
-      .ToArray();
-    return WindowSizeMath.BuildSizeChoices(modeSizes, UsableClientSize(ToScreenRect(output.DesktopBounds).Size));
+    return ReadMonitor() is { } monitor
+      ? WindowSizeMath.BuildSizeChoices(
+        ReadModeSizes(monitor.Area), WindowSizeMath.UsableClientSize(monitor.WorkArea.Size, ReadFrameSize()))
+      : [];
   }
 
   /// <inheritdoc />
-  public WindowSize? GetMonitorSize()
-  {
-    GraphicsOutput? output = FindCurrentOutput();
-    return output == null ? null : ToScreenRect(output.DesktopBounds).Size;
-  }
+  public WindowSize? GetMonitorSize() => ReadMonitor()?.Size;
 
   /// <inheritdoc />
   public DatWindowPlacement CapturePlacement()
@@ -210,59 +199,81 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
   }
 
   /// <summary>
-  /// Called once per frame. Always keeps the window at the wanted size and the back buffer equal to the window (see
-  /// <see cref="WindowSizeGuard"/>). While <see cref="IsMonitorTrackingEnabled"/>, also checks whether the window moved
-  /// to another monitor and raises <see cref="MonitorChanged"/> if so. Cheap: two size comparisons per frame; the monitor
-  /// is looked up only when the window's position or size changed.
+  /// Called once per frame. Keeps the window at the wanted size and the back buffer equal to the window (see
+  /// <see cref="WindowSizeGuard"/>). After a message from Windows (see <see cref="MonitorMessageListener"/>), also follows
+  /// changes of the monitor: the window moved to another one, or the monitor got another resolution, work area or display
+  /// scale. Raises <see cref="MonitorChanged"/> for these while <see cref="IsMonitorTrackingEnabled"/>. Cheap: without a
+  /// message, only two size comparisons.
   /// </summary>
   public void Update()
   {
     if (_window == null || _placement is { IsClosed: true } || _window.IsMinimized) return;
 
-    Int2 position = _window.Position;
+    bool monitorChanged = _monitorMessages is { } messages && messages.TakeChange() && FollowMonitor(_window);
+
     Rectangle client = _window.ClientBounds;
-    var clientSize = new Int2(client.Width, client.Height);
+    GuardWindowSize(new Int2(client.Width, client.Height));
 
-    GuardWindowSize(position, clientSize);
+    if (monitorChanged && IsMonitorTrackingEnabled) MonitorChanged?.Invoke(this, EventArgs.Empty);
+  }
 
-    if (!_isMonitorTrackingEnabled) return;
-    if (position == _lastPosition && clientSize == _lastClientSize) return;
+  /// <summary>
+  /// Reads the window's monitor again and adapts the window when it changed.
+  /// </summary>
+  /// <param name="window">Editor window.</param>
+  /// <returns>True when the monitor changed.</returns>
+  private bool FollowMonitor(GameWindow window)
+  {
+    bool changed = _monitorChange.Update(ReadMonitor());
+    if (changed)
+    {
+      Log.Info($"Window's monitor changed: {_monitorChange.Current}.");
+      _wantedSize = null;
+    }
 
-    _lastPosition = position;
-    _lastClientSize = clientSize;
-    if (_monitorChange.Update(FindCurrentScreenIndex())) MonitorChanged?.Invoke(this, EventArgs.Empty);
+    if (IsBorderless) FollowCoveredMonitor(window);
+    return changed;
+  }
+
+  /// <summary>
+  /// Makes the borderless window cover its monitor again after the monitor got another resolution or place on the desktop,
+  /// or the monitor the window is on now after it was moved or its monitor was disconnected.
+  /// </summary>
+  /// <param name="window">Editor window.</param>
+  private void FollowCoveredMonitor(GameWindow window)
+  {
+    if (_monitorChange.Current is not { } current) return;
+
+    MonitorArea? coveredNow = NativeWindowMethods.FindMonitor(_coveredMonitor.Handle, _coveredDeviceName);
+    MonitorArea target = BorderlessMonitorChoice.Choose(_coveredMonitor, coveredNow, current.Area);
+    if (target == _coveredMonitor) return;
+
+    Log.Info($"Borderless window covered the monitor {_coveredMonitor}; covering {target} now.");
+    CoverMonitor(window, target);
   }
 
   /// <summary>
   /// Restores the wanted window size after Windows changed it (DPI change), and makes Stride resize a back buffer that
   /// no longer matches the window.
   /// </summary>
-  /// <param name="position">Current window position.</param>
   /// <param name="clientSize">Current client size.</param>
-  private void GuardWindowSize(Int2 position, Int2 clientSize)
+  private void GuardWindowSize(Int2 clientSize)
   {
     if (_window == null || _graphicsDevice?.Presenter?.BackBuffer is not { } backBuffer) return;
     if (clientSize.X <= 0 || clientSize.Y <= 0) return; // minimized or not shown yet
 
     // The real size comes from Windows: WinForms (ClientBounds) can keep a stale size after a display scale change.
-    IntPtr handle = _window.NativeWindow?.Handle ?? IntPtr.Zero;
+    IntPtr handle = WindowHandle;
     if (NativeWindowMethods.GetClientSize(handle) is not { } real || real.Width <= 0 || real.Height <= 0) return;
-    var realClientSize = new Int2(real.Width, real.Height);
 
-    if (_wantedSize == null || position != _wantedForPosition || realClientSize != _wantedForClientSize)
-    {
-      _wantedSize = ComputeWantedSize();
-      _wantedForPosition = position;
-      _wantedForClientSize = realClientSize;
-    }
-
+    _wantedSize ??= ComputeWantedSize();
     if (_wantedSize is not { } wanted) return;
 
     var reported = new WindowSize(clientSize.X, clientSize.Y);
     switch (_sizeGuard.Decide(real, reported, new WindowSize(backBuffer.Width, backBuffer.Height), wanted))
     {
       case EnWindowSizeAction.RestoreSize:
-        Log.Debug($"Window client is {real} (reported {reported}), changed from outside (display scale change?); restoring {wanted}.");
+        Log.Debug($"Window client is {real} (reported {reported}), not the wanted size (display scale or monitor change?); restoring {wanted}.");
         // Through Windows, not SetSize: WinForms ignores a request for the size it (wrongly) believes it already has.
         // When the real size is already right, nudge by a pixel first so Windows sends resize messages that refresh
         // WinForms' and Stride's sizes.
@@ -279,55 +290,62 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
   }
 
   /// <summary>
-  /// Size the window should have now: the monitor's size in borderless mode, otherwise the windowed size from the
+  /// Size the window should have now: the covered monitor's size in borderless mode, otherwise the windowed size from the
   /// options fitted to the monitor the window is on.
   /// </summary>
   /// <returns>Wanted size; null when no monitor is known.</returns>
   private WindowSize? ComputeWantedSize()
   {
-    GraphicsOutput? output = FindCurrentOutput();
-    if (output == null) return null;
-
-    WindowSize desktop = ToScreenRect(output.DesktopBounds).Size;
-    return IsBorderless ? desktop : WindowSizeMath.FitToDesktop(_requestedWindowedSize, UsableClientSize(desktop), GetSizeChoices());
+    if (IsBorderless) return _coveredMonitor.Bounds.Size;
+    return ReadMonitor() is { } monitor ? FitWindowedSize(monitor) : null;
   }
 
   /// <summary>
-  /// Largest client size a framed window can have on the window's monitor: its work area minus the window frame. Falls
-  /// back to the whole monitor and a standard frame when Windows cannot tell.
+  /// Fits the windowed size from the options to a monitor. The only place that decides the size of the framed window:
+  /// applying the options and guarding the size must agree, or the window jumps between two sizes.
   /// </summary>
-  /// <param name="desktop">Size of the monitor's desktop.</param>
-  /// <returns>Usable client size.</returns>
-  private WindowSize UsableClientSize(WindowSize desktop)
-  {
-    IntPtr handle = _window?.NativeWindow?.Handle ?? IntPtr.Zero;
-    WindowSize workArea = NativeWindowMethods.GetWorkArea(handle)?.Size ?? desktop;
-    WindowSize frame = NativeWindowMethods.GetFrameSize(handle) ?? WindowSizeMath.FallbackFrameSize;
-    return WindowSizeMath.UsableClientSize(workArea, frame);
-  }
+  /// <param name="monitor">Monitor the window is on.</param>
+  /// <returns>Client size of the framed window.</returns>
+  private WindowSize FitWindowedSize(MonitorState monitor) => WindowSizeMath.FitToMonitor(
+    _requestedWindowedSize, monitor.WorkArea.Size, ReadFrameSize(), () => ReadModeSizes(monitor.Area));
 
   /// <summary>
-  /// Starts watching from the current state: records the window's position, size and monitor without reporting a change.
+  /// Reads the monitor the window is on.
   /// </summary>
-  private void StartMonitorTracking()
-  {
-    if (_window == null) return; // Attach starts it
+  /// <returns>Monitor; null before <see cref="Attach"/> or when Windows cannot tell.</returns>
+  private MonitorState? ReadMonitor() => NativeWindowMethods.GetWindowMonitor(WindowHandle);
 
-    Rectangle client = _window.ClientBounds;
-    _lastPosition = _window.Position;
-    _lastClientSize = new Int2(client.Width, client.Height);
-    _monitorChange.Reset();
-    _monitorChange.Update(FindCurrentScreenIndex());
+  /// <summary>
+  /// Size the frame of a framed window adds to its client area; a standard frame when Windows cannot tell.
+  /// </summary>
+  /// <returns>Frame size.</returns>
+  private WindowSize ReadFrameSize() => NativeWindowMethods.GetFrameSize(WindowHandle) ?? WindowSizeMath.FallbackFrameSize;
+
+  /// <summary>
+  /// Display mode sizes of a monitor; read from Windows only when the monitor differs from the last one asked for.
+  /// </summary>
+  /// <param name="monitor">Monitor.</param>
+  /// <returns>Sizes, with duplicates.</returns>
+  private IReadOnlyList<WindowSize> ReadModeSizes(MonitorArea monitor)
+  {
+    if (_modeSizes is { } known && known.Monitor == monitor) return known.Sizes;
+
+    IReadOnlyList<WindowSize> sizes = NativeWindowMethods.GetDisplayModeSizes(monitor.Handle);
+    // An empty list means that the monitor could not be read; it is asked again next time.
+    _modeSizes = sizes.Count > 0 ? (monitor, sizes) : null;
+    return sizes;
   }
 
   /// <summary>
-  /// Stops applying graphics options.
+  /// Stops applying graphics options and listening to the window's messages.
   /// </summary>
   public void Dispose()
   {
     if (_options != null) _options.Changed -= OnOptionsChanged;
     _options = null;
     if (_window != null) _window.Closing -= OnWindowClosing;
+    _monitorMessages?.Dispose();
+    _monitorMessages = null;
   }
 
   /// <summary>
@@ -361,7 +379,7 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
     if (_window == null) return;
 
     _requestedWindowedSize = new WindowSize(graphics.WindowedWidth, graphics.WindowedHeight);
-    _wantedSize = null; // recomputed on the next Update
+    _wantedSize = null; // computed again on the next Update
 
     switch (graphics.WindowMode)
     {
@@ -370,7 +388,7 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
         break;
 
       case EnWindowMode.Windowed:
-        ApplyWindowed(_window, new WindowSize(graphics.WindowedWidth, graphics.WindowedHeight));
+        ApplyWindowed(_window);
         break;
 
       default:
@@ -386,39 +404,54 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
   /// <param name="window">Editor window.</param>
   private void EnterBorderless(GameWindow window)
   {
-    GraphicsOutput? output = FindCurrentOutput();
-    if (output == null)
+    if (ReadMonitor() is not { } monitor)
     {
       Log.Warning("No monitor found for borderless mode; window left as it is.");
       return;
     }
 
-    ScreenRect desktop = ToScreenRect(output.DesktopBounds);
     _framedPosition = window.Position;
     window.IsBorderLess = true;
-    window.Position = new Int2(desktop.X, desktop.Y);
-    window.SetSize(new Int2(desktop.Width, desktop.Height));
+    CoverMonitor(window, monitor.Area);
   }
 
   /// <summary>
-  /// Framed window of the given size, fitted to the monitor. Leaving borderless mode also puts the frame back and
-  /// returns the window to its framed position.
+  /// Moves and sizes the borderless window to a monitor's desktop area, and remembers that monitor.
+  /// </summary>
+  /// <param name="window">Editor window, already without frame.</param>
+  /// <param name="monitor">Monitor to cover.</param>
+  private void CoverMonitor(GameWindow window, MonitorArea monitor)
+  {
+    _coveredMonitor = monitor;
+    _coveredDeviceName = NativeWindowMethods.GetDeviceName(monitor.Handle);
+    _wantedSize = null;
+    window.Position = new Int2(monitor.Bounds.X, monitor.Bounds.Y);
+    window.SetSize(new Int2(monitor.Bounds.Width, monitor.Bounds.Height));
+  }
+
+  /// <summary>
+  /// Framed window of the requested size, fitted to the monitor. Leaving borderless mode also puts the frame back and
+  /// returns the window to its framed position, or to the middle of the monitor when that position is on no monitor now.
   /// </summary>
   /// <param name="window">Editor window.</param>
-  /// <param name="requested">Requested client size.</param>
-  private void ApplyWindowed(GameWindow window, WindowSize requested)
+  private void ApplyWindowed(GameWindow window)
   {
-    GraphicsOutput? output = FindCurrentOutput();
-    WindowSize size = output == null
-      ? requested
-      : WindowSizeMath.FitToDesktop(requested, ToScreenRect(output.DesktopBounds).Size, GetSizeChoices());
-    if (size != requested) Log.Debug($"Window size {requested} does not fit the monitor; using {size}.");
+    MonitorState? monitor = ReadMonitor();
+    WindowSize size = monitor is { } fitTo ? FitWindowedSize(fitTo) : _requestedWindowedSize;
+    if (size != _requestedWindowedSize) Log.Debug($"Window size {_requestedWindowedSize} does not fit the monitor; using {size}.");
 
     if (_framedPosition is { } framedPosition)
     {
+      if (monitor is { } current)
+      {
+        var remembered = new ScreenRect(framedPosition.X, framedPosition.Y, size.Width, size.Height);
+        (int x, int y) = WindowSizeMath.PlaceFramedWindow(remembered, GetScreens(), current.WorkArea, ReadFrameSize());
+        framedPosition = new Int2(x, y);
+      }
+
       window.IsBorderLess = false;
       window.SetSize(new Int2(size.Width, size.Height));
-      window.Position = framedPosition;
+      MoveFramedWindow(window, framedPosition);
       _framedPosition = null;
       return;
     }
@@ -444,49 +477,29 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
       return;
     }
 
-    _window.Position = new Int2(x, y);
+    MoveFramedWindow(_window, new Int2(x, y));
   }
 
   /// <summary>
-  /// Finds the monitor the window is on (the one containing its centre); the first monitor when the centre is on none.
+  /// Moves the framed window so its client area starts exactly at a position, also on a monitor with another display scale.
   /// </summary>
-  /// <returns>Monitor; null before <see cref="Attach"/> or when the adapter has no monitors.</returns>
-  private GraphicsOutput? FindCurrentOutput()
+  /// <remarks>
+  /// Stride computes the outer position from the frame the window has before the move. When the window lands on a monitor with
+  /// another display scale, Windows resizes the frame and keeps the outer corner, so the client area ends up a few pixels off.
+  /// The second attempt starts with the right frame. There is no third one, so a window at the border of two monitors cannot
+  /// go back and forth.
+  /// </remarks>
+  /// <param name="window">Editor window, with its frame.</param>
+  /// <param name="position">Left and top edge of the client area.</param>
+  private static void MoveFramedWindow(GameWindow window, Int2 position)
   {
-    if (_window == null || _graphicsDevice == null) return null;
-
-    GraphicsOutput[] outputs = _graphicsDevice.Adapter.Outputs.ToArray();
-    if (outputs.Length == 0) return null;
-
-    int index = FindCurrentScreenIndex();
-    return outputs[index >= 0 && index < outputs.Length ? index : 0];
+    window.Position = position;
+    if (window.Position != position) window.Position = position;
   }
 
   /// <summary>
-  /// Index of the monitor containing the window's centre.
+  /// Desktop areas of all monitors.
   /// </summary>
-  /// <returns>Monitor index; -1 before <see cref="Attach"/> or when the centre is on no monitor.</returns>
-  private int FindCurrentScreenIndex()
-  {
-    if (_window == null) return -1;
-
-    Rectangle client = _window.ClientBounds;
-    Int2 position = _window.Position;
-    return WindowSizeMath.FindWindowScreenIndex(GetScreens(), position.X, position.Y, new WindowSize(client.Width, client.Height));
-  }
-
-  /// <summary>
-  /// Rectangles of all monitors of the adapter in use.
-  /// </summary>
-  /// <returns>Monitor rectangles; empty before <see cref="Attach"/>.</returns>
-  private ScreenRect[] GetScreens() => _graphicsDevice == null
-    ? []
-    : _graphicsDevice.Adapter.Outputs.ToArray().Select(output => ToScreenRect(output.DesktopBounds)).ToArray();
-
-  /// <summary>
-  /// Converts a Stride rectangle to an engine-free screen rectangle.
-  /// </summary>
-  /// <param name="bounds">Stride rectangle.</param>
-  /// <returns>Screen rectangle.</returns>
-  private static ScreenRect ToScreenRect(Rectangle bounds) => new(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+  /// <returns>Monitor rectangles.</returns>
+  private static ScreenRect[] GetScreens() => NativeWindowMethods.GetMonitors().Select(monitor => monitor.Bounds).ToArray();
 }

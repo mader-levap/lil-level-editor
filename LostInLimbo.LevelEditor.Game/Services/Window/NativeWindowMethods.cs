@@ -1,12 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace LostInLimbo.LevelEditor.Services.Window;
 
 /// <summary>
-/// Win32 calls for the window size, used where WinForms (and so Stride's <c>GameWindow.ClientBounds</c>) is wrong: after a
-/// display scale change, WinForms can keep reporting the old client size and ignore a request for that size.
-/// See Docs/STRIDE-OPT-GRAPHICS.md §6b.
+/// Win32 calls for the window size and the monitors, used where WinForms and Stride are wrong. After a display scale change,
+/// WinForms (and so Stride's <c>GameWindow.ClientBounds</c>) can keep reporting the old client size and ignore a request for
+/// that size; see Docs/STRIDE-OPT-GRAPHICS.md §6b. Stride reads the monitors (<c>GraphicsAdapter.Outputs</c>) only once, when
+/// the application starts.
 /// </summary>
 /// <remarks><c>DllImport</c>, not <c>LibraryImport</c>: the project does not allow unsafe code.</remarks>
 internal static class NativeWindowMethods
@@ -67,20 +69,80 @@ internal static class NativeWindowMethods
   }
 
   /// <summary>
-  /// Gets the work area (monitor minus taskbar and docked bars) of the monitor the window is on, in physical pixels.
+  /// Reads the monitor a window is on: the one showing the largest part of it, or the nearest one when it is on none.
   /// </summary>
   /// <param name="handle">Native window handle.</param>
-  /// <returns>Work area; null when it cannot be read.</returns>
-  public static ScreenRect? GetWorkArea(IntPtr handle)
+  /// <returns>Monitor; null when it cannot be read.</returns>
+  public static MonitorState? GetWindowMonitor(IntPtr handle)
   {
-    if (handle == IntPtr.Zero) return null;
+    if (GetDpi(handle) is not { } dpi) return null;
     IntPtr monitor = MonitorFromWindow(handle, MonitorDefaultToNearest);
-    if (monitor == IntPtr.Zero) return null;
-
     var info = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
-    if (!GetMonitorInfo(monitor, ref info)) return null;
-    Rect work = info.Work;
-    return new ScreenRect(work.Left, work.Top, work.Right - work.Left, work.Bottom - work.Top);
+    if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return null;
+    return new MonitorState(new MonitorArea(monitor, ToScreenRect(info.Monitor)), ToScreenRect(info.Work), dpi);
+  }
+
+  /// <summary>
+  /// Lists all monitors of the desktop.
+  /// </summary>
+  /// <returns>Monitors; empty when Windows reports none.</returns>
+  public static IReadOnlyList<MonitorArea> GetMonitors()
+  {
+    var monitors = new List<MonitorArea>();
+    EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr monitor, IntPtr _, ref Rect bounds, IntPtr _) =>
+    {
+      monitors.Add(new MonitorArea(monitor, ToScreenRect(bounds)));
+      return true; // go on with the next monitor
+    }, IntPtr.Zero);
+    return monitors;
+  }
+
+  /// <summary>
+  /// Reads a known monitor again.
+  /// </summary>
+  /// <param name="monitor">Monitor handle from an earlier reading.</param>
+  /// <param name="deviceName">Its device name, by which it is found when Windows gave it a new handle.</param>
+  /// <returns>Monitor as it is now; null when it is gone.</returns>
+  public static MonitorArea? FindMonitor(IntPtr monitor, string? deviceName)
+  {
+    var info = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
+    if (GetMonitorInfo(monitor, ref info)) return new MonitorArea(monitor, ToScreenRect(info.Monitor));
+    if (deviceName == null) return null;
+
+    foreach (MonitorArea candidate in GetMonitors())
+    {
+      if (GetDeviceName(candidate.Handle) == deviceName) return candidate;
+    }
+
+    return null;
+  }
+
+  /// <summary>
+  /// Gets Windows' device name of a monitor, such as <c>\\.\DISPLAY1</c>.
+  /// </summary>
+  /// <param name="monitor">Monitor handle.</param>
+  /// <returns>Device name; null when the monitor is gone.</returns>
+  public static string? GetDeviceName(IntPtr monitor)
+  {
+    var info = new MonitorInfoEx { Size = (uint)Marshal.SizeOf<MonitorInfoEx>() };
+    return GetMonitorInfoEx(monitor, ref info) ? info.DeviceName : null;
+  }
+
+  /// <summary>
+  /// Reads the sizes of a monitor's display modes. Slow (about 20 ms): call it only when the monitor changed.
+  /// </summary>
+  /// <param name="monitor">Monitor handle.</param>
+  /// <returns>Sizes with duplicates (one per refresh rate and colour depth); empty when the monitor is gone.</returns>
+  public static IReadOnlyList<WindowSize> GetDisplayModeSizes(IntPtr monitor)
+  {
+    if (GetDeviceName(monitor) is not { } deviceName) return [];
+
+    var sizes = new List<WindowSize>();
+    var mode = new DisplayModeInfo { Size = (ushort)Marshal.SizeOf<DisplayModeInfo>() };
+    // Index 0 makes Windows read the modes again; the other indexes answer from that reading.
+    for (uint index = 0; EnumDisplaySettings(deviceName, index, ref mode); index++)
+      sizes.Add(new WindowSize((int)mode.Width, (int)mode.Height));
+    return sizes;
   }
 
   /// <summary>
@@ -96,6 +158,14 @@ internal static class NativeWindowMethods
     if (!AdjustWindowRectExForDpi(ref rect, WsOverlappedWindow, false, 0, (uint)dpi)) return null;
     return new WindowSize(rect.Right - rect.Left, rect.Bottom - rect.Top);
   }
+
+  /// <summary>
+  /// Converts a Win32 rectangle.
+  /// </summary>
+  /// <param name="rect">Win32 rectangle.</param>
+  /// <returns>Screen rectangle.</returns>
+  private static ScreenRect ToScreenRect(Rect rect) =>
+    new(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
 
   /// <summary>DPI of a window's monitor (per-monitor DPI aware process).</summary>
   /// <param name="hwnd">Window handle.</param>
@@ -117,6 +187,42 @@ internal static class NativeWindowMethods
   [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
   [return: MarshalAs(UnmanagedType.Bool)]
   private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+  /// <summary>Reads a monitor's bounds, work area and device name.</summary>
+  /// <param name="monitor">Monitor handle.</param>
+  /// <param name="info">Receives the data; <see cref="MonitorInfoEx.Size"/> must be set.</param>
+  /// <returns>True on success.</returns>
+  [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", CharSet = CharSet.Unicode)]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  private static extern bool GetMonitorInfoEx(IntPtr monitor, ref MonitorInfoEx info);
+
+  /// <summary>Called by <see cref="EnumDisplayMonitors"/> for each monitor.</summary>
+  /// <param name="monitor">Monitor handle.</param>
+  /// <param name="deviceContext">Unused here.</param>
+  /// <param name="bounds">Monitor bounds.</param>
+  /// <param name="data">Unused here.</param>
+  /// <returns>True to go on with the next monitor.</returns>
+  [return: MarshalAs(UnmanagedType.Bool)]
+  private delegate bool MonitorCallback(IntPtr monitor, IntPtr deviceContext, ref Rect bounds, IntPtr data);
+
+  /// <summary>Lists the monitors, before it returns.</summary>
+  /// <param name="deviceContext">Zero for the whole desktop.</param>
+  /// <param name="clip">Zero for no clipping.</param>
+  /// <param name="callback">Called for each monitor.</param>
+  /// <param name="data">Passed to the callback.</param>
+  /// <returns>True on success.</returns>
+  [DllImport("user32.dll")]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  private static extern bool EnumDisplayMonitors(IntPtr deviceContext, IntPtr clip, MonitorCallback callback, IntPtr data);
+
+  /// <summary>Reads one display mode of a monitor.</summary>
+  /// <param name="deviceName">Device name of the monitor.</param>
+  /// <param name="index">Mode index, from 0.</param>
+  /// <param name="mode">Receives the mode; <see cref="DisplayModeInfo.Size"/> must be set.</param>
+  /// <returns>True on success; false after the last mode.</returns>
+  [DllImport("user32.dll", EntryPoint = "EnumDisplaySettingsW", CharSet = CharSet.Unicode)]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  private static extern bool EnumDisplaySettings(string deviceName, uint index, ref DisplayModeInfo mode);
 
   /// <summary>Grows a client rectangle to the window rectangle for a style at a DPI.</summary>
   /// <param name="rect">Client rectangle in, window rectangle out.</param>
@@ -145,6 +251,44 @@ internal static class NativeWindowMethods
 
     /// <summary>Flags (dwFlags).</summary>
     public uint Flags;
+  }
+
+  /// <summary>Native MONITORINFOEXW.</summary>
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  private struct MonitorInfoEx
+  {
+    /// <summary>Size of the structure in bytes (cbSize).</summary>
+    public uint Size;
+
+    /// <summary>Monitor bounds (rcMonitor).</summary>
+    public Rect Monitor;
+
+    /// <summary>Work area (rcWork).</summary>
+    public Rect Work;
+
+    /// <summary>Flags (dwFlags).</summary>
+    public uint Flags;
+
+    /// <summary>Device name (szDevice).</summary>
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+    public string DeviceName;
+  }
+
+  /// <summary>The parts of the native DEVMODEW used here, at their native offsets.</summary>
+  [StructLayout(LayoutKind.Explicit, Size = 220)]
+  private struct DisplayModeInfo
+  {
+    /// <summary>Size of the structure in bytes (dmSize).</summary>
+    [FieldOffset(68)]
+    public ushort Size;
+
+    /// <summary>Width in pixels (dmPelsWidth).</summary>
+    [FieldOffset(172)]
+    public uint Width;
+
+    /// <summary>Height in pixels (dmPelsHeight).</summary>
+    [FieldOffset(176)]
+    public uint Height;
   }
 
   /// <summary>Win32 rectangle.</summary>
