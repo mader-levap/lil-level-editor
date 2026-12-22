@@ -217,7 +217,7 @@ public sealed class WorldInspectTools
   public Task<string> ExportWorld(
     [Description("Absolute path of the file to write.")] string path,
     CancellationToken cancellationToken = default) =>
-    Get("export", cancellationToken, ("path", path));
+    _client.PostAsync("export", [new KeyValuePair<string, string?>("path", path)], cancellationToken);
 
   #region Helpers
 

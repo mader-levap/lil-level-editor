@@ -136,6 +136,11 @@ public sealed class WorldInspectorTests
     Assert.Equal(WorldInspector.Routes.Count, empty.GetArrayLength());
     Assert.Equal(empty.GetRawText(), help.GetRawText());
     Assert.Contains(help.EnumerateArray(), route => route.GetProperty("route").GetString() == "map/cells");
+
+    // Assert: Only the export needs a POST.
+    JsonElement post = Assert.Single(help.EnumerateArray(), route => route.GetProperty("method").GetString() != "GET");
+    Assert.Equal("export", post.GetProperty("route").GetString());
+    Assert.Equal("POST", post.GetProperty("method").GetString());
   }
 
   [Fact]
@@ -617,9 +622,14 @@ public sealed class WorldInspectorTests
   public void Export_WritesReadableWorld()
   {
     // Arrange: Inspector writing into memory.
-    var target = new KeepOpenMemoryStream();
-    string? openedPath = null;
-    var inspector = new WorldInspector(path => { openedPath = path; return target; });
+    using var target = new MemoryStream();
+    string? writtenPath = null;
+    var inspector = new WorldInspector((path, world) =>
+    {
+      writtenPath = path;
+      LevelGenWorldSerializer.Write(world, target);
+      return target.Length;
+    });
     string path = Path.Combine(Path.GetTempPath(), "world.lilworld");
 
     // Act: Export.
@@ -627,11 +637,34 @@ public sealed class WorldInspectorTests
 
     // Assert: The file holds the world (same area count after reading it back), and its size is reported.
     JsonElement answer = Ok(response);
-    Assert.Equal(path, openedPath);
+    Assert.Equal(path, writtenPath);
     Assert.Equal(target.Length, answer.GetProperty("bytes").GetInt64());
     target.Position = 0;
     LilWorld read = LevelGenWorldSerializer.Read(target);
     Assert.Equal(2, read.Map.Areas.Count);
+  }
+
+  [Fact]
+  public void Export_Fails_OldFileKept()
+  {
+    // Arrange: An existing file, and a world that breaks half-way through writing.
+    string path = Path.Combine(Path.GetTempPath(), $"lil-export-{Guid.NewGuid():N}.txt");
+    File.WriteAllText(path, "my text");
+    LilWorld world = BuildWorld();
+    world.Graph.Nodes.Add(null!); // broken on purpose
+    try
+    {
+      // Act: Export over the file.
+      Assert.ThrowsAny<Exception>(() => Ask(Snapshot(world), "export", ("path", path)));
+
+      // Assert: Unchanged, and no temporary file beside it.
+      Assert.Equal("my text", File.ReadAllText(path));
+      Assert.Equal([path], Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(path) + "*"));
+    }
+    finally
+    {
+      File.Delete(path);
+    }
   }
 
   [Fact]
@@ -640,16 +673,6 @@ public sealed class WorldInspectorTests
     // Act + Assert: Relative path, no path.
     Fails(Ask(Snapshot(), "export", ("path", "world.lilworld")), InspectResponse.BadRequest);
     Fails(Ask(Snapshot(), "export"), InspectResponse.BadRequest);
-  }
-
-  /// <summary>Memory stream that survives the inspector's dispose, so the test can read it back.</summary>
-  private sealed class KeepOpenMemoryStream : MemoryStream
-  {
-    /// <inheritdoc />
-    protected override void Dispose(bool disposing)
-    {
-      // Kept open on purpose.
-    }
   }
 
   #endregion

@@ -2,14 +2,14 @@
 
 - **Date:** 2026-12-22
 - **Reviewed:** editor commit `3c2309d`, `LostInLimbo.LevelGen` 0.0.39 (`df7c6c3`), Stride 4.4.3, Gum.Stride 2026.12.2.1
-- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01.
+- **Scope:** real defects only (crashes, wrong results, lost data, races, leaks). Style and refactoring were left out. Line numbers are those of the reviewed commit. Fixed since the review: BUG-01, BUG-02.
 
 No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
 | Id | Severity | Status | Title | Location |
 |---|---|---|---|---|
 | [BUG-01](#bug-01) | Medium | **Fixed** 2026-12-22 | One unreadable value discards the whole settings file | `Services/Settings/EditorSettingsSerializer.cs:73`, `:115` |
-| [BUG-02](#bug-02) | Medium | Confirmed (browser not tried) | Any web page can make the editor overwrite a file | `Extra/Inspect/WorldInspectServer.cs:173`, `Extra/Inspect/WorldInspector.cs:586` |
+| [BUG-02](#bug-02) | Medium | **Fixed** 2026-12-22 | Any web page can make the editor overwrite a file | `Extra/Inspect/WorldInspectServer.cs:173`, `Extra/Inspect/WorldInspector.cs:586` |
 | [BUG-10](#bug-10) | Medium | Confirmed (by hand) | Mouse look stays on after switching to another window | `Input/BasicCameraController.cs:239` |
 | [BUG-03](#bug-03) | Low | Confirmed | Window jumps between two sizes at startup | `Services/Window/WindowService.cs:414` |
 | [BUG-04](#bug-04) | Low | Confirmed | Maps panel blocks an export with an outdated directory notice | `Ui/Gum/App/Menu/Maps/MapsPanelModel.cs:272` |
@@ -45,6 +45,7 @@ No High bug was found. Paths are relative to `LostInLimbo.LevelEditor.Game/`.
 
 **Any web page can make the editor overwrite a file**
 
+- **Fixed (2026-12-22):** `InspectRequestGuard` refuses every request of a foreign web page. `export` needs a POST with the header `X-Lil-Inspect: 1`, which a web page cannot send without permission. The export goes through a temporary file, so a failed one keeps the old file. Before the fix the attack worked in Edge from a page on another local address (image, form and `fetch`), but Edge itself blocked it when the page counted as a public web site. After the fix the file stayed unchanged in all cases. The text below describes the state before the fix.
 - **What happens:** `GET /export?path=...` replaces the file at that path with a world file. A web page opened in a browser on the same computer can send that request, for example as an image address.
 - **Trigger:** A Debug build runs with a generated world, and the user opens a page that requests `http://localhost:47811/export?path=<path>`. The page has to guess a path the user can write to. It cannot read the answer.
 - **Cause:** The server checks only that the client is local and that the method is GET. A browser is a local client, and GET image requests need no permission from the server. The export overwrites without asking (`File.Create`).

@@ -226,13 +226,14 @@ An imported map is held by `LevelGenService` (`Imported()`):
 
 ### World inspection
 
-Debug builds of the editor serve the generated world read-only on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; GET only, local clients only, try `/help`). Routes cover status, main camera pose (Stride and LevelGen frames), summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell, chunks, and binary export. Lists are paged (`offset`, `limit`).
+Debug builds of the editor serve the generated world read-only on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; local clients only, try `/help`). Routes cover status, main camera pose (Stride and LevelGen frames), summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell, chunks, and binary export. Lists are paged (`offset`, `limit`).
 
 - With Claude Code, the `lil-editor` MCP server (`.mcp.json` → `LostInLimbo.LevelEditor.Mcp`) exposes the same routes as tools; the editor must be running. Override the address with `LIL_INSPECT_URL`.
 - Claude Code starts the server with each session and builds it into `Bin/McpServer/`, apart from the normal build output, so the running server never locks files that `dotnet build` writes. Code changes to the server take effect after it is restarted (`/mcp`).
 - Without MCP, `curl http://localhost:47811/summary` gives the same answers.
+- Which requests are accepted is decided by `InspectRequestGuard`: requests of foreign web pages are refused, routes that only read need GET, and the one that writes a file (`export`) needs POST with the header `X-Lil-Inspect: 1`, so that no web page can make the editor write files. Keep it that way for new routes that write or change something.
 - Answers come from one snapshot taken on the game thread (`InspectSnapshotPump`); queries and serialization run on pool threads and only read the shared world.
-- Query logic lives in `WorldInspector` (engine-free, tested). Add routes there and a matching tool in `LostInLimbo.LevelEditor.Mcp/Inspect/WorldInspectTools.cs`.
+- Query logic lives in `WorldInspector` (engine-free, tested). Add routes there (with their HTTP method) and a matching tool in `LostInLimbo.LevelEditor.Mcp/Inspect/WorldInspectTools.cs`.
 
 ### Crashes
 

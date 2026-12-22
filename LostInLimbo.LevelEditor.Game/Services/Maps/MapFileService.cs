@@ -78,9 +78,6 @@ public interface IMapFileService
 /// <remarks>The default directory is given by the caller, so this class holds no machine-specific paths.</remarks>
 public sealed class MapFileService : GameServiceBase, IMapFileService
 {
-  /// <summary>Suffix of the temporary file written during <see cref="Write"/>.</summary>
-  private const string TempSuffix = ".tmp";
-
   /// <summary>Attributes of entries Windows itself hides (for example <c>$RECYCLE.BIN</c>).</summary>
   private const FileAttributes ProtectedAttributes = FileAttributes.Hidden | FileAttributes.System;
 
@@ -137,22 +134,7 @@ public sealed class MapFileService : GameServiceBase, IMapFileService
   }
 
   /// <inheritdoc />
-  public void Write(string path, LilWorld world)
-  {
-    ArgumentNullException.ThrowIfNull(world);
-
-    string tempPath = path + TempSuffix;
-    try
-    {
-      using (FileStream stream = File.Create(tempPath)) LevelGenWorldSerializer.Write(world, stream);
-      File.Move(tempPath, path, overwrite: true);
-    }
-    catch
-    {
-      TryDelete(tempPath);
-      throw;
-    }
-  }
+  public void Write(string path, LilWorld world) => WorldFileWriter.Write(path, world);
 
   /// <summary>
   /// Validates the parts of a world that generation has finished: a map exported from a paused run has no complete
@@ -182,20 +164,4 @@ public sealed class MapFileService : GameServiceBase, IMapFileService
     .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
     .ThenBy(name => name, StringComparer.Ordinal)
     .ToArray();
-
-  /// <summary>
-  /// Deletes a leftover temporary file; failures are ignored, because the write itself is already reported as failed.
-  /// </summary>
-  /// <param name="path">File to delete.</param>
-  private static void TryDelete(string path)
-  {
-    try
-    {
-      File.Delete(path);
-    }
-    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-    {
-      // Best-effort cleanup.
-    }
-  }
 }

@@ -94,7 +94,9 @@ Failures come back as MCP tool errors:
 - Editor not running (or a Release build): "The level editor is not reachable at ...".
 - Editor error answers, with the editor's message:
   - 400: bad argument.
+  - 403: refused. The request came from a web page, or an export came without the header `X-Lil-Inspect: 1`.
   - 404: unknown route or object.
+  - 405: wrong HTTP method. If `export_world` fails with it, this server is older than the editor: restart it (`/mcp`).
   - 409: no generated world, or no run started.
   - 503: the editor did not answer in time.
 
@@ -102,7 +104,15 @@ Failures come back as MCP tool errors:
 
 The same answers are available directly from the editor, for example `curl http://localhost:47811/summary` or `curl http://localhost:47811/help`.
 
+`export` writes a file, so it needs a POST with a header that web pages cannot send:
+
+```bash
+curl -d "" -H "X-Lil-Inspect: 1" "http://localhost:47811/export?path=C%3A%5Ctemp%5Cworld.lilmap"
+```
+
+Use `-d ""`, not `-X POST`: Windows refuses a POST without a length.
+
 ## Development
 
-- Add a route in `WorldInspector` (Game project), then the matching tool in `Inspect/WorldInspectTools.cs`.
+- Add a route in `WorldInspector` (Game project; POST if it writes something), then the matching tool in `Inspect/WorldInspectTools.cs`.
 - Tests: `LostInLimbo.LevelEditor.Mcp.Tests` (fake HTTP handler, no editor needed).

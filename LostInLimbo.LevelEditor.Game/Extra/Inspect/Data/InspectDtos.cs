@@ -19,7 +19,9 @@ public sealed record DatInspectPage(int Total, int Offset, int Count, IReadOnlyL
 /// <param name="Route">Route, for example <c>graph/node</c>.</param>
 /// <param name="Description">What it answers.</param>
 /// <param name="Parameters">Query parameters; null when it has none.</param>
-public sealed record DatInspectRoute(string Route, string Description, string? Parameters);
+/// <param name="Method">HTTP method it needs (see <see cref="InspectRequestGuard"/>).</param>
+public sealed record DatInspectRoute(
+  string Route, string Description, string? Parameters, string Method = InspectRequestGuard.ReadMethod);
 
 /// <summary>Generation status.</summary>
 /// <param name="Result">Generation result (None, Running, Paused, Finished, ...).</param>

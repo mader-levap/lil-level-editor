@@ -112,6 +112,22 @@ public sealed class EditorInspectClientTests
   }
 
   [Fact]
+  public async Task PostAsync_ErrorStatus_ThrowsWithEditorMessage()
+  {
+    // Arrange: Editor refuses.
+    var handler = new FakeHttpHandler { StatusCode = HttpStatusCode.Forbidden, Body = "{\"error\":\"Refused.\"}" };
+    using var client = new EditorInspectClient(BaseAddress, handler);
+
+    // Act: Send.
+    var exception = await Assert.ThrowsAsync<McpException>(() => client.PostAsync("export", Params(("path", "x")), CancellationToken.None));
+
+    // Assert: Same error as for a GET, for the same address.
+    Assert.Contains("403", exception.Message);
+    Assert.Contains("export?path=x", exception.Message);
+    Assert.Contains("Refused.", exception.Message);
+  }
+
+  [Fact]
   public async Task GetAsync_EditorNotRunning_ThrowsWithHint()
   {
     // Arrange: Connection refused.

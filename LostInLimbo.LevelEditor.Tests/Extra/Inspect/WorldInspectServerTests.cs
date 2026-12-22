@@ -1,0 +1,203 @@
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using LostInLimbo.LevelEditor.Extra.Inspect;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Result;
+
+namespace LostInLimbo.LevelEditor.Tests.Extra.Inspect;
+
+/// <summary>
+/// Tests for <see cref="WorldInspectServer"/> over real HTTP on a free local port: who may make the editor write a file.
+/// Needs no engine; a pool task stands in for the game thread.
+/// </summary>
+public sealed class WorldInspectServerTests : IAsyncLifetime
+{
+  /// <summary>Content of the file an export would overwrite.</summary>
+  private const string OldContent = "my text";
+
+  /// <summary>Seed of the served world, to recognize it when read back.</summary>
+  private const string Seed = "mordor";
+
+  /// <summary>Attempts to find a free port (another program may take it in between).</summary>
+  private const int PortAttempts = 5;
+
+  /// <summary>Temporary folder of this test instance.</summary>
+  private readonly string _folder = Path.Combine(Path.GetTempPath(), "lil-inspect-tests-" + Guid.NewGuid().ToString("N"));
+
+  /// <summary>Stops the stand-in for the game thread.</summary>
+  private readonly CancellationTokenSource _stopping = new();
+
+  /// <summary>HTTP client.</summary>
+  private readonly HttpClient _http = new();
+
+  /// <summary>Server under test.</summary>
+  private WorldInspectServer _server = null!; // set in InitializeAsync
+
+  /// <summary>Stand-in for the game thread.</summary>
+  private Task _frames = Task.CompletedTask;
+
+  /// <summary>File an export would overwrite.</summary>
+  private string Target => Path.Combine(_folder, "target.txt");
+
+  /// <summary>Address of an export to <see cref="Target"/>.</summary>
+  private string ExportAddress => $"http://localhost:{_server.Port}/export?path={Uri.EscapeDataString(Target)}";
+
+  /// <inheritdoc />
+  public Task InitializeAsync()
+  {
+    Directory.CreateDirectory(_folder);
+    File.WriteAllText(Target, OldContent);
+
+    var levelGen = new FakeLevelGenService { CurrentWorld = new LilWorld { Props = PropMain.Default with { TextSeed = Seed } } };
+    for (int attempt = 0; attempt < PortAttempts; attempt++)
+    {
+      _server = new WorldInspectServer(levelGen, () => null, FreePort());
+      _server.Start();
+      if (_server.IsListening) break;
+    }
+    Assert.True(_server.IsListening, "No free port found.");
+
+    _frames = Task.Run(async () =>
+    {
+      while (!_stopping.IsCancellationRequested)
+      {
+        _server.Update();
+        await Task.Delay(1);
+      }
+    });
+    return Task.CompletedTask;
+  }
+
+  /// <inheritdoc />
+  public async Task DisposeAsync()
+  {
+    await _stopping.CancelAsync();
+    await _frames;
+    _server.Dispose();
+    _http.Dispose();
+    _stopping.Dispose();
+    Directory.Delete(_folder, recursive: true);
+  }
+
+  /// <summary>
+  /// Finds a port nobody listens on.
+  /// </summary>
+  /// <returns>Port.</returns>
+  private static int FreePort()
+  {
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    return ((IPEndPoint)listener.LocalEndpoint).Port;
+  }
+
+  /// <summary>
+  /// Sends a request.
+  /// </summary>
+  /// <param name="method">HTTP method.</param>
+  /// <param name="address">Address.</param>
+  /// <param name="headers">Headers as name, value pairs.</param>
+  /// <returns>Answer.</returns>
+  private async Task<HttpResponseMessage> Send(HttpMethod method, string address, params (string Name, string Value)[] headers)
+  {
+    using var request = new HttpRequestMessage(method, address);
+    foreach ((string name, string value) in headers) request.Headers.TryAddWithoutValidation(name, value);
+    return await _http.SendAsync(request);
+  }
+
+  [Fact]
+  public async Task Export_ImageOnForeignPage_ForbiddenAndFileKept()
+  {
+    // Act: What a browser sends for an image address on a foreign page.
+    using HttpResponseMessage answer = await Send(HttpMethod.Get, ExportAddress,
+      ("Origin", "https://evil.example"), ("Sec-Fetch-Site", "cross-site"), ("Sec-Fetch-Mode", "no-cors"), ("Sec-Fetch-Dest", "image"));
+
+    // Assert: Refused, nothing written.
+    Assert.Equal(HttpStatusCode.Forbidden, answer.StatusCode);
+    Assert.Equal(OldContent, File.ReadAllText(Target));
+  }
+
+  [Fact]
+  public async Task Export_Get_NotAllowedAndFileKept()
+  {
+    // Act: A plain GET.
+    using HttpResponseMessage answer = await Send(HttpMethod.Get, ExportAddress);
+
+    // Assert: Refused, the answer names the method, nothing written.
+    Assert.Equal(HttpStatusCode.MethodNotAllowed, answer.StatusCode);
+    Assert.Equal(["POST"], answer.Content.Headers.Allow);
+    Assert.Equal(OldContent, File.ReadAllText(Target));
+  }
+
+  [Fact]
+  public async Task Export_PostWithoutHeader_ForbiddenAndFileKept()
+  {
+    // Act: A POST any web form could send.
+    using HttpResponseMessage answer = await Send(HttpMethod.Post, ExportAddress);
+
+    // Assert: Refused, nothing written.
+    Assert.Equal(HttpStatusCode.Forbidden, answer.StatusCode);
+    Assert.Equal(OldContent, File.ReadAllText(Target));
+  }
+
+  [Fact]
+  public async Task Export_PostWithHeader_WritesWorld()
+  {
+    // Act: What the MCP server sends.
+    using HttpResponseMessage answer = await Send(HttpMethod.Post, ExportAddress, (InspectRequestGuard.HeaderName, InspectRequestGuard.HeaderValue));
+
+    // Assert: The file is the served world.
+    Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+    using FileStream stream = File.OpenRead(Target);
+    Assert.Equal(Seed, LevelGenWorldSerializer.Read(stream).Props?.TextSeed);
+  }
+
+  [Fact]
+  public async Task Export_BrowserAsksForPermission_NotGiven()
+  {
+    // Act: What a browser asks before a foreign page may send the header.
+    using HttpResponseMessage answer = await Send(HttpMethod.Options, ExportAddress,
+      ("Origin", "https://evil.example"), ("Access-Control-Request-Method", "POST"),
+      ("Access-Control-Request-Headers", InspectRequestGuard.HeaderName));
+
+    // Assert: Refused, without any permission header.
+    Assert.False(answer.IsSuccessStatusCode);
+    Assert.DoesNotContain(answer.Headers, header => header.Key.StartsWith("Access-Control", StringComparison.OrdinalIgnoreCase));
+  }
+
+  [Fact]
+  public async Task ForeignHostName_Refused()
+  {
+    // Act: A web site whose name points to this computer; for the browser that is not a foreign page.
+    // Windows drops such a request without an answer (the server listens for "localhost" only), so do not wait long.
+    _http.Timeout = TimeSpan.FromSeconds(1);
+    HttpStatusCode? status = null;
+    try
+    {
+      using HttpResponseMessage answer = await Send(HttpMethod.Post, ExportAddress,
+        ("Host", $"evil.example:{_server.Port}"), ("Sec-Fetch-Site", "same-origin"),
+        (InspectRequestGuard.HeaderName, InspectRequestGuard.HeaderValue));
+      status = answer.StatusCode;
+    }
+    catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+    {
+      // No answer at all.
+    }
+
+    // Assert: Not accepted, nothing written.
+    Assert.NotEqual(HttpStatusCode.OK, status);
+    Assert.Equal(OldContent, File.ReadAllText(Target));
+  }
+
+  [Fact]
+  public async Task Status_PlainGet_Answered()
+  {
+    // Act: What curl sends.
+    using HttpResponseMessage answer = await Send(HttpMethod.Get, $"http://localhost:{_server.Port}/status");
+
+    // Assert: Answered.
+    Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+  }
+}

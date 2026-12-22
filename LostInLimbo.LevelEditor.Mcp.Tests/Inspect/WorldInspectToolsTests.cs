@@ -104,6 +104,20 @@ public sealed class WorldInspectToolsTests : IDisposable
   }
 
   [Fact]
+  public async Task OnlyExportWorld_PostsWithHeader()
+  {
+    // Act + Assert: The editor writes files only for a POST with this header.
+    await _tools.ExportWorld(@"C:\w.lilworld");
+    Assert.Equal(HttpMethod.Post, _handler.LastMethod);
+    Assert.Equal("1", _handler.LastInspectHeader);
+
+    // Act + Assert: Reading stays a plain GET.
+    await _tools.Status(CancellationToken.None);
+    Assert.Equal(HttpMethod.Get, _handler.LastMethod);
+    Assert.Null(_handler.LastInspectHeader);
+  }
+
+  [Fact]
   public async Task Tools_ReturnEditorBody()
   {
     // Arrange: Editor answer.

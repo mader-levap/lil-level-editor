@@ -19,6 +19,15 @@ public sealed class EditorInspectClient : IDisposable
   /// <summary>Default endpoint address; the port matches <c>WorldInspectServer.DefaultPort</c> in the editor.</summary>
   public const string DefaultBaseAddress = "http://localhost:47811/";
 
+  /// <summary>
+  /// Header the editor requires for routes that write files, so that web pages cannot use them; the same as
+  /// <c>InspectRequestGuard.HeaderName</c> in the editor.
+  /// </summary>
+  public const string WriteHeaderName = "X-Lil-Inspect";
+
+  /// <summary>Value of <see cref="WriteHeaderName"/>.</summary>
+  public const string WriteHeaderValue = "1";
+
   /// <summary>Longest wait for one answer (the editor itself waits at most 5 s for its game thread).</summary>
   private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 
@@ -77,21 +86,49 @@ public sealed class EditorInspectClient : IDisposable
   }
 
   /// <summary>
-  /// Asks the editor.
+  /// Asks the editor something (routes that only read).
   /// </summary>
   /// <param name="route">Route, for example <c>graph/node</c>.</param>
   /// <param name="parameters">Query parameters by name; null values are left out.</param>
   /// <param name="cancellationToken">Cancels the request.</param>
   /// <returns>JSON answer.</returns>
   /// <exception cref="McpException">The editor is not reachable, or answered with an error (its message is included).</exception>
-  public async Task<string> GetAsync(string route, IEnumerable<KeyValuePair<string, string?>> parameters,
-                                     CancellationToken cancellationToken)
+  public Task<string> GetAsync(string route, IEnumerable<KeyValuePair<string, string?>> parameters,
+                               CancellationToken cancellationToken) =>
+    SendAsync(HttpMethod.Get, route, parameters, cancellationToken);
+
+  /// <summary>
+  /// Tells the editor to do something (routes that write files).
+  /// </summary>
+  /// <param name="route">Route, for example <c>export</c>.</param>
+  /// <param name="parameters">Query parameters by name; null values are left out.</param>
+  /// <param name="cancellationToken">Cancels the request.</param>
+  /// <returns>JSON answer.</returns>
+  /// <exception cref="McpException">The editor is not reachable, or answered with an error (its message is included).</exception>
+  public Task<string> PostAsync(string route, IEnumerable<KeyValuePair<string, string?>> parameters,
+                                CancellationToken cancellationToken) =>
+    SendAsync(HttpMethod.Post, route, parameters, cancellationToken);
+
+  /// <summary>
+  /// Sends a request; a POST carries the header the editor requires.
+  /// </summary>
+  /// <param name="method">HTTP method.</param>
+  /// <param name="route">Route.</param>
+  /// <param name="parameters">Query parameters by name; null values are left out.</param>
+  /// <param name="cancellationToken">Cancels the request.</param>
+  /// <returns>JSON answer.</returns>
+  /// <exception cref="McpException">The editor is not reachable, or answered with an error (its message is included).</exception>
+  private async Task<string> SendAsync(HttpMethod method, string route, IEnumerable<KeyValuePair<string, string?>> parameters,
+                                       CancellationToken cancellationToken)
   {
     string requestUri = BuildRequestUri(route, parameters);
+    using var request = new HttpRequestMessage(method, requestUri);
+    if (method == HttpMethod.Post) request.Headers.Add(WriteHeaderName, WriteHeaderValue);
+
     HttpResponseMessage response;
     try
     {
-      response = await _http.GetAsync(requestUri, cancellationToken).ConfigureAwait(false);
+      response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
     catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
     {

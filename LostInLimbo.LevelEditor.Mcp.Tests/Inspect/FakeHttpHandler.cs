@@ -21,6 +21,12 @@ internal sealed class FakeHttpHandler : HttpMessageHandler
   /// <summary>Absolute addresses of the requests, in order.</summary>
   public List<Uri> Requests { get; } = [];
 
+  /// <summary>Method of the last request; null before the first.</summary>
+  public HttpMethod? LastMethod { get; private set; }
+
+  /// <summary>Value of the inspection header of the last request; null when it had none.</summary>
+  public string? LastInspectHeader { get; private set; }
+
   /// <summary>Address of the last request, relative to the base address (route and query).</summary>
   public string LastPathAndQuery => Requests[^1].PathAndQuery.TrimStart('/');
 
@@ -29,6 +35,8 @@ internal sealed class FakeHttpHandler : HttpMessageHandler
   {
     cancellationToken.ThrowIfCancellationRequested();
     Requests.Add(request.RequestUri ?? throw new InvalidOperationException("Request without an address."));
+    LastMethod = request.Method;
+    LastInspectHeader = request.Headers.TryGetValues("X-Lil-Inspect", out IEnumerable<string>? values) ? values.Single() : null;
     if (RefuseConnection) throw new HttpRequestException("Connection refused (fake).");
 
     return Task.FromResult(new HttpResponseMessage(StatusCode)

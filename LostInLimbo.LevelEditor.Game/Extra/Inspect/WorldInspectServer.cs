@@ -17,8 +17,8 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Listens on <c>http://localhost:{port}/</c> (GET only, local clients only); try <c>/help</c>. Created by the editor in
-/// Debug builds only. <see cref="Update"/> must be called every frame on the game thread: it takes the snapshot that
+/// Listens on <c>http://localhost:{port}/</c> (local clients only, no foreign web pages; see
+/// <see cref="InspectRequestGuard"/>); try <c>/help</c>. Created by the editor in Debug builds only. <see cref="Update"/> must be called every frame on the game thread: it takes the snapshot that
 /// waiting requests are answered from. Everything else runs on pool threads and only reads the snapshot.
 /// </para>
 /// <para>Failing to listen (port in use) is logged and leaves the editor running without the endpoint.</para>
@@ -30,12 +30,6 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
 
   /// <summary>Longest wait for the game thread to take a snapshot.</summary>
   private static readonly TimeSpan SnapshotTimeout = TimeSpan.FromSeconds(5);
-
-  /// <summary>HTTP status code for a non-local client.</summary>
-  private const int Forbidden = 403;
-
-  /// <summary>HTTP status code for a method other than GET.</summary>
-  private const int MethodNotAllowed = 405;
 
   /// <summary>Level generation service the snapshots are taken from.</summary>
   private readonly ILevelGenService _levelGenService;
@@ -168,17 +162,26 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
       HttpListenerRequest httpRequest = context.Request;
       if (!httpRequest.IsLocal)
       {
-        response = InspectResponse.Error(Forbidden, "Only local clients may inspect the world.");
-      }
-      else if (!string.Equals(httpRequest.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase))
-      {
-        response = InspectResponse.Error(MethodNotAllowed, "Only GET is supported.");
+        response = InspectResponse.Error(InspectRequestGuard.Forbidden, "Only local clients may inspect the world.");
       }
       else
       {
         InspectRequest request = InspectRequest.Create(httpRequest.Url?.AbsolutePath, QueryOf(httpRequest.QueryString));
-        InspectSnapshot snapshot = await _pump.Request().WaitAsync(SnapshotTimeout, stopping).ConfigureAwait(false);
-        response = _inspector.Handle(request, snapshot);
+        InspectResponse? refusal = InspectRequestGuard.Check(
+          httpRequest.HttpMethod, request.Route, Port, httpRequest.Headers["Origin"], httpRequest.Headers["Sec-Fetch-Site"],
+          httpRequest.Headers[InspectRequestGuard.HeaderName]);
+        if (refusal != null)
+        {
+          Log.Debug($"World inspection: refused {httpRequest.HttpMethod} {request.Route} ({refusal.StatusCode}).");
+          if (refusal.StatusCode == InspectRequestGuard.MethodNotAllowed)
+            context.Response.Headers["Allow"] = WorldInspector.MethodOf(request.Route);
+          response = refusal;
+        }
+        else
+        {
+          InspectSnapshot snapshot = await _pump.Request().WaitAsync(SnapshotTimeout, stopping).ConfigureAwait(false);
+          response = _inspector.Handle(request, snapshot);
+        }
       }
     }
     catch (TimeoutException)

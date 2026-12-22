@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -45,16 +46,18 @@ public sealed class WorldInspector
   /// <summary>Message of requests that need a world when there is none.</summary>
   private const string NoWorldMessage = "No generated world. Generate a level first (or Step once).";
 
-  /// <summary>Opens a file for writing; replaced in tests.</summary>
-  private readonly Func<string, Stream> _openWrite;
+  /// <summary>Writes a world to a file and returns the file's size; replaced in tests.</summary>
+  private readonly Func<string, LilWorld, long> _writeFile;
 
   /// <summary>
   /// Creates the inspector.
   /// </summary>
-  /// <param name="openWrite">Opens a file for writing (export); null for <see cref="File.Create(string)"/>.</param>
-  public WorldInspector(Func<string, Stream>? openWrite = null)
+  /// <param name="writeFile">
+  /// Writes a world to a file and returns the file's size (export); null for <see cref="WorldFileWriter.Write"/>.
+  /// </param>
+  public WorldInspector(Func<string, LilWorld, long>? writeFile = null)
   {
-    _openWrite = openWrite ?? File.Create;
+    _writeFile = writeFile ?? WorldFileWriter.Write;
   }
 
   /// <summary>Kinds accepted by <c>map/objects</c> and <c>map/object</c>. Declared before <see cref="Routes"/>, which uses it.</summary>
@@ -84,8 +87,18 @@ public sealed class WorldInspector
         "space, box=x,y,z,sizeX,sizeY,sizeZ, includeEmpty, faces, limit"),
     new("map/cell", "One cell with its six faces, owning area and feature.", "space, cell=x,y,z"),
     new("map/chunks", "Chunks of a space with their revisions (paged).", "space, offset, limit"),
-    new("export", "Writes the world as a binary LevelGen world file.", "path (absolute)"),
+    new("export", "Writes the world as a binary LevelGen world file, replacing an existing one. " +
+                  $"Needs the header '{InspectRequestGuard.HeaderName}: {InspectRequestGuard.HeaderValue}'.",
+        "path (absolute)", InspectRequestGuard.WriteMethod),
   ];
+
+  /// <summary>
+  /// HTTP method a route needs.
+  /// </summary>
+  /// <param name="route">Route, normalized (see <see cref="InspectRequest.Route"/>).</param>
+  /// <returns>Method; the reading one for an unknown route, so that it gets as far as the "unknown route" answer.</returns>
+  public static string MethodOf(string route) =>
+    Routes.FirstOrDefault(known => known.Route == route)?.Method ?? InspectRequestGuard.ReadMethod;
 
   /// <summary>
   /// Answers a request.
@@ -583,9 +596,7 @@ public sealed class WorldInspector
 
     try
     {
-      using Stream stream = _openWrite(path);
-      LevelGenWorldSerializer.Write(world, stream);
-      return new DatInspectExport(path, stream.Length);
+      return new DatInspectExport(path, _writeFile(path, world));
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
     {
