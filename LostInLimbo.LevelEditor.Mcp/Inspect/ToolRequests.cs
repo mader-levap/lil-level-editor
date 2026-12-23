@@ -24,6 +24,19 @@ internal static class ToolRequests
     client.GetAsync(route, Pairs(parameters), cancellationToken);
 
   /// <summary>
+  /// Asks the editor for a picture.
+  /// </summary>
+  /// <param name="client">Client of the editor endpoint.</param>
+  /// <param name="route">Route.</param>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <param name="parameters">Parameters as name, value pairs; null values are left out.</param>
+  /// <returns>Picture file and its MIME type.</returns>
+  public static Task<(byte[] Bytes, string MimeType)> GetImage(this EditorInspectClient client, string route,
+                                                               CancellationToken cancellationToken,
+                                                               params (string Name, string? Value)[] parameters) =>
+    client.GetImageAsync(route, Pairs(parameters), cancellationToken);
+
+  /// <summary>
   /// Tells the editor to do something.
   /// </summary>
   /// <param name="client">Client of the editor endpoint.</param>

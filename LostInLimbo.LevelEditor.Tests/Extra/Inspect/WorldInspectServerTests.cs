@@ -231,6 +231,18 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task Screenshot_IsAPictureFile()
+  {
+    // Act
+    using HttpResponseMessage answer = await Send(HttpMethod.Get, $"http://localhost:{_server.Port}/screenshot?maxWidth=100");
+
+    // Assert: PNG content, told by its type and its first bytes.
+    Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+    Assert.Equal("image/png", answer.Content.Headers.ContentType?.MediaType);
+    Assert.Equal([0x89, (byte)'P', (byte)'N', (byte)'G'], (await answer.Content.ReadAsByteArrayAsync())[..4]);
+  }
+
+  [Fact]
   public async Task Status_PlainGet_Answered()
   {
     // Act: What curl sends.

@@ -173,7 +173,8 @@ public sealed record InspectRequest(string Route, IReadOnlyDictionary<string, st
 /// </summary>
 /// <param name="StatusCode">HTTP status code.</param>
 /// <param name="Json">JSON body.</param>
-public sealed record InspectResponse(int StatusCode, string Json)
+/// <param name="Png">Picture to send instead of <paramref name="Json"/>; null for a normal answer.</param>
+public sealed record InspectResponse(int StatusCode, string Json, byte[]? Png = null)
 {
   /// <summary>HTTP status code of a successful answer.</summary>
   public const int Ok = 200;
@@ -196,9 +197,10 @@ public sealed record InspectResponse(int StatusCode, string Json)
   /// <summary>
   /// Creates a successful answer.
   /// </summary>
-  /// <param name="value">Value to serialize.</param>
+  /// <param name="value">Value to serialize, or an <see cref="InspectPicture"/>.</param>
   /// <returns>Answer.</returns>
-  public static InspectResponse Success(object value) => new(Ok, InspectJson.Serialize(value));
+  public static InspectResponse Success(object value) =>
+    value is InspectPicture picture ? new(Ok, string.Empty, picture.Png) : new(Ok, InspectJson.Serialize(value));
 
   /// <summary>
   /// Creates an error answer <c>{ "error": message }</c>.
@@ -209,6 +211,12 @@ public sealed record InspectResponse(int StatusCode, string Json)
   public static InspectResponse Error(int statusCode, string message) =>
     new(statusCode, InspectJson.Serialize(new Dictionary<string, string> { ["error"] = message }));
 }
+
+/// <summary>
+/// Answer that is a picture.
+/// </summary>
+/// <param name="Png">PNG file.</param>
+public sealed record InspectPicture(byte[] Png);
 
 /// <summary>
 /// A request the inspector cannot answer, with the HTTP status code to report.

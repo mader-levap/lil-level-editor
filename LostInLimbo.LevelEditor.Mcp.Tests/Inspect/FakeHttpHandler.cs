@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 
 namespace LostInLimbo.LevelEditor.Mcp.Tests.Inspect;
@@ -14,6 +15,9 @@ internal sealed class FakeHttpHandler : HttpMessageHandler
 
   /// <summary>Body of the scripted answer.</summary>
   public string Body { get; set; } = "{}";
+
+  /// <summary>Picture to answer with instead of <see cref="Body"/>; null for none.</summary>
+  public byte[]? Picture { get; set; }
 
   /// <summary>Whether requests fail as if the connection was refused.</summary>
   public bool RefuseConnection { get; set; }
@@ -38,6 +42,13 @@ internal sealed class FakeHttpHandler : HttpMessageHandler
     LastMethod = request.Method;
     LastInspectHeader = request.Headers.TryGetValues("X-Lil-Inspect", out IEnumerable<string>? values) ? values.Single() : null;
     if (RefuseConnection) throw new HttpRequestException("Connection refused (fake).");
+
+    if (Picture != null)
+    {
+      var content = new ByteArrayContent(Picture);
+      content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+      return Task.FromResult(new HttpResponseMessage(StatusCode) { Content = content });
+    }
 
     return Task.FromResult(new HttpResponseMessage(StatusCode)
     {

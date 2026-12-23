@@ -1,4 +1,5 @@
 using LostInLimbo.LevelEditor.Extra.Inspect;
+using LostInLimbo.LevelEditor.Extra.Screenshot;
 using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelEditor.Ui.Main;
@@ -29,6 +30,9 @@ internal sealed class FakeInspectHost
   /// <summary>Control of menu and dialogs.</summary>
   public FakeEditorUiControl Ui { get; } = new();
 
+  /// <summary>Source of pictures.</summary>
+  public FakeScreenshotSource Screenshots { get; } = new();
+
   /// <summary>Reads a map file.</summary>
   public Func<string, ImportedMap> ReadMap { get; set; } = path => new ImportedMap(path, new LilWorld(), [], null);
 
@@ -53,6 +57,7 @@ internal sealed class FakeInspectHost
     {
       FindLevelGen = () => HasUi ? LevelGen : null,
       FindUi = () => HasUi ? Ui : null,
+      FindScreenshots = () => HasUi ? Screenshots : null,
       IsModalOpen = () => IsModalOpen,
       IsMachinimaPlaying = () => IsPlaying,
       ReadMap = path => ReadMap(path),
@@ -89,6 +94,38 @@ internal sealed class FakeInspectHost
     Pump(actions.HandleAsync(
       InspectRequest.Create(route, parameters.Select(pair => new KeyValuePair<string, string>(pair.Name, pair.Value))),
       CancellationToken.None));
+}
+
+/// <summary>
+/// Scriptable <see cref="IScreenshotSource"/> with a gray full HD frame.
+/// </summary>
+internal sealed class FakeScreenshotSource : IScreenshotSource
+{
+  /// <summary>Width of the frame.</summary>
+  private const int Width = 1920;
+
+  /// <summary>Height of the frame.</summary>
+  private const int Height = 1080;
+
+  /// <inheritdoc />
+  public bool IsMinimized { get; set; }
+
+  /// <summary>Whether frames are drawn at all.</summary>
+  public bool Draws { get; set; } = true;
+
+  /// <summary>For each request, whether the UI was asked for.</summary>
+  public List<bool> Requests { get; } = [];
+
+  /// <inheritdoc />
+  public Task<FramePixels> CaptureAsync(bool withUi, CancellationToken cancellationToken)
+  {
+    Requests.Add(withUi);
+    if (Draws) return Task.FromResult(new FramePixels(Width, Height, Width * 4, EnPixelOrder.Rgba, new byte[Width * Height * 4]));
+
+    var never = new TaskCompletionSource<FramePixels>();
+    cancellationToken.Register(() => never.TrySetCanceled(cancellationToken));
+    return never.Task;
+  }
 }
 
 /// <summary>

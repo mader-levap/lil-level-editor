@@ -98,7 +98,25 @@ public sealed class EditorInspectClient : IDisposable
   /// <exception cref="McpException">The editor is not reachable, or answered with an error (its message is included).</exception>
   public Task<string> GetAsync(string route, IEnumerable<KeyValuePair<string, string?>> parameters,
                                CancellationToken cancellationToken) =>
-    SendAsync(HttpMethod.Get, route, parameters, cancellationToken);
+    SendAsync(HttpMethod.Get, route, parameters, ReadText, cancellationToken);
+
+  /// <summary>
+  /// Asks the editor for a picture.
+  /// </summary>
+  /// <param name="route">Route, for example <c>screenshot</c>.</param>
+  /// <param name="parameters">Query parameters by name; null values are left out.</param>
+  /// <param name="cancellationToken">Cancels the request.</param>
+  /// <returns>Picture file and its MIME type.</returns>
+  /// <exception cref="McpException">The editor is not reachable, answered with an error, or without a picture.</exception>
+  public Task<(byte[] Bytes, string MimeType)> GetImageAsync(string route, IEnumerable<KeyValuePair<string, string?>> parameters,
+                                                             CancellationToken cancellationToken) =>
+    SendAsync(HttpMethod.Get, route, parameters, async (content, stopping) =>
+    {
+      string? mimeType = content.Headers.ContentType?.MediaType;
+      if (mimeType?.StartsWith("image/", StringComparison.Ordinal) != true)
+        throw new McpException($"The editor answered '{route}' without a picture ({mimeType}).");
+      return (await content.ReadAsByteArrayAsync(stopping).ConfigureAwait(false), mimeType);
+    }, cancellationToken);
 
   /// <summary>
   /// Tells the editor to do something (routes that write files or operate generation).
@@ -110,7 +128,16 @@ public sealed class EditorInspectClient : IDisposable
   /// <exception cref="McpException">The editor is not reachable, or answered with an error (its message is included).</exception>
   public Task<string> PostAsync(string route, IEnumerable<KeyValuePair<string, string?>> parameters,
                                 CancellationToken cancellationToken) =>
-    SendAsync(HttpMethod.Post, route, parameters, cancellationToken);
+    SendAsync(HttpMethod.Post, route, parameters, ReadText, cancellationToken);
+
+  /// <summary>
+  /// Reads a JSON answer.
+  /// </summary>
+  /// <param name="content">Body.</param>
+  /// <param name="cancellationToken">Cancels the request.</param>
+  /// <returns>JSON.</returns>
+  private static Task<string> ReadText(HttpContent content, CancellationToken cancellationToken) =>
+    content.ReadAsStringAsync(cancellationToken);
 
   /// <summary>
   /// Sends a request; a POST carries the header the editor requires.
@@ -118,11 +145,13 @@ public sealed class EditorInspectClient : IDisposable
   /// <param name="method">HTTP method.</param>
   /// <param name="route">Route.</param>
   /// <param name="parameters">Query parameters by name; null values are left out.</param>
+  /// <param name="read">Reads the body of a successful answer.</param>
   /// <param name="cancellationToken">Cancels the request.</param>
-  /// <returns>JSON answer.</returns>
+  /// <typeparam name="T">Type of the answer.</typeparam>
+  /// <returns>Answer.</returns>
   /// <exception cref="McpException">The editor is not reachable, or answered with an error (its message is included).</exception>
-  private async Task<string> SendAsync(HttpMethod method, string route, IEnumerable<KeyValuePair<string, string?>> parameters,
-                                       CancellationToken cancellationToken)
+  private async Task<T> SendAsync<T>(HttpMethod method, string route, IEnumerable<KeyValuePair<string, string?>> parameters,
+                                     Func<HttpContent, CancellationToken, Task<T>> read, CancellationToken cancellationToken)
   {
     string requestUri = BuildRequestUri(route, parameters);
     using var request = new HttpRequestMessage(method, requestUri);
@@ -143,10 +172,9 @@ public sealed class EditorInspectClient : IDisposable
 
     using (response)
     {
+      if (response.IsSuccessStatusCode) return await read(response.Content, cancellationToken).ConfigureAwait(false);
       string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-      if (!response.IsSuccessStatusCode)
-        throw new McpException($"The editor answered {(int)response.StatusCode} for '{requestUri}': {body}");
-      return body;
+      throw new McpException($"The editor answered {(int)response.StatusCode} for '{requestUri}': {body}");
     }
   }
 

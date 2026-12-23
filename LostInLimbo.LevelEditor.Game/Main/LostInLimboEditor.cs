@@ -5,6 +5,7 @@ using Gum;
 using LostInLimbo.LevelEditor.Extra.Inspect;
 using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
+using LostInLimbo.LevelEditor.Extra.Screenshot;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.FrameRate;
@@ -63,6 +64,9 @@ public sealed class LostInLimboEditor : Game
   /// <see cref="Destroy"/>.
   /// </summary>
   private WorldInspectServer? _inspectServer;
+
+  /// <summary>Takes pictures for the world inspection; null in Release builds and before Gum is initialized.</summary>
+  private ScreenshotService? _screenshots;
 
   /// <summary>Applies the UI scale option to Gum; created once Gum is initialized.</summary>
   private GumUiScaler? _uiScaler;
@@ -205,6 +209,7 @@ public sealed class LostInLimboEditor : Game
     {
       FindLevelGen = () => Services.GetService<ILevelGenControl>(),
       FindUi = () => Services.GetService<IEditorUiControl>(),
+      FindScreenshots = () => _screenshots,
       IsModalOpen = () => modalState.IsOpen,
       IsMachinimaPlaying = () => playbackState.IsPlaying,
       ReadMap = mapFileService.Read,
@@ -274,7 +279,15 @@ public sealed class LostInLimboEditor : Game
     if (_gumInitialized) return;
     if (SceneSystem.GraphicsCompositor?.Game is null) return;
 
+#if DEBUG
+    // Pictures for the world inspection, with and without the UI: one copy before Gum's renderer, one after it.
+    _screenshots = new ScreenshotService(() => Window.IsMinimized);
+    _screenshots.AddBeforeUi(SceneSystem.GraphicsCompositor);
+#endif
     GumService.Default.Initialize(this);
+#if DEBUG
+    _screenshots.AddAfterUi(SceneSystem.GraphicsCompositor);
+#endif
     GumService.Default.UseKeyboardDefaults();
     // Theme must be applied before any Forms control is created (UiMain builds the UI later).
     EditorTheme.Apply(EditorPalette.Default);
@@ -317,6 +330,8 @@ public sealed class LostInLimboEditor : Game
     _frameRateLimiter = null;
     _inspectServer?.Dispose();
     _inspectServer = null;
+    _screenshots?.Dispose();
+    _screenshots = null;
     base.Destroy();
   }
 }

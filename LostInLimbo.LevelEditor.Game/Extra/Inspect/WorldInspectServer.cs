@@ -231,9 +231,9 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   {
     try
     {
-      byte[] body = Encoding.UTF8.GetBytes(response.Json);
+      byte[] body = response.Png ?? Encoding.UTF8.GetBytes(response.Json);
       context.Response.StatusCode = response.StatusCode;
-      context.Response.ContentType = "application/json; charset=utf-8";
+      context.Response.ContentType = response.Png != null ? "image/png" : "application/json; charset=utf-8";
       context.Response.ContentLength64 = body.Length;
       await context.Response.OutputStream.WriteAsync(body).ConfigureAwait(false);
       context.Response.Close();

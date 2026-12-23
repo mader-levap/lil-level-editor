@@ -33,7 +33,8 @@ lil-level-editor/
 │  │  └ Shaders/                          - Our shaders (.sdsl): plain text, compiled by the build; no Game Studio step.
 │  ├ Extra/                               - Extra code handling various side things like machinima.
 │  │  ├ Inspect/                          - World inspection: local HTTP endpoint (Debug builds only) over the generated world, and to operate the editor.
-│  │  └ Machinima/                        - Scripted camera clips; animations are JSON files (see Docs/Extra/MACHINIMA.md).
+│  │  ├ Machinima/                        - Scripted camera clips; animations are JSON files (see Docs/Extra/MACHINIMA.md).
+│  │  └ Screenshot/                       - Pictures of the editor for the world inspection.
 │  ├ Input/                               - Input handling.
 │  ├ Main/                                - Main start point.
 │  └ Resources/                           - Raw imported files, usually binary (textures, sounds, meshes etc).
@@ -221,6 +222,7 @@ You can do live testing (opening app on your own and doing app tests), but ask f
 The generation tools of the `lil-editor` MCP server need no mouse or keyboard. They replace the level on screen and change the forms, so use them on an editor the user has open only when the task calls for it.
 
 Notes and quirks:
+- To look at the app, use the `screenshot` tool: it needs no mouse, keyboard or focus.
 - After starting app wait for 5 seconds. App starts quickly.
 - Window resize is janky (and sometimes outright buggy). Wait second or so after resize before taking screenshot.
 
@@ -244,10 +246,11 @@ Debug builds of the editor serve the generated world on `http://localhost:47811/
 - Which requests are accepted is decided by `InspectRequestGuard`: requests of foreign web pages are refused, routes that only read need GET, and those that write or change something need POST with the header `X-Lil-Inspect: 1`, so that no web page can use them. Keep it that way for new routes.
 - Answers come from one snapshot taken on the game thread (`GameThreadQueue`); queries and serialization run on pool threads and only read the shared world.
 - A route that changes something is refused while the user could not do the same: while the main menu or a dialog is open (`ui_state`, `dialog_answer`, `menu_close` are the way out), and while a machinima plays. `InspectGate` checks that; each route says in its `InspectRoute` what blocks it (`EnInspectBlock`).
+- `screenshot` shows the window, or with `ui=false` the 3D view without UI, as a PNG picture (`Extra/Screenshot/`). It needs no focus and may be covered by other windows, but nothing is drawn while the window is minimized. Without MCP: `curl -o shot.png http://localhost:47811/screenshot`.
 - An export follows the rules of the Maps panel: `.lilmap` extension, an existing file is replaced only with `overwrite`, and the status log tells the user.
 - Generation commands (`InspectCommands`) also run on the game thread, and only through `ILevelGenControl`, which `LevelGenTransport` implements. Never call the commands of `ILevelGenService` directly: buttons, forms, camera and status log would not follow. A command is accepted exactly when its button is enabled.
 - A run ends within a second, so a separate call to pause or stop it comes too late. Use `then` (and `afterMs`) of `generation_start`.
-- Queries about the world live in `WorldInspector`, everything else in areas (`IInspectArea`: `InspectCommands`, `InspectExport`, `InspectUi`), listed in `InspectActions`. All are engine-free and tested; they reach the UI only through control interfaces that `UiMain` registers as services (`ILevelGenControl`, `IEditorUiControl`).
+- Queries about the world live in `WorldInspector`, everything else in areas (`IInspectArea`: `InspectCommands`, `InspectExport`, `InspectUi`, `InspectScreenshot`), listed in `InspectActions`. All are engine-free and tested; they reach the UI only through control interfaces that `UiMain` registers as services (`ILevelGenControl`, `IEditorUiControl`).
 - To add a route: put it into the `AllRoutes` of its area and add the matching tool in `LostInLimbo.LevelEditor.Mcp/Inspect/`. A tool is named like its route, with `_` for `/` and `-`. `InspectActionsTests` checks every route for its tool and for what blocks it.
 
 ### Crashes

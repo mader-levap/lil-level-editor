@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using LostInLimbo.LevelEditor.Extra.Screenshot;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
@@ -18,6 +19,9 @@ public sealed class InspectHost
 
   /// <summary>Finds the control of menu and dialogs; returns null while there is no UI.</summary>
   public required Func<IEditorUiControl?> FindUi { get; init; }
+
+  /// <summary>Finds what takes pictures; returns null while nothing is drawn yet.</summary>
+  public required Func<IScreenshotSource?> FindScreenshots { get; init; }
 
   /// <summary>Tells whether the main menu or a dialog is open.</summary>
   public required Func<bool> IsModalOpen { get; init; }
