@@ -15,9 +15,10 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 /// <remarks>
 /// A material's colour is a parameter shared by every entity using it, so each colour gets its own
 /// material. Each kind compiles one shader permutation on first use; further colours only add parameters.
-/// See <c>Docs/STRIDE-RENDERING.md</c>, section 1.
+/// See <c>Docs/STRIDE-RENDERING.md</c>, section 1, and section 8 for the textured ones.
+/// Owns the pattern textures and disposes them.
 /// </remarks>
-public sealed class LevelMaterials
+public sealed class LevelMaterials : IDisposable
 {
   /// <summary>Glossiness of standard materials (0 = matte, 1 = mirror).</summary>
   private const float StandardGlossiness = 0.3f;
@@ -52,15 +53,24 @@ public sealed class LevelMaterials
   /// <summary>Created materials by kind and colour.</summary>
   private readonly Dictionary<(EnMaterialKind Kind, Color Color), Material> _cache = [];
 
+  /// <summary>Created textured materials by image, size and tint.</summary>
+  private readonly Dictionary<(string File, float SizeMetres, Color Tint), Material> _texturedCache = [];
+
+  /// <summary>Textures of the textured materials.</summary>
+  private readonly PatternTextures _textures;
+
   /// <summary>
   /// Creates the material cache.
   /// </summary>
   /// <param name="graphicsDevice">Graphics device.</param>
   /// <param name="content">Content manager.</param>
-  public LevelMaterials(GraphicsDevice graphicsDevice, ContentManager content)
+  /// <param name="warn">Called once for each pattern image that can't be used.</param>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public LevelMaterials(GraphicsDevice graphicsDevice, ContentManager content, Action<string> warn)
   {
     _graphicsDevice = graphicsDevice ?? throw new ArgumentNullException(nameof(graphicsDevice));
     _content = content ?? throw new ArgumentNullException(nameof(content));
+    _textures = new PatternTextures(graphicsDevice, warn);
   }
 
   /// <summary>
@@ -79,6 +89,65 @@ public sealed class LevelMaterials
   }
 
   /// <summary>
+  /// Gets a lit material like <see cref="EnMaterialKind.Standard"/> with a tinted pattern, creating it on first request.
+  /// The pattern follows the world position, so it runs on across surfaces of any size; they must be aligned with the world's
+  /// axes.
+  /// </summary>
+  /// <param name="file">File name of the pattern image (see <see cref="PatternImages"/>).</param>
+  /// <param name="sizeMetres">Edge length of one repeat, metres.</param>
+  /// <param name="tint">Colour (sRGB) the pattern is multiplied by.</param>
+  /// <returns>Shared material, do not change its parameters; the flat one of the tint when the image can't be used.</returns>
+  /// <exception cref="ObjectDisposedException">The cache was disposed.</exception>
+  public Material GetTextured(string file, float sizeMetres, Color tint)
+  {
+    if (_textures.Get(file) is not { } texture) return Get(EnMaterialKind.Standard, tint);
+    if (_texturedCache.TryGetValue((file, sizeMetres, tint), out Material? material)) return material;
+
+    var descriptor = new MaterialDescriptor { Attributes = StandardAttributes(TiledPattern(texture, tint)) };
+    material = Material.New(_graphicsDevice, descriptor, _content);
+    // A parameter, not part of the shader: every other size would compile a shader of its own.
+    foreach (MaterialPass pass in material.Passes) pass.Parameters.Set(ComputeColorWorldTiledKeys.TextureSize, sizeMetres);
+    _texturedCache[(file, sizeMetres, tint)] = material;
+    return material;
+  }
+
+  /// <summary>
+  /// Disposes the pattern textures. Nothing drawn may use the textured materials any more.
+  /// </summary>
+  public void Dispose() => _textures.Dispose();
+
+  /// <summary>
+  /// Creates the colour of a tinted pattern, placed by the shader <c>ComputeColorWorldTiled</c>.
+  /// </summary>
+  /// <param name="texture">Pattern.</param>
+  /// <param name="tint">Colour (sRGB).</param>
+  /// <returns>The colour source.</returns>
+  private static ComputeBinaryColor TiledPattern(Texture texture, Color tint)
+  {
+    var parameter = new ComputeColorParameterTexture();
+    parameter.Texture.Texture = texture;
+    var pattern = new ComputeShaderClassColor { MixinReference = "ComputeColorWorldTiled" };
+    // In the order of the shader's parameters.
+    pattern.Generics.Add("TTexture", parameter);
+    pattern.Generics.Add("TSampler", new ComputeColorParameterSampler());
+    return new ComputeBinaryColor(pattern, new ComputeColor(tint), BinaryOperator.Multiply);
+  }
+
+  /// <summary>
+  /// Creates the attributes of a lit, non-metallic surface.
+  /// </summary>
+  /// <param name="color">Colour of the surface.</param>
+  /// <returns>Material attributes.</returns>
+  private static MaterialAttributes StandardAttributes(IComputeColor color) => new()
+  {
+    Diffuse = new MaterialDiffuseMapFeature(color),
+    DiffuseModel = new MaterialDiffuseLambertModelFeature(),
+    MicroSurface = new MaterialGlossinessMapFeature(new ComputeFloat(StandardGlossiness)),
+    Specular = new MaterialMetalnessMapFeature(new ComputeFloat(Metalness)),
+    SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
+  };
+
+  /// <summary>
   /// Creates the descriptor of a material kind.
   /// </summary>
   /// <param name="kind">Material kind.</param>
@@ -89,14 +158,7 @@ public sealed class LevelMaterials
   {
     MaterialAttributes attributes = kind switch
     {
-      EnMaterialKind.Standard => new MaterialAttributes
-      {
-        Diffuse = new MaterialDiffuseMapFeature(new ComputeColor(color)),
-        DiffuseModel = new MaterialDiffuseLambertModelFeature(),
-        MicroSurface = new MaterialGlossinessMapFeature(new ComputeFloat(StandardGlossiness)),
-        Specular = new MaterialMetalnessMapFeature(new ComputeFloat(Metalness)),
-        SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
-      },
+      EnMaterialKind.Standard => StandardAttributes(new ComputeColor(color)),
       EnMaterialKind.Unlit => new MaterialAttributes
       {
         Diffuse = new MaterialDiffuseMapFeature(new ComputeColor(Color.Black)),

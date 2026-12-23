@@ -43,5 +43,9 @@
     <!-- Theme fonts (Inter + its OFL license), loaded by Ui/Gum/Theme/EditorTheme.cs. Same pattern as icons. -->
     <None Remove="Resources\Fonts\**" />
     <None Include="Resources\Fonts\**\*.*" Link="GumContent\Fonts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+
+    <!-- Patterns of level surfaces, loaded by Services/LevelReal/Shell/PatternImages.cs. Same pattern as icons. -->
+    <None Remove="Resources\Game\AdvPlaceholder\**" />
+    <None Include="Resources\Game\AdvPlaceholder\**\*.png" Link="LevelContent\AdvPlaceholder\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

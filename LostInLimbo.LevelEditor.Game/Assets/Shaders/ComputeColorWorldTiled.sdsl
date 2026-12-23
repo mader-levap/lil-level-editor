@@ -1,0 +1,36 @@
+/// <summary>
+/// Samples a texture by world position, so neighbouring axis-aligned surfaces of any size continue one pattern.
+/// </summary>
+/// <remarks>
+/// TTexture: generic LinkType - the texture to sample. TSampler: generic LinkType - its sampler (wrapping).
+/// Surfaces must be axis-aligned. Walls: image up = world up, unmirrored seen from the front.
+/// Floors: image up = world -Z (library north) seen from above. Ceilings: image up = world +Z seen from below.
+/// </remarks>
+shader ComputeColorWorldTiled<LinkType TTexture, LinkType TSampler> : ComputeColor, PositionStream4, NormalStream,
+                                                                      DynamicTexture<TTexture, PerMaterial>,
+                                                                      DynamicSampler<TSampler, PerMaterial>
+{
+    cbuffer PerMaterial
+    {
+        // Edge length of one texture repeat, in metres.
+        stage float TextureSize = 1.0f;
+    }
+
+    override float4 Compute()
+    {
+        float3 position = streams.PositionWS.xyz;
+        float3 normal = streams.meshNormalWS;
+        float2 uv;
+        if (abs(normal.y) > 0.5f)
+        {
+            uv = float2(position.x, normal.y > 0.0f ? position.z : -position.z);
+        }
+        else
+        {
+            // Exact axis, so interpolation noise in the normal cannot shift the pattern far from the origin.
+            float2 axis = round(normal.xz);
+            uv = float2(position.x * axis.y - position.z * axis.x, -position.y);
+        }
+        return Texture.Sample(Sampler, uv / TextureSize);
+    }
+};

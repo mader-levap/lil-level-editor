@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
+using Stride.Core.Mathematics;
+using Stride.Graphics;
+
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+
+/// <summary>
+/// Reads the pattern images of level surfaces from disk.
+/// </summary>
+/// <remarks>
+/// They are plain PNG files, not Stride assets: the Game project copies <c>Resources/Game/AdvPlaceholder/Geometry/*.png</c> to
+/// <see cref="ContentFolder"/> in the output folder. A changed file shows after a restart.
+/// </remarks>
+public static class PatternImages
+{
+  /// <summary>Folder (relative to the application base directory) that holds the images.</summary>
+  public static readonly string ContentFolder = Path.Combine("LevelContent", "AdvPlaceholder", "Geometry");
+
+  /// <summary>
+  /// Resolves the absolute path of an image.
+  /// </summary>
+  /// <param name="file">File name, for example <c>Plain.png</c>.</param>
+  /// <returns>Absolute path.</returns>
+  /// <exception cref="ArgumentException"><paramref name="file"/> is null, empty or whitespace.</exception>
+  public static string ResolvePath(string file)
+  {
+    ArgumentException.ThrowIfNullOrWhiteSpace(file);
+    return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ContentFolder, file));
+  }
+
+  /// <summary>
+  /// Reads an image and makes its mipmaps.
+  /// </summary>
+  /// <param name="path">Path of a PNG file whose sides are powers of two.</param>
+  /// <param name="levels">The image and its smaller versions (<see cref="MipmapChain"/>); null when it can't be used.</param>
+  /// <param name="problem">Why it can't be used; null when it can.</param>
+  /// <returns>Whether the image can be used.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
+  public static bool TryRead(string path, [NotNullWhen(true)] out IReadOnlyList<MipmapLevel>? levels, [NotNullWhen(false)] out string? problem)
+  {
+    ArgumentNullException.ThrowIfNull(path);
+    try
+    {
+      levels = MipmapChain.Create(Read(path));
+      problem = null;
+      return true;
+    }
+    // Whatever is wrong with the file: Stride's reader throws different types depending on the damage.
+    catch (Exception exception)
+    {
+      levels = null;
+      problem = $"pattern {path} can't be used: {exception.Message}";
+      return false;
+    }
+  }
+
+  /// <summary>
+  /// Reads the pixels of an image file.
+  /// </summary>
+  /// <param name="path">Image file.</param>
+  /// <returns>The image.</returns>
+  /// <exception cref="InvalidDataException">The file is no image, or has an unexpected pixel format.</exception>
+  private static MipmapLevel Read(string path)
+  {
+    using FileStream stream = File.OpenRead(path);
+    using Image image = Image.Load(stream, loadAsSRGB: true) ?? throw new InvalidDataException("it is no image.");
+    PixelBuffer buffer = image.PixelBuffer[0];
+    Color[] pixels = buffer.GetPixels<Color>();
+    switch (buffer.Format)
+    {
+      case PixelFormat.R8G8B8A8_UNorm or PixelFormat.R8G8B8A8_UNorm_SRgb:
+        break;
+      case PixelFormat.B8G8R8A8_UNorm or PixelFormat.B8G8R8A8_UNorm_SRgb:
+        for (int index = 0; index < pixels.Length; index++)
+          pixels[index] = new Color(pixels[index].B, pixels[index].G, pixels[index].R, pixels[index].A);
+        break;
+      default:
+        throw new InvalidDataException($"unexpected pixel format {buffer.Format}.");
+    }
+    return new MipmapLevel(buffer.Width, buffer.Height, pixels);
+  }
+}

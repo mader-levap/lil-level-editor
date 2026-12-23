@@ -394,7 +394,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Removes everything, takes the root entity out of the scene and disposes the shared meshes.
+  /// Removes everything, takes the root entity out of the scene and disposes the shared meshes and materials.
   /// </summary>
   public void Dispose()
   {
@@ -406,6 +406,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _root = null;
     _meshes?.Dispose();
     _meshes = null;
+    _materials?.Dispose();
     _materials = null;
   }
 
@@ -954,7 +955,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
     var graphicsDevice = Require<IGraphicsDeviceService>().GraphicsDevice
       ?? throw new InvalidOperationException("LevelReal: the graphics device does not exist yet.");
-    _materials = new LevelMaterials(graphicsDevice, Require<ContentManager>());
+    _materials = new LevelMaterials(graphicsDevice, Require<ContentManager>(), problem => Log.Warning($"LevelReal: {problem}"));
     return _materials;
   }
 

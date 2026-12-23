@@ -205,7 +205,7 @@ Used in E5c: `Ui/Main/WorldLabelsScript` is added to the `UiMain` entity **in co
 
 Research for UNDERTAKING_03b, phase P1 (2026-12-22), on Stride **4.4.4**. Everything here ran in the app unless marked otherwise. The spike was removed in P3; its code is in git, in `LostInLimbo.LevelEditor.Game/Spike/` and `Assets/Spike/` (shader) of commit `a5da215`. To run it there, set the environment variable `LIL_SPIKE` to an output folder and start the editor: it writes images and `report.txt` there and closes itself. `LIL_SPIKE_ONLY=3,5` runs only those checks.
 
-The rectangle and the instanced groups are now real code: `LevelRectangle` and `UnitRectangle` (`Services/LevelReal/Conversion/`), `LevelMeshes.UnitRectangle`, `RectangleInstances` and `LevelEntities.SpawnRectangles` (`Services/LevelReal/Shell/`). `AdvPlaceholderRealizer` draws walls, slabs and fillers with them since P4. The shader and the PNG loading follow in P5.
+The rectangle and the instanced groups are now real code: `LevelRectangle` and `UnitRectangle` (`Services/LevelReal/Conversion/`), `LevelMeshes.UnitRectangle`, `RectangleInstances` and `LevelEntities.SpawnRectangles` (`Services/LevelReal/Shell/`). `AdvPlaceholderRealizer` draws walls, slabs and fillers with them since P4. Since P5 the rest is real code as well: the shader (`Assets/Shaders/ComputeColorWorldTiled.sdsl`), its material (`LevelMaterials.GetTextured`), and the PNG loading (`PatternImages`, `MipmapChain` and `PatternTextures` in `Services/LevelReal/Shell/`).
 
 ### Custom shader in a material built in code
 
@@ -225,7 +225,7 @@ The rectangle and the instanced groups are now real code: `LevelRectangle` and `
 - **Pass the `ContentManager` to `Material.New`.** Without it the first draw crashes with a `NullReferenceException` in `DescriptorSet.Record`: the specular feature's own lookup texture then stays an unloaded stand-in.
 - **A value declared in `cbuffer PerMaterial` can change at run time**, per material and without a new shader: `material.Passes[0].Parameters.Set(ComputeColorWorldTiledKeys.TextureSize, 2.0f)`. It shows in the next frame.
 - The first draw waits until the shader is compiled. With an empty cache the app started about 3 s later; there were no frames with a stand-in effect.
-- The generated key class has no XML comments, so the build shows two CS1591 warnings per shader parameter file.
+- The generated key class has no XML comments, so the build shows two CS1591 warnings per shader parameter file. A rule for that file in `.editorconfig` has no effect.
 
 ### Textures from PNG files
 
@@ -240,6 +240,7 @@ The rectangle and the instanced groups are now real code: `LevelRectangle` and `
   | mipmaps, anisotropic filter | 59.3 | 0.5 |
 
 - `Dispose` gives the memory back, once nothing drawn uses the texture any more.
+- `Image.Load` needs no graphics device, so tests can read PNGs. For a damaged one it throws; `PatternImages.TryRead` turns that into a message.
 
 ### Instancing
 

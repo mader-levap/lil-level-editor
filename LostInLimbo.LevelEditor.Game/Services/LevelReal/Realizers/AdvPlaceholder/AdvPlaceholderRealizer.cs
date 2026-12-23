@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
-using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using Stride.Engine;
 
@@ -11,7 +10,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <summary>
 /// Realizer of the placeholder room's <c>debug.*</c> keys that builds walls, slabs and fillers as production will
 /// (UNDERTAKING_03b): flat rectangles instead of boxes, only for the sides that can be seen, all of one finish in one chunk
-/// drawn together.
+/// drawn together. Each finish has a pattern (<see cref="FinishPatterns"/>).
 /// </summary>
 /// <remarks>
 /// Everything else (openings, entities, features, lights) is left to a <see cref="PlaceholderRealizer"/>, and so is a wall,
@@ -57,8 +56,9 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     foreach ((string finishKey, List<LevelRectangle> group) in rectangles.ByFinish)
     {
       string name = finishKey.Length > 0 ? finishKey : "(no finish)";
+      FinishPattern pattern = FinishPatterns.Of(finishKey);
       context.SpawnRectangles(context.ChunkEntity, name, group,
-                              context.Materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(finishKey)));
+                              context.Materials.GetTextured(pattern.File, pattern.SizeMetres, DebugAssetCatalog.FinishColor(finishKey)));
     }
     _placeholder.FinishChunk(context);
   }
