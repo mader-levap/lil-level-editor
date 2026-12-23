@@ -71,6 +71,36 @@ public sealed class InspectUiTests
     Assert.Empty(_editor.Ui.Calls);
   }
 
+  [Theory]
+  [InlineData("LevelInfo", "LevelInfo")]
+  [InlineData("machinima", "Machinima")]
+  [InlineData("none", "None")]
+  public async Task Overlay_ShownByName(string name, string expected)
+  {
+    // Act
+    InspectResponse answer = await _editor.Send(_actions, "show-overlay", ("overlay", name));
+
+    // Assert: Shown, and told as it is now.
+    Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
+    Assert.Equal([$"overlay {expected}"], _editor.Ui.Calls);
+    Assert.Equal(expected, JsonDocument.Parse(answer.Json).RootElement.GetProperty("overlay").GetString());
+  }
+
+  [Theory]
+  [InlineData(null)]
+  [InlineData("")]
+  [InlineData("Options")]
+  [InlineData("1")]
+  public async Task Overlay_UnknownName_NothingDone(string? name)
+  {
+    // Act: Missing, empty, no overlay, and the number of one.
+    InspectResponse answer = await _editor.Send(_actions, "show-overlay", name == null ? [] : [("overlay", name)]);
+
+    // Assert
+    Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
+    Assert.Empty(_editor.Ui.Calls);
+  }
+
   [Fact]
   public async Task Refusal_IsConflictWithReason()
   {

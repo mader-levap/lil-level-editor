@@ -231,6 +231,42 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
   }
 
   [Fact]
+  public async Task Quit_AnswerArrivesFirst()
+  {
+    // Arrange: Closing the editor closes the server, and with it every connection.
+    var closed = new TaskCompletionSource();
+    _editor.OnQuit = () =>
+    {
+      _server.Dispose();
+      closed.TrySetResult();
+    };
+
+    // Act
+    using HttpResponseMessage answer = await Send(HttpMethod.Post, $"http://localhost:{_server.Port}/editor/quit",
+      (InspectRequestGuard.HeaderName, InspectRequestGuard.HeaderValue));
+
+    // Assert: The whole answer, then the end.
+    Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+    Assert.Contains("quitting", await answer.Content.ReadAsStringAsync());
+    await closed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+    Assert.Equal(1, _editor.Quits);
+  }
+
+  [Theory]
+  [InlineData("GET", true)]
+  [InlineData("POST", false)]
+  public async Task Quit_NotFromATool_Refused(string method, bool withHeader)
+  {
+    // Act: A plain GET, as a link of a web page makes it, and a web form.
+    (string, string)[] headers = withHeader ? [(InspectRequestGuard.HeaderName, InspectRequestGuard.HeaderValue)] : [];
+    using HttpResponseMessage answer = await Send(new HttpMethod(method), $"http://localhost:{_server.Port}/editor/quit", headers);
+
+    // Assert
+    Assert.False(answer.IsSuccessStatusCode);
+    Assert.Equal(0, _editor.Quits);
+  }
+
+  [Fact]
   public async Task Screenshot_IsAPictureFile()
   {
     // Act

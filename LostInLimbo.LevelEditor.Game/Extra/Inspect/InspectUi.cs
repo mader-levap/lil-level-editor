@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Main;
 
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
 /// <summary>
-/// Tells what of the UI is open, answers dialogs and closes the main menu. Other changes are refused while a dialog or the
-/// menu is open, so this is the way on.
+/// Tells what of the UI is open, answers dialogs, closes the main menu and switches the overlay. Other changes are refused
+/// while a dialog or the menu is open, so answering and closing are the way on.
 /// </summary>
 public sealed class InspectUi : IInspectArea
 {
@@ -21,13 +22,18 @@ public sealed class InspectUi : IInspectArea
   /// <summary>Route that closes the main menu.</summary>
   public const string CloseMenuRoute = "menu/close";
 
+  /// <summary>Route that shows or closes an overlay.</summary>
+  public const string OverlayRoute = "show-overlay";
+
   /// <summary>Answer that presses the confirming button.</summary>
   private const string ConfirmAnswer = "confirm";
 
   /// <summary>Answer that presses the cancel button.</summary>
   private const string CancelAnswer = "cancel";
 
-  /// <summary>Gets the routes of this area. Nothing blocks them: they are there for the time something is open.</summary>
+  /// <summary>
+  /// Gets the routes of this area. Nothing blocks those for dialog and menu: they are there for the time something is open.
+  /// </summary>
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
     InspectRoute.Read(StateRoute, "What is open: page of the main menu, dialog, overlay; whether a machinima plays."),
@@ -35,6 +41,8 @@ public sealed class InspectUi : IInspectArea
                                      $"'{StateRoute}', so that no other dialog than the one read is answered.",
                         EnInspectBlock.None, "id", "answer"),
     InspectRoute.Change(CloseMenuRoute, "Closes the main menu. Options that were not applied are dropped.", EnInspectBlock.None),
+    InspectRoute.Change(OverlayRoute, $"Shows an overlay instead of the open one: {string.Join(", ", Enum.GetNames<EnOverlay>())}.",
+                        EnInspectBlock.Busy, "overlay"),
   ];
 
   /// <summary>Way to the game thread.</summary>
@@ -93,6 +101,13 @@ public sealed class InspectUi : IInspectArea
         return ui => ui.AnswerDialog(id, confirm);
       case CloseMenuRoute:
         return ui => ui.CloseMenu();
+      case OverlayRoute:
+        EnOverlay overlay = request.Choice<EnOverlay>("overlay") ?? throw new InspectException("Parameter 'overlay' is required.");
+        return ui =>
+        {
+          ui.ShowOverlay(overlay);
+          return null;
+        };
       default:
         return _ => null;
     }

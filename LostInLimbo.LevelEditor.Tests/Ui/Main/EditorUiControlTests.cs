@@ -25,8 +25,21 @@ public sealed class EditorUiControlTests
     public void Close() => Page = EnMenuPage.Closed;
   }
 
+  /// <summary>Overlay without content.</summary>
+  private sealed class FakeOverlay : IOverlayView
+  {
+    /// <summary>Whether it is shown.</summary>
+    public bool IsVisible { get; private set; }
+
+    /// <inheritdoc />
+    public void SetVisible(bool visible) => IsVisible = visible;
+  }
+
   /// <summary>Main menu.</summary>
   private readonly FakeMenu _menu = new();
+
+  /// <summary>Overlays.</summary>
+  private readonly OverlaySwitcher _overlays = new();
 
   /// <summary>Dialog.</summary>
   private readonly ConfirmDialogState _dialog = new();
@@ -42,7 +55,7 @@ public sealed class EditorUiControlTests
   /// </summary>
   public EditorUiControlTests()
   {
-    _ui = new EditorUiControl(_menu, _dialog, new OverlaySwitcher(), _machinima);
+    _ui = new EditorUiControl(_menu, _dialog, _overlays, _machinima);
   }
 
   [Fact]
@@ -104,6 +117,28 @@ public sealed class EditorUiControlTests
     Assert.NotNull(refusal);
     Assert.True(_dialog.IsOpen);
     Assert.Equal(0, done);
+  }
+
+  [Fact]
+  public void ShowOverlay_ReplacesTheOpenOne()
+  {
+    // Arrange
+    var levelGen = new FakeOverlay();
+    var levelInfo = new FakeOverlay();
+    _overlays.Register(EnOverlay.LevelGen, levelGen);
+    _overlays.Register(EnOverlay.LevelInfo, levelInfo);
+    _overlays.Show(EnOverlay.LevelGen);
+
+    // Act + Assert: The other one instead; asking again does not close it, unlike its button.
+    _ui.ShowOverlay(EnOverlay.LevelInfo);
+    _ui.ShowOverlay(EnOverlay.LevelInfo);
+    Assert.Equal((false, true), (levelGen.IsVisible, levelInfo.IsVisible));
+    Assert.Equal("LevelInfo", _ui.State.Overlay);
+
+    // Act + Assert: None closes it.
+    _ui.ShowOverlay(EnOverlay.None);
+    Assert.False(levelInfo.IsVisible);
+    Assert.Equal("None", _ui.State.Overlay);
   }
 
   [Fact]

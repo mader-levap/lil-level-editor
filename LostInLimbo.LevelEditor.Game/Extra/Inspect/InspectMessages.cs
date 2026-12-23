@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading.Tasks;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelGen.Data.Result;
@@ -194,6 +195,23 @@ public sealed record InspectRequest(string Route, IReadOnlyDictionary<string, st
   }
 
   /// <summary>
+  /// Reads an optional parameter that names a value of an enum. Its number is no name.
+  /// </summary>
+  /// <typeparam name="T">Enum.</typeparam>
+  /// <param name="name">Parameter name.</param>
+  /// <returns>Value; null when the parameter is missing.</returns>
+  /// <exception cref="InspectException">Unknown name.</exception>
+  public T? Choice<T>(string name) where T : struct, Enum
+  {
+    if (Text(name) is not { } text) return null;
+    foreach (T value in Enum.GetValues<T>())
+    {
+      if (value.ToString().Equals(text, StringComparison.OrdinalIgnoreCase)) return value;
+    }
+    throw new InspectException($"Parameter '{name}' must be one of {string.Join(", ", Enum.GetNames<T>())}, got '{text}'.");
+  }
+
+  /// <summary>
   /// Reads a required GUID parameter.
   /// </summary>
   /// <param name="name">Parameter name.</param>
@@ -237,7 +255,8 @@ public sealed record InspectRequest(string Route, IReadOnlyDictionary<string, st
 /// <param name="StatusCode">HTTP status code.</param>
 /// <param name="Json">JSON body.</param>
 /// <param name="Png">Picture to send instead of <paramref name="Json"/>; null for a normal answer.</param>
-public sealed record InspectResponse(int StatusCode, string Json, byte[]? Png = null)
+/// <param name="AfterSent">What to do once the answer was sent (or could not be); null for nothing.</param>
+public sealed record InspectResponse(int StatusCode, string Json, byte[]? Png = null, Func<Task>? AfterSent = null)
 {
   /// <summary>HTTP status code of a successful answer.</summary>
   public const int Ok = 200;
@@ -260,10 +279,14 @@ public sealed record InspectResponse(int StatusCode, string Json, byte[]? Png = 
   /// <summary>
   /// Creates a successful answer.
   /// </summary>
-  /// <param name="value">Value to serialize, or an <see cref="InspectPicture"/>.</param>
+  /// <param name="value">Value to serialize, an <see cref="InspectPicture"/> or an <see cref="InspectLastAnswer"/>.</param>
   /// <returns>Answer.</returns>
-  public static InspectResponse Success(object value) =>
-    value is InspectPicture picture ? new(Ok, string.Empty, picture.Png) : new(Ok, InspectJson.Serialize(value));
+  public static InspectResponse Success(object value) => value switch
+  {
+    InspectPicture picture => new(Ok, string.Empty, picture.Png),
+    InspectLastAnswer last => new(Ok, InspectJson.Serialize(last.Value), AfterSent: last.AfterSent),
+    _ => new(Ok, InspectJson.Serialize(value)),
+  };
 
   /// <summary>
   /// Creates an error answer <c>{ "error": message }</c>.
@@ -280,6 +303,13 @@ public sealed record InspectResponse(int StatusCode, string Json, byte[]? Png = 
 /// </summary>
 /// <param name="Png">PNG file.</param>
 public sealed record InspectPicture(byte[] Png);
+
+/// <summary>
+/// Answer to a request whose work ends the endpoint itself, so that the answer has to go out first.
+/// </summary>
+/// <param name="Value">Value to serialize.</param>
+/// <param name="AfterSent">The work.</param>
+public sealed record InspectLastAnswer(object Value, Func<Task> AfterSent);
 
 /// <summary>
 /// A request the inspector cannot answer, with the HTTP status code to report.

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.Options.Data;
+using LostInLimbo.LevelEditor.Services.SystemInfo.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -318,3 +319,34 @@ public sealed record DatInspectMachinima(
 public sealed record DatInspectAnimation(
   string File, string? Error, string? Name = null, string? Description = null, bool? Loop = null, float? MotionSeconds = null,
   float? PreRollSeconds = null, float? PostRollSeconds = null, int? Tracks = null, int? Waypoints = null);
+
+/// <summary>What a folder holds for the import and export of maps.</summary>
+/// <param name="Folder">Full path of the folder.</param>
+/// <param name="Parent">Full path of the folder above; null for a drive root.</param>
+/// <param name="Entries">Subfolders, then map files (<see cref="DatInspectMapEntry"/>), each sorted by name.</param>
+public sealed record DatInspectMapFiles(string Folder, string? Parent, DatInspectPage Entries);
+
+/// <summary>A subfolder or a map file.</summary>
+/// <param name="Name">Name.</param>
+/// <param name="IsFolder">Whether it is a folder.</param>
+/// <param name="Path">Full path, as the import takes it.</param>
+public sealed record DatInspectMapEntry(string Name, bool IsFolder, string Path);
+
+/// <summary>The application itself.</summary>
+/// <param name="Name">Name.</param>
+/// <param name="Version">Version.</param>
+/// <param name="Build">Kind of build.</param>
+/// <param name="Fps">Frames drawn per second, measured once a second.</param>
+/// <param name="FrameMilliseconds">Average time of a frame in the same second.</param>
+/// <param name="WindowWidth">Width of the drawn area in pixels.</param>
+/// <param name="WindowHeight">Height of the drawn area in pixels.</param>
+/// <param name="Minimized">Whether the window is minimized; nothing is drawn then.</param>
+/// <param name="Focused">Whether the window has the focus; without it an option may keep the frame rate low.</param>
+/// <param name="UiScale">Scale of the UI in effect, in percent.</param>
+public sealed record DatInspectApp(
+  string Name, string Version, EnBuildType Build, float Fps, float FrameMilliseconds, int WindowWidth, int WindowHeight,
+  bool Minimized, bool Focused, float UiScale);
+
+/// <summary>Answer to the request to quit.</summary>
+/// <param name="Quitting">Whether the editor closes now.</param>
+public sealed record DatInspectQuit(bool Quitting);

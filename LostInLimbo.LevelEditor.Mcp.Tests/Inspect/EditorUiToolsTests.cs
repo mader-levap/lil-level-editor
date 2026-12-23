@@ -51,5 +51,10 @@ public sealed class EditorUiToolsTests : IDisposable
     await _tools.CloseMenu();
     Assert.Equal((HttpMethod.Post, "menu/close", "1"),
                  (_handler.LastMethod!, _handler.LastPathAndQuery, _handler.LastInspectHeader));
+
+    // Act + Assert: An overlay is given by name.
+    await _tools.ShowOverlay("LevelInfo");
+    Assert.Equal((HttpMethod.Post, "show-overlay?overlay=LevelInfo", "1"),
+                 (_handler.LastMethod!, _handler.LastPathAndQuery, _handler.LastInspectHeader));
   }
 }

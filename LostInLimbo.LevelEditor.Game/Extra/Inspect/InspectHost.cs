@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Extra.Screenshot;
@@ -69,6 +70,18 @@ public sealed class InspectHost
   /// <see cref="InvalidDataException"/> when it cannot.
   /// </summary>
   public required Func<string, ImportedMap> ReadMap { get; init; }
+
+  /// <summary>
+  /// Lists the folder with the given path, or the editor's own map folder for null, which is created when it is missing
+  /// (pool thread). Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> when it cannot.
+  /// </summary>
+  public required Func<string?, MapDirectoryListing> ListMaps { get; init; }
+
+  /// <summary>Describes the application.</summary>
+  public required Func<DatInspectApp> ReadApp { get; init; }
+
+  /// <summary>Closes the editor, as Quit in the main menu does.</summary>
+  public required Action Quit { get; init; }
 
   /// <summary>
   /// Writes a map file (pool thread) and returns its size in bytes; the last argument tells whether to replace an existing

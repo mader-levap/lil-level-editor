@@ -1,4 +1,5 @@
 using LostInLimbo.LevelEditor.Extra.Inspect;
+using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Extra.Screenshot;
@@ -9,7 +10,9 @@ using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelEditor.Services.Options;
 using LostInLimbo.LevelEditor.Services.Window;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
+using LostInLimbo.LevelEditor.Services.SystemInfo.Data;
 using LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
+using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Main;
 using LostInLimbo.LevelGen.Data.Result;
 using Stride.Core.Mathematics;
@@ -85,6 +88,18 @@ internal sealed class FakeInspectHost
   /// <summary>Writes a map file; writes a real one by default.</summary>
   public Func<string, LilWorld, bool, long> WriteMap { get; set; } = WorldFileWriter.Write;
 
+  /// <summary>Lists a folder; an empty map folder by default.</summary>
+  public Func<string?, MapDirectoryListing> ListMaps { get; set; } = folder => new MapDirectoryListing(folder ?? @"C:\Maps", @"C:\", [], []);
+
+  /// <summary>Description of the application.</summary>
+  public DatInspectApp App { get; } = new("Editor", "1.2.3", EnBuildType.Debug, 60f, 16.5f, 1600, 900, false, true, 150f);
+
+  /// <summary>How often the editor was told to close.</summary>
+  public int Quits { get; private set; }
+
+  /// <summary>What happens when the editor closes; null for nothing.</summary>
+  public Action? OnQuit { get; set; }
+
   /// <summary>Queue between the handlers and the "game thread" of the test.</summary>
   public GameThreadQueue Queue { get; } = new();
 
@@ -114,9 +129,21 @@ internal sealed class FakeInspectHost
       MachinimaLibrary = Machinima,
       MachinimaPlayback = Playback,
       ReadMap = path => ReadMap(path),
+      ListMaps = folder => ListMaps(folder),
+      ReadApp = () => App,
+      Quit = Quit,
       WriteMap = (path, world, overwrite) => WriteMap(path, world, overwrite),
     };
     Gate = new InspectGate(Queue, Host, GameThreadTimeout);
+  }
+
+  /// <summary>
+  /// Closes the editor.
+  /// </summary>
+  private void Quit()
+  {
+    Quits++;
+    OnQuit?.Invoke();
   }
 
   /// <summary>
@@ -278,5 +305,12 @@ internal sealed class FakeEditorUiControl : IEditorUiControl
   {
     Calls.Add("close menu");
     return Refusal;
+  }
+
+  /// <inheritdoc />
+  public void ShowOverlay(EnOverlay overlay)
+  {
+    Calls.Add($"overlay {overlay}");
+    State = State with { Overlay = overlay.ToString() };
   }
 }

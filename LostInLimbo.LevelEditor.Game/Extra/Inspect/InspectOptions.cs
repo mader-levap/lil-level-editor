@@ -137,7 +137,7 @@ public sealed class InspectOptions : IInspectArea
   /// <exception cref="InspectException">Bad parameter.</exception>
   private DatGraphicsOptions ReadGraphics(InspectRequest request, DatGraphicsOptions current)
   {
-    EnWindowMode mode = ReadWindowMode(request, current.WindowMode);
+    EnWindowMode mode = request.Choice<EnWindowMode>("windowMode") ?? current.WindowMode;
     WindowSize size = ReadResolution(request, mode, current);
     return current with
     {
@@ -149,23 +149,6 @@ public sealed class InspectOptions : IInspectArea
       VSync = request.Bool("vSync", current.VSync),
       UiScalePercent = ReadChoice(request, "uiScale", current.UiScalePercent, DatGraphicsOptions.UiScaleChoices),
     };
-  }
-
-  /// <summary>
-  /// Reads the window mode, by name only.
-  /// </summary>
-  /// <param name="request">Request.</param>
-  /// <param name="current">Value in effect.</param>
-  /// <returns>Value.</returns>
-  /// <exception cref="InspectException">Unknown name.</exception>
-  private static EnWindowMode ReadWindowMode(InspectRequest request, EnWindowMode current)
-  {
-    if (request.Text("windowMode") is not { } name) return current;
-    foreach (EnWindowMode mode in Enum.GetValues<EnWindowMode>())
-    {
-      if (mode.ToString().Equals(name, StringComparison.OrdinalIgnoreCase)) return mode;
-    }
-    throw new InspectException($"Parameter 'windowMode' must be one of {string.Join(", ", Enum.GetNames<EnWindowMode>())}, got '{name}'.");
   }
 
   /// <summary>

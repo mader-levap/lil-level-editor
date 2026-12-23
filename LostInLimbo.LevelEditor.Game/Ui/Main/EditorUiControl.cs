@@ -64,6 +64,9 @@ public sealed class EditorUiControl : IEditorUiControl
     return null;
   }
 
+  /// <inheritdoc />
+  public void ShowOverlay(EnOverlay overlay) => _overlays.Show(overlay);
+
   /// <summary>
   /// Reads the open dialog.
   /// </summary>

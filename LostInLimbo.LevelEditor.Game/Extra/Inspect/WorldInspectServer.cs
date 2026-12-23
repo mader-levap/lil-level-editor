@@ -32,6 +32,12 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// <summary>Longest wait for the game thread to begin with the work of a request.</summary>
   private static readonly TimeSpan GameThreadTimeout = TimeSpan.FromSeconds(5);
 
+  /// <summary>
+  /// Time the client has to read an answer after which the endpoint closes. Closing resets the connections, and Windows then
+  /// drops what the client has received but not read yet; nothing tells the server when it did.
+  /// </summary>
+  private static readonly TimeSpan LastAnswerGrace = TimeSpan.FromMilliseconds(500);
+
   /// <summary>Level generation service the snapshots are taken from.</summary>
   private readonly ILevelGenService _levelGenService;
 
@@ -223,6 +229,27 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
     }
 
     await WriteAsync(context, response).ConfigureAwait(false);
+    if (response.AfterSent != null) await RunAfterSentAsync(response.AfterSent).ConfigureAwait(false);
+  }
+
+  /// <summary>
+  /// Does what had to wait until the client has its answer.
+  /// </summary>
+  /// <param name="work">Work.</param>
+  /// <returns>Task that ends with the work.</returns>
+  private async Task RunAfterSentAsync(Func<Task> work)
+  {
+    try
+    {
+      await Task.Delay(LastAnswerGrace, _stopping.Token).ConfigureAwait(false);
+      await work().ConfigureAwait(false);
+    }
+    catch (Exception exception)
+    {
+      // The client has its answer already, so the log is the only place left. Closing meanwhile is expected.
+      if (exception is ObjectDisposedException or OperationCanceledException) return;
+      Log.Error($"World inspection: work after an answer failed - {exception}");
+    }
   }
 
   /// <summary>

@@ -1,3 +1,5 @@
+using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
+
 namespace LostInLimbo.LevelEditor.Ui.Main;
 
 /// <summary>
@@ -21,7 +23,7 @@ public sealed record EditorUiState(string Menu, EditorDialog? Dialog, string Ove
 public sealed record EditorDialog(int Id, string Title, string Message, string? Detail, string ConfirmText, bool CanCancel);
 
 /// <summary>
-/// Operates the main menu and dialogs the way the user does, for callers that are not the UI (world inspection). Registered
+/// Operates the main menu, dialogs and overlays the way the user does, for callers that are not the UI (world inspection). Registered
 /// as a service while the UI exists. Game thread only.
 /// </summary>
 public interface IEditorUiControl
@@ -42,4 +44,10 @@ public interface IEditorUiControl
   /// </summary>
   /// <returns>Why it was refused: it is not open, a dialog is above it, or a map is being read or written. Null when it was done.</returns>
   string? CloseMenu();
+
+  /// <summary>
+  /// Shows an overlay instead of the open one. Unlike its button, it does not close an overlay that is open already.
+  /// </summary>
+  /// <param name="overlay">Overlay; <see cref="EnOverlay.None"/> closes the open one.</param>
+  void ShowOverlay(EnOverlay overlay);
 }

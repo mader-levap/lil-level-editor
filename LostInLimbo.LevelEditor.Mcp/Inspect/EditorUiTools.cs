@@ -7,7 +7,7 @@ using static LostInLimbo.LevelEditor.Mcp.Inspect.ToolRequests;
 namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 
 /// <summary>
-/// MCP tools for the editor's menu and dialogs.
+/// MCP tools for the editor's menu, dialogs and overlays.
 /// </summary>
 [McpServerToolType]
 public sealed class EditorUiTools
@@ -55,4 +55,17 @@ public sealed class EditorUiTools
     "Closes the main menu of the running editor, with its Options or Maps panel. Options the user changed but did not apply yet " +
     "are dropped. Refused while a map is imported or exported, or a dialog is open. Answers with the same as ui_state.")]
   public Task<string> CloseMenu(CancellationToken cancellationToken = default) => _client.Post("menu/close", cancellationToken);
+
+  /// <summary>Shows or closes an overlay.</summary>
+  /// <param name="overlay">Overlay.</param>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "show_overlay", ReadOnly = false, Destructive = false, Idempotent = true), Description(
+    "Shows one of the panels over the 3D view of the running editor instead of the open one, like the buttons of its toolbar, or " +
+    "closes it. No tool needs a panel to be open; it is for the user, or for a screenshot. Refused while the menu or a dialog " +
+    "is open, or a machinima plays. Answers with the same as ui_state.")]
+  public Task<string> ShowOverlay(
+    [Description("LevelGen (generation forms and status log), LevelInfo (statistics and graph of the level), Machinima (list of " +
+                 "animations) or None.")] string overlay,
+    CancellationToken cancellationToken = default) => _client.Post("show-overlay", cancellationToken, ("overlay", overlay));
 }

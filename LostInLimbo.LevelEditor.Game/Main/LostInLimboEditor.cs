@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Gum;
 using LostInLimbo.LevelEditor.Extra.Inspect;
+using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Extra.Screenshot;
@@ -46,6 +47,9 @@ public sealed class LostInLimboEditor : Game
 
   /// <summary>Default folder of the map files, next to the settings file.</summary>
   private const string MapsFolderName = "Maps";
+
+  /// <summary>Percent of a scale of 1.</summary>
+  private const float PercentPerUnit = 100f;
 
   /// <summary>Whether Gum has been initialized against the live compositor.</summary>
   private bool _gumInitialized;
@@ -223,6 +227,9 @@ public sealed class LostInLimboEditor : Game
       MachinimaLibrary = machinimaLibrary,
       MachinimaPlayback = playbackState,
       ReadMap = mapFileService.Read,
+      ListMaps = folder => mapFileService.List(folder ?? mapFileService.Resolve(null).Directory),
+      ReadApp = DescribeApp,
+      Quit = Exit,
     });
     _inspectServer.Start();
 #endif
@@ -322,6 +329,20 @@ public sealed class LostInLimboEditor : Game
   {
     TransformComponent? camera = FindMainCamera();
     return camera == null ? null : new InspectCamera(camera.Position, camera.Rotation);
+  }
+
+  /// <summary>
+  /// Describes the application for the world inspection. Game thread only.
+  /// </summary>
+  /// <returns>Description.</returns>
+  private DatInspectApp DescribeApp()
+  {
+    ISystemInfoService system = Services.GetService<ISystemInfoService>()
+      ?? throw new InvalidOperationException("ISystemInfoService was not registered.");
+    return new DatInspectApp(
+      system.GetName(), system.GetVersion(), system.GetBuild(), DrawTime.FramePerSecond,
+      (float)DrawTime.TimePerFrame.TotalMilliseconds, Window.ClientBounds.Width, Window.ClientBounds.Height,
+      Window.IsMinimized, Window.Focused, (_uiScaler?.Zoom ?? 1f) * PercentPerUnit);
   }
 
   /// <summary>

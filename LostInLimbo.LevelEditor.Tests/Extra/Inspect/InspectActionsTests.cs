@@ -27,6 +27,7 @@ public sealed class InspectActionsTests
     ["set-forms"] = [("seed", "a")],
     ["machinima/select"] = [("file", "a.json")],
     ["machinima/delete"] = [("file", "a.json")],
+    ["show-overlay"] = [("overlay", "LevelInfo")],
   };
 
   /// <summary>Changing routes that work while the main menu or a dialog is open.</summary>
@@ -144,6 +145,7 @@ public sealed class InspectActionsTests
     Assert.Empty(_editor.LevelGen.FormChanges);
     Assert.Equal(0, _editor.LevelGen.LogClears);
     Assert.False(_editor.IsPlaying);
+    Assert.Equal(0, _editor.Quits);
   }
 
   [Fact]
