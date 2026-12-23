@@ -25,6 +25,9 @@ public sealed class ToolArgumentCheckTests : IDisposable
     McpServerTool.Create(tool).ProtocolTool.InputSchema,
     arguments == null ? null : JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(arguments));
 
+  /// <summary>
+  /// Arguments the SDK can convert pass, and so do missing optional ones; whether a value makes sense is up to the editor.
+  /// </summary>
   [Theory]
   [InlineData(null)]
   [InlineData("{}")]
@@ -34,10 +37,13 @@ public sealed class ToolArgumentCheckTests : IDisposable
   [InlineData("""{"seed":""}""")] // the editor's business
   public void UsableArguments_NoProblem(string? arguments)
   {
-    // Act + Assert
+    // Act + Assert: No problem is found.
     Assert.Null(Check(new GenerationTools(_client).Start, arguments));
   }
 
+  /// <summary>
+  /// An unknown argument, or one of the wrong type, is named together with the reason.
+  /// </summary>
   [Theory]
   [InlineData("""{"sede":"7"}""", "unknown argument 'sede'", "seed, ")]
   [InlineData("""{"Seed":"7"}""", "unknown argument 'Seed'", "seed, ")] // the SDK tells case apart
@@ -52,11 +58,14 @@ public sealed class ToolArgumentCheckTests : IDisposable
     // Act
     string? found = Check(new GenerationTools(_client).Start, arguments);
 
-    // Assert
+    // Assert: The message names the argument and says what is known or what was given.
     Assert.Contains(problem, found);
     Assert.Contains(detail, found);
   }
 
+  /// <summary>
+  /// A required argument that is missing is named; null is not taken for a value.
+  /// </summary>
   [Fact]
   public void MissingArgument_Named()
   {
@@ -67,10 +76,13 @@ public sealed class ToolArgumentCheckTests : IDisposable
     Assert.Contains("'space' is required", Check(tools.MapCell, null));
   }
 
+  /// <summary>
+  /// A tool without arguments accepts none.
+  /// </summary>
   [Fact]
   public void ToolWithoutArguments_TakesNone()
   {
-    // Act + Assert
+    // Act + Assert: Nothing given is fine; anything given is refused.
     Assert.Null(Check(new FormsTools(_client).Forms, "{}"));
     Assert.Contains("no arguments", Check(new FormsTools(_client).Forms, """{"seed":"7"}"""));
   }

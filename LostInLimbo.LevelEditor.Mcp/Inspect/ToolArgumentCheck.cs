@@ -114,10 +114,10 @@ public static class ToolArgumentCheck
   }
 
   /// <summary>
-  /// Names a type for the message.
+  /// Puts a type into words for the message.
   /// </summary>
   /// <param name="type">Name of the JSON schema type.</param>
-  /// <returns>Name with article.</returns>
+  /// <returns>Words, for example <c>a number</c>.</returns>
   private static string Describe(string type) => type switch
   {
     "string" => "a text",

@@ -28,10 +28,13 @@ public sealed class CameraToolsTests : IDisposable
   /// <inheritdoc />
   public void Dispose() => _client.Dispose();
 
+  /// <summary>
+  /// Placing the camera sends the given values, and only those.
+  /// </summary>
   [Fact]
   public async Task SetCamera_PostsWhatIsGiven()
   {
-    // Act + Assert: Every value under its own name (the comma may be escaped).
+    // Act + Assert: Every value under its own name (commas are compared unescaped).
     await _tools.SetCamera("1,2,3.5", "4,5,6", 90.5f, -35, "stride");
     Assert.Equal((HttpMethod.Post, "1"), (_handler.LastMethod!, _handler.LastInspectHeader));
     Assert.Equal("set-camera?position=1,2,3.5&lookAt=4,5,6&yaw=90.5&pitch=-35&coordinates=stride", Uri.UnescapeDataString(_handler.LastPathAndQuery!));
@@ -41,10 +44,13 @@ public sealed class CameraToolsTests : IDisposable
     Assert.Equal("set-camera?yaw=0", _handler.LastPathAndQuery);
   }
 
+  /// <summary>
+  /// Framing sends the given values, and only those.
+  /// </summary>
   [Fact]
   public async Task Frame_PostsWhatIsGiven()
   {
-    // Act + Assert: Every value under its own name.
+    // Act + Assert: Every value under its own name (commas are compared unescaped).
     await _tools.Frame("areas", 3, "1,2,3,4,5,6", 45, -90);
     Assert.Equal((HttpMethod.Post, "1"), (_handler.LastMethod!, _handler.LastInspectHeader));
     Assert.Equal("camera/frame?kind=areas&id=3&box=1,2,3,4,5,6&yaw=45&pitch=-90", Uri.UnescapeDataString(_handler.LastPathAndQuery!));

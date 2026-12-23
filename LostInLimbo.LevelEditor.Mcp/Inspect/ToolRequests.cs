@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 
 /// <summary>
-/// Short forms for what every tool does: ask the editor with some optional parameters.
+/// Short forms for what every tool does: ask the editor something, or tell it to do something, with some optional parameters.
 /// </summary>
 internal static class ToolRequests
 {

@@ -40,6 +40,9 @@ public sealed class WorldInspectToolsTests : IDisposable
     return _handler.LastPathAndQuery;
   }
 
+  /// <summary>
+  /// Each tool without arguments asks its own route.
+  /// </summary>
   [Fact]
   public async Task ParameterlessTools_CallTheirRoutes()
   {
@@ -50,6 +53,9 @@ public sealed class WorldInspectToolsTests : IDisposable
     Assert.Equal("run-inputs", await Requested(tools => tools.RunInputs(CancellationToken.None)));
   }
 
+  /// <summary>
+  /// Tools with pages leave out what is not given, so that the editor's defaults count, and pass on the rest.
+  /// </summary>
   [Fact]
   public async Task PagedTools_OmitMissingArgumentsAndPassGivenOnes()
   {
@@ -61,6 +67,9 @@ public sealed class WorldInspectToolsTests : IDisposable
     Assert.Equal("map/chunks?space=1&limit=3", await Requested(tools => tools.MapChunks(1, limit: 3)));
   }
 
+  /// <summary>
+  /// The tools for one node or edge pass its id to the right route.
+  /// </summary>
   [Fact]
   public async Task GraphDetailTools_PassId()
   {
@@ -72,6 +81,9 @@ public sealed class WorldInspectToolsTests : IDisposable
     Assert.Equal($"graph/edge?id={id}", await Requested(tools => tools.GraphEdge(id)));
   }
 
+  /// <summary>
+  /// The tools for map objects pass kind, id and filters by the editor's names.
+  /// </summary>
   [Fact]
   public async Task MapObjectTools_PassKindFiltersAndBooleans()
   {
@@ -82,6 +94,9 @@ public sealed class WorldInspectToolsTests : IDisposable
     Assert.Equal("map/object?kind=areas&id=3", await Requested(tools => tools.MapObject("areas", 3)));
   }
 
+  /// <summary>
+  /// The tools for cells pass space, box or cell and their options by the editor's names.
+  /// </summary>
   [Fact]
   public async Task CellTools_PassSpaceBoxAndOptions()
   {
@@ -93,24 +108,30 @@ public sealed class WorldInspectToolsTests : IDisposable
     Assert.Equal("map/cell?space=1&cell=-4%2C-6%2C-1", await Requested(tools => tools.MapCell(1, "-4,-6,-1")));
   }
 
+  /// <summary>
+  /// The export passes its path, and replaces a file only when asked to.
+  /// </summary>
   [Fact]
   public async Task ExportWorld_PassesPath()
   {
     // Act: Export to a path with a space.
-    string requested = await Requested(tools => tools.ExportWorld(@"C:\a b\w.lilworld"));
+    string requested = await Requested(tools => tools.ExportWorld(@"C:\a b\w.lilmap"));
 
     // Assert: Export route with the escaped path.
-    Assert.Equal("export?path=C%3A%5Ca%20b%5Cw.lilworld", requested);
+    Assert.Equal("export?path=C%3A%5Ca%20b%5Cw.lilmap", requested);
 
     // Act + Assert: Replacing a file has to be asked for.
     Assert.Equal("export?path=C%3A%5Cw&overwrite=true", await Requested(tools => tools.ExportWorld(@"C:\w", true)));
   }
 
+  /// <summary>
+  /// The export is sent as a change, with the header the editor requires; reading is not.
+  /// </summary>
   [Fact]
   public async Task OnlyExportWorld_PostsWithHeader()
   {
     // Act + Assert: The editor writes files only for a POST with this header.
-    await _tools.ExportWorld(@"C:\w.lilworld");
+    await _tools.ExportWorld(@"C:\w.lilmap");
     Assert.Equal(HttpMethod.Post, _handler.LastMethod);
     Assert.Equal("1", _handler.LastInspectHeader);
 
@@ -120,6 +141,9 @@ public sealed class WorldInspectToolsTests : IDisposable
     Assert.Null(_handler.LastInspectHeader);
   }
 
+  /// <summary>
+  /// The editor's answer is passed on as it is.
+  /// </summary>
   [Fact]
   public async Task Tools_ReturnEditorBody()
   {

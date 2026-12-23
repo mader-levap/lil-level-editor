@@ -28,6 +28,9 @@ public sealed class MachinimaToolsTests : IDisposable
   /// <inheritdoc />
   public void Dispose() => _client.Dispose();
 
+  /// <summary>
+  /// Listing the animations changes nothing.
+  /// </summary>
   [Fact]
   public async Task List_Reads()
   {
@@ -39,6 +42,9 @@ public sealed class MachinimaToolsTests : IDisposable
     Assert.Equal((HttpMethod.Get, "machinima"), (_handler.LastMethod!, _handler.LastPathAndQuery));
   }
 
+  /// <summary>
+  /// Everything that changes the selection, the playback or the files is sent as a change to its own route.
+  /// </summary>
   [Fact]
   public async Task Changes_PostTheirRoute()
   {
@@ -57,7 +63,7 @@ public sealed class MachinimaToolsTests : IDisposable
       // Act
       await call();
 
-      // Assert
+      // Assert: A POST with the header to the route expected.
       Assert.Equal((HttpMethod.Post, "1"), (_handler.LastMethod!, _handler.LastInspectHeader));
       Assert.Equal(expected, _handler.LastPathAndQuery);
     }

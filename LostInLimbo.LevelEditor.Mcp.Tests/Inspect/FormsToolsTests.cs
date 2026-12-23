@@ -28,6 +28,9 @@ public sealed class FormsToolsTests : IDisposable
   /// <inheritdoc />
   public void Dispose() => _client.Dispose();
 
+  /// <summary>
+  /// Reading the forms changes nothing.
+  /// </summary>
   [Fact]
   public async Task Forms_Reads()
   {
@@ -39,6 +42,9 @@ public sealed class FormsToolsTests : IDisposable
     Assert.Equal((HttpMethod.Get, "forms"), (_handler.LastMethod!, _handler.LastPathAndQuery));
   }
 
+  /// <summary>
+  /// Changing the forms sends the given values, and only those.
+  /// </summary>
   [Fact]
   public async Task SetForms_PostsWhatIsGiven()
   {

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- MCP server (stdio) that lets AI assistants inspect the world of a running editor (Debug build).
+  <!-- MCP server (stdio) that lets AI assistants inspect the world of a running editor (Debug build)
+       and operate the editor.
        Forwards each tool call to the editor's local HTTP endpoint (Game/Extra/Inspect/WorldInspectServer.cs);
        references neither Stride nor LevelGen, so it builds and starts fast. -->
   <PropertyGroup>

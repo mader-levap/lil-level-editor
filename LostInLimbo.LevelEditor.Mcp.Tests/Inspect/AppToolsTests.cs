@@ -28,6 +28,9 @@ public sealed class AppToolsTests : IDisposable
   /// <inheritdoc />
   public void Dispose() => _client.Dispose();
 
+  /// <summary>
+  /// The tools that only read ask their routes, with the arguments given.
+  /// </summary>
   [Fact]
   public async Task Reading_GetsItsRoute()
   {
@@ -49,24 +52,30 @@ public sealed class AppToolsTests : IDisposable
     }
   }
 
+  /// <summary>
+  /// Restoring the window is sent as a change.
+  /// </summary>
   [Fact]
   public async Task RestoreWindow_PostsWithHeader()
   {
     // Act
     await _tools.RestoreWindow();
 
-    // Assert
+    // Assert: A POST to its route, with the header.
     Assert.Equal((HttpMethod.Post, "window/restore", "1"),
                  (_handler.LastMethod!, _handler.LastPathAndQuery, _handler.LastInspectHeader));
   }
 
+  /// <summary>
+  /// Quitting is sent as a change.
+  /// </summary>
   [Fact]
   public async Task Quit_PostsWithHeader()
   {
     // Act
     await _tools.Quit();
 
-    // Assert
+    // Assert: A POST to its route, with the header.
     Assert.Equal((HttpMethod.Post, "editor/quit", "1"),
                  (_handler.LastMethod!, _handler.LastPathAndQuery, _handler.LastInspectHeader));
   }

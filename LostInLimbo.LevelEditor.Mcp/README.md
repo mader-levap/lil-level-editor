@@ -81,12 +81,13 @@ Failures come back as MCP tool errors:
 - Editor not running (or a Release build): "The level editor is not reachable at ...".
 - Editor too slow: "The level editor did not answer '...' within 45 s." It may still carry out the request, so ask `status` before repeating it.
 - Editor error answers, with the editor's message:
-  - 400: bad argument, or a map file that cannot be read.
+  - 400: bad argument, a map file that cannot be read or written, or a folder that cannot be listed.
   - 403: refused. The request came from a web page, or a request that writes or changes something came without the header `X-Lil-Inspect: 1`.
   - 404: unknown route or object.
   - 405: wrong HTTP method. If a tool fails with it, this server is older than the editor: restart it (`/mcp`).
-  - 409: no generated world, no run started, or a command that is not possible now (the message says why).
-  - 503: the editor is still loading, or did not answer in time. A command that was not answered in time because the editor hangs is not carried out later, unless the message says that it was accepted.
+  - 409: no generated world, no run started, an export file that already exists, or a command that is not possible now (the message says why).
+  - 500: unexpected error in the editor; the message holds the exception with its stack trace.
+  - 503: the editor is still loading, is closing, or did not answer in time. A command that was not answered in time because the editor hangs is not carried out later, unless the message says that it was accepted.
 
 ## Without MCP
 

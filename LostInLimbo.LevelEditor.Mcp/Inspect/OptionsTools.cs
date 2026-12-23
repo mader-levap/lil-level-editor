@@ -45,7 +45,7 @@ public sealed class OptionsTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "set_options", ReadOnly = false, Destructive = true, Idempotent = true), Description(
     "Changes options of the running editor. They take effect at once and replace the user's saved settings, so change only what the " +
-    "user asked for, or put it back afterwards. Give at least one value; what is omitted stays. Other values than 'choices' in " +
+    "user asked for, or put it back afterward. Give at least one value; what is omitted stays. Other values than 'choices' in " +
     "options lists are refused; one bad value refuses the whole request, and nothing changes. The editor's status log tells the user " +
     "what was changed. Refused while the menu or a dialog is open, or a machinima plays. Answers with the same as options.")]
   public Task<string> SetOptions(

@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 [McpServerToolType]
 public sealed class MachinimaTools
 {
-  /// <summary>End of the description of every tool that is refused in some states.</summary>
+  /// <summary>End of the description of every tool that is refused while something is open or a machinima plays.</summary>
   private const string AnswerNote =
     " Refused while the menu or a dialog is open, or a machinima plays. Answers with the same as machinima.";
 

@@ -6,7 +6,7 @@ using ModelContextProtocol.Protocol;
 namespace LostInLimbo.LevelEditor.Mcp.Tests.Inspect;
 
 /// <summary>
-/// Headless tests for <see cref="ScreenshotTools"/>.
+/// Headless tests for <see cref="ScreenshotTools"/>: the picture arrives unchanged, and anything else is an error.
 /// </summary>
 public sealed class ScreenshotToolsTests : IDisposable
 {
@@ -31,6 +31,9 @@ public sealed class ScreenshotToolsTests : IDisposable
   /// <inheritdoc />
   public void Dispose() => _client.Dispose();
 
+  /// <summary>
+  /// The picture comes back byte for byte, as an image of the type the editor names.
+  /// </summary>
   [Fact]
   public async Task Screenshot_ReturnsThePicture()
   {
@@ -47,18 +50,24 @@ public sealed class ScreenshotToolsTests : IDisposable
     Assert.Equal((HttpMethod.Get, "screenshot?ui=false&maxWidth=800"), (_handler.LastMethod!, _handler.LastPathAndQuery));
   }
 
+  /// <summary>
+  /// When the editor cannot take a picture, the caller learns why.
+  /// </summary>
   [Fact]
   public async Task Refusal_TellsTheReason()
   {
-    // Arrange
+    // Arrange: The window is minimized, so the editor refuses.
     _handler.StatusCode = HttpStatusCode.Conflict;
     _handler.Body = "minimized";
 
-    // Act + Assert
+    // Act + Assert: The error holds the editor's message.
     McpException exception = await Assert.ThrowsAsync<McpException>(() => _tools.Screenshot());
     Assert.Contains("minimized", exception.Message);
   }
 
+  /// <summary>
+  /// An answer that is not a picture is reported as an error.
+  /// </summary>
   [Fact]
   public async Task AnswerWithoutPicture_IsAnError()
   {

@@ -28,6 +28,9 @@ public sealed class ViewToolsTests : IDisposable
   /// <inheritdoc />
   public void Dispose() => _client.Dispose();
 
+  /// <summary>
+  /// Reading what the 3D view shows changes nothing.
+  /// </summary>
   [Fact]
   public async Task View_Reads()
   {
@@ -39,6 +42,9 @@ public sealed class ViewToolsTests : IDisposable
     Assert.Equal((HttpMethod.Get, "view"), (_handler.LastMethod!, _handler.LastPathAndQuery));
   }
 
+  /// <summary>
+  /// Changing what the 3D view shows sends the given values, and only those.
+  /// </summary>
   [Fact]
   public async Task SetView_PostsWhatIsGiven()
   {

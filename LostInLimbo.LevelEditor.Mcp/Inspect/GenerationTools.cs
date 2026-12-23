@@ -8,13 +8,13 @@ namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 
 /// <summary>
 /// MCP tools that operate level generation in the running editor: one tool per command route, answering with the
-/// editor's JSON. The tools of <see cref="WorldInspectTools"/> only look at the result.
+/// editor's JSON. The tools of <see cref="WorldInspectTools"/> look at the result.
 /// </summary>
 /// <remarks>The editor's UI follows: buttons, forms, camera and status log behave as if the user had clicked.</remarks>
 [McpServerToolType]
 public sealed class GenerationTools
 {
-  /// <summary>What every command answers.</summary>
+  /// <summary>End of the description of every command: when it is refused, and what it answers.</summary>
   private const string AnswerNote =
     " Refused while the main menu or a dialog is open (see ui_state) or a machinima plays." +
     " Answers with the generation status, 'settled' (whether everything is finished and drawn) and the new lines of the " +
@@ -22,7 +22,7 @@ public sealed class GenerationTools
 
   /// <summary>Description of the wait parameter.</summary>
   private const string WaitNote =
-    "Answer only when the run has ended and the level is drawn, after 10 s at the latest (default true).";
+    "Answer only when nothing runs anymore and the level is drawn, after 10 s at the latest (default true).";
 
   /// <summary>Description of the seed parameter.</summary>
   internal const string SeedNote = "Seed text. Omit to keep the one in the form.";
@@ -93,7 +93,7 @@ public sealed class GenerationTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_step", ReadOnly = false, Destructive = true), Description(
-    "Makes one generation step in the running editor. The run is paused afterwards, or finished after the last step. " +
+    "Makes one generation step in the running editor. The run is paused afterward, or finished after the last step. " +
     "Without a paused run it starts a new one, which replaces the level the user sees; only then may form values be given." + AnswerNote)]
   public Task<string> Step(
     [Description(SeedNote)] string? seed = null,
@@ -134,7 +134,8 @@ public sealed class GenerationTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_clear", ReadOnly = false, Destructive = true), Description(
-    "Clears the generated or imported map (also a paused run), so the editor is as before the first run." + AnswerNote)]
+    "Clears the generated or imported map (also a paused run), so there is no level, as before the first run. The forms keep " +
+    "their values." + AnswerNote)]
   public Task<string> Clear(CancellationToken cancellationToken = default) => _client.Post("generation/clear", cancellationToken);
 
   /// <summary>Generates a map with the next seed.</summary>
@@ -143,8 +144,9 @@ public sealed class GenerationTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_next", ReadOnly = false, Destructive = true), Description(
     "Generates a level in the running editor like the F5 key: with the seed in the form if it was not generated yet, otherwise with " +
-    "the next one (7 after 6; 0 after a blank seed or one that is not a number), which the form then shows. Good for looking through levels one by one. Replaces the level the user " +
-    "sees. Refused while a run is paused, and after a failed run, whose seed stays in the form." + AnswerNote)]
+    "the next one (7 after 6; 0 after a blank seed or one that is not a number), which the form then shows. Good for looking " +
+    "through levels one by one. Replaces the level the user sees. Refused while a run is paused, and after a failed run, whose " +
+    "seed stays in the form." + AnswerNote)]
   public Task<string> Next(
     [Description(WaitNote)] bool? wait = null,
     CancellationToken cancellationToken = default) =>
@@ -160,8 +162,9 @@ public sealed class GenerationTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_loop", ReadOnly = false, Destructive = true), Description(
     "Switches the generation loop on or off. The loop generates one level after another with the next seed each time and ends " +
-    "by itself at the first failure. It counts up from the seed in the form, or from 0 when that is blank or not a number. While it runs every other command is refused, so switch it off when done. Switching on " +
-    "answers at once; form values may be given only then." + AnswerNote)]
+    "by itself at the first failure. It counts up from the seed in the form, or from 0 when that is blank or not a number. " +
+    "While it runs every other command is refused, so switch it off when done. Switching on answers at once; form values may be " +
+    "given only then." + AnswerNote)]
   public Task<string> Loop(
     [Description("true to start the loop, false to stop it.")] bool on,
     [Description(SeedNote)] string? seed = null,
@@ -178,7 +181,8 @@ public sealed class GenerationTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "import_world", ReadOnly = false, Destructive = true), Description(
     "Shows a map file (.lilmap, for example one written by export_world) in the running editor instead of the current level. " +
-    "The forms get the values it was generated with. A map that is not complete becomes a paused run that can be continued." + AnswerNote)]
+    "The forms get the values it was generated with, if the file holds them. A map that is not complete becomes a paused run if " +
+    "it can be continued and has no validation errors; otherwise it is only shown." + AnswerNote)]
   public Task<string> ImportWorld(
     [Description("Absolute path of the file to read.")] string path,
     CancellationToken cancellationToken = default) =>

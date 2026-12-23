@@ -28,6 +28,9 @@ public sealed class GraphViewToolsTests : IDisposable
   /// <inheritdoc />
   public void Dispose() => _client.Dispose();
 
+  /// <summary>
+  /// Reading the graph view asks for the wanted page and changes nothing.
+  /// </summary>
   [Fact]
   public async Task View_Reads()
   {
@@ -39,6 +42,9 @@ public sealed class GraphViewToolsTests : IDisposable
     Assert.Equal((HttpMethod.Get, "graph-view?offset=5&limit=10"), (_handler.LastMethod!, _handler.LastPathAndQuery));
   }
 
+  /// <summary>
+  /// Changes of the graph view send the given values, and only those.
+  /// </summary>
   [Fact]
   public async Task Changes_PostWhatIsGiven()
   {
@@ -56,7 +62,7 @@ public sealed class GraphViewToolsTests : IDisposable
       // Act
       await call();
 
-      // Assert
+      // Assert: A POST with the header; only the given values, under their own names.
       Assert.Equal((HttpMethod.Post, "1"), (_handler.LastMethod!, _handler.LastInspectHeader));
       Assert.Equal(expected, _handler.LastPathAndQuery);
     }

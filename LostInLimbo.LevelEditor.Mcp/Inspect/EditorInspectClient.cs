@@ -9,7 +9,7 @@ using ModelContextProtocol;
 namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 
 /// <summary>
-/// Calls the world inspection endpoint of a running editor, commands included, and returns its JSON answers.
+/// Calls the world inspection endpoint of a running editor, commands included, and returns its answers: JSON or a picture.
 /// </summary>
 public sealed class EditorInspectClient : IDisposable
 {
@@ -29,8 +29,9 @@ public sealed class EditorInspectClient : IDisposable
   public const string WriteHeaderValue = "1";
 
   /// <summary>
-  /// Longest wait for one answer. A command takes up to 15 s in the editor: 5 s until its follow-up and 10 s until the run
-  /// has ended (<c>InspectCommandTiming</c>). An editor that is slow to react adds up to 5 s at each of four points.
+  /// Longest wait for one answer. A command takes up to 15 s in the editor: 5 s until its follow-up
+  /// (<c>InspectCommands.MaxFollowUpDelayMs</c>) and 10 s until the run has ended (<c>InspectCommandTiming</c>). An editor that is
+  /// slow to react adds up to 5 s at each of four points.
   /// </summary>
   private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(45);
 
@@ -64,7 +65,7 @@ public sealed class EditorInspectClient : IDisposable
   /// </summary>
   /// <param name="configured">Value of <see cref="BaseAddressVariable"/>; null or blank for the default.</param>
   /// <returns>Absolute address ending with a slash.</returns>
-  /// <exception cref="ArgumentException">The value is not an absolute HTTP address.</exception>
+  /// <exception cref="ArgumentException">The value is not an absolute address with http or https.</exception>
   public static Uri ResolveBaseAddress(string? configured)
   {
     string text = string.IsNullOrWhiteSpace(configured) ? DefaultBaseAddress : configured.Trim();
@@ -96,7 +97,7 @@ public sealed class EditorInspectClient : IDisposable
   /// <param name="parameters">Query parameters by name; null values are left out.</param>
   /// <param name="cancellationToken">Cancels the request.</param>
   /// <returns>JSON answer.</returns>
-  /// <exception cref="McpException">The editor is not reachable, or answered with an error (its message is included).</exception>
+  /// <exception cref="McpException">The editor is not reachable, did not answer in time, or answered with an error (its message is included).</exception>
   public Task<string> GetAsync(string route, IEnumerable<KeyValuePair<string, string?>> parameters,
                                CancellationToken cancellationToken) =>
     SendAsync(HttpMethod.Get, route, parameters, ReadText, cancellationToken);
@@ -108,7 +109,9 @@ public sealed class EditorInspectClient : IDisposable
   /// <param name="parameters">Query parameters by name; null values are left out.</param>
   /// <param name="cancellationToken">Cancels the request.</param>
   /// <returns>Picture file and its MIME type.</returns>
-  /// <exception cref="McpException">The editor is not reachable, answered with an error, or without a picture.</exception>
+  /// <exception cref="McpException">
+  /// The editor is not reachable, did not answer in time, or answered with an error (its message is included) or without a picture.
+  /// </exception>
   public Task<(byte[] Bytes, string MimeType)> GetImageAsync(string route, IEnumerable<KeyValuePair<string, string?>> parameters,
                                                              CancellationToken cancellationToken) =>
     SendAsync(HttpMethod.Get, route, parameters, async (content, stopping) =>
@@ -120,13 +123,13 @@ public sealed class EditorInspectClient : IDisposable
     }, cancellationToken);
 
   /// <summary>
-  /// Tells the editor to do something (routes that write files or operate generation).
+  /// Tells the editor to do something (routes that write or change something).
   /// </summary>
   /// <param name="route">Route, for example <c>export</c>.</param>
   /// <param name="parameters">Query parameters by name; null values are left out.</param>
   /// <param name="cancellationToken">Cancels the request.</param>
   /// <returns>JSON answer.</returns>
-  /// <exception cref="McpException">The editor is not reachable, or answered with an error (its message is included).</exception>
+  /// <exception cref="McpException">The editor is not reachable, did not answer in time, or answered with an error (its message is included).</exception>
   public Task<string> PostAsync(string route, IEnumerable<KeyValuePair<string, string?>> parameters,
                                 CancellationToken cancellationToken) =>
     SendAsync(HttpMethod.Post, route, parameters, ReadText, cancellationToken);
@@ -150,7 +153,7 @@ public sealed class EditorInspectClient : IDisposable
   /// <param name="cancellationToken">Cancels the request.</param>
   /// <typeparam name="T">Type of the answer.</typeparam>
   /// <returns>Answer.</returns>
-  /// <exception cref="McpException">The editor is not reachable, or answered with an error (its message is included).</exception>
+  /// <exception cref="McpException">The editor is not reachable, did not answer in time, or answered with an error (its message is included).</exception>
   private async Task<T> SendAsync<T>(HttpMethod method, string route, IEnumerable<KeyValuePair<string, string?>> parameters,
                                      Func<HttpContent, CancellationToken, Task<T>> read, CancellationToken cancellationToken)
   {

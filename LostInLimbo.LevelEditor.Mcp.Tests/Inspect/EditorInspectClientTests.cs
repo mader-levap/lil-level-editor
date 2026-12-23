@@ -23,6 +23,9 @@ public sealed class EditorInspectClientTests
 
   #region ResolveBaseAddress
 
+  /// <summary>
+  /// Without the environment variable, or with a blank one, the default address is used.
+  /// </summary>
   [Theory]
   [InlineData(null)]
   [InlineData("")]
@@ -33,16 +36,22 @@ public sealed class EditorInspectClientTests
     Assert.Equal(new Uri(EditorInspectClient.DefaultBaseAddress), EditorInspectClient.ResolveBaseAddress(configured));
   }
 
+  /// <summary>
+  /// An address from the environment variable is trimmed and gets the slash at the end that relative routes need.
+  /// </summary>
   [Fact]
   public void ResolveBaseAddress_Override_GetsTrailingSlash()
   {
-    // Act: Override without a trailing slash.
+    // Act: Override with spaces around it and without a trailing slash.
     Uri address = EditorInspectClient.ResolveBaseAddress(" http://127.0.0.1:5000 ");
 
     // Assert: Trimmed, slash added (relative routes then resolve under it).
     Assert.Equal("http://127.0.0.1:5000/", address.ToString());
   }
 
+  /// <summary>
+  /// An address that is not absolute, or not http or https, is refused.
+  /// </summary>
   [Theory]
   [InlineData("localhost:47811")]
   [InlineData("ftp://localhost/")]
@@ -58,6 +67,9 @@ public sealed class EditorInspectClientTests
 
   #region BuildRequestUri
 
+  /// <summary>
+  /// A route without parameters is requested as it is.
+  /// </summary>
   [Fact]
   public void BuildRequestUri_WithoutParameters_IsRoute()
   {
@@ -65,21 +77,27 @@ public sealed class EditorInspectClientTests
     Assert.Equal("status", EditorInspectClient.BuildRequestUri("status", Params()));
   }
 
+  /// <summary>
+  /// A parameter without a value is left out, an empty one is sent, and values are escaped.
+  /// </summary>
   [Fact]
   public void BuildRequestUri_DropsOnlyMissingValuesAndEscapes()
   {
     // Act: A null, an empty and two real values, one needing escapes.
     string uri = EditorInspectClient.BuildRequestUri("export",
-      Params(("a", null), ("b", ""), ("path", @"C:\x y\w.lilworld"), ("box", "1,2,3")));
+      Params(("a", null), ("b", ""), ("path", @"C:\x y\w.lilmap"), ("box", "1,2,3")));
 
     // Assert: Escaped, in order. The empty one is sent, so that the editor can refuse it.
-    Assert.Equal("export?b=&path=C%3A%5Cx%20y%5Cw.lilworld&box=1%2C2%2C3", uri);
+    Assert.Equal("export?b=&path=C%3A%5Cx%20y%5Cw.lilmap&box=1%2C2%2C3", uri);
   }
 
   #endregion
 
-  #region GetAsync
+  #region GetAsync and PostAsync
 
+  /// <summary>
+  /// The editor's answer comes back unchanged, from the route asked for.
+  /// </summary>
   [Fact]
   public async Task GetAsync_Success_ReturnsBody()
   {
@@ -95,6 +113,9 @@ public sealed class EditorInspectClientTests
     Assert.Equal(new Uri("http://localhost:47811/issues?limit=3"), handler.Requests.Single());
   }
 
+  /// <summary>
+  /// When the editor answers a question with an error, the caller learns the status, the request and the editor's message.
+  /// </summary>
   [Fact]
   public async Task GetAsync_ErrorStatus_ThrowsWithEditorMessage()
   {
@@ -111,6 +132,9 @@ public sealed class EditorInspectClientTests
     Assert.Contains("No generated world.", exception.Message);
   }
 
+  /// <summary>
+  /// When the editor refuses a change, the caller learns the same as for a question.
+  /// </summary>
   [Fact]
   public async Task PostAsync_ErrorStatus_ThrowsWithEditorMessage()
   {
@@ -127,6 +151,9 @@ public sealed class EditorInspectClientTests
     Assert.Contains("Refused.", exception.Message);
   }
 
+  /// <summary>
+  /// When no editor runs, the caller is told so, and how to start one.
+  /// </summary>
   [Fact]
   public async Task GetAsync_EditorNotRunning_ThrowsWithHint()
   {
@@ -144,13 +171,16 @@ public sealed class EditorInspectClientTests
     Assert.IsType<HttpRequestException>(exception.InnerException);
   }
 
+  /// <summary>
+  /// When the editor is too slow, the caller is not told to start it, but to ask for the status before trying again.
+  /// </summary>
   [Fact]
   public async Task PostAsync_NoAnswerInTime_IsNotReportedAsUnreachable()
   {
     // Arrange: The editor runs, but is slow; HttpClient then cancels by itself.
     using var client = new EditorInspectClient(BaseAddress, new FakeHttpHandler { TimeOut = true });
 
-    // Act
+    // Act: Send.
     var exception = await Assert.ThrowsAsync<McpException>(() => client.PostAsync("export", Params(), CancellationToken.None));
 
     // Assert: No advice to start it; the command may still be carried out.
@@ -159,10 +189,13 @@ public sealed class EditorInspectClientTests
     Assert.Contains("status", exception.Message);
   }
 
+  /// <summary>
+  /// A call the caller canceled is not reported as a problem of the editor.
+  /// </summary>
   [Fact]
   public async Task GetAsync_CallerCancels_IsNotReportedAsUnreachable()
   {
-    // Arrange: Already cancelled token.
+    // Arrange: Already canceled token.
     using var client = new EditorInspectClient(BaseAddress, new FakeHttpHandler());
     using var cancellation = new CancellationTokenSource();
     await cancellation.CancelAsync();

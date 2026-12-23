@@ -28,6 +28,9 @@ public sealed class StatusLogToolsTests : IDisposable
   /// <inheritdoc />
   public void Dispose() => _client.Dispose();
 
+  /// <summary>
+  /// Reading the log changes nothing, and a page can be chosen.
+  /// </summary>
   [Fact]
   public async Task Read_ReadsAPage()
   {
@@ -35,18 +38,21 @@ public sealed class StatusLogToolsTests : IDisposable
     Assert.Equal(_handler.Body, await _tools.Read());
     Assert.Equal((HttpMethod.Get, "status-log"), (_handler.LastMethod!, _handler.LastPathAndQuery));
 
-    // Act + Assert
+    // Act + Assert: The given page is asked for.
     await _tools.Read(20, 10);
     Assert.Equal("status-log?offset=20&limit=10", _handler.LastPathAndQuery);
   }
 
+  /// <summary>
+  /// Clearing the log is sent as a change.
+  /// </summary>
   [Fact]
   public async Task Clear_Posts()
   {
     // Act
     await _tools.Clear();
 
-    // Assert
+    // Assert: A POST to its route, with the header.
     Assert.Equal((HttpMethod.Post, "1"), (_handler.LastMethod!, _handler.LastInspectHeader));
     Assert.Equal("status-log/clear", _handler.LastPathAndQuery);
   }

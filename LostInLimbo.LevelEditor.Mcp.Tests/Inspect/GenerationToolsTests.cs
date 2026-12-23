@@ -42,6 +42,9 @@ public sealed class GenerationToolsTests : IDisposable
     return _handler.LastPathAndQuery;
   }
 
+  /// <summary>
+  /// Each command has its own route, and sends nothing that is not given.
+  /// </summary>
   [Fact]
   public async Task WithoutArguments_OnlyTheRoute()
   {
@@ -55,10 +58,13 @@ public sealed class GenerationToolsTests : IDisposable
     Assert.Equal("generation/loop?on=false", await Posted(tools => tools.Loop(false)));
   }
 
+  /// <summary>
+  /// Every argument reaches the editor under the editor's name for it.
+  /// </summary>
   [Fact]
   public async Task AllArguments_ByTheEditorsNames()
   {
-    // Act + Assert
+    // Act + Assert: Route and query as the editor reads them, with values escaped.
     Assert.Equal("generation/start?seed=a%20b&difficulty=10&manyThemes=true&graphBuilder=Linear&randomSeed=false&then=pause&afterMs=20&wait=false",
       await Posted(tools => tools.Start("a b", 10, true, "Linear", false, "pause", 20, false)));
     Assert.Equal("generation/step?seed=7&difficulty=0&manyThemes=false&graphBuilder=auto&randomSeed=false&wait=true",

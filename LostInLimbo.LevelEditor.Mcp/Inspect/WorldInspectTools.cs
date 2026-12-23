@@ -7,7 +7,8 @@ using static LostInLimbo.LevelEditor.Mcp.Inspect.ToolRequests;
 namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 
 /// <summary>
-/// MCP tools over the editor's world inspection endpoint: one tool per route, answering with the editor's JSON.
+/// MCP tools that look at the generated world, the status and the camera, and export the world to a file: one tool per route,
+/// answering with the editor's JSON.
 /// </summary>
 /// <remarks>
 /// Lists are paged (<c>offset</c>, <c>limit</c>; answers carry <c>total</c>). Geometry in answers: points are
@@ -62,7 +63,8 @@ public sealed class WorldInspectTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "issues", ReadOnly = true), Description(
-    "Validation issues of the last run (paged), each with code, message and subjects (graph ids, map ids, cell boxes, face rects).")]
+    "Validation issues of the last run or the imported map (paged), each with code, message and subjects (graph ids, map ids, " +
+    "cell boxes, face rects).")]
   public Task<string> Issues(
     [Description("Only 'error' or 'warning'; omit for both.")] string? severity = null,
     [Description("First item (default 0).")] int? offset = null,
@@ -135,10 +137,12 @@ public sealed class WorldInspectTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "map_objects", ReadOnly = true), Description(
-    "Objects of one map list (paged). Areas come with theme/zone/builder/tag strings resolved, pieces with their asset " +
-    "key and the sides others cover (hiddenSides, along the piece's own axes), table entries with their key. Removed objects (tombstones) are skipped unless asked.")]
+    "Objects of one map list (paged). Areas come with theme/subtheme/zone/builder/tag strings resolved, pieces with their asset " +
+    "key and the sides others cover (hiddenSides, along the piece's own axes), table entries with their key. Removed objects " +
+    "(tombstones) are skipped unless asked.")]
   public Task<string> MapObjects(
-    [Description("spaces, areas, openings, features, passages, portals, entities, objectLinks, pieces, strings, boundaryTypes, finishes or entityTypes.")] string kind,
+    [Description("spaces, areas, openings, features, passages, portals, entities, objectLinks, pieces, strings, boundaryTypes, " +
+                 "finishes or entityTypes.")] string kind,
     [Description("Only objects in this space. Possible only with areas, openings, features, entities and pieces.")] int? space = null,
     [Description("Also list removed objects.")] bool? includeRemoved = null,
     [Description("First item (default 0).")] int? offset = null,
@@ -171,8 +175,8 @@ public sealed class WorldInspectTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "map_cells", ReadOnly = true), Description(
     "Cells of a box in one space: fill, shape, material, feature and owning area per cell, in z, y, x order. " +
-    "Empty cells (no fill, no owner) are skipped unless asked. At most 262144 cells are scanned per call; " +
-    "the box must lie within -8192 to 8192 on every axis. 'matching' counts all cells found; 'truncated' tells that more follow: " +
+    "Empty cells (none of these set and, with 'faces', no face of their own) are skipped unless asked. The box may hold at most " +
+    "262144 cells and must lie within -8192 to 8192 on every axis. 'matching' counts all cells found; 'truncated' tells that more follow: " +
     "ask again with a higher offset.")]
   public Task<string> MapCells(
     [Description("Space id (see summary).")] int space,
@@ -191,7 +195,7 @@ public sealed class WorldInspectTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "map_cell", ReadOnly = true), Description(
-    "One cell with all six non-empty faces around it, its owning area (strings resolved) and its feature.")]
+    "One cell with those of its six faces that are not empty, its owning area (strings resolved) and its feature.")]
   public Task<string> MapCell(
     [Description("Space id.")] int space,
     [Description("Cell as 'x,y,z'.")] string cell,

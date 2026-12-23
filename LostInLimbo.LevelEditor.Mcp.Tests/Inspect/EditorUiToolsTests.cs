@@ -28,6 +28,9 @@ public sealed class EditorUiToolsTests : IDisposable
   /// <inheritdoc />
   public void Dispose() => _client.Dispose();
 
+  /// <summary>
+  /// Asking what is open changes nothing.
+  /// </summary>
   [Fact]
   public async Task State_Reads()
   {
@@ -39,6 +42,9 @@ public sealed class EditorUiToolsTests : IDisposable
     Assert.Equal((HttpMethod.Get, "ui/state"), (_handler.LastMethod!, _handler.LastPathAndQuery));
   }
 
+  /// <summary>
+  /// Everything that operates the UI is sent as a change to its own route.
+  /// </summary>
   [Fact]
   public async Task Changes_PostWithHeader()
   {

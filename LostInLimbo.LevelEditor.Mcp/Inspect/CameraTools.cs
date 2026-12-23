@@ -38,7 +38,7 @@ public sealed class CameraTools
     "stands upright. The view the user had is gone: read it with camera first if it should come back. Refused while the menu or a " +
     "dialog is open, or a machinima plays. Answers with the same as camera.")]
   public Task<string> SetCamera(
-    [Description("Position as 'x,y,z' in metres. The eyes of someone standing on a floor are about 1.7 above it.")] string? position = null,
+    [Description("Position as 'x,y,z' in meters. The eyes of someone standing on a floor are about 1.7 above it.")] string? position = null,
     [Description("Point to look at as 'x,y,z'. Not together with yaw or pitch.")] string? lookAt = null,
     [Description("Degrees, -360 to 360: 0 looks along +Y of the map, 90 along -X, 180 along -Y, 270 along +X.")] float? yaw = null,
     [Description("Degrees, -90 (straight down) to 90 (straight up); 0 is level.")] float? pitch = null,

@@ -5,8 +5,8 @@ using System.Text;
 namespace LostInLimbo.LevelEditor.Mcp.Tests.Inspect;
 
 /// <summary>
-/// HTTP handler for headless tests: records every request address and answers with a scripted response, or throws
-/// <see cref="HttpRequestException"/> to imitate an editor that is not running. Never touches the network.
+/// HTTP handler for headless tests: records every request and answers with a scripted response, or fails as if the editor
+/// was not running or too slow. Never touches the network.
 /// </summary>
 internal sealed class FakeHttpHandler : HttpMessageHandler
 {

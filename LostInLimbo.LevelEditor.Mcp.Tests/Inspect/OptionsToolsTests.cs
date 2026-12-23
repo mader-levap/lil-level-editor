@@ -28,6 +28,9 @@ public sealed class OptionsToolsTests : IDisposable
   /// <inheritdoc />
   public void Dispose() => _client.Dispose();
 
+  /// <summary>
+  /// Reading the options changes nothing.
+  /// </summary>
   [Fact]
   public async Task Options_Reads()
   {
@@ -39,6 +42,9 @@ public sealed class OptionsToolsTests : IDisposable
     Assert.Equal((HttpMethod.Get, "options"), (_handler.LastMethod!, _handler.LastPathAndQuery));
   }
 
+  /// <summary>
+  /// Changing options sends the given values, and only those, with numbers written the same on every computer.
+  /// </summary>
   [Fact]
   public async Task SetOptions_PostsWhatIsGiven()
   {

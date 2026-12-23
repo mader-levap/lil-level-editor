@@ -31,7 +31,8 @@ public sealed class GraphViewTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "graph_view", ReadOnly = true), Description(
     "How the running editor draws the level graph: layout and those to choose from, edge pull, selected node or edge, zoom with its " +
-    "limits, center, whether the view is fitted to the whole graph, extent of the graph (min, max), whether the nodes came to rest (settled), and where each node is (paged). " +
+    "limits, center, whether the view is fitted to the whole graph, extent of the graph (min, max), whether the nodes came to rest " +
+    "(settled), and where each node is (paged). " +
     "Positions are [x, y] in graph units: pixels at zoom 1, y points down. For what the graph means use graph_nodes and " +
     "graph_edges, with the same ids. Possible only while the LevelInfo overlay is shown (show_overlay) and there is a level.")]
   public Task<string> View(
@@ -61,14 +62,15 @@ public sealed class GraphViewTools
   public Task<string> SetView(
     [Description("Layout: Stress, Layered or Ring. Another one places the nodes anew, with its own edge pull, shows the whole graph " +
                  "and clears the selection.")] string? layout = null,
-    [Description("true to start the current layout afresh, which undoes moved nodes and a changed edge pull.")] bool? resetLayout = null,
+    [Description("true to start the current layout afresh, which undoes moved nodes and a changed edge pull, shows the whole graph " +
+                 "and clears the selection.")] bool? resetLayout = null,
     [Description("How strongly edges pull their nodes together, 0 to 0.3. The nodes move over the next moments.")] float? edgePull = null,
     [Description("GUID of the node to select. Give only one of selectNode, selectEdge and deselect.")] string? selectNode = null,
     [Description("GUID of the edge to select.")] string? selectEdge = null,
     [Description("true to clear the selection.")] bool? deselect = null,
-    [Description("Zoom, within minZoom and maxZoom of graph_view. Not together with a new layout.")] float? zoom = null,
+    [Description("Zoom, within minZoom and maxZoom of graph_view. Not together with layout or resetLayout.")] float? zoom = null,
     [Description("Point x,y to show in the middle, for example 120,-40. The graph cannot leave the view, so the center may end up " +
-                 "elsewhere; the answer tells where.")] string? center = null,
+                 "elsewhere; the answer tells where. Not together with layout or resetLayout.")] string? center = null,
     [Description("true to show the whole graph; instead of zoom and center.")] bool? fit = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("set-graph-view", cancellationToken, ("layout", layout), ("resetLayout", Text(resetLayout)),

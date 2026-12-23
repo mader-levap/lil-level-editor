@@ -7,7 +7,7 @@ using static LostInLimbo.LevelEditor.Mcp.Inspect.ToolRequests;
 namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 
 /// <summary>
-/// MCP tools for the editor as an application: what runs, which map files there are, quitting.
+/// MCP tools for the editor as an application: what runs, which map files there are, restoring its window, quitting.
 /// </summary>
 [McpServerToolType]
 public sealed class AppTools
