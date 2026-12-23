@@ -5,7 +5,7 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// The extent the camera frames. Engine-free (Stride maths only).
+/// The extent the camera frames. Engine-free (Stride math only).
 /// </summary>
 public static class FramingBounds
 {

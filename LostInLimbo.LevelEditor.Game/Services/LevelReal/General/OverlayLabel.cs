@@ -4,10 +4,10 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.General;
 
 /// <summary>
-/// One row of a debug overlay label: a line of text in a colour.
+/// One row of a debug overlay label: a line of text in a color.
 /// </summary>
 /// <param name="Text">Row text.</param>
-/// <param name="Color">Text colour (sRGB).</param>
+/// <param name="Color">Text color (sRGB).</param>
 public sealed record OverlayLabelRow(string Text, Color Color);
 
 /// <summary>

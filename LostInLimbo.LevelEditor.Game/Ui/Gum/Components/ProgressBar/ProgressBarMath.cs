@@ -36,7 +36,7 @@ public static class ProgressBarMath
   /// </remarks>
   public static string FormatPercent(float completion)
   {
-    // Small epsilon guards against float error (0.29f * 100 = 28.999998).
+    // Small epsilon guards against float error (0.59f * 100 = 58.999996).
     const float floorEpsilon = 0.0001f;
     int percent = (int)MathF.Floor(Clamp01(completion) * PercentFactor + floorEpsilon);
     return string.Create(CultureInfo.InvariantCulture, $"{percent} %");

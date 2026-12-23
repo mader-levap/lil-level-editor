@@ -89,13 +89,13 @@ public sealed class GumGraphVisualizer : IGraphViewControl, IDisposable
 
   /// <summary>
   /// Layout algorithm used at first (the first <see cref="EnGraphLayoutBuilder"/> value unless
-  /// changed). Read by <see cref="Build"/>; setting it afterwards has no effect.
+  /// changed). Read by <see cref="Build"/>; setting it afterward has no effect.
   /// </summary>
   public EnGraphLayoutBuilder DefaultLayoutBuilder { get; set; }
 
   /// <summary>
   /// Whether the layout picker and the edge pull slider are shown below the data panel. Read by
-  /// <see cref="Build"/>; setting it afterwards has no effect.
+  /// <see cref="Build"/>; setting it afterward has no effect.
   /// </summary>
   public bool ShowLayoutPicker { get; set; } = true;
 
@@ -105,6 +105,7 @@ public sealed class GumGraphVisualizer : IGraphViewControl, IDisposable
   /// <returns><see cref="Root"/>, to be added to a parent and sized and positioned by the caller.</returns>
   /// <remarks>Call only after <c>GumService.Default.Initialize</c> has returned.</remarks>
   /// <exception cref="InvalidOperationException">The visualizer was already built.</exception>
+  /// <exception cref="ObjectDisposedException">The visualizer was disposed.</exception>
   public ContainerRuntime Build()
   {
     if (Root != null) throw new InvalidOperationException("Graph visualizer was already built.");
@@ -297,7 +298,7 @@ public sealed class GumGraphVisualizer : IGraphViewControl, IDisposable
   }
 
   /// <summary>
-  /// Releases the drawing resources; the visualizer shows nothing afterwards. The visuals stay in
+  /// Releases the drawing resources; the visualizer shows nothing afterward. The visuals stay in
   /// the Gum tree; remove <see cref="Root"/> separately. Safe to call twice.
   /// </summary>
   public void Dispose()

@@ -27,7 +27,7 @@ public sealed class BasicCameraController : SyncScript
   /// </summary>
   private const float MaximumPitch = MathUtil.PiOverTwo * 0.99f;
 
-  /// <summary>World-space up direction; used as the pitch and yaw rotation axis and to derive the camera basis.</summary>
+  /// <summary>World-space up direction: the yaw rotation axis, from which the pitch axis (horizontal right) is derived.</summary>
   private Vector3 _upVector;
 
   /// <summary>Camera-space translation accumulated during the current frame, applied in <see cref="UpdateTransform"/>.</summary>
@@ -70,7 +70,7 @@ public sealed class BasicCameraController : SyncScript
   [Display("Speed factor", "Movement")]
   public float SpeedFactor { get; set; } = 5.0f;
 
-  /// <summary>Gets or sets the rotation speed for keyboard (Numpad) and gamepad input; X is pitch, Y is yaw.</summary>
+  /// <summary>Gets or sets the rotation speed in radians per second for keyboard (Numpad) and gamepad input; X is pitch, Y is yaw.</summary>
   [Display("Keyboard rotation speed", "Rotation")]
   public Vector2 KeyboardRotationSpeed { get; set; } = new Vector2(3.0f);
 
@@ -83,8 +83,8 @@ public sealed class BasicCameraController : SyncScript
   public Vector2 TouchRotationSpeed { get; set; } = new Vector2(1.0f, 0.7f);
 
   /// <summary>
-  /// Initializes the default up direction and registers the touch gestures required
-  /// by <see cref="ProcessInput"/> on platforms other than the Windows desktop.
+  /// Resolves the services this script reads, initializes the default up direction and registers the touch gestures
+  /// required by <see cref="ProcessInput"/> on platforms other than the Windows desktop.
   /// </summary>
   public override void Start()
   {
@@ -120,7 +120,8 @@ public sealed class BasicCameraController : SyncScript
 
   /// <summary>
   /// Reads keyboard, gamepad, mouse and touch input for the elapsed frame and accumulates
-  /// the resulting camera-space <c>translation</c>, <c>yaw</c> and <c>pitch</c>.
+  /// the resulting camera-space <see cref="_translation"/>, <see cref="_yaw"/> and <see cref="_pitch"/>.
+  /// Nothing is read while a modal UI is open or a machinima plays.
   /// Keyboard and gamepad input is scaled by the frame time so movement is frame-rate independent;
   /// mouse and touch input already arrive as per-frame deltas and are used as-is.
   /// Keyboard reads are skipped entirely while the keyboard is captured (see <see cref="GameInput"/>).
@@ -134,8 +135,8 @@ public sealed class BasicCameraController : SyncScript
     _yaw = 0f;
     _pitch = 0f;
 
-    // A modal UI (main menu) is open or a machinima drives the camera: the camera ignores all input.
-    // Release a right-look that was in progress, so the cursor is usable in the menu.
+    // A modal UI (main menu, dialog) is open or a machinima drives the camera: the camera ignores all input.
+    // Release a right-look that was in progress, so the cursor is usable in the modal UI.
     if (_modalState.IsOpen || _machinima.IsPlaying)
     {
       if (Input.HasMouse)

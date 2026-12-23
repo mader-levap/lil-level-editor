@@ -59,7 +59,7 @@ public interface ILevelGenControl
   /// <summary>
   /// Shows a map read from a file instead of the current one.
   /// </summary>
-  /// <param name="map">Map; its world must not be changed afterwards.</param>
+  /// <param name="map">Map; its world must not be changed afterward.</param>
   /// <returns>What became of it.</returns>
   LevelGenCommandResult ImportMap(ImportedMap map);
 

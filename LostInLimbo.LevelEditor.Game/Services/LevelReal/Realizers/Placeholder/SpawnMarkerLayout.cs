@@ -26,16 +26,16 @@ public static class SpawnMarkerLayout
   /// <summary>Height of the arrow above the box bottom, as a fraction of the box height.</summary>
   public const float ArrowHeightFraction = 0.75f;
 
-  /// <summary>How far the arrow's tip reaches past the box's +Y face, metres.</summary>
+  /// <summary>How far the arrow's tip reaches past the box's +Y face, meters.</summary>
   public const float ArrowReach = 0.3f;
 
-  /// <summary>Length of the arrow head, metres.</summary>
+  /// <summary>Length of the arrow head, meters.</summary>
   public const float ArrowHeadLength = 0.15f;
 
-  /// <summary>Diameter of the arrow head's base, metres.</summary>
+  /// <summary>Diameter of the arrow head's base, meters.</summary>
   public const float ArrowHeadDiameter = 0.12f;
 
-  /// <summary>Diameter of the arrow shaft, metres.</summary>
+  /// <summary>Diameter of the arrow shaft, meters.</summary>
   public const float ArrowShaftDiameter = 0.05f;
 
   /// <summary>
@@ -60,7 +60,7 @@ public static class SpawnMarkerLayout
       strideRotation,
       LevelCoordinates.ToStrideScale(new NumVector3(size.X, size.Y, size.Z / UnitCapsuleHeight)));
 
-    // Arrow along local +Y, from the box's centre line to past the +Y face, at a fixed fraction of the height.
+    // Arrow along local +Y, from the box's center line to past the +Y face, at a fixed fraction of the height.
     float z = min.Z + size.Z * ArrowHeightFraction;
     float tipY = max.Y + ArrowReach;
     float headBaseY = tipY - ArrowHeadLength;

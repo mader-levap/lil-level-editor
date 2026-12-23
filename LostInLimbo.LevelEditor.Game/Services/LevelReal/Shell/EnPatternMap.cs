@@ -5,13 +5,13 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 /// </summary>
 public enum EnPatternMap
 {
-  /// <summary>Grey image that is multiplied by the finish's colour (sRGB).</summary>
+  /// <summary>Gray image that is multiplied by the finish's color (sRGB).</summary>
   Color,
 
-  /// <summary>Directions the surface faces: red to the right, green up, blue towards the viewer.</summary>
+  /// <summary>Directions the surface faces: red to the right, green up, blue toward the viewer.</summary>
   Normal,
 
-  /// <summary>Roughness, 0 (mirror) to 1 (matt).</summary>
+  /// <summary>Roughness, 0 (mirror) to 1 (matte).</summary>
   Roughness,
 
   /// <summary>Share of the ambient light that reaches the surface, 0 to 1.</summary>

@@ -14,9 +14,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Menu.Maps;
 /// tab has its own controls (a Gum visual has one parent), both showing the shared <see cref="MapsPanelModel"/>.
 /// </summary>
 /// <remarks>
-/// The directory box is committed on Enter and when it loses focus. Gum 2026.12 raises no event for that, so
-/// <see cref="Update"/> watches the focus. Clicking the action button commits pending text first, whatever order Gum
-/// reports the blur and the click in.
+/// The directory box is committed on Enter (<c>EditCommitted</c>) and when it loses focus (<c>LostFocus</c>). Clicking the
+/// action button commits pending text first, whatever order Gum reports the blur and the click in.
 /// </remarks>
 public sealed class GumMapsTab
 {

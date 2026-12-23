@@ -33,6 +33,7 @@ public interface IMainMenu
   /// Opens the menu on a page. Does nothing when it is open already.
   /// </summary>
   /// <param name="page">Page; not <see cref="EnMenuPage.Closed"/>.</param>
+  /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="page"/> is <see cref="EnMenuPage.Closed"/>.</exception>
   void Open(EnMenuPage page);
 
   /// <summary>

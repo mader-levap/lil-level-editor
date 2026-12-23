@@ -7,8 +7,8 @@ namespace LostInLimbo.LevelEditor.Services.Window;
 /// <summary>
 /// Win32 calls for the window size and the monitors, used where WinForms and Stride are wrong. After a display scale change,
 /// WinForms (and so Stride's <c>GameWindow.ClientBounds</c>) can keep reporting the old client size and ignore a request for
-/// that size; see Docs/STRIDE-OPT-GRAPHICS.md §6b. Stride reads the monitors (<c>GraphicsAdapter.Outputs</c>) only once, when
-/// the application starts.
+/// that size; see <c>Docs/Stride/STRIDE-OPT-GRAPHICS.md</c>, section 6b. Stride reads the monitors
+/// (<c>GraphicsAdapter.Outputs</c>) only once, when the application starts.
 /// </summary>
 /// <remarks><c>DllImport</c>, not <c>LibraryImport</c>: the project does not allow unsafe code.</remarks>
 internal static class NativeWindowMethods
@@ -144,7 +144,7 @@ internal static class NativeWindowMethods
   /// Reads the sizes of a monitor's display modes. Slow (about 20 ms): call it only when the monitor changed.
   /// </summary>
   /// <param name="monitor">Monitor handle.</param>
-  /// <returns>Sizes with duplicates (one per refresh rate and colour depth); empty when the monitor is gone.</returns>
+  /// <returns>Sizes with duplicates (one per refresh rate and color depth); empty when the monitor is gone.</returns>
   public static IReadOnlyList<WindowSize> GetDisplayModeSizes(IntPtr monitor)
   {
     if (GetDeviceName(monitor) is not { } deviceName) return [];

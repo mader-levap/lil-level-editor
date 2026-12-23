@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 public sealed class ChunkRectangles
 {
   /// <summary>
-  /// How far the parts of a divided strip reach over one another, metres, so no pixels shine through between them. The overlap
+  /// How far the parts of a divided strip reach over one another, meters, so no pixels shine through between them. The overlap
   /// can't be seen: along a strip, patterns follow the world position.
   /// </summary>
   public const float StripOverlap = 0.01f;
@@ -47,7 +47,7 @@ public sealed class ChunkRectangles
 
   /// <summary>
   /// Adds sides whose pattern runs along one axis of the box. A box too long for one rectangle is divided into equal parts,
-  /// instead of being cut at whole metres: the pattern runs along the longer side of a rectangle, so no part may be shorter
+  /// instead of being cut at whole meters: the pattern runs along the longer side of a rectangle, so no part may be shorter
   /// than wide.
   /// </summary>
   /// <param name="surfaceKey">Surface of the sides.</param>
@@ -83,7 +83,7 @@ public sealed class ChunkRectangles
   /// <summary>
   /// Gets the length of the parts into which a strip is divided, without their overlap.
   /// </summary>
-  /// <param name="length">Length of the strip, metres.</param>
+  /// <param name="length">Length of the strip, meters.</param>
   /// <returns>The length itself when one rectangle is enough.</returns>
   public static float StripPartLengthOf(float length) =>
     length <= LevelRectangle.MaxSize ? length : length / MathF.Ceiling(length / (LevelRectangle.MaxSize - StripOverlap));

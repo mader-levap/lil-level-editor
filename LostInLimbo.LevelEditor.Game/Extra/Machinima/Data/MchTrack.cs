@@ -75,7 +75,7 @@ public sealed record MchTrack
 
   /// <summary>
   /// Gets whether at least one waypoint has a look-at point. Near look-at waypoints the object aims at the
-  /// interpolated point every frame; towards plain waypoints the aim fades smoothly into the key rotations.
+  /// interpolated point every frame; toward plain waypoints the aim fades smoothly into the key rotations.
   /// </summary>
   public bool UsesLookAt => LookAtWaypoints.Count > 0;
 

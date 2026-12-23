@@ -6,7 +6,7 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Turns the sides of a box into rectangles facing outwards. Engine-free.
+/// Turns the sides of a box into rectangles facing outward. Engine-free.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -14,23 +14,23 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// have the piece's rotation, as those of <see cref="LocalFrame"/> do.
 /// </para>
 /// <para>
-/// A side longer than <see cref="LevelRectangle.MaxSize"/> is cut at whole metres: there the joints of the 1 × 1 panels beside
+/// A side longer than <see cref="LevelRectangle.MaxSize"/> is cut at whole meters: there the joints of the 1 × 1 panels beside
 /// it lie, and where edges meet one to one, no pixels shine through.
 /// </para>
 /// </remarks>
 public static class BoxSides
 {
-  /// <summary>Longest box that is turned into rectangles, metres: far above any real one, so corrupt data can't make millions.</summary>
+  /// <summary>Longest box that is turned into rectangles, meters: far above any real one, so corrupt data can't make millions.</summary>
   public const float MaxBoxSize = 256.0f;
 
-  /// <summary>Farthest centre from the origin on each axis, metres; beyond it, whole metres get lost in rounding.</summary>
+  /// <summary>Farthest center from the origin on each axis, meters; beyond it, whole meters get lost in rounding.</summary>
   public const float MaxCoordinate = 100_000.0f;
 
   /// <summary>How far each component of a turned axis may be off a world axis through rounding.</summary>
   private const float AxisTolerance = 1e-4f;
 
   /// <summary>
-  /// A whole metre this close to an end isn't cut, metres. Two such ends make a part longer by at most half of what
+  /// A whole meter this close to an end isn't cut, meters. Two such ends make a part longer by at most half of what
   /// <see cref="LevelRectangle"/> accepts.
   /// </summary>
   private const double CutTolerance = LevelRectangle.SizeTolerance / 4.0;
@@ -87,10 +87,10 @@ public static class BoxSides
   }
 
   /// <summary>
-  /// Cuts a length at whole metres, unless it is short enough for one rectangle.
+  /// Cuts a length at whole meters, unless it is short enough for one rectangle.
   /// </summary>
-  /// <param name="center">Middle of the length on a world axis, metres.</param>
-  /// <param name="size">Length, metres.</param>
+  /// <param name="center">Middle of the length on a world axis, meters.</param>
+  /// <param name="size">Length, meters.</param>
   /// <returns>Middle and length of each part, ascending.</returns>
   private static List<(float Middle, float Length)> Parts(float center, float size)
   {

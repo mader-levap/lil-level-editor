@@ -10,7 +10,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.Common;
 /// </summary>
 /// <remarks>
 /// Runtime queries are null-safe before <c>GumService.Default.Initialize</c>. Unit tests
-/// never initialize Gum; only the pure <see cref="CapturesKeyboard"/> and
+/// never initialize Gum; only the pure <see cref="CapturesKeyboard"/>, <see cref="ClaimsKeyboardWhileHovered"/> and
 /// <see cref="ShouldProcessCameraRightLook"/> are exercised headlessly.
 /// </remarks>
 public static class GumFocus

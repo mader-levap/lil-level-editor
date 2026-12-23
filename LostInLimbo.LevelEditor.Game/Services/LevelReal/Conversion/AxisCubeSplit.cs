@@ -54,7 +54,9 @@ public static class AxisCubeSplit
   /// <param name="indices">Triangle-list indices.</param>
   /// <returns>Reordered indices and the run of each slot.</returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  /// <exception cref="ArgumentException">The index count is not a multiple of 3, an index is out of range, or a triangle does not face along one axis.</exception>
+  /// <exception cref="ArgumentException">
+  /// The index count is not a multiple of 3, an index is out of range, or a triangle does not face along one axis.
+  /// </exception>
   public static AxisCubeSplitResult Split(IReadOnlyList<Vector3> normals, IReadOnlyList<int> indices)
   {
     ArgumentNullException.ThrowIfNull(normals);

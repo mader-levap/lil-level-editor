@@ -108,7 +108,7 @@ public sealed class UiMachinimaHandler : IDisposable
   }
 
   /// <summary>
-  /// Hides the Gum UI while a machinima plays (clean frames for recording) and shows it again afterwards. The debug
+  /// Hides the Gum UI while a machinima plays (clean frames for recording) and shows it again afterward. The debug
   /// overlay's world labels are kept: they follow the overlay as usual (Ctrl+D), like its 3D geometry.
   /// </summary>
   /// <param name="sender">Playback state.</param>

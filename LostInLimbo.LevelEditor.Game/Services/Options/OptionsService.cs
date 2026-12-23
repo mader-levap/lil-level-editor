@@ -16,7 +16,7 @@ public interface IOptionsService
 
   /// <summary>
   /// Applies options: sanitizes them, makes them <see cref="Current"/> and raises <see cref="Changed"/>.
-  /// The single entry point for applying options (Options panel, and later loading at startup).
+  /// The single entry point for applying options (Options panel, loading at startup, world inspection).
   /// </summary>
   /// <param name="options">Options to apply.</param>
   /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>

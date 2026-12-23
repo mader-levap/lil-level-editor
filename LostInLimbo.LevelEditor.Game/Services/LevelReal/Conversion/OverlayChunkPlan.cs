@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="ChunkKey">Chunk key.</param>
 /// <param name="Boxes">
 /// Reservation boxes whose <see cref="ReservedBox.FirstCell"/> lies in the chunk, in the order they were given; may be
-/// empty. A box may reach into neighbouring chunks; it is drawn once, here.
+/// empty. A box may reach into neighboring chunks; it is drawn once, here.
 /// </param>
 public sealed record OverlayChunk(int SpaceId, LilPoint ChunkKey, IReadOnlyList<ReservedBox> Boxes);
 

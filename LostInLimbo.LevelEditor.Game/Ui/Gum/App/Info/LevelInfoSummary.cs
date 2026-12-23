@@ -73,7 +73,7 @@ public static class LevelInfoSummary
   /// <summary>Value shown while a run is in progress.</summary>
   public const string InProgress = "Generation in progress.";
 
-  /// <summary>Value shown when a run ended without a world (cancelled or failed).</summary>
+  /// <summary>Value shown when a run ended without a world (canceled or failed).</summary>
   public const string NoLevelAvailable = "No level available.";
 
   /// <summary>Text shown centered in a column that has no rows (no run inputs known), and as an unknown value.</summary>

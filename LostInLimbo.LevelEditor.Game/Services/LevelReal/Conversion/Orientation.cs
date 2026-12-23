@@ -10,7 +10,7 @@ public static class Orientation
 {
   /// <summary>
   /// Length of the cross product of two unit directions below which opposite directions count as exactly opposite
-  /// (the sine of their angle from opposite, about 2e-4 degrees): below it, float rounding hides which way the target
+  /// (the sine of their angle from opposite, about 6e-5 degrees): below it, float rounding hides which way the target
   /// leans, so any half turn is as good as the exact rotation.
   /// </summary>
   private const float OppositeCrossLength = 1e-6f;
@@ -48,7 +48,7 @@ public static class Orientation
       return Quaternion.RotationAxis(Vector3.Normalize(axis), MathUtil.Pi);
     }
 
-    // Half-angle construction: q = (cross, 1 + cos), normalised. Near opposite, 1 + dot cancels almost all its digits;
+    // Half-angle construction: q = (cross, 1 + cos), normalized. Near opposite, 1 + dot cancels almost all its digits;
     // there 1 + cos = sin^2 / (1 - cos) is used instead, where both sin^2 (the cross length squared) and 1 - cos are
     // accurate.
     float w = dot >= 0.0f ? 1.0f + dot : crossLengthSquared / (1.0f - dot);
@@ -58,7 +58,7 @@ public static class Orientation
   }
 
   /// <summary>
-  /// Normalises a direction, rejecting zero and non-finite vectors.
+  /// Normalizes a direction, rejecting zero and non-finite vectors.
   /// </summary>
   private static Vector3 Normalized(Vector3 direction, string name)
   {

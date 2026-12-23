@@ -63,7 +63,7 @@ public sealed class RectangleInstances : InstancingUserBuffer, IDisposable
 /// </summary>
 /// <param name="World">World matrix of every rectangle.</param>
 /// <param name="Inverse">Inverse of each world matrix (the shader turns normals with it).</param>
-/// <param name="Centers">Box around the centres; Stride widens it by the size of the mesh.</param>
+/// <param name="Centers">Box around the centers; Stride widens it by the size of the mesh.</param>
 public sealed record RectangleTransforms(Matrix[] World, Matrix[] Inverse, BoundingBox Centers)
 {
   /// <summary>

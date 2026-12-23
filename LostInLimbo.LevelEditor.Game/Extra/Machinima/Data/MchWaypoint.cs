@@ -22,7 +22,8 @@ public sealed record MchWaypoint
 {
   /// <summary>
   /// Smallest allowed squared distance between a look-at point and the position, and smallest squared length of the
-  /// cross product of view direction and up; below that, the view direction is undefined.
+  /// cross product of view direction and up; below that, the view rotation is undefined. Also the smallest squared length
+  /// of a rotation given as a quaternion.
   /// </summary>
   private const float MinimumSquaredLength = 1e-8f;
 
@@ -34,7 +35,9 @@ public sealed record MchWaypoint
   /// <param name="rotation">World rotation; normalized here.</param>
   /// <param name="easing">Easing of the segment that leaves this waypoint.</param>
   /// <param name="lookAtPoint">World point the object aims at, or null for a plain rotation key (see <see cref="LookAtPoint"/>).</param>
-  /// <exception cref="ArgumentOutOfRangeException">The time, position or look-at point is not finite, the rotation is zero or not finite, or the easing is unknown.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">
+  /// The time, position or look-at point is not finite, the rotation is zero or not finite, or the easing is unknown.
+  /// </exception>
   public MchWaypoint(
     float timeSeconds, Vector3 position, Quaternion rotation, EnMchEasing easing = EnMchEasing.Linear, Vector3? lookAtPoint = null)
   {
@@ -74,7 +77,7 @@ public sealed record MchWaypoint
   /// <summary>
   /// Gets the world point the object aims at, or null for a plain rotation key. Around look-at waypoints the rotation is
   /// derived each frame from the interpolated point. <see cref="Rotation"/> should then be the aim at this waypoint
-  /// (<see cref="FromLookAt"/> ensures it): it is the key rotation blended against towards plain waypoints, and the
+  /// (<see cref="FromLookAt"/> ensures it): it is the key rotation blended against toward plain waypoints, and the
   /// fallback when the aim is undefined.
   /// </summary>
   public Vector3? LookAtPoint { get; }
@@ -88,7 +91,10 @@ public sealed record MchWaypoint
   /// <param name="lookAtPoint">World point to look at. The object's forward is its local −Z, as for Stride cameras.</param>
   /// <param name="easing">Easing of the segment that leaves this waypoint.</param>
   /// <returns>The waypoint.</returns>
-  /// <exception cref="ArgumentException">The look-at point equals the position, or lies straight above or below it.</exception>
+  /// <exception cref="ArgumentException">
+  /// The look-at point equals the position, or lies straight above or below it, a value is not finite, or the easing is
+  /// unknown.
+  /// </exception>
   public static MchWaypoint FromLookAt(float timeSeconds, Vector3 position, Vector3 lookAtPoint, EnMchEasing easing = EnMchEasing.Linear)
   {
     return new MchWaypoint(timeSeconds, position, LookRotation(lookAtPoint - position), easing, lookAtPoint);
@@ -105,6 +111,7 @@ public sealed record MchWaypoint
   /// <param name="rollDegrees">Roll in degrees; positive tilts counter-clockwise as seen from behind.</param>
   /// <param name="easing">Easing of the segment that leaves this waypoint.</param>
   /// <returns>The waypoint.</returns>
+  /// <exception cref="ArgumentOutOfRangeException">A value is not finite, or the easing is unknown.</exception>
   public static MchWaypoint FromYawPitchRoll(
     float timeSeconds, Vector3 position, float yawDegrees, float pitchDegrees, float rollDegrees, EnMchEasing easing = EnMchEasing.Linear)
   {
@@ -118,7 +125,7 @@ public sealed record MchWaypoint
   /// </summary>
   /// <param name="direction">View direction; need not be normalized.</param>
   /// <returns>The rotation.</returns>
-  /// <exception cref="ArgumentException">The direction is zero or parallel to world up.</exception>
+  /// <exception cref="ArgumentException">The direction is zero, not finite, or parallel to world up.</exception>
   public static Quaternion LookRotation(Vector3 direction)
   {
     if (direction.LengthSquared() < MinimumSquaredLength)

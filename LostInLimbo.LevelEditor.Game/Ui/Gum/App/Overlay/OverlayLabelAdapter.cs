@@ -17,7 +17,7 @@ public static class OverlayLabelAdapter
   /// Converts overlay labels to world labels.
   /// </summary>
   /// <param name="labels">Overlay labels.</param>
-  /// <returns>World labels, same order; colours carried over unchanged.</returns>
+  /// <returns>World labels, same order; colors carried over unchanged.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="labels"/> is null.</exception>
   public static IReadOnlyList<WorldLabel> ToWorldLabels(IReadOnlyList<OverlayLabel> labels)
   {

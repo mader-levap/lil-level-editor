@@ -123,8 +123,8 @@ public static class GraphVisColors
   /// slots in turn. The first keys thus get the most different colors, the result does not
   /// depend on the input order, and colors within one graph stay distinct as long as there are
   /// no more keys than palette colors (12); beyond that, colors repeat. A key keeps its color
-  /// across graphs with the same keys (always true for the generator's numbered group names
-  /// "g1", "g2", ...).
+  /// across graphs with the same keys; with other keys it may get another one (of numbered names,
+  /// "g10" sorts before "g2").
   /// </summary>
   /// <param name="keys">Keys (duplicates are ignored).</param>
   /// <returns>Color of each distinct key.</returns>
@@ -154,7 +154,7 @@ public static class GraphVisColors
   private static byte Scale(byte channel, float factor) => (byte)MathF.Round(channel * factor);
 
   /// <summary>
-  /// Moves one color channel towards full brightness.
+  /// Moves one color channel toward full brightness.
   /// </summary>
   /// <param name="channel">Channel value.</param>
   /// <param name="amount">Share of the way to 255 (0..1).</param>

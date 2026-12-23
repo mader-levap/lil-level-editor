@@ -29,7 +29,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Info;
 /// <remarks>
 /// Refreshes when shown, and while visible when the generation result changes or a new run
 /// started (see <see cref="LevelInfoRefreshCheck"/>). It does not poll the world every frame,
-/// because <see cref="ILevelGenService.World"/> returns a deep copy. Runs can start while this
+/// because <see cref="ILevelGenService.World"/> copies the whole world whenever the state changed,
+/// which a running generation does all the time. Runs can start while this
 /// card is open (F5 works from any overlay) and can end within the same frame, so a result
 /// change alone is not enough. While the shown run is unchanged (see
 /// <see cref="LevelGraphSource"/>), the graph is not rebuilt on show: its physics resumes where

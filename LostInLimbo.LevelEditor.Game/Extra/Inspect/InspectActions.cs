@@ -79,7 +79,7 @@ public sealed class InspectActions
   /// Answers a request. Pool thread.
   /// </summary>
   /// <param name="request">Request.</param>
-  /// <param name="stopping">Cancelled on shutdown.</param>
+  /// <param name="stopping">Canceled on shutdown.</param>
   /// <returns>Answer; an error answer for bad parameters or something that is not possible now.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
   /// <exception cref="TimeoutException">The game thread did not answer in time.</exception>

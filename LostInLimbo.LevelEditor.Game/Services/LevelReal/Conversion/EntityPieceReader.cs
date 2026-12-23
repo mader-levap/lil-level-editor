@@ -12,14 +12,14 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </summary>
 /// <param name="EntityId">Id of the entity.</param>
 /// <param name="TypeKey">Key of the entity's type (also the piece key).</param>
-/// <param name="BoxMin">Minimum corner of the type's local box relative to the pivot, metres, library axes.</param>
-/// <param name="BoxMax">Maximum corner of the type's local box relative to the pivot, metres, library axes.</param>
+/// <param name="BoxMin">Minimum corner of the type's local box relative to the pivot, meters, library axes.</param>
+/// <param name="BoxMax">Maximum corner of the type's local box relative to the pivot, meters, library axes.</param>
 /// <param name="Surfaces">Places where other entities may stand, in the type's local frame (library axes); empty when none.</param>
 public sealed record EntityPieceData(int EntityId, string TypeKey, NumVector3 BoxMin, NumVector3 BoxMax, IReadOnlyList<LilEntitySurface> Surfaces);
 
 /// <summary>
-/// Reads an entity piece's entity, type key and box from the map (UNDERTAKING_03, "Pieces by key": sizes
-/// come from the map, not the table). Engine-free; a broken piece is reported with a reason, never guessed.
+/// Reads an entity piece's entity, type key and box from the map: sizes come from the map's entity types, so a size
+/// changed in the library needs no change here. Engine-free; a broken piece is reported with a reason, never guessed.
 /// </summary>
 public static class EntityPieceReader
 {

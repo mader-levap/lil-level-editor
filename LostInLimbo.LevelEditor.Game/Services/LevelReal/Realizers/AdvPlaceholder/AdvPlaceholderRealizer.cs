@@ -8,9 +8,9 @@ using Stride.Engine;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Realizer of the placeholder room's <c>debug.*</c> keys that builds walls, slabs and fillers as production will
-/// (UNDERTAKING_03b): flat rectangles instead of boxes, only for the sides that can be seen, all of one surface in one chunk
-/// drawn together. Each surface has a pattern (<see cref="SurfacePatterns"/>). Stairs, ladders, doors and windows are drawn the same way.
+/// Realizer of the placeholder room's <c>debug.*</c> keys that builds walls, slabs and fillers as production will: flat
+/// rectangles instead of boxes, only for the sides that can be seen, all of one surface in one chunk drawn together. Each
+/// surface has a pattern (<see cref="SurfacePatterns"/>). Stairs, ladders, doors and windows are drawn the same way.
 /// </summary>
 /// <remarks>
 /// Everything else (glass, entities, lights) is left to a <see cref="PlaceholderRealizer"/>, and so is whatever isn't

@@ -68,7 +68,7 @@ public interface ILevelGenTransportView
   void ResetProgress(float completion);
 
   /// <summary>
-  /// Moves the progress bar towards a completion.
+  /// Moves the progress bar toward a completion.
   /// </summary>
   /// <param name="completion">Current completion, 0 to 1.</param>
   void SetProgressTarget(float completion);
@@ -80,7 +80,8 @@ public interface ILevelGenTransportView
 /// Tools give the same commands through <see cref="ILevelGenControl"/>.
 /// </summary>
 /// <remarks>
-/// A command the service accepts sets <see cref="IsAwaitingResult"/>; <see cref="Update"/> then polls until the run
+/// A command the service accepts sets <see cref="IsAwaitingResult"/> (except clearing, which is done at once);
+/// <see cref="Update"/> then polls until the run
 /// leaves the running state, applies the real button state and logs the outcome (or, in a loop, starts the next
 /// iteration once the realization shows the finished map).
 /// </remarks>
@@ -279,7 +280,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   }
 
   /// <summary>
-  /// Stops generation: cancels a running run, or clears a paused one (paused runs can't be cancelled).
+  /// Stops generation: cancels a running run, or clears a paused one (paused runs can't be canceled).
   /// </summary>
   /// <returns>True when accepted; false when the service refused (the reason is logged).</returns>
   public bool Stop()

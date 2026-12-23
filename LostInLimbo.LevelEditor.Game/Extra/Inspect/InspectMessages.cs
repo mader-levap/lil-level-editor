@@ -297,13 +297,16 @@ public sealed record InspectResponse(int StatusCode, string Json, byte[]? Png = 
   /// <summary>HTTP status code of an unknown route or object.</summary>
   public const int NotFound = 404;
 
-  /// <summary>HTTP status code when the request needs a world and there is none.</summary>
+  /// <summary>
+  /// HTTP status code when the state of the editor does not allow the request: no world, an open menu or dialog, a playing machinima,
+  /// a file that already exists and so on.
+  /// </summary>
   public const int Conflict = 409;
 
   /// <summary>HTTP status code of an unexpected failure.</summary>
   public const int InternalError = 500;
 
-  /// <summary>HTTP status code when the editor did not answer in time.</summary>
+  /// <summary>HTTP status code when the editor did not answer in time, is still loading or is shutting down.</summary>
   public const int Unavailable = 503;
 
   /// <summary>

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace LostInLimbo.LevelEditor.Ui.Main;
 
 /// <summary>
-/// Hides UI elements while a machinima plays and shows exactly those again afterwards, except elements that must stay
+/// Hides UI elements while a machinima plays and shows exactly those again afterward, except elements that must stay
 /// (the debug overlay's world labels). Engine-free: element visibility is read and written through delegates.
 /// </summary>
 /// <remarks>

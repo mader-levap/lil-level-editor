@@ -64,8 +64,8 @@ public sealed class LostInLimboEditor : Game
   private FrameRateLimiter? _frameRateLimiter;
 
   /// <summary>
-  /// Local HTTP endpoint for inspecting the generated world and operating generation (Extra/Inspect); created in Debug builds only, disposed in
-  /// <see cref="Destroy"/>.
+  /// Local HTTP endpoint for inspecting the generated world and operating the editor (Extra/Inspect); created in Debug
+  /// builds only, disposed in <see cref="Destroy"/>.
   /// </summary>
   private WorldInspectServer? _inspectServer;
 
@@ -79,8 +79,8 @@ public sealed class LostInLimboEditor : Game
   private LostPressGuard? _lostPressGuard;
 
   /// <summary>
-  /// Settings read at startup for the window (size before the window is created, position once it exists).
-  /// The rest of the settings is loaded and applied by <c>UiMain</c>.
+  /// Settings read at startup for the window (size before the window is created, position and mode once it exists) and
+  /// the frame rate. The rest of the settings is loaded and applied by <c>UiMain</c>.
   /// </summary>
   private DatEditorSettings _startupSettings = DatEditorSettings.Default;
 
@@ -155,7 +155,8 @@ public sealed class LostInLimboEditor : Game
   }
 
   /// <summary>
-  /// Prepares context.
+  /// Reads the settings needed for creating the window and registers the global services. Runs before the window, the
+  /// graphics device and most engine systems exist.
   /// </summary>
   protected override void PrepareContext()
   {
@@ -179,7 +180,7 @@ public sealed class LostInLimboEditor : Game
     var levelGenService = new LevelGenService();
     Services.AddService<ILevelGenService>(levelGenService);
     Services.AddService<ISettingsService>(settingsService);
-    // User options in effect (mouse sensitivity, ...); applied from the Options panel.
+    // User options in effect (mouse sensitivity, ...); applied by UiMain at startup and later from the Options panel.
     var optionsService = new OptionsService();
     Services.AddService<IOptionsService>(optionsService);
     // Applies the graphics options to the window; attached to the window in BeginRun.
@@ -195,7 +196,7 @@ public sealed class LostInLimboEditor : Game
     var sceneLighting = new SceneLightingService(() => SceneSystem.SceneInstance?.RootScene, () => SceneSystem.GraphicsCompositor?.Game);
     Services.AddService<ISceneLightingService>(sceneLighting);
 
-    // Set while a modal UI (main menu) is open; gameplay input and hotkeys are ignored meanwhile.
+    // Set while a modal UI (main menu, dialog) is open; gameplay input and hotkeys are ignored meanwhile.
     var modalState = new UiModalState();
     Services.AddService(modalState);
 
@@ -236,8 +237,8 @@ public sealed class LostInLimboEditor : Game
 
     // Gameplay keyboard input. InputManager does not exist yet during PrepareContext
     // (Game.Initialize creates it later), so it is resolved lazily on every query.
-    // The keyboard is captured while a Gum text box or an open dropdown list has it (null-safe before Gum init),
-    // and while a modal UI is open.
+    // The keyboard is captured while a Gum text box or an open dropdown list has it, while the pointer is over an
+    // element that uses keys (both null-safe before Gum init), and while a modal UI is open.
     Services.AddService(new GameInput(
       hasKeyboard: () => Services.GetService<InputManager>()?.HasKeyboard ?? false,
       isKeyDown: key => Services.GetService<InputManager>()?.IsKeyDown(key) ?? false,
@@ -370,8 +371,9 @@ public sealed class LostInLimboEditor : Game
   }
 
   /// <summary>
-  /// Releases the game. The level realization service releases its GPU resources and the window service stops
-  /// listening to option changes, the world inspection server stops listening; the other services hold nothing to release. UI resources are released by the <c>UiMain</c> script.
+  /// Releases the game. The level realization service and the screenshot service release their GPU resources, the window
+  /// service and the frame rate limiter stop listening to option changes, and the world inspection server stops
+  /// listening. The other services hold nothing to release. UI resources are released by the <c>UiMain</c> script.
   /// </summary>
   protected override void Destroy()
   {

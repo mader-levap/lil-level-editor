@@ -12,17 +12,22 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 
 /// <summary>
 /// Plays machinima animations: the one selected in the library (<see cref="MchLibrary"/>) on F12, or one asked for
-/// through <see cref="MchPlaybackState.RequestPlay"/> (Machinima panel). Moves the animated objects every frame and puts
-/// them back where they were when playback ends.
+/// through <see cref="MchPlaybackState.RequestPlay"/> (Machinima panel, world inspection). Moves the animated objects
+/// every frame and puts them back where they were when playback ends.
 /// </summary>
 /// <remarks>
 /// <para>Add it in Game Studio to the <c>Machinima</c> entity of <c>MapScene</c>.</para>
 /// <para>
 /// Keys (raw, not gated by keyboard capture: they type nothing): F12 starts the selected animation or stops the one
-/// playing; Ctrl+F12 logs the main camera's pose as a JSON waypoint line. Both are ignored while the main menu is open.
+/// playing; Ctrl+F12 logs the main camera's pose as a JSON waypoint line. Both are ignored while the main menu or a
+/// dialog is open.
 /// Esc during playback stops it too; that is routed by <c>UiMain</c> through <see cref="MchPlaybackState.RequestStop"/>.
 /// </para>
 /// <para>While playing, <see cref="MchPlaybackState.IsPlaying"/> is set: the camera controller ignores input and the UI hides.</para>
+/// <para>
+/// Poses are world poses, but are written to the transform as they are. So an animated entity must be a root entity, or
+/// have only parents that don't move, turn or scale it.
+/// </para>
 /// </remarks>
 public sealed class MchPlayerScript : SyncScript
 {
@@ -70,7 +75,7 @@ public sealed class MchPlayerScript : SyncScript
   {
     HandleKeys();
 
-    // A play request (Machinima panel) replaces whatever plays.
+    // A play request (Machinima panel, world inspection) replaces whatever plays.
     if (_state.TryTakePlayRequest(out MchAnimation? requested))
     {
       if (_playback.IsPlaying) StopPlayback();
@@ -90,7 +95,7 @@ public sealed class MchPlayerScript : SyncScript
   }
 
   /// <summary>
-  /// Handles F12 (start/stop) and Ctrl+F12 (log camera pose). Ignored while the main menu is open.
+  /// Handles F12 (start/stop) and Ctrl+F12 (log camera pose). Ignored while the main menu or a dialog is open.
   /// </summary>
   private void HandleKeys()
   {
@@ -169,7 +174,7 @@ public sealed class MchPlayerScript : SyncScript
   }
 
   /// <summary>
-  /// Logs the main camera's pose as a ready-to-paste C# waypoint line.
+  /// Logs the main camera's pose as a ready-to-paste JSON waypoint line.
   /// </summary>
   private void LogCameraPose()
   {

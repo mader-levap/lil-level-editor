@@ -7,13 +7,13 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Builds the debug overlay's area labels. Engine-free (Stride maths only).
+/// Builds the debug overlay's area labels. Engine-free (Stride math only).
 /// </summary>
 public static class AreaLabelBuilder
 {
   /// <summary>
   /// Builds one label per box shared by areas (see <see cref="AreaOverlay.GroupLabels"/>): one row per area in rank
-  /// order, tinted with its area's depth colour, anchored at the top corner of the outermost (highest-rank) grown box.
+  /// order, tinted with its area's depth color, anchored at the top corner of the outermost (highest-rank) grown box.
   /// </summary>
   /// <param name="areas">Live areas from <see cref="AreaOverlay.Collect"/>.</param>
   /// <returns>Labels, in the order of the groups; empty when there are no areas.</returns>

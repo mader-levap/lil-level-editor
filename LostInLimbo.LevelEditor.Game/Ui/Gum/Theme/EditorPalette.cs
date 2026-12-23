@@ -20,9 +20,12 @@ public sealed record EditorPalette
   public required UiRgba PanelBackground { get; init; }
   /// <summary>Background of solid (opaque) panels, such as the main menu; same color as <see cref="PanelBackground"/>.</summary>
   public required UiRgba PanelBackgroundSolid { get; init; }
-  /// <summary>Translucent layer that dims the whole window behind a modal UI (main menu).</summary>
+  /// <summary>Translucent layer that dims the whole window behind a modal UI (main menu, dialog).</summary>
   public required UiRgba ModalBackdrop { get; init; }
-  /// <summary>Background of the whole tab area inside a solid panel (Options); lighter than the panel so dark controls such as slider tracks stand out.</summary>
+  /// <summary>
+  /// Background of the whole tab area inside a solid panel (Options, Maps); lighter than the panel so dark controls such as
+  /// slider tracks stand out.
+  /// </summary>
   public required UiRgba TabPageBackground { get; init; }
   /// <summary>Gum: secondary surfaces (for example scroll viewer and list backgrounds).</summary>
   public required UiRgba SurfaceVariant { get; init; }
@@ -54,7 +57,7 @@ public sealed record EditorPalette
 
   /// <summary>Success color.</summary>
   public required UiRgba Success { get; init; }
-  /// <summary>Warning color.</summary>
+  /// <summary>Color of errors and problems (for example files that cannot be used).</summary>
   public required UiRgba Danger { get; init; }
   /// <summary>Yellow of warning signs (the dialog's warning triangle).</summary>
   public required UiRgba Warning { get; init; }
@@ -118,7 +121,7 @@ public sealed record EditorPalette
     InputBackground = new UiRgba(0x16, 0x17, 0x19),
 
     // Buttons use a darker shade of the accent: Gum derives disabled/checked looks from Primary,
-    // and a neutral grey made enabled and disabled buttons indistinguishable.
+    // and a neutral gray made enabled and disabled buttons indistinguishable.
     Primary = new UiRgba(0x2B, 0x8A, 0x63),
     Accent = new UiRgba(0x3D, 0xB0, 0x82),
 

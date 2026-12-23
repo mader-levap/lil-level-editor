@@ -53,5 +53,6 @@ public static class EditorFonts
   /// </summary>
   /// <param name="fileName">File name, for example <see cref="RegularFile"/>.</param>
   /// <returns>Absolute path of the file.</returns>
+  /// <exception cref="ArgumentException"><paramref name="fileName"/> is null, empty or whitespace.</exception>
   public static string ResolvePath(string fileName) => ResolvePath(AppContext.BaseDirectory, fileName);
 }

@@ -3,7 +3,7 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Ui.Gum.Components.WorldLabels;
 
 /// <summary>
-/// Projects world points to canvas pixels for <see cref="GumWorldLabels"/> (see <c>Docs/STRIDE-RENDERING.md</c>,
+/// Projects world points to canvas pixels for <see cref="GumWorldLabels"/> (see <c>Docs/Stride/STRIDE-RENDERING.md</c>,
 /// section 5). Engine-free.
 /// </summary>
 public static class WorldLabelProjection

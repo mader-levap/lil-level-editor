@@ -37,7 +37,7 @@ public static class PatternImages
   /// <param name="path">Path of the image.</param>
   /// <param name="map">Which of a pattern's images it is.</param>
   /// <param name="warn">Told why an image can't be used. A missing metalness image is normal and not reported.</param>
-  /// <returns>The image and its smaller versions, or its stand-in; null for a colour or metalness image that can't be used.</returns>
+  /// <returns>The image and its smaller versions, or its stand-in; null for a color or metalness image that can't be used.</returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   public static IReadOnlyList<MipmapLevel>? ReadMap(string path, EnPatternMap map, Action<string> warn)
   {

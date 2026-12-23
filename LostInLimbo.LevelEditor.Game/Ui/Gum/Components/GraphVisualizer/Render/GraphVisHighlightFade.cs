@@ -3,7 +3,7 @@ using System;
 namespace LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Render;
 
 /// <summary>
-/// Highlight level of every node and edge, easing towards 1 while the element is hovered or
+/// Highlight level of every node and edge, easing toward 1 while the element is hovered or
 /// selected and back to 0 otherwise, so the highlight never switches on or off instantly.
 /// </summary>
 /// <remarks>
@@ -47,8 +47,8 @@ public sealed class GraphVisHighlightFade
   }
 
   /// <summary>
-  /// Advances the levels by elapsed time: the hovered and the selected element towards 1, all
-  /// others towards 0.
+  /// Advances the levels by elapsed time: the hovered and the selected element toward 1, all
+  /// others toward 0.
   /// </summary>
   /// <param name="deltaSeconds">Elapsed time, in seconds.</param>
   /// <param name="hover">Element under the pointer.</param>

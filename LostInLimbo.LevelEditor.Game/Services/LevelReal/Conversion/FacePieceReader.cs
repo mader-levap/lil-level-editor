@@ -10,14 +10,14 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// What the editor needs to draw one face piece, read from the map.
 /// </summary>
 /// <param name="Face">The face the piece stands for.</param>
-/// <param name="Thickness">Boundary thickness in metres, centred on the face plane.</param>
+/// <param name="Thickness">Boundary thickness in meters, centered on the face plane.</param>
 /// <param name="FinishKeyA">Finish key of side A (facing minus); empty for no finish.</param>
 /// <param name="FinishKeyB">Finish key of side B (facing plus); empty for no finish.</param>
 public sealed record FacePieceData(LilFaceRef Face, float Thickness, string FinishKeyA, string FinishKeyB);
 
 /// <summary>
-/// Reads a face piece's face, thickness and finishes from the map (UNDERTAKING_03, "Reading pieces").
-/// Engine-free; a broken piece is reported with a reason, never guessed.
+/// Reads a face piece's face, thickness and finishes from the map. Engine-free; a broken piece is reported with a
+/// reason, never guessed.
 /// </summary>
 public static class FacePieceReader
 {

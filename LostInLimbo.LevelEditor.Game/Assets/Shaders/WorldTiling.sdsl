@@ -1,5 +1,5 @@
 /// <summary>
-/// Texture coordinates by world position, so neighbouring axis-aligned surfaces of any size continue one pattern. Shared by all
+/// Texture coordinates by world position, so neighboring axis-aligned surfaces of any size continue one pattern. Shared by all
 /// maps of a material, which therefore have one size.
 /// </summary>
 /// <remarks>
@@ -7,7 +7,7 @@
 /// Floors: image up = world -Z (library north) seen from above. Ceilings: image up = world +Z seen from below.
 /// Strips (LineSpacing above 0): the image has lines to its right, which run along the longer side of the rectangle. Across it,
 /// the image is moved to the nearest line, so that one lies in the middle of every rectangle. The rest still follows the world
-/// position, so neighbouring strips look different.
+/// position, so neighboring strips look different.
 /// The size of a rectangle comes from tangentToWorld, so the material needs a normal map.
 /// Texture coordinates come from DynamicTextureStream, not Texturing: that has a Sampler too, which would replace the wrapping one.
 /// </remarks>
@@ -15,14 +15,14 @@ shader WorldTiling : PositionStream4, NormalStream, DynamicTextureStream<TEXCOOR
 {
     cbuffer PerMaterial
     {
-        // Edge length of one texture repeat, in metres.
+        // Edge length of one texture repeat, in meters.
         stage float TextureSize = 1.0f;
 
-        // Distance of the lines of a strip's pattern, in metres; 0: not a strip.
+        // Distance of the lines of a strip's pattern, in meters; 0: not a strip.
         stage float LineSpacing = 0.0f;
     }
 
-    // Width and height of the rectangle, in metres. Stride makes the axes from the instance's inverse matrix, so their length is
+    // Width and height of the rectangle, in meters. Stride makes the axes from the instance's inverse matrix, so their length is
     // 1 / width and 1 / height.
     float2 RectangleSize()
     {

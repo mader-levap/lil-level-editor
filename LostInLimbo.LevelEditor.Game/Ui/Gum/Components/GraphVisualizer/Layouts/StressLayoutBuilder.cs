@@ -90,7 +90,7 @@ public sealed class StressLayoutBuilder : GraphLayoutBuilder
   /// <summary>
   /// Splits the graph into connected parts.
   /// </summary>
-  /// <param name="neighbours">Neighbours of each node.</param>
+  /// <param name="neighbours">Neighbors of each node.</param>
   /// <returns>Parts as node indices in breadth-first order; largest part first, ties by lowest node index.</returns>
   private static List<int[]> FindParts(List<int>[] neighbours)
   {
@@ -128,7 +128,7 @@ public sealed class StressLayoutBuilder : GraphLayoutBuilder
   /// </summary>
   /// <param name="part">Node indices of the part.</param>
   /// <param name="radii">Radii of all nodes.</param>
-  /// <param name="neighbours">Neighbours of all nodes.</param>
+  /// <param name="neighbours">Neighbors of all nodes.</param>
   /// <param name="linkGap">Free space aimed for between connected nodes.</param>
   /// <returns>Positions, in the order of <paramref name="part"/>.</returns>
   private Vector2[] PlacePart(int[] part, IReadOnlyList<float> radii, List<int>[] neighbours, float linkGap)
@@ -151,7 +151,7 @@ public sealed class StressLayoutBuilder : GraphLayoutBuilder
   /// </summary>
   /// <param name="part">Node indices of the part.</param>
   /// <param name="radii">Radii of all nodes.</param>
-  /// <param name="neighbours">Neighbours of all nodes.</param>
+  /// <param name="neighbours">Neighbors of all nodes.</param>
   /// <param name="linkGap">Free space aimed for between connected nodes.</param>
   /// <returns>Ideal distance for every pair, indexed by position in <paramref name="part"/>.</returns>
   private static float[,] IdealDistances(int[] part, IReadOnlyList<float> radii, List<int>[] neighbours, float linkGap)
@@ -196,7 +196,7 @@ public sealed class StressLayoutBuilder : GraphLayoutBuilder
   /// Marks which pairs of nodes of a part are directly connected.
   /// </summary>
   /// <param name="part">Node indices of the part.</param>
-  /// <param name="neighbours">Neighbours of all nodes.</param>
+  /// <param name="neighbours">Neighbors of all nodes.</param>
   /// <returns>True for every directly connected pair, indexed by position in <paramref name="part"/>.</returns>
   private static bool[,] DirectLinks(int[] part, List<int>[] neighbours)
   {

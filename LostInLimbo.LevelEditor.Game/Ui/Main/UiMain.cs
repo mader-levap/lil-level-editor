@@ -63,7 +63,7 @@ public sealed class UiMain : SyncScript
   /// <summary>Gum machinima overlay; null until the Gum UI is built.</summary>
   private GumMachinimaPanel? _gumMachinimaPanel;
 
-  /// <summary>View toolbar (debug overlay, realizer and rendering effects buttons); null until the Gum UI is built.</summary>
+  /// <summary>View toolbar (debug overlay, realizer, rendering effects and daylight buttons); null until the Gum UI is built.</summary>
   private GumViewToolbar? _viewToolbar;
 
   /// <summary>Keyboard shortcuts (Esc, Enter, F5, Ctrl+D); null until the Gum UI is built.</summary>
@@ -114,7 +114,7 @@ public sealed class UiMain : SyncScript
   /// <inheritdoc />
   public override void Cancel()
   {
-    // Shutdown: keep the level generation forms, the basic UI state, the options and the camera pose for the next start.
+    // Shutdown: keep the state of the editor for the next start.
     if (_optionsService != null) _optionsService.Changed -= OnOptionsChanged;
     SaveSettings();
     _machinimaHandler?.Dispose();
@@ -286,7 +286,8 @@ public sealed class UiMain : SyncScript
     _gumLevelInfoPanel = levelInfoPanel;
     _overlaySwitcher.Register(EnOverlay.LevelInfo, levelInfoPanel);
 
-    // Asked before deleting an animation or overwriting a map file, and shows map file problems; modal (Gum's modal root) while open.
+    // Asks before deleting an animation or overwriting a map file, and shows problems of map files and settings; modal
+    // (Gum's modal root) while open.
     var confirmDialog = new GumConfirmDialog(modalState);
     confirmDialog.Build();
 
@@ -303,7 +304,7 @@ public sealed class UiMain : SyncScript
     _viewToolbar.Build();
     machinimaHandler.AttachUi(_viewToolbar, worldLabels);
 
-    // Main menu: closed until Esc; while open it lives in Gum's modal root, above everything else.
+    // Main menu: closed until Esc or the menu button; while open it lives in Gum's modal root, above everything else.
     // Scripts see the game as IGame; Exit lives on GameBase.
     GameBase game = Game as GameBase
       ?? throw new InvalidOperationException("The running game does not derive from GameBase; cannot quit from the main menu.");

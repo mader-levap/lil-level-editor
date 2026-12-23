@@ -13,13 +13,13 @@ using Stride.Rendering.Lights;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// Realizer of the placeholder room's <c>debug.*</c> keys (UNDERTAKING_03, "Pieces by key"): coloured boxes from the
-/// shared unit meshes, as listed in <see cref="DebugAssetCatalog"/>.
+/// Realizer of the placeholder room's <c>debug.*</c> keys, as listed in <see cref="DebugAssetCatalog"/>: colored boxes
+/// (and the round parts of the spawn marker) from the shared unit meshes.
 /// </summary>
 /// <remarks>
-/// Faces (E2) are two half-thickness boxes, openings (E3) frame members, sill and glass, notch fillers one box,
-/// entities (E4) a type box with facing tab and lamp light, the spawn marker, or an open shelf (UNDERTAKING_03a S2),
-/// features (UNDERTAKING_03a R1) a straight staircase's steps or a ladder's rails and rungs.
+/// Faces are two half-thickness boxes, openings frame members, sill and glass, notch fillers one box, entities a type box
+/// with facing tab and lamp light, the spawn marker, or an open shelf, features a straight staircase's steps or a
+/// ladder's rails and rungs.
 /// A dark ambient light is kept while anything is drawn, so the lamps matter.
 /// </remarks>
 public sealed class PlaceholderRealizer : ILevelRealizer
@@ -125,7 +125,8 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <param name="key">A key accepted by <see cref="DebugAssetCatalog.IsFeaturePiece"/>.</param>
   /// <param name="data">The feature data when readable; otherwise null.</param>
   /// <param name="problem">Why the piece cannot be drawn; otherwise null.</param>
-  /// <returns>True when the data was read.</returns>
+  /// <returns>True when the data was read and matches the key.</returns>
+  /// <exception cref="System.ArgumentNullException"><paramref name="map"/> or <paramref name="piece"/> is null.</exception>
   public static bool TryReadFeature(LilMap map, LilPiece piece, string key, [NotNullWhen(true)] out FeaturePieceData? data,
                                     [NotNullWhen(false)] out string? problem)
   {
@@ -138,7 +139,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   }
 
   /// <summary>
-  /// Spawns a face piece as two half-thickness boxes, each with its side's finish colour.
+  /// Spawns a face piece as two half-thickness boxes, each with its side's finish color.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key (for the entity name).</param>
@@ -156,8 +157,8 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   }
 
   /// <summary>
-  /// Spawns a notch filler: a plain box in its X finish colour when all finishes are equal, otherwise the
-  /// per-axis cube with one finish colour per pair of opposite sides.
+  /// Spawns a notch filler: a plain box in its X finish color when all finishes are equal, otherwise the
+  /// per-axis cube with one finish color per pair of opposite sides.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key.</param>
@@ -242,7 +243,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   }
 
   /// <summary>
-  /// Spawns an entity piece: the spawn marker, or the type box with its facing tab and lamp light.
+  /// Spawns an entity piece: the spawn marker, an open shelf, or the type box with its facing tab and lamp light.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key.</param>
@@ -294,7 +295,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   }
 
   /// <summary>
-  /// Spawns a feature piece: a staircase's steps or a ladder's rails and rungs, all in the feature's colour.
+  /// Spawns a feature piece: a staircase's steps or a ladder's rails and rungs, all in the feature's color.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key.</param>

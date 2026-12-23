@@ -4,7 +4,7 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Shape of the shared rectangle that <see cref="LevelRectangle.ToMatrix"/> places: 1 × 1 m in local X/Y, centred on its
+/// Shape of the shared rectangle that <see cref="LevelRectangle.ToMatrix"/> places: 1 × 1 m in local X/Y, centered on its
 /// origin, seen from local +Z only. Engine-free.
 /// </summary>
 public static class UnitRectangle

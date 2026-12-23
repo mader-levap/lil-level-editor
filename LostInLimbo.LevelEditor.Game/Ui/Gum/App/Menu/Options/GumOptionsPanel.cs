@@ -90,6 +90,7 @@ public sealed class GumOptionsPanel
   /// <summary>
   /// Builds the panel visuals, hidden. The caller adds <see cref="Root"/> to its parent.
   /// </summary>
+  /// <returns>Root visual.</returns>
   /// <remarks>Call only after <c>GumService.Default.Initialize</c> has returned.</remarks>
   /// <exception cref="InvalidOperationException">The panel was already built.</exception>
   public ContainerRuntime Build()

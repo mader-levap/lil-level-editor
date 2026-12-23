@@ -69,7 +69,7 @@ public sealed class RealizerContext
   /// </summary>
   /// <param name="parent">Parent entity.</param>
   /// <param name="name">Entity name.</param>
-  /// <param name="mesh">Shared unit model, centred on its origin.</param>
+  /// <param name="mesh">Shared unit model, centered on its origin.</param>
   /// <param name="halfExtent">Half size of the unit model (see <see cref="LevelEntities"/>).</param>
   /// <param name="box">Placement, Stride coordinates.</param>
   /// <param name="material">Material of this entity (slot 0).</param>

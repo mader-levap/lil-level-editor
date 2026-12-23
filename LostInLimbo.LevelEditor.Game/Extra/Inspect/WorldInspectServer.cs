@@ -55,7 +55,7 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   private readonly GameThreadQueue _gameThread = new();
 
   /// <summary>
-  /// Cancelled on <see cref="Dispose"/>. Not disposed itself: handlers still running may read its token, and a source
+  /// Canceled on <see cref="Dispose"/>. Not disposed itself: handlers still running may read its token, and a source
   /// without timers holds nothing that needs releasing.
   /// </summary>
   private readonly CancellationTokenSource _stopping = new();
@@ -147,7 +147,7 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// Accepts requests until the listener closes; each one is handled on its own.
   /// </summary>
   /// <param name="listener">Listener.</param>
-  /// <param name="stopping">Cancelled on shutdown.</param>
+  /// <param name="stopping">Canceled on shutdown.</param>
   /// <returns>Task that ends when the listener closes.</returns>
   private async Task AcceptLoopAsync(HttpListener listener, CancellationToken stopping)
   {
@@ -174,7 +174,7 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// Answers one request.
   /// </summary>
   /// <param name="context">Request context.</param>
-  /// <param name="stopping">Cancelled on shutdown.</param>
+  /// <param name="stopping">Canceled on shutdown.</param>
   /// <returns>Task that ends when the answer was sent (or could not be).</returns>
   private async Task HandleAsync(HttpListenerContext context, CancellationToken stopping)
   {
@@ -234,7 +234,7 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// Passes a request on to whoever answers its route.
   /// </summary>
   /// <param name="request">Request.</param>
-  /// <param name="stopping">Cancelled on shutdown.</param>
+  /// <param name="stopping">Canceled on shutdown.</param>
   /// <returns>Answer.</returns>
   private async Task<InspectResponse> AnswerAsync(InspectRequest request, CancellationToken stopping)
   {

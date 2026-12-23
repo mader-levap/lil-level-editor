@@ -21,16 +21,16 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </remarks>
 public static class LevelCoordinates
 {
-  /// <summary>Edge length of one library cell, in metres.</summary>
+  /// <summary>Edge length of one library cell, in meters.</summary>
   public const float CellSize = 1.0f;
 
-  /// <summary>Offset from a cell's minimum corner to its centre, in cells.</summary>
+  /// <summary>Offset from a cell's minimum corner to its center, in cells.</summary>
   private const float CellCenterOffset = 0.5f;
 
   /// <summary>
   /// Converts a library position (or direction) to Stride.
   /// </summary>
-  /// <param name="position">Library position, metres.</param>
+  /// <param name="position">Library position, meters.</param>
   /// <returns>Stride position: (x, z, −y).</returns>
   public static Vector3 ToStridePosition(NumVector3 position)
   {
@@ -40,7 +40,7 @@ public static class LevelCoordinates
   /// <summary>
   /// Converts a Stride position (or direction) back to the library frame; inverse of <see cref="ToStridePosition"/>.
   /// </summary>
-  /// <param name="position">Stride position, metres.</param>
+  /// <param name="position">Stride position, meters.</param>
   /// <returns>Library position: (x, −z, y).</returns>
   public static NumVector3 ToLevelPosition(Vector3 position)
   {
@@ -69,10 +69,10 @@ public static class LevelCoordinates
   }
 
   /// <summary>
-  /// Centre of a library cell in Stride coordinates. A cell spans its coordinates to coordinates + 1.
+  /// Center of a library cell in Stride coordinates. A cell spans its coordinates to coordinates + 1.
   /// </summary>
   /// <param name="cell">Library cell.</param>
-  /// <returns>Stride position of the cell's centre; for example (1, 2, 3) → (1.5, 3.5, −2.5).</returns>
+  /// <returns>Stride position of the cell's center; for example (1, 2, 3) → (1.5, 3.5, −2.5).</returns>
   public static Vector3 CellCenter(LilPoint cell)
   {
     var center = new NumVector3(

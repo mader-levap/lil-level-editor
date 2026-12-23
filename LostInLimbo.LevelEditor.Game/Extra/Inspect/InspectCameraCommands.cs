@@ -34,10 +34,10 @@ public sealed class InspectCameraCommands : IInspectArea
   /// <summary>Largest pitch either way, degrees: straight up or down.</summary>
   private const float MaxPitch = 90;
 
-  /// <summary>Farthest coordinate, metres: many times the size of a level, and still exact to a centimetre.</summary>
+  /// <summary>Farthest coordinate, meters: many times the size of a level, and still exact to a centimeter.</summary>
   private const float MaxCoordinate = 100_000;
 
-  /// <summary>Shortest distance to the point looked at, metres; the direction would be chance below it.</summary>
+  /// <summary>Shortest distance to the point looked at, meters; the direction would be chance below it.</summary>
   private const float MinLookDistance = 0.001f;
 
   /// <summary>Kinds of map objects that have a place.</summary>

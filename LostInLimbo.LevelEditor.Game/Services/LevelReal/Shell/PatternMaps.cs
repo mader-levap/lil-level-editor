@@ -5,7 +5,7 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 
 /// <summary>
-/// Names and properties of the images a pattern is made of. All are named after the colour image: <c>Facade.png</c> has
+/// Names and properties of the images a pattern is made of. All are named after the color image: <c>Facade.png</c> has
 /// <c>Facade_N.png</c>, <c>Facade_R.png</c>, <c>Facade_AO.png</c>, <c>Facade_S.png</c> and optionally <c>Facade_M.png</c>.
 /// Engine-free.
 /// </summary>
@@ -14,7 +14,7 @@ public static class PatternMaps
   /// <summary>
   /// File name of one image of a pattern.
   /// </summary>
-  /// <param name="colorFile">File name of the pattern's colour image, for example <c>Plain.png</c>.</param>
+  /// <param name="colorFile">File name of the pattern's color image, for example <c>Plain.png</c>.</param>
   /// <param name="map">Image.</param>
   /// <returns>File name.</returns>
   /// <exception cref="ArgumentException"><paramref name="colorFile"/> is null, empty or whitespace.</exception>
@@ -42,7 +42,7 @@ public static class PatternMaps
   /// respect.
   /// </summary>
   /// <param name="map">Image.</param>
-  /// <returns>Pixel as stored; null for the images without a stand-in, colour and metalness.</returns>
+  /// <returns>Pixel as stored; null for the images without a stand-in, color and metalness.</returns>
   public static Color? NeutralOf(EnPatternMap map) => map switch
   {
     EnPatternMap.Normal => new Color(128, 128, 255),
@@ -56,7 +56,7 @@ public static class PatternMaps
   /// What an image's file name has after the name of the pattern.
   /// </summary>
   /// <param name="map">Image.</param>
-  /// <returns>Suffix; empty for the colour image.</returns>
+  /// <returns>Suffix; empty for the color image.</returns>
   /// <exception cref="ArgumentOutOfRangeException">Unknown image.</exception>
   private static string SuffixOf(EnPatternMap map) => map switch
   {

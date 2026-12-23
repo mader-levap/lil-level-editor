@@ -18,14 +18,14 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// </remarks>
 public static class FeatureRectangles
 {
-  /// <summary>Depth of the strip along the front edge of a step, metres, unless the step is too shallow for it.</summary>
+  /// <summary>Depth of the strip along the front edge of a step, meters, unless the step is too shallow for it.</summary>
   public const float EdgeDepth = 0.04f;
 
   /// <summary>Greatest part of a step's depth that the strip takes.</summary>
   public const float MaxEdgeShare = 1.0f / 3.0f;
 
   /// <summary>
-  /// How far the flank of a step reaches into the next step, and a front below the step before it, metres; at most one step.
+  /// How far the flank of a step reaches into the next step, and a front below the step before it, meters; at most one step.
   /// </summary>
   /// <remarks>
   /// If they only met, single pixels would shine through, since rounding moves the edges of each rectangle a little. The
@@ -40,10 +40,10 @@ public static class FeatureRectangles
   /// <param name="piece">The piece, read without a problem (see <see cref="PlaceholderRealizer.TryReadFeature"/>).</param>
   /// <param name="key">Its key, accepted by <see cref="DebugAssetCatalog.IsFeaturePiece"/>.</param>
   /// <returns>
-  /// False, with nothing added, when the piece can't be drawn as rectangles (see <see cref="BoxSides.CanConvert"/>).
+  /// False, with nothing added, when the piece can't be drawn as rectangles (see <see cref="BoxSides.CanConvert"/>), also
+  /// when a component of its scale is not positive and finite.
   /// </returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  /// <exception cref="ArgumentOutOfRangeException">A component of the piece's scale is not positive and finite.</exception>
   public static bool TryAdd(ChunkRectangles target, LilPiece piece, string key)
   {
     ArgumentNullException.ThrowIfNull(target);

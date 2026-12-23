@@ -11,8 +11,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 /// </summary>
 /// <param name="Frame">Frame members except the bottom one (jambs, lintel); only the edges with a margin.</param>
 /// <param name="Sill">Bottom member (window sill, door threshold); null when the bottom margin is 0.</param>
-/// <param name="Glass">Glass pane over the clear area, centred on the wall plane; null when the opening has none.
-/// Drawn as a flat two-sided pane, so only its centre, rotation and in-plane size matter.</param>
+/// <param name="Glass">Glass pane over the clear area, centered on the wall plane; null when the opening has none.
+/// Drawn as a flat two-sided pane, so only its center, rotation and in-plane size matter.</param>
 public sealed record OpeningBoxes(IReadOnlyList<LevelBox> Frame, LevelBox? Sill, LevelBox? Glass);
 
 /// <summary>
@@ -22,17 +22,17 @@ public sealed record OpeningBoxes(IReadOnlyList<LevelBox> Frame, LevelBox? Sill,
 /// The frame is exactly the opening's inset bands in the panel frame: jambs at min and max U over the
 /// full height, sill and lintel at min and max V between the jambs (so no member overlaps another). A
 /// zero margin gives no member. The bottom member (window sill, door threshold) is returned on its own,
-/// so it can be coloured differently. The frame stands <see cref="OpeningPieceData.FrameProtrusion"/> proud of both
+/// so it can be colored differently. The frame stands <see cref="OpeningPieceData.FrameProtrusion"/> proud of both
 /// wall surfaces; it stays inside the opening's rect, so it never overlaps the walls around it.
 /// <para>
 /// A part of a wide window (joined openings) has no jamb on a joined side; its sill, lintel and glass
-/// reach that edge instead, so they meet the neighbouring part flush and the parts read as one window.
+/// reach that edge instead, so they meet the neighboring part flush and the parts read as one window.
 /// </para>
 /// </remarks>
 public static class OpeningLayout
 {
   /// <summary>
-  /// Thickness of the glass pane's placement box, metres; centred on the wall plane. The pane itself is drawn
+  /// Thickness of the glass pane's placement box, meters; centered on the wall plane. The pane itself is drawn
   /// flat, so this only sizes the box (bounds).
   /// </summary>
   public const float GlassThickness = 0.02f;
@@ -44,7 +44,7 @@ public static class OpeningLayout
   /// <param name="rotation">Piece rotation, library frame.</param>
   /// <param name="data">Opening data read from the map.</param>
   /// <param name="withGlass">Whether to add a glass pane over the clear area.</param>
-  /// <param name="joined">Sides joined to a neighbouring part of the same wide opening; no jamb there.</param>
+  /// <param name="joined">Sides joined to a neighboring part of the same wide opening; no jamb there.</param>
   /// <returns>Frame members, sill and glass, Stride coordinates.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
   /// <exception cref="ArgumentOutOfRangeException">The size or depth is not positive, or the frame protrusion is negative or not finite.</exception>

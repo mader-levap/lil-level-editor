@@ -10,14 +10,14 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Where a map object is: the box to look at to see it. Engine-free (Stride maths only).
+/// Where a map object is: the box to look at to see it. Engine-free (Stride math only).
 /// </summary>
 /// <remarks>
 /// Works for any map, also a broken or unfinished one: references to objects that are missing or removed are skipped.
 /// </remarks>
 public static class MapObjectBounds
 {
-  /// <summary>Half the size of the box around an entity whose type cannot be read, metres.</summary>
+  /// <summary>Half the size of the box around an entity whose type cannot be read, meters.</summary>
   private const float UnknownEntityHalfSize = 0.5f;
 
   /// <summary>

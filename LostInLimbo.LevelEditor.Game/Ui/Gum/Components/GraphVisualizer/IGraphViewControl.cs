@@ -47,6 +47,7 @@ public interface IGraphViewControl
   /// selection; the current one changes nothing.
   /// </summary>
   /// <param name="layout">Layout.</param>
+  /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="layout"/> is not a known layout.</exception>
   void SetLayout(EnGraphLayoutBuilder layout);
 
   /// <summary>Starts the current layout afresh, as picking it again does.</summary>
@@ -56,22 +57,25 @@ public interface IGraphViewControl
   /// Changes the edge pull; the nodes follow over the next frames.
   /// </summary>
   /// <param name="strength">Strength, from 0 to <see cref="GumGraphControlPanel.MaxEdgePullStrength"/>.</param>
+  /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="strength"/> is outside 0..1.</exception>
   void SetEdgePull(float strength);
 
   /// <summary>
   /// Selects a node or an edge.
   /// </summary>
   /// <param name="element">Element, by index in <see cref="Graph"/>; <see cref="GraphVisHit.None"/> to clear.</param>
+  /// <exception cref="System.ArgumentOutOfRangeException">The graph has no such element.</exception>
   void Select(GraphVisHit element);
 
-  /// <summary>Shows the whole graph.</summary>
+  /// <summary>Shows the whole graph. Does nothing while there is none to draw.</summary>
   void FitView();
 
   /// <summary>
-  /// Moves the view, within the limits the user has.
+  /// Moves the view, within the limits the user has. Does nothing while there is no graph to draw.
   /// </summary>
   /// <param name="zoom">Zoom, within the limits of <see cref="GraphViewState"/>.</param>
   /// <param name="center">World point wanted at the center.</param>
+  /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="zoom"/> is outside the limits.</exception>
   void SetView(float zoom, Vector2 center);
 
   /// <summary>
@@ -79,5 +83,6 @@ public interface IGraphViewControl
   /// </summary>
   /// <param name="node">Node index in <see cref="Graph"/>.</param>
   /// <param name="position">New center, world units.</param>
+  /// <exception cref="System.ArgumentOutOfRangeException">The graph has no such node.</exception>
   void PlaceNode(int node, Vector2 position);
 }

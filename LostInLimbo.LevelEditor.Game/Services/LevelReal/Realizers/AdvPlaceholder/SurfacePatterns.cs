@@ -5,13 +5,13 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Pattern of a surface: a grey image, tinted with a colour.
+/// Pattern of a surface: a gray image, tinted with a color.
 /// </summary>
-/// <param name="File">File name of its colour image; its other images are named after it (see <see cref="Shell.PatternMaps"/>).</param>
-/// <param name="SizeMetres">Edge length of one repeat of the images, metres.</param>
-/// <param name="Tint">Its colour (sRGB); null when it is that of the finish.</param>
+/// <param name="File">File name of its color image; its other images are named after it (see <see cref="Shell.PatternMaps"/>).</param>
+/// <param name="SizeMetres">Edge length of one repeat of the images, meters.</param>
+/// <param name="Tint">Its color (sRGB); null when it is that of the finish.</param>
 /// <param name="LineSpacing">
-/// For strips with lines along them, the distance of the lines, metres; a whole number of them fits into the image. They lie the
+/// For strips with lines along them, the distance of the lines, meters; a whole number of them fits into the image. They lie the
 /// same on every strip (see <see cref="Shell.LevelMaterials.GetTextured"/>). 0 for any other surface.
 /// </param>
 public sealed record SurfacePattern(string File, float SizeMetres, Color? Tint = null, float LineSpacing = 0.0f);
@@ -21,8 +21,8 @@ public sealed record SurfacePattern(string File, float SizeMetres, Color? Tint =
 /// part of a feature (stairs, ladder) or opening (door, window). Engine-free.
 /// </summary>
 /// <remarks>
-/// Images follow the world position. The parts of features and openings have any size and place, so their patterns have neither joints nor
-/// a direction, except for strips and boards.
+/// Images follow the world position. The parts of features and openings have any size and place, so their patterns have
+/// neither joints nor a direction, except for strips and boards.
 /// </remarks>
 public static class SurfacePatterns
 {
@@ -47,12 +47,12 @@ public static class SurfacePatterns
   /// <summary>Surface of window frames and sills.</summary>
   public const string WindowKey = DebugAssetCatalog.WindowKey;
 
-  /// <summary>Colour of <see cref="StairsEdgeKey"/>: darker than the stairs, so single steps can be told apart from above.</summary>
+  /// <summary>Color of <see cref="StairsEdgeKey"/>: darker than the stairs, so single steps can be told apart from above.</summary>
   private static readonly Color StairsEdgeTint = new(104, 104, 108);
 
   /// <summary>
-  /// Tint of <see cref="LadderKey"/> and <see cref="LadderRungKey"/>: that of its bare metal, as images only darken a tint. The paint's grey in the image makes
-  /// it <see cref="DebugAssetCatalog.LadderColor"/>.
+  /// Tint of <see cref="LadderKey"/> and <see cref="LadderRungKey"/>: that of its bare metal, as images only darken a tint.
+  /// The paint's gray in the image makes it <see cref="DebugAssetCatalog.LadderColor"/>.
   /// </summary>
   private static readonly Color LadderTint = new(176, 190, 214);
 
@@ -89,9 +89,9 @@ public static class SurfacePatterns
   public static SurfacePattern Of(string surfaceKey) => ByKey.GetValueOrDefault(surfaceKey, Plain);
 
   /// <summary>
-  /// Gets the colour a surface's pattern is tinted with.
+  /// Gets the color a surface's pattern is tinted with.
   /// </summary>
   /// <param name="surfaceKey">Surface key; empty for no finish.</param>
-  /// <returns>The pattern's own tint, or else the colour of the finish (<see cref="DebugAssetCatalog.FinishColor"/>).</returns>
+  /// <returns>The pattern's own tint, or else the color of the finish (<see cref="DebugAssetCatalog.FinishColor"/>).</returns>
   public static Color TintOf(string surfaceKey) => Of(surfaceKey).Tint ?? DebugAssetCatalog.FinishColor(surfaceKey);
 }

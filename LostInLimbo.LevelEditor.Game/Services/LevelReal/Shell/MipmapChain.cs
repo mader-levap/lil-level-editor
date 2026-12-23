@@ -17,7 +17,7 @@ public sealed record MipmapLevel(int Width, int Height, Color[] Pixels);
 /// Makes the smaller versions of an image that a texture needs, so patterns don't shimmer in the distance. Engine-free.
 /// </summary>
 /// <remarks>
-/// Pixels are averaged by what they stand for. Colours are averaged as light: averaging the stored sRGB values instead would
+/// Pixels are averaged by what they stand for. Colors are averaged as light: averaging the stored sRGB values instead would
 /// make distant surfaces slightly too dark. Normals are averaged as vectors and keep length 1, so relief fades into a flat
 /// surface with distance.
 /// </remarks>
@@ -82,7 +82,7 @@ public static class MipmapChain
   }
 
   /// <summary>
-  /// Averages four colours by their light.
+  /// Averages four colors by their light.
   /// </summary>
   /// <param name="a">First pixel.</param>
   /// <param name="b">Second pixel.</param>

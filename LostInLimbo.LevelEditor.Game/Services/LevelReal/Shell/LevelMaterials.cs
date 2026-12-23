@@ -10,12 +10,13 @@ using Stride.Rendering.Materials.ComputeColors;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 
 /// <summary>
-/// Builds the debug materials of the level realization in code and caches one per kind and colour.
+/// Builds the materials of the level realization in code and caches them: flat ones per kind and color, and textured ones
+/// per pattern, size, tint and line spacing.
 /// </summary>
 /// <remarks>
-/// A material's colour is a parameter shared by every entity using it, so each colour gets its own
-/// material. Each kind compiles one shader permutation on first use; further colours only add parameters.
-/// See <c>Docs/STRIDE-RENDERING.md</c>, section 1, and sections 8 and 9 for the textured ones.
+/// A material's color is a parameter shared by every entity using it, so each color gets its own
+/// material. Each kind compiles one shader permutation on first use; further colors only add parameters.
+/// See <c>Docs/Stride/STRIDE-RENDERING.md</c>, section 1, and sections 8 and 9 for the textured ones.
 /// Owns the pattern textures and disposes them.
 /// </remarks>
 public sealed class LevelMaterials : IDisposable
@@ -23,7 +24,7 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>Glossiness of standard materials (0 = matte, 1 = mirror).</summary>
   private const float StandardGlossiness = 0.3f;
 
-  /// <summary>Metalness of all materials (non-metallic).</summary>
+  /// <summary>Metalness of flat materials, and of patterns without a metalness image (non-metallic).</summary>
   private const float Metalness = 0.0f;
 
   /// <summary>
@@ -56,7 +57,7 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>Content manager passed to material creation.</summary>
   private readonly ContentManager _content;
 
-  /// <summary>Created materials by kind and colour.</summary>
+  /// <summary>Created materials by kind and color.</summary>
   private readonly Dictionary<(EnMaterialKind Kind, Color Color), Material> _cache = [];
 
   /// <summary>Created textured materials by image, size, tint and distance of its lines.</summary>
@@ -80,10 +81,10 @@ public sealed class LevelMaterials : IDisposable
   }
 
   /// <summary>
-  /// Gets the material of a kind and colour, creating it on first request.
+  /// Gets the material of a kind and color, creating it on first request.
   /// </summary>
   /// <param name="kind">Material kind.</param>
-  /// <param name="color">Colour (sRGB).</param>
+  /// <param name="color">Color (sRGB).</param>
   /// <returns>Shared material; do not change its parameters.</returns>
   public Material Get(EnMaterialKind kind, Color color)
   {
@@ -100,14 +101,14 @@ public sealed class LevelMaterials : IDisposable
   /// there is one (<see cref="PatternMaps"/>). It follows the world position, so it runs on across surfaces of any size; they
   /// must be aligned with the world's axes and drawn as instances of <see cref="LevelMeshes.UnitRectangle"/>.
   /// </summary>
-  /// <param name="file">File name of the pattern's colour image (see <see cref="PatternImages"/>).</param>
-  /// <param name="sizeMetres">Edge length of one repeat, metres.</param>
-  /// <param name="tint">Colour (sRGB) the pattern is multiplied by.</param>
+  /// <param name="file">File name of the pattern's color image (see <see cref="PatternImages"/>).</param>
+  /// <param name="sizeMetres">Edge length of one repeat, meters.</param>
+  /// <param name="tint">Color (sRGB) the pattern is multiplied by.</param>
   /// <param name="lineSpacing">
-  /// For strips with lines along them, the distance of the lines, metres: the pattern is moved so that one lies in the middle of
+  /// For strips with lines along them, the distance of the lines, meters: the pattern is moved so that one lies in the middle of
   /// every strip. The image's right runs along the longer side. 0 for any other surface.
   /// </param>
-  /// <returns>Shared material, do not change its parameters; the flat one of the tint when the colour image can't be used.</returns>
+  /// <returns>Shared material, do not change its parameters; the flat one of the tint when the color image can't be used.</returns>
   /// <exception cref="ObjectDisposedException">The cache was disposed.</exception>
   public Material GetTextured(string file, float sizeMetres, Color tint, float lineSpacing = 0.0f)
   {
@@ -134,9 +135,9 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>
   /// Creates the attributes of a lit surface with all images of a pattern.
   /// </summary>
-  /// <param name="file">File name of the pattern's colour image.</param>
-  /// <param name="color">Texture of the colour image.</param>
-  /// <param name="tint">Colour (sRGB) it is multiplied by.</param>
+  /// <param name="file">File name of the pattern's color image.</param>
+  /// <param name="color">Texture of the color image.</param>
+  /// <param name="tint">Color (sRGB) it is multiplied by.</param>
   /// <returns>Material attributes.</returns>
   private MaterialAttributes PatternAttributes(string file, Texture color, Color tint)
   {
@@ -162,7 +163,7 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>
   /// Gets an image of a pattern that has a stand-in.
   /// </summary>
-  /// <param name="file">File name of the pattern's colour image.</param>
+  /// <param name="file">File name of the pattern's color image.</param>
   /// <param name="map">Image.</param>
   /// <returns>The shared texture.</returns>
   /// <exception cref="InvalidOperationException">The image has no stand-in and can't be used.</exception>
@@ -170,7 +171,7 @@ public sealed class LevelMaterials : IDisposable
     _textures.Get(file, map) ?? throw new InvalidOperationException($"{map} of {file} has no stand-in.");
 
   /// <summary>
-  /// Creates a colour or normal that a shader reads from a texture by world position.
+  /// Creates a color or normal that a shader reads from a texture by world position.
   /// </summary>
   /// <param name="shader">Shader with a texture and a sampler as parameters.</param>
   /// <param name="texture">Texture.</param>
@@ -210,7 +211,7 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>
   /// Creates the attributes of a lit, non-metallic surface.
   /// </summary>
-  /// <param name="color">Colour of the surface.</param>
+  /// <param name="color">Color of the surface.</param>
   /// <returns>Material attributes.</returns>
   private static MaterialAttributes StandardAttributes(IComputeColor color) => new()
   {
@@ -225,7 +226,7 @@ public sealed class LevelMaterials : IDisposable
   /// Creates the descriptor of a material kind.
   /// </summary>
   /// <param name="kind">Material kind.</param>
-  /// <param name="color">Colour (sRGB).</param>
+  /// <param name="color">Color (sRGB).</param>
   /// <returns>Material descriptor.</returns>
   /// <exception cref="ArgumentOutOfRangeException">Unknown kind.</exception>
   private static MaterialDescriptor CreateDescriptor(EnMaterialKind kind, Color color)

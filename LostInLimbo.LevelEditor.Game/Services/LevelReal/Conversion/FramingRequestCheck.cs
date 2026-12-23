@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </summary>
 public enum EnCameraFraming
 {
-  /// <summary>Always move the camera to the framed view (Start button, F5).</summary>
+  /// <summary>Always move the camera to the framed view (Start button, F5, map import).</summary>
   Always,
   /// <summary>Move only when the framed view is farther from the level than the camera is (loop generation).</summary>
   ZoomOutOnly,
@@ -15,7 +15,7 @@ public enum EnCameraFraming
 /// A camera framing asked for by a generation command.
 /// </summary>
 /// <param name="Mode">How to apply it.</param>
-/// <param name="Version">Command version of the Start that asked for it (<c>ILevelGenService.CommandVersion</c>).</param>
+/// <param name="Version">Command version of the Start or import that asked for it (<c>ILevelGenService.CommandVersion</c>).</param>
 public sealed record FramingRequest(EnCameraFraming Mode, long Version);
 
 /// <summary>

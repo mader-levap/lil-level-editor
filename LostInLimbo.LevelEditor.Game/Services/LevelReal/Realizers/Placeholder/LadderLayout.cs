@@ -14,28 +14,28 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 public sealed record LadderParts(IReadOnlyList<LevelBox> Rails, IReadOnlyList<LevelBox> Rungs);
 
 /// <summary>
-/// Lays out a <c>debug.feat.ladder</c> piece as two rails with rungs (UNDERTAKING_03, "Pieces by key"). Engine-free.
+/// Lays out a <c>debug.feat.ladder</c> piece as two rails with rungs. Engine-free.
 /// </summary>
 /// <remarks>
 /// Local frame, library axes (Z up): the pivot is the bottom middle of the ladder's side at the wall, on the wall's
-/// surface and the floor; local +Y points away from the wall; the scale is (width, depth, height) in metres, the height
+/// surface and the floor; local +Y points away from the wall; the scale is (width, depth, height) in meters, the height
 /// reaching the floor above. The rails' outer faces are the width apart; they stand <see cref="StandOff"/> off the wall
 /// and run the full height; a rung sits at every multiple of <see cref="RungSpacing"/> below the top, between the rails
-/// and centred in their depth. In a ladder too small for these measures they shrink, so nothing leaves its width and
+/// and centered in their depth. In a ladder too small for these measures they shrink, so nothing leaves its width and
 /// depth: across to a third of the width per rail, and off the wall all in proportion to the depth.
 /// </remarks>
 public static class LadderLayout
 {
-  /// <summary>Rail cross-section (width and depth), metres.</summary>
+  /// <summary>Rail cross-section (width and depth), meters.</summary>
   public const float RailSize = 0.05f;
 
-  /// <summary>Gap between the wall and the rails, metres.</summary>
+  /// <summary>Gap between the wall and the rails, meters.</summary>
   public const float StandOff = 0.1f;
 
-  /// <summary>Distance between rungs, and from the floor to the first, metres.</summary>
+  /// <summary>Distance between rungs, and from the floor to the first, meters.</summary>
   public const float RungSpacing = 0.3f;
 
-  /// <summary>Rung cross-section (depth and height), metres.</summary>
+  /// <summary>Rung cross-section (depth and height), meters.</summary>
   public const float RungSize = 0.03f;
 
   /// <summary>
@@ -43,7 +43,7 @@ public static class LadderLayout
   /// </summary>
   /// <param name="position">Piece position (the pivot), library frame.</param>
   /// <param name="rotation">Piece rotation, library frame.</param>
-  /// <param name="scale">Piece scale: the ladder's width, depth and height, metres; each positive and finite.</param>
+  /// <param name="scale">Piece scale: the ladder's width, depth and height, meters; each positive and finite.</param>
   /// <returns>The parts, Stride coordinates.</returns>
   /// <exception cref="ArgumentOutOfRangeException">A scale component is not positive and finite.</exception>
   public static LadderParts Layout(NumVector3 position, NumQuaternion rotation, NumVector3 scale)

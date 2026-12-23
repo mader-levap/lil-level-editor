@@ -52,7 +52,7 @@ public sealed class GumMainMenu : IMainMenu
   /// <summary>Maps panel opened by the Maps button.</summary>
   private readonly GumMapsPanel _mapsPanel;
 
-  /// <summary>Menu panel (title and buttons); null until <see cref="Build"/>. Hidden while the Options panel is open.</summary>
+  /// <summary>Menu panel (title and buttons); null until <see cref="Build"/>. Hidden while the Options or Maps panel is open.</summary>
   private ContainerRuntime? _menuPanel;
 
   /// <summary>

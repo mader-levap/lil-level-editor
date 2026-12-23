@@ -77,7 +77,7 @@ public interface IWindowService
 /// Borderless fullscreen is done by hand (frame off, window moved to the monitor's top-left and sized to its desktop),
 /// because Stride's own fullscreen does not work on Direct3D 12 in 4.4.3: never set
 /// <c>GraphicsDeviceManager.IsFullScreen</c> or call <c>FindClosestMatchingDisplayMode</c> here (both throw). See
-/// Docs/STRIDE-OPT-GRAPHICS.md §5.
+/// <c>Docs/Stride/STRIDE-OPT-GRAPHICS.md</c>, section 5.
 /// </para>
 /// </remarks>
 public sealed class WindowService : GameServiceBase, IWindowService, IDisposable

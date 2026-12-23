@@ -25,7 +25,7 @@ public sealed class UiKeyboardHandler
   /// <summary>Key that, with Ctrl (and without Alt), toggles the 3D debug overlay (see <see cref="GumViewToolbar.ToggleDebugOverlay"/>).</summary>
   private const Keys DebugOverlayKey = Keys.D;
 
-  /// <summary>Key that closes the main menu or the open overlay, or opens the main menu (see <see cref="EscapeKeyRouter"/>).</summary>
+  /// <summary>Key that leaves whatever is open, or opens the main menu when nothing is (see <see cref="EscapeKeyRouter"/>).</summary>
   private const Keys EscapeKey = Keys.Escape;
 
   /// <summary>Key that confirms the open confirmation dialog.</summary>
@@ -96,8 +96,8 @@ public sealed class UiKeyboardHandler
 
     // Raw key, not gated by keyboard capture: F5 types nothing, and the capture would also
     // block it while the pointer is over the level graph. Before the panels' Update, so the
-    // new run is polled this frame already. Ignored while the modal main menu is open.
-    // Also ignored during machinima playback: regenerating would move the level out from under the camera path.
+    // new run is polled this frame already. Ignored while the main menu or the confirmation dialog is open, and
+    // during machinima playback: regenerating would move the level out from under the camera path.
     if (_input.IsKeyPressed(QuickGenerateKey) && !_mainMenu.IsOpen && !_confirmDialog.IsOpen && !_machinima.IsPlaying)
       _levelGenPanel.QuickGenerate();
 
@@ -110,8 +110,8 @@ public sealed class UiKeyboardHandler
   }
 
   /// <summary>
-  /// Handles an Esc press: stops a playing machinima, else cancels the confirmation dialog, else closes the main menu,
-  /// else closes the open toolbar dropdown, else closes the open overlay, else opens the main menu.
+  /// Handles an Esc press: stops a playing machinima, else cancels the confirmation dialog, else goes back one level in
+  /// the main menu, else closes the open toolbar dropdown, else closes the open overlay, else opens the main menu.
   /// </summary>
   private void HandleEscapeKey()
   {

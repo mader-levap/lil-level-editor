@@ -22,7 +22,7 @@ using LostInLimbo.LevelGen.Data.Status;
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 
 /// <summary>
-/// Gum level generation overlay: transport buttons (start/step/pause/stop) on the right, the
+/// Gum level generation overlay: transport buttons (start/step/pause/stop/clear/loop) on the right, the
 /// forms panel next to the toolbar (generation forms, replaced by a progress bar while a run is
 /// in progress), and a scrollable status log along the bottom.
 /// </summary>
@@ -31,7 +31,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 /// form logic in pure helpers (<see cref="LevelGenUiState"/>, <see cref="LevelGenPropsBuilder"/>,
 /// <see cref="LevelGenStatusMessages"/>, <see cref="StatusLog"/>), the forms in <see cref="GumPropertiesPanel"/> and
 /// <see cref="GumConfigPanel"/>, and the reusable <see cref="GumStatusLogView"/>; this class only
-/// builds visuals and wires them to the service.
+/// builds visuals and wires them to the transport.
 /// </remarks>
 public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTransportView, IMapImportTarget
 {

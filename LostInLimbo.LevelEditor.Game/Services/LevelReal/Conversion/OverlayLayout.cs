@@ -8,20 +8,20 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Boxes of the debug overlay (UNDERTAKING_03, E5): chunk boundaries and reservation boxes, axis-aligned,
-/// for the shared unit cube and unit wire cube. Engine-free.
+/// Boxes of the debug overlay: chunk boundaries and reservation boxes, axis-aligned, for the shared unit cube and unit
+/// wire cube. Engine-free.
 /// </summary>
 public static class OverlayLayout
 {
   /// <summary>
-  /// How much a reservation's box is shrunk on each side, metres, so a full-cell reservation does not z-fight with
-  /// the floor, the walls or the box of a neighbouring reservation.
+  /// How much a reservation's box is shrunk on each side, meters, so a full-cell reservation does not z-fight with
+  /// the floor, the walls or the box of a neighboring reservation.
   /// </summary>
   public const float ReservedBoxInset = 0.0075f;
 
   /// <summary>
   /// Thickness a flat reservation (a <c>Surface</c>-only one, e.g. a bare wall face, with no extent on one axis) is
-  /// drawn with, metres, centred on its plane, so it stays visible. Also the least extent a shrunk axis keeps.
+  /// drawn with, meters, centered on its plane, so it stays visible. Also the least extent a shrunk axis keeps.
   /// </summary>
   public const float FlatReservationThickness = 0.01f;
 
@@ -45,7 +45,7 @@ public static class OverlayLayout
   {
     LevelBox levelBox = CellBox(box.Min, box.Max, 0.0f);
     Vector3 half = levelBox.Scale / 2.0f;
-    // Corners taken by min/max, so a negative scale component (axis flip) still gives a proper box.
+    // Corners taken by min/max, so an inverted library box (maximum below minimum) still gives a proper one.
     return new BoundingBox(Vector3.Min(levelBox.Center - half, levelBox.Center + half),
                            Vector3.Max(levelBox.Center - half, levelBox.Center + half));
   }
@@ -94,7 +94,7 @@ public static class OverlayLayout
   /// </summary>
   /// <param name="min">Minimum corner, library frame.</param>
   /// <param name="max">Maximum corner (exclusive cell bound), library frame.</param>
-  /// <param name="inset">Shrink on each side, metres.</param>
+  /// <param name="inset">Shrink on each side, meters.</param>
   /// <returns>Stride box.</returns>
   private static LevelBox CellBox(LilPoint min, LilPoint max, float inset)
   {

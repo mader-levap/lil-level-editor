@@ -30,8 +30,7 @@ public sealed record InspectCommandTiming(TimeSpan Poll, TimeSpan Settle)
 
 /// <summary>
 /// Carries out requests that operate level generation: start, step, pause, stop, clear, next seed, loop and map
-/// import. Engine- and
-/// transport-free, like <see cref="WorldInspector"/>, which answers the requests that only read.
+/// import. Engine- and transport-free, like <see cref="WorldInspector"/>, which answers requests about the world.
 /// </summary>
 /// <remarks>
 /// Runs on pool threads; everything that touches level generation goes through the <see cref="InspectGate"/>.
@@ -247,7 +246,7 @@ public sealed class InspectCommands : IInspectArea
   /// </summary>
   /// <param name="command">Command.</param>
   /// <param name="blockedBy">States of the editor in which it is refused.</param>
-  /// <param name="stopping">Cancelled on shutdown.</param>
+  /// <param name="stopping">Canceled on shutdown.</param>
   /// <returns>State reached.</returns>
   /// <exception cref="InspectException">The command is not possible now.</exception>
   private async Task<DatInspectCommand> CarryOutAsync(ParsedCommand command, EnInspectBlock blockedBy, CancellationToken stopping)
@@ -361,7 +360,7 @@ public sealed class InspectCommands : IInspectArea
   /// long, for example because a big level is drawn, is part of the wait and no failure: the command was accepted.
   /// </summary>
   /// <param name="control">Control.</param>
-  /// <param name="stopping">Cancelled on shutdown.</param>
+  /// <param name="stopping">Canceled on shutdown.</param>
   /// <returns>Task that ends with the wait.</returns>
   private async Task WaitUntilSettledAsync(ILevelGenControl control, CancellationToken stopping)
   {

@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 public sealed record StairsParts(IReadOnlyList<LevelBox> Steps);
 
 /// <summary>
-/// Measures of a straight staircase in its local frame (see <see cref="StairsLayout"/>), metres.
+/// Measures of a straight staircase in its local frame (see <see cref="StairsLayout"/>), meters.
 /// </summary>
 /// <param name="StepCount">Number of steps.</param>
 /// <param name="HalfWidth">Half the width of the steps.</param>
@@ -25,7 +25,7 @@ public readonly record struct StairsMeasures(int StepCount, float HalfWidth, flo
   /// <summary>
   /// Measures a staircase.
   /// </summary>
-  /// <param name="scale">Piece scale: width, length and rise, metres; each positive and finite.</param>
+  /// <param name="scale">Piece scale: width, length and rise, meters; each positive and finite.</param>
   /// <returns>The measures.</returns>
   /// <exception cref="ArgumentOutOfRangeException">A scale component is not positive and finite.</exception>
   public static StairsMeasures Of(NumVector3 scale)
@@ -40,7 +40,7 @@ public readonly record struct StairsMeasures(int StepCount, float HalfWidth, flo
   /// Height of a step's top above the lower floor. The last one ends a little lower (see <see cref="StairsLayout.TopStepDrop"/>).
   /// </summary>
   /// <param name="step">Index of the step, from 0.</param>
-  /// <returns>Height, metres.</returns>
+  /// <returns>Height, meters.</returns>
   public float TopOf(int step)
   {
     float top = (step + 1) * Riser;
@@ -49,8 +49,7 @@ public readonly record struct StairsMeasures(int StepCount, float HalfWidth, flo
 }
 
 /// <summary>
-/// Lays out a <c>debug.feat.stairs.straight</c> piece as solid steps filling its scaled box (UNDERTAKING_03, "Pieces
-/// by key"). Engine-free.
+/// Lays out a <c>debug.feat.stairs.straight</c> piece as solid steps filling its scaled box. Engine-free.
 /// </summary>
 /// <remarks>
 /// Local frame, library axes (Z up): the pivot is the middle of the near end's bottom edge, on the lower floor; local
@@ -62,7 +61,7 @@ public readonly record struct StairsMeasures(int StepCount, float HalfWidth, flo
 public static class StairsLayout
 {
   /// <summary>
-  /// How far the last step's top lies below the floor it arrives at, metres, so the two do not z-fight where the stairs
+  /// How far the last step's top lies below the floor it arrives at, meters, so the two do not z-fight where the stairs
   /// clip into the floor. At most half a riser, so the last step stays above the one before it.
   /// </summary>
   public const float TopStepDrop = 0.002f;
@@ -71,7 +70,7 @@ public static class StairsLayout
   /// Number of steps of a rise: one per riser (<see cref="MapMetrics.Risers"/>), the rule the library sizes and checks
   /// staircases by.
   /// </summary>
-  /// <param name="rise">Rise, metres; positive and finite.</param>
+  /// <param name="rise">Rise, meters; positive and finite.</param>
   /// <returns>Step count.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="rise"/> is not positive and finite.</exception>
   public static int StepCount(float rise) => MapMetrics.Risers(rise);
@@ -81,7 +80,7 @@ public static class StairsLayout
   /// </summary>
   /// <param name="position">Piece position (the pivot), library frame.</param>
   /// <param name="rotation">Piece rotation, library frame.</param>
-  /// <param name="scale">Piece scale: width, length and rise, metres; each positive and finite.</param>
+  /// <param name="scale">Piece scale: width, length and rise, meters; each positive and finite.</param>
   /// <returns>The steps, Stride coordinates.</returns>
   /// <exception cref="ArgumentOutOfRangeException">A scale component is not positive and finite.</exception>
   public static StairsParts Layout(NumVector3 position, NumQuaternion rotation, NumVector3 scale)

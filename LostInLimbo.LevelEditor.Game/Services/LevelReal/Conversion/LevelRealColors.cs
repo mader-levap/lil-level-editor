@@ -5,25 +5,25 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Colours the level realization uses whatever the realizer: the error colour of what cannot be drawn and the
-/// colours of the debug overlay. Engine-free: only colours; the shell turns them into materials.
+/// Colors the level realization uses whatever the realizer: the error color of what cannot be drawn and the
+/// colors of the debug overlay. Engine-free: only colors; the shell turns them into materials.
 /// </summary>
 public static class LevelRealColors
 {
-  /// <summary>Colour of anything that cannot be drawn (an unknown piece key, an unknown asset): unmistakably an error.</summary>
+  /// <summary>Color of anything that cannot be drawn (an unknown piece key, an unknown asset): unmistakably an error.</summary>
   public static readonly Color Error = new(255, 0, 255);
 
-  /// <summary>Colour of the debug overlay's chunk boundary wires: black (unlit lines).</summary>
+  /// <summary>Color of the debug overlay's chunk boundary wires: black (unlit lines).</summary>
   public static readonly Color ChunkWire = new(0, 0, 0);
 
   /// <summary>
-  /// Colour of the debug overlay's reservation boxes: pink, for both the translucent self-lit fill and the
+  /// Color of the debug overlay's reservation boxes: pink, for both the translucent self-lit fill and the
   /// edge lines.
   /// </summary>
   public static readonly Color Reservation = new(255, 95, 176);
 
   /// <summary>
-  /// Colours of the debug overlay's area wireframes and label rows by area depth (root first), cycled for deeper
+  /// Colors of the debug overlay's area wireframes and label rows by area depth (root first), cycled for deeper
   /// areas: cyan, yellow, lime, orange, violet.
   /// </summary>
   public static IReadOnlyList<Color> AreaDepthColors { get; } =
@@ -36,9 +36,9 @@ public static class LevelRealColors
   ];
 
   /// <summary>
-  /// Colour of an area's wireframe and label row.
+  /// Color of an area's wireframe and label row.
   /// </summary>
   /// <param name="depth">Area depth (0 for roots); negative values count as 0.</param>
-  /// <returns>Colour from <see cref="AreaDepthColors"/>, cycled.</returns>
+  /// <returns>Color from <see cref="AreaDepthColors"/>, cycled.</returns>
   public static Color AreaColor(int depth) => AreaDepthColors[Math.Max(0, depth) % AreaDepthColors.Count];
 }

@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.Components.ConfirmDialog;
 /// </summary>
 /// <remarks>
 /// Rules: opening while open replaces the question (the old action is dropped); confirming closes the dialog first and
-/// then runs the action once; cancelling closes it without running anything; both do nothing while closed.
+/// then runs the action once; canceling closes it without running anything; both do nothing while closed.
 /// </remarks>
 public sealed class ConfirmDialogState
 {

@@ -6,7 +6,7 @@ namespace LostInLimbo.LevelEditor.Services;
 /// Base class for all custom game services.
 /// </summary>
 /// <remarks>
-/// Currently, provides only logging.
+/// Currently it provides only logging.
 /// </remarks>
 public abstract class GameServiceBase
 {
@@ -14,7 +14,7 @@ public abstract class GameServiceBase
   private Logger? _logger;
 
   /// <summary>
-  /// Logger for your services. Use in same way as any other <c>Log</c> elsewhere.
+  /// Logger of the service, named after its concrete class. Use it the same way as any other <c>Log</c>.
   /// </summary>
   protected Logger Log
   {

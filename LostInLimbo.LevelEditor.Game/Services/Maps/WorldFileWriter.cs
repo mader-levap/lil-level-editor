@@ -25,6 +25,7 @@ public static class WorldFileWriter
   /// <param name="overwrite">Whether to replace an existing file.</param>
   /// <returns>Size of the file, in bytes.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="world"/> is null.</exception>
+  /// <exception cref="ArgumentException">The world cannot be written by the library.</exception>
   /// <exception cref="IOException">The file cannot be written, or exists and must not be replaced.</exception>
   /// <exception cref="UnauthorizedAccessException">The file must not be written, or is a directory.</exception>
   public static long Write(string path, LilWorld world, bool overwrite = true)

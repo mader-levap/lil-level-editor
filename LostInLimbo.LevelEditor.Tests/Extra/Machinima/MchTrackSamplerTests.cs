@@ -72,6 +72,32 @@ public sealed class MchTrackSamplerTests
   }
 
   /// <summary>
+  /// A held rotation stays still whatever it is. Regression: the hold was found by a dot product of exactly 1, but
+  /// rounding gives many unit quaternions a dot product with themselves of slightly less, so those holds drifted.
+  /// </summary>
+  [Fact]
+  public void Sample_Smooth_RotationHoldStaysStill_ForAnyRotation()
+  {
+    for (int yaw = 0; yaw < 360; yaw++)
+    {
+      // Arrange: Turn, hold 2 s, turn again.
+      MchTrack track = new("t", MchTarget.MainCamera,
+      [
+        MchWaypoint.FromYawPitchRoll(0f, Vector3.Zero, yaw - 60f, 0f, 0f),
+        MchWaypoint.FromYawPitchRoll(1f, Vector3.Zero, yaw, 20f, 5f),
+        MchWaypoint.FromYawPitchRoll(3f, Vector3.Zero, yaw, 20f, 5f),
+        MchWaypoint.FromYawPitchRoll(4f, Vector3.Zero, yaw + 90f, 0f, 0f),
+      ], EnMchInterpolation.Smooth);
+
+      // Act: Sample inside the hold, away from its middle, where a drift could cancel out.
+      MchPose pose = MchTrackSampler.Sample(track, 1.5f);
+
+      // Assert: The held rotation.
+      MchTestHelpers.AssertSameRotation(track.Waypoints[1].Rotation, pose.Rotation);
+    }
+  }
+
+  /// <summary>
   /// Smooth interpolation eases into and out of a hold: the speed falls to zero at the hold's first waypoint and
   /// rises from zero at its last one, with no jump.
   /// </summary>

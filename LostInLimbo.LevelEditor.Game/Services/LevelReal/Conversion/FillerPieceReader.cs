@@ -5,7 +5,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// What the editor needs to colour one notch filler piece, read from the map. Each key colours both sides of the
+/// What the editor needs to color one notch filler piece, read from the map. Each key colors both sides of the
 /// filler perpendicular to one library local axis.
 /// </summary>
 /// <param name="FinishKeyX">Finish key of the sides perpendicular to local X; empty for no finish.</param>
@@ -14,12 +14,14 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 public sealed record FillerPieceData(string FinishKeyX, string FinishKeyY, string FinishKeyZ);
 
 /// <summary>
-/// Reads a notch filler piece's finishes from the map (UNDERTAKING_03, "Reading pieces": notch fillers).
-/// Engine-free; a broken piece is reported with a reason, never guessed.
+/// Reads a notch filler piece's finishes from the map. A notch filler is a box that closes the gap where panels meet:
+/// at a room corner, at a wall–slab edge or beside an opening. Engine-free; a broken piece is reported with a reason,
+/// never guessed.
 /// </summary>
 /// <remarks>
-/// A filler's source (<c>Cells</c>) only serves staleness; its box is the piece's position (minimum corner) and
-/// scale (size), laid out by the realizer (for example the placeholder's <c>FillerLayout</c>).
+/// A filler's source (<c>Cells</c>, or <c>Opening</c> for a strip beside an opening) only tells the library when the
+/// filler is stale; its box is the piece's position (minimum corner) and scale (size), laid out by the realizer (for
+/// example the placeholder's <c>FillerLayout</c>).
 /// </remarks>
 public static class FillerPieceReader
 {

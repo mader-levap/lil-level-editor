@@ -5,7 +5,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.Common;
 namespace LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Data;
 
 /// <summary>
-/// Small labelled dot shown inside a node (for example a point of interest).
+/// Small labeled dot shown inside a node (for example a point of interest).
 /// </summary>
 /// <param name="Id">Identifier, unique across the whole graph; edges refer to it to highlight the marker.</param>
 /// <param name="Label">Short text shown above the dot.</param>
@@ -195,6 +195,7 @@ public sealed class GraphVisData
   /// </summary>
   /// <param name="id">Node identifier.</param>
   /// <returns>The node, or null if there is none with this identifier.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="id"/> is null.</exception>
   public GraphVisNode? FindNode(string id)
   {
     ArgumentNullException.ThrowIfNull(id);

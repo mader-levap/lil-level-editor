@@ -9,10 +9,10 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </summary>
 public readonly record struct LevelRectangle
 {
-  /// <summary>Greatest width and height, metres: a larger one could vanish at the screen edge (see <see cref="UnitRectangle.MeshBounds"/>).</summary>
+  /// <summary>Greatest width and height, meters: a larger one could vanish at the screen edge (see <see cref="UnitRectangle.MeshBounds"/>).</summary>
   public const float MaxSize = 1.0f;
 
-  /// <summary>How far a size may exceed <see cref="MaxSize"/> through rounding, metres.</summary>
+  /// <summary>How far a size may exceed <see cref="MaxSize"/> through rounding, meters.</summary>
   public const float SizeTolerance = 1e-3f;
 
   /// <summary>How far each component of a normal may be off its axis through rounding.</summary>
@@ -21,11 +21,11 @@ public readonly record struct LevelRectangle
   /// <summary>
   /// Creates a rectangle.
   /// </summary>
-  /// <param name="center">Centre, metres.</param>
+  /// <param name="center">Center, meters.</param>
   /// <param name="normal">Direction it faces: a unit vector along an axis, up to rounding.</param>
-  /// <param name="width">Size along <see cref="Right"/>, metres; above 0, at most <see cref="MaxSize"/>.</param>
-  /// <param name="height">Size along <see cref="Up"/>, metres; above 0, at most <see cref="MaxSize"/>.</param>
-  /// <exception cref="ArgumentException">The centre is not finite, or the normal is not along an axis.</exception>
+  /// <param name="width">Size along <see cref="Right"/>, meters; above 0, at most <see cref="MaxSize"/>.</param>
+  /// <param name="height">Size along <see cref="Up"/>, meters; above 0, at most <see cref="MaxSize"/>.</param>
+  /// <exception cref="ArgumentException">The center is not finite, or the normal is not along an axis.</exception>
   /// <exception cref="ArgumentOutOfRangeException">A size is not allowed.</exception>
   public LevelRectangle(Vector3 center, Vector3 normal, float width, float height)
   {
@@ -37,20 +37,20 @@ public readonly record struct LevelRectangle
     Height = CheckedSize(height, nameof(height));
   }
 
-  /// <summary>Centre, metres.</summary>
+  /// <summary>Center, meters.</summary>
   public Vector3 Center { get; }
 
   /// <summary>Direction it faces, exactly along an axis.</summary>
   public Vector3 Normal { get; }
 
-  /// <summary>Size along <see cref="Right"/>, metres.</summary>
+  /// <summary>Size along <see cref="Right"/>, meters.</summary>
   public float Width { get; }
 
-  /// <summary>Size along <see cref="Up"/>, metres.</summary>
+  /// <summary>Size along <see cref="Up"/>, meters.</summary>
   public float Height { get; }
 
   /// <summary>
-  /// Upwards as seen from the front: +Y on walls. A floor's is north (library +Y, Stride −Z), a ceiling's south, so that
+  /// Upward as seen from the front: +Y on walls. A floor's is north (library +Y, Stride −Z), a ceiling's south, so that
   /// <see cref="Right"/> is +X on both.
   /// </summary>
   public Vector3 Up => UpOf(Normal);
@@ -109,7 +109,7 @@ public readonly record struct LevelRectangle
   /// <summary>
   /// Checks a width or height.
   /// </summary>
-  /// <param name="size">Size, metres.</param>
+  /// <param name="size">Size, meters.</param>
   /// <param name="name">Parameter name for the message.</param>
   /// <returns>The size.</returns>
   /// <exception cref="ArgumentOutOfRangeException">The size is not allowed.</exception>

@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelEditor.Services.Window;
 /// Needed because, when the window crosses to a monitor with another display scale, Windows resizes it by the scale ratio
 /// (the launcher is per-monitor DPI aware), and WinForms can miss the last of those resizes: it keeps reporting the old
 /// client size, so Stride keeps a back buffer bigger than the real window. Gum reads the mouse in real window pixels, so
-/// clicks then land off the drawn controls. See Docs/STRIDE-OPT-GRAPHICS.md §6b.
+/// clicks then land off the drawn controls. See <c>Docs/Stride/STRIDE-OPT-GRAPHICS.md</c>, section 6b.
 /// </para>
 /// <para>
 /// Each mismatching state is acted on once: if the action did not cure it (for example Windows refuses the size), the same

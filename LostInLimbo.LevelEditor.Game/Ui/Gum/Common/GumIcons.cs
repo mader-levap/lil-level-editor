@@ -47,7 +47,7 @@ public static class GumIcons
   public const string Eye = "Other/Eye.png";
   /// <summary>Dropdown arrow icon (opens a toolbar dropdown, such as the debug overlay parts).</summary>
   public const string Dropdown = "Other/Dropdown.png";
-  /// <summary>Brick wall icon (realizer toggle).</summary>
+  /// <summary>Brick wall icon (opens the list of realizers).</summary>
   public const string Bricks = "Other/Bricks.png";
   /// <summary>Ball with a shadow icon (opens the rendering effects dropdown).</summary>
   public const string Effects = "Other/Effects.png";
@@ -73,5 +73,6 @@ public static class GumIcons
   /// </summary>
   /// <param name="iconFile">Icon file name, for example <see cref="Gears"/>.</param>
   /// <returns>Absolute path of the icon file.</returns>
+  /// <exception cref="ArgumentException"><paramref name="iconFile"/> is null, empty or whitespace.</exception>
   public static string ResolvePath(string iconFile) => ResolvePath(AppContext.BaseDirectory, iconFile);
 }

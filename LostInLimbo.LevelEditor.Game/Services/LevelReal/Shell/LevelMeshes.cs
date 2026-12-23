@@ -14,15 +14,15 @@ using Buffer = Stride.Graphics.Buffer;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 
 /// <summary>
-/// Shared meshes of the level realization. Every box is the same unit cube, sized through its
-/// transform scale and given its own material per entity (see <c>Docs/STRIDE-RENDERING.md</c>); flat rectangles are
-/// instances of one unit rectangle.
+/// Shared meshes of the level realization. Every box is the same unit cube, sized through its transform scale and given
+/// its own material per entity (see <c>Docs/Stride/STRIDE-RENDERING.md</c>, section 2); flat rectangles are instances of
+/// one unit rectangle.
 /// </summary>
 /// <remarks>Owns the GPU buffers of the generated models and disposes them.</remarks>
 public sealed class LevelMeshes : IDisposable
 {
   /// <summary>Vertex of <see cref="UnitRectangle"/>. The order of the fields is that of <see cref="RectangleLayout"/>.</summary>
-  /// <param name="Position">Position, metres.</param>
+  /// <param name="Position">Position, meters.</param>
   /// <param name="Normal">Normal.</param>
   /// <param name="TextureCoordinate">Texture coordinates, from the top left corner.</param>
   /// <param name="Tangent">Tangent for normal maps; W = handedness.</param>
@@ -76,13 +76,14 @@ public sealed class LevelMeshes : IDisposable
   /// Creates the mesh set. Models are generated on first use (the graphics device must exist by then).
   /// </summary>
   /// <param name="services">Game services.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="services"/> is null.</exception>
   public LevelMeshes(IServiceRegistry services)
   {
     _services = services ?? throw new ArgumentNullException(nameof(services));
   }
 
   /// <summary>
-  /// Unit cube: 1 × 1 × 1 m, centred on its origin, one material slot (index 0).
+  /// Unit cube: 1 × 1 × 1 m, centered on its origin, one material slot (index 0).
   /// </summary>
   /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
   public Model UnitCube
@@ -114,8 +115,8 @@ public sealed class LevelMeshes : IDisposable
   }
 
   /// <summary>
-  /// Unit pane: a flat 1 × 1 m rectangle in local X/Y (normal along local Z), centred on its origin, made of two
-  /// faces back to back so it is visible from both sides; no thickness, so neighbouring panes meet without a
+  /// Unit pane: a flat 1 × 1 m rectangle in local X/Y (normal along local Z), centered on its origin, made of two
+  /// faces back to back so it is visible from both sides; no thickness, so neighboring panes meet without a
   /// visible seam (glass). One material slot (index 0).
   /// </summary>
   /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
@@ -156,6 +157,7 @@ public sealed class LevelMeshes : IDisposable
   /// </summary>
   /// <param name="rectangles">Placements, Stride coordinates; at least one.</param>
   /// <returns>The instances; free them with <see cref="LevelEntities.ReleaseInstances"/> once their entity is removed.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="rectangles"/> is null.</exception>
   /// <exception cref="ArgumentException">There are no rectangles.</exception>
   /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
   /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
@@ -168,7 +170,7 @@ public sealed class LevelMeshes : IDisposable
   }
 
   /// <summary>
-  /// Unit capsule: radius 0.5, 1 m between its sphere centres, so it spans 1 × 2 × 1 m along Y; centred
+  /// Unit capsule: radius 0.5, 1 m between its sphere centers, so it spans 1 × 2 × 1 m along Y; centered
   /// on its origin; one material slot (index 0).
   /// </summary>
   /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
@@ -183,7 +185,7 @@ public sealed class LevelMeshes : IDisposable
   }
 
   /// <summary>
-  /// Unit cylinder: diameter 1, height 1 along Y, centred on its origin; one material slot (index 0).
+  /// Unit cylinder: diameter 1, height 1 along Y, centered on its origin; one material slot (index 0).
   /// </summary>
   /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
   public Model UnitCylinder
@@ -197,7 +199,7 @@ public sealed class LevelMeshes : IDisposable
   }
 
   /// <summary>
-  /// Unit cone: base diameter 1, height 1 along Y with the tip at +Y, centred on its origin; one material
+  /// Unit cone: base diameter 1, height 1 along Y with the tip at +Y, centered on its origin; one material
   /// slot (index 0).
   /// </summary>
   /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
@@ -212,7 +214,7 @@ public sealed class LevelMeshes : IDisposable
   }
 
   /// <summary>
-  /// Unit wire cube: the 12 edges of the unit cube (1 × 1 × 1 m, centred on its origin) as 1-pixel lines, sized
+  /// Unit wire cube: the 12 edges of the unit cube (1 × 1 × 1 m, centered on its origin) as 1-pixel lines, sized
   /// through the transform scale like <see cref="UnitCube"/> (overlay boxes). One material slot (index 0); use an
   /// unlit material.
   /// </summary>
@@ -234,6 +236,7 @@ public sealed class LevelMeshes : IDisposable
   /// </summary>
   /// <param name="segmentEnds">Segment end points in model space, two per segment.</param>
   /// <returns>Line model.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="segmentEnds"/> is null.</exception>
   /// <exception cref="ArgumentException">No points, or an odd number of points.</exception>
   /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
   /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>

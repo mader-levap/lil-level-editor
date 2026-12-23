@@ -6,14 +6,14 @@ using LostInLimbo.LevelEditor.Services.Window;
 namespace LostInLimbo.LevelEditor.Ui.Gum.Common;
 
 /// <summary>
-/// Engine-free rules of the UI scale option: which Gum zoom to use and how the choices are labelled.
+/// Engine-free rules of the UI scale option: which Gum zoom to use and how the choices are labeled.
 /// </summary>
 public static class UiScaleMath
 {
   /// <summary>Smallest Gum canvas (window size divided by the zoom) the UI is allowed to shrink to, in canvas units.</summary>
   public static readonly WindowSize MinCanvasSize = new(960, 540);
 
-  /// <summary>Smallest display scale used for Auto.</summary>
+  /// <summary>Smallest scale that can be requested: a smaller percentage, or a smaller display scale for Auto, counts as this.</summary>
   private const float MinAutoScale = 1f;
 
 

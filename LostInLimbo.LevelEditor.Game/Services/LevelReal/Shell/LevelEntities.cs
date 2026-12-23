@@ -23,7 +23,7 @@ public static class LevelEntities
   /// </summary>
   /// <param name="parent">Parent entity.</param>
   /// <param name="name">Entity name.</param>
-  /// <param name="mesh">Shared unit model, centred on its origin.</param>
+  /// <param name="mesh">Shared unit model, centered on its origin.</param>
   /// <param name="halfExtent">Half size of the unit model, for the bounds.</param>
   /// <param name="box">Placement, Stride coordinates.</param>
   /// <param name="material">Material of this entity (slot 0).</param>
@@ -49,7 +49,7 @@ public static class LevelEntities
     entity.Transform.Scale = box.Scale;
     parent.AddChild(entity);
 
-    // Unit model centred on the origin, transformed like the entity: its world-space box.
+    // Unit model centered on the origin, transformed like the entity: its world-space box.
     Matrix world = Matrix.Scaling(box.Scale) * Matrix.RotationQuaternion(box.Rotation) * Matrix.Translation(box.Center);
     var unit = new BoundingBox(-halfExtent, halfExtent);
     BoundingBox.Transform(ref unit, ref world, out BoundingBox boxBounds);

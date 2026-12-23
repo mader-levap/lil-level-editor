@@ -17,7 +17,7 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
 /// <summary>
-/// Answers inspection requests about the generated world: status, issues, run inputs, graph, map objects, cells and
+/// Answers inspection requests about the generated world: status, camera, issues, run inputs, graph, map objects, cells and
 /// chunks. Engine- and transport-free (see <see cref="WorldInspectServer"/> for the HTTP shell).
 /// Requests that operate the editor are carried out by <see cref="InspectActions"/>.
 /// </summary>
@@ -254,7 +254,9 @@ public sealed class WorldInspector
   /// </summary>
   /// <param name="snapshot">Snapshot.</param>
   /// <returns>Run inputs.</returns>
-  /// <exception cref="InspectException">No run was started.</exception>
+  /// <exception cref="InspectException">
+  /// No run was started, the generation was cleared, or the imported map file holds no configuration.
+  /// </exception>
   private static DatInspectRunInputs RunInputs(InspectSnapshot snapshot)
   {
     if (snapshot.RunInputs is not { } inputs)
@@ -702,7 +704,7 @@ public sealed class WorldInspector
   /// <summary>
   /// Builds an issue.
   /// </summary>
-  /// <param name="index">Index in the status' issue list.</param>
+  /// <param name="index">Index in the issue list of the status.</param>
   /// <param name="issue">Issue.</param>
   /// <returns>Issue.</returns>
   private static DatInspectIssue IssueDto(int index, LilIssue issue) =>

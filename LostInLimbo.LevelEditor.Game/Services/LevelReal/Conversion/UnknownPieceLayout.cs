@@ -9,14 +9,13 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// data is broken. Engine-free.
 /// </summary>
 /// <remarks>
-/// The key is unknown, so where the box goes follows the pivot convention of the piece's source
-/// (UNDERTAKING_03, "Reading pieces"):
+/// The key is no help here, so where the box goes follows the pivot convention of the piece's source:
 /// <list type="bullet">
 ///   <item><see cref="EnPieceSource.Faces"/>, <see cref="EnPieceSource.Opening"/>: panel frame, pivot at the
-///   rect's minimum corner; the box spans the rect along local X (U) and Z (V), centred across the plane (local Y).</item>
+///   rect's minimum corner; the box spans the rect along local X (U) and Z (V), centered across the plane (local Y).</item>
 ///   <item><see cref="EnPieceSource.Cells"/>: pivot at the box's minimum corner (notch fillers); the box spans
 ///   from the pivot to pivot + scale.</item>
-///   <item>Anything else (entities, features): no general corner rule, so the box is centred on the pivot.</item>
+///   <item>Anything else (entities, features): no general corner rule, so the box is centered on the pivot.</item>
 /// </list>
 /// </remarks>
 public static class UnknownPieceLayout
@@ -36,11 +35,11 @@ public static class UnknownPieceLayout
 
     (NumVector3 localMin, NumVector3 localMax) = source switch
     {
-      // Panel frame: pivot at the rect's minimum corner, thickness centred on the plane.
+      // Panel frame: pivot at the rect's minimum corner, thickness centered on the plane.
       EnPieceSource.Faces or EnPieceSource.Opening => (new NumVector3(0.0f, -half.Y, 0.0f), new NumVector3(size.X, half.Y, size.Z)),
       // Box of cells: pivot at the minimum corner.
       EnPieceSource.Cells => (NumVector3.Zero, size),
-      // Unknown convention: centred on the pivot.
+      // Unknown convention: centered on the pivot.
       _ => (-half, half),
     };
     return LocalFrame.ToStrideBox(position, rotation, localMin, localMax);

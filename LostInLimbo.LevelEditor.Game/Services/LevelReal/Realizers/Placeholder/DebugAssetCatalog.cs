@@ -5,13 +5,11 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// What the editor draws for the placeholder room's piece and finish keys (UNDERTAKING_03, "Pieces by key").
-/// Engine-free: only keys and colours; the shell turns colours into materials.
+/// What the editor draws for the placeholder room's piece and finish keys, for both realizers. Engine-free: only keys and
+/// colors; the shell turns colors into materials.
 /// </summary>
 /// <remarks>
-/// Phase E2 covers face pieces and finishes, E3 openings, E4 entities, lamps and lights; UNDERTAKING_03a S2 the
-/// bookcase, books and vases; G1 the thick wall and small pictures.
-/// Besides the fixed finish keys, <see cref="CustomFinishPrefix"/> followed by a <c>#rrggbb</c> colour gives any colour
+/// Besides the fixed finish keys, <see cref="CustomFinishPrefix"/> followed by a <c>#rrggbb</c> color gives any color
 /// (used by the library's picture tool, so its maps look like its pictures).
 /// </remarks>
 public static class DebugAssetCatalog
@@ -21,7 +19,7 @@ public static class DebugAssetCatalog
   /// <summary>Piece key of a wall face.</summary>
   public const string WallKey = "debug.geo.wall";
 
-  /// <summary>Piece key of a thick wall face (the placeholder room's one 0.5 m outer wall, UNDERTAKING_03a G1).</summary>
+  /// <summary>Piece key of a thick wall face (the placeholder room's one 0.5 m outer wall).</summary>
   public const string ThickWallKey = "debug.geo.wall.thick";
 
   /// <summary>Piece key of a slab face (floor, ceiling, roof).</summary>
@@ -33,13 +31,13 @@ public static class DebugAssetCatalog
   /// <summary>Piece key of a window (frame plus glass).</summary>
   public const string WindowKey = "debug.geo.window";
 
-  /// <summary>Piece key of the left part of a wide window: joined to its neighbour at max U.</summary>
+  /// <summary>Piece key of the left part of a wide window: joined to its neighbor at max U.</summary>
   public const string WindowLeftKey = "debug.geo.window.left";
 
-  /// <summary>Piece key of a middle part of a wide window: joined to its neighbours at min and max U.</summary>
+  /// <summary>Piece key of a middle part of a wide window: joined to its neighbors at min and max U.</summary>
   public const string WindowMiddleKey = "debug.geo.window.middle";
 
-  /// <summary>Piece key of the right part of a wide window: joined to its neighbour at min U.</summary>
+  /// <summary>Piece key of the right part of a wide window: joined to its neighbor at min U.</summary>
   public const string WindowRightKey = "debug.geo.window.right";
 
   /// <summary>Piece key of a notch filler whose three finishes are equal: a plain single-material box.</summary>
@@ -87,7 +85,7 @@ public static class DebugAssetCatalog
   /// <summary>Entity key of a vase (carried by a table or a bookcase top).</summary>
   public const string VaseKey = "debug.ent.vase";
 
-  /// <summary>Piece key of a small picture, hung in groups on one wall face (UNDERTAKING_03a G1).</summary>
+  /// <summary>Entity key of a small picture, hung in groups on one wall face.</summary>
   public const string PictureKey = "debug.ent.picture";
 
   /// <summary>Feature key of a straight staircase (drawn as steps, see <see cref="StairsLayout"/>).</summary>
@@ -120,108 +118,108 @@ public static class DebugAssetCatalog
   /// </summary>
   public const string CustomFinishPrefix = "debug.fin.custom.";
 
-  /// <summary>Length of a custom finish colour, <c>#rrggbb</c>.</summary>
+  /// <summary>Length of a custom finish color, <c>#rrggbb</c>.</summary>
   private const int CustomColorLength = 7;
 
-  /// <summary>Hex digits per colour channel.</summary>
+  /// <summary>Hex digits per color channel.</summary>
   private const int HexDigitsPerChannel = 2;
 
   #endregion
 
-  #region Colours
+  #region Colors
 
-  /// <summary>Colour of a side without a finish (finish 0, theme default).</summary>
+  /// <summary>Color of a side without a finish (finish 0, theme default).</summary>
   public static readonly Color NoFinishColor = new(128, 128, 128);
 
-  /// <summary>Colour of <see cref="WallpaperFinishKey"/>: beige.</summary>
+  /// <summary>Color of <see cref="WallpaperFinishKey"/>: beige.</summary>
   public static readonly Color WallpaperColor = new(205, 190, 150);
 
-  /// <summary>Colour of <see cref="CeilingFinishKey"/>: off-white.</summary>
+  /// <summary>Color of <see cref="CeilingFinishKey"/>: off-white.</summary>
   public static readonly Color CeilingColor = new(235, 235, 230);
 
-  /// <summary>Colour of <see cref="WoodFloorFinishKey"/>: wood brown.</summary>
+  /// <summary>Color of <see cref="WoodFloorFinishKey"/>: wood brown.</summary>
   public static readonly Color WoodFloorColor = new(150, 105, 65);
 
-  /// <summary>Colour of <see cref="RoofFinishKey"/>: red-brown.</summary>
+  /// <summary>Color of <see cref="RoofFinishKey"/>: red-brown.</summary>
   public static readonly Color RoofColor = new(140, 60, 45);
 
-  /// <summary>Colour of <see cref="FacadeFinishKey"/>: stone.</summary>
+  /// <summary>Color of <see cref="FacadeFinishKey"/>: stone.</summary>
   public static readonly Color FacadeColor = new(170, 160, 145);
 
-  /// <summary>Colour of <see cref="FundamentFinishKey"/>: teal green (#3f8f7f), apart from walls, floors and roofs.</summary>
+  /// <summary>Color of <see cref="FundamentFinishKey"/>: teal green (#3f8f7f), apart from walls, floors and roofs.</summary>
   public static readonly Color FundamentColor = new(63, 143, 127);
 
-  /// <summary>Colour of door frames: dark wood brown.</summary>
+  /// <summary>Color of door frames: dark wood brown.</summary>
   public static readonly Color DoorFrameColor = new(90, 60, 35);
 
-  /// <summary>Colour of door thresholds: slightly lighter than <see cref="DoorFrameColor"/>.</summary>
+  /// <summary>Color of door thresholds: slightly lighter than <see cref="DoorFrameColor"/>.</summary>
   public static readonly Color ThresholdColor = new(125, 90, 58);
 
-  /// <summary>Colour of window frames: light grey.</summary>
+  /// <summary>Color of window frames: light gray.</summary>
   public static readonly Color WindowFrameColor = new(200, 200, 200);
 
-  /// <summary>Colour of window glass: light blue (drawn translucent).</summary>
+  /// <summary>Color of window glass: light blue (drawn translucent).</summary>
   public static readonly Color GlassColor = new(160, 200, 235);
 
-  /// <summary>Colour of the spawn marker: bright green.</summary>
+  /// <summary>Color of the spawn marker: bright green.</summary>
   public static readonly Color SpawnColor = new(60, 220, 60);
 
-  /// <summary>Colour of lamp bodies: warm yellow (emissive).</summary>
+  /// <summary>Color of lamp bodies: warm yellow (emissive).</summary>
   public static readonly Color LampColor = new(255, 210, 120);
 
-  /// <summary>Colour of chairs: orange.</summary>
+  /// <summary>Color of chairs: orange.</summary>
   public static readonly Color ChairColor = new(240, 140, 40);
 
-  /// <summary>Colour of tables: brown.</summary>
+  /// <summary>Color of tables: brown.</summary>
   public static readonly Color TableColor = new(150, 100, 55);
 
-  /// <summary>Colour of wardrobes: dark brown.</summary>
+  /// <summary>Color of wardrobes: dark brown.</summary>
   public static readonly Color WardrobeColor = new(80, 50, 28);
 
-  /// <summary>Colour of carpets: deep red.</summary>
+  /// <summary>Color of carpets: deep red.</summary>
   public static readonly Color CarpetColor = new(140, 20, 30);
 
-  /// <summary>Colour of paintings: blue.</summary>
+  /// <summary>Color of paintings: blue.</summary>
   public static readonly Color PaintingColor = new(50, 90, 200);
 
-  /// <summary>Colour of wall clocks: white.</summary>
+  /// <summary>Color of wall clocks: white.</summary>
   public static readonly Color WallClockColor = new(240, 240, 240);
 
-  /// <summary>Colour of bookcases: pale tan.</summary>
+  /// <summary>Color of bookcases: pale tan.</summary>
   public static readonly Color BookcaseColor = new(220, 200, 160);
 
-  /// <summary>Colour of books: teal.</summary>
+  /// <summary>Color of books: teal.</summary>
   public static readonly Color BookColor = new(0, 150, 140);
 
-  /// <summary>Colour of vases: lavender.</summary>
+  /// <summary>Color of vases: lavender.</summary>
   public static readonly Color VaseColor = new(180, 160, 230);
 
-  /// <summary>Colour of small pictures: deep purple (unlike the overlay's reservation pink and the lavender vase).</summary>
+  /// <summary>Color of small pictures: deep purple (unlike the overlay's reservation pink and the lavender vase).</summary>
   public static readonly Color PictureColor = new(120, 40, 160);
 
-  /// <summary>Colour of <see cref="StairsStraightKey"/>: stone grey.</summary>
+  /// <summary>Color of <see cref="StairsStraightKey"/>: stone gray.</summary>
   public static readonly Color StairsColor = new(150, 150, 150);
 
-  /// <summary>Colour of <see cref="LadderKey"/>: steel grey.</summary>
+  /// <summary>Color of <see cref="LadderKey"/>: steel gray.</summary>
   public static readonly Color LadderColor = new(110, 120, 135);
 
-  /// <summary>Brightness of a facing tab relative to its entity's colour.</summary>
+  /// <summary>Brightness of a facing tab relative to its entity's color.</summary>
   public const float FacingTabBrightness = 0.4f;
 
   #endregion
 
   #region Lights
 
-  /// <summary>Colour of lamp lights: warm white.</summary>
+  /// <summary>Color of lamp lights: warm white.</summary>
   public static readonly Color LampLightColor = new(255, 214, 170);
 
-  /// <summary>Radius of a lamp's point light, metres.</summary>
+  /// <summary>Radius of a lamp's point light, meters.</summary>
   public const float PointLightRadius = 4.0f;
 
   /// <summary>Intensity of a lamp's point light.</summary>
   public const float PointLightIntensity = 3.0f;
 
-  /// <summary>Colour of the level's ambient light.</summary>
+  /// <summary>Color of the level's ambient light.</summary>
   public static readonly Color AmbientLightColor = new(255, 255, 255);
 
   /// <summary>Intensity of the level's ambient light: dark, so the lamps matter.</summary>
@@ -230,8 +228,8 @@ public static class DebugAssetCatalog
   #endregion
 
   /// <summary>
-  /// Whether a piece key is a face piece (wall or slab), drawn as two half-thickness boxes. The thickness comes from
-  /// the face's boundary type, so a thick wall looks like a wall, only deeper.
+  /// Whether a piece key is a face piece (wall or slab). Its thickness comes from the face's boundary type, so a thick
+  /// wall looks like a wall, only deeper.
   /// </summary>
   /// <param name="pieceKey">Piece asset key.</param>
   /// <returns>True for <see cref="WallKey"/>, <see cref="ThickWallKey"/> and <see cref="SlabKey"/>.</returns>
@@ -267,8 +265,8 @@ public static class DebugAssetCatalog
   }
 
   /// <summary>
-  /// Whether a piece key is a feature the placeholder draws: a straight staircase or a ladder. Other stair shapes
-  /// (<c>debug.feat.stairs.uturn</c>, <c>.spiral</c>) are not emitted by the placeholder and stay unknown.
+  /// Whether a piece key is a feature the realizers draw: a straight staircase or a ladder. Other stair shapes
+  /// (<c>debug.feat.stairs.uturn</c>, <c>.spiral</c>) are not emitted for the placeholder room and stay unknown.
   /// </summary>
   /// <param name="pieceKey">Piece key.</param>
   /// <returns>True for <see cref="StairsStraightKey"/> and <see cref="LadderKey"/>.</returns>
@@ -287,7 +285,7 @@ public static class DebugAssetCatalog
   public static bool IsStairs(string pieceKey) => pieceKey == StairsStraightKey;
 
   /// <summary>
-  /// Colour of a feature piece.
+  /// Color of a feature piece.
   /// </summary>
   /// <param name="pieceKey">Feature key.</param>
   /// <returns><see cref="StairsColor"/> or <see cref="LadderColor"/>; <see cref="LevelRealColors.Error"/> for any other key.</returns>
@@ -314,7 +312,7 @@ public static class DebugAssetCatalog
     pieceKey is WindowKey or WindowLeftKey or WindowMiddleKey or WindowRightKey;
 
   /// <summary>
-  /// Sides at which an opening piece is joined to a neighbouring part of the same wide opening. The library
+  /// Sides at which an opening piece is joined to a neighboring part of the same wide opening. The library
   /// resolves the joins (object links) into the piece key; the editor only reads the key.
   /// </summary>
   /// <param name="pieceKey">Opening piece key.</param>
@@ -328,7 +326,7 @@ public static class DebugAssetCatalog
   };
 
   /// <summary>
-  /// Colour of an opening piece's frame.
+  /// Color of an opening piece's frame.
   /// </summary>
   /// <param name="pieceKey">Opening piece key.</param>
   /// <returns><see cref="DoorFrameColor"/> or <see cref="WindowFrameColor"/>; <see cref="LevelRealColors.Error"/> for any other key.</returns>
@@ -340,7 +338,7 @@ public static class DebugAssetCatalog
   };
 
   /// <summary>
-  /// Colour of an opening piece's bottom member: a door's threshold is lighter than its frame, a window's
+  /// Color of an opening piece's bottom member: a door's threshold is lighter than its frame, a window's
   /// sill matches its frame.
   /// </summary>
   /// <param name="pieceKey">Opening piece key.</param>
@@ -374,17 +372,17 @@ public static class DebugAssetCatalog
   public static bool IsKnownEntity(string pieceKey) => EntityColorOrNull(pieceKey) != null;
 
   /// <summary>
-  /// Colour of an entity by its key.
+  /// Color of an entity by its key.
   /// </summary>
   /// <param name="pieceKey">Entity key.</param>
-  /// <returns>The entity's colour; <see cref="LevelRealColors.Error"/> for an unknown key.</returns>
+  /// <returns>The entity's color; <see cref="LevelRealColors.Error"/> for an unknown key.</returns>
   public static Color EntityColor(string pieceKey) => EntityColorOrNull(pieceKey) ?? LevelRealColors.Error;
 
   /// <summary>
-  /// Colour of an entity's facing tab: its colour at <see cref="FacingTabBrightness"/>.
+  /// Color of an entity's facing tab: its color at <see cref="FacingTabBrightness"/>.
   /// </summary>
   /// <param name="pieceKey">Entity key.</param>
-  /// <returns>The darker colour; alpha kept.</returns>
+  /// <returns>The darker color; alpha kept.</returns>
   public static Color FacingTabColor(string pieceKey)
   {
     Color color = EntityColor(pieceKey);
@@ -417,10 +415,10 @@ public static class DebugAssetCatalog
   };
 
   /// <summary>
-  /// Colour of a known entity key.
+  /// Color of a known entity key.
   /// </summary>
   /// <param name="pieceKey">Entity key.</param>
-  /// <returns>The colour; null for an unknown key.</returns>
+  /// <returns>The color; null for an unknown key.</returns>
   private static Color? EntityColorOrNull(string pieceKey) => pieceKey switch
   {
     SpawnKey => SpawnColor,
@@ -439,11 +437,11 @@ public static class DebugAssetCatalog
   };
 
   /// <summary>
-  /// Colour of a face side by its finish key.
+  /// Color of a face side by its finish key.
   /// </summary>
   /// <param name="finishKey">Finish key; null or empty for no finish (finish 0).</param>
   /// <returns>
-  /// The finish's colour, the colour of a valid custom key (<see cref="CustomFinishPrefix"/>), <see cref="NoFinishColor"/>
+  /// The finish's color, the color of a valid custom key (<see cref="CustomFinishPrefix"/>), <see cref="NoFinishColor"/>
   /// for none, <see cref="LevelRealColors.Error"/> for an unknown key.
   /// </returns>
   public static Color FinishColor(string? finishKey)
@@ -465,11 +463,11 @@ public static class DebugAssetCatalog
   }
 
   /// <summary>
-  /// Reads the colour of a custom finish key.
+  /// Reads the color of a custom finish key.
   /// </summary>
   /// <param name="hex">What follows <see cref="CustomFinishPrefix"/>: exactly <c>#rrggbb</c>, hex digits in either case.</param>
-  /// <param name="color">The opaque colour; default when the text is not such a colour.</param>
-  /// <returns>True for a valid colour.</returns>
+  /// <param name="color">The opaque color; default when the text is not such a color.</param>
+  /// <returns>True for a valid color.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="hex"/> is null.</exception>
   public static bool TryParseCustomColor(string hex, out Color color)
   {
@@ -486,7 +484,7 @@ public static class DebugAssetCatalog
   }
 
   /// <summary>
-  /// One colour channel of checked <c>#rrggbb</c> text.
+  /// One color channel of checked <c>#rrggbb</c> text.
   /// </summary>
   /// <param name="hex">The text; its digits are known to be hex.</param>
   /// <param name="start">Index of the channel's first digit.</param>
@@ -496,7 +494,7 @@ public static class DebugAssetCatalog
 }
 
 /// <summary>
-/// Sides of an opening piece at which it is joined to a neighbouring part of the same wide opening (along U).
+/// Sides of an opening piece at which it is joined to a neighboring part of the same wide opening (along U).
 /// </summary>
 [Flags]
 public enum EnJoinedSides

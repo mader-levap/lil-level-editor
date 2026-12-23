@@ -218,7 +218,9 @@ public sealed class MapsPanelModel
   /// <summary>Gets the selected tab.</summary>
   public EnMapsTab Tab { get; private set; } = EnMapsTab.Import;
 
-  /// <summary>Gets the shown directory (full path); null before the panel was first opened.</summary>
+  /// <summary>
+  /// Gets the shown directory (full path). Before the panel was first opened, it is the saved one; null when none is saved.
+  /// </summary>
   public string? Directory => Listing?.Directory ?? _wantedDirectory;
 
   /// <summary>Gets the text for the directory box: the directory being opened, otherwise the shown one.</summary>

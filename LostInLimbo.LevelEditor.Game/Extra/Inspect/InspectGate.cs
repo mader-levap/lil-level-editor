@@ -40,6 +40,7 @@ public sealed class InspectGate
   /// <param name="blockedBy">States in which the work is refused.</param>
   /// <param name="work">Work.</param>
   /// <returns>Result of the work.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="work"/> is null.</exception>
   /// <exception cref="InspectException">Not possible now, or thrown by the work.</exception>
   /// <exception cref="TimeoutException">The game thread did not answer in time.</exception>
   /// <exception cref="ObjectDisposedException">The editor is shutting down.</exception>

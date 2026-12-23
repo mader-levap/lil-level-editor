@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelEditor.Ui.Main;
 /// Added in code by <see cref="UiMain"/> (not in the scene) with a priority above the camera controller's default 0,
 /// so it runs after the camera moved. It builds the view-projection from the camera's current transform: the
 /// camera's own <c>ViewProjectionMatrix</c> is only updated at render time and would trail by one frame
-/// (<c>Docs/STRIDE-RENDERING.md</c>, section 5).
+/// (<c>Docs/Stride/STRIDE-RENDERING.md</c>, section 5).
 /// </remarks>
 public sealed class WorldLabelsScript : SyncScript
 {

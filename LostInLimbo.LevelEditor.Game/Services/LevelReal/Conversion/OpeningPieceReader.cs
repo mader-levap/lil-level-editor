@@ -12,19 +12,19 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </summary>
 /// <param name="OpeningId">Id of the opening.</param>
 /// <param name="Kind">Kind of the opening.</param>
-/// <param name="Width">Width of the piece along U, metres: the opening's rect less what perpendicular boundaries cover.</param>
-/// <param name="Height">Height of the piece along V, metres.</param>
-/// <param name="Depth">Thickness of the boundary the opening cuts, metres.</param>
+/// <param name="Width">Width of the piece along U, meters: the opening's rect less what perpendicular boundaries cover.</param>
+/// <param name="Height">Height of the piece along V, meters.</param>
+/// <param name="Depth">Thickness of the boundary the opening cuts, meters.</param>
 /// <param name="Inset">Frame margins inside the piece (the opening's rect-relative inset less each edge's trim, at least 0);
 /// the clear area is what remains.</param>
-/// <param name="FrameProtrusion">How far the frame stands out of each wall surface, metres; 0 = flush.</param>
+/// <param name="FrameProtrusion">How far the frame stands out of each wall surface, meters; 0 = flush.</param>
 /// <param name="Finishes">Finishes of the faces the opening cuts.</param>
 public sealed record OpeningPieceData(int OpeningId, EnOpeningKind Kind, float Width, float Height, float Depth, LilInset Inset,
                                       float FrameProtrusion, OpeningFinishes Finishes);
 
 /// <summary>
-/// Reads an opening piece's opening, size, depth, inset, frame protrusion and finishes from the map (UNDERTAKING_03, "Reading pieces").
-/// Engine-free; a broken piece is reported with a reason, never guessed.
+/// Reads an opening piece's opening, size, depth, inset, frame protrusion and finishes from the map. Engine-free; a
+/// broken piece is reported with a reason, never guessed.
 /// </summary>
 /// <remarks>
 /// The library draws an opening over its rect less the strips perpendicular boundaries cover (a wall at a corner, a
@@ -37,13 +37,13 @@ public static class OpeningPieceReader
   /// <summary>Index of "no boundary" (open face).</summary>
   private const ushort NoBoundary = 0;
 
-  /// <summary>Size of one cell edge, metres.</summary>
+  /// <summary>Size of one cell edge, meters.</summary>
   private const float CellSize = LevelCoordinates.CellSize;
 
-  /// <summary>Upper limit (exclusive) of a frame's protrusion, metres: the library's rule for <see cref="LilOpening.FrameProtrusion"/>.</summary>
+  /// <summary>Upper limit (exclusive) of a frame's protrusion, meters: the library's rule for <see cref="LilOpening.FrameProtrusion"/>.</summary>
   private const float MaxFrameProtrusion = 0.5f;
 
-  /// <summary>How far a piece edge may lie outside its opening's rect (float noise), metres.</summary>
+  /// <summary>How far a piece edge may lie outside its opening's rect (float noise), meters.</summary>
   private const float EdgeTolerance = 1e-4f;
 
   /// <summary>
@@ -126,7 +126,7 @@ public static class OpeningPieceReader
       return false;
     }
 
-    // How far each piece edge lies inside the rect's edge, metres.
+    // How far each piece edge lies inside the rect's edge, meters.
     LilPoint corner = FaceAddressing.ToPoint(rect.Axis, rect.Plane, rect.MinU, rect.MinV);
     NumVector3 offset = (piece.Position - new NumVector3(corner.X, corner.Y, corner.Z)) * CellSize;
     float trimMinU = Along(offset, rect.Axis.GetU()), trimMinV = Along(offset, rect.Axis.GetV());

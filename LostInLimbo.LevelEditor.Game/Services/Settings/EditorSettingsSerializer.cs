@@ -43,10 +43,12 @@ public static class EditorSettingsSerializer
   /// <summary>
   /// Serializes settings into JSON.
   /// </summary>
-  /// <param name="settings">Settings to write; the properties are validated first.</param>
+  /// <param name="settings">Settings to write; the level generation forms are validated first.</param>
   /// <returns>JSON text.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
-  /// <exception cref="ArgumentException">The saved properties violate their invariants.</exception>
+  /// <exception cref="ArgumentException">
+  /// The level generation or UI section is null, or the properties or the configuration form are invalid.
+  /// </exception>
   public static string Serialize(DatEditorSettings settings)
   {
     ArgumentNullException.ThrowIfNull(settings);
@@ -244,7 +246,9 @@ public static class EditorSettingsSerializer
   /// Checks the parts of the settings that have invariants, before writing.
   /// </summary>
   /// <param name="settings">Settings to check.</param>
-  /// <exception cref="ArgumentException">A section is null, or the properties or the configuration form are invalid.</exception>
+  /// <exception cref="ArgumentException">
+  /// The level generation or UI section is null, or the properties or the configuration form are invalid.
+  /// </exception>
   private static void Validate(DatEditorSettings settings)
   {
     DatLevelGenSettings levelGen = settings.LevelGen

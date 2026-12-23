@@ -16,6 +16,32 @@ public sealed class MchAnimationSerializerTests
   private static string FileWith(string waypoints) =>
     $$"""{ "formatVersion": 1, "name": "Test", "tracks": [ { "waypoints": [ {{waypoints}} ] } ] }""";
 
+  /// <summary>
+  /// Rotations that rounded angles can express are written as angles, and an aim is written without a key rotation.
+  /// Regression: rounding made many rotations count as different from themselves, so a quaternion was written as well.
+  /// </summary>
+  [Fact]
+  public void Serialize_NeverWritesNeedlessRotation()
+  {
+    for (int yaw = 0; yaw < 360; yaw++)
+    {
+      // Arrange: A plain waypoint, and one aiming at a point from the same direction.
+      MchWaypoint plain = MchWaypoint.FromYawPitchRoll(0f, Vector3.Zero, yaw, 20f, 5f);
+      float radians = MathUtil.DegreesToRadians(yaw);
+      MchWaypoint aiming = MchWaypoint.FromLookAt(1f, Vector3.Zero, new Vector3(MathF.Sin(radians), 0.5f, MathF.Cos(radians)));
+
+      // Act: Write each on its own.
+      string plainJson = MchAnimationSerializer.Serialize(new MchAnimation("Plain", [new MchTrack("t", MchTarget.MainCamera, [plain])]));
+      string aimingJson = MchAnimationSerializer.Serialize(new MchAnimation("Aiming", [new MchTrack("t", MchTarget.MainCamera, [aiming])]));
+
+      // Assert: Angles only, and the point only.
+      Assert.Contains("\"yawPitchRoll\"", plainJson);
+      Assert.DoesNotContain("\"rotation\"", plainJson);
+      Assert.DoesNotContain("\"rotation\"", aimingJson);
+      Assert.DoesNotContain("\"yawPitchRoll\"", aimingJson);
+    }
+  }
+
   /// <summary>An animation with every kind of waypoint survives writing and reading: same settings, same sampled poses.</summary>
   [Fact]
   public void RoundTrip_KeepsAnimation()

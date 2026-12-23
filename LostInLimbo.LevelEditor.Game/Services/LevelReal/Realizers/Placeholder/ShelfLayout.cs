@@ -10,35 +10,35 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// The panels of an open shelf, all in the entity's colour. Stride coordinates.
+/// The panels of an open shelf, all in the entity's color. Stride coordinates.
 /// </summary>
 /// <param name="Panels">Back, −X side, +X side, then one board per surface (in surface order; none for a surface at the box bottom).</param>
 public sealed record ShelfParts(IReadOnlyList<LevelBox> Panels);
 
 /// <summary>
 /// Lays out a type with surfaces below its top (a bookcase) as an open shelf instead of a solid box, so what stands
-/// in its compartments stays visible (UNDERTAKING_03, "Pieces by key"). Engine-free; everything comes from the type.
+/// in its compartments stays visible. Engine-free; everything comes from the type.
 /// </summary>
 /// <remarks>
 /// Only surfaces for the <see cref="EnRestFaces.Bottom"/> rest face count: the shelf is drawn upright in its type's
 /// frame, and a surface offered while the type rests on another face lies in that pose's frame, not this one.
 /// <para>
 /// Local frame, library axes (Z up, local +Y = facing = the open front). The back fills the gap between the box's −Y
-/// face and the surfaces below the top, each side the gap between its X face and those surfaces, at full height; each surface gets a
-/// <see cref="BoardThickness"/> board under it, spanning the box in X and Y. A gap thinner than
-/// <see cref="MinPanelThickness"/> gets a <see cref="BoardThickness"/> panel growing inwards. No facing tab: the open
+/// face and the surfaces below the top, each side the gap between its X face and those surfaces, at full height; each
+/// surface gets a <see cref="BoardThickness"/> board under it, spanning the box in X and Y. A gap thinner than
+/// <see cref="MinPanelThickness"/> gets a <see cref="BoardThickness"/> panel growing inward. No facing tab: the open
 /// front shows the facing.
 /// </para>
 /// </remarks>
 public static class ShelfLayout
 {
-  /// <summary>Thickness of a board under a surface, and of a panel whose gap is too thin, metres.</summary>
+  /// <summary>Thickness of a board under a surface, and of a panel whose gap is too thin, meters.</summary>
   public const float BoardThickness = 0.02f;
 
-  /// <summary>Thinnest gap drawn as it is (back or side), metres.</summary>
+  /// <summary>Thinnest gap drawn as it is (back or side), meters.</summary>
   public const float MinPanelThickness = 0.005f;
 
-  /// <summary>How far below the top of the box a surface must be to make the type a shelf, metres.</summary>
+  /// <summary>How far below the top of the box a surface must be to make the type a shelf, meters.</summary>
   public const float ShelfEpsilon = 0.001f;
 
   /// <summary>
@@ -101,8 +101,8 @@ public static class ShelfLayout
   /// <param name="outer">The box face the panel stands on.</param>
   /// <param name="inner">Where the surfaces begin.</param>
   /// <param name="opposite">The opposite box face.</param>
-  /// <param name="direction">+1 when inwards is towards +axis, −1 otherwise.</param>
-  /// <returns>The inner end, metres.</returns>
+  /// <param name="direction">+1 when inward is toward +axis, −1 otherwise.</param>
+  /// <returns>The inner end, meters.</returns>
   private static float Inner(float outer, float inner, float opposite, float direction)
   {
     float thickness = (inner - outer) * direction;

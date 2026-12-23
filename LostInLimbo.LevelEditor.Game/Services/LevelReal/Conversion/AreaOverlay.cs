@@ -11,7 +11,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </summary>
 /// <param name="AreaId">Id of the area.</param>
 /// <param name="SpaceId">Id of the space the area lies in.</param>
-/// <param name="Depth">Depth in the area tree (0 for roots); picks the colour.</param>
+/// <param name="Depth">Depth in the area tree (0 for roots); picks the color.</param>
 /// <param name="Bounds">Tight box of the area's cells.</param>
 /// <param name="Tags">Tag texts in the area's tag order; a bad tag index reads <c>&lt;bad tag N&gt;</c>.</param>
 /// <param name="Rank">
@@ -33,8 +33,8 @@ public sealed record AreaOverlayItem(int AreaId, int SpaceId, int Depth, LilBox 
 public sealed record AreaLabelGroup(int SpaceId, LilBox Bounds, IReadOnlyList<AreaOverlayItem> Rows);
 
 /// <summary>
-/// Collects the live areas of a map for the debug overlay (UNDERTAKING_03, E5c) and groups those that share a box,
-/// so their wireframes and labels never lie on top of each other. Engine-free.
+/// Collects the live areas of a map for the debug overlay and groups those that share a box, so their wireframes and
+/// labels never lie on top of each other. Engine-free.
 /// </summary>
 public static class AreaOverlay
 {

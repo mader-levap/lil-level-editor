@@ -11,7 +11,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Layouts;
 /// Starting placement of graph nodes in rows (a layered, Sugiyama-style layout): the root sits
 /// in the top row, and every other node in the row matching its number of steps from the root,
 /// so the graph reads top to bottom as distance from the start. Inside each row the order is
-/// chosen to reduce edge crossings, and nodes are moved towards their neighbours.
+/// chosen to reduce edge crossings, and nodes are moved toward their neighbors.
 /// </summary>
 /// <remarks>
 /// <para>Method, per connected part:</para>
@@ -21,14 +21,14 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Layouts;
 /// part are placed by their distance from the root, like any other node.</item>
 /// <item>Layers: breadth-first distance from the root. Every edge therefore joins adjacent
 /// rows or stays inside one row; no edge skips a row.</item>
-/// <item>Side rooms: a node with a single neighbour (other than the root) leaves its row and goes
-/// to a side row halfway between its neighbour's row and the next one, so it does not sit on the
+/// <item>Side rooms: a node with a single neighbor (other than the root) leaves its row and goes
+/// to a side row halfway between its neighbor's row and the next one, so it does not sit on the
 /// edges that run along rows. It keeps clear of the edges crossing that gap and of other side
-/// rooms, as near below its neighbour as that allows.</item>
+/// rooms, as near below its neighbor as that allows.</item>
 /// <item>Order inside rows (side rooms aside): barycenter sweeps (each node goes to the average position of its
-/// neighbours in the row before or after), keeping the order with the fewest crossings.</item>
+/// neighbors in the row before or after), keeping the order with the fewest crossings.</item>
 /// <item>Coordinates: rows as far apart as their largest nodes need, nodes lined up in order
-/// and pulled sideways towards their neighbours without ever coming closer than the link gap.</item>
+/// and pulled sideways toward their neighbors without ever coming closer than the link gap.</item>
 /// </list>
 /// <para>Direction (<see cref="Direction"/>): with <see cref="EnLayeredDirection.Auto"/> each part
 /// is laid out in rows, and a part whose rows would be taller than wide (a deep, chain-like part)
@@ -45,7 +45,7 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   /// <summary>Most rounds of crossing reduction (one round is a down sweep and an up sweep).</summary>
   private const int MaxSweepRounds = 24;
 
-  /// <summary>Rounds of moving nodes towards their neighbours (one round is a down pass and an up pass).</summary>
+  /// <summary>Rounds of moving nodes toward their neighbors (one round is a down pass and an up pass).</summary>
   private const int AlignmentRounds = 4;
 
   /// <summary>Free space kept between a side room and an edge crossing its side row, as a share of the link gap.</summary>
@@ -144,11 +144,11 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   #region Graph structure
 
   /// <summary>
-  /// Builds undirected neighbour lists.
+  /// Builds undirected neighbor lists.
   /// </summary>
   /// <param name="count">Number of nodes.</param>
   /// <param name="edges">Edges as pairs of existing node indices.</param>
-  /// <returns>Neighbours of each node, without duplicates or self-loops, by ascending index.</returns>
+  /// <returns>Neighbors of each node, without duplicates or self-loops, by ascending index.</returns>
   private static int[][] Neighbours(int count, IReadOnlyList<(int From, int To)> edges)
   {
     var sets = new SortedSet<int>[count];
@@ -166,7 +166,7 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   /// <summary>
   /// Splits the graph into connected parts.
   /// </summary>
-  /// <param name="neighbours">Neighbours of each node.</param>
+  /// <param name="neighbours">Neighbors of each node.</param>
   /// <returns>Parts as node indices; largest part first, ties by lowest node index.</returns>
   private static List<int[]> FindParts(int[][] neighbours)
   {
@@ -186,7 +186,7 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   /// Walks breadth-first from a node, marking nodes visited.
   /// </summary>
   /// <param name="start">Start node.</param>
-  /// <param name="neighbours">Neighbours of each node (ascending index, so the walk is deterministic).</param>
+  /// <param name="neighbours">Neighbors of each node (ascending index, so the walk is deterministic).</param>
   /// <param name="visited">Visited flags, updated; nodes already visited are not entered.</param>
   /// <returns>Nodes in the order reached, with their distance from <paramref name="start"/>.</returns>
   private static List<(int Node, int Distance)> BreadthFirst(int start, int[][] neighbours, bool[] visited)
@@ -212,7 +212,7 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   /// </summary>
   /// <param name="part">Node indices of the part, lowest first.</param>
   /// <param name="isRoot">Marked roots.</param>
-  /// <param name="neighbours">Neighbours of each node.</param>
+  /// <param name="neighbours">Neighbors of each node.</param>
   /// <returns>Root node.</returns>
   private static int ChooseRoot(int[] part, bool[] isRoot, int[][] neighbours)
   {
@@ -230,7 +230,7 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   /// Puts the nodes of a part into rows by breadth-first distance from the root.
   /// </summary>
   /// <param name="root">Root node.</param>
-  /// <param name="neighbours">Neighbours of each node.</param>
+  /// <param name="neighbours">Neighbors of each node.</param>
   /// <param name="count">Number of nodes in the whole graph.</param>
   /// <returns>Rows, root row first; nodes in the order the walk reached them.</returns>
   private static List<List<int>> BuildLayers(int root, int[][] neighbours, int count)
@@ -246,19 +246,19 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   }
 
   /// <summary>
-  /// Takes the side rooms (nodes with a single neighbour, other than the root) out of the rows.
+  /// Takes the side rooms (nodes with a single neighbor, other than the root) out of the rows.
   /// Rows left empty at the end (rows of side rooms only) are dropped.
   /// </summary>
   /// <param name="layers">Rows; side rooms are removed in place.</param>
-  /// <param name="neighbours">Neighbours of each node.</param>
-  /// <param name="root">Root node (stays in the first row whatever its neighbour count).</param>
-  /// <returns>Side rooms per row, in walk order: entry k holds those whose neighbour is in row k; as many entries as rows remain.</returns>
+  /// <param name="neighbours">Neighbors of each node.</param>
+  /// <param name="root">Root node (stays in the first row whatever its neighbor count).</param>
+  /// <returns>Side rooms per row, in walk order: entry k holds those whose neighbor is in row k; as many entries as rows remain.</returns>
   private static List<List<int>> SplitOffSideRooms(List<List<int>> layers, int[][] neighbours, int root)
   {
     var sideRows = new List<List<int>>();
     foreach (List<int> _ in layers) sideRows.Add([]);
 
-    // A side room's only neighbour is the node it was reached from, one row before.
+    // A side room's only neighbor is the node it was reached from, one row before.
     for (int k = 1; k < layers.Count; k++)
     {
       foreach (int node in layers[k])
@@ -284,11 +284,11 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   #region Crossing reduction
 
   /// <summary>
-  /// Reorders the rows to reduce crossings between neighbouring rows, by alternating down
+  /// Reorders the rows to reduce crossings between neighboring rows, by alternating down
   /// and up barycenter sweeps; keeps the best order found.
   /// </summary>
   /// <param name="layers">Rows, reordered in place.</param>
-  /// <param name="neighbours">Neighbours of each node.</param>
+  /// <param name="neighbours">Neighbors of each node.</param>
   /// <param name="count">Number of nodes in the whole graph.</param>
   private static void ReduceCrossings(List<List<int>> layers, int[][] neighbours, int count)
   {
@@ -325,7 +325,7 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   /// <param name="best">Fewest crossings so far, updated.</param>
   /// <param name="bestOrder">Order with the fewest crossings, updated.</param>
   /// <param name="layers">Current rows.</param>
-  /// <param name="neighbours">Neighbours of each node.</param>
+  /// <param name="neighbours">Neighbors of each node.</param>
   /// <param name="position">Position of each node inside its row (current).</param>
   private static void Keep(ref int best, ref List<List<int>> bestOrder, List<List<int>> layers, int[][] neighbours, int[] position)
   {
@@ -336,11 +336,11 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   }
 
   /// <summary>
-  /// Sorts one row by the average position of each node's neighbours in a reference row.
-  /// Nodes without neighbours there keep their own position as key; the sort is stable.
+  /// Sorts one row by the average position of each node's neighbors in a reference row.
+  /// Nodes without neighbors there keep their own position as key; the sort is stable.
   /// </summary>
   /// <param name="layer">Row to sort, in place.</param>
-  /// <param name="neighbours">Neighbours of each node.</param>
+  /// <param name="neighbours">Neighbors of each node.</param>
   /// <param name="position">Position of each node inside its row; updated for the sorted row.</param>
   /// <param name="layers">All rows.</param>
   /// <param name="referenceLayer">Index of the reference row.</param>
@@ -362,10 +362,10 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   }
 
   /// <summary>
-  /// Counts edge crossings between every pair of neighbouring rows.
+  /// Counts edge crossings between every pair of neighboring rows.
   /// </summary>
   /// <param name="layers">Rows.</param>
-  /// <param name="neighbours">Neighbours of each node.</param>
+  /// <param name="neighbours">Neighbors of each node.</param>
   /// <param name="position">Position of each node inside its row.</param>
   /// <returns>Number of crossing edge pairs.</returns>
   private static int CountCrossings(List<List<int>> layers, int[][] neighbours, int[] position)
@@ -424,18 +424,18 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
 
   /// <summary>
   /// Computes node centers for ordered rows: rows top to bottom, nodes lined up left to right in
-  /// order and pulled sideways towards their neighbours; side rooms in side rows between them.
+  /// order and pulled sideways toward their neighbors; side rooms in side rows between them.
   /// </summary>
   /// <param name="layers">Ordered rows, root row first.</param>
   /// <param name="sideRows">Side rooms per row (see <see cref="SplitOffSideRooms"/>).</param>
-  /// <param name="neighbours">Neighbours of each node.</param>
+  /// <param name="neighbours">Neighbors of each node.</param>
   /// <param name="radii">Node radii.</param>
   /// <param name="linkGap">Free space kept between nodes and between rows.</param>
   /// <returns>Center of each node of the part.</returns>
   private static Dictionary<int, Vector2> AssignCoordinates(
     List<List<int>> layers, List<List<int>> sideRows, int[][] neighbours, IReadOnlyList<float> radii, float linkGap)
   {
-    // Rows: far enough apart that the largest nodes of two neighbouring rows keep the gap; a side
+    // Rows: far enough apart that the largest nodes of two neighboring rows keep the gap; a side
     // row in between adds its largest node and another gap.
     var rowY = new float[layers.Count];
     var sideY = new float[layers.Count];
@@ -452,7 +452,7 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
       if (k + 1 < layers.Count) rowY[k + 1] = bottom + linkGap + layers[k + 1].Max(node => radii[node]);
     }
 
-    // Places along the rows: packed in order and centered, then moved towards the neighbours.
+    // Places along the rows: packed in order and centered, then moved toward the neighbors.
     var x = new Dictionary<int, float>();
     foreach (List<int> layer in layers)
     {
@@ -473,7 +473,7 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
       for (int k = layers.Count - 2; k >= 0; k--) Align(layers[k], layers[k + 1], neighbours, radii, linkGap, x);
     }
 
-    // A last down pass, so every row follows the one before it from the root outwards.
+    // A last down pass, so every row follows the one before it from the root outward.
     for (int k = 1; k < layers.Count; k++) Align(layers[k], layers[k - 1], neighbours, radii, linkGap, x);
 
     var centers = new Dictionary<int, Vector2>();
@@ -494,14 +494,14 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   }
 
   /// <summary>
-  /// Places the side rooms of one side row: each as near below its neighbour as possible, without
+  /// Places the side rooms of one side row: each as near below its neighbor as possible, without
   /// touching the edges that cross the side row or the side rooms placed before it.
   /// </summary>
-  /// <param name="sideRooms">Side rooms whose neighbour is in <paramref name="row"/>.</param>
+  /// <param name="sideRooms">Side rooms whose neighbor is in <paramref name="row"/>.</param>
   /// <param name="row">Row above the side row (placed).</param>
   /// <param name="next">Row below the side row (placed); empty when there is none.</param>
   /// <param name="share">Where the side row lies between the two rows: 0 at the upper row, 1 at the lower.</param>
-  /// <param name="neighbours">Neighbours of each node.</param>
+  /// <param name="neighbours">Neighbors of each node.</param>
   /// <param name="radii">Node radii.</param>
   /// <param name="linkGap">Free space kept between nodes.</param>
   /// <param name="x">Places of the rows' nodes along their rows.</param>
@@ -518,8 +518,8 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
       foreach (int lower in neighbours[upper].Where(inNext.Contains)) crossings.Add(x[upper] + (x[lower] - x[upper]) * share);
     }
 
-    // Side rooms in the order of their neighbours' places, ties by node index; each takes the free
-    // place nearest below its neighbour, preferring the right on a tie.
+    // Side rooms in the order of their neighbors' places, ties by node index; each takes the free
+    // place nearest below its neighbor, preferring the right on a tie.
     float edgeClearance = linkGap * EdgeClearanceShare;
     var placed = new Dictionary<int, float>();
     foreach (int room in sideRooms.OrderBy(room => x[neighbours[room][0]]).ThenBy(room => room))
@@ -566,11 +566,11 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   }
 
   /// <summary>
-  /// Moves the nodes of one row sideways towards the average place of their neighbours in a
+  /// Moves the nodes of one row sideways toward the average place of their neighbors in a
   /// reference row, keeping their order and the required separation (priority method).
   /// </summary>
   /// <remarks>
-  /// <para>Better connected nodes (more neighbours) are placed first and keep their wanted place;
+  /// <para>Better connected nodes (more neighbors) are placed first and keep their wanted place;
   /// less connected ones make way around them. A main path therefore stays straight while its side
   /// rooms step aside, instead of both splitting the difference and drifting row by row.</para>
   /// <para>Spacing is handled by subtracting each node's packed offset: in those shifted places the
@@ -580,7 +580,7 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   /// </remarks>
   /// <param name="layer">Row to move (ordered).</param>
   /// <param name="reference">Reference row.</param>
-  /// <param name="neighbours">Neighbours of each node.</param>
+  /// <param name="neighbours">Neighbors of each node.</param>
   /// <param name="radii">Node radii.</param>
   /// <param name="linkGap">Free space kept between nodes.</param>
   /// <param name="x">Places of all nodes along their rows; updated for <paramref name="layer"/>.</param>
@@ -649,7 +649,7 @@ public sealed class LayeredLayoutBuilder : GraphLayoutBuilder
   }
 
   /// <summary>
-  /// Computes the center distance two neighbouring nodes of a row need.
+  /// Computes the center distance two neighboring nodes of a row need.
   /// </summary>
   /// <param name="first">Node on the left.</param>
   /// <param name="second">Node on the right.</param>

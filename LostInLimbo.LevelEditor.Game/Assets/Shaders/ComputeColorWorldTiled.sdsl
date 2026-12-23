@@ -1,5 +1,5 @@
 /// <summary>
-/// Samples a colour or plain values by world position (see WorldTiling).
+/// Samples a color or plain values by world position (see WorldTiling).
 /// </summary>
 /// <remarks>
 /// TTexture: generic LinkType - the texture to sample. TSampler: generic LinkType - its sampler (wrapping).

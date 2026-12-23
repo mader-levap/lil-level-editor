@@ -8,7 +8,7 @@ namespace LostInLimbo.LevelEditor.Services.Window;
 /// <see cref="WindowService.CapturePlacement"/>.
 /// </summary>
 /// <remarks>
-/// Stride destroys the window before the scripts that save the settings are cancelled; after that, its position reads
+/// Stride destroys the window before the scripts that save the settings are canceled; after that, its position reads
 /// (0, 0). A minimized window reports a far off-screen position. So the placement is captured while the window can
 /// still answer (and when it closes), and these unreliable readings are ignored.
 /// </remarks>

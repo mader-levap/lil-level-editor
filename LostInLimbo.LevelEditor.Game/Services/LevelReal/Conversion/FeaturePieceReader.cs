@@ -15,8 +15,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 public sealed record FeaturePieceData(int FeatureId, EnFeatureKind Kind, EnFeatureShape Shape);
 
 /// <summary>
-/// Reads a feature piece's feature from the map and checks its scale (UNDERTAKING_03, "Reading pieces").
-/// Engine-free; a broken piece is reported with a reason, never guessed.
+/// Reads a feature piece's feature from the map and checks its scale. Engine-free; a broken piece is reported with a
+/// reason, never guessed.
 /// </summary>
 public static class FeaturePieceReader
 {

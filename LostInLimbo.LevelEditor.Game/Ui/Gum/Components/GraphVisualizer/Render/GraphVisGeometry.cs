@@ -22,10 +22,10 @@ public readonly record struct GraphVisSegment(Vector2 Start, Vector2 End)
 }
 
 /// <summary>
-/// Curved line between two points: a quadratic Bézier curve pulled towards a control point.
+/// Curved line between two points: a quadratic Bézier curve pulled toward a control point.
 /// </summary>
 /// <param name="Start">Start point.</param>
-/// <param name="Control">Control point; the curve leaves the start towards it and arrives at the end from it.</param>
+/// <param name="Control">Control point; the curve leaves the start toward it and arrives at the end from it.</param>
 /// <param name="End">End point.</param>
 public readonly record struct GraphVisCurve(Vector2 Start, Vector2 Control, Vector2 End)
 {
@@ -87,8 +87,8 @@ public sealed record GraphVisMarkerDot(string Label, IReadOnlyList<string> Marke
 /// <param name="LabelRise">Distance from a dot's center up to the baseline of its label.</param>
 /// <param name="LabelHeight">Height of a label above its baseline (cap height of the font).</param>
 /// <param name="RowGap">Free space between two rows of markers.</param>
-/// <param name="MinSpacing">Smallest distance between the centers of two neighbouring dots in a row.</param>
-/// <param name="LabelGap">Free space kept between two neighbouring labels in a row.</param>
+/// <param name="MinSpacing">Smallest distance between the centers of two neighboring dots in a row.</param>
+/// <param name="LabelGap">Free space kept between two neighboring labels in a row.</param>
 public readonly record struct GraphVisMarkerMetrics(
   float DotRadius, float LabelRise, float LabelHeight, float RowGap, float MinSpacing, float LabelGap);
 
@@ -195,10 +195,10 @@ public static class GraphVisGeometry
   /// same two nodes do not lie on top of each other. A lone edge stays straight.
   /// </summary>
   /// <param name="edges">Edges as node index pairs.</param>
-  /// <param name="spacing">Distance between the peaks of two neighbouring edges of one pair.</param>
+  /// <param name="spacing">Distance between the peaks of two neighboring edges of one pair.</param>
   /// <returns>
-  /// Bend of each edge, in edge order, for <see cref="EdgeCurve"/>: positive bends to the left of
-  /// the edge's own direction. A pair with n edges gets bends of (k − (n − 1) / 2) × spacing,
+  /// Bend of each edge, in edge order, for <see cref="EdgeCurve"/>, relative to the edge's own
+  /// direction. A pair with n edges gets bends of (k − (n − 1) / 2) × spacing,
   /// k = 0..n−1 in edge order, all measured on the same side of the pair; for
   /// an edge stored the other way round the sign is flipped, so it still lands on its own side.
   /// </returns>
@@ -247,11 +247,12 @@ public static class GraphVisGeometry
   /// <param name="toCenter">Center of the node the edge ends at.</param>
   /// <param name="toRadius">Radius of that node.</param>
   /// <param name="bend">
-  /// How far the curve bulges from the straight line between the centers, to the left of the
-  /// edge's direction (negative: to the right); 0 gives the same line as <see cref="EdgeSegment"/>.
-  /// The middle of the curve lies at least this far from the line: exactly for small nodes, a
+  /// How far the curve bulges from the straight line between the centers. Positive is to the left of
+  /// the edge's direction with Y pointing up, so to the right on screen, where Y points down;
+  /// negative is the other side; 0 gives the same line as <see cref="EdgeSegment"/>.
+  /// The middle of the curve lies at least this far from the line: almost exactly for small nodes, a
   /// little further for nodes large compared with their distance, because the curve's ends move
-  /// sideways along the circle borders towards the bulge.
+  /// sideways along the circle borders toward the bulge.
   /// </param>
   /// <returns>Curve from border to border, or null when the circles touch or overlap (nothing to draw).</returns>
   public static GraphVisCurve? EdgeCurve(Vector2 fromCenter, float fromRadius, Vector2 toCenter, float toRadius, float bend)
@@ -262,10 +263,10 @@ public static class GraphVisGeometry
     // so the control point sits twice the bend away for the middle to be "bend" away. Using the
     // border-to-border middle keeps an unbent curve identical to the straight edge.
     Vector2 direction = Vector2.Normalize(toCenter - fromCenter);
-    var left = new Vector2(-direction.Y, direction.X);
+    var left = new Vector2(-direction.Y, direction.X); // left with Y up; right on screen
     Vector2 control = straight.Middle + left * (2f * bend);
 
-    // Leave and enter each circle where the curve crosses its border: towards the control point.
+    // Leave and enter each circle where the curve crosses its border: toward the control point.
     Vector2 start = fromCenter + Vector2.Normalize(control - fromCenter) * fromRadius;
     Vector2 end = toCenter + Vector2.Normalize(control - toCenter) * toRadius;
     return new GraphVisCurve(start, control, end);
@@ -312,7 +313,7 @@ public static class GraphVisGeometry
   }
 
   /// <summary>
-  /// Decides which dots a node shows for its markers: one per marker, or a single dot labelled
+  /// Decides which dots a node shows for its markers: one per marker, or a single dot labeled
   /// with the count when there are more than <paramref name="maxShown"/>.
   /// </summary>
   /// <param name="markers">Markers of the node.</param>
@@ -340,8 +341,8 @@ public static class GraphVisGeometry
   /// labels (centered above each dot) do not run into each other.
   /// </summary>
   /// <param name="labelWidths">Measured width of each dot's label, in display order.</param>
-  /// <param name="minSpacing">Smallest distance between two neighbouring dot centers.</param>
-  /// <param name="labelGap">Free space kept between two neighbouring labels.</param>
+  /// <param name="minSpacing">Smallest distance between two neighboring dot centers.</param>
+  /// <param name="labelGap">Free space kept between two neighboring labels.</param>
   /// <returns>Horizontal offset of each dot from the node center; the row is centered on zero.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="labelWidths"/> is null.</exception>
   public static IReadOnlyList<float> MarkerOffsets(IReadOnlyList<float> labelWidths, float minSpacing, float labelGap)
@@ -416,7 +417,7 @@ public static class GraphVisGeometry
   {
     if (count > MaxMarkersForRowSearch) return [[count]];
 
-    // Each of the count - 1 gaps between neighbouring markers either starts a new row or not.
+    // Each of the count - 1 gaps between neighboring markers either starts a new row or not.
     var splits = new List<int[]>();
     int gaps = count - 1;
     for (int mask = 0; mask < 1 << gaps; mask++)

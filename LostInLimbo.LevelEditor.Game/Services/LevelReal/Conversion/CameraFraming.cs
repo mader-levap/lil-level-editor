@@ -29,7 +29,7 @@ public static class CameraFraming
   private const float MinimumRadius = 0.5f;
 
   /// <summary>
-  /// Places the camera so the box's bounding sphere fits the view, looking at the box centre.
+  /// Places the camera so the box's bounding sphere fits the view, looking at the box center.
   /// </summary>
   /// <param name="bounds">Box to show, Stride coordinates.</param>
   /// <param name="verticalFieldOfView">Vertical field of view, radians, in (0, π).</param>
@@ -83,7 +83,7 @@ public static class CameraFraming
   /// </summary>
   /// <param name="currentPosition">Current camera position.</param>
   /// <param name="placement">Framed placement.</param>
-  /// <param name="target">Point the framing looks at (the level's centre).</param>
+  /// <param name="target">Point the framing looks at (the level's center).</param>
   /// <returns>True when strictly farther.</returns>
   public static bool IsFarther(Vector3 currentPosition, CameraPlacement placement, Vector3 target)
     => Vector3.Distance(placement.Position, target) > Vector3.Distance(currentPosition, target);

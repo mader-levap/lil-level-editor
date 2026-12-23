@@ -35,9 +35,11 @@ public interface ILevelRealService
   /// <param name="world">World to show.</param>
   /// <remarks>
   /// The realizer decides what each piece key looks like; a key it does not know is a magenta box. The debug overlay
-  /// (E5: chunk boundaries, reservation boxes, area bounds with labels) is built every time and shown while
+  /// (chunk boundaries, reservation boxes, area bounds with labels) is built every time and shown while
   /// <see cref="DebugOverlayVisible"/> is true.
   /// </remarks>
+  /// <exception cref="ArgumentNullException"><paramref name="world"/> is null.</exception>
+  /// <exception cref="ObjectDisposedException">The service was disposed.</exception>
   void Rebuild(LilWorld world);
 
   /// <summary>
@@ -45,12 +47,14 @@ public interface ILevelRealService
   /// nothing changed (no world copy). Called every frame by <see cref="LevelRealScript"/>.
   /// </summary>
   /// <remarks>
-  /// A published world (a Start finished, a Step ended) is drawn by <see cref="RedrawPlanner"/>: fully for a new run,
-  /// otherwise only the chunks changed since the drawn world; the debug overlay is always rebuilt. Without a world the
-  /// level is kept only while a Step or a resumed run is running; otherwise (a new run, a Clear, a cancelled or failed
+  /// A published world (a Start finished, a Step ended, a map was imported) is drawn as <see cref="RedrawPlanner"/>
+  /// decides: fully for a new run, otherwise only the chunks changed since the drawn world; the debug overlay is always
+  /// rebuilt. Without a world the
+  /// level is kept only while a Step or a resumed run is running; otherwise (a new run, a Clear, a canceled or failed
   /// run) it is cleared.
   /// </remarks>
   /// <exception cref="InvalidOperationException">The level generation service is not registered.</exception>
+  /// <exception cref="ObjectDisposedException">The service was disposed.</exception>
   void Sync();
 
   /// <summary>
@@ -771,9 +775,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Builds the debug overlay of a map: the boundary wires of every chunk a live space has touched, the
-  /// reservation boxes (one translucent self-lit box with edge lines per reservation, at its world box), grouped like the pieces, and the area
-  /// wireframes, each part under its own part root; sets <see cref="OverlayLabels"/> to the area labels. Attaches it
+  /// Builds the debug overlay of a map: the boundary wires of every chunk a live space has touched, the reservation
+  /// boxes (one translucent self-lit box with edge lines per reservation, at its world box), grouped like the pieces, and
+  /// the area wireframes, each part under its own part root; sets <see cref="OverlayLabels"/> to the area labels. Attaches it
   /// to the root only while <see cref="DebugOverlayVisible"/> is true, and each part root to it only while
   /// <see cref="DebugOverlayParts"/> shows that part. Does not grow the camera bounds.
   /// </summary>
@@ -843,7 +847,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>
   /// Spawns the wireframe of every live area under <c>Space {id}</c> of the areas part root: 12 thick unlit bars
-  /// around the area box, grown by its rank, coloured by depth.
+  /// around the area box, grown by its rank, colored by depth.
   /// </summary>
   /// <param name="areasRoot">Areas part root of the overlay.</param>
   /// <param name="areas">Live areas from <see cref="AreaOverlay.Collect"/>.</param>
@@ -894,7 +898,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Spawns one overlay mesh (a shared unit model, centred on its origin): no shadows.
+  /// Spawns one overlay mesh (a shared unit model, centered on its origin): no shadows.
   /// </summary>
   /// <param name="parent">Parent entity.</param>
   /// <param name="name">Entity name.</param>
@@ -997,10 +1001,10 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Resolves string for unknown pieces for logging purposes.
+  /// Describes the pieces with unknown keys for the log.
   /// </summary>
   /// <param name="counts">Pieces drawn, by kind, with unknown keys and broken pieces.</param>
-  /// <returns>String for unknown pieces.</returns>
+  /// <returns>Keys and how often each was drawn; "none" without any.</returns>
   private static string ResolveUnknown(BuildCounts counts)
   {
     SortedDictionary<string, int> unknownByKey = counts.UnknownByKey;
@@ -1010,10 +1014,10 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Resolves string for drawn pieces for logging purposes.
+  /// Describes the drawn pieces for the log.
   /// </summary>
   /// <param name="counts">Pieces drawn, by kind, with unknown keys and broken pieces.</param>
-  /// <returns>String for drawn pieces.</returns>
+  /// <returns>Number of pieces, in total and by kind; "nothing" without any.</returns>
   private static string ResolveDrawnCount(BuildCounts counts)
   {
     int drawnCount = counts.DrawnByKind.Values.Sum();

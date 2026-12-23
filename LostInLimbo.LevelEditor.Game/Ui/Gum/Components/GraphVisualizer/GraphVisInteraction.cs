@@ -35,7 +35,7 @@ public readonly record struct GraphVisInputFrame(
 /// <para>A press over the viewport starts a gesture. Until the pointer has moved farther than
 /// <see cref="GraphVisStyle.DragThreshold"/> it is a click: releasing selects what was under the
 /// press (or clears the selection on empty space). Beyond the threshold it becomes a drag: a
-/// node pressed on is selected, pinned and follows the pointer (its neighbours react through the
+/// node pressed on is selected, pinned and follows the pointer (its neighbors react through the
 /// simulation); anything else pans the view. A drag continues while the button is held, even
 /// outside the viewport.</para>
 /// <para>Wheel and keys act only while the pointer is over the viewport. After every view change
@@ -416,7 +416,7 @@ public sealed class GraphVisInteraction
     float fitZoom = GraphVisCamera.Fit(bounds, viewportSize, _style.ViewPadding, _style.MinZoom, _style.MaxFitZoom).Zoom;
 
     // Never above the current zoom: if the graph shrank since (nodes moved closer), zooming out
-    // must not jump inwards.
+    // must not jump inward.
     return Math.Max(_style.MinZoom, Math.Min(fitZoom, Camera.Zoom));
   }
 }

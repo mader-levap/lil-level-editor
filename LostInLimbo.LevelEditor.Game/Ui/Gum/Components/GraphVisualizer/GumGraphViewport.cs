@@ -27,7 +27,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer;
 /// the canvas element; this class keeps what to draw (graph, node positions) and feeds input to
 /// <see cref="GraphVisInteraction"/>, which owns the camera.</para>
 /// <para>Selection: a click selects a node or edge (empty space clears it); dragging a node moves
-/// it while its neighbours make room.</para>
+/// it while its neighbors make room.</para>
 /// <para>Navigation: left-drag on empty space or an edge pans, the wheel zooms about the pointer, WASD pans while the
 /// pointer is over the canvas (the canvas claims the keyboard meanwhile, so the 3D camera stays
 /// still; see <see cref="IClaimsKeyboardWhileHovered"/>). Scroll bars lie over the canvas edges

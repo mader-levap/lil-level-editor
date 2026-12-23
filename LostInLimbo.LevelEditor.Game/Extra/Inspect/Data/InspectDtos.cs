@@ -104,7 +104,7 @@ public sealed record DatInspectNodeDetail(LilNode Node, IReadOnlyList<LilEdge> E
 public sealed record DatInspectEdgeDetail(LilEdge Edge, IReadOnlyList<int> PassageIds);
 
 /// <summary>A validation issue.</summary>
-/// <param name="Index">Index in the status' issue list.</param>
+/// <param name="Index">Index in the issue list of the generation status.</param>
 /// <param name="Severity">Severity.</param>
 /// <param name="Code">Issue code.</param>
 /// <param name="Message">Message.</param>
@@ -174,7 +174,7 @@ public sealed record DatInspectCellDetail(int SpaceId, DatInspectCell Cell, DatI
 /// <param name="Cell">Owning cell (side B of the face).</param>
 /// <param name="Axis">Face normal.</param>
 /// <param name="BoundaryType">Boundary type index; 0 for none.</param>
-/// <param name="FinishA">Finish on side A (the minus neighbour).</param>
+/// <param name="FinishA">Finish on side A (the minus neighbor).</param>
 /// <param name="FinishB">Finish on side B (the owning cell).</param>
 /// <param name="Opening">Opening id; 0 for none.</param>
 public sealed record DatInspectFace(

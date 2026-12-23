@@ -7,13 +7,13 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 
 /// <summary>
 /// State of continuous (loop) generation: whether a loop is active and which seed its current
-/// iteration uses. Engine- and UI-independent; the panel only wires the UI to it.
+/// iteration uses. Engine- and UI-independent; driven by <see cref="LevelGenTransport"/>.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The first iteration uses the form seed (see <see cref="LevelGenLoopSeed.First"/>), every next
 /// one increments it by 1, so any failing iteration can be reproduced from its seed alone, provided
-/// other prop form settings are same.
+/// the other form settings are the same.
 /// </para>
 /// <para>
 /// The loop ends on the first result other than <see cref="EnGenResult.Finished"/>, or on <see cref="End"/>.

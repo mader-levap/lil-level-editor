@@ -189,7 +189,7 @@ public readonly record struct GraphVisCamera(float Zoom, Vector2 Translation)
 
   /// <summary>
   /// Limits panning so the graph cannot be lost. On each axis: a graph smaller than the viewport
-  /// stays fully inside it; a larger graph always covers it.
+  /// stays fully inside it; a larger graph always covers it, except for the padding.
   /// </summary>
   /// <param name="bounds">World rectangle of the graph.</param>
   /// <param name="viewportSize">Viewport size, in pixels.</param>
@@ -213,7 +213,10 @@ public readonly record struct GraphVisCamera(float Zoom, Vector2 Translation)
   /// <param name="bounds">World rectangle of the graph.</param>
   /// <param name="viewportSize">Viewport size, in pixels.</param>
   /// <param name="padding">Free space kept at every viewport edge, in pixels.</param>
-  /// <returns>Scroll values; <see cref="GraphVisScrollRange.IsNeeded"/> is false when the graph fits (within <see cref="GraphVisScrollRange.MinScrollableLength"/>).</returns>
+  /// <returns>
+  /// Scroll values; <see cref="GraphVisScrollRange.IsNeeded"/> is false when the graph fits (within
+  /// <see cref="GraphVisScrollRange.MinScrollableLength"/>).
+  /// </returns>
   public GraphVisScrollRange ScrollRange(EnGraphVisAxis axis, GraphVisBounds bounds, Vector2 viewportSize, float padding)
   {
     (float translation, float worldMin, float worldMax, float viewport) = AxisValues(axis, bounds, viewportSize);

@@ -26,7 +26,7 @@
     <PackageReference Include="Stride.Physics" Version="4.4.4" />
     <PackageReference Include="Stride.Navigation" Version="4.4.4" />
     <PackageReference Include="Stride.Particles" Version="4.4.4" />
-    <!-- World-space 3D text labels (UIComponent + TextBlock); see Docs/STRIDE-RENDERING.md. -->
+    <!-- World-space 3D text labels (UIComponent + TextBlock); see Docs/Stride/STRIDE-RENDERING.md. -->
     <PackageReference Include="Stride.UI" Version="4.4.4" />
     <PackageReference Include="Stride.AssetCompiler" Version="4.4.4" IncludeAssets="build;buildTransitive" />
     <PackageReference Include="Gum.Stride" Version="2026.12.2.1" />

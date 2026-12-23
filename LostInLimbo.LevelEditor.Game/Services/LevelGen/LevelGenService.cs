@@ -45,7 +45,7 @@ public interface ILevelGenService
   bool Cancel();
 
   /// <summary>
-  /// Try to discard a non-running session (typically a paused one, which can't be cancelled),
+  /// Try to discard a non-running session (typically a paused one, which can't be canceled),
   /// returning to the never-ran state. Never blocks.
   /// </summary>
   /// <returns>True if the session was cleared, otherwise false (for example, while running).</returns>
@@ -56,8 +56,9 @@ public interface ILevelGenService
   /// run. A map that can be continued and has no validation errors becomes a paused run, which <see cref="Start"/> and
   /// <see cref="Step"/> continue. Does not wait for a run.
   /// </summary>
-  /// <param name="map">Map to show; its world must not be changed afterwards.</param>
+  /// <param name="map">Map to show; its world must not be changed afterward.</param>
   /// <returns>True if the map is now the current world, otherwise false (while running).</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
   /// <exception cref="ArgumentException">The map claims that it can be continued, but the library refuses it.</exception>
   /// <remarks>
   /// The map stays until a run starts or continues, another map is imported or <see cref="Clear"/> succeeds.
@@ -201,7 +202,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   public bool Clear()
   {
     var status = _levelGenSession.Status();
-    if (status.Result == EnGenResult.Running) return false; // running runs are cancelled, not cleared
+    if (status.Result == EnGenResult.Running) return false; // running runs are canceled, not cleared
 
     // Zero timeout: never wait. A non-running session has no run in flight, so it clears at once.
     bool cleared = _levelGenSession.Clear(TimeSpan.Zero);

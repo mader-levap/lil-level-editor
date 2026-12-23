@@ -41,10 +41,10 @@ public sealed class PatternTextures : IDisposable
   /// <summary>
   /// Gets the texture of one image of a pattern.
   /// </summary>
-  /// <param name="colorFile">File name of the pattern's colour image, for example <c>Plain.png</c>.</param>
+  /// <param name="colorFile">File name of the pattern's color image, for example <c>Plain.png</c>.</param>
   /// <param name="map">Which of the pattern's images.</param>
   /// <returns>
-  /// The shared texture, or a neutral one when the image can't be used; null for a colour or metalness image that can't.
+  /// The shared texture, or a neutral one when the image can't be used; null for a color or metalness image that can't.
   /// </returns>
   /// <exception cref="ObjectDisposedException">The set was disposed.</exception>
   public Texture? Get(string colorFile, EnPatternMap map)
@@ -74,7 +74,7 @@ public sealed class PatternTextures : IDisposable
   /// Creates a texture with all its mipmaps.
   /// </summary>
   /// <param name="levels">Levels from <see cref="MipmapChain"/>.</param>
-  /// <param name="kind">What the pixels stand for: only colours are sRGB.</param>
+  /// <param name="kind">What the pixels stand for: only colors are sRGB.</param>
   /// <returns>The texture.</returns>
   private Texture Create(IReadOnlyList<MipmapLevel> levels, EnImageKind kind)
   {

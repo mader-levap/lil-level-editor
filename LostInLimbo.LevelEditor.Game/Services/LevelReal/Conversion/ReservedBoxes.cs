@@ -16,8 +16,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="EntityId">Id of the reservation entity.</param>
 /// <param name="Key">Key of the reservation's type (its purpose, e.g. <c>reserve.clearance.door</c>).</param>
 /// <param name="FirstCell">Minimum cell of the reservation's footprint; the overlay files the box under its chunk.</param>
-/// <param name="Min">Minimum corner of the world box, metres, library axes.</param>
-/// <param name="Max">Maximum corner of the world box, metres, library axes; may equal <paramref name="Min"/> on one axis for a flat reservation.</param>
+/// <param name="Min">Minimum corner of the world box, meters, library axes.</param>
+/// <param name="Max">Maximum corner of the world box, meters, library axes; may equal <paramref name="Min"/> on one axis for a flat reservation.</param>
 public sealed record ReservedBox(int SpaceId, int EntityId, string Key, LilPoint FirstCell, NumVector3 Min, NumVector3 Max);
 
 /// <summary>
@@ -29,8 +29,8 @@ public sealed record ReservedBoxesResult(IReadOnlyList<ReservedBox> Boxes, IRead
 
 /// <summary>
 /// Collects the boxes kept clear by reservations (<see cref="EnEntityKind.Reserve"/> entities, which have no pieces)
-/// for the debug overlay. Since UNDERTAKING_03a C2 a reservation's box (not only its cells) is what other entities'
-/// drawn boxes must keep out of, so the overlay shows that box: <see cref="EntityFootprint.WorldBox"/>, the same box
+/// for the debug overlay. A reservation's box (not only its cells) is what other entities' drawn boxes must keep out
+/// of, so the overlay shows that box: <see cref="EntityFootprint.WorldBox"/>, the same box
 /// the library tests against. Overlapping reservations each give their own box. Engine-free.
 /// </summary>
 public static class ReservedBoxes

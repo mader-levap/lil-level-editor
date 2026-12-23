@@ -9,11 +9,11 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// One part of a door or window: a box in the piece's own frame (X = U, Z = V, Y across the wall, which is centred on Y = 0).
+/// One part of a door or window: a box in the piece's own frame (X = U, Z = V, Y across the wall, which is centered on Y = 0).
 /// </summary>
 /// <param name="SurfaceKey">Surface of its sides (see <see cref="SurfacePatterns"/>), or a finish.</param>
-/// <param name="Min">Minimum corner, metres.</param>
-/// <param name="Max">Maximum corner, metres.</param>
+/// <param name="Min">Minimum corner, meters.</param>
+/// <param name="Max">Maximum corner, meters.</param>
 /// <param name="Sides">Its sides to draw; the others are always covered by other parts.</param>
 /// <param name="Grain">Axis along which the grain of a board runs, X or Z; null when the surface follows the world position.</param>
 public sealed record OpeningPart(string SurfaceKey, NumVector3 Min, NumVector3 Max, EnPieceSides Sides, EnDimension? Grain = null);
@@ -28,44 +28,46 @@ public sealed record OpeningPart(string SurfaceKey, NumVector3 Min, NumVector3 M
 /// parts must close the bands off through the whole thickness of the wall:
 /// </para>
 /// <para>
-/// - a door by its lining, boards that fill the bands. In front of them, on both surfaces of the wall, lies a casing;
+/// - a door by its lining, boards that fill the bands. In front of them, on both surfaces of the wall, lies a casing when the
+///   opening's frame protrudes;
 /// - a window by its reveal, a thin layer in the finish of the wall at the outer edge of the bands, and by the sill below. The
-///   frame stands in the middle of the wall. Out of a thinner wall it sticks out on both sides; then it closes the bands itself.
+///   frame stands in the middle of the wall. Out of a thinner wall it sticks out on both sides, as far as the opening allows;
+///   then it closes the bands itself.
 /// </para>
 /// </remarks>
 public static class OpeningParts
 {
-  /// <summary>How far the casing of a door is set back from the clear area, metres.</summary>
+  /// <summary>How far the casing of a door is set back from the clear area, meters.</summary>
   public const float CasingSetback = 0.01f;
 
   /// <summary>Greatest part of a band the setback takes.</summary>
   public const float MaxSetbackShare = 1.0f / 3.0f;
 
-  /// <summary>Depth of a window frame, metres, unless it would stick out of the wall farther than the opening allows.</summary>
+  /// <summary>Depth of a window frame, meters, unless it would stick out of the wall farther than the opening allows.</summary>
   public const float WindowFrameDepth = 0.07f;
 
-  /// <summary>Thickness of a window's reveal, metres.</summary>
+  /// <summary>Thickness of a window's reveal, meters.</summary>
   public const float RevealThickness = 0.015f;
 
   /// <summary>
-  /// How far a reveal reaches behind the surface of the wall beside it, metres. On the surface they only meet, and single
+  /// How far a reveal reaches behind the surface of the wall beside it, meters. On the surface they only meet, and single
   /// pixels could shine through.
   /// </summary>
   public const float RevealOverlap = 0.005f;
 
-  /// <summary>Thickness of a window's sill, metres.</summary>
+  /// <summary>Thickness of a window's sill, meters.</summary>
   public const float SillThickness = 0.025f;
 
   /// <summary>Greatest part of a band that the reveal or the sill takes, so some of the frame stays visible.</summary>
   public const float MaxLayerShare = 0.5f;
 
-  /// <summary>How far a board behind a joint lies below the surface, metres (see <see cref="AddRail"/>).</summary>
+  /// <summary>How far a board behind a joint lies below the surface, meters (see <see cref="AddRail"/>).</summary>
   public const float JointStep = 0.001f;
 
-  /// <summary>How far a board behind a joint reaches past it, metres.</summary>
+  /// <summary>How far a board behind a joint reaches past it, meters.</summary>
   public const float JointOverlap = 0.01f;
 
-  /// <summary>Smaller bands and parts are left out, metres: only rounding makes them.</summary>
+  /// <summary>Smaller bands and parts are left out, meters: only rounding makes them.</summary>
   private const float MinSize = 1e-4f;
 
   /// <summary>Both sides facing out of the wall.</summary>
@@ -77,31 +79,31 @@ public static class OpeningParts
   /// <param name="Data">The opening.</param>
   /// <param name="ClearMin">Minimum corner of the clear area (Y unused).</param>
   /// <param name="ClearMax">Maximum corner of the clear area (Y unused).</param>
-  /// <param name="Joined">Sides joined to a neighbouring window.</param>
+  /// <param name="Joined">Sides joined to a neighboring window.</param>
   private readonly record struct Measures(OpeningPieceData Data, NumVector3 ClearMin, NumVector3 ClearMax, EnJoinedSides Joined)
   {
-    /// <summary>Half the thickness of the wall, metres.</summary>
+    /// <summary>Half the thickness of the wall, meters.</summary>
     public float HalfDepth => Data.Depth / 2.0f;
 
-    /// <summary>Distance from the middle of the wall to the outermost surface of the frame, metres.</summary>
+    /// <summary>Distance from the middle of the wall to the outermost surface of the frame, meters.</summary>
     public float OuterDepth => HalfDepth + Data.FrameProtrusion;
 
-    /// <summary>Size of the piece along U, metres.</summary>
+    /// <summary>Size of the piece along U, meters.</summary>
     public float Width => Data.Width;
 
-    /// <summary>Size of the piece along V, metres.</summary>
+    /// <summary>Size of the piece along V, meters.</summary>
     public float Height => Data.Height;
 
-    /// <summary>Width of the band at minimum U, metres.</summary>
+    /// <summary>Width of the band at minimum U, meters.</summary>
     public float BandMinU => ClearMin.X;
 
-    /// <summary>Width of the band at maximum U, metres.</summary>
+    /// <summary>Width of the band at maximum U, meters.</summary>
     public float BandMaxU => Width - ClearMax.X;
 
-    /// <summary>Height of the band at minimum V, metres.</summary>
+    /// <summary>Height of the band at minimum V, meters.</summary>
     public float BandMinV => ClearMin.Z;
 
-    /// <summary>Height of the band at maximum V, metres.</summary>
+    /// <summary>Height of the band at maximum V, meters.</summary>
     public float BandMaxV => Height - ClearMax.Z;
   }
 
@@ -284,9 +286,9 @@ public static class OpeningParts
   /// </summary>
   /// <param name="count">Number of cells along the edge of the opening's rect.</param>
   /// <param name="offset">Where the piece starts in the rect, cells.</param>
-  /// <param name="length">Length of the piece's edge, metres.</param>
+  /// <param name="length">Length of the piece's edge, meters.</param>
   /// <param name="keyAt">Finish of a cell.</param>
-  /// <returns>Start and end of each run in the piece, metres, and its finish.</returns>
+  /// <returns>Start and end of each run in the piece, meters, and its finish.</returns>
   private static IEnumerable<(float From, float To, string Key)> RunsOf(int count, float offset, float length, Func<int, string> keyAt)
   {
     float from = 0.0f;
@@ -312,7 +314,7 @@ public static class OpeningParts
   /// <param name="opening">The opening.</param>
   /// <param name="outerMin">Minimum corner of the outside (Y unused).</param>
   /// <param name="outerMax">Maximum corner of the outside (Y unused).</param>
-  /// <param name="halfDepth">Half the depth of the boards, metres.</param>
+  /// <param name="halfDepth">Half the depth of the boards, meters.</param>
   /// <param name="withBottom">Whether to add the board below.</param>
   private static void AddFrame(List<OpeningPart> parts, string surfaceKey, Measures opening, NumVector3 outerMin, NumVector3 outerMax, float halfDepth, bool withBottom)
   {
@@ -331,9 +333,9 @@ public static class OpeningParts
   /// <param name="parts">Receives the parts.</param>
   /// <param name="surfaceKey">Surface of the board.</param>
   /// <param name="opening">The opening.</param>
-  /// <param name="halfDepth">Half the depth of the board, metres.</param>
-  /// <param name="fromZ">Lower edge, metres.</param>
-  /// <param name="toZ">Upper edge, metres.</param>
+  /// <param name="halfDepth">Half the depth of the board, meters.</param>
+  /// <param name="fromZ">Lower edge, meters.</param>
+  /// <param name="toZ">Upper edge, meters.</param>
   private static void AddRail(List<OpeningPart> parts, string surfaceKey, Measures opening, float halfDepth, float fromZ, float toZ)
   {
     EnPieceSides sides = Faces | EnPieceSides.MinZ | EnPieceSides.MaxZ;

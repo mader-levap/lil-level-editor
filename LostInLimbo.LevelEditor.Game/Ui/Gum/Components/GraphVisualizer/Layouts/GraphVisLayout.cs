@@ -20,7 +20,10 @@ public static class GraphVisLayout
   /// <param name="roots">Nodes to start from, for layouts that need a starting point (see <see cref="GraphLayoutBuilder.Place"/>).</param>
   /// <returns>Node centers, in node order.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="radii"/> or <paramref name="edges"/> is null.</exception>
-  /// <exception cref="ArgumentOutOfRangeException"><paramref name="builder"/> is unknown, an edge or root refers to a missing node, or <paramref name="linkGap"/> is not positive.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">
+  /// <paramref name="builder"/> is unknown, a radius is not positive and finite, an edge or root refers to a missing node, or
+  /// <paramref name="linkGap"/> is not positive.
+  /// </exception>
   public static Vector2[] Place(
     EnGraphLayoutBuilder builder, IReadOnlyList<float> radii, IReadOnlyList<(int From, int To)> edges, float linkGap,
     IReadOnlyList<int>? roots = null)

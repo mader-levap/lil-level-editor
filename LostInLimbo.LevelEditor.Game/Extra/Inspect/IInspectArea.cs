@@ -19,7 +19,7 @@ public interface IInspectArea
   /// </summary>
   /// <param name="route">Route of the request, one of <see cref="Routes"/>.</param>
   /// <param name="request">Request; its parameter names are already checked.</param>
-  /// <param name="stopping">Cancelled on shutdown.</param>
+  /// <param name="stopping">Canceled on shutdown.</param>
   /// <returns>Answer, to be serialized.</returns>
   /// <exception cref="InspectException">Bad parameter, or not possible now.</exception>
   /// <exception cref="TimeoutException">The game thread did not answer in time.</exception>

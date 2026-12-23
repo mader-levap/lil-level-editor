@@ -5,9 +5,9 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
 /// Boxes in a piece's local frame (library axes, rotated by the piece rotation, origin at its pivot),
-/// converted to Stride. Used for the panel frame of face and opening pieces (UNDERTAKING_03, "Reading
-/// pieces": pivot at the rect's minimum corner, local X = U, local Z = V, local Y across the plane) and
-/// for entity boxes (pivot at the entity's position, local +Y = facing). Engine-free.
+/// converted to Stride. Used, among others, for the panel frame of face and opening pieces (pivot at the rect's minimum
+/// corner, local X = U, local Z = V, local Y across the plane) and for entity boxes (pivot at the entity's position,
+/// local +Y = facing). Engine-free.
 /// </summary>
 public static class LocalFrame
 {

@@ -56,7 +56,7 @@ public sealed class GumMapsPanel
   /// Creates the panel. Call <see cref="Build"/> to create its visuals.
   /// </summary>
   /// <param name="model">Panel state.</param>
-  /// <param name="closed">Called after the panel was hidden (cancelled or completed).</param>
+  /// <param name="closed">Called after the panel was hidden (canceled or completed).</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   public GumMapsPanel(MapsPanelModel model, Action closed)
   {

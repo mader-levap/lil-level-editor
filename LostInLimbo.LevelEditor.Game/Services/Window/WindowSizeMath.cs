@@ -129,7 +129,7 @@ public static class WindowSizeMath
 
   /// <summary>
   /// Fits a requested windowed size to a monitor (see <see cref="FitToDesktop"/>): the one rule for the size of a framed
-  /// window, used both when a size is applied and when the window is checked afterwards.
+  /// window, used both when a size is applied and when the window is checked afterward.
   /// </summary>
   /// <param name="requested">Requested size.</param>
   /// <param name="workArea">Size of the monitor's work area.</param>
@@ -155,7 +155,7 @@ public static class WindowSizeMath
   /// </summary>
   /// <param name="remembered">Client area the window had; its size is the size it gets now.</param>
   /// <param name="screens">Screens, in desktop coordinates.</param>
-  /// <param name="workArea">Work area to centre the window in.</param>
+  /// <param name="workArea">Work area to center the window in.</param>
   /// <param name="frame">Size the frame adds to the client area; nearly all of its height is the title bar on top.</param>
   /// <returns>Left and top edge of the client area.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="screens"/> is null.</exception>
@@ -191,13 +191,13 @@ public static class WindowSizeMath
   }
 
   /// <summary>
-  /// Finds the screen a window is on: the one containing the window's centre.
+  /// Finds the screen a window is on: the one containing the window's center.
   /// </summary>
   /// <param name="screens">Screens, in desktop coordinates.</param>
   /// <param name="windowX">Window left edge.</param>
   /// <param name="windowY">Window top edge.</param>
   /// <param name="windowSize">Window client size.</param>
-  /// <returns>Index of the screen; -1 when the centre is on no screen.</returns>
+  /// <returns>Index of the screen; -1 when the center is on no screen.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="screens"/> is null.</exception>
   public static int FindWindowScreenIndex(IReadOnlyList<ScreenRect> screens, int windowX, int windowY, WindowSize windowSize) =>
     FindScreenIndex(screens, windowX + windowSize.Width / 2, windowY + windowSize.Height / 2);

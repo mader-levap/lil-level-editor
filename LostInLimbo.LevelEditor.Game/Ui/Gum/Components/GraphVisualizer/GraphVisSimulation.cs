@@ -56,7 +56,10 @@ public sealed class GraphVisSimulation
   /// <param name="physics">Physics parameters.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   /// <exception cref="ArgumentException"><paramref name="positions"/> and <paramref name="radii"/> differ in length.</exception>
-  /// <exception cref="ArgumentOutOfRangeException">An edge refers to a node index that does not exist, or a physics value is invalid (see <see cref="GraphVisPhysics.Validate"/>).</exception>
+  /// <exception cref="ArgumentOutOfRangeException">
+  /// A radius is not positive and finite, an edge refers to a node index that does not exist, or a physics value is invalid
+  /// (see <see cref="GraphVisPhysics.Validate"/>).
+  /// </exception>
   public GraphVisSimulation(
     IReadOnlyList<Vector2> positions, IReadOnlyList<float> radii, IReadOnlyList<(int From, int To)> edges, GraphVisPhysics physics)
   {
@@ -117,7 +120,7 @@ public sealed class GraphVisSimulation
 
   /// <summary>
   /// Index of a node that physics must not move (the node being dragged), or null. Its
-  /// neighbours take the whole displacement, as if it were infinitely heavy.
+  /// neighbors take the whole displacement, as if it were infinitely heavy.
   /// </summary>
   public int? PinnedNode { get; set; }
 
@@ -168,7 +171,7 @@ public sealed class GraphVisSimulation
   /// new graph before it is first shown.
   /// </summary>
   /// <param name="maxSteps">Most steps to run.</param>
-  /// <returns>True if the simulation is asleep afterwards.</returns>
+  /// <returns>True if the simulation is asleep afterward.</returns>
   public bool Settle(int maxSteps)
   {
     for (int step = 0; step < maxSteps && !IsAsleep; step++) StepOnce();

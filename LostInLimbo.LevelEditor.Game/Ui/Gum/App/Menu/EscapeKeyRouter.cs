@@ -4,8 +4,9 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
 /// Decides what the Esc key does. Pure logic (no Gum or Stride), so the rules are unit-testable.
 /// </summary>
 /// <remarks>
-/// Rules, in priority order: a playing machinima is stopped; an open confirmation dialog is cancelled; an open main
-/// menu goes back one level; an open toolbar dropdown is closed; otherwise an open overlay is closed; otherwise the main menu is opened.
+/// Rules, in priority order: a playing machinima is stopped; an open confirmation dialog is canceled; an open main
+/// menu goes back one level; an open dropdown of the view toolbar is closed; an open overlay is closed; otherwise the main
+/// menu is opened.
 /// </remarks>
 public static class EscapeKeyRouter
 {
@@ -16,7 +17,7 @@ public static class EscapeKeyRouter
   /// <param name="isOverlayOpen">Whether an overlay is open.</param>
   /// <param name="isMachinimaPlaying">Whether a machinima is playing (UI hidden).</param>
   /// <param name="isDialogOpen">Whether a confirmation dialog is open.</param>
-  /// <param name="isDropDownOpen">Whether a toolbar dropdown (debug overlay parts) is open.</param>
+  /// <param name="isDropDownOpen">Whether a dropdown of the view toolbar is open.</param>
   /// <returns>Action to perform.</returns>
   public static EnEscapeAction Decide(bool isMenuOpen, bool isOverlayOpen, bool isMachinimaPlaying = false, bool isDialogOpen = false,
                                       bool isDropDownOpen = false)

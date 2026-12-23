@@ -22,7 +22,7 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Storage;
 /// <para>
 /// Waypoint rotation, when reading: <c>lookAt</c> makes the object aim at a point (as
 /// <see cref="MchWaypoint.FromLookAt"/>); it may come with a key rotation (<c>yawPitchRoll</c> or <c>rotation</c>), used
-/// when blending towards plain waypoints. Without <c>lookAt</c>, exactly one of <c>yawPitchRoll</c> (degrees, as
+/// when blending toward plain waypoints. Without <c>lookAt</c>, exactly one of <c>yawPitchRoll</c> (degrees, as
 /// <see cref="MchWaypoint.FromYawPitchRoll"/>) and <c>rotation</c> (quaternion x, y, z, w) is required.
 /// When writing: <c>lookAt</c> when the waypoint has one (with the key rotation only if it differs from the aim), else
 /// <c>yawPitchRoll</c>; the quaternion is written instead only when the rounded angles would not rebuild the same
@@ -47,7 +47,7 @@ public static class MchAnimationSerializer
   /// <summary>Options for one-line objects (see <see cref="CollapseFlatObjects"/>).</summary>
   private static readonly JsonSerializerOptions CompactOptions = CreateOptions(writeIndented: false);
 
-  /// <summary>Options for the whole file (indented; flat objects are collapsed afterwards).</summary>
+  /// <summary>Options for the whole file (indented; flat objects are collapsed afterward).</summary>
   private static readonly JsonSerializerOptions Options = CreateOptions(writeIndented: true);
 
   /// <summary>
@@ -190,7 +190,10 @@ public static class MchAnimationSerializer
   /// </summary>
   /// <param name="data">Waypoint data; may be null (a JSON null in the array).</param>
   /// <returns>The waypoint, named when the data has a non-empty name.</returns>
-  /// <exception cref="ArgumentException">The waypoint is null, a vector has the wrong length, or the rotation is missing or doubled.</exception>
+  /// <exception cref="ArgumentException">
+  /// The waypoint is null, its position is missing, a vector has the wrong length, the rotation is missing or doubled, or
+  /// a value is not usable (see <see cref="MchWaypoint"/>).
+  /// </exception>
   private static MchWaypoint ToWaypoint(DatMchWaypoint? data)
   {
     if (data == null) throw new ArgumentException("The waypoint is null.");
@@ -202,7 +205,10 @@ public static class MchAnimationSerializer
   /// </summary>
   /// <param name="data">Waypoint data.</param>
   /// <returns>The waypoint, without a name.</returns>
-  /// <exception cref="ArgumentException">A vector has the wrong length, or the rotation is missing or doubled.</exception>
+  /// <exception cref="ArgumentException">
+  /// The position is missing, a vector has the wrong length, the rotation is missing or doubled, or a value is not usable
+  /// (see <see cref="MchWaypoint"/>).
+  /// </exception>
   private static MchWaypoint ToUnnamedWaypoint(DatMchWaypoint data)
   {
     Vector3 position = ToVector3(data.Position ?? throw new ArgumentException("The position is missing."), "position");
@@ -368,8 +374,11 @@ public static class MchAnimationSerializer
   /// <returns>True when they are the same rotation.</returns>
   private static bool IsSameRotation(Quaternion a, Quaternion b)
   {
-    float dot = MathF.Min(1f, MathF.Abs(Quaternion.Dot(Quaternion.Normalize(a), Quaternion.Normalize(b))));
-    return MathUtil.RadiansToDegrees(2f * MathF.Acos(dot)) <= SameRotationDegrees;
+    Quaternion first = Quaternion.Normalize(a), second = Quaternion.Normalize(b);
+    if (Quaternion.Dot(first, second) < 0f) second = -second;
+    // From the length of the difference: the dot product of nearly equal rotations rounds away angles this small.
+    float distance = (first - second).Length();
+    return MathUtil.RadiansToDegrees(4f * MathF.Asin(distance / 2f)) <= SameRotationDegrees;
   }
 
   #endregion

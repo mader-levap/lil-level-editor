@@ -55,7 +55,7 @@ public sealed record GraphVisStyle
   public float ArrowHalfWidth { get; init; } = 6f;
 
   /// <summary>
-  /// Distance between the peaks of neighbouring edges that join the same two nodes (they are
+  /// Distance between the peaks of neighboring edges that join the same two nodes (they are
   /// drawn as arcs). Large enough that the label plates of two such edges do not overlap.
   /// </summary>
   public float ParallelEdgeSpacing { get; init; } = 24f;
@@ -89,16 +89,16 @@ public sealed record GraphVisStyle
   /// <summary>Marker dot radius.</summary>
   public float MarkerRadius { get; init; } = 3.5f;
 
-  /// <summary>Most markers shown individually; more collapse into one dot labelled with the count.</summary>
+  /// <summary>Most markers shown individually; more collapse into one dot labeled with the count.</summary>
   public int MaxMarkersShown { get; init; } = 3;
 
   /// <summary>Font size of marker labels.</summary>
   public float MarkerFontSize { get; init; } = 10f;
 
-  /// <summary>Smallest distance between the centers of two neighbouring marker dots.</summary>
+  /// <summary>Smallest distance between the centers of two neighboring marker dots.</summary>
   public float MarkerMinSpacing { get; init; } = 12f;
 
-  /// <summary>Free space kept between two neighbouring marker labels.</summary>
+  /// <summary>Free space kept between two neighboring marker labels.</summary>
   public float MarkerLabelGap { get; init; } = 4f;
 
   /// <summary>Distance from a marker dot's center up to the baseline of its label.</summary>

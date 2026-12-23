@@ -8,7 +8,9 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 /// <summary>
 /// Map counts shown in the status log when a run ends.
 /// </summary>
-/// <param name="Faces">Faces with a boundary (walls, floors, ceilings), one per cell side, in all spaces.</param>
+/// <param name="Faces">
+/// Unit faces with a boundary (walls, floors, ceilings) in all spaces; a face between two cells counts once.
+/// </param>
 /// <param name="Openings">Openings that are not removed.</param>
 /// <param name="Pieces">Realized pieces of every kind.</param>
 /// <param name="EntityPieces">Realized pieces whose source is an entity.</param>
@@ -78,7 +80,13 @@ public sealed record LevelMapCounts(int Faces, int Openings, int Pieces, int Ent
     return count;
   }
 
-  /// <summary>Whether a face has a boundary type (is not open).</summary>
+  /// <summary>
+  /// Tells whether a face has a boundary type (is not open).
+  /// </summary>
+  /// <param name="accessor">Accessor of the space.</param>
+  /// <param name="cell">Cell that owns the face.</param>
+  /// <param name="axis">Axis the face is perpendicular to.</param>
+  /// <returns>True when it has one.</returns>
   private static bool HasBoundary(SpaceAccessor accessor, LilPoint cell, EnDimension axis)
     => accessor.GetFace(new LilFaceRef(cell, axis)).BoundaryType != 0;
 }

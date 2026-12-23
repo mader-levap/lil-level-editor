@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 /// </summary>
 public enum EnImageKind
 {
-  /// <summary>Colours, stored as sRGB.</summary>
+  /// <summary>Colors, stored as sRGB.</summary>
   Color,
 
   /// <summary>Plain numbers.</summary>

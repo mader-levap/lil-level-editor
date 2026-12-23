@@ -16,8 +16,9 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Library;
 /// <remarks>
 /// <para>
 /// The folder is given by the caller, so this class holds no machine-specific paths. It reads files only when asked
-/// (<see cref="Rescan"/>, <see cref="Save"/>, <see cref="Delete"/>), never per frame; callers trigger that from UI
-/// actions. Files are parsed when scanned, so playing the selection needs no file access.
+/// (<see cref="Rescan"/>, <see cref="Save"/>, <see cref="Delete"/>), never per frame; callers trigger that at startup,
+/// from UI actions and from world inspection. Files are parsed when scanned, so playing the selection needs no file
+/// access.
 /// </para>
 /// <para>
 /// Invalid files are listed too, with the reason (<see cref="MchLibraryEntry.Error"/>), so the user sees why an
@@ -49,7 +50,7 @@ public sealed class MchLibrary
     FolderPath = Path.GetFullPath(folderPath);
   }
 
-  /// <summary>Raised after the entries or the selection changed.</summary>
+  /// <summary>Raised after every scan, and after the selection changed.</summary>
   public event EventHandler? Changed;
 
   /// <summary>Gets the full path of the folder holding the animation files.</summary>

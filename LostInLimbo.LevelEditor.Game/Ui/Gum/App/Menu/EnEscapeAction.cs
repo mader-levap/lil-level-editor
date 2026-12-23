@@ -8,7 +8,7 @@ public enum EnEscapeAction
   /// <summary>Nothing happens.</summary>
   None = 0,
 
-  /// <summary>The open main menu goes back one level: an open sub-panel (Options) is cancelled, otherwise the menu closes.</summary>
+  /// <summary>The open main menu goes back one level: an open sub-panel (Options, Maps) is canceled, otherwise the menu closes.</summary>
   MenuBack,
 
   /// <summary>The open overlay is closed.</summary>
@@ -20,9 +20,9 @@ public enum EnEscapeAction
   /// <summary>The playing machinima is stopped (the UI is hidden meanwhile, so nothing else reacts).</summary>
   StopMachinima,
 
-  /// <summary>The open confirmation dialog is cancelled.</summary>
+  /// <summary>The open confirmation dialog is canceled.</summary>
   CancelDialog,
 
-  /// <summary>The open toolbar dropdown (debug overlay parts) is closed.</summary>
+  /// <summary>The open dropdown of the view toolbar is closed.</summary>
   CloseDropDown,
 }

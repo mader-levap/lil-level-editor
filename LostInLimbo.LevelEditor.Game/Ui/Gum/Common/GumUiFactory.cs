@@ -370,7 +370,7 @@ public static class GumUiFactory
 
   /// <summary>
   /// Adjusts a just-opened combo box dropdown: removes row keyboard focus, so the selected row
-  /// shows Gum's Selected state, caps the list at <see cref="DropDownMaxVisibleRows"/> rows, and
+  /// shows Gum's Selected state, caps the list at <see cref="DropDownMaxVisibleRows"/> rows,
   /// moves it above the combo box when Gum could not open it below, and scrolls the selected row
   /// to the middle (see <see cref="CreateComboBox"/>).
   /// </summary>
@@ -575,7 +575,7 @@ public static class GumUiFactory
 
   /// <summary>
   /// Creates a thin vertical separator line. With <paramref name="fadeEnds"/>, both ends get
-  /// more translucent towards the tips (<see cref="SeparatorFadePercent"/> of the length each,
+  /// more translucent toward the tips (<see cref="SeparatorFadePercent"/> of the length each,
   /// down to <see cref="SeparatorTipAlphaFactor"/> of the alpha).
   /// </summary>
   /// <param name="color">Line color (at full strength, in the middle).</param>

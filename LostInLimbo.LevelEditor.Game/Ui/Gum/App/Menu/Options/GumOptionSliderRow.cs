@@ -25,7 +25,9 @@ public sealed class GumOptionSliderRow
   /// <summary>Gap between the slider and the value label, in pixels.</summary>
   private const float ValueGap = 8;
 
-  /// <summary>How many steps a click on the track beside the thumb moves (Gum's LargeChange).</summary>
+  /// <summary>
+  /// Gum's <c>LargeChange</c>, in steps. Clicks on the track do not use it: they set the value under the pointer.
+  /// </summary>
   private const float LargeStepFactor = 5;
 
   /// <summary>Lowest value.</summary>

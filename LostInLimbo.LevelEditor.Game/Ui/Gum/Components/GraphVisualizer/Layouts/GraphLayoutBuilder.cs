@@ -19,8 +19,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Layouts;
 public abstract class GraphLayoutBuilder
 {
   /// <summary>
-  /// Physics this layout is meant to be shown with. The visualizer starts the simulation with a
-  /// copy of it whenever this layout is chosen; the user may override parts of it afterwards.
+  /// Physics this layout is meant to be shown with. The visualizer starts the simulation with it
+  /// whenever this layout is chosen; the user may override parts of it afterward.
   /// </summary>
   public virtual GraphVisPhysics DefaultPhysics => GraphVisPhysics.Default;
 
@@ -38,8 +38,10 @@ public abstract class GraphLayoutBuilder
   /// </param>
   /// <returns>Node centers, in node order.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="radii"/> or <paramref name="edges"/> is null.</exception>
-  /// <exception cref="ArgumentOutOfRangeException">A radius is not positive and finite.</exception>
-  /// <exception cref="ArgumentOutOfRangeException">An edge or root refers to a node index that does not exist, or <paramref name="linkGap"/> is not positive.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">
+  /// A radius is not positive and finite, an edge or root refers to a node index that does not exist, or
+  /// <paramref name="linkGap"/> is not positive.
+  /// </exception>
   public Vector2[] Place(IReadOnlyList<float> radii, IReadOnlyList<(int From, int To)> edges, float linkGap, IReadOnlyList<int>? roots = null)
   {
     ArgumentNullException.ThrowIfNull(radii);

@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.Components.ConfirmDialog;
 /// Gum UI receives events) and sets <see cref="UiModalState.IsOpen"/> (the camera and hotkeys ignore input).
 /// </summary>
 /// <remarks>
-/// The host routes keys: Esc calls <see cref="Cancel"/>, Enter calls <see cref="Confirm"/> (see <c>UiMain</c>).
+/// The host routes keys: Esc calls <see cref="Cancel"/>, Enter calls <see cref="Confirm"/> (see <c>UiKeyboardHandler</c>).
 /// </remarks>
 public sealed class GumConfirmDialog
 {
@@ -52,7 +52,7 @@ public sealed class GumConfirmDialog
   /// <summary>Width of each button, in pixels.</summary>
   private const float ButtonWidth = 110;
 
-  /// <summary>Text of the cancelling button.</summary>
+  /// <summary>Text of the canceling button.</summary>
   private const string CancelText = "Cancel";
 
   /// <summary>Shared modal flag, set while the dialog is open.</summary>
@@ -70,7 +70,7 @@ public sealed class GumConfirmDialog
   /// <summary>Confirming button; null until built.</summary>
   private Button? _confirmButton;
 
-  /// <summary>Cancelling button, hidden for a notice; null until built.</summary>
+  /// <summary>Canceling button, hidden for a notice; null until built.</summary>
   private Button? _cancelButton;
 
   /// <summary>

@@ -5,10 +5,10 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Ui.Gum.Components.WorldLabels;
 
 /// <summary>
-/// One row of a world label: a line of text in a colour.
+/// One row of a world label: a line of text in a color.
 /// </summary>
 /// <param name="Text">Row text.</param>
-/// <param name="Color">Text colour.</param>
+/// <param name="Color">Text color.</param>
 public sealed record WorldLabelRow(string Text, UiRgba Color);
 
 /// <summary>

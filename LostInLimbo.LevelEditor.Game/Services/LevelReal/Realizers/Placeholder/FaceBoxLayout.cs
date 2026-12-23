@@ -20,8 +20,8 @@ public sealed record FaceBoxes(LevelBox SideA, LevelBox SideB);
 /// </summary>
 /// <remarks>
 /// <para>
-/// Panel frame (UNDERTAKING_03, "Reading pieces"): the piece pivot is the face's minimum corner;
-/// local X = U, local Z = V, local Y = across the face; the thickness is centred on local Y = 0.
+/// Panel frame: the piece pivot is the face's minimum corner; local X = U, local Z = V, local Y = across the face; the
+/// thickness is centered on local Y = 0.
 /// A 1 × 1 face therefore spans local X and Z from 0 to 1.
 /// </para>
 /// <para>
@@ -31,7 +31,7 @@ public sealed record FaceBoxes(LevelBox SideA, LevelBox SideB);
 /// </remarks>
 public static class FaceBoxLayout
 {
-  /// <summary>Face edge length along local X and Z, in metres.</summary>
+  /// <summary>Face edge length along local X and Z, in meters.</summary>
   private const float FaceSize = 1.0f;
 
   /// <summary>
@@ -40,7 +40,7 @@ public static class FaceBoxLayout
   /// <param name="position">Piece position (pivot), library space frame.</param>
   /// <param name="rotation">Piece rotation, library frame.</param>
   /// <param name="axis">Face axis (plane normal).</param>
-  /// <param name="thickness">Boundary thickness in metres, &gt; 0.</param>
+  /// <param name="thickness">Boundary thickness in meters, &gt; 0.</param>
   /// <returns>The two halves in Stride coordinates.</returns>
   /// <exception cref="ArgumentOutOfRangeException">The thickness is not positive and finite, or the axis is undefined.</exception>
   public static FaceBoxes Layout(NumVector3 position, NumQuaternion rotation, EnDimension axis, float thickness)
@@ -73,7 +73,7 @@ public static class FaceBoxLayout
   /// </summary>
   /// <param name="position">Piece pivot, library frame.</param>
   /// <param name="rotation">Piece rotation, library frame.</param>
-  /// <param name="centerY">Centre of the half across the face (local Y).</param>
+  /// <param name="centerY">Center of the half across the face (local Y).</param>
   /// <param name="depth">Size of the half across the face.</param>
   /// <returns>Stride box.</returns>
   private static LevelBox Half(NumVector3 position, NumQuaternion rotation, float centerY, float depth)

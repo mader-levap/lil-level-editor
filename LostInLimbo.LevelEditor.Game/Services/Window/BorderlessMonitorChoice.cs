@@ -5,7 +5,7 @@ namespace LostInLimbo.LevelEditor.Services.Window;
 /// </summary>
 /// <remarks>
 /// The monitor the window is on is not enough: when a monitor gets a lower resolution, the window that covered it can overlap
-/// the neighbouring monitor more than its own, and would jump there.
+/// the neighboring monitor more than its own, and would jump there.
 /// </remarks>
 public static class BorderlessMonitorChoice
 {

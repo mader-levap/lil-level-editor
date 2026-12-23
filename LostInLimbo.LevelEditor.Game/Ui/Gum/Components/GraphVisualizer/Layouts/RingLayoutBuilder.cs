@@ -10,11 +10,11 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Layouts;
 /// Starting placement of graph nodes on a ring, starting at the top and going clockwise. Nodes
 /// follow a depth-first walk of the graph, so connected nodes sit next to each other and few
 /// edges cross the ring. Each node gets a share of the ring matching its size, and the ring is
-/// large enough that no two nodes come closer than the link gap.
+/// large enough that neighbors on it keep the link gap.
 /// </summary>
 /// <remarks>
 /// <para>Ring order: the walk starts at the lowest node index and walks dead ends and short
-/// side branches before the main path goes on (neighbours by fewest links first, then by
+/// side branches before the main path goes on (neighbors by fewest links first, then by
 /// index), so a branch sits right beside the node it hangs off. Each separate part of the graph
 /// takes one unbroken stretch of the ring, in order of its lowest node index. Without edges the
 /// ring order is the node order.</para>
@@ -22,7 +22,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Layouts;
 /// </remarks>
 public sealed class RingLayoutBuilder : GraphLayoutBuilder
 {
-  /// <summary>How much the ring grows per attempt while neighbouring nodes still overlap.</summary>
+  /// <summary>How much the ring grows per attempt while neighboring nodes are closer than the link gap.</summary>
   private const float RingGrowthFactor = 1.1f;
 
   /// <summary>Upper bound of ring growth attempts (1.1^64 is far beyond any real need).</summary>
@@ -42,7 +42,7 @@ public sealed class RingLayoutBuilder : GraphLayoutBuilder
   /// </summary>
   /// <param name="radii">Node radii, in node order (validated).</param>
   /// <param name="edges">Edges (validated); they decide the order of the nodes around the ring.</param>
-  /// <param name="linkGap">Free space kept between neighbouring nodes (validated).</param>
+  /// <param name="linkGap">Free space kept between neighboring nodes (validated).</param>
   /// <param name="roots">Ignored by this layout.</param>
   /// <returns>Node centers, in node order; the ring is centered on the origin.</returns>
   protected override Vector2[] PlaceCore(
@@ -69,7 +69,7 @@ public sealed class RingLayoutBuilder : GraphLayoutBuilder
     }
 
     // A chord is shorter than its arc, so with few nodes the arc-based ring is too tight; grow it
-    // until every pair of ring neighbours has its gap.
+    // until every pair of ring neighbors has its gap.
     float ringRadius = circumference / MathUtil.TwoPi;
     for (int step = 0; step < MaxRingGrowthSteps; step++)
     {
@@ -96,7 +96,7 @@ public sealed class RingLayoutBuilder : GraphLayoutBuilder
     var order = new List<int>(count);
     var visited = new bool[count];
 
-    // Stack of (node, position of the next neighbour to try): an iterative walk, so long chains
+    // Stack of (node, position of the next neighbor to try): an iterative walk, so long chains
     // cannot overflow the call stack.
     var stack = new Stack<(int Node, int Next)>();
     for (int start = 0; start < count; start++)
@@ -109,9 +109,9 @@ public sealed class RingLayoutBuilder : GraphLayoutBuilder
       while (stack.Count > 0)
       {
         (int node, int next) = stack.Pop();
-        if (next >= neighbours[node].Length) continue; // all neighbours done: back up
+        if (next >= neighbours[node].Length) continue; // all neighbors done: back up
 
-        stack.Push((node, next + 1)); // come back for the remaining neighbours later
+        stack.Push((node, next + 1)); // come back for the remaining neighbors later
         int neighbour = neighbours[node][next];
         if (visited[neighbour]) continue;
 
@@ -125,12 +125,12 @@ public sealed class RingLayoutBuilder : GraphLayoutBuilder
   }
 
   /// <summary>
-  /// Builds each node's neighbours in walk priority: fewest links first (dead ends and short
+  /// Builds each node's neighbors in walk priority: fewest links first (dead ends and short
   /// branches are finished before the main path), ties by lowest index.
   /// </summary>
   /// <param name="count">Number of nodes.</param>
   /// <param name="edges">Edges as pairs of existing node indices.</param>
-  /// <returns>Neighbours of each node, without duplicates or self-loops, in walk priority.</returns>
+  /// <returns>Neighbors of each node, without duplicates or self-loops, in walk priority.</returns>
   private static int[][] SortedNeighbours(int count, IReadOnlyList<(int From, int To)> edges)
   {
     var sets = new SortedSet<int>[count];
@@ -165,13 +165,13 @@ public sealed class RingLayoutBuilder : GraphLayoutBuilder
   }
 
   /// <summary>
-  /// Checks that every pair of neighbours on the ring is far enough apart.
+  /// Checks that every pair of neighbors on the ring is far enough apart.
   /// </summary>
   /// <param name="positions">Node centers, in node order.</param>
   /// <param name="order">Node indices in ring order.</param>
   /// <param name="radii">Node radii, in node order.</param>
-  /// <param name="gap">Required free space between neighbours.</param>
-  /// <returns>True if all ring neighbours keep the gap.</returns>
+  /// <param name="gap">Required free space between neighbors.</param>
+  /// <returns>True if all ring neighbors keep the gap.</returns>
   private static bool RingNeighboursHaveGap(Vector2[] positions, int[] order, IReadOnlyList<float> radii, float gap)
   {
     for (int k = 0; k < order.Length; k++)

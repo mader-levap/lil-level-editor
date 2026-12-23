@@ -4,7 +4,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 
 /// <summary>
 /// What the Maps panel needs from level generation: putting an imported map in place of the current one, and the status
-/// log. Implemented by <see cref="LevelGenTransport"/>, which knows whether a run or loop is in progress.
+/// log. Implemented by <see cref="LevelGenTransport"/>, which knows whether a run or loop is in progress;
+/// <see cref="GumLevelGenPanel"/> passes the calls on to it.
 /// </summary>
 public interface IMapImportTarget
 {

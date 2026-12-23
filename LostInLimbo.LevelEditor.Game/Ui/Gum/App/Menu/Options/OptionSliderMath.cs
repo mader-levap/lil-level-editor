@@ -32,7 +32,7 @@ public static class OptionSliderMath
     double clamped = Math.Clamp(value, minimum, maximum);
     double steps = Math.Round((clamped - minimum) / step, MidpointRounding.AwayFromZero);
 
-    // Round off the binary noise of minimum + steps * step (0.25 + 1 * 0.05 = 0.30000001...).
+    // Round off the binary noise of minimum + steps * step (0.25 + 1 * 0.05f = 0.3000000007...).
     double snapped = Math.Round(minimum + steps * step, StepDecimals(step));
     return (float)Math.Clamp(snapped, minimum, maximum);
   }

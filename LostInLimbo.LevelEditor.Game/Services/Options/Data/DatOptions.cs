@@ -19,8 +19,8 @@ public sealed record DatOptions
   public DatGraphicsOptions Graphics { get; init; } = DatGraphicsOptions.Default;
 
   /// <summary>
-  /// Returns a copy with every section sanitized (values in range); a missing (null) section,
-  /// as a later deserialization could produce, is replaced with its default.
+  /// Returns a copy with every section sanitized (values in range); a missing (null) section is replaced with its
+  /// default.
   /// </summary>
   /// <returns>Valid options.</returns>
   public DatOptions Sanitized() => this with

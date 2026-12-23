@@ -6,7 +6,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
 /// Resolves finish indices (faces, piece finishes) to finish keys through <c>map.Finishes</c> and
-/// <c>map.Strings</c> (UNDERTAKING_03, "Reading pieces"). Engine-free.
+/// <c>map.Strings</c>. Engine-free.
 /// </summary>
 public static class FinishKeys
 {

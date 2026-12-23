@@ -78,7 +78,9 @@ public sealed record GraphVisPhysics
   /// <summary>
   /// Checks that the values can drive a simulation.
   /// </summary>
-  /// <exception cref="ArgumentOutOfRangeException">A strength is outside 0..1, a gap or factor is negative, the step length is not positive, or a count is negative.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">
+  /// A strength is outside 0..1, the step length is not positive, or a gap, a factor, a count or the sleep distance is negative.
+  /// </exception>
   public void Validate()
   {
     if (!(NodeGap >= 0)) throw new ArgumentOutOfRangeException(nameof(NodeGap), NodeGap, "Node gap must not be negative.");

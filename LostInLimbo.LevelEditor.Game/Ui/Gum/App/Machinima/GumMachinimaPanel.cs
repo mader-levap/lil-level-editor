@@ -22,8 +22,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Machinima;
 /// <para>
 /// The selection is the library's (<see cref="MchLibrary.SelectedFileName"/>): F12 plays it, and it is saved with the
 /// settings. Clicking the selected row again deselects it. The list follows <see cref="MchLibrary.Changed"/>; texts and
-/// enabled states come from
-/// <see cref="MchLibraryPanelModel"/>. Showing the overlay rescans the folder, so files added meanwhile appear.
+/// enabled states come from <see cref="MchLibraryPanelModel"/>. Showing the overlay rescans the folder, so files added
+/// meanwhile appear.
 /// </para>
 /// <para>
 /// The list never keeps keyboard focus: Gum would treat a focused list as list navigation and take the keyboard from
@@ -98,7 +98,7 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
   /// <summary>Text shown when the library is empty; null until built.</summary>
   private Label? _emptyText;
 
-  /// <summary>Detail rows and their value labels; null until built.</summary>
+  /// <summary>Detail rows; null until built.</summary>
   private DetailRow? _fileRow, _descriptionRow, _lengthRow, _tracksRow, _problemRow;
 
   /// <summary>Action buttons; null until built.</summary>
@@ -403,7 +403,7 @@ public sealed class GumMachinimaPanel : IOverlayView, IDisposable
     /// <param name="label">Label text.</param>
     public DetailRow(StackPanel parent, string label)
     {
-      // Built here rather than with GumUiFactory.CreateFormRow, which centres both children vertically.
+      // Built here rather than with GumUiFactory.CreateFormRow, which centers both children vertically.
       _row = new StackPanel { Orientation = Orientation.Horizontal };
       Label name = GumUiFactory.CreateLabel(label, EditorTheme.Palette.TextPrimary);
       name.Width = DetailLabelWidth;

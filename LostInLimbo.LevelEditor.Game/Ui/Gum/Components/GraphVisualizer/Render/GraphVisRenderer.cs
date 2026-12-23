@@ -494,7 +494,7 @@ internal sealed class GraphVisRenderer : IDisposable
   }
 
   /// <summary>
-  /// Sets up the stroke paint for an edge line. Reset <c>_stroke.PathEffect</c> afterwards.
+  /// Sets up the stroke paint for an edge line. Reset <c>_stroke.PathEffect</c> afterward.
   /// </summary>
   /// <param name="edge">Edge.</param>
   private void SetEdgeStroke(PreparedEdge edge)
@@ -647,7 +647,7 @@ internal sealed class GraphVisRenderer : IDisposable
   /// </remarks>
   private void DrawMarkers(SKCanvas canvas, PreparedNode node, Vector2 center, IReadOnlySet<string>? highlightedMarkers)
   {
-    // Plates first, so a plate never covers a neighbouring marker.
+    // Plates first, so a plate never covers a neighboring marker.
     float padding = _style.MarkerHighlightPadding;
     _fill.Color = EditorTheme.ToSkColor(_style.HighlightColor);
     foreach (PreparedDot dot in node.Dots)

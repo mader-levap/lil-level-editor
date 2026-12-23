@@ -21,8 +21,7 @@ public sealed record LightPlacement(Vector3 Position);
 public sealed record EntityVisual(LevelBox Body, LevelBox? FacingTab, LightPlacement? Light);
 
 /// <summary>
-/// Lays out an entity piece as its type box, a facing tab and a lamp light (UNDERTAKING_03, "Pieces by key").
-/// Engine-free.
+/// Lays out an entity piece as its type box, a facing tab and a lamp light. Engine-free.
 /// </summary>
 /// <remarks>
 /// The type box is given relative to the piece's pivot in the entity's local frame (library axes, Z up,
@@ -33,16 +32,16 @@ public static class EntityLayout
   /// <summary>Size of the facing tab relative to the +Y face's width and height.</summary>
   public const float FacingTabFraction = 0.3f;
 
-  /// <summary>How far the facing tab stands out of the +Y face, metres.</summary>
+  /// <summary>How far the facing tab stands out of the +Y face, meters.</summary>
   public const float FacingTabDepth = 0.03f;
 
-  /// <summary>How far below the top of a standing lamp's box its light sits, metres.</summary>
+  /// <summary>How far below the top of a standing lamp's box its light sits, meters.</summary>
   public const float StandingLightDrop = 0.1f;
 
-  /// <summary>How far below the bottom of a ceiling lamp's box its light sits, metres.</summary>
+  /// <summary>How far below the bottom of a ceiling lamp's box its light sits, meters.</summary>
   public const float CeilingLightDrop = 0.05f;
 
-  /// <summary>How far in front of a wall lamp's +Y face its light sits, metres.</summary>
+  /// <summary>How far in front of a wall lamp's +Y face its light sits, meters.</summary>
   public const float WallLightOffset = 0.1f;
 
   /// <summary>
@@ -62,7 +61,7 @@ public static class EntityLayout
 
     LevelBox body = LocalFrame.ToStrideBox(position, rotation, min, max);
 
-    // Tab: centred on the +Y face, a fraction of its width (X) and height (Z), standing out along +Y.
+    // Tab: centered on the +Y face, a fraction of its width (X) and height (Z), standing out along +Y.
     LevelBox? tab = null;
     if (DebugAssetCatalog.HasFacingTab(data.TypeKey))
     {

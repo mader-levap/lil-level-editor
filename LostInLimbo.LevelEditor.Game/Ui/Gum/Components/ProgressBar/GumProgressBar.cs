@@ -28,7 +28,7 @@ public sealed class GumProgressBar
   /// <summary>Width of one band, in pixels.</summary>
   private const float BandWidth = 10f;
 
-  /// <summary>Distance between the starts of two neighbouring bands, in pixels.</summary>
+  /// <summary>Distance between the starts of two neighboring bands, in pixels.</summary>
   private const float BandPeriod = 24f;
 
   /// <summary>Band tilt, in degrees.</summary>

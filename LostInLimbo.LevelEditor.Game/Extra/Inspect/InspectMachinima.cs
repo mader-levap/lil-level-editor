@@ -212,7 +212,7 @@ public sealed class InspectMachinima : IInspectArea
   /// Waits until the player did what it was asked for.
   /// </summary>
   /// <param name="isDone">Whether it did (game thread).</param>
-  /// <param name="stopping">Cancelled on shutdown.</param>
+  /// <param name="stopping">Canceled on shutdown.</param>
   /// <returns>Task that ends with the wait.</returns>
   /// <exception cref="InspectException">The player does not react.</exception>
   private async Task WaitForPlayerAsync(Func<bool> isDone, CancellationToken stopping)

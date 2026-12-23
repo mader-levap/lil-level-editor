@@ -92,7 +92,7 @@ public sealed class GumGraphControlPanel
   /// <param name="edgePull">Edge pull strength shown at first.</param>
   /// <returns><see cref="Root"/>, <see cref="PanelHeight"/> high, to be added to a parent and positioned and given a width by the caller.</returns>
   /// <remarks>Call only after <c>GumService.Default.Initialize</c> has returned.</remarks>
-  /// <exception cref="InvalidOperationException">The panel was already built.</exception>
+  /// <exception cref="InvalidOperationException">The panel was already built, or Gum's combo box has no item list.</exception>
   public ContainerRuntime Build(EnGraphLayoutBuilder layout, float edgePull)
   {
     if (Root != null) throw new InvalidOperationException("Graph control panel was already built.");
@@ -197,6 +197,7 @@ public sealed class GumGraphControlPanel
   /// </summary>
   /// <param name="layout">Layout selected at first.</param>
   /// <returns>The combo box's visual.</returns>
+  /// <exception cref="InvalidOperationException">Gum's combo box has no item list.</exception>
   private GraphicalUiElement CreateLayoutPicker(EnGraphLayoutBuilder layout)
   {
     ComboBox picker = GumUiFactory.CreateComboBox(0);

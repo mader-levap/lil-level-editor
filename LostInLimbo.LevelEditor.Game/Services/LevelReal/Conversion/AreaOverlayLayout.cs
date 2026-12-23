@@ -7,22 +7,23 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Geometry of the debug overlay's area wireframes (UNDERTAKING_03, E5c): each area box grown outward, drawn as 12
-/// thick bars, plus the anchor of its label. Engine-free.
+/// Geometry of the debug overlay's area wireframes: each area box grown outward, drawn as 12 thick bars, plus the
+/// anchor of its label. Engine-free.
 /// </summary>
 /// <remarks>
-/// Boxes are grown so the bars sit outside the walls and slabs centred on the box planes (0.15 m walls, 0.2 m slabs
-/// in the placeholder room), and grown further per rank so areas with identical bounds nest visibly.
+/// Boxes are grown so the bars sit outside the walls and slabs centered on the box planes (0.15 m walls, 0.2 m slabs
+/// in the placeholder room; bars along its 0.5 m wall lie inside that wall), and grown further per rank so areas with
+/// identical bounds nest visibly.
 /// </remarks>
 public static class AreaOverlayLayout
 {
-  /// <summary>How far every area box is grown on each side, metres: more than half the thickest slab.</summary>
+  /// <summary>How far every area box is grown on each side, meters: more than half the thickest slab.</summary>
   public const float AreaBoundsMargin = 0.15f;
 
-  /// <summary>Extra growth per rank among areas with identical bounds, metres.</summary>
+  /// <summary>Extra growth per rank among areas with identical bounds, meters.</summary>
   public const float AreaRankStep = 0.1f;
 
-  /// <summary>Side of the square cross-section of a wireframe bar, metres.</summary>
+  /// <summary>Side of the square cross-section of a wireframe bar, meters.</summary>
   public const float AreaBarThickness = 0.04f;
 
   /// <summary>Edges of a box.</summary>
@@ -32,15 +33,15 @@ public static class AreaOverlayLayout
   /// Growth of an area box on each side.
   /// </summary>
   /// <param name="rank">Rank among areas with identical bounds (0 = first).</param>
-  /// <returns>Growth in metres.</returns>
+  /// <returns>Growth in meters.</returns>
   public static float Grow(int rank) => AreaBoundsMargin + rank * AreaRankStep;
 
   /// <summary>
   /// The 12 bars of an area box grown by <paramref name="grow"/>: for each axis, one bar per edge parallel to it,
-  /// centred on the edge, its length the box size plus the bar thickness so the corners close.
+  /// centered on the edge, its length the box size plus the bar thickness so the corners close.
   /// </summary>
   /// <param name="bounds">Area bounds, cells.</param>
-  /// <param name="grow">Growth on each side, metres.</param>
+  /// <param name="grow">Growth on each side, meters.</param>
   /// <returns>Bars, Stride coordinates, axis-aligned.</returns>
   public static IReadOnlyList<LevelBox> Bars(LilBox bounds, float grow)
   {
@@ -77,7 +78,7 @@ public static class AreaOverlayLayout
   /// Anchor of an area box's label: its top corner at minimum X and Y (library frame) of the grown box.
   /// </summary>
   /// <param name="bounds">Area bounds, cells.</param>
-  /// <param name="grow">Growth on each side, metres.</param>
+  /// <param name="grow">Growth on each side, meters.</param>
   /// <returns>Anchor, Stride coordinates.</returns>
   public static Vector3 LabelAnchor(LilBox bounds, float grow)
   {
@@ -89,7 +90,7 @@ public static class AreaOverlayLayout
   /// Corners of an area box grown on each side, library frame.
   /// </summary>
   /// <param name="bounds">Area bounds, cells.</param>
-  /// <param name="grow">Growth on each side, metres.</param>
+  /// <param name="grow">Growth on each side, meters.</param>
   /// <returns>Minimum and maximum corner.</returns>
   private static (NumVector3 Min, NumVector3 Max) GrownBox(LilBox bounds, float grow)
   {

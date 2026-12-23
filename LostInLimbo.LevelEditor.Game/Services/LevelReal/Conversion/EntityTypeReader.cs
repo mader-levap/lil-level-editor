@@ -10,8 +10,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </summary>
 /// <param name="Type">The type entry in <c>map.EntityTypes</c>.</param>
 /// <param name="Key">Key of the type, from the string table.</param>
-/// <param name="BoxMin">Minimum corner of the type's local box relative to the pivot, metres, library axes.</param>
-/// <param name="BoxMax">Maximum corner of the type's local box relative to the pivot, metres, library axes.</param>
+/// <param name="BoxMin">Minimum corner of the type's local box relative to the pivot, meters, library axes.</param>
+/// <param name="BoxMax">Maximum corner of the type's local box relative to the pivot, meters, library axes.</param>
 public sealed record EntityTypeData(LilEntityType Type, string Key, NumVector3 BoxMin, NumVector3 BoxMax);
 
 /// <summary>

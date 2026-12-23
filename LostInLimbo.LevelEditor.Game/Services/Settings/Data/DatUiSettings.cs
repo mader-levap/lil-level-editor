@@ -13,7 +13,10 @@ public sealed record DatUiSettings
 
   #region Defaults
 
-  /// <summary>Default instance: no overlay open, debug overlay off with every part of it checked, default realizer, rendering effects on.</summary>
+  /// <summary>
+  /// Default instance: no overlay open, debug overlay off with every part of it checked, default realizer, rendering
+  /// effects on, daylight.
+  /// </summary>
   public static DatUiSettings Default { get; } = new();
 
   #endregion
