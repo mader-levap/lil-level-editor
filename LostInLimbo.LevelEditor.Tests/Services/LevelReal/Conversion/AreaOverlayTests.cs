@@ -70,7 +70,7 @@ public sealed class AreaOverlayTests
   [Fact]
   public void Collect_RemovedAndEmptyAreas_Skipped()
   {
-    // Arrange: outside, an empty area, and a removed area with outside's box.
+    // Arrange: The outside area, an empty area, and a removed area with the box of the outside.
     LilMap map = BuildMap((0, OutsideBounds, ["s.outside"]), (1, null, ["s.empty"]), (1, OutsideBounds, ["s.gone"]));
     map.Areas[2].Removed = true;
 
@@ -84,7 +84,7 @@ public sealed class AreaOverlayTests
   }
 
   /// <summary>
-  /// An area without tags is labelled by its id; a bad tag index is shown, not thrown.
+  /// An area without tags is labeled by its id; a bad tag index is shown, not thrown.
   /// </summary>
   [Fact]
   public void Collect_NoTagsAndBadTag_ReadableText()

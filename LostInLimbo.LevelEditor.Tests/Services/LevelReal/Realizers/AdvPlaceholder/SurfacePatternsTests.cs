@@ -23,10 +23,16 @@ public sealed class SurfacePatternsTests
   /// <summary>Surfaces of doors and windows.</summary>
   private static readonly string[] OpeningSurfaces = [SurfacePatterns.DoorKey, SurfacePatterns.ThresholdKey, SurfacePatterns.WindowKey];
 
-  /// <summary>Edge length of a chunk's floor, metres.</summary>
+  /// <summary>
+  /// Patterns whose height doesn't change up the image: the plain one is flat, and the wallpaper has vertical stripes. Their
+  /// green is the same everywhere, so it has no direction to check.
+  /// </summary>
+  private static readonly string[] EvenUpward = [SurfacePatterns.Plain.File, "Wallpaper.png"];
+
+  /// <summary>Edge length of a chunk's floor, meters.</summary>
   private const float ChunkSize = 16.0f;
 
-  /// <summary>Least average light of a pattern, so its finish doesn't get much darker than its colour.</summary>
+  /// <summary>Least average light of a pattern, so its finish doesn't get much darker than its color.</summary>
   private const float MinBrightness = 0.8f;
 
   /// <summary>
@@ -38,7 +44,7 @@ public sealed class SurfacePatternsTests
     // Act
     string[] files = RoomFinishes.Select(key => SurfacePatterns.Of(key).File).ToArray();
 
-    // Assert
+    // Assert: One image each.
     Assert.Equal(["Wallpaper.png", "Ceiling.png", "FloorWood.png", "Roof.png", "Facade.png", "Fundament.png"], files);
     Assert.DoesNotContain(SurfacePatterns.Plain.File, files);
   }
@@ -49,18 +55,18 @@ public sealed class SurfacePatternsTests
   [Fact]
   public void Of_FeatureSurfaces_HaveTheirOwnPatterns()
   {
-    // Act + Assert
+    // Act + Assert: One image each.
     Assert.Equal(["Concrete.png", "StairsEdge.png", "PaintedSteel.png", "PaintedRung.png"], FeatureSurfaces.Select(key => SurfacePatterns.Of(key).File));
   }
 
   /// <summary>
-  /// Doors and windows are wood in the colours of the old realizer. The threshold is the same wood as the frame in its own
-  /// colour.
+  /// Doors and windows are wood in the colors of the old realizer. The threshold is the same wood as the frame in its own
+  /// color.
   /// </summary>
   [Fact]
   public void Of_OpeningSurfaces_AreWoodInTheOldColors()
   {
-    // Act + Assert
+    // Act + Assert: Wood images, in the old colors.
     Assert.Equal(["DoorWood.png", "DoorWood.png", "PaintedWood.png"], OpeningSurfaces.Select(key => SurfacePatterns.Of(key).File));
     Assert.Equal([DebugAssetCatalog.DoorFrameColor, DebugAssetCatalog.ThresholdColor, DebugAssetCatalog.WindowFrameColor], OpeningSurfaces.Select(SurfacePatterns.TintOf));
   }
@@ -91,26 +97,26 @@ public sealed class SurfacePatternsTests
         across += Math.Abs(image.Pixels[(y + step) * image.Width + x].R - grey);
       }
 
-    // Assert
+    // Assert: Brightness changes more across, and the image holds a whole number of lines.
     Assert.True(across > 2.0 * along, $"Brightness changes by {along:0} along the grain and {across:0} across.");
     float lines = pattern.SizeMetres / pattern.LineSpacing;
     Assert.True(pattern.LineSpacing > 0.0f && lines == MathF.Round(lines), $"Line distance {pattern.LineSpacing}.");
   }
 
   /// <summary>
-  /// Finishes are tinted with their own colour, also those without a pattern, and stairs with that of the old realizer.
+  /// Finishes are tinted with their own color, also those without a pattern, and stairs with that of the old realizer.
   /// </summary>
   [Fact]
   public void TintOf_IsTheSurfacesColor()
   {
-    // Act + Assert
+    // Act + Assert: The finish's own color, and the old realizer's for stairs.
     Assert.All([.. RoomFinishes, "", "debug.fin.custom.#c3cad3", "test.unknown"],
                key => Assert.Equal(DebugAssetCatalog.FinishColor(key), SurfacePatterns.TintOf(key)));
     Assert.Equal(DebugAssetCatalog.StairsColor, SurfacePatterns.TintOf(SurfacePatterns.StairsKey));
   }
 
   /// <summary>
-  /// The ladder is mostly paint, on average in the ladder's colour, with some spots of brighter, bare metal.
+  /// The ladder is mostly paint, on average in the ladder's color, with some spots of brighter, bare metal.
   /// </summary>
   /// <param name="surfaceKey">Surface of the ladder.</param>
   [Theory]
@@ -129,7 +135,7 @@ public sealed class SurfacePatternsTests
     float paint = (float)color.Where((_, index) => metalness[index].R == 0).Average(pixel => MathUtil.SRgbToLinear(pixel.R / 255.0f));
     float metal = (float)color.Where((_, index) => metalness[index].R == byte.MaxValue).Average(pixel => MathUtil.SRgbToLinear(pixel.R / 255.0f));
 
-    // Assert
+    // Assert: Little metal, mostly paint; the metal is brighter, and the tinted paint has the ladder's color.
     Assert.InRange(metalShare, 0.02f, 0.15f);
     Assert.True(paintShare > 0.8f, $"Only {paintShare:P0} is paint.");
     Assert.True(metal > 1.5f * paint, $"Metal ({metal:0.00}) must be clearly brighter than paint ({paint:0.00}).");
@@ -138,7 +144,7 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// The ladder's paint isn't one even colour: its brightness varies from place to place, also apart from bare metal.
+  /// The ladder's paint isn't one even color: its brightness varies from place to place, also apart from bare metal.
   /// </summary>
   [Fact]
   public void Ladder_PaintIsUneven()
@@ -151,7 +157,7 @@ public sealed class SurfacePatternsTests
     double[] paint = Read(pattern, EnPatternMap.Color).Pixels.Where((_, index) => metalness[index].R == 0).Select(pixel => (double)pixel.R).ToArray();
     double average = paint.Average(), deviation = Math.Sqrt(paint.Average(grey => Math.Pow(grey - average, 2)));
 
-    // Assert
+    // Assert: Clearly uneven.
     Assert.True(deviation > 12.0, $"The paint's grey deviates by only {deviation:0.0} from {average:0}.");
   }
 
@@ -160,7 +166,7 @@ public sealed class SurfacePatternsTests
   /// whole lines fit onto it, with none cut at the edges.
   /// </summary>
   /// <param name="surfaceKey">Surface of the strip.</param>
-  /// <param name="depth">Its size across the lines, metres.</param>
+  /// <param name="depth">Its size across the lines, meters.</param>
   [Theory]
   [InlineData(SurfacePatterns.StairsEdgeKey, FeatureRectangles.EdgeDepth)]
   [InlineData(SurfacePatterns.LadderRungKey, LadderLayout.RungSize)]
@@ -174,7 +180,7 @@ public sealed class SurfacePatternsTests
     // Act: Brightness of a row, given in lines from the upper edge.
     double RowAt(double line) => image.Pixels.Skip((int)Math.Floor(line / lines * image.Height) * image.Width).Take(image.Width).Average(pixel => (double)pixel.R);
 
-    // Assert
+    // Assert: A whole number of lines in the image, each darker than what is beside it, and the strip's edges between two lines.
     Assert.Equal(MathF.Round(lines), lines, 1e-3f);
     for (int line = 0; line < (int)MathF.Round(lines); line++)
       Assert.True(RowAt(line + 0.03) < 0.8 * RowAt(line + 0.5), $"No line at {line} of {lines}: {RowAt(line + 0.03):0} beside {RowAt(line + 0.5):0}.");
@@ -198,7 +204,7 @@ public sealed class SurfacePatternsTests
   [Fact]
   public void All_SizesDivideAChunk()
   {
-    // Assert
+    // Assert: All patterns are there, and each size divides a chunk.
     Assert.Equal(RoomFinishes.Length + FeatureSurfaces.Length + OpeningSurfaces.Length + 1, SurfacePatterns.All.Count);
     Assert.All(SurfacePatterns.All, pattern =>
     {
@@ -208,8 +214,8 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// Every pattern's image is copied next to the program, square and grey, and light unless it has a tint made for it. (Its sides are powers of two, or it couldn't
-  /// be read.)
+  /// Every pattern's image is copied next to the program, square and gray, and light unless it has a tint made for it. (Its
+  /// sides are powers of two, or it couldn't be read.)
   /// </summary>
   [Fact]
   public void All_ImagesAreUsable()
@@ -219,21 +225,21 @@ public sealed class SurfacePatternsTests
       // Act
       bool isRead = PatternImages.TryRead(PatternImages.ResolvePath(pattern.File), EnImageKind.Color, out IReadOnlyList<MipmapLevel>? levels, out string? problem);
 
-      // Assert
+      // Assert: Readable, square, opaque gray, not one even color, and light enough.
       Assert.True(isRead, problem);
       MipmapLevel image = levels![0], average = levels[^1];
       Assert.Equal(image.Width, image.Height);
       Assert.All(image.Pixels, pixel => Assert.True(pixel.R == pixel.G && pixel.G == pixel.B && pixel.A == byte.MaxValue, $"{pattern.File}: {pixel} isn't an opaque grey."));
       Assert.True(image.Pixels.Distinct().Count() > 2, $"{pattern.File} has no pattern.");
       float brightness = MathUtil.SRgbToLinear(average.Pixels[0].R / (float)byte.MaxValue);
-      // The tints of the strip and the ladder belong to their images; the ladder's colour is checked above.
+      // The tints of the strip and the ladder belong to their images; the ladder's color is checked above.
       bool hasOwnTint = new[] { SurfacePatterns.StairsEdgeKey, SurfacePatterns.LadderKey, SurfacePatterns.LadderRungKey }.Any(key => pattern == SurfacePatterns.Of(key));
       Assert.True(hasOwnTint || brightness >= MinBrightness, $"{pattern.File} is too dark: {brightness:0.00}.");
     }
   }
 
   /// <summary>
-  /// Every pattern has all its other images too, as large as the colour image. (Metalness is optional.)
+  /// Every pattern has all its other images too, as large as the color image. (Metalness is optional.)
   /// </summary>
   [Theory]
   [InlineData(EnPatternMap.Normal)]
@@ -247,7 +253,7 @@ public sealed class SurfacePatternsTests
       // Act
       MipmapLevel color = Read(pattern, EnPatternMap.Color), image = Read(pattern, map);
 
-      // Assert
+      // Assert: As large as the color image, and gray except for normals.
       Assert.Equal((color.Width, color.Height), (image.Width, image.Height));
       if (map != EnPatternMap.Normal)
         Assert.All(image.Pixels, pixel => Assert.True(pixel.R == pixel.G && pixel.G == pixel.B, $"{pattern.File}, {map}: {pixel} isn't grey."));
@@ -267,7 +273,7 @@ public sealed class SurfacePatternsTests
         .Select(pixel => new Vector3(pixel.R, pixel.G, pixel.B) / 127.5f - Vector3.One).ToArray();
       Vector3 average = normals.Aggregate(Vector3.Zero, (sum, normal) => sum + normal) / normals.Length;
 
-      // Assert
+      // Assert: Length 1, out of the surface, and flat on average.
       Assert.All(normals, normal => Assert.True(MathF.Abs(normal.Length() - 1.0f) < 0.02f && normal.Z > 0, $"{pattern.File}: normal {normal}."));
       Assert.True(MathF.Abs(average.X) < MaxTilt && MathF.Abs(average.Y) < MaxTilt, $"{pattern.File}: average normal {average}.");
     }
@@ -275,12 +281,13 @@ public sealed class SurfacePatternsTests
 
   /// <summary>
   /// Green points up: walking up the image, a surface that rises has less green. Relief that rises to the right and then up
-  /// must reach the same height as up and then right, which only holds for the right sign of green.
+  /// must reach the same height as up and then right, which only holds for the right sign of green. Patterns without relief
+  /// up the image (<see cref="EvenUpward"/>) have the same green everywhere, and no direction to check.
   /// </summary>
   [Fact]
   public void All_GreenPointsUp()
   {
-    foreach (SurfacePattern pattern in SurfacePatterns.All.Where(pattern => pattern != SurfacePatterns.Plain && pattern.File != "Wallpaper.png"))
+    foreach (SurfacePattern pattern in SurfacePatterns.All)
     {
       // Arrange
       MipmapLevel image = Read(pattern, EnPatternMap.Normal);
@@ -290,6 +297,11 @@ public sealed class SurfacePatternsTests
         Vector3 normal = new Vector3(pixel.R, pixel.G, pixel.B) / 127.5f - Vector3.One;
         return new Vector2(-normal.X, -normal.Y) / MathF.Max(normal.Z, 0.1f);
       }
+
+      // Assert: Green is even only where the height doesn't change up the image. There is no direction to check then.
+      bool isEven = image.Pixels.All(pixel => pixel.G == image.Pixels[0].G);
+      Assert.True(isEven == EvenUpward.Contains(pattern.File), $"{pattern.File}: green is {(isEven ? "the same everywhere" : "uneven")}.");
+      if (isEven) continue;
 
       // Act: How badly both ways disagree, with green up and with green down.
       double errorUp = 0.0, errorDown = 0.0;
@@ -301,12 +313,12 @@ public sealed class SurfacePatternsTests
           errorDown += Math.Pow(rightAlongUp + upAlongRight, 2);
         }
 
-      // Assert
+      // Assert: Green up fits much better than green down.
       Assert.True(errorUp < 0.5 * errorDown, $"{pattern.File}: error {errorUp:0.0} with green up, {errorDown:0.0} with green down.");
     }
   }
 
-  /// <summary>How far the ladder's paint may be off its colour, 0 to 255.</summary>
+  /// <summary>How far the ladder's paint may be off its color, 0 to 255.</summary>
   private const float MaxPaintError = 3.0f;
 
   /// <summary>Greatest sideways component of a pattern's average normal.</summary>

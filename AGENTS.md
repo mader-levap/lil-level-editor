@@ -2,7 +2,7 @@
 
 ## Project overview
 
-`LostInLimbo.LevelEditor` is a **Stride 4.4.3** desktop application that serves as the level editor, level generator front-end and level viewer for the game codenamed *Lost in Limbo*.
+`LostInLimbo.LevelEditor` is a **Stride 4.4.4** desktop application that serves as the level editor, level generator front-end and level viewer for the game codenamed *Lost in Limbo*.
 
 It does not generate levels itself. Generation logic lives in the engine-neutral library `LostInLimbo.LevelGen` (sibling repository `../lil-level-gen`). This project's job is to:
 
@@ -251,6 +251,7 @@ Debug builds of the editor serve the generated world on `http://localhost:47811/
 - With Claude Code, the `lil-editor` MCP server (`.mcp.json` → `LostInLimbo.LevelEditor.Mcp`) exposes the same routes as tools; the editor must be running. Override the address with `LIL_INSPECT_URL`.
 - Claude Code starts the server with each session and builds it into `Bin/McpServer/`, apart from the normal build output, so the running server never locks files that `dotnet build` writes. Code changes to the server take effect after it is restarted (`/mcp`).
 - Without MCP, `curl http://localhost:47811/summary` gives the same answers.
+- Do not send `Connection: close` to the endpoint (Python's `urllib` always does; use `http.client`): on some computers the request hangs. The cause is outside the editor, see "Without MCP" in `LostInLimbo.LevelEditor.Mcp/README.md`.
 - Which requests are accepted is decided by `InspectRequestGuard`: requests of foreign web pages are refused, routes that only read need GET, and those that write or change something need POST with the header `X-Lil-Inspect: 1`, so that no web page can use them. Keep it that way for new routes.
 - Answers come from one snapshot taken on the game thread (`GameThreadQueue`); queries and serialization run on pool threads and only read the shared world.
 - A route that changes something is refused while the user could not do the same: while the main menu or a dialog is open (`ui_state`, `dialog_answer`, `menu_close` are the way out), and while a machinima plays. `InspectGate` checks that; each route says in its `InspectRoute` what blocks it (`EnInspectBlock`).

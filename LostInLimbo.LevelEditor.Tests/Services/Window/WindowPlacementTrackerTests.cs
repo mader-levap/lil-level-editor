@@ -38,8 +38,8 @@ public sealed class WindowPlacementTrackerTests
   }
 
   /// <summary>
-  /// The bug: on exit the window is already destroyed and reads (0, 0); after it closed, that reading must not replace
-  /// the position captured while it was open.
+  /// On exit the window is already destroyed and reads (0, 0). After it closed, that reading must not replace the position
+  /// captured while it was open.
   /// </summary>
   [Fact]
   public void Capture_AfterClosed_KeepsPositionFromBeforeClosing()

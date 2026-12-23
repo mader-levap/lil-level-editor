@@ -153,7 +153,7 @@ public sealed class GraphVisSimulationTests
   /// <param name="connected">Whether the nodes are connected.</param>
   [Theory]
   [InlineData(800f, false)]
-  [InlineData(100f, true)] // rules for radius 20: too close below 70, too far above 130
+  [InlineData(100f, true)] // rules for connected nodes of radius 20: too close below 85, too far above 130
   public void Settle_NodesWithinRules_DoNotMoveAndSleepAtOnce(float distance, bool connected)
   {
     // Arrange: Two radius-20 nodes that break no rule.
@@ -171,7 +171,7 @@ public sealed class GraphVisSimulationTests
 
   /// <summary>
   /// Verifies the mass rule: when two nodes push each other, the lighter one moves more, in
-  /// inverse proportion to the masses (mass is the circle area).
+  /// inverse proportion to the masses (mass is the radius squared, so it grows with the circle area).
   /// </summary>
   [Fact]
   public void Settle_HeavyAndLightNode_MoveInInverseProportionToMass()
@@ -204,7 +204,7 @@ public sealed class GraphVisSimulationTests
     // Act: Let it settle.
     simulation.Settle(ManySteps);
 
-    // Assert: The small node travelled nine times as far as the large one.
+    // Assert: The small node traveled nine times as far as the large one.
     float smallTravel = Vector2.Distance(start[0], simulation.Positions[0]);
     float largeTravel = Vector2.Distance(start[1], simulation.Positions[1]);
     Assert.Equal(9f, smallTravel / largeTravel, 0.05f);
@@ -246,7 +246,7 @@ public sealed class GraphVisSimulationTests
   }
 
   /// <summary>
-  /// Verifies moving a node (dragging) wakes a sleeping simulation, and that neighbours follow.
+  /// Verifies moving a node (dragging) wakes a sleeping simulation, and that neighbors follow.
   /// </summary>
   [Fact]
   public void MoveNode_WakesSimulationAndNeighboursFollow()
@@ -262,7 +262,7 @@ public sealed class GraphVisSimulationTests
     bool awakeAfterMove = !simulation.IsAsleep;
     simulation.Settle(ManySteps);
 
-    // Assert: It woke up, the dragged node stayed where it was put, and the neighbour followed to the rest length.
+    // Assert: It woke up, the dragged node stayed where it was put, and the neighbor followed to the rest length.
     Assert.True(awakeAfterMove);
     Assert.Equal(new Vector2(-600, 0), simulation.Positions[0]);
     float rest = 40f + Physics.NodeGap * Physics.LinkRestGapFactor;
@@ -303,7 +303,7 @@ public sealed class GraphVisSimulationTests
   [Fact]
   public void Settle_LargeGraphFromLayout_SleepsWithoutOverlaps()
   {
-    // Arrange: 100 nodes of mixed sizes linked as a 10x10 grid (deterministic, and like a level:
+    // Arrange: 100 nodes of mixed sizes linked as a 10 × 10 grid (deterministic, and like a level:
     // links join nearby places, so the links can all be satisfied on a plane).
     const int side = 10;
     const int count = side * side;
@@ -466,7 +466,7 @@ public sealed class GraphVisSimulationTests
   [InlineData(float.PositiveInfinity)]
   public void Constructor_BadRadius_Throws(float radius)
   {
-    // Act + Assert
+    // Act + Assert: Refused.
     Assert.Throws<ArgumentOutOfRangeException>(
       () => new GraphVisSimulation([Vector2.Zero, Vector2.UnitX], [20f, radius], [], Physics));
   }

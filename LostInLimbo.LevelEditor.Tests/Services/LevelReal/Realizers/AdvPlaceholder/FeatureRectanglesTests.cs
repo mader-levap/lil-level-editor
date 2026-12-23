@@ -13,10 +13,10 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlacehol
 /// </summary>
 public sealed class FeatureRectanglesTests
 {
-  /// <summary>How far in front of a side is looked for another part, metres; less than <see cref="StairsLayout.TopStepDrop"/>.</summary>
+  /// <summary>How far in front of a side is looked for another part, meters; less than <see cref="StairsLayout.TopStepDrop"/>.</summary>
   private const float Step = 0.0005f;
 
-  /// <summary>Slack for rounding, metres.</summary>
+  /// <summary>Slack for rounding, meters.</summary>
   private const float Slack = 1e-4f;
 
   /// <summary>Spots looked at along each edge of a box's side.</summary>
@@ -25,7 +25,10 @@ public sealed class FeatureRectanglesTests
   /// <summary>Place of the test features: off the grid, as beside a wall.</summary>
   private static readonly NumVector3 Position = new(3.9f, -7.35f, 0.1f);
 
-  /// <summary>Sizes of stairs: the placeholder's, a narrowed one, a wide low one, one step, a hardly climbing one with steps over 1 m deep, a tiny one.</summary>
+  /// <summary>
+  /// Sizes of stairs: the placeholder's, a narrowed one, a wide low one, one step, a hardly climbing one with steps over 1 m
+  /// deep, a tiny one.
+  /// </summary>
   public static TheoryData<float, float, float, int> Stairs => AllDirections((1, 5, 3), (0.75f, 5, 3.05f), (3, 2, 0.9f), (1, 1, 0.15f), (1.5f, 4, 0.5f), (0.05f, 0.06f, 0.3f));
 
   /// <summary>Sizes of ladders: the placeholder's, a high one, and ones too narrow, too shallow and too low for the usual measures.</summary>
@@ -72,7 +75,7 @@ public sealed class FeatureRectanglesTests
     && point.Z >= box.Minimum.Z - slack && point.Z <= box.Maximum.Z + slack;
 
   /// <summary>
-  /// Asserts that every spot on the outside of some boxes is covered by a rectangle facing outwards, that rectangles over one
+  /// Asserts that every spot on the outside of some boxes is covered by a rectangle facing outward, that rectangles over one
   /// another have the same surface (they look the same, so nothing flickers), and that every rectangle lies on the boxes and
   /// at least in part on their outside.
   /// </summary>
@@ -131,7 +134,7 @@ public sealed class FeatureRectanglesTests
     // Act
     ChunkRectangles rectangles = Collect(piece, DebugAssetCatalog.StairsStraightKey);
 
-    // Assert
+    // Assert: All of the outside, and only it.
     AssertCoversOutside(StairsLayout.Layout(piece.Position, piece.Rotation, piece.Scale).Steps, rectangles);
   }
 
@@ -149,7 +152,7 @@ public sealed class FeatureRectanglesTests
     // Act
     ChunkRectangles rectangles = Collect(piece, DebugAssetCatalog.LadderKey);
 
-    // Assert
+    // Assert: Rails and rungs as surfaces of their own, and all of the outside.
     // A very low ladder has no rungs.
     Assert.Equal(ladder.Rungs.Count > 0 ? [SurfacePatterns.LadderKey, SurfacePatterns.LadderRungKey] : [SurfacePatterns.LadderKey], rectangles.BySurface.Keys);
     AssertCoversOutside([.. ladder.Rails, .. ladder.Rungs], rectangles);
@@ -170,7 +173,7 @@ public sealed class FeatureRectanglesTests
     // Act
     List<LevelRectangle> rectangles = Collect(piece, DebugAssetCatalog.StairsStraightKey).BySurface[SurfacePatterns.StairsKey];
 
-    // Assert
+    // Assert: At every seam, both flanks and the front reach beyond it.
     Vector3 across = Direction(NumVector3.UnitX), front = Direction(-NumVector3.UnitY);
     for (int step = 1; step < stairs.StepCount; step++)
     {
@@ -201,8 +204,8 @@ public sealed class FeatureRectanglesTests
   /// <summary>
   /// Every step has its strip at the front of its top, over the full width, as deep as intended but at most a third of the step.
   /// </summary>
-  /// <param name="length">Length of the stairs, metres.</param>
-  /// <param name="depth">Expected depth of the strip, metres.</param>
+  /// <param name="length">Length of the stairs, meters.</param>
+  /// <param name="depth">Expected depth of the strip, meters.</param>
   [Theory]
   [InlineData(5.1f, FeatureRectangles.EdgeDepth)]
   [InlineData(1.02f, 0.02f)]
@@ -215,7 +218,7 @@ public sealed class FeatureRectanglesTests
     // Act
     List<LevelRectangle> strips = Collect(piece, DebugAssetCatalog.StairsStraightKey).BySurface[SurfacePatterns.StairsEdgeKey];
 
-    // Assert
+    // Assert: One strip per step, facing up, at the front edge and as deep as expected.
     Assert.Equal(17, strips.Count);
     for (int step = 0; step < strips.Count; step++)
     {
@@ -229,7 +232,7 @@ public sealed class FeatureRectanglesTests
 
   /// <summary>
   /// Wide stairs have strips in several parts, none of them shorter than it is deep: the lines of the strip run along the longer
-  /// side of each part. At this width, a cut at whole metres would leave 1 cm.
+  /// side of each part. At this width, a cut at whole meters would leave 1 cm.
   /// </summary>
   [Theory]
   [InlineData(0)]
@@ -243,7 +246,7 @@ public sealed class FeatureRectanglesTests
     // Act
     List<LevelRectangle> strips = Collect(piece, DebugAssetCatalog.StairsStraightKey).BySurface[SurfacePatterns.StairsEdgeKey];
 
-    // Assert
+    // Assert: Every part as deep as a strip, and much longer across the climb.
     Assert.All(strips, strip =>
     {
       (float across, float along) = quarterTurns == 0 ? (strip.Width, strip.Height) : (strip.Height, strip.Width);
@@ -268,7 +271,7 @@ public sealed class FeatureRectanglesTests
     // Act
     List<LevelRectangle> rungs = Collect(piece, DebugAssetCatalog.LadderKey).BySurface[SurfacePatterns.LadderRungKey];
 
-    // Assert
+    // Assert: Every part as thick as a rung, and much longer across.
     Assert.All(rungs, rung =>
     {
       Vector3 size = rung.Bounds.Maximum - rung.Bounds.Minimum;
@@ -279,11 +282,10 @@ public sealed class FeatureRectanglesTests
   }
 
   /// <summary>
-  /// What can't be made of rectangles is refused, and nothing is added: features not along the axes or too
-  /// high.
+  /// What can't be made of rectangles is refused, and nothing is added: features not along the axes or too high.
   /// </summary>
   /// <param name="key">Piece key.</param>
-  /// <param name="height">Height, metres.</param>
+  /// <param name="height">Height, meters.</param>
   /// <param name="angle">Angle around the vertical.</param>
   [Theory]
   [InlineData(DebugAssetCatalog.StairsStraightKey, 3, 0.5f)]
@@ -295,7 +297,7 @@ public sealed class FeatureRectanglesTests
     // Arrange
     var target = new ChunkRectangles();
 
-    // Act + Assert
+    // Act + Assert: Refused, with nothing added.
     Assert.False(FeatureRectangles.TryAdd(target, Piece(1, 5, height, angle), key));
     Assert.Empty(target.BySurface);
   }

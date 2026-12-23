@@ -28,7 +28,7 @@ public sealed class PatternImagesTests : IDisposable
     // Act
     bool isRead = PatternImages.TryRead(path, EnImageKind.Color, out IReadOnlyList<MipmapLevel>? levels, out string? problem);
 
-    // Assert
+    // Assert: No image, and a problem that names the file.
     Assert.False(isRead);
     Assert.Null(levels);
     Assert.Contains(Path.GetFileName(path), problem);
@@ -40,6 +40,7 @@ public sealed class PatternImagesTests : IDisposable
   [Fact]
   public void TryRead_Missing_Reports()
   {
+    // Act + Assert: Refused, whether only the file or its folder is missing.
     AssertRefused(Path.Combine(_folder, "Missing.png"));
     AssertRefused(Path.Combine(_folder, "nowhere", "Missing.png"));
   }
@@ -53,7 +54,7 @@ public sealed class PatternImagesTests : IDisposable
     // Arrange: The third is a real pattern cut short.
     byte[] real = File.ReadAllBytes(PatternImages.ResolvePath("Plain.png"));
 
-    // Act + Assert
+    // Act + Assert: Refused.
     AssertRefused(Write("Empty.png", []));
     AssertRefused(Write("Text.png", "This is no image."u8.ToArray()));
     AssertRefused(Write("Short.png", real[..60]));
@@ -68,7 +69,7 @@ public sealed class PatternImagesTests : IDisposable
     // Arrange: A white PNG of 3 × 1 pixels.
     byte[] odd = Convert.FromBase64String(OddPng);
 
-    // Act + Assert
+    // Act + Assert: Refused.
     AssertRefused(Write("Odd.png", odd));
   }
 
@@ -90,14 +91,14 @@ public sealed class PatternImagesTests : IDisposable
       // Act
       IReadOnlyList<MipmapLevel>? levels = PatternImages.ReadMap(path, map, problems.Add);
 
-      // Assert
+      // Assert: One neutral pixel, one problem that names the file.
       Assert.Equal([new Color(red, green, blue, byte.MaxValue)], Assert.Single(levels!).Pixels);
       Assert.Contains(Path.GetFileName(path), Assert.Single(problems));
     }
   }
 
   /// <summary>
-  /// A missing colour image is reported and has no stand-in, so the finish falls back to its flat colour.
+  /// A missing color image is reported and has no stand-in, so the finish falls back to its flat color.
   /// </summary>
   [Fact]
   public void ReadMap_MissingColor_ReportsAndGivesNothing()
@@ -105,7 +106,7 @@ public sealed class PatternImagesTests : IDisposable
     // Arrange
     var problems = new List<string>();
 
-    // Act + Assert
+    // Act + Assert: No image, one problem.
     Assert.Null(PatternImages.ReadMap(Path.Combine(_folder, "Missing.png"), EnPatternMap.Color, problems.Add));
     Assert.Single(problems);
   }
@@ -119,7 +120,7 @@ public sealed class PatternImagesTests : IDisposable
     // Arrange
     var problems = new List<string>();
 
-    // Act + Assert
+    // Act + Assert: No image either way; only the damaged one is a problem.
     Assert.Null(PatternImages.ReadMap(Path.Combine(_folder, "Missing_M.png"), EnPatternMap.Metalness, problems.Add));
     Assert.Empty(problems);
     Assert.Null(PatternImages.ReadMap(Write("Text_M.png", "This is no image."u8.ToArray()), EnPatternMap.Metalness, problems.Add));
@@ -135,7 +136,7 @@ public sealed class PatternImagesTests : IDisposable
     // Act
     string path = PatternImages.ResolvePath("Plain.png");
 
-    // Assert
+    // Assert: In the output folder of the application.
     Assert.True(Path.IsPathFullyQualified(path));
     Assert.Equal(Path.Combine(AppContext.BaseDirectory, "LevelContent", "AdvPlaceholder", "Geometry", "Plain.png"), path);
   }

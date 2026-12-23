@@ -16,7 +16,7 @@ public sealed class LevelRealizersTests
   [Fact]
   public void CreateAll_FirstIsAdvancedPlaceholder()
   {
-    // Act + Assert
+    // Act + Assert: The advanced placeholder.
     Assert.IsType<AdvPlaceholderRealizer>(LevelRealizers.CreateAll()[0]);
   }
 
@@ -29,7 +29,7 @@ public sealed class LevelRealizersTests
     // Act
     using var service = new LevelRealService(new ServiceRegistry());
 
-    // Assert
+    // Assert: The same names, in order.
     Assert.Equal(LevelRealizers.CreateAll().Select(realizer => realizer.Name), service.RealizerNames);
   }
 }

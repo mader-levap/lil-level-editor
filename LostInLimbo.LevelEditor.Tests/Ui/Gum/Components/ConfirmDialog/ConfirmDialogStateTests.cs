@@ -27,7 +27,7 @@ public sealed class ConfirmDialogStateTests
     Assert.Empty(state.Message);
   }
 
-  /// <summary>Cancelling closes the dialog without running the action.</summary>
+  /// <summary>Canceling closes the dialog without running the action.</summary>
   [Fact]
   public void Cancel_DoesNotRun()
   {
@@ -86,7 +86,7 @@ public sealed class ConfirmDialogStateTests
     Assert.Equal(4, changes);
   }
 
-  /// <summary>Empty texts are rejected.</summary>
+  /// <summary>A blank message is rejected.</summary>
   [Fact]
   public void Open_EmptyText_Throws()
   {
@@ -132,7 +132,7 @@ public sealed class ConfirmDialogStateTests
   [Fact]
   public void DialogMarkup_WritesTags()
   {
-    // Act + Assert
+    // Act + Assert: Tags around the text; the alpha of the color is left out.
     Assert.Equal("[IsBold=true]C:\\a[/IsBold]", DialogMarkup.Bold("C:\\a"));
     Assert.Equal("[Color=0xB4080D]why[/Color]", DialogMarkup.Colored("why", new UiRgba(0xB4, 0x08, 0x0D, 0x10)));
   }

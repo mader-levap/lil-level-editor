@@ -9,7 +9,7 @@ using LostInLimbo.LevelGen.Data.Result;
 namespace LostInLimbo.LevelEditor.Tests.Extra.Inspect;
 
 /// <summary>
-/// Tests for <see cref="InspectExport"/>, on a temporary folder deleted afterwards.
+/// Tests for <see cref="InspectExport"/>, on a temporary folder deleted afterward.
 /// </summary>
 public sealed class InspectExportTests : IDisposable
 {
@@ -49,6 +49,9 @@ public sealed class InspectExportTests : IDisposable
   /// <returns>Answer.</returns>
   private Task<InspectResponse> Export(params (string Name, string Value)[] parameters) => _editor.Send(_actions, "export", parameters);
 
+  /// <summary>
+  /// An export writes a map file and adds the extension when it is missing.
+  /// </summary>
   [Theory]
   [InlineData("a", "a.lilmap")]
   [InlineData("a.lilmap", "a.lilmap")]
@@ -71,6 +74,9 @@ public sealed class InspectExportTests : IDisposable
     Assert.Equal([path], _editor.LevelGen.Exports);
   }
 
+  /// <summary>
+  /// Once the file is written, the export has succeeded, even if the user cannot be told in the status log.
+  /// </summary>
   [Fact]
   public async Task GameThreadHangsAfterwards_StillAnswersWithTheFile()
   {
@@ -90,6 +96,9 @@ public sealed class InspectExportTests : IDisposable
     Assert.True(File.Exists(path));
   }
 
+  /// <summary>
+  /// An existing file is replaced only when the request says so.
+  /// </summary>
   [Fact]
   public async Task ExistingFile_ReplacedOnlyOnRequest()
   {
@@ -110,6 +119,9 @@ public sealed class InspectExportTests : IDisposable
     Assert.NotEqual(OldContent, File.ReadAllText(path));
   }
 
+  /// <summary>
+  /// A file that another program creates after the check is not replaced either.
+  /// </summary>
   [Fact]
   public async Task FileAppearsMeanwhile_Kept()
   {
@@ -124,12 +136,15 @@ public sealed class InspectExportTests : IDisposable
     // Act
     InspectResponse answer = await Export(("path", path));
 
-    // Assert
+    // Assert: Refused, the other program's file is kept, and nothing is reported.
     Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
     Assert.Equal(OldContent, File.ReadAllText(path));
     Assert.Empty(_editor.LevelGen.Exports);
   }
 
+  /// <summary>
+  /// Only an absolute path of a possible file name is accepted.
+  /// </summary>
   [Theory]
   [InlineData("a.lilmap")]
   [InlineData(@"C:\")]
@@ -142,29 +157,35 @@ public sealed class InspectExportTests : IDisposable
     // Act: Relative, without a name, a reserved or invalid name, or missing.
     InspectResponse answer = await Export(path == null ? [] : [("path", path)]);
 
-    // Assert
+    // Assert: Refused, nothing reported.
     Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
     Assert.Empty(_editor.LevelGen.Exports);
   }
 
+  /// <summary>
+  /// The folder must exist; it isn't created.
+  /// </summary>
   [Fact]
   public async Task MissingFolder_IsBadRequestAndNotReported()
   {
     // Act
     InspectResponse answer = await Export(("path", Path.Combine(_folder, "none", "a.lilmap")));
 
-    // Assert
+    // Assert: Refused, nothing reported.
     Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
     Assert.Empty(_editor.LevelGen.Exports);
   }
 
+  /// <summary>
+  /// Without a world there is nothing to export.
+  /// </summary>
   [Fact]
   public async Task NoWorld_IsConflict()
   {
     // Arrange
     _levelGen.CurrentWorld = null;
 
-    // Act + Assert
+    // Act + Assert: A conflict, and no file.
     Assert.Equal(InspectResponse.Conflict, (await Export(("path", Path.Combine(_folder, "a")))).StatusCode);
     Assert.Empty(Directory.GetFiles(_folder));
   }

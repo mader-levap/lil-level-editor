@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Data.Status;
 namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.LevelGen.Helpers;
 
 /// <summary>
-/// Headless tests for <see cref="LevelGenQuickGenerate"/> (when F5 may start a run).
+/// Headless tests for <see cref="LevelGenQuickGenerate"/> (when F5 may start a run, and with which seed).
 /// </summary>
 public sealed class LevelGenQuickGenerateTests
 {
@@ -25,7 +25,7 @@ public sealed class LevelGenQuickGenerateTests
     // Act: Decide with no loop and no pending request.
     bool canStart = LevelGenQuickGenerate.CanStart(result, loopActive: false, awaitingResult: false);
 
-    // Assert: Only idle or cleanly ended states allow it.
+    // Assert: Only without a run, or after one that finished or was canceled.
     Assert.Equal(expected, canStart);
   }
 

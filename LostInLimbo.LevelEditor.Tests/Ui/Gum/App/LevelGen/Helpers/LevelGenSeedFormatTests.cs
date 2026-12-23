@@ -19,23 +19,23 @@ public sealed class LevelGenSeedFormatTests
   [InlineData(null, "\"\"")]
   public void Quote_QuotesAsEntered(string? seed, string expected)
   {
-    // Act + Assert
+    // Act + Assert: In quotes, otherwise unchanged.
     Assert.Equal(expected, LevelGenSeedFormat.Quote(seed));
   }
 
   /// <summary>
-  /// A text seed is quoted; an empty or missing one also notes that the current time is used.
+  /// A text seed is quoted; an empty, blank or missing one also notes that the current time is used.
   /// </summary>
   /// <param name="seed">Seed text.</param>
   /// <param name="expected">Expected text.</param>
   [Theory]
   [InlineData("abc", "\"abc\"")]
-  [InlineData(" ", "\" \"")]
+  [InlineData(" ", "\" \" (current time)")]
   [InlineData("", "\"\" (current time)")]
   [InlineData(null, "\"\" (current time)")]
-  public void TextSeed_EmptyNotesCurrentTime(string? seed, string expected)
+  public void TextSeed_BlankNotesCurrentTime(string? seed, string expected)
   {
-    // Act + Assert
+    // Act + Assert: In quotes; the note only for a blank seed.
     Assert.Equal(expected, LevelGenSeedFormat.TextSeed(seed));
   }
 }

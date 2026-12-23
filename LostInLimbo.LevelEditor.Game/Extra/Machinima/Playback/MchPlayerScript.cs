@@ -25,8 +25,13 @@ namespace LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 /// </para>
 /// <para>While playing, <see cref="MchPlaybackState.IsPlaying"/> is set: the camera controller ignores input and the UI hides.</para>
 /// <para>
-/// Poses are world poses, but are written to the transform as they are. So an animated entity must be a root entity, or
-/// have only parents that don't move, turn or scale it.
+/// Poses are world poses: an animated entity follows them whatever its parents do (see <see cref="MchPoseWriter"/> for the
+/// limits). A script that moves such a parent must run before this one (<see cref="ScriptComponent.Priority"/>), or the
+/// entity lags a frame behind.
+/// </para>
+/// <para>
+/// The main camera must have no parent: Ctrl+F12, like the camera controller and the camera framing, uses its local pose
+/// as its world pose.
 /// </para>
 /// </remarks>
 public sealed class MchPlayerScript : SyncScript
@@ -40,7 +45,10 @@ public sealed class MchPlayerScript : SyncScript
   /// <summary>Resolved target transform per track of the playing animation; null for tracks whose target was not found.</summary>
   private readonly List<TransformComponent?> _targets = [];
 
-  /// <summary>Poses of the animated objects before playback, restored on stop.</summary>
+  /// <summary>Indices of the tracks to write, parents before their children (see <see cref="MchPoseWriter.ParentsFirst"/>).</summary>
+  private IReadOnlyList<int> _writeOrder = [];
+
+  /// <summary>Local poses of the animated objects before playback, restored on stop.</summary>
   private readonly List<(TransformComponent Transform, Vector3 Position, Quaternion Rotation)> _savedPoses = [];
 
   /// <summary>Shared playback flag resolved from the service registry in <see cref="Start"/>.</summary>
@@ -129,6 +137,7 @@ public sealed class MchPlayerScript : SyncScript
       else if (saved.Add(transform)) _savedPoses.Add((transform, transform.Position, transform.Rotation));
       _targets.Add(transform);
     }
+    _writeOrder = MchPoseWriter.ParentsFirst(_targets);
 
     _playback.Start(animation);
     _state.SetPlaying(true);
@@ -153,23 +162,19 @@ public sealed class MchPlayerScript : SyncScript
     }
     _savedPoses.Clear();
     _targets.Clear();
+    _writeOrder = [];
     _state.SetPlaying(false);
     Log.Debug("Machinima: stopped.");
   }
 
   /// <summary>
-  /// Writes the current pose of every track to its target.
+  /// Moves every target to the current pose of its track.
   /// </summary>
   private void ApplyPoses()
   {
-    for (int i = 0; i < _targets.Count; i++)
+    foreach (int track in _writeOrder)
     {
-      TransformComponent? transform = _targets[i];
-      if (transform == null) continue;
-
-      MchPose pose = _playback.SampleTrack(i);
-      transform.Position = pose.Position;
-      transform.Rotation = pose.Rotation;
+      if (_targets[track] is { } transform) MchPoseWriter.Write(transform, _playback.SampleTrack(track));
     }
   }
 

@@ -11,9 +11,8 @@ using LostInLimbo.LevelGen.Data.Result;
 namespace LostInLimbo.LevelEditor.Tests.Extra.Inspect;
 
 /// <summary>
-/// Tests for <see cref="WorldInspectServer"/> over real HTTP on a free local port: who may make the editor write a file or
-/// give a command.
-/// Needs no engine; a pool task stands in for the game thread.
+/// Tests for <see cref="WorldInspectServer"/> over real HTTP on a free local port: above all, who may make the editor write a
+/// file, take a command or quit. Needs no engine; a pool task stands in for the game thread.
 /// </summary>
 public sealed class WorldInspectServerTests : IAsyncLifetime
 {
@@ -116,6 +115,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     return await _http.SendAsync(request);
   }
 
+  /// <summary>
+  /// A foreign web page cannot make the browser export with the address of an image.
+  /// </summary>
   [Fact]
   public async Task Export_ImageOnForeignPage_ForbiddenAndFileKept()
   {
@@ -128,6 +130,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Assert.Equal(OldContent, File.ReadAllText(Target));
   }
 
+  /// <summary>
+  /// An export needs a POST: an address opened in the browser writes nothing.
+  /// </summary>
   [Fact]
   public async Task Export_Get_NotAllowedAndFileKept()
   {
@@ -140,6 +145,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Assert.Equal(OldContent, File.ReadAllText(Target));
   }
 
+  /// <summary>
+  /// An export needs the header, which a web form cannot send.
+  /// </summary>
   [Fact]
   public async Task Export_PostWithoutHeader_ForbiddenAndFileKept()
   {
@@ -151,6 +159,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Assert.Equal(OldContent, File.ReadAllText(Target));
   }
 
+  /// <summary>
+  /// With method and header, the world is exported.
+  /// </summary>
   [Fact]
   public async Task Export_PostWithHeader_WritesWorld()
   {
@@ -163,6 +174,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Assert.Equal(Seed, LevelGenWorldSerializer.Read(stream).Meta.Props?.TextSeed);
   }
 
+  /// <summary>
+  /// A browser asks the endpoint before it lets a foreign page send the header, and never gets the permission.
+  /// </summary>
   [Fact]
   public async Task Export_BrowserAsksForPermission_NotGiven()
   {
@@ -176,11 +190,16 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Assert.DoesNotContain(answer.Headers, header => header.Key.StartsWith("Access-Control", StringComparison.OrdinalIgnoreCase));
   }
 
+  /// <summary>
+  /// A foreign host name that points to this computer doesn't get in: the browser would take the endpoint for the page's
+  /// own server.
+  /// </summary>
   [Fact]
   public async Task ForeignHostName_Refused()
   {
     // Act: A web site whose name points to this computer; for the browser that is not a foreign page.
-    // Windows drops such a request without an answer (the server listens for "localhost" only), so do not wait long.
+    // Windows refuses such a request itself (the server listens for "localhost" only). On some computers this refusal
+    // never arrives (see "Without MCP" in LostInLimbo.LevelEditor.Mcp/README.md), so don't wait long.
     _http.Timeout = TimeSpan.FromSeconds(1);
     HttpStatusCode? status = null;
     try
@@ -192,7 +211,7 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     }
     catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
     {
-      // No answer at all.
+      // Refused without an answer.
     }
 
     // Assert: Not accepted, nothing written.
@@ -200,6 +219,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Assert.Equal(OldContent, File.ReadAllText(Target));
   }
 
+  /// <summary>
+  /// A command sent by a tool is carried out by the game thread.
+  /// </summary>
   [Fact]
   public async Task Command_PostWithHeader_GivenOnGameThread()
   {
@@ -213,6 +235,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Assert.Equal("a b", _editor.LevelGen.LastInputs?.Seed);
   }
 
+  /// <summary>
+  /// A command that doesn't come from a tool is not given.
+  /// </summary>
   [Theory]
   [InlineData("GET", null, HttpStatusCode.MethodNotAllowed)]
   [InlineData("POST", null, HttpStatusCode.Forbidden)]
@@ -225,11 +250,14 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
       : [("Origin", origin), (InspectRequestGuard.HeaderName, InspectRequestGuard.HeaderValue)];
     using HttpResponseMessage answer = await Send(new HttpMethod(method), StartAddress, headers);
 
-    // Assert
+    // Assert: Refused with the matching status code, nothing done.
     Assert.Equal(expected, answer.StatusCode);
     Assert.Empty(_editor.LevelGen.Commands);
   }
 
+  /// <summary>
+  /// The answer to a request to quit arrives completely before the editor closes.
+  /// </summary>
   [Fact]
   public async Task Quit_AnswerArrivesFirst()
   {
@@ -252,6 +280,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Assert.Equal(1, _editor.Quits);
   }
 
+  /// <summary>
+  /// A web page cannot close the editor.
+  /// </summary>
   [Theory]
   [InlineData("GET", true)]
   [InlineData("POST", false)]
@@ -261,11 +292,14 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     (string, string)[] headers = withHeader ? [(InspectRequestGuard.HeaderName, InspectRequestGuard.HeaderValue)] : [];
     using HttpResponseMessage answer = await Send(new HttpMethod(method), $"http://localhost:{_server.Port}/editor/quit", headers);
 
-    // Assert
+    // Assert: Refused, and the editor runs on.
     Assert.False(answer.IsSuccessStatusCode);
     Assert.Equal(0, _editor.Quits);
   }
 
+  /// <summary>
+  /// A screenshot is sent as a PNG file, not as JSON.
+  /// </summary>
   [Fact]
   public async Task Screenshot_IsAPictureFile()
   {
@@ -278,6 +312,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Assert.Equal([0x89, (byte)'P', (byte)'N', (byte)'G'], (await answer.Content.ReadAsByteArrayAsync())[..4]);
   }
 
+  /// <summary>
+  /// A query that can be read in two ways is refused, not guessed.
+  /// </summary>
   [Theory]
   [InlineData("limit=1&limit=2", "limit")]
   [InlineData("limit=1&LIMIT=1", "limit")]
@@ -295,6 +332,9 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Assert.DoesNotContain("1,2", body);
   }
 
+  /// <summary>
+  /// Reading needs no special header.
+  /// </summary>
   [Fact]
   public async Task Status_PlainGet_Answered()
   {

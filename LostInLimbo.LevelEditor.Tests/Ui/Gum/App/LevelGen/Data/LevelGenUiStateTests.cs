@@ -9,10 +9,9 @@ namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.LevelGen.Data;
 public sealed class LevelGenUiStateTests
 {
   /// <summary>
-  /// Verifies the state for every generation result (matrix carried over from the UGS overlay,
-  /// plus form visibility: hidden while running or paused). Stop is enabled while paused: it
-  /// clears the paused run. Clear is enabled whenever a non-running generation exists (not before the first run).
-  /// Loop is enabled only when no run is in progress.
+  /// Verifies the buttons and the form's visibility for every generation result. The form is hidden while a run is running or
+  /// paused. Stop is enabled while paused, too: it then clears the run. Clear is enabled whenever a non-running generation
+  /// exists (not before the first run), Loop only when no run is in progress.
   /// </summary>
   [Theory]
   [InlineData(EnGenResult.None, true, true, false, false, false, true, true)]

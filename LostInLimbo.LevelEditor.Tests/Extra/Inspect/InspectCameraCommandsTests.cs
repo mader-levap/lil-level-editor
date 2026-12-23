@@ -79,6 +79,9 @@ public sealed class InspectCameraCommandsTests
 
   #region Pose
 
+  /// <summary>
+  /// A position is given in the coordinates of the map (default) or of Stride, and doesn't turn the camera.
+  /// </summary>
   [Fact]
   public async Task Position_InMapOrStrideCoordinates_DirectionStays()
   {
@@ -99,6 +102,9 @@ public sealed class InspectCameraCommandsTests
     Assert.Equal(tilted, _editor.Camera.Rotation);
   }
 
+  /// <summary>
+  /// Yaw and pitch change on their own: what isn't given stays, and so does the position.
+  /// </summary>
   [Fact]
   public async Task YawAndPitch_WhatIsNotGivenStays()
   {
@@ -118,6 +124,9 @@ public sealed class InspectCameraCommandsTests
     Assert.Equal(new Vector3(1, 2, 3), Position);
   }
 
+  /// <summary>
+  /// A point to look at is seen from the new position, if one is given with it.
+  /// </summary>
   [Fact]
   public async Task LookAt_FromTheNewPosition()
   {
@@ -134,13 +143,16 @@ public sealed class InspectCameraCommandsTests
     AssertNear(new Vector3(0, 0, -1), Forward);
   }
 
+  /// <summary>
+  /// A pose that is incomplete, contradictory or out of range is refused, and the camera stays.
+  /// </summary>
   [Theory]
   [InlineData("position=1,2")]
   [InlineData("position=1,2,200000")]
   [InlineData("position=")]
   [InlineData("lookAt=0,0,0&yaw=1")]
   [InlineData("lookAt=0,0,0&pitch=1")]
-  [InlineData("lookAt=1,-3,2")]
+  [InlineData("lookAt=1,-3,2")] // where the camera is
   [InlineData("yaw=361")]
   [InlineData("pitch=-91")]
   [InlineData("coordinates=stride")]
@@ -155,18 +167,21 @@ public sealed class InspectCameraCommandsTests
     // Act
     InspectResponse answer = await _editor.Send(_actions, "set-camera", parameters);
 
-    // Assert
+    // Assert: Refused, nothing moved.
     Assert.True(answer.StatusCode == InspectResponse.BadRequest, answer.Json);
     Assert.Equal(before, _editor.Camera);
   }
 
+  /// <summary>
+  /// Without a main camera there is nothing to move.
+  /// </summary>
   [Fact]
   public async Task NoCamera_IsConflict()
   {
     // Arrange
     _editor.Camera = null;
 
-    // Act + Assert
+    // Act + Assert: A conflict, not a wrong request.
     Assert.Equal(InspectResponse.Conflict, (await _editor.Send(_actions, "set-camera", ("yaw", "1"))).StatusCode);
   }
 
@@ -174,10 +189,13 @@ public sealed class InspectCameraCommandsTests
 
   #region Frame
 
+  /// <summary>
+  /// The whole level, one object or a box can be framed, from the current direction or another one.
+  /// </summary>
   [Fact]
   public async Task Frame_WholeLevelObjectOrBox()
   {
-    // Act: Each with another direction.
+    // Act: The first from the current direction, the others from a new one.
     await Ok("camera/frame");
     await Ok("camera/frame", ("kind", "Areas"), ("id", "1"), ("pitch", "-90"));
     await Ok("camera/frame", ("box", "1,2,3,4,5,6"), ("yaw", "180"));
@@ -187,12 +205,15 @@ public sealed class InspectCameraCommandsTests
     Assert.Equal([(Level, null, null), (area, null, -MathUtil.PiOverTwo), (area, MathUtil.Pi, null)], _editor.LevelReal.Frames);
   }
 
+  /// <summary>
+  /// What doesn't exist, has no place or is given wrongly cannot be framed.
+  /// </summary>
   [Theory]
   [InlineData("kind=areas&id=99", InspectResponse.NotFound)]
-  [InlineData("kind=areas&id=3", InspectResponse.NotFound)]
+  [InlineData("kind=areas&id=3", InspectResponse.NotFound)] // removed
   [InlineData("kind=pieces&id=1", InspectResponse.NotFound)]
-  [InlineData("kind=areas&id=2", InspectResponse.Conflict)]
-  [InlineData("kind=strings&id=0", InspectResponse.BadRequest)]
+  [InlineData("kind=areas&id=2", InspectResponse.Conflict)] // has no bounds
+  [InlineData("kind=strings&id=0", InspectResponse.BadRequest)] // has no place in the level
   [InlineData("kind=areas", InspectResponse.BadRequest)]
   [InlineData("kind=&id=1", InspectResponse.BadRequest)]
   [InlineData("id=1", InspectResponse.BadRequest)]
@@ -207,11 +228,14 @@ public sealed class InspectCameraCommandsTests
     // Act
     InspectResponse answer = await _editor.Send(_actions, "camera/frame", parameters);
 
-    // Assert
+    // Assert: Refused with the matching status code, nothing moved.
     Assert.True(answer.StatusCode == expected, $"{answer.StatusCode} {answer.Json}");
     Assert.Empty(_editor.LevelReal.Frames);
   }
 
+  /// <summary>
+  /// Without a camera or a level, framing is a conflict.
+  /// </summary>
   [Fact]
   public async Task Frame_NothingThere_IsConflict()
   {

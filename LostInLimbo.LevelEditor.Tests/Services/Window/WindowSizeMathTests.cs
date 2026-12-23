@@ -73,7 +73,7 @@ public sealed class WindowSizeMathTests
     // Act
     IReadOnlyList<WindowSize> choices = WindowSizeMath.BuildSizeChoices(modes, usable);
 
-    // Assert
+    // Assert: The tallest size is left out.
     Assert.Equal([new(1280, 720), new(1600, 900)], choices);
   }
 
@@ -90,7 +90,7 @@ public sealed class WindowSizeMathTests
     // Act
     WindowSize usable = WindowSizeMath.UsableClientSize(new WindowSize(workWidth, workHeight), new WindowSize(16, 39));
 
-    // Assert
+    // Assert: The frame's 16×39 is taken off.
     Assert.Equal(new WindowSize(expectedWidth, expectedHeight), usable);
   }
 
@@ -101,7 +101,7 @@ public sealed class WindowSizeMathTests
     // Act
     WindowSize usable = WindowSizeMath.UsableClientSize(new WindowSize(800, 600), new WindowSize(16, 39));
 
-    // Assert
+    // Assert: Minimum window size.
     Assert.Equal(new WindowSize(DatGraphicsOptions.MinWindowWidth, DatGraphicsOptions.MinWindowHeight), usable);
   }
 
@@ -112,7 +112,7 @@ public sealed class WindowSizeMathTests
     // Act
     WindowSize usable = WindowSizeMath.UsableClientSize(new WindowSize(1920, 1040), new WindowSize(-5, -5));
 
-    // Assert
+    // Assert: The whole work area.
     Assert.Equal(new WindowSize(1920, 1040), usable);
   }
 
@@ -120,7 +120,7 @@ public sealed class WindowSizeMathTests
   [Fact]
   public void BuildSizeChoices_SmallSizes_DroppedBelow1024x720()
   {
-    // Arrange: The small sizes from the spike's mode list.
+    // Arrange: Small display modes, and the two smallest that are big enough.
     WindowSize[] modes = [new(640, 480), new(720, 480), new(720, 576), new(800, 600), new(1176, 664), new(1024, 768), new(1280, 720)];
 
     // Act: Build.
@@ -211,7 +211,7 @@ public sealed class WindowSizeMathTests
     WindowSize exact = WindowSizeMath.FitToDesktop(Usable1080, Usable1080, choices);
     WindowSize taller = WindowSizeMath.FitToDesktop(Usable1080 with { Height = Usable1080.Height + 1 }, Usable1080, choices);
 
-    // Assert
+    // Assert: The exact size is kept; the taller one becomes the largest offered size.
     Assert.Equal(Usable1080, exact);
     Assert.Equal(new WindowSize(1280, 720), taller);
   }
@@ -229,7 +229,7 @@ public sealed class WindowSizeMathTests
 
   /// <summary>
   /// A size that fits the monitor but not its work area minus the frame becomes the largest offered size, and fitting that
-  /// size again keeps it (BUG-03: the window jumped between the two sizes).
+  /// size again keeps it (the window once jumped between the two sizes).
   /// </summary>
   /// <param name="monitorWidth">Monitor and requested width.</param>
   /// <param name="monitorHeight">Monitor and requested height.</param>
@@ -237,7 +237,7 @@ public sealed class WindowSizeMathTests
   /// <param name="expectedWidth">Expected width.</param>
   /// <param name="expectedHeight">Expected height.</param>
   [Theory]
-  [InlineData(3840, 2160, 2160, 2560, 1600)] // the case from the report
+  [InlineData(3840, 2160, 2160, 2560, 1600)] // a 4K monitor without a taskbar
   [InlineData(1920, 1080, 1040, 1600, 900)] // the default size on a 1080p monitor
   public void FitToMonitor_SizeOfMonitor_FittedAndStable(
     int monitorWidth, int monitorHeight, int workHeight, int expectedWidth, int expectedHeight)
@@ -272,7 +272,7 @@ public sealed class WindowSizeMathTests
       return [];
     });
 
-    // Assert
+    // Assert: The requested size, and no modes read.
     Assert.Equal(requested, fitted);
     Assert.False(wasRead);
   }
@@ -287,12 +287,12 @@ public sealed class WindowSizeMathTests
     // Act: The work area is that of the first monitor.
     (int x, int y) = WindowSizeMath.PlaceFramedWindow(remembered, TwoScreens, new ScreenRect(0, 0, 3840, 2100), new WindowSize(22, 56));
 
-    // Assert
+    // Assert: Same position.
     Assert.Equal((4000, 100), (x, y));
   }
 
   /// <summary>
-  /// A framed window whose old position is on no monitor now is centred in the work area, title bar included.
+  /// A framed window whose old position is on no monitor now is centered in the work area, title bar included.
   /// </summary>
   [Fact]
   public void PlaceFramedWindow_OffScreen_Centred()
@@ -323,7 +323,7 @@ public sealed class WindowSizeMathTests
     Assert.Equal((0, 40), (x, y));
   }
 
-  /// <summary>Points find their monitor; a point right of the second monitor finds none.</summary>
+  /// <summary>Points find their monitor; points below the second monitor and left of the first find none.</summary>
   [Theory]
   [InlineData(100, 100, 0)]
   [InlineData(3839, 2159, 0)]
@@ -340,11 +340,11 @@ public sealed class WindowSizeMathTests
     Assert.Equal(expected, index);
   }
 
-  /// <summary>A window mostly on the second monitor (centre there) counts as on the second monitor.</summary>
+  /// <summary>A window mostly on the second monitor (center there) counts as on the second monitor.</summary>
   [Fact]
   public void FindWindowScreenIndex_CentreOnSecond_Second()
   {
-    // Arrange: 1920×1080 window starting at x 3000 (centre x 3960).
+    // Arrange: 1920×1080 window starting at x 3000 (center x 3960).
     var size = new WindowSize(1920, 1080);
 
     // Act: Look up.

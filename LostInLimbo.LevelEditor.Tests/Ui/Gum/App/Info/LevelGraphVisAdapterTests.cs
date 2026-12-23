@@ -130,7 +130,7 @@ public sealed class LevelGraphVisAdapterTests
   }
 
   /// <summary>
-  /// Verifies POIs become markers labelled with their name, or their type when unnamed.
+  /// Verifies POIs become markers labeled with their name, or their type when unnamed.
   /// </summary>
   [Fact]
   public void Convert_Pois_BecomeMarkersWithNameOrTypeLabel()
@@ -192,7 +192,7 @@ public sealed class LevelGraphVisAdapterTests
   [Fact]
   public void Convert_NodeBuildOrder_IsBadgeAndLastProperty()
   {
-    // Arrange: A place with a POI, so reach rows exist before the debug row.
+    // Arrange: A place with a POI, so its data has rows for the POI, too.
     LilNode node = Node(pois: [Poi(EnPoiType.Start)]) with { BuildOrder = 7 };
 
     // Act: Convert it.

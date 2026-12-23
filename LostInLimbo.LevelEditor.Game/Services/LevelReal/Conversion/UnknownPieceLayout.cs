@@ -5,14 +5,16 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Places the magenta error box of a piece the editor cannot draw: an unknown key, or a known key whose
-/// data is broken. Engine-free.
+/// Places the magenta error box of a piece whose key the realizer does not know. A piece with a known key but broken
+/// data gets no box, it is only reported (see <see cref="Realizers.Common.EnPieceOutcome.Broken"/>). Engine-free.
 /// </summary>
 /// <remarks>
 /// The key is no help here, so where the box goes follows the pivot convention of the piece's source:
 /// <list type="bullet">
 ///   <item><see cref="EnPieceSource.Faces"/>, <see cref="EnPieceSource.Opening"/>: panel frame, pivot at the
-///   rect's minimum corner; the box spans the rect along local X (U) and Z (V), centered across the plane (local Y).</item>
+///   rect's minimum corner; the box spans the rect along local X (U) and Z (V), centered across the plane (local Y).
+///   A strip filler beside an opening has the source <see cref="EnPieceSource.Opening"/> too, but its pivot at the box's
+///   minimum corner. With an unknown key it cannot be told from a panel, so its box is off by half its Y size.</item>
 ///   <item><see cref="EnPieceSource.Cells"/>: pivot at the box's minimum corner (notch fillers); the box spans
 ///   from the pivot to pivot + scale.</item>
 ///   <item>Anything else (entities, features): no general corner rule, so the box is centered on the pivot.</item>

@@ -27,7 +27,7 @@ public sealed class RingLayoutBuilderTests
   /// <returns>Node indices in ring order.</returns>
   private static int[] RingSequence(Vector2[] positions)
   {
-    // Angle measured clockwise from straight up; screen Y grows downwards.
+    // Angle measured clockwise from straight up; screen Y grows downward.
     static float ClockwiseFromTop(Vector2 position)
     {
       float angle = MathF.Atan2(position.X, -position.Y);
@@ -137,7 +137,7 @@ public sealed class RingLayoutBuilderTests
 
   /// <summary>
   /// Verifies a chain with scrambled node indices is laid along the ring in chain order, so
-  /// every edge joins ring neighbours.
+  /// every edge joins ring neighbors.
   /// </summary>
   [Fact]
   public void Place_ScrambledChain_IsAdjacentOnRing()
@@ -225,7 +225,7 @@ public sealed class RingLayoutBuilderTests
 
   /// <summary>
   /// Verifies the gap between all nodes holds when edges reorder the ring (the ring must grow
-  /// for nodes that are ring neighbours, not index neighbours).
+  /// for nodes that are ring neighbors, not index neighbors).
   /// </summary>
   /// <param name="radii">Node radii.</param>
   [Theory]

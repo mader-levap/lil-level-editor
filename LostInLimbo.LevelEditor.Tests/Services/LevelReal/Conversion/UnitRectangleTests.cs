@@ -24,13 +24,13 @@ public sealed class UnitRectangleTests
     Vector3 tangent = Vector3.Normalize(Vector3.TransformNormal(local, rectangle.ToMatrix()));
     Vector3 up = UnitRectangle.Tangent.W * Vector3.Cross(rectangle.Normal, tangent);
 
-    // Assert
+    // Assert: The rectangle's own right and up.
     Assert.True((rectangle.Right - tangent).Length() < 1e-5f, $"Right is {rectangle.Right}, the tangent {tangent}.");
     Assert.True((rectangle.Up - up).Length() < 1e-5f, $"Up is {rectangle.Up}, the bitangent {up}.");
   }
 
   /// <summary>
-  /// The mesh's bounds, moved to an instance's centre without being turned (as Stride does), hold every rectangle of full
+  /// The mesh's bounds, moved to an instance's center without being turned (as Stride does), hold every rectangle of full
   /// size, whatever it faces.
   /// </summary>
   [Theory]
@@ -45,7 +45,7 @@ public sealed class UnitRectangleTests
     // Act
     Matrix matrix = rectangle.ToMatrix();
 
-    // Assert
+    // Assert: Every corner is inside.
     foreach (Vector3 corner in UnitRectangle.Corners)
     {
       Vector3 at = Vector3.TransformCoordinate(corner, matrix);

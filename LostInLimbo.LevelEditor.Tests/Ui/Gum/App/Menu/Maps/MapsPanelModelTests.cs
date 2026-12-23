@@ -283,7 +283,7 @@ public sealed class MapsPanelModelTests
     // Act
     _model.Open();
 
-    // Assert
+    // Assert: Open on the default directory, its rows in order, and no notice.
     Assert.True(_model.IsOpen);
     Assert.Equal(Home, _model.Directory);
     Assert.Equal(
@@ -310,7 +310,7 @@ public sealed class MapsPanelModelTests
     // Act
     _model.Open();
 
-    // Assert
+    // Assert: Only the subdirectory.
     Assert.Equal([new MapsEntry(EnMapsEntryKind.Directory, "maps")], _model.Entries);
   }
 
@@ -326,7 +326,7 @@ public sealed class MapsPanelModelTests
     // Act
     _model.Open();
 
-    // Assert
+    // Assert: The closest directory that exists, and no notice.
     Assert.Equal(Sub, _model.Directory);
     Assert.False(_dialog.IsOpen);
   }
@@ -386,7 +386,7 @@ public sealed class MapsPanelModelTests
     // Act
     _model.Activate(Row("a.lilmap"));
 
-    // Assert
+    // Assert: The name is filled in and the row marked; no file is chosen for an import.
     Assert.Equal("a", _model.ExportName);
     Assert.Equal("a.lilmap", _model.MarkedFile);
     Assert.Null(_model.SelectedFile);
@@ -406,7 +406,7 @@ public sealed class MapsPanelModelTests
     _model.Activate(-1);
     _model.Activate(_model.Entries.Count);
 
-    // Assert
+    // Assert: Nothing changed.
     Assert.Equal(Home, _model.Directory);
     Assert.Equal(version, _model.Version);
   }
@@ -443,7 +443,7 @@ public sealed class MapsPanelModelTests
     // Act
     _model.CommitDirectory(Sub, byFocusLoss: false);
 
-    // Assert
+    // Assert: The directory stays, and the notice names the unreadable one.
     Assert.Equal(Home, _model.Directory);
     Assert.True(_dialog.IsOpen);
     Assert.False(_dialog.HasCancel);
@@ -463,7 +463,7 @@ public sealed class MapsPanelModelTests
     // Act
     _model.SelectTab(EnMapsTab.Export);
 
-    // Assert
+    // Assert: The other tab, with the added file.
     Assert.Equal(EnMapsTab.Export, _model.Tab);
     Assert.Contains(new MapsEntry(EnMapsEntryKind.File, "c.lilmap"), _model.Entries);
   }
@@ -473,7 +473,7 @@ public sealed class MapsPanelModelTests
   #region Slow directories
 
   /// <summary>
-  /// Opening does not touch the files itself (BUG-09: a directory on a computer that did not answer froze the editor); the
+  /// Opening does not touch the files itself, as a directory on a computer that does not answer would freeze the editor; the
   /// directory appears when the background work is done.
   /// </summary>
   [Fact]
@@ -584,7 +584,7 @@ public sealed class MapsPanelModelTests
     Finish(model, work, firstIndex);
     Finish(model, work);
 
-    // Assert
+    // Assert: The directory entered last.
     Assert.Equal(Sub, model.Directory);
     Assert.False(model.IsBrowsing);
   }
@@ -604,7 +604,7 @@ public sealed class MapsPanelModelTests
     // Act
     model.CommitDirectory(model.DirectoryText, byFocusLoss: true);
 
-    // Assert
+    // Assert: No further work.
     Assert.Equal(started, work.Count);
   }
 
@@ -631,7 +631,7 @@ public sealed class MapsPanelModelTests
     Assert.False(_dialog.IsOpen);
     while (work.Count > 0) Finish(model, work);
 
-    // Assert
+    // Assert: A replaced directory is reported and nothing written; otherwise the file is written to the typed one.
     if (isReported)
     {
       Assert.Contains(typed, _dialog.Message);
@@ -675,7 +675,7 @@ public sealed class MapsPanelModelTests
     }
     while (work.Count > 0) Finish(model, work);
 
-    // Assert
+    // Assert: Nothing written, and the panel can be used.
     Assert.Empty(_files.Writes);
     Assert.True(model.IsOpen);
     Assert.False(model.IsBusy);
@@ -696,7 +696,7 @@ public sealed class MapsPanelModelTests
     Assert.Equal(1, work.Count);
     Finish(model, work);
 
-    // Assert
+    // Assert: The other tab, with the directory.
     Assert.Equal(EnMapsTab.Export, model.Tab);
     Assert.Equal(Sub, model.Directory);
   }
@@ -720,14 +720,14 @@ public sealed class MapsPanelModelTests
     // Act
     Finish(model, work);
 
-    // Assert
+    // Assert: The rows and the directory shown before, and a notice that names the unreadable one.
     Assert.Equal(rows, model.Entries);
     Assert.Equal(Home, model.DirectoryText);
     Assert.Contains(Sub, _dialog.Message);
   }
 
   /// <summary>
-  /// A slow directory opened first and cancelled leaves no message row behind.
+  /// A slow directory opened first and canceled leaves no message row behind.
   /// </summary>
   [Fact]
   public void TryClose_WhileMessageShown_MessageGone()
@@ -760,7 +760,7 @@ public sealed class MapsPanelModelTests
     // Act
     _model.CommitDirectory(Sub, byFocusLoss: false);
 
-    // Assert
+    // Assert: The directory stays, and the notice gives the reason.
     Assert.Equal(Home, _model.Directory);
     Assert.True(_dialog.IsOpen);
     Assert.Equal("Unexpected.", _dialog.Detail);
@@ -785,7 +785,7 @@ public sealed class MapsPanelModelTests
     Assert.True(_model.IsBusy);
     _model.Update();
 
-    // Assert
+    // Assert: The chosen file read once and handed over; the panel closed, without a notice.
     Assert.Equal([@"C:\maps\a.lilmap"], _files.Reads);
     Assert.Equal(@"C:\maps\a.lilmap", Assert.Single(_target.Imports).FilePath);
     Assert.False(_model.IsOpen);
@@ -809,7 +809,7 @@ public sealed class MapsPanelModelTests
     _model.Import();
     _model.Update();
 
-    // Assert
+    // Assert: Nothing read; the notice says why, and the panel stays open.
     Assert.Empty(_files.Reads);
     Assert.Equal(MapsPanelModel.ImportBlocked, _dialog.Message);
     Assert.True(_model.IsOpen);
@@ -830,7 +830,7 @@ public sealed class MapsPanelModelTests
     _model.Import();
     _model.Update();
 
-    // Assert
+    // Assert: The map was offered, the notice says why it was refused, and the panel stays open.
     Assert.Single(_target.Imports);
     Assert.Equal(MapsPanelModel.ImportBlocked, _dialog.Message);
     Assert.True(_model.IsOpen);
@@ -878,7 +878,7 @@ public sealed class MapsPanelModelTests
   }
 
   /// <summary>
-  /// While work runs, commands and closing are ignored; afterwards the panel closes normally.
+  /// While work runs, commands and closing are ignored; afterward the panel closes normally.
   /// </summary>
   [Fact]
   public void Busy_IgnoresCommandsUntilDone()
@@ -924,7 +924,7 @@ public sealed class MapsPanelModelTests
     _model.Export();
     _model.Update();
 
-    // Assert
+    // Assert: The world shown is written once and reported; the panel closed.
     (string path, LilWorld world) = Assert.Single(_files.Writes);
     Assert.Equal(@"C:\maps\new.lilmap", path);
     Assert.Same(_world, world);
@@ -934,7 +934,7 @@ public sealed class MapsPanelModelTests
   }
 
   /// <summary>
-  /// Export over an existing file asks first; cancelling writes nothing, confirming writes.
+  /// Export over an existing file asks first; canceling writes nothing, confirming writes.
   /// </summary>
   [Fact]
   public void Export_ExistingFile_AsksBeforeOverwrite()
@@ -943,7 +943,7 @@ public sealed class MapsPanelModelTests
     OpenOn(EnMapsTab.Export);
     _model.ExportName = "a";
 
-    // Act + Assert: Asked, nothing written; cancelled.
+    // Act + Assert: Asked, nothing written; canceled.
     _model.Export();
     Assert.True(_dialog.IsOpen);
     Assert.True(_dialog.HasCancel);
@@ -953,7 +953,7 @@ public sealed class MapsPanelModelTests
     Assert.Empty(_files.Writes);
     Assert.True(_model.IsOpen);
 
-    // Act + Assert: Asked again and confirmed: written (the check for the file runs in the background).
+    // Act + Assert: Asked again and confirmed: written; the update takes the result and closes the panel.
     _model.Export();
     _dialog.Confirm();
     _model.Update();
@@ -1019,7 +1019,7 @@ public sealed class MapsPanelModelTests
     _model.Export();
     _model.Update();
 
-    // Assert
+    // Assert: The notice names the file, nothing is reported as exported, and the panel stays open.
     Assert.Contains(@"C:\maps\new.lilmap", _dialog.Message);
     Assert.Empty(_target.Exports);
     Assert.True(_model.IsOpen);
@@ -1050,8 +1050,8 @@ public sealed class MapsPanelModelTests
   }
 
   /// <summary>
-  /// A correct directory entered after a replaced one makes the report outdated, so the export goes on at once (BUG-04).
-  /// It may be another directory, or the shown one confirmed with Enter.
+  /// A correct directory entered after a replaced one makes the report outdated, so the export goes on at once. It may be
+  /// another directory, or the shown one confirmed with Enter.
   /// </summary>
   /// <param name="directory">Directory entered second.</param>
   /// <param name="byFocusLoss">Whether it was entered by leaving the box.</param>
@@ -1091,7 +1091,7 @@ public sealed class MapsPanelModelTests
     // Act
     _model.Export();
 
-    // Assert
+    // Assert: The notice names the missing directory; nothing written.
     Assert.Contains(@"C:\maps\typo", _dialog.Message);
     Assert.Empty(_files.Writes);
   }
@@ -1112,7 +1112,7 @@ public sealed class MapsPanelModelTests
     _model.Export();
     _model.Update();
 
-    // Assert
+    // Assert: The notice names the default directory; nothing written.
     Assert.Equal(Home, _model.Directory);
     Assert.True(_dialog.IsOpen);
     Assert.Contains(Home, _dialog.Message);
@@ -1134,7 +1134,7 @@ public sealed class MapsPanelModelTests
     _model.Export();
     _model.Update();
 
-    // Assert
+    // Assert: Written at once.
     Assert.Single(_files.Writes);
   }
 
@@ -1157,7 +1157,7 @@ public sealed class MapsPanelModelTests
     DatMapsSettings settings = _model.Capture();
     _model.Open();
 
-    // Assert
+    // Assert: Saved, and the same after reopening.
     Assert.Equal(new DatMapsSettings { Tab = "Export", Directory = Sub }, settings);
     Assert.Equal(EnMapsTab.Export, _model.Tab);
     Assert.Equal(Sub, _model.Directory);
@@ -1177,7 +1177,7 @@ public sealed class MapsPanelModelTests
     // Act
     _model.Restore(new DatMapsSettings { Tab = tab });
 
-    // Assert
+    // Assert: The expected tab.
     Assert.Equal(expected, _model.Tab);
   }
 

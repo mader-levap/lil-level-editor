@@ -39,7 +39,7 @@ public sealed class DifficultyPresetsTests
     // Act: Collect values.
     int[] values = DifficultyPresets.All.Select(preset => preset.Value).ToArray();
 
-    // Assert: Unique, and each passes PropMain validation range.
+    // Assert: Unique, and each within the range that PropMain allows.
     Assert.Equal(values.Length, values.Distinct().Count());
     Assert.All(values, value => Assert.InRange(value, 0, PropMain.MaxDifficulty));
   }

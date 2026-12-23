@@ -121,7 +121,7 @@ public sealed class GraphVisHighlightFadeTests
   [Fact]
   public void Constructor_And_Reset_RejectInvalidArguments()
   {
-    // Act + Assert: Non-positive fade time, negative counts.
+    // Act + Assert: A fade time of zero, a negative node count.
     Assert.Throws<ArgumentOutOfRangeException>(() => new GraphVisHighlightFade(0f));
     Assert.Throws<ArgumentOutOfRangeException>(() => Create().Reset(-1, 0));
   }

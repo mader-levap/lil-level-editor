@@ -21,7 +21,7 @@ public sealed class LevelGenTimeFormatTests
   [InlineData(123_456_789_000L, "12345679 ms")]
   public void Milliseconds_WholeRounded(long ticks, string expected)
   {
-    // Act + Assert
+    // Act + Assert: Rounded, halves up.
     Assert.Equal(expected, LevelGenTimeFormat.Milliseconds(TimeSpan.FromTicks(ticks)));
   }
 
@@ -39,7 +39,7 @@ public sealed class LevelGenTimeFormatTests
       // Act
       string text = LevelGenTimeFormat.Milliseconds(TimeSpan.FromSeconds(12.5));
 
-      // Assert
+      // Assert: No group separator.
       Assert.Equal("12500 ms", text);
     }
     finally

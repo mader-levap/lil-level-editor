@@ -22,6 +22,9 @@ public sealed class InspectAppTests
     _actions = new InspectActions(new InspectApp(_editor.Gate, _editor.Host));
   }
 
+  /// <summary>
+  /// The application is described at any time.
+  /// </summary>
   [Fact]
   public async Task Info_DescribesTheApplication()
   {
@@ -29,7 +32,7 @@ public sealed class InspectAppTests
     _editor.IsModalOpen = true;
     InspectResponse answer = await _editor.Send(_actions, "app-info");
 
-    // Assert
+    // Assert: What the host tells, and the editor keeps running.
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
     JsonElement json = JsonDocument.Parse(answer.Json).RootElement;
     Assert.Equal("1.2.3", json.GetProperty("version").GetString());
@@ -40,6 +43,9 @@ public sealed class InspectAppTests
     Assert.Equal(0, _editor.Quits);
   }
 
+  /// <summary>
+  /// A minimized window can be restored at any time; a window that isn't minimized is reported as a conflict.
+  /// </summary>
   [Fact]
   public async Task Restore_OnlyAMinimizedWindow()
   {
@@ -59,6 +65,9 @@ public sealed class InspectAppTests
     Assert.Contains("not minimized", answer.Json);
   }
 
+  /// <summary>
+  /// Quitting begins only after the answer was sent, or the caller would never get it.
+  /// </summary>
   [Fact]
   public async Task Quit_OnlyAfterTheAnswer()
   {
@@ -78,10 +87,13 @@ public sealed class InspectAppTests
     _editor.Queue.Pump();
     await quitting;
 
-    // Assert
+    // Assert: Now it closes.
     Assert.Equal(1, _editor.Quits);
   }
 
+  /// <summary>
+  /// A refused request to quit leaves nothing that runs after the answer.
+  /// </summary>
   [Fact]
   public async Task Quit_Refused_NothingFollows()
   {
@@ -91,7 +103,7 @@ public sealed class InspectAppTests
     // Act
     InspectResponse answer = await _editor.Send(_actions, "editor/quit");
 
-    // Assert
+    // Assert: A conflict, and no work for later.
     Assert.Equal(InspectResponse.Conflict, answer.StatusCode);
     Assert.Null(answer.AfterSent);
   }

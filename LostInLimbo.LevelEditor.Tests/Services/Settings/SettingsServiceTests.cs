@@ -7,7 +7,7 @@ using LostInLimbo.LevelGen.Data.Prop;
 namespace LostInLimbo.LevelEditor.Tests.Services.Settings;
 
 /// <summary>
-/// Headless tests for <see cref="SettingsService"/>, on a temporary folder deleted afterwards.
+/// Headless tests for <see cref="SettingsService"/>, on a temporary folder deleted afterward.
 /// </summary>
 public sealed class SettingsServiceTests : IDisposable
 {

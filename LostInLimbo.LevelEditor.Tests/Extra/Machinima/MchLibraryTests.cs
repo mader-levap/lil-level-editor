@@ -5,7 +5,7 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Tests.Extra.Machinima;
 
 /// <summary>
-/// Tests for <see cref="MchLibrary"/> against a temporary folder (one per test, deleted afterwards).
+/// Tests for <see cref="MchLibrary"/> against a temporary folder (one per test, deleted afterward).
 /// </summary>
 public sealed class MchLibraryTests : IDisposable
 {
@@ -46,7 +46,7 @@ public sealed class MchLibraryTests : IDisposable
     Assert.Null(library.SelectedEntry);
   }
 
-  /// <summary>Valid and invalid files are listed, sorted by name; invalid ones carry the reason; other files are skipped.</summary>
+  /// <summary>Valid and invalid files are listed, invalid ones first and with the reason; other files are skipped.</summary>
   [Fact]
   public void Rescan_ListsValidAndInvalidSorted()
   {
@@ -59,7 +59,7 @@ public sealed class MchLibraryTests : IDisposable
     // Act: Scan.
     library.Rescan();
 
-    // Assert: Two entries, case-insensitive order, broken one with an error.
+    // Assert: Two entries; the broken one is first, under its file name and with an error.
     Assert.Equal(["A-broken.json", "b-valid.json"], library.Entries.Select(entry => entry.FileName));
     Assert.False(library.Entries[0].IsValid);
     Assert.NotNull(library.Entries[0].Error);
@@ -88,8 +88,7 @@ public sealed class MchLibraryTests : IDisposable
   }
 
   /// <summary>
-  /// A file named only ".json" is not listed, because the library does not accept its name; every listed file can be
-  /// deleted (BUG-08).
+  /// A file named only ".json" is not listed, because the library does not accept its name; every listed file can be deleted.
   /// </summary>
   [Fact]
   public void Rescan_FileNamedOnlyExtension_IsSkipped()

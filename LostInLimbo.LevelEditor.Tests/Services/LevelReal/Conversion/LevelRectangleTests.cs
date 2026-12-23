@@ -10,10 +10,10 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 /// </summary>
 public sealed class LevelRectangleTests
 {
-  /// <summary>Slack for rounding, metres.</summary>
+  /// <summary>Slack for rounding, meters.</summary>
   private const float Tolerance = 1e-5f;
 
-  /// <summary>Centre used by the tests.</summary>
+  /// <summary>Center used by the tests.</summary>
   private static readonly Vector3 Center = new(10, 20, 30);
 
   /// <summary>The six directions a rectangle can face.</summary>
@@ -54,7 +54,7 @@ public sealed class LevelRectangleTests
     // Act
     Vector3[] corners = CornersOf(new LevelRectangle(Center, normal, 0.6f, 0.2f));
 
-    // Assert: Opposite corners mirror each other about the centre.
+    // Assert: Opposite corners mirror each other about the center.
     AssertNear(Center + topLeft, corners[0], "Top left");
     AssertNear(Center - topLeft, corners[2], "Bottom right");
   }
@@ -118,7 +118,7 @@ public sealed class LevelRectangleTests
     float area = UnitRectangle.Indices.Chunk(3).Sum(triangle => Vector3.Cross(
       UnitRectangle.Corners[triangle[1]] - UnitRectangle.Corners[triangle[0]], UnitRectangle.Corners[triangle[2]] - UnitRectangle.Corners[triangle[0]]).Length() / 2);
 
-    // Assert
+    // Assert: The area of the unit rectangle, and all four corners used.
     Assert.Equal(1.0f, area, Tolerance);
     Assert.Equal(4, UnitRectangle.Indices.Distinct().Count());
   }
@@ -136,7 +136,7 @@ public sealed class LevelRectangleTests
     // Act
     Vector3[] corners = CornersOf(rectangle);
 
-    // Assert
+    // Assert: The corners' smallest and largest coordinates.
     AssertNear(corners.Aggregate(Vector3.Min), rectangle.Bounds.Minimum, "Minimum");
     AssertNear(corners.Aggregate(Vector3.Max), rectangle.Bounds.Maximum, "Maximum");
   }
@@ -178,29 +178,29 @@ public sealed class LevelRectangleTests
   [InlineData(float.PositiveInfinity)]
   public void New_BadSize_Throws(float size)
   {
-    // Act + Assert
+    // Act + Assert: Refused, naming the bad size.
     Assert.Equal("width", Assert.Throws<ArgumentOutOfRangeException>(() => new LevelRectangle(Center, Vector3.UnitX, size, 1)).ParamName);
     Assert.Equal("height", Assert.Throws<ArgumentOutOfRangeException>(() => new LevelRectangle(Center, Vector3.UnitX, 1, size)).ParamName);
   }
 
   /// <summary>
-  /// One metre that came out slightly larger through rounding is accepted.
+  /// One meter that came out slightly larger through rounding is accepted.
   /// </summary>
   [Fact]
   public void New_OneMetreWithRounding_IsAccepted()
   {
-    // Arrange: The difference of two positions far from the origin.
+    // Arrange: As the difference of two positions far from the origin can come out.
     float size = 1.00003f;
 
     // Act
     var rectangle = new LevelRectangle(Center, Vector3.UnitX, size, size);
 
-    // Assert
+    // Assert: Kept as given.
     Assert.Equal((size, size), (rectangle.Width, rectangle.Height));
   }
 
   /// <summary>
-  /// A centre that is not finite is refused.
+  /// A center that is not finite is refused.
   /// </summary>
   [Fact]
   public void New_CentreNotFinite_Throws() =>

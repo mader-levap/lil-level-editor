@@ -6,7 +6,7 @@ using LostInLimbo.LevelGen.Data.Result;
 namespace LostInLimbo.LevelEditor.Tests.Services.Maps;
 
 /// <summary>
-/// Headless tests for <see cref="WorldFileWriter"/>, on a temporary folder deleted afterwards.
+/// Headless tests for <see cref="WorldFileWriter"/>, on a temporary folder deleted afterward.
 /// </summary>
 public sealed class WorldFileWriterTests : IDisposable
 {

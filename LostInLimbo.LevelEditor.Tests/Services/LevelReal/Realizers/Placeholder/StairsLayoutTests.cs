@@ -11,7 +11,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder
 /// </summary>
 public sealed class StairsLayoutTests
 {
-  /// <summary>Tolerance for float comparisons, metres.</summary>
+  /// <summary>Tolerance for float comparisons, meters.</summary>
   private const float Tolerance = 1e-4f;
 
   /// <summary>The placeholder's staircase: 1 wide, 5 long, a 3 m rise.</summary>
@@ -43,7 +43,7 @@ public sealed class StairsLayoutTests
   [InlineData(0.01f, 1)]
   public void StepCount_IsCeilOfRiseOverMaxRiser(float rise, int expected)
   {
-    // Act + Assert
+    // Act + Assert: The library's count.
     Assert.True(StairsLayout.StepCount(rise) == expected, $"Rise {rise}: {StairsLayout.StepCount(rise)} steps, expected {expected}.");
   }
 
@@ -53,7 +53,7 @@ public sealed class StairsLayoutTests
   [Fact]
   public void StepCountAndLayout_BadSizes_Throw()
   {
-    // Act + Assert
+    // Act + Assert: Refused.
     Assert.Throws<ArgumentOutOfRangeException>(() => StairsLayout.StepCount(0.0f));
     Assert.Throws<ArgumentOutOfRangeException>(() => StairsLayout.StepCount(float.NaN));
     Assert.Throws<ArgumentOutOfRangeException>(() => StairsLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, Scale with { X = 0.0f }));
@@ -61,9 +61,9 @@ public sealed class StairsLayoutTests
   }
 
   /// <summary>
-  /// Stairs narrowed beside a wall are as wide as their scale says, centred on the pivot.
+  /// Stairs narrowed beside a wall are as wide as their scale says, centered on the pivot.
   /// </summary>
-  /// <param name="width">Stairs width, metres.</param>
+  /// <param name="width">Stairs width, meters.</param>
   [Theory]
   [InlineData(0.75f)]
   [InlineData(0.925f)]
@@ -141,7 +141,7 @@ public sealed class StairsLayoutTests
     // Act
     StairsParts stairs = StairsLayout.Layout(NumVector3.Zero, rotation, Scale);
 
-    // Assert: The first step starts at X 0, the last ends at X 5 just below the full rise; all within Y ±0.5.
+    // Assert: The first step starts at X 0, within Y ±0.5; the last ends at X 5, just below the full rise.
     (NumVector3 firstMin, NumVector3 firstMax) = Bounds(stairs.Steps[0]);
     (NumVector3 lastMin, NumVector3 lastMax) = Bounds(stairs.Steps[^1]);
     Assert.True(Near(firstMin.X, 0.0f) && firstMax.X < lastMin.X, $"First step X {firstMin.X}..{firstMax.X}, last from {lastMin.X}.");

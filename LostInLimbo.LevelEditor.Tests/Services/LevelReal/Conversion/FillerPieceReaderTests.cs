@@ -77,7 +77,7 @@ public sealed class FillerPieceReaderTests
   }
 
   /// <summary>
-  /// A zero or non-finite size is reported, not drawn.
+  /// A size that is zero, negative or not a number is reported, not drawn.
   /// </summary>
   [Theory]
   [InlineData(0.0f)]

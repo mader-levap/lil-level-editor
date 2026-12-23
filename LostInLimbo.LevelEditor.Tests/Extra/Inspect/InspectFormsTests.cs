@@ -40,6 +40,9 @@ public sealed class InspectFormsTests
     return JsonDocument.Parse(response.Json).RootElement;
   }
 
+  /// <summary>
+  /// The values of the generation forms are told together with the possible ones; reading changes nothing.
+  /// </summary>
   [Fact]
   public async Task Forms_TellsValuesAndChoices()
   {
@@ -53,7 +56,7 @@ public sealed class InspectFormsTests
     // Act
     JsonElement answer = await Ok("forms");
 
-    // Assert
+    // Assert: Values as in the forms, the seed with its spaces, and all choices.
     Assert.False(answer.GetProperty("canChange").GetBoolean());
     Assert.Equal(" mordor ", answer.GetProperty("seed").GetString());
     Assert.False(answer.GetProperty("randomSeed").GetBoolean());
@@ -65,6 +68,9 @@ public sealed class InspectFormsTests
     Assert.Empty(_editor.LevelGen.FormChanges);
   }
 
+  /// <summary>
+  /// A blank seed means a random one, and a builder chosen in a form that is switched off means "auto".
+  /// </summary>
   [Theory]
   [InlineData(null)]
   [InlineData("")]
@@ -81,13 +87,16 @@ public sealed class InspectFormsTests
     // Act
     JsonElement answer = await Ok("forms");
 
-    // Assert
+    // Assert: Neither the blank text nor the builder of the form is told.
     Assert.True(answer.GetProperty("canChange").GetBoolean());
     Assert.True(answer.GetProperty("randomSeed").GetBoolean());
     Assert.False(answer.TryGetProperty("seed", out _));
     Assert.Equal("auto", answer.GetProperty("graphBuilder").GetString());
   }
 
+  /// <summary>
+  /// Only given values change, and each answer has the forms as they are now.
+  /// </summary>
   [Fact]
   public async Task SetForms_ChangesWhatIsGivenAndAnswersWithNewValues()
   {
@@ -105,6 +114,9 @@ public sealed class InspectFormsTests
     Assert.Equal("Simple", random.GetProperty("graphBuilder").GetString());
   }
 
+  /// <summary>
+  /// A wrong value, or none at all, is refused with a message that helps.
+  /// </summary>
   [Theory]
   [InlineData("", "", "at least one parameter")]
   [InlineData("seed", "", "no value")]
@@ -115,12 +127,15 @@ public sealed class InspectFormsTests
     // Act
     InspectResponse response = await _editor.Send(_actions, "set-forms", name.Length == 0 ? [] : [(name, value)]);
 
-    // Assert
+    // Assert: Refused, forms untouched.
     Assert.Equal(InspectResponse.BadRequest, response.StatusCode);
     Assert.Contains(message, response.Json);
     Assert.Empty(_editor.LevelGen.FormChanges);
   }
 
+  /// <summary>
+  /// When the control doesn't accept the values, the caller gets its reason and a matching status code.
+  /// </summary>
   [Theory]
   [InlineData(EnLevelGenCommandOutcome.InvalidInputs, InspectResponse.BadRequest)]
   [InlineData(EnLevelGenCommandOutcome.Refused, InspectResponse.Conflict)]
@@ -132,7 +147,7 @@ public sealed class InspectFormsTests
     // Act
     InspectResponse response = await _editor.Send(_actions, "set-forms", ("seed", "7"));
 
-    // Assert
+    // Assert: The control's reason, not a general one.
     Assert.Equal(statusCode, response.StatusCode);
     Assert.Contains("Because.", response.Json);
   }

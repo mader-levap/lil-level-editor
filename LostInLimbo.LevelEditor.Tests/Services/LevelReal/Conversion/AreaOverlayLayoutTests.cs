@@ -62,7 +62,7 @@ public sealed class AreaOverlayLayoutTests
   }
 
   /// <summary>
-  /// Bars lie on the edges of the grown box: their centres span exactly the grown box.
+  /// Bars lie on the edges of the grown box: their centers span exactly the grown box.
   /// </summary>
   [Fact]
   public void Bars_Centres_SpanGrownBox()
@@ -74,7 +74,7 @@ public sealed class AreaOverlayLayoutTests
     // Act: The bars.
     IReadOnlyList<LevelBox> bars = AreaOverlayLayout.Bars(Box, grow);
 
-    // Assert: The bounding box of the bar centres is the grown box.
+    // Assert: The bounding box of the bar centers is the grown box.
     var min = new Vector3(bars.Min(bar => bar.Center.X), bars.Min(bar => bar.Center.Y), bars.Min(bar => bar.Center.Z));
     var max = new Vector3(bars.Max(bar => bar.Center.X), bars.Max(bar => bar.Center.Y), bars.Max(bar => bar.Center.Z));
     AssertNear(new Vector3(-0.15f, -0.15f, -3.15f), min);

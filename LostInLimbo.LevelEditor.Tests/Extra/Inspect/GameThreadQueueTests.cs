@@ -13,6 +13,9 @@ public sealed class GameThreadQueueTests
   /// <summary>Queue under test.</summary>
   private readonly GameThreadQueue _queue = new();
 
+  /// <summary>
+  /// All waiting work is done in one pump, in the order it came, on the thread that pumps.
+  /// </summary>
   [Fact]
   public async Task Pump_DoesWaitingWorkInOrderOnItsThread()
   {
@@ -34,6 +37,9 @@ public sealed class GameThreadQueueTests
     Assert.Equal("b", await second);
   }
 
+  /// <summary>
+  /// Work handed in by other work waits for the next pump.
+  /// </summary>
   [Fact]
   public async Task Pump_WorkHandedInMeanwhile_WaitsForNextPump()
   {
@@ -51,6 +57,9 @@ public sealed class GameThreadQueueTests
     Assert.Equal(5, await inner);
   }
 
+  /// <summary>
+  /// A failure reaches its own caller only: neither the pump nor other work notices.
+  /// </summary>
   [Fact]
   public async Task Pump_WorkThrows_CallerGetsItAndOthersGoOn()
   {
@@ -61,12 +70,15 @@ public sealed class GameThreadQueueTests
     // Act: The pump itself does not throw.
     _queue.Pump();
 
-    // Assert
+    // Assert: The first caller gets the exception, the second its result.
     var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => failing);
     Assert.Equal("boom", exception.Message);
     Assert.Equal(1, await good);
   }
 
+  /// <summary>
+  /// Work whose caller has given up waiting is not done anymore.
+  /// </summary>
   [Fact]
   public async Task Run_Timeout_WorkIsNeverDone()
   {
@@ -81,6 +93,9 @@ public sealed class GameThreadQueueTests
     Assert.False(done);
   }
 
+  /// <summary>
+  /// A <see cref="TimeoutException"/> thrown by the work itself is not mistaken for one of the queue.
+  /// </summary>
   [Fact]
   public async Task Run_WorkThrowsTimeoutException_IsPassedOn()
   {
@@ -94,6 +109,9 @@ public sealed class GameThreadQueueTests
     Assert.Equal("mine", (await Assert.ThrowsAsync<TimeoutException>(() => work)).Message);
   }
 
+  /// <summary>
+  /// Closing ends every wait, also of work handed in later.
+  /// </summary>
   [Fact]
   public async Task Close_FailsWaitingAndLaterWork()
   {

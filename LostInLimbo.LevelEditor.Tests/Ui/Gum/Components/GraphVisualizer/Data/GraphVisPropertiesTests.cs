@@ -55,7 +55,7 @@ public sealed class GraphVisPropertiesTests
   }
 
   /// <summary>
-  /// Verifies that the source can be changed afterwards without affecting the properties.
+  /// Verifies that the source can be changed afterward without affecting the properties.
   /// </summary>
   [Fact]
   public void Constructor_CopiesSource()

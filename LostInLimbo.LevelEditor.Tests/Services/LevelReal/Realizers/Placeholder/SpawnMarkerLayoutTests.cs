@@ -14,7 +14,7 @@ public sealed class SpawnMarkerLayoutTests
   /// <summary>Tolerance for float comparisons.</summary>
   private const float Tolerance = 1e-5f;
 
-  /// <summary>The spawn's type box: 0.6 × 0.6 × 1.8 m, pivot at the bottom centre.</summary>
+  /// <summary>The spawn's type box: 0.6 × 0.6 × 1.8 m, pivot at the bottom center.</summary>
   private static readonly EntityPieceData Spawn = new(1, "debug.ent.spawn.start", new NumVector3(-0.3f, -0.3f, 0.0f), new NumVector3(0.3f, 0.3f, 1.8f), []);
 
   /// <summary>Asserts two Stride vectors are equal within <see cref="Tolerance"/>.</summary>
@@ -22,7 +22,7 @@ public sealed class SpawnMarkerLayoutTests
     => Assert.True(Vector3.Distance(expected, actual) < Tolerance, $"Expected {expected}, got {actual}.");
 
   /// <summary>
-  /// The capsule fills the type box: centred in it, scaled to width × height / 2 × depth (unit capsule is 2 tall).
+  /// The capsule fills the type box: centered in it, scaled to width × height / 2 × depth (unit capsule is 2 tall).
   /// </summary>
   [Fact]
   public void Layout_CapsuleFillsBox()
@@ -30,7 +30,7 @@ public sealed class SpawnMarkerLayoutTests
     // Act
     SpawnMarkerParts parts = SpawnMarkerLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, Spawn);
 
-    // Assert: Centre at half height; Stride scale (0.6, 0.9, 0.6).
+    // Assert: Center at half height; Stride scale (0.6, 0.9, 0.6).
     AssertNear(new Vector3(0.0f, 0.9f, 0.0f), parts.Capsule.Center);
     AssertNear(new Vector3(0.6f, 0.9f, 0.6f), parts.Capsule.Scale);
   }

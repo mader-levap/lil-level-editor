@@ -86,6 +86,9 @@ public sealed class InspectMachinimaTests : IDisposable
 
   #region List and selection
 
+  /// <summary>
+  /// The list has the details of every animation, and the reason why a file is unusable.
+  /// </summary>
   [Fact]
   public async Task List_TellsAnimationsAndProblems()
   {
@@ -115,17 +118,23 @@ public sealed class InspectMachinimaTests : IDisposable
     Assert.False(answer.TryGetProperty("selected", out _));
   }
 
+  /// <summary>
+  /// New files are found by a refresh, as in the panel, not by reading the list.
+  /// </summary>
   [Fact]
   public async Task Refresh_FindsNewFiles_ListAloneDoesNot()
   {
     // Arrange
     Write("new.json", $$"""{ "name": "New", "tracks": {{Track}} }""");
 
-    // Act + Assert
+    // Act + Assert: Unknown at first, there after the refresh.
     Assert.DoesNotContain("new.json", FilesOf(await Ok("machinima")));
     Assert.Contains("new.json", FilesOf(await Ok("machinima/refresh")));
   }
 
+  /// <summary>
+  /// An animation can be selected by its file name, and deselected.
+  /// </summary>
   [Fact]
   public async Task Select_AndDeselect()
   {
@@ -136,13 +145,16 @@ public sealed class InspectMachinimaTests : IDisposable
     Assert.Null(_editor.Machinima.SelectedFileName);
   }
 
+  /// <summary>
+  /// A request that names no listed file, or not exactly one action, keeps the selection.
+  /// </summary>
   [Fact]
   public async Task Select_BadRequest_KeepsSelection()
   {
     // Arrange
     _editor.Machinima.Select("fly.json");
 
-    // Act + Assert
+    // Act + Assert: Refused with a message that helps.
     await Refused(InspectResponse.NotFound, "no animation 'none.json'", "machinima/select", ("file", "none.json"));
     await Refused(InspectResponse.BadRequest, "without folders", "machinima/select", ("file", "fly"));
     await Refused(InspectResponse.BadRequest, "either", "machinima/select");
@@ -155,6 +167,9 @@ public sealed class InspectMachinimaTests : IDisposable
 
   #region Playback
 
+  /// <summary>
+  /// The answers to play and stop come when the player has followed.
+  /// </summary>
   [Fact]
   public async Task PlayAndStop_AnswerOnceThePlayerFollowed()
   {
@@ -162,23 +177,29 @@ public sealed class InspectMachinimaTests : IDisposable
     _editor.Machinima.Select("circle.json");
     _editor.PlayerDelay = 5;
 
-    // Act + Assert
+    // Act + Assert: Playing, then stopped, both in the answer and in fact.
     Assert.True((await Ok("machinima/play")).GetProperty("playing").GetBoolean());
     Assert.True(_editor.IsPlaying);
     Assert.False((await Ok("machinima/stop")).GetProperty("playing").GetBoolean());
     Assert.False(_editor.IsPlaying);
   }
 
+  /// <summary>
+  /// Without a usable selected animation, playing is refused.
+  /// </summary>
   [Fact]
   public async Task Play_NothingUsableSelected_IsConflict()
   {
-    // Act + Assert
+    // Act + Assert: First nothing is selected, then a broken file.
     await Refused(InspectResponse.Conflict, "No animation is selected", "machinima/play");
     _editor.Machinima.Select("broken.json");
     await Refused(InspectResponse.Conflict, "'broken.json' is not a usable animation: ", "machinima/play");
     Assert.False(_editor.Playback.IsPlayRequested);
   }
 
+  /// <summary>
+  /// While a machinima plays, another start is refused, and the message tells how to stop.
+  /// </summary>
   [Fact]
   public async Task Play_AlreadyPlaying_TellsTheWayOut()
   {
@@ -191,6 +212,9 @@ public sealed class InspectMachinimaTests : IDisposable
     Assert.False(_editor.Playback.IsPlayRequested);
   }
 
+  /// <summary>
+  /// A request to play that no player follows is taken back.
+  /// </summary>
   [Fact]
   public async Task Play_PlayerDoesNotReact_RequestTakenBack()
   {
@@ -203,10 +227,13 @@ public sealed class InspectMachinimaTests : IDisposable
     Assert.False(_editor.Playback.IsPlayRequested);
   }
 
+  /// <summary>
+  /// Stopping while nothing plays is a conflict.
+  /// </summary>
   [Fact]
   public async Task Stop_NothingPlays_IsConflict()
   {
-    // Act + Assert
+    // Act + Assert: Refused with the reason.
     await Refused(InspectResponse.Conflict, "No machinima plays", "machinima/stop");
   }
 
@@ -214,6 +241,9 @@ public sealed class InspectMachinimaTests : IDisposable
 
   #region Delete
 
+  /// <summary>
+  /// Deleting removes one file, keeps the selection of another one, and is reported to the user.
+  /// </summary>
   [Fact]
   public async Task Delete_RemovesOnlyThatFileAndTellsTheUser()
   {
@@ -223,13 +253,16 @@ public sealed class InspectMachinimaTests : IDisposable
     // Act
     JsonElement answer = await Ok("machinima/delete", ("file", "Fly.json"));
 
-    // Assert
+    // Assert: Gone from the list and the folder, everything else kept, reported with its path.
     Assert.Equal(["broken.json", "circle.json"], FilesOf(answer));
     Assert.Equal("circle.json", answer.GetProperty("selected").GetString());
     Assert.Equal(["broken.json", "circle.json"], Directory.GetFiles(_editor.Machinima.FolderPath).Select(Path.GetFileName).Order());
     Assert.Equal([PathOf("fly.json")], _editor.LevelGen.Deletions);
   }
 
+  /// <summary>
+  /// Only a file of the list can be deleted: no other path, no other file type and no pattern.
+  /// </summary>
   [Theory]
   [InlineData(@"..\outside.json", InspectResponse.BadRequest)]
   [InlineData(@"sub/inside.json", InspectResponse.BadRequest)]
@@ -240,33 +273,39 @@ public sealed class InspectMachinimaTests : IDisposable
   [InlineData("unlisted.json", InspectResponse.NotFound)]
   public async Task Delete_NotAListedAnimation_DeletesNothing(string file, int statusCode)
   {
-    // Arrange: Files the names would hit.
+    // Arrange: Files that some of the names would hit.
     Directory.CreateDirectory(PathOf("sub"));
     Write(@"sub\inside.json", "");
     Write("notes.txt", "");
     Write("unlisted.json", ""); // not there when the folder was scanned
     int before = Directory.GetFiles(_editor.Machinima.FolderPath, "*", SearchOption.AllDirectories).Length;
 
-    // Act + Assert
+    // Act + Assert: Refused, all files still there, nothing reported.
     await Refused(statusCode, "file", "machinima/delete", ("file", file));
     Assert.Equal(before, Directory.GetFiles(_editor.Machinima.FolderPath, "*", SearchOption.AllDirectories).Length);
     Assert.Empty(_editor.LevelGen.Deletions);
   }
 
+  /// <summary>
+  /// Without a file name nothing is deleted.
+  /// </summary>
   [Fact]
   public async Task Delete_WithoutFile_IsBadRequest()
   {
-    // Act + Assert
+    // Act + Assert: Refused with the name of the missing parameter.
     await Refused(InspectResponse.BadRequest, "'file' is required", "machinima/delete");
   }
 
+  /// <summary>
+  /// A file that cannot be deleted is a conflict and isn't reported as deleted.
+  /// </summary>
   [Fact]
   public async Task Delete_FileInUse_IsConflictAndNotReported()
   {
     // Arrange: Another program has the file open.
     using FileStream open = new(PathOf("fly.json"), FileMode.Open, FileAccess.Read, FileShare.None);
 
-    // Act + Assert
+    // Act + Assert: Refused, the file is kept.
     await Refused(InspectResponse.Conflict, "could not be deleted", "machinima/delete", ("file", "fly.json"));
     Assert.True(File.Exists(PathOf("fly.json")));
     Assert.Empty(_editor.LevelGen.Deletions);

@@ -3,7 +3,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.Common;
 namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.Common;
 
 /// <summary>
-/// Headless tests for <see cref="GumFocus"/> pure decision functions (camera right-look gate).
+/// Headless tests for <see cref="GumFocus"/> pure decision functions (keyboard capture and camera right-look gate).
 /// These tests never initialize Gum or the engine.
 /// </summary>
 public sealed class GumFocusTests

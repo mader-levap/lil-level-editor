@@ -70,7 +70,7 @@ public sealed class LevelEntitiesTests
     // Act
     LevelEntities.SpawnRectangles(new Entity("Chunk"), "Walls", FakeModel(), Rectangles, new FakeInstances(), new Material(), ref bounds);
 
-    // Assert: x from the floor strip to the wall, y from what was there to the wall's top, z to the strip's end.
+    // Assert: In x from the floor strip to the wall, in y from what was there to the wall's top, in z to the strip's end.
     BoundingBox expected = Rectangles.Aggregate(before, (box, rectangle) => BoundingBox.Merge(box, rectangle.Bounds));
     Assert.Equal(expected, bounds);
     Assert.Equal(new Vector3(-4.1f, -9, 0), bounds.Minimum);
@@ -87,7 +87,7 @@ public sealed class LevelEntitiesTests
     var parent = new Entity("Chunk");
     BoundingBox bounds = BoundingBox.Empty;
 
-    // Act + Assert
+    // Act + Assert: Refused, with nothing changed.
     Assert.Throws<ArgumentException>(() => LevelEntities.SpawnRectangles(parent, "Walls", FakeModel(), [], new FakeInstances(), new Material(), ref bounds));
     Assert.Empty(parent.Transform.Children);
     Assert.Equal(BoundingBox.Empty, bounds);
@@ -114,7 +114,7 @@ public sealed class LevelEntitiesTests
     // Act
     LevelEntities.ReleaseInstances(space);
 
-    // Assert
+    // Assert: The space's own groups are freed once, the other space's isn't.
     Assert.Equal([1, 1, 1, 0], new[] { own, first, nested, other }.Select(instances => instances.DisposeCount));
   }
 }

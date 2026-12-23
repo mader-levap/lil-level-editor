@@ -23,6 +23,9 @@ public sealed class InspectUiTests
     _actions = new InspectActions(new InspectUi(_editor.Gate, _editor.Host));
   }
 
+  /// <summary>
+  /// The state of the UI has the open menu page, the dialog and the overlay; reading does nothing else.
+  /// </summary>
   [Fact]
   public async Task State_ReportsDialog()
   {
@@ -32,7 +35,7 @@ public sealed class InspectUiTests
     // Act
     InspectResponse answer = await _editor.Send(_actions, "ui/state");
 
-    // Assert
+    // Assert: Everything the UI told.
     JsonElement json = JsonDocument.Parse(answer.Json).RootElement;
     Assert.Equal(InspectResponse.Ok, answer.StatusCode);
     Assert.Equal("Maps", json.GetProperty("menu").GetString());
@@ -42,6 +45,9 @@ public sealed class InspectUiTests
     Assert.Empty(_editor.Ui.Calls);
   }
 
+  /// <summary>
+  /// The answer to a dialog is passed on with the dialog's id, so that it cannot hit another dialog.
+  /// </summary>
   [Theory]
   [InlineData("confirm", true)]
   [InlineData("CANCEL", false)]
@@ -50,11 +56,14 @@ public sealed class InspectUiTests
     // Act
     InspectResponse response = await _editor.Send(_actions, "dialog/answer", ("id", "4"), ("answer", answer));
 
-    // Assert
+    // Assert: Given once, in any case of the word.
     Assert.True(response.StatusCode == InspectResponse.Ok, response.Json);
     Assert.Equal([$"answer 4 {confirm}"], _editor.Ui.Calls);
   }
 
+  /// <summary>
+  /// A dialog is answered only with an id and one of the two answers.
+  /// </summary>
   [Theory]
   [InlineData("4", null)]
   [InlineData("4", "yes")]
@@ -66,11 +75,14 @@ public sealed class InspectUiTests
     if (id != null) parameters.Add(("id", id));
     if (answer != null) parameters.Add(("answer", answer));
 
-    // Act + Assert
+    // Act + Assert: Refused, nothing passed on.
     Assert.Equal(InspectResponse.BadRequest, (await _editor.Send(_actions, "dialog/answer", [.. parameters])).StatusCode);
     Assert.Empty(_editor.Ui.Calls);
   }
 
+  /// <summary>
+  /// An overlay is shown by its name; "none" closes it.
+  /// </summary>
   [Theory]
   [InlineData("LevelInfo", "LevelInfo")]
   [InlineData("machinima", "Machinima")]
@@ -86,6 +98,9 @@ public sealed class InspectUiTests
     Assert.Equal(expected, JsonDocument.Parse(answer.Json).RootElement.GetProperty("overlay").GetString());
   }
 
+  /// <summary>
+  /// A name that is missing or belongs to no overlay is refused.
+  /// </summary>
   [Theory]
   [InlineData(null)]
   [InlineData("")]
@@ -96,11 +111,14 @@ public sealed class InspectUiTests
     // Act: Missing, empty, no overlay, and the number of one.
     InspectResponse answer = await _editor.Send(_actions, "show-overlay", name == null ? [] : [("overlay", name)]);
 
-    // Assert
+    // Assert: Refused, nothing shown.
     Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
     Assert.Empty(_editor.Ui.Calls);
   }
 
+  /// <summary>
+  /// The main menu is opened on the page that is named.
+  /// </summary>
   [Theory]
   [InlineData("main", "Main")]
   [InlineData("Options", "Options")]
@@ -110,11 +128,14 @@ public sealed class InspectUiTests
     // Act
     InspectResponse answer = await _editor.Send(_actions, "menu/open", ("page", name));
 
-    // Assert
+    // Assert: Opened once, on that page.
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
     Assert.Equal([$"open menu {expected}"], _editor.Ui.Calls);
   }
 
+  /// <summary>
+  /// A page that is missing or doesn't exist is refused; "Closed" is a state of the menu, not a page.
+  /// </summary>
   [Theory]
   [InlineData(null)]
   [InlineData("Closed")]
@@ -124,11 +145,14 @@ public sealed class InspectUiTests
     // Act
     InspectResponse answer = await _editor.Send(_actions, "menu/open", name == null ? [] : [("page", name)]);
 
-    // Assert
+    // Assert: Refused, nothing opened.
     Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
     Assert.Empty(_editor.Ui.Calls);
   }
 
+  /// <summary>
+  /// When the UI refuses an action, the caller gets a conflict with the UI's reason.
+  /// </summary>
   [Fact]
   public async Task Refusal_IsConflictWithReason()
   {
@@ -138,7 +162,7 @@ public sealed class InspectUiTests
     // Act
     InspectResponse answer = await _editor.Send(_actions, "menu/close");
 
-    // Assert
+    // Assert: The reason is in the answer.
     Assert.Equal(InspectResponse.Conflict, answer.StatusCode);
     Assert.Contains("Not open.", answer.Json);
   }

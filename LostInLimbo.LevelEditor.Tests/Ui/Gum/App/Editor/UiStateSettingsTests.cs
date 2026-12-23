@@ -93,7 +93,7 @@ public sealed class UiStateSettingsTests
     // Arrange
     var settings = new DatUiSettings { Realizer = " second REALIZER " };
 
-    // Act + Assert
+    // Act + Assert: The realizer's own spelling.
     Assert.Equal(SecondRealizer, UiStateSettings.RestoreRealizer(settings, [FirstRealizer, SecondRealizer]));
   }
 
@@ -110,7 +110,7 @@ public sealed class UiStateSettingsTests
     // Arrange
     var settings = new DatUiSettings { Realizer = name };
 
-    // Act + Assert
+    // Act + Assert: The first realizer.
     Assert.Equal(FirstRealizer, UiStateSettings.RestoreRealizer(settings, [FirstRealizer, SecondRealizer]));
   }
 
@@ -120,7 +120,7 @@ public sealed class UiStateSettingsTests
   [Fact]
   public void RestoreRealizer_NoRealizers_Throws()
   {
-    // Act + Assert
+    // Act + Assert: Refused.
     Assert.Throws<ArgumentException>(() => UiStateSettings.RestoreRealizer(DatUiSettings.Default, []));
   }
 
@@ -158,7 +158,7 @@ public sealed class UiStateSettingsTests
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All,
                                                      FirstRealizer, RenderingEffects.Default, daylight);
 
-    // Assert
+    // Assert: The same state.
     Assert.Equal(daylight, settings.Daylight);
   }
 
@@ -168,7 +168,7 @@ public sealed class UiStateSettingsTests
   [Fact]
   public void RestoreRenderingEffects_Default_AllOn()
   {
-    // Act + Assert
+    // Act + Assert: The effects' defaults, which are all on.
     Assert.Equal(RenderingEffects.Default, UiStateSettings.RestoreRenderingEffects(DatUiSettings.Default));
   }
 

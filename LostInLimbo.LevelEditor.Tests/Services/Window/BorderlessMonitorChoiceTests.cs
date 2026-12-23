@@ -20,12 +20,12 @@ public sealed class BorderlessMonitorChoiceTests
     // Act
     MonitorArea chosen = BorderlessMonitorChoice.Choose(Main, Main, Main);
 
-    // Assert
+    // Assert: The covered monitor.
     Assert.Equal(Main, chosen);
   }
 
   /// <summary>
-  /// The covered monitor got a lower resolution, and the old window now overlaps the neighbour most: the window still
+  /// The covered monitor got a lower resolution, and the old window now overlaps the neighbor most: the window still
   /// follows its own monitor.
   /// </summary>
   [Fact]
@@ -35,7 +35,7 @@ public sealed class BorderlessMonitorChoiceTests
     MonitorArea shrunk = Main with { Bounds = new ScreenRect(0, 0, 1920, 1080) };
     MonitorArea neighbour = Side with { Bounds = new ScreenRect(1920, 0, 2560, 1440) };
 
-    // Act: Windows says that the window is on the neighbour.
+    // Act: Windows says that the window is on the neighbor.
     MonitorArea chosen = BorderlessMonitorChoice.Choose(Main, shrunk, neighbour);
 
     // Assert: The shrunk monitor.
@@ -46,13 +46,13 @@ public sealed class BorderlessMonitorChoiceTests
   [Fact]
   public void Choose_CoveredMonitorMoved_NewPlace()
   {
-    // Arrange: The side monitor moved to the left edge of a smaller main monitor.
+    // Arrange: The main monitor got smaller, so the side monitor moved left, to its new right edge.
     MonitorArea moved = Side with { Bounds = new ScreenRect(1920, 0, 2560, 1440) };
 
     // Act
     MonitorArea chosen = BorderlessMonitorChoice.Choose(Side, moved, moved);
 
-    // Assert
+    // Assert: The side monitor at its new place.
     Assert.Equal(moved, chosen);
   }
 
@@ -66,7 +66,7 @@ public sealed class BorderlessMonitorChoiceTests
     // Act
     MonitorArea chosen = BorderlessMonitorChoice.Choose(Main, renewed, renewed);
 
-    // Assert
+    // Assert: The monitor with the new handle.
     Assert.Equal(renewed, chosen);
   }
 
@@ -77,7 +77,7 @@ public sealed class BorderlessMonitorChoiceTests
     // Act
     MonitorArea chosen = BorderlessMonitorChoice.Choose(Side, null, Main);
 
-    // Assert
+    // Assert: The monitor the window is on now.
     Assert.Equal(Main, chosen);
   }
 
@@ -88,7 +88,7 @@ public sealed class BorderlessMonitorChoiceTests
     // Act
     MonitorArea chosen = BorderlessMonitorChoice.Choose(Main, Main, Side);
 
-    // Assert
+    // Assert: The monitor the window was moved to.
     Assert.Equal(Side, chosen);
   }
 }

@@ -169,8 +169,7 @@ public sealed class OverlaySwitcherTests
   }
 
   /// <summary>
-  /// Verifies that replacing the view of the open overlay hides the old view and shows the new one
-  /// (used when a UGS overlay is swapped for its Gum port).
+  /// Verifies that replacing the view of the open overlay hides the old view and shows the new one.
   /// </summary>
   [Fact]
   public void Register_ReplacingCurrentView_HidesOldAndShowsNew()

@@ -57,7 +57,7 @@ public sealed class ImportedFormSettingsTests
           // Act
           ImportedFormSettings form = For(inputs);
 
-          // Assert
+          // Assert: Same properties; the override only when needed; a run from the forms has the same inputs.
           string name = $"{preset.Name}, seed '{seed}', forced {forced}";
           Assert.True(form.Settings.Properties == props, $"{name}: {form.Settings.Properties}");
           Assert.True(form.Settings.Configuration.Active == (forced != null && forced != generated), $"{name}: {form.Settings.Configuration}");
@@ -85,7 +85,7 @@ public sealed class ImportedFormSettingsTests
       // Act
       ImportedFormSettings form = For(Inputs(PropMain.Default with { TextSeed = seed }, forced));
 
-      // Assert
+      // Assert: Seed as in the map, the map's builder without the override, nothing reported.
       Assert.Equal(seed, form.Settings.Properties.TextSeed);
       Assert.Equal(new DatConfigFormSettings { Active = false, GraphBuilder = forced }, form.Settings.Configuration);
       Assert.False(form.GivesOtherMap);
@@ -101,7 +101,7 @@ public sealed class ImportedFormSettingsTests
     // Act
     ImportedFormSettings form = For(Inputs(PropMain.Default with { TextSeed = "mordor", Difficulty = 7 }));
 
-    // Assert
+    // Assert: The first preset, and another map reported.
     Assert.Equal(PropMain.Default with { TextSeed = "mordor", Difficulty = DifficultyPresets.All[0].Value }, form.Settings.Properties);
     Assert.False(form.Settings.Configuration.Active);
     Assert.True(form.GivesOtherMap);
@@ -120,7 +120,7 @@ public sealed class ImportedFormSettingsTests
     // Act
     ImportedFormSettings form = For(inputs with { Config = config });
 
-    // Assert
+    // Assert: Properties as in the map, and another map reported.
     Assert.Equal(inputs.Props, form.Settings.Properties);
     Assert.False(form.Settings.Configuration.Active);
     Assert.True(form.GivesOtherMap);
@@ -132,7 +132,7 @@ public sealed class ImportedFormSettingsTests
   [Fact]
   public void For_NoProps_Null()
   {
-    // Act + Assert
+    // Act + Assert: Null for no inputs and for inputs without properties.
     Assert.Null(ImportedFormSettings.For(null));
     Assert.Null(ImportedFormSettings.For(new LevelGenRunInputs(null, CnfLevelGeneration.Default)));
   }

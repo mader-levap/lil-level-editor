@@ -15,6 +15,9 @@ public sealed class InspectRequestTests
   /// <returns>Request.</returns>
   private static InspectRequest With(string name, string value) => InspectRequest.Create("x", [new(name, value)]);
 
+  /// <summary>
+  /// Routes are compared without outer slashes and in lower case.
+  /// </summary>
   [Theory]
   [InlineData("/Graph/Node/", "graph/node")]
   [InlineData("status", "status")]
@@ -26,6 +29,9 @@ public sealed class InspectRequestTests
     Assert.Equal(expected, InspectRequest.Create(path).Route);
   }
 
+  /// <summary>
+  /// Parameter names ignore case.
+  /// </summary>
   [Fact]
   public void Parameters_IgnoreNameCase()
   {
@@ -33,10 +39,13 @@ public sealed class InspectRequestTests
     Assert.Equal(5, With("Limit", "5").Int("limit", 0));
   }
 
+  /// <summary>
+  /// An integer is parsed, falls back when it is missing, and is refused when it is something else.
+  /// </summary>
   [Fact]
   public void Int_ParsesFallsBackAndRejects()
   {
-    // Act + Assert: Parsed, fallback for missing or blank, error for text.
+    // Act + Assert: Parsed; fallback for missing or blank; error for text, and for a missing one that is required.
     Assert.Equal(-3, With("n", " -3 ").Int("n", 0));
     Assert.Equal(7, With("other", "1").Int("n", 7));
     Assert.Equal(7, With("n", " ").Int("n", 7));
@@ -44,6 +53,9 @@ public sealed class InspectRequestTests
     Assert.Throws<InspectException>(() => With("other", "1").RequiredInt("n"));
   }
 
+  /// <summary>
+  /// A number is parsed the same way in every language of Windows.
+  /// </summary>
   [Fact]
   public void Float_ParsesFallsBackAndRejects()
   {
@@ -54,6 +66,9 @@ public sealed class InspectRequestTests
                text => Assert.Throws<InspectException>(() => With("n", text).Float("n", 0)));
   }
 
+  /// <summary>
+  /// A list of numbers has exactly the expected length, or is missing.
+  /// </summary>
   [Fact]
   public void Floats_ParsesAndRejects()
   {
@@ -66,6 +81,9 @@ public sealed class InspectRequestTests
                text => Assert.Throws<InspectException>(() => With("p", text).Floats("p", 3)));
   }
 
+  /// <summary>
+  /// A request that must change something needs parameters, all with values.
+  /// </summary>
   [Fact]
   public void RequireValues_RefusesNoneAndEmptyOnes()
   {
@@ -75,6 +93,9 @@ public sealed class InspectRequestTests
     Assert.Throws<InspectException>(() => InspectRequest.Create("x").RequireValues());
   }
 
+  /// <summary>
+  /// A yes/no parameter takes words and digits, in any case.
+  /// </summary>
   [Theory]
   [InlineData("true", true)]
   [InlineData("TRUE", true)]
@@ -87,6 +108,9 @@ public sealed class InspectRequestTests
     Assert.Equal(expected, With("b", text).Bool("b", !expected));
   }
 
+  /// <summary>
+  /// Other words are refused, not taken for "no".
+  /// </summary>
   [Fact]
   public void Bool_RejectsOtherText()
   {
@@ -94,16 +118,22 @@ public sealed class InspectRequestTests
     Assert.Throws<InspectException>(() => With("b", "yes").Bool("b", false));
   }
 
+  /// <summary>
+  /// A list of integers that is required must be there, with the expected length.
+  /// </summary>
   [Fact]
   public void RequiredInts_ChecksCountAndValues()
   {
-    // Act + Assert: Three values parsed (spaces allowed); wrong count or text rejected.
+    // Act + Assert: Three values parsed (spaces allowed); wrong count, text or no list rejected.
     Assert.Equal([1, -2, 3], With("p", "1, -2 ,3").RequiredInts("p", 3));
     Assert.Throws<InspectException>(() => With("p", "1,2").RequiredInts("p", 3));
     Assert.Throws<InspectException>(() => With("p", "1,a,3").RequiredInts("p", 3));
     Assert.Throws<InspectException>(() => With("q", "1,2,3").RequiredInts("p", 3));
   }
 
+  /// <summary>
+  /// An id must be a GUID.
+  /// </summary>
   [Fact]
   public void RequiredGuid_ParsesOrRejects()
   {

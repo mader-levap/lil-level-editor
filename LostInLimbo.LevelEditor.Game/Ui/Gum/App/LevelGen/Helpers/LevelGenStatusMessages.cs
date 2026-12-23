@@ -61,7 +61,7 @@ public static class LevelGenStatusMessages
   /// <param name="wasPaused">Whether the run was paused before (so Start meant resume).</param>
   /// <param name="succeeded">Whether the service accepted the request.</param>
   /// <param name="seedText">
-  /// Text seed of a fresh start, shown in quotes; empty or null means a time-based seed. Not
+  /// Text seed of a fresh start, shown in quotes; empty, blank or null means a time-based seed. Not
   /// shown on resume (a resumed run keeps the seed it was started with).
   /// </param>
   /// <param name="error">Why the request failed, shown on failure only; null or empty when unknown.</param>
@@ -110,7 +110,7 @@ public static class LevelGenStatusMessages
   /// Message when a run reached a non-running state.
   /// </summary>
   /// <param name="result">Reached state.</param>
-  /// <param name="seedText">Text seed the run was started with; empty or null means a time-based seed.</param>
+  /// <param name="seedText">Text seed the run was started with; empty, blank or null means a time-based seed.</param>
   /// <param name="nodes">Graph node count (0 if no world).</param>
   /// <param name="edges">Graph edge count (0 if no world).</param>
   /// <param name="steps">Map generation steps (0 if no world).</param>
@@ -323,9 +323,9 @@ public static class LevelGenStatusMessages
   private static string Quote(string? seed) => LevelGenSeedFormat.Quote(seed);
 
   /// <summary>
-  /// Formats the seed of a single (non-loop) run; an empty seed is marked as time-based.
+  /// Formats the seed of a single (non-loop) run; an empty or blank seed is marked as time-based.
   /// </summary>
-  /// <param name="seedText">Text seed; empty or null means a time-based seed.</param>
+  /// <param name="seedText">Text seed; empty, blank or null means a time-based seed.</param>
   /// <returns>For example <c>seed "abc"</c> or <c>seed "" (current time)</c>.</returns>
   private static string SeedLabel(string? seedText) => $"seed {LevelGenSeedFormat.TextSeed(seedText)}";
 

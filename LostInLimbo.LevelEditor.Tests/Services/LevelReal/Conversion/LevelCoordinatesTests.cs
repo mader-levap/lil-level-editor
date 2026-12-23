@@ -90,7 +90,7 @@ public sealed class LevelCoordinatesTests
   }
 
   /// <summary>
-  /// Verifies the centre of cell (1, 2, 3): library (1.5, 2.5, 3.5) → Stride (1.5, 3.5, −2.5).
+  /// Verifies that converting to Stride and back gives the same position.
   /// </summary>
   [Fact]
   public void ToLevelPosition_IsInverseOfToStridePosition()
@@ -107,21 +107,24 @@ public sealed class LevelCoordinatesTests
     Assert.Equal(NumVector3.UnitZ, up);
   }
 
+  /// <summary>
+  /// Verifies the center of cell (1, 2, 3): library (1.5, 2.5, 3.5) → Stride (1.5, 3.5, −2.5).
+  /// </summary>
   [Fact]
   public void CellCenter_Cell123_IsAtExpectedStridePosition()
   {
-    // Arrange: The E1 test cell.
+    // Arrange: A cell with a different number on every axis.
     var cell = new LilPoint(1, 2, 3);
 
-    // Act: Get its centre.
+    // Act: Get its center.
     Vector3 center = LevelCoordinates.CellCenter(cell);
 
-    // Assert: Centre 3.5 m up, 1.5 m along +X, 2.5 m along library +Y (Stride -Z).
+    // Assert: Center 3.5 m up, 1.5 m along +X, 2.5 m along library +Y (Stride -Z).
     AssertNear(new Vector3(1.5f, 3.5f, -2.5f), center);
   }
 
   /// <summary>
-  /// Verifies the centre of the origin cell.
+  /// Verifies the center of the origin cell.
   /// </summary>
   [Fact]
   public void CellCenter_Origin_IsHalfCellAway()
@@ -129,7 +132,7 @@ public sealed class LevelCoordinatesTests
     // Arrange: The origin cell.
     var cell = new LilPoint(0, 0, 0);
 
-    // Act: Get its centre.
+    // Act: Get its center.
     Vector3 center = LevelCoordinates.CellCenter(cell);
 
     // Assert: Half a cell along each library axis.

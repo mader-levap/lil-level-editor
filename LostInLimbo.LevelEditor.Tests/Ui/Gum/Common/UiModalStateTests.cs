@@ -39,7 +39,7 @@ public sealed class UiModalStateTests
     var state = new UiModalState();
     object menu = new();
 
-    // Act + Assert
+    // Act + Assert: An unknown modal changes nothing; after two openings one close is enough.
     state.Set(new object(), false);
     Assert.False(state.IsOpen);
     state.Set(menu, true);

@@ -136,7 +136,7 @@ public sealed class LevelInfoSummaryTests
   [Fact]
   public void Build_WithNullIssues_Throws()
   {
-    // Act & Assert: Null issues throw (null! deliberately breaks the non-null contract under test).
+    // Act + Assert: Null issues throw (null! deliberately breaks the non-null contract under test).
     Assert.Throws<ArgumentNullException>(() => LevelInfoSummary.Build(EnGenResult.Finished, null!, null));
   }
 
@@ -168,13 +168,14 @@ public sealed class LevelInfoSummaryTests
   }
 
   /// <summary>
-  /// Verifies the text seed row: quoted, and marked as time-based when empty.
+  /// Verifies the text seed row: quoted, and marked as time-based when empty or blank.
   /// </summary>
   /// <param name="textSeed">Text seed in the properties.</param>
   /// <param name="expected">Expected row value.</param>
   [Theory]
   [InlineData("007", "\"007\"")]
   [InlineData("", "\"\" (current time)")]
+  [InlineData(" ", "\" \" (current time)")]
   [InlineData(null, "\"\" (current time)")]
   public void Properties_FormatsTextSeed(string? textSeed, string expected)
   {
@@ -329,7 +330,7 @@ public sealed class LevelInfoSummaryTests
     LevelWorldFacts imported = LevelWorldFacts.Of(world, status, inputs, map);
     LevelWorldFacts foreign = LevelWorldFacts.Of(world, status with { Seed = 0 }, null, map);
 
-    // Assert
+    // Assert: Only the generated world has a time; the foreign one has no seed either.
     Assert.Equal(new LevelWorldFacts(EnPhase.Map, 77, TimeSpan.FromMilliseconds(5), 4), generated);
     Assert.Equal(new LevelWorldFacts(EnPhase.Map, 77, null, 4, "a.lilmap"), imported);
     Assert.Equal(new LevelWorldFacts(EnPhase.Map, null, null, 4, "a.lilmap"), foreign);

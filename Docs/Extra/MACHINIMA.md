@@ -39,7 +39,8 @@ Extra/Machinima/
 ├ Evaluation/   - Easing, track sampling, playback clock. Engine-free and unit tested.
 ├ Storage/      - JSON file format (DatMch* records) and MchAnimationSerializer. Engine-free and unit tested.
 ├ Library/      - MchLibrary (service): the animation files of the folder, the selected one, save and delete.
-└ Playback/     - MchPlaybackState (service), MchPlayerScript (Stride script), MchWaypointJsonFormatter.
+└ Playback/     - MchPlaybackState (service), MchPlayerScript (Stride script), MchPoseWriter (world poses to transforms),
+                  MchWaypointJsonFormatter.
 
 UI: Ui/Gum/App/Machinima/ (GumMachinimaPanel, MchLibraryPanelModel) and Ui/Gum/Components/ConfirmDialog/.
 ```
@@ -130,7 +131,15 @@ up to about 16°, then lag it by about 11°, so the point swings across the fram
     server returns the same line (`waypointCode`).
   - Resolves targets on start (`MainCamera` = compositor camera slot 0; `EntityByName` = search of the root scene).
     A missing target logs a warning and its track is skipped.
-  - Saves each target's pose on start and restores it on stop.
+  - Saves each target's (local) pose on start and restores it on stop.
+- `MchPoseWriter` — puts an animated entity at its world pose, also below parents that are moved, turned or scaled, and in
+  a scene with an offset. When parent and child are both animated, each follows its own world path; the parent is written
+  first. An entity without a track of its own rides along with its parents. Limits:
+  - Below a parent that is turned and unevenly scaled, the position is right but the shape is skewed.
+  - A script that moves the parent must run before `MchPlayerScript` (script `Priority`), or the entity lags one frame.
+  - Entities attached to a model's bone (`ModelNodeLinkComponent`) are not supported.
+  - The main camera must have no parent: Ctrl+F12, the camera controller, the camera framing and the `camera` tool use
+    its local pose as its world pose.
 
 ## Animation files
 

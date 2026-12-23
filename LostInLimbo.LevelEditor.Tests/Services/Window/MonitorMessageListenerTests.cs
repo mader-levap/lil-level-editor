@@ -16,7 +16,7 @@ public sealed class MonitorMessageListenerTests
   [InlineData(MonitorMessageListener.DisplayChange, 32, true)] // wParam: bits per pixel
   [InlineData(MonitorMessageListener.DpiChanged, 0x00900090, true)] // wParam: 144 DPI in both directions
   [InlineData(MonitorMessageListener.SettingChange, MonitorMessageListener.SetWorkArea, true)]
-  [InlineData(MonitorMessageListener.SettingChange, 0, false)] // another setting, for example a colour theme
+  [InlineData(MonitorMessageListener.SettingChange, 0, false)] // another setting, for example a color theme
   [InlineData(0x0200, 0, false)] // WM_MOUSEMOVE
   [InlineData(0x000F, 0, false)] // WM_PAINT
   public void IsMonitorMessage_KnownMessages_Expected(int message, int wParam, bool expected)
@@ -24,7 +24,7 @@ public sealed class MonitorMessageListenerTests
     // Act
     bool isMonitorMessage = MonitorMessageListener.IsMonitorMessage(message, wParam);
 
-    // Assert
+    // Assert: Only messages that can change the monitor count.
     Assert.Equal(expected, isMonitorMessage);
   }
 }

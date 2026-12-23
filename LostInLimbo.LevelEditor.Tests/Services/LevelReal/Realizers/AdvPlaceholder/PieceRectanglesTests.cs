@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlacehol
 /// </summary>
 public sealed class PieceRectanglesTests
 {
-  /// <summary>Slack for rounding, metres.</summary>
+  /// <summary>Slack for rounding, meters.</summary>
   private const float Tolerance = 1e-5f;
 
   /// <summary>Cell of the test panels.</summary>
@@ -55,7 +55,7 @@ public sealed class PieceRectanglesTests
     }
   }
 
-  /// <summary>A map with one test panel (facade towards minus, wallpaper towards plus) and its rectangles.</summary>
+  /// <summary>A map with one test panel (facade toward minus, wallpaper toward plus) and its rectangles.</summary>
   private static List<Finished> Panel(EnDimension axis, EnPieceSides hidden, string finishA = PanelMap.Facade, string finishB = PanelMap.Wallpaper)
   {
     var map = new PanelMap();
@@ -134,7 +134,7 @@ public sealed class PieceRectanglesTests
       // Act
       List<Finished> without = Draw(side), only = Draw(EnPieceSides.All & ~side);
 
-      // Assert
+      // Assert: Together, both draws have every rectangle exactly once.
       Assert.NotEmpty(only);
       Assert.Equal(all.Except(only), without);
       Assert.Equal(all.Count, without.Count + only.Count);
@@ -157,7 +157,7 @@ public sealed class PieceRectanglesTests
     Finished sideA = Assert.Single(Panel(EnDimension.Y, EnPieceSides.All & ~EnPieceSides.MinY, finishA, finishB));
     Finished sideB = Assert.Single(Panel(EnDimension.Y, EnPieceSides.All & ~EnPieceSides.MaxY, finishA, finishB));
 
-    // Assert
+    // Assert: Four rims of two strips each; the large sides keep their own finish.
     Assert.Equal(8, rims.Count);
     Assert.All(rims, one => Assert.Equal(rim, one.Finish));
     Assert.Equal((finishA, finishB), (sideA.Finish, sideB.Finish));
@@ -194,7 +194,7 @@ public sealed class PieceRectanglesTests
   [Fact]
   public void RoomCorner_MatchesHandCount()
   {
-    // Arrange: The rims between neighbours are hidden, and the filler's sides at the wall and the slab.
+    // Arrange: The rims between neighbors are hidden, and the filler's sides at the wall and the slab.
     var map = new PanelMap();
     int[] pieces =
     [
@@ -234,7 +234,7 @@ public sealed class PieceRectanglesTests
     // Act
     foreach (int index in new[] { first, second, third }) Add(target, map.Map, map.Map.Pieces[index]);
 
-    // Assert
+    // Assert: In order of the keys; the hidden panel without a finish has no group.
     Assert.Equal([PanelMap.Facade, PanelMap.Wood, PanelMap.Wallpaper], target.BySurface.Keys);
   }
 
@@ -252,7 +252,7 @@ public sealed class PieceRectanglesTests
     Assert.True(FillerPieceReader.TryRead(map.Map, filler, out FillerPieceData? data, out _));
     var target = new ChunkRectangles();
 
-    // Act + Assert
+    // Act + Assert: Refused, with nothing added.
     Assert.False(PieceRectangles.TryAddFace(target, panel, face));
     Assert.False(PieceRectangles.TryAddFiller(target, filler, data));
     Assert.Empty(target.BySurface);
@@ -316,7 +316,7 @@ public sealed class PieceRectanglesTests
       }
       level = new DrawnLevel(runId, map.Map.RealizedRevision, [1]);
 
-      // Assert
+      // Assert: The same chunks with the same rectangles.
       Assert.Equal(full.Keys.ToHashSet(), drawn.Keys.ToHashSet());
       foreach ((SpaceChunk chunk, List<Finished> expected) in full)
         Assert.True(expected.SequenceEqual(drawn[chunk]), $"Edit {edit}: {chunk} differs.");

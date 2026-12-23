@@ -67,7 +67,7 @@ public sealed class ReservedBoxesTests
       Occupancy = EnOccupancy.Body,
     });
 
-    /// <summary>Adds a 1 × 1 × 1 m type centred on its pivot in X and Y, standing on it.</summary>
+    /// <summary>Adds a 1 × 1 × 1 m type centered on its pivot in X and Y, standing on it.</summary>
     /// <param name="key">Type key.</param>
     /// <returns>Type index.</returns>
     public ushort AddCellType(string key) => AddType(key, new NumVector3(-0.5f, -0.5f, 0.0f), new NumVector3(0.5f, 0.5f, 1.0f));
@@ -94,7 +94,7 @@ public sealed class ReservedBoxesTests
     }
   }
 
-  /// <summary>Tolerance for float comparisons, metres.</summary>
+  /// <summary>Tolerance for float comparisons, meters.</summary>
   private const float Tolerance = 1e-5f;
 
   /// <summary>Asserts two vectors are equal within <see cref="Tolerance"/>.</summary>
@@ -104,13 +104,13 @@ public sealed class ReservedBoxesTests
     Assert.True(NumVector3.Distance(expected, actual) <= Tolerance, $"Expected {expected}, got {actual}.");
 
   /// <summary>
-  /// An inset clearance (as the placeholder's, 0.15 m in from its cell) gives its own world box, not the whole cell
-  /// (UNDERTAKING_03a C2: the box is what other entities' drawn boxes must keep out of).
+  /// An inset clearance (like the placeholder's, 0.15 m in from its cell) gives its own world box, not the whole cell: the
+  /// box is what other entities' drawn boxes must keep out of.
   /// </summary>
   [Fact]
   public void Collect_InsetClearance_GivesItsWorldBox()
   {
-    // Arrange: A 0.7 × 0.7 × 0.85 m clearance centred in cell (1, 1, 0).
+    // Arrange: A 0.7 × 0.7 × 0.85 m clearance centered in cell (1, 1, 0).
     var test = new TestMap();
     ushort door = test.AddType(DoorClearanceKey, new NumVector3(-0.35f, -0.35f, 0.0f), new NumVector3(0.35f, 0.35f, 0.85f));
     int id = test.AddEntity(EnEntityKind.Reserve, door, new NumVector3(1.5f, 1.5f, 0.0f));

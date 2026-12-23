@@ -103,6 +103,9 @@ public sealed class InspectCommandsTests : IDisposable
 
   #region Parameters
 
+  /// <summary>
+  /// Every generation route gives its own command, once, and answers with the status and the new lines of the log.
+  /// </summary>
   [Theory]
   [InlineData("generation/start", EnLevelGenCommand.Start)]
   [InlineData("generation/step", EnLevelGenCommand.Step)]
@@ -131,16 +134,22 @@ public sealed class InspectCommandsTests : IDisposable
     Assert.False(Control.HasListeners, "The handler must stop listening to the log.");
   }
 
+  /// <summary>
+  /// All inputs of a start reach the control as they were given.
+  /// </summary>
   [Fact]
   public async Task Inputs_AllGiven_ReachTheControl()
   {
     // Act: Spaces are part of a seed; names ignore case.
     Ok(await Pump(Send("generation/start", ("seed", " mordor "), ("difficulty", "15"), ("manythemes", "true"), ("graphBuilder", "linear"))));
 
-    // Assert
+    // Assert: Every input, the seed with its spaces.
     Assert.Equal(new LevelGenCommandInputs(" mordor ", 15, true, new LevelGenConfigOverrides(EnGraphBuilder.Linear)), Control.LastInputs);
   }
 
+  /// <summary>
+  /// A random seed is a blank seed text, which is how the form asks for one.
+  /// </summary>
   [Theory]
   [InlineData("generation/start")]
   [InlineData("generation/step")]
@@ -153,23 +162,32 @@ public sealed class InspectCommandsTests : IDisposable
     Assert.Equal(new LevelGenCommandInputs(Seed: ""), Control.LastInputs);
   }
 
+  /// <summary>
+  /// A seed and a random seed contradict each other.
+  /// </summary>
   [Fact]
   public async Task Inputs_RandomSeedAndSeed_IsBadRequest()
   {
-    // Act + Assert
+    // Act + Assert: Refused with the reason, nothing done.
     Refused(await Pump(Send("generation/start", ("seed", "a"), ("randomSeed", "true"))), InspectResponse.BadRequest, "not both");
   }
 
+  /// <summary>
+  /// The graph builder "auto" switches the override off.
+  /// </summary>
   [Fact]
   public async Task Inputs_AutoGraphBuilder_IsNoOverride()
   {
     // Act
     Ok(await Pump(Send("generation/loop", ("on", "1"), ("graphBuilder", "auto"))));
 
-    // Assert
+    // Assert: An override that says "none", not a missing one, which would keep the value of the form.
     Assert.Equal(new LevelGenCommandInputs(Overrides: LevelGenConfigOverrides.None), Control.LastInputs);
   }
 
+  /// <summary>
+  /// Unknown, missing, misplaced and wrong parameters are refused with a message that helps.
+  /// </summary>
   [Theory]
   [InlineData("generation/start", "graphBuilder", "1", "graphBuilder")]
   [InlineData("generation/start", "graphBuilder", "Star", "Linear")]
@@ -192,15 +210,21 @@ public sealed class InspectCommandsTests : IDisposable
     Refused(await Pump(Send(route, (name, value))), InspectResponse.BadRequest, message);
   }
 
+  /// <summary>
+  /// The delay of a follow-up command is limited.
+  /// </summary>
   [Theory]
   [InlineData("-1")]
   [InlineData("5001")]
   public async Task FollowUpDelay_OutOfRange_IsBadRequest(string delay)
   {
-    // Act + Assert
+    // Act + Assert: Refused, and the message tells the limit.
     Refused(await Pump(Send("generation/start", ("then", "stop"), ("afterMs", delay))), InspectResponse.BadRequest, "5000");
   }
 
+  /// <summary>
+  /// When the control doesn't accept a command, the caller gets its reason and a matching status code.
+  /// </summary>
   [Theory]
   [InlineData(EnLevelGenCommandOutcome.InvalidInputs, InspectResponse.BadRequest)]
   [InlineData(EnLevelGenCommandOutcome.Refused, InspectResponse.Conflict)]
@@ -212,7 +236,7 @@ public sealed class InspectCommandsTests : IDisposable
     // Act
     InspectResponse response = await Pump(Send("generation/start"));
 
-    // Assert
+    // Assert: The control's reason, not a general one.
     Assert.Equal(statusCode, response.StatusCode);
     Assert.Contains("Because.", response.Json);
     Assert.False(Control.HasListeners, "The handler must stop listening to the log.");
@@ -222,16 +246,22 @@ public sealed class InspectCommandsTests : IDisposable
 
   #region Editor state
 
+  /// <summary>
+  /// Until the UI exists, commands are refused.
+  /// </summary>
   [Fact]
   public async Task NoUiYet_IsUnavailable()
   {
     // Arrange
     _editor.HasUi = false;
 
-    // Act + Assert
+    // Act + Assert: The caller learns that the editor is still loading.
     Refused(await Pump(Send("generation/start")), InspectResponse.Unavailable, "loading");
   }
 
+  /// <summary>
+  /// While a machinima plays, neither commands nor imports are possible.
+  /// </summary>
   [Theory]
   [InlineData("generation/start")]
   [InlineData("import")]
@@ -241,10 +271,13 @@ public sealed class InspectCommandsTests : IDisposable
     _editor.IsPlaying = true;
     (string, string)[] parameters = route == "import" ? [("path", @"C:\a.lilmap")] : [];
 
-    // Act + Assert
+    // Act + Assert: Refused with the reason, nothing done.
     Refused(await Pump(Send(route, parameters)), InspectResponse.Conflict, "machinima");
   }
 
+  /// <summary>
+  /// Closing the editor ends requests that still wait.
+  /// </summary>
   [Fact]
   public async Task Shutdown_EndsWaitingRequest()
   {
@@ -267,6 +300,9 @@ public sealed class InspectCommandsTests : IDisposable
 
   #region Waiting
 
+  /// <summary>
+  /// The answer comes when the run has ended and the level is drawn, with what was logged meanwhile.
+  /// </summary>
   [Fact]
   public async Task Wait_AnswersOnceSettled_WithLaterLogLines()
   {
@@ -283,12 +319,15 @@ public sealed class InspectCommandsTests : IDisposable
       Control.IsSettled = true;
     }));
 
-    // Assert
+    // Assert: The outcome, and both log lines.
     Assert.True(answer.GetProperty("settled").GetBoolean());
     Assert.Equal("Finished", answer.GetProperty("status").GetProperty("result").GetString());
     Assert.Equal(["Start", "Outcome"], answer.GetProperty("log").EnumerateArray().Select(line => line.GetProperty("text").GetString()));
   }
 
+  /// <summary>
+  /// A run that takes longer than the wait is reported as still running.
+  /// </summary>
   [Fact]
   public async Task Wait_RunTakesTooLong_AnswersStillRunning()
   {
@@ -312,6 +351,9 @@ public sealed class InspectCommandsTests : IDisposable
     new InspectGate(_editor.Queue, _editor.Host, TimeSpan.FromMilliseconds(100)), () => InspectSnapshot.Take(_levelGen, null), _editor.Host,
     Timing with { Settle = settle }));
 
+  /// <summary>
+  /// A long frame while the level is drawn doesn't end the wait: only the command itself has to be taken quickly.
+  /// </summary>
   [Fact]
   public async Task Wait_GameThreadStalls_GoesOnWaiting()
   {
@@ -331,6 +373,9 @@ public sealed class InspectCommandsTests : IDisposable
     Assert.Equal([EnLevelGenCommand.Start], Control.Commands);
   }
 
+  /// <summary>
+  /// When the editor hangs after it took a command, the answer says that the command was accepted.
+  /// </summary>
   [Fact]
   public async Task Wait_GameThreadHangs_TellsThatTheCommandWasAccepted()
   {
@@ -348,6 +393,9 @@ public sealed class InspectCommandsTests : IDisposable
     Assert.False(Control.HasListeners, "The handler must stop listening to the log.");
   }
 
+  /// <summary>
+  /// Without waiting, and for the generation loop, the answer comes at once.
+  /// </summary>
   [Theory]
   [InlineData("generation/start", "wait", "false")]
   [InlineData("generation/loop", "on", "true")]
@@ -362,7 +410,7 @@ public sealed class InspectCommandsTests : IDisposable
     JsonElement answer = Ok(await Pump(commands.HandleAsync(
       InspectRequest.Create(route, [new KeyValuePair<string, string>(name, value)]), _stopping.Token)));
 
-    // Assert
+    // Assert: Not settled yet, and far below the 30 seconds.
     Assert.False(answer.GetProperty("settled").GetBoolean());
     Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), $"Took {clock.Elapsed}.");
   }
@@ -371,6 +419,9 @@ public sealed class InspectCommandsTests : IDisposable
 
   #region Follow-up
 
+  /// <summary>
+  /// A follow-up command without a delay is given in the same frame as the start, so it cannot come too late.
+  /// </summary>
   [Theory]
   [InlineData("pause", EnLevelGenCommand.Pause)]
   [InlineData("stop", EnLevelGenCommand.Stop)]
@@ -389,6 +440,9 @@ public sealed class InspectCommandsTests : IDisposable
     Assert.True(followUp.GetProperty("done").GetBoolean());
   }
 
+  /// <summary>
+  /// A delayed follow-up command is given after its delay.
+  /// </summary>
   [Fact]
   public async Task FollowUp_Delayed_NotBeforeItsTime()
   {
@@ -410,6 +464,9 @@ public sealed class InspectCommandsTests : IDisposable
     Assert.True(stoppedAt >= TimeSpan.FromMilliseconds(80), $"Stopped after {stoppedAt}.");
   }
 
+  /// <summary>
+  /// When the run ends before the follow-up command is due, the command isn't given, and the answer says so.
+  /// </summary>
   [Fact]
   public async Task FollowUp_RunAlreadyEnded_ReportedAsTooLate()
   {
@@ -426,6 +483,9 @@ public sealed class InspectCommandsTests : IDisposable
     Assert.Equal([EnLevelGenCommand.Start], Control.Commands);
   }
 
+  /// <summary>
+  /// When the run ends just as the follow-up command is given, that is too late, too, and no failure.
+  /// </summary>
   [Fact]
   public async Task FollowUp_RunEndsWhileItIsGiven_ReportedAsTooLate()
   {
@@ -441,10 +501,13 @@ public sealed class InspectCommandsTests : IDisposable
     // Act
     JsonElement answer = Ok(await Pump(Send("generation/start", ("then", "pause"))));
 
-    // Assert
+    // Assert: Too late, not the refusal of the service.
     Assert.Contains("Too late", answer.GetProperty("followUp").GetProperty("reason").GetString());
   }
 
+  /// <summary>
+  /// A follow-up command is meant for its own run: another run started meanwhile is left alone.
+  /// </summary>
   [Fact]
   public async Task FollowUp_AnotherRunStartedMeanwhile_LeavesItAlone()
   {
@@ -460,7 +523,7 @@ public sealed class InspectCommandsTests : IDisposable
       _levelGen.CommandVersion++;
     }));
 
-    // Assert
+    // Assert: No stop was given.
     Assert.False(answer.GetProperty("followUp").GetProperty("done").GetBoolean());
     Assert.Equal([EnLevelGenCommand.Start], Control.Commands);
   }
@@ -469,13 +532,16 @@ public sealed class InspectCommandsTests : IDisposable
 
   #region Import
 
+  /// <summary>
+  /// An import reads the file and hands the map to the control.
+  /// </summary>
   [Fact]
   public async Task Import_ReadsFileAndShowsMap()
   {
     // Act
     Ok(await Pump(Send("import", ("path", @"C:\maps\a.lilmap"))));
 
-    // Assert
+    // Assert: One import, of that file.
     Assert.Equal(@"C:\maps\a.lilmap", Assert.Single(Control.Imports).FilePath);
   }
 
@@ -483,6 +549,9 @@ public sealed class InspectCommandsTests : IDisposable
   public static TheoryData<Exception> ReadFailures { get; } =
     [new FileNotFoundException("gone"), new UnauthorizedAccessException("denied"), new InvalidDataException("damaged")];
 
+  /// <summary>
+  /// A map file that cannot be read is refused with the reason, and the level stays.
+  /// </summary>
   [Theory]
   [MemberData(nameof(ReadFailures))]
   public async Task Import_UnreadableFile_IsBadRequest(Exception failure)
@@ -490,7 +559,7 @@ public sealed class InspectCommandsTests : IDisposable
     // Arrange
     _editor.ReadMap = _ => throw failure;
 
-    // Act + Assert
+    // Act + Assert: The message of the failure, nothing done.
     Refused(await Pump(Send("import", ("path", @"C:\maps\a.lilmap"))), InspectResponse.BadRequest, failure.Message);
   }
 

@@ -66,7 +66,7 @@ public sealed class FaceBoxLayoutTests
   }
 
   /// <summary>
-  /// Each half spans the whole 1 × 1 face from the pivot and half the thickness across it.
+  /// A half (here side B's) spans the whole 1 × 1 face from the pivot and half the thickness across it.
   /// </summary>
   [Theory]
   [MemberData(nameof(Faces))]

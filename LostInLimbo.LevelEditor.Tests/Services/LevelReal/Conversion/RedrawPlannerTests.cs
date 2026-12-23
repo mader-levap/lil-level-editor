@@ -17,14 +17,14 @@ public sealed class RedrawPlannerTests
   /// <summary>Run id of the drawn world in most tests.</summary>
   private const long RunId = 7;
 
-  /// <summary>Key of every test piece (drawn as unknown; only the grouping matters here).</summary>
+  /// <summary>Key of every test piece (nothing is drawn; only the grouping matters here).</summary>
   private const string PieceKey = "test.piece";
 
   /// <summary>
   /// Position inside a chunk, offset from its minimum corner.
   /// </summary>
   /// <param name="chunk">Chunk key.</param>
-  /// <param name="offset">Offset in metres from the chunk's minimum corner.</param>
+  /// <param name="offset">Offset in meters from the chunk's minimum corner.</param>
   /// <returns>Library position.</returns>
   private static NumVector3 InChunk(LilPoint chunk, float offset = 0.5f)
   {
@@ -143,7 +143,7 @@ public sealed class RedrawPlannerTests
   [Fact]
   public void Plan_RemovedSpace_Dropped()
   {
-    // Arrange: A drawn map with a piece in space 2; then the space emptied and removed.
+    // Arrange: A drawn map with a piece in space 2; then the space removed.
     LevelMapEditor editor = RealizedMap();
     int second = editor.AddSpace();
     editor.BeginRevision();

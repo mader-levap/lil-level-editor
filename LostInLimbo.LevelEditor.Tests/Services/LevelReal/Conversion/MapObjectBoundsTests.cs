@@ -20,7 +20,7 @@ public sealed class MapObjectBoundsTests
   /// <summary>Extent of <see cref="DoorFaces"/>.</summary>
   private static readonly BoundingBox DoorBounds = new(new Vector3(2, 0, -5), new Vector3(3, 2, -5));
 
-  /// <summary>Extent of the stairs: cells (4, 0, 0) to (6, 1, 3).</summary>
+  /// <summary>Extent of the stairs, from (4, 0, 0) to (6, 1, 3) in the library's frame.</summary>
   private static readonly BoundingBox StairsBounds = new(new Vector3(4, 0, -1), new Vector3(6, 3, 0));
 
   /// <summary>Map under test.</summary>
@@ -60,6 +60,9 @@ public sealed class MapObjectBoundsTests
     throw new InvalidOperationException("No such rectangle.");
   }
 
+  /// <summary>
+  /// An area is where its cells are.
+  /// </summary>
   [Fact]
   public void Area_ItsCells()
   {
@@ -68,6 +71,9 @@ public sealed class MapObjectBoundsTests
     Assert.Null(MapObjectBounds.Of(_map, _map.Areas[1]));
   }
 
+  /// <summary>
+  /// A space is where its cells are.
+  /// </summary>
   [Fact]
   public void Space_ItsCells()
   {
@@ -75,17 +81,23 @@ public sealed class MapObjectBoundsTests
     Assert.Null(MapObjectBounds.Of(_map, new LilSpace()));
   }
 
+  /// <summary>
+  /// Openings and portals are flat, in the plane of their faces. For a portal its entry counts, not its exit.
+  /// </summary>
   [Fact]
   public void OpeningAndPortal_FlatInTheirPlane()
   {
     // Arrange: A portal whose exit is far away.
     var portal = new LilPortal { From = new LilPortalEnd(1, DoorFaces, EnFaceSide.A), To = new LilPortalEnd(1, DoorFaces with { Plane = 900 }, EnFaceSide.A) };
 
-    // Act + Assert
+    // Act + Assert: The door's faces.
     Assert.Equal(DoorBounds, MapObjectBounds.Of(_map, _map.Openings[0]));
     Assert.Equal(DoorBounds, MapObjectBounds.Of(_map, portal));
   }
 
+  /// <summary>
+  /// An opening lies in the plane of its faces, whatever axis they are across.
+  /// </summary>
   [Theory]
   [InlineData(EnDimension.X)]
   [InlineData(EnDimension.Y)]
@@ -105,6 +117,10 @@ public sealed class MapObjectBoundsTests
     Assert.Equal((3f, 5f, -4f), (bounds.Minimum.X, bounds.Minimum.Y, bounds.Maximum.Z));
   }
 
+  /// <summary>
+  /// A passage is where the openings, features and portals that realize it are; else where it is planned; else where its
+  /// areas are.
+  /// </summary>
   [Fact]
   public void Passage_WhatRealizesIt_ElseRegion_ElseAreas()
   {
@@ -121,6 +137,9 @@ public sealed class MapObjectBoundsTests
     Assert.Null(MapObjectBounds.Of(_map, bare with { AreaA = 2, AreaB = 0 }));
   }
 
+  /// <summary>
+  /// An entity is where the box of its type is, turned with the entity.
+  /// </summary>
   [Fact]
   public void Entity_BoxOfItsType_Turned()
   {
@@ -135,28 +154,37 @@ public sealed class MapObjectBoundsTests
     // Act
     BoundingBox bounds = Assert.NotNull(MapObjectBounds.Of(_map, entity));
 
-    // Assert
+    // Assert: The straight box around the turned one.
     Assert.True(Vector3.Distance(new Vector3(9, 30, -23), bounds.Minimum) < 1e-3f, $"{bounds}");
     Assert.True(Vector3.Distance(new Vector3(10, 32, -20), bounds.Maximum) < 1e-3f, $"{bounds}");
   }
 
+  /// <summary>
+  /// An entity whose type can't be read gets a box of 1 m around its position.
+  /// </summary>
   [Fact]
   public void Entity_UnknownType_AroundItsPosition()
   {
-    // Act + Assert
+    // Act + Assert: Half a meter to every side.
     Assert.Equal(new BoundingBox(new Vector3(0.5f, 2.5f, -2.5f), new Vector3(1.5f, 3.5f, -1.5f)),
                  MapObjectBounds.Of(_map, new LilEntity { Id = 1, Type = 7, Position = new NumVector3(1, 2, 3) }));
   }
 
+  /// <summary>
+  /// An object link spans both of its ends; a missing end is skipped.
+  /// </summary>
   [Fact]
   public void ObjectLink_BothEnds()
   {
-    // Act + Assert
+    // Act + Assert: Both ends, then only the one that exists.
     var link = new LilObjectLink { A = LilMapObjectRef.Opening(1), B = LilMapObjectRef.Feature(1) };
     Assert.Equal(BoundingBox.Merge(DoorBounds, StairsBounds), MapObjectBounds.Of(_map, link));
     Assert.Equal(StairsBounds, MapObjectBounds.Of(_map, link with { A = LilMapObjectRef.Entity(5) }));
   }
 
+  /// <summary>
+  /// A piece is where the thing it was made from is.
+  /// </summary>
   [Fact]
   public void Piece_ItsSource()
   {
@@ -171,10 +199,13 @@ public sealed class MapObjectBoundsTests
     Assert.Null(Of(new LilPieceSource(EnPieceSource.Entity, null, null, 1)));
   }
 
+  /// <summary>
+  /// Anything that isn't a map object with a place is refused.
+  /// </summary>
   [Fact]
   public void SomethingElse_Throws()
   {
-    // Act + Assert
+    // Act + Assert: Refused.
     Assert.Throws<ArgumentException>(() => MapObjectBounds.Of(_map, "door"));
   }
 }

@@ -31,7 +31,7 @@ public sealed class WindowSizeGuardTests
     // Arrange: New guard.
     var guard = new WindowSizeGuard();
 
-    // Act: Client and back buffer at the DPI-scaled size (the live case 1680×1050 → 1113×681).
+    // Act: Client and back buffer at the DPI-scaled size (seen in the app: 1680×1050 → 1113×681).
     EnWindowSizeAction action = guard.Decide(new WindowSize(1113, 681), new WindowSize(1113, 681), new WindowSize(1113, 681), Wanted);
 
     // Assert: Restore.
@@ -39,8 +39,8 @@ public sealed class WindowSizeGuardTests
   }
 
   /// <summary>
-  /// The live bug: WinForms reports the wanted size but the real window is smaller (1674×1033); the window must be resized
-  /// through Windows.
+  /// WinForms reports the wanted size, but the real window is smaller (seen in the app: 1674×1033); the window must be
+  /// resized through Windows.
   /// </summary>
   [Fact]
   public void Decide_ReportedSizeStale_RestoreSize()

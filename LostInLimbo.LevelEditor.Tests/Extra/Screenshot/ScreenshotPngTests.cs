@@ -37,6 +37,9 @@ public sealed class ScreenshotPngTests
     return new FramePixels(width, height, rowBytes, order, pixels);
   }
 
+  /// <summary>
+  /// Colors arrive unchanged from both channel orders and past padded rows, and the picture is opaque whatever the alpha.
+  /// </summary>
   [Theory]
   [InlineData(EnPixelOrder.Rgba, 0)]
   [InlineData(EnPixelOrder.Bgra, 0)]
@@ -50,7 +53,7 @@ public sealed class ScreenshotPngTests
     // Act
     using SKBitmap picture = SKBitmap.Decode(ScreenshotPng.Encode(frame, maxWidth: 5));
 
-    // Assert
+    // Assert: Every pixel has its color, with full alpha.
     Assert.Equal((5, 3), (picture.Width, picture.Height));
     for (int y = 0; y < 3; y++)
     {
@@ -58,6 +61,9 @@ public sealed class ScreenshotPngTests
     }
   }
 
+  /// <summary>
+  /// A picture wider than the limit is made smaller in proportion, at least 1 pixel high; a narrower one keeps its size.
+  /// </summary>
   [Theory]
   [InlineData(1920, 1080, 1600, 1600, 900)]
   [InlineData(1920, 1080, 1920, 1920, 1080)]
@@ -68,11 +74,14 @@ public sealed class ScreenshotPngTests
     // Act
     using SKBitmap picture = SKBitmap.Decode(ScreenshotPng.Encode(Frame(width, height, EnPixelOrder.Rgba, 0, (_, _) => SKColors.Teal), maxWidth));
 
-    // Assert
+    // Assert: Expected size, color kept.
     Assert.Equal((expectedWidth, expectedHeight), (picture.Width, picture.Height));
     Assert.Equal(SKColors.Teal, picture.GetPixel(expectedWidth / 2, expectedHeight / 2));
   }
 
+  /// <summary>
+  /// Making a picture smaller mixes neighboring pixels, or thin lines would vanish.
+  /// </summary>
   [Fact]
   public void Encode_Smaller_MixesPixels()
   {
@@ -82,7 +91,7 @@ public sealed class ScreenshotPngTests
     // Act
     using SKBitmap picture = SKBitmap.Decode(ScreenshotPng.Encode(frame, maxWidth: 16));
 
-    // Assert
+    // Assert: A gray.
     Assert.InRange(picture.GetPixel(8, 1).Red, 100, 160);
   }
 }

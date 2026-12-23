@@ -46,6 +46,9 @@ public sealed class InspectMapFilesTests
     return JsonDocument.Parse(answer.Json).RootElement;
   }
 
+  /// <summary>
+  /// Without a folder, the editor's own map folder is listed.
+  /// </summary>
   [Fact]
   public async Task NoFolder_ListsTheEditorsOwn()
   {
@@ -61,6 +64,9 @@ public sealed class InspectMapFilesTests
     Assert.Equal(@"C:\my maps\a.lilmap", items[2].GetProperty("path").GetString());
   }
 
+  /// <summary>
+  /// A given folder is listed in pages.
+  /// </summary>
   [Fact]
   public async Task Folder_ListedInPages()
   {
@@ -74,6 +80,9 @@ public sealed class InspectMapFilesTests
     Assert.Equal(["old", "a.lilmap"], entries.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("name").GetString()));
   }
 
+  /// <summary>
+  /// A folder must be an absolute path.
+  /// </summary>
   [Theory]
   [InlineData("maps")]
   [InlineData(@"\maps")]
@@ -88,6 +97,9 @@ public sealed class InspectMapFilesTests
     Assert.Empty(_listed);
   }
 
+  /// <summary>
+  /// Offset and limit must be valid, and an empty value is not a missing one.
+  /// </summary>
   [Theory]
   [InlineData("limit", "")]
   [InlineData("limit", "0")]
@@ -101,6 +113,9 @@ public sealed class InspectMapFilesTests
   /// <summary>Failures of listing a folder.</summary>
   public static TheoryData<Exception> Failures => new(new DirectoryNotFoundException("Gone."), new UnauthorizedAccessException("Gone."));
 
+  /// <summary>
+  /// When a folder cannot be listed, the caller learns why.
+  /// </summary>
   [Theory]
   [MemberData(nameof(Failures))]
   public async Task Folder_CannotBeListed_SaysWhy(Exception failure)
@@ -111,7 +126,7 @@ public sealed class InspectMapFilesTests
     // Act
     InspectResponse answer = await _editor.Send(_actions, "map-files", ("folder", Folder));
 
-    // Assert
+    // Assert: Refused with the message of the failure.
     Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
     Assert.Contains("Gone.", answer.Json);
   }

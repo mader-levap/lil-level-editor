@@ -104,7 +104,7 @@ public sealed class StressLayoutBuilderTests
     // Arrange: Builder with the mode on.
     var stretching = new StressLayoutBuilder { EdgesOnlyStretch = true };
 
-    // Act: Place K4 twice with the mode, once without.
+    // Act: Place the four nodes twice with the mode, once without.
     Vector2[] first = stretching.Place(Radii(4), FullyConnectedFour, LinkGap);
     Vector2[] second = stretching.Place(Radii(4), FullyConnectedFour, LinkGap);
     Vector2[] standard = Builder.Place(Radii(4), FullyConnectedFour, LinkGap);
@@ -133,7 +133,7 @@ public sealed class StressLayoutBuilderTests
   }
 
   /// <summary>
-  /// Verifies a chain comes out as a nearly straight horizontal line with neighbours at their
+  /// Verifies a chain comes out as a nearly straight horizontal line with neighbors at their
   /// ideal distance.
   /// </summary>
   [Fact]
@@ -145,7 +145,7 @@ public sealed class StressLayoutBuilderTests
     // Act: Place it.
     Vector2[] positions = Builder.Place(Radii(count), Chain(count), LinkGap);
 
-    // Assert: Neighbours are about the ideal distance apart.
+    // Assert: Neighbors are about the ideal distance apart.
     for (int i = 1; i < count; i++)
     {
       Assert.InRange(Vector2.Distance(positions[i - 1], positions[i]), IdealLink * 0.9f, IdealLink * 1.1f);
@@ -206,7 +206,7 @@ public sealed class StressLayoutBuilderTests
   }
 
   /// <summary>
-  /// Verifies a larger node gets more room from its neighbour than a small one.
+  /// Verifies a larger node gets more room from its neighbor than a small one.
   /// </summary>
   [Fact]
   public void Place_LargerNode_IsFartherFromNeighbour()

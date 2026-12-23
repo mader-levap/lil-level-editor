@@ -185,7 +185,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     // Act
     Publish(World(1, 0));
 
-    // Assert
+    // Assert: All names in order; only the first realizer draws.
     Assert.Equal(["advanced", "simple", "other"], _service.RealizerNames);
     Assert.Equal("advanced", _service.SelectedRealizer);
     Assert.Equal(1, _advanced.DrawCount);
@@ -219,7 +219,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     // Act: Back.
     _service.SelectedRealizer = "advanced";
 
-    // Assert
+    // Assert: As at the start; nothing freed twice.
     Assert.Equal("advanced", _service.SelectedRealizer);
     Assert.Equal(before, Tree());
     Assert.Equal([1, 1, 0, 0], _advanced.Groups.Select(group => group.DisposeCount));
@@ -264,7 +264,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     _service.SelectedRealizer = "simple";
     List<string> before = Tree();
 
-    // Act + Assert (null! on purpose: the guard is what is tested)
+    // Act + Assert: Refused, and nothing changes (null! on purpose: the guard is what is tested).
     Assert.ThrowsAny<ArgumentException>(() => _service.SelectedRealizer = name!);
     Assert.Equal("simple", _service.SelectedRealizer);
     Assert.Equal(before, Tree());
@@ -283,7 +283,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     // Act
     _service.SelectedRealizer = "advanced";
 
-    // Assert
+    // Assert: No second draw, and its group stays in use.
     Assert.Equal(1, _advanced.DrawCount);
     Assert.Equal(0, Assert.Single(_advanced.Groups).DisposeCount);
   }
@@ -315,14 +315,14 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     _levelGen.CommandVersion++;
     Publish(World(2, 0));
 
-    // Assert
+    // Assert: Drawn once, by the new realizer.
     Assert.Equal(1, _simple.DrawCount);
     Assert.Contains("   simple piece 0", Tree());
   }
 
   /// <summary>
   /// While a step is running, generation has no world, but the level stays. Switching then draws what is shown, and the
-  /// step's world is still drawn afterwards.
+  /// step's world is still drawn afterward.
   /// </summary>
   [Fact]
   public void Switch_WhileStepping_RedrawsShownLevel()
@@ -337,7 +337,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     // Act
     _service.SelectedRealizer = "simple";
 
-    // Assert
+    // Assert: The shown level, drawn by the new realizer only.
     Assert.Contains("   simple piece 0", Tree());
     Assert.DoesNotContain(Tree(), line => line.Contains("advanced"));
 
@@ -386,7 +386,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
   [Fact]
   public void Constructor_NullList_Throws()
   {
-    // Act + Assert (null! on purpose: the guard is what is tested)
+    // Act + Assert: Refused (null! on purpose: the guard is what is tested).
     Assert.Throws<ArgumentNullException>(() => new LevelRealService(new ServiceRegistry(), null!));
   }
 
@@ -402,10 +402,10 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
   [InlineData("a", "A")]
   public void Constructor_BadList_Throws(params string?[] names)
   {
-    // Arrange (null! on purpose: the guard is what is tested)
+    // Arrange: The realizers (null! on purpose: the guard is what is tested).
     ILevelRealizer[] realizers = [.. names.Select(name => name == null ? null! : new FakeRealizer(name))];
 
-    // Act + Assert
+    // Act + Assert: Refused.
     Assert.Throws<ArgumentException>(() => new LevelRealService(new ServiceRegistry(), realizers));
   }
 }

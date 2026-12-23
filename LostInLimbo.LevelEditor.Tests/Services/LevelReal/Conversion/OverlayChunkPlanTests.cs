@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 public sealed class OverlayChunkPlanTests
 {
   /// <summary>
-  /// A map with two spaces whose areas own the given cells (which changes their chunks).
+  /// A map with two spaces whose areas own some cells (which changes the cells' chunks).
   /// </summary>
   /// <param name="Map">The map.</param>
   /// <param name="SpaceA">Id of the first space.</param>
@@ -44,7 +44,7 @@ public sealed class OverlayChunkPlanTests
   /// <param name="spaceId">Space id.</param>
   /// <param name="entityId">Entity id.</param>
   /// <param name="firstCell">Minimum cell.</param>
-  /// <param name="lengthX">Length along X, metres.</param>
+  /// <param name="lengthX">Length along X, meters.</param>
   /// <returns>The box.</returns>
   private static ReservedBox Box(int spaceId, int entityId, LilPoint firstCell, float lengthX)
   {
@@ -124,7 +124,7 @@ public sealed class OverlayChunkPlanTests
     IReadOnlyList<OverlayChunk> withoutCell = OverlayChunkPlan.Collect(test.Map, []);
     IReadOnlyList<OverlayChunk> withCell = OverlayChunkPlan.Collect(test.Map, [cell]);
 
-    // Assert: B's chunk is gone without the box, and back (holding the box) with it.
+    // Assert: Without the box B has no chunk; with it, only the box's own.
     Assert.DoesNotContain(withoutCell, chunk => chunk.SpaceId == test.SpaceB);
     OverlayChunk chunkB = Assert.Single(withCell, chunk => chunk.SpaceId == test.SpaceB);
     Assert.Equal(new LilPoint(-1, -1, 0), chunkB.ChunkKey);
@@ -137,7 +137,7 @@ public sealed class OverlayChunkPlanTests
   [Fact]
   public void Collect_EmptyMap_Empty()
   {
-    // Act + Assert
+    // Act + Assert: No chunks.
     Assert.Empty(OverlayChunkPlan.Collect(new LilMap(), []));
   }
 }

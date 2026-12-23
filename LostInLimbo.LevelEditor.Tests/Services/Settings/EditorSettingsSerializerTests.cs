@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.Settings;
 /// </summary>
 public sealed class EditorSettingsSerializerTests
 {
-  /// <summary>Settings with every saved value different from its default.</summary>
+  /// <summary>Settings with every section different from its default.</summary>
   private static readonly DatEditorSettings Sample = DatEditorSettings.Default with
   {
     LevelGen = new DatLevelGenSettings

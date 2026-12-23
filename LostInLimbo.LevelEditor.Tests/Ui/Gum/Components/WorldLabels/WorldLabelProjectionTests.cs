@@ -23,7 +23,7 @@ public sealed class WorldLabelProjectionTests
     Matrix.PerspectiveFovRH(MathUtil.PiOverTwo, CanvasWidth / CanvasHeight, 0.1f, 100.0f);
 
   /// <summary>
-  /// A point straight ahead lands on the canvas centre.
+  /// A point straight ahead lands on the canvas center.
   /// </summary>
   [Fact]
   public void TryProject_StraightAhead_CanvasCentre()
@@ -31,7 +31,7 @@ public sealed class WorldLabelProjectionTests
     // Act: Project a point 5 m ahead.
     bool projected = WorldLabelProjection.TryProject(new Vector3(0, 0, -5), ViewProjection, CanvasWidth, CanvasHeight, out Vector2 screen);
 
-    // Assert: Centre.
+    // Assert: Center.
     Assert.True(projected);
     Assert.Equal(CanvasWidth / 2, screen.X, Tolerance);
     Assert.Equal(CanvasHeight / 2, screen.Y, Tolerance);
@@ -51,7 +51,7 @@ public sealed class WorldLabelProjectionTests
   }
 
   /// <summary>
-  /// A point to the right and above lands right of and above the centre (canvas Y grows downward).
+  /// A point to the right and above lands right of and above the center (canvas Y grows downward).
   /// </summary>
   [Fact]
   public void TryProject_RightAndUp_RightOfAndAboveCentre()
@@ -59,7 +59,7 @@ public sealed class WorldLabelProjectionTests
     // Act: Project a point right and up.
     bool projected = WorldLabelProjection.TryProject(new Vector3(1, 1, -5), ViewProjection, CanvasWidth, CanvasHeight, out Vector2 screen);
 
-    // Assert: x past the centre, y above it.
+    // Assert: Right of the center and above it.
     Assert.True(projected);
     Assert.True(screen.X > CanvasWidth / 2);
     Assert.True(screen.Y < CanvasHeight / 2);

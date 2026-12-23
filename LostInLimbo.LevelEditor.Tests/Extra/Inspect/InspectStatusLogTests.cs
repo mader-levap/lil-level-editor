@@ -54,6 +54,9 @@ public sealed class InspectStatusLogTests
   private static IEnumerable<string?> TextsOf(JsonElement answer) =>
     answer.GetProperty("items").EnumerateArray().Select(line => line.GetProperty("text").GetString());
 
+  /// <summary>
+  /// The log is read in pages, newest line first; reading doesn't clear it.
+  /// </summary>
   [Fact]
   public async Task Log_NewestFirstInPages()
   {
@@ -64,7 +67,7 @@ public sealed class InspectStatusLogTests
     JsonElement first = await Ok("status-log", ("limit", "2"));
     JsonElement last = await Ok("status-log", ("offset", "4"));
 
-    // Assert
+    // Assert: The two newest lines, and the oldest at the end.
     Assert.Equal(5, first.GetProperty("total").GetInt32());
     Assert.Equal(["line 5", "line 4"], TextsOf(first));
     Assert.Equal("Info", first.GetProperty("items")[0].GetProperty("severity").GetString());
@@ -72,13 +75,19 @@ public sealed class InspectStatusLogTests
     Assert.Equal(0, _editor.LevelGen.LogClears);
   }
 
+  /// <summary>
+  /// An invalid page is refused.
+  /// </summary>
   [Fact]
   public async Task Log_BadPage_IsBadRequest()
   {
-    // Act + Assert
+    // Act + Assert: Not taken for the first page.
     Assert.Equal(InspectResponse.BadRequest, (await _editor.Send(_actions, "status-log", ("offset", "-1"))).StatusCode);
   }
 
+  /// <summary>
+  /// The log can be cleared; the answer tells how many lines are gone.
+  /// </summary>
   [Fact]
   public async Task Clear_ClearsAndTellsHowMany()
   {
@@ -88,7 +97,7 @@ public sealed class InspectStatusLogTests
     // Act
     JsonElement answer = await Ok("status-log/clear");
 
-    // Assert
+    // Assert: Cleared once, three lines.
     Assert.Equal(3, answer.GetProperty("removed").GetInt32());
     Assert.Equal(1, _editor.LevelGen.LogClears);
   }

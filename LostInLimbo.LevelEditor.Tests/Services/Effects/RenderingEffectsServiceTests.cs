@@ -62,7 +62,7 @@ public sealed class RenderingEffectsServiceTests
     service.Effects = OcclusionOff;
     service.Effects = RenderingEffects.Default;
 
-    // Assert
+    // Assert: Half of the default, although the effect was applied more than once.
     Assert.Equal(defaultStrength / 2, postEffects.AmbientOcclusion.ParamIntensity, precision: 4);
   }
 
@@ -102,7 +102,7 @@ public sealed class RenderingEffectsServiceTests
     // Arrange
     var service = new RenderingEffectsService(() => null);
 
-    // Act + Assert
+    // Act + Assert: Both refuse null.
     Assert.Throws<ArgumentNullException>(() => service.Effects = null!);
     Assert.Throws<ArgumentNullException>(() => new RenderingEffectsService(null!));
   }
@@ -177,7 +177,7 @@ public sealed class RenderingEffectsServiceTests
     // Act
     service.Effects = RenderingEffects.Default;
 
-    // Assert
+    // Assert: Found and switched on.
     Assert.True(postEffects.AmbientOcclusion.Enabled, "The nested post effects must be found.");
   }
 

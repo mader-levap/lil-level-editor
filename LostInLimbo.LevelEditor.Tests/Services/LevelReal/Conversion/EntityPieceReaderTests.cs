@@ -15,15 +15,16 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 /// </summary>
 public sealed class EntityPieceReaderTests
 {
-  /// <summary>Local box of the test chair type.</summary>
+  /// <summary>Minimum corner of the test chair type's local box.</summary>
   private static readonly NumVector3 BoxMin = new(-0.25f, -0.25f, 0.0f);
 
-  /// <summary>Local box of the test chair type.</summary>
+  /// <summary>Maximum corner of the test chair type's local box.</summary>
   private static readonly NumVector3 BoxMax = new(0.25f, 0.25f, 0.9f);
 
   /// <summary>
   /// Builds a map with one chair entity and its piece.
   /// </summary>
+  /// <param name="surfaces">Surfaces of the chair type; null for none.</param>
   /// <returns>The map and the entity id.</returns>
   private static (LilMap Map, int EntityId) BuildMap(IReadOnlyList<LilEntitySurface>? surfaces = null)
   {

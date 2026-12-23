@@ -8,7 +8,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Shell;
 public sealed class PatternMapsTests
 {
   /// <summary>
-  /// The other images are named after the colour image.
+  /// The other images are named after the color image.
   /// </summary>
   [Theory]
   [InlineData(EnPatternMap.Color, "Facade.png")]
@@ -26,12 +26,12 @@ public sealed class PatternMapsTests
   public void FileOf_UnknownMap_Throws() => Assert.Throws<ArgumentOutOfRangeException>(() => PatternMaps.FileOf("Facade.png", (EnPatternMap)99));
 
   /// <summary>
-  /// Only the colour image holds colours; read as sRGB, the others would have wrong values.
+  /// Only the color image holds colors; read as sRGB, the others would have wrong values.
   /// </summary>
   [Fact]
   public void KindOf_OnlyColorIsColor()
   {
-    // Assert
+    // Assert: Colors, normals and plain numbers.
     Assert.Equal(EnImageKind.Color, PatternMaps.KindOf(EnPatternMap.Color));
     Assert.Equal(EnImageKind.Normal, PatternMaps.KindOf(EnPatternMap.Normal));
     Assert.All([EnPatternMap.Roughness, EnPatternMap.Occlusion, EnPatternMap.Specular, EnPatternMap.Metalness],
@@ -39,12 +39,12 @@ public sealed class PatternMapsTests
   }
 
   /// <summary>
-  /// Colour and metalness have no stand-in: without them the material changes instead.
+  /// Color and metalness have no stand-in: without them the material changes instead.
   /// </summary>
   [Fact]
   public void NeutralOf_OnlyColorAndMetalnessHaveNone()
   {
-    // Assert
+    // Assert: None for these two, one for all others.
     Assert.All(Enum.GetValues<EnPatternMap>(),
                map => Assert.Equal(map is EnPatternMap.Color or EnPatternMap.Metalness, PatternMaps.NeutralOf(map) == null));
   }

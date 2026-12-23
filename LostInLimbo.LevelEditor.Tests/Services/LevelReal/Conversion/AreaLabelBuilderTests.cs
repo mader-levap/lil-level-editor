@@ -28,7 +28,7 @@ public sealed class AreaLabelBuilderTests
   ];
 
   /// <summary>
-  /// One label per shared box; rows in rank order, tinted by depth; anchored on the outermost grown box.
+  /// One label per box; rows in rank order, tinted by depth; anchored on the outermost grown box.
   /// </summary>
   [Fact]
   public void Build_PlaceholderAreas_OneLabelPerBox()
@@ -79,7 +79,7 @@ public sealed class AreaLabelBuilderTests
   [Fact]
   public void Build_NoAreas_Empty()
   {
-    // Act + Assert
+    // Act + Assert: No labels.
     Assert.Empty(AreaLabelBuilder.Build([]));
   }
 }

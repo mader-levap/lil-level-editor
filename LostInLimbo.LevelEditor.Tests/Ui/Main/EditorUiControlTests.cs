@@ -66,13 +66,19 @@ public sealed class EditorUiControlTests
     _ui = new EditorUiControl(_menu, _dialog, _overlays, _machinima, () => _graphView);
   }
 
+  /// <summary>
+  /// With nothing open, the state says so: menu closed, no dialog, no overlay, no machinima playing.
+  /// </summary>
   [Fact]
   public void State_NothingOpen()
   {
-    // Act + Assert
+    // Act + Assert: Everything closed.
     Assert.Equal(new EditorUiState("Closed", null, "None", false), _ui.State);
   }
 
+  /// <summary>
+  /// The state tells the open menu page, whether a machinima plays, and the dialog, whose texts come without markup.
+  /// </summary>
   [Fact]
   public void State_ReadsDialogWithoutMarkup()
   {
@@ -91,6 +97,10 @@ public sealed class EditorUiControlTests
     Assert.Equal(new EditorDialog(1, "Maps", "The file\nC:\\[a]\\b.lilmap\nis gone.", "why", "OK", false), state.Dialog);
   }
 
+  /// <summary>
+  /// Answering presses the confirm or cancel button, which closes the dialog. A closed dialog can't be answered.
+  /// </summary>
+  /// <param name="confirm">Whether to confirm instead of cancel.</param>
   [Theory]
   [InlineData(true)]
   [InlineData(false)]
@@ -100,7 +110,7 @@ public sealed class EditorUiControlTests
     int done = 0;
     _dialog.Open("Delete", "Sure?", "Delete", () => done++);
 
-    // Act + Assert
+    // Act + Assert: Closed; the action runs only when confirmed.
     Assert.Null(_ui.AnswerDialog(_dialog.Id, confirm));
     Assert.False(_dialog.IsOpen);
     Assert.Equal(confirm ? 1 : 0, done);
@@ -109,6 +119,9 @@ public sealed class EditorUiControlTests
     Assert.NotNull(_ui.AnswerDialog(_dialog.Id, confirm));
   }
 
+  /// <summary>
+  /// A dialog that was replaced after it was read isn't answered, so an answer never goes to another question.
+  /// </summary>
   [Fact]
   public void AnswerDialog_ReplacedMeanwhile_Refused()
   {
@@ -121,12 +134,15 @@ public sealed class EditorUiControlTests
     // Act
     string? refusal = _ui.AnswerDialog(id, confirm: true);
 
-    // Assert
+    // Assert: Refused; the new dialog stays open and nothing ran.
     Assert.NotNull(refusal);
     Assert.True(_dialog.IsOpen);
     Assert.Equal(0, done);
   }
 
+  /// <summary>
+  /// Showing an overlay replaces the open one, and None closes it. Asking for the open one again keeps it open.
+  /// </summary>
   [Fact]
   public void ShowOverlay_ReplacesTheOpenOne()
   {
@@ -149,6 +165,9 @@ public sealed class EditorUiControlTests
     Assert.Equal("None", _ui.State.Overlay);
   }
 
+  /// <summary>
+  /// The graph is looked up on every call, because its overlay comes and goes.
+  /// </summary>
   [Fact]
   public void FindGraphView_AskedEachTime()
   {
@@ -158,6 +177,9 @@ public sealed class EditorUiControlTests
     Assert.Same(_graphView, _ui.FindGraphView());
   }
 
+  /// <summary>
+  /// The menu opens only while neither a dialog nor the menu itself is open.
+  /// </summary>
   [Fact]
   public void OpenMenu_OnlyWhenNothingIsOpen()
   {
@@ -176,6 +198,9 @@ public sealed class EditorUiControlTests
     Assert.Equal(EnMenuPage.Maps, _menu.Page);
   }
 
+  /// <summary>
+  /// The menu closes only when it is open, not busy with a map, and not covered by a dialog.
+  /// </summary>
   [Fact]
   public void CloseMenu_OnlyWhenNothingKeepsItOpen()
   {

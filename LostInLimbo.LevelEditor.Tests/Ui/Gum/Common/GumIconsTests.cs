@@ -43,17 +43,20 @@ public sealed class GumIconsTests
   [Theory]
   [InlineData(GumIcons.Gears)]
   [InlineData(GumIcons.Info)]
+  [InlineData(GumIcons.Machinima)]
   [InlineData(GumIcons.Menu)]
   [InlineData(GumIcons.Start)]
   [InlineData(GumIcons.Step)]
   [InlineData(GumIcons.Pause)]
   [InlineData(GumIcons.Stop)]
+  [InlineData(GumIcons.Clear)]
   [InlineData(GumIcons.Loop)]
   [InlineData(GumIcons.LoopStop)]
   [InlineData(GumIcons.Eye)]
   [InlineData(GumIcons.Dropdown)]
   [InlineData(GumIcons.Bricks)]
   [InlineData(GumIcons.Effects)]
+  [InlineData(GumIcons.Lightbulb)]
   public void ResolvePath_KnownIcon_FileExistsInOutput(string iconFile)
   {
     // Act: Resolve against the test output folder.

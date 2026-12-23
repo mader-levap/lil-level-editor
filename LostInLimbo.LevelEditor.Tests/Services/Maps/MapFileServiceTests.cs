@@ -20,7 +20,7 @@ public sealed class MapFileServiceTests : IDisposable
   /// <summary>A fully generated world, made once for all tests.</summary>
   private static readonly Lazy<LilWorld> GeneratedWorld = new(Generate);
 
-  /// <summary>Temporary folder of one test; deleted afterwards.</summary>
+  /// <summary>Temporary folder of one test; deleted afterward.</summary>
   private readonly string _root = Path.Combine(Path.GetTempPath(), "lil-map-file-tests", Guid.NewGuid().ToString("N"));
 
   /// <summary>Default directory of the service under test (inside <see cref="_root"/>, not created yet).</summary>
@@ -99,7 +99,7 @@ public sealed class MapFileServiceTests : IDisposable
     // Act
     MapDirectoryResolution result = _service.Resolve(Path.Combine(_root, "aa", "bb", "cc"));
 
-    // Assert
+    // Assert: The closest existing parent, corrected.
     Assert.Equal(new MapDirectoryResolution(_root, true), result);
   }
 
@@ -123,7 +123,7 @@ public sealed class MapFileServiceTests : IDisposable
     // Act
     MapDirectoryListing listing = _service.List(_root);
 
-    // Assert
+    // Assert: Both sorted groups, without the text file, the temporary file and the hidden system directory.
     Assert.Equal(_root, listing.Directory);
     Assert.Equal(Path.GetDirectoryName(_root), listing.Parent);
     Assert.Equal(["Alpha", "beta"], listing.Directories);
@@ -136,7 +136,7 @@ public sealed class MapFileServiceTests : IDisposable
   [Fact]
   public void List_MissingDirectory_Throws()
   {
-    // Act + Assert
+    // Act + Assert: Reported as an I/O error.
     Assert.ThrowsAny<IOException>(() => _service.List(Path.Combine(_root, "missing")));
   }
 
@@ -234,7 +234,7 @@ public sealed class MapFileServiceTests : IDisposable
   [Fact]
   public void Read_ForeignOrTruncated_InvalidData()
   {
-    // Arrange: A text file and the first half of a real map file.
+    // Arrange: A text file, the first half of a real map file, and an empty file.
     string foreign = Path.Combine(_root, "foreign.lilmap");
     File.WriteAllText(foreign, "This is not a map.");
     string truncated = Path.Combine(_root, "truncated.lilmap");
@@ -243,7 +243,7 @@ public sealed class MapFileServiceTests : IDisposable
     string empty = Path.Combine(_root, "empty.lilmap");
     File.WriteAllBytes(empty, []);
 
-    // Act + Assert
+    // Act + Assert: All three are refused.
     Assert.Throws<InvalidDataException>(() => _service.Read(foreign));
     Assert.Throws<InvalidDataException>(() => _service.Read(truncated));
     Assert.Throws<InvalidDataException>(() => _service.Read(empty));
@@ -255,7 +255,7 @@ public sealed class MapFileServiceTests : IDisposable
   [Fact]
   public void Read_Missing_FileNotFound()
   {
-    // Act + Assert
+    // Act + Assert: Reported as missing, by both methods.
     Assert.Throws<FileNotFoundException>(() => _service.Read(Path.Combine(_root, "missing.lilmap")));
     Assert.False(_service.Exists(Path.Combine(_root, "missing.lilmap")));
   }

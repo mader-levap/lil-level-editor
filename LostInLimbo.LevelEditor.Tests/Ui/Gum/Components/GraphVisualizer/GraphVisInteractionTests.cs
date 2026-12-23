@@ -327,7 +327,7 @@ public sealed class GraphVisInteractionTests
   }
 
   /// <summary>
-  /// Verifies panning, zooming and scrolling all end the fitted state; a drag-free click does not.
+  /// Verifies panning and scrolling end the fitted state; a click without dragging does not.
   /// </summary>
   [Fact]
   public void Navigation_EndsFittedState()
@@ -585,7 +585,7 @@ public sealed class GraphVisInteractionTests
     // Act
     interaction.SetView(2f, new Vector2(300, -200), LargeGraph, Viewport);
 
-    // Assert
+    // Assert: The wanted zoom and center; neither fitted nor panning anymore.
     Assert.Equal(2f, interaction.Camera.Zoom);
     AssertClose(new Vector2(300, -200), interaction.Camera.ScreenToWorld(Viewport / 2f));
     Assert.False(interaction.IsFitted);
@@ -628,7 +628,7 @@ public sealed class GraphVisInteractionTests
     // Arrange: Two nodes, one edge.
     GraphVisInteraction interaction = CreateWithGraph(out _);
 
-    // Act + Assert
+    // Act + Assert: Nodes, edges and nothing can be selected; a missing element is refused and changes nothing.
     interaction.Select(GraphVisHit.ForNode(1));
     Assert.Equal(GraphVisHit.ForNode(1), interaction.Selection);
     interaction.Select(GraphVisHit.ForEdge(0));
@@ -641,7 +641,7 @@ public sealed class GraphVisInteractionTests
   }
 
   /// <summary>
-  /// Verifies a node put onto another one stays there while the other makes room, and is free afterwards.
+  /// Verifies a node put onto another one stays there while the other makes room, and is free afterward.
   /// </summary>
   [Fact]
   public void PlaceNode_OthersMakeRoom()

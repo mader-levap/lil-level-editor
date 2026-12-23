@@ -48,7 +48,7 @@ public sealed class EditorPaletteTests
     // Arrange: Default palette.
     EditorPalette palette = EditorPalette.Default;
 
-    // Act + Assert: all severities use semantic colors.
+    // Act + Assert: All severities use semantic colors.
     Assert.Equal(palette.LogDebug, palette.ForSeverity(EnStatusSeverity.Debug));
     Assert.Equal(palette.LogInfo, palette.ForSeverity(EnStatusSeverity.Info));
     Assert.Equal(palette.LogSuccess, palette.ForSeverity(EnStatusSeverity.Success));
@@ -79,17 +79,17 @@ public sealed class EditorPaletteTests
     // Arrange: Default palette.
     EditorPalette palette = EditorPalette.Default;
 
-    // Act + Assert: Development = warning, Debug = debug highlight, Release = success.
+    // Act + Assert: Each build type has its own highlight.
     Assert.Equal(palette.BuildDev, palette.ForBuildType(EnBuildType.Development));
     Assert.Equal(palette.BuildDebug, palette.ForBuildType(EnBuildType.Debug));
     Assert.Equal(palette.BuildRelease, palette.ForBuildType(EnBuildType.Release));
   }
 
   /// <summary>
-  /// Verifies that an unrecognized build type falls back to the danger color.
+  /// Verifies that an unrecognized build type gets the color of unknown builds.
   /// </summary>
   [Fact]
-  public void ForBuildType_UnknownValue_ReturnsDanger()
+  public void ForBuildType_UnknownValue_ReturnsBuildUnknown()
   {
     // Arrange: A value outside the enum.
     var unknown = (EnBuildType)int.MaxValue;
@@ -97,7 +97,7 @@ public sealed class EditorPaletteTests
     // Act: Get its color.
     UiRgba color = EditorPalette.Default.ForBuildType(unknown);
 
-    // Assert: Danger color.
+    // Assert: Color of unknown builds.
     Assert.Equal(EditorPalette.Default.BuildUnknown, color);
   }
 
@@ -162,7 +162,7 @@ public sealed class EditorPaletteTests
       .Where(property => property.PropertyType == typeof(UiRgba) && palette.LogTool.Equals(property.GetValue(palette)))
       .Select(property => property.Name);
 
-    // Assert
+    // Assert: Only the color of tool commands itself.
     Assert.Equal([nameof(EditorPalette.LogTool)], same);
   }
 }

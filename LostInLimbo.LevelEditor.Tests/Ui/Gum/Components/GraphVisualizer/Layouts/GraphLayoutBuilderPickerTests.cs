@@ -95,7 +95,7 @@ public sealed class GraphLayoutBuilderPickerTests
     GraphLayoutBuilder layout = GraphLayoutBuilderPicker.For(builder);
     float[] radii = [20f, 20f];
 
-    // Act + Assert: Edge to a missing node, a non-positive gap and null arguments.
+    // Act + Assert: Edge to a missing node, a gap of zero, a radius of zero or NaN, and null arguments.
     Assert.Throws<ArgumentOutOfRangeException>(() => layout.Place(radii, [(0, 2)], Gap));
     Assert.Throws<ArgumentOutOfRangeException>(() => layout.Place(radii, [(-1, 0)], Gap));
     Assert.Throws<ArgumentOutOfRangeException>(() => layout.Place(radii, [], 0f));

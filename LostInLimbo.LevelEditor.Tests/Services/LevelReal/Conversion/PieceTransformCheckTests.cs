@@ -33,7 +33,7 @@ public sealed class PieceTransformCheckTests
     NumQuaternion general = NumQuaternion.CreateFromAxisAngle(NumVector3.Normalize(new NumVector3(1f, -2f, 3f)), 0.7f);
     NumQuaternion drifted = general * 1.0005f;
 
-    // Act + Assert
+    // Act + Assert: All pass.
     Assert.True(PieceTransformCheck.TryCheck(Piece(new NumVector3(1f, 2f, 3f), NumQuaternion.Identity), out string? problem), problem);
     Assert.True(PieceTransformCheck.TryCheck(Piece(new NumVector3(-5f, 0f, 0.5f), general), out problem), problem);
     Assert.True(PieceTransformCheck.TryCheck(Piece(NumVector3.Zero, drifted), out problem), problem);
@@ -55,7 +55,7 @@ public sealed class PieceTransformCheckTests
     // Act
     bool ok = PieceTransformCheck.TryCheck(piece, out string? problem);
 
-    // Assert
+    // Assert: Rejected with a reason that names the position.
     Assert.False(ok);
     Assert.Contains("position", problem);
   }
@@ -79,7 +79,7 @@ public sealed class PieceTransformCheckTests
     // Act
     bool ok = PieceTransformCheck.TryCheck(piece, out string? problem);
 
-    // Assert
+    // Assert: Rejected with a reason that names the rotation.
     Assert.False(ok);
     Assert.Contains("rotation", problem);
   }

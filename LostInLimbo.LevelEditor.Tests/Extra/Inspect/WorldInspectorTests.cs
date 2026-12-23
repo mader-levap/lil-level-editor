@@ -101,7 +101,7 @@ public sealed class WorldInspectorTests
       snapshot);
 
   /// <summary>
-  /// Asserts a successful answer and parses it.
+  /// Checks that a request succeeded and parses the answer.
   /// </summary>
   /// <param name="response">Answer.</param>
   /// <returns>Root element.</returns>
@@ -112,7 +112,7 @@ public sealed class WorldInspectorTests
   }
 
   /// <summary>
-  /// Asserts an error answer with a status code.
+  /// Checks that a request failed with a status code.
   /// </summary>
   /// <param name="response">Answer.</param>
   /// <param name="statusCode">Expected status code.</param>
@@ -127,6 +127,9 @@ public sealed class WorldInspectorTests
 
   #region Routing and status
 
+  /// <summary>
+  /// The help lists every route with its method and parameters, under "help" and under the bare address.
+  /// </summary>
   [Fact]
   public void Help_ListsEveryRoute()
   {
@@ -150,12 +153,15 @@ public sealed class WorldInspectorTests
     Assert.All(help.EnumerateArray(), route => Assert.Equal(
       post.Contains(route.GetProperty("route").GetString()) ? "POST" : "GET", route.GetProperty("method").GetString()));
 
-    // Assert: Every command is listed, with its parameters.
+    // Assert: Every changing route is listed; a start also with its parameters.
     Assert.All(post, name => Assert.Contains(help.EnumerateArray(), route => route.GetProperty("route").GetString() == name));
     JsonElement start = help.EnumerateArray().Single(route => route.GetProperty("route").GetString() == "generation/start");
     Assert.Equal("seed, randomSeed, difficulty, manyThemes, graphBuilder, then, afterMs, wait", start.GetProperty("parameters").GetString());
   }
 
+  /// <summary>
+  /// An unknown route is not found, and the answer tells where the routes are listed.
+  /// </summary>
   [Fact]
   public void UnknownRoute_IsNotFound()
   {
@@ -163,6 +169,9 @@ public sealed class WorldInspectorTests
     Assert.Contains("help", Fails(Ask(EmptySnapshot, "nope"), InspectResponse.NotFound));
   }
 
+  /// <summary>
+  /// Parameters are checked for the reading routes, too, not ignored.
+  /// </summary>
   [Theory]
   [InlineData("issues", "severty", "error", "Unknown parameter 'severty'")]
   [InlineData("status", "limit", "1", "no parameters")]
@@ -174,14 +183,20 @@ public sealed class WorldInspectorTests
     Assert.Contains(message, Fails(Ask(Snapshot(), route, (name, value)), InspectResponse.BadRequest));
   }
 
+  /// <summary>
+  /// Without a world, the routes about it are a conflict.
+  /// </summary>
   [Fact]
   public void WorldRoutes_WithoutWorld_AreConflict()
   {
-    // Act + Assert: Every world route refuses without a world.
+    // Act + Assert: Summary, graph, objects and cells all refuse.
     foreach (string route in new[] { "summary", "graph/nodes", "map/objects", "map/cells" })
       Fails(Ask(EmptySnapshot, route), InspectResponse.Conflict);
   }
 
+  /// <summary>
+  /// The status counts the issues by severity and tells whether there is a world.
+  /// </summary>
   [Fact]
   public void Status_ReportsResultIssuesAndWorld()
   {
@@ -215,6 +230,9 @@ public sealed class WorldInspectorTests
     Assert.False(withoutWorld.TryGetProperty("runId", out _));
   }
 
+  /// <summary>
+  /// The status tells about the loop, whether everything is drawn, and the commands possible now.
+  /// </summary>
   [Fact]
   public void Status_TellsWhatGoesOnAndWhatIsPossible()
   {
@@ -225,13 +243,16 @@ public sealed class WorldInspectorTests
     JsonElement answer = Ok(Ask(looping, "status"));
     JsonElement loading = Ok(Ask(EmptySnapshot, "status"));
 
-    // Assert
+    // Assert: With the state of the control, and without the three members while there is none.
     Assert.True(answer.GetProperty("looping").GetBoolean());
     Assert.False(answer.GetProperty("settled").GetBoolean());
     Assert.Equal(["loopOff", "next"], answer.GetProperty("possibleCommands").EnumerateArray().Select(name => name.GetString()));
     Assert.All(["looping", "settled", "possibleCommands"], name => Assert.False(loading.TryGetProperty(name, out _), name));
   }
 
+  /// <summary>
+  /// A paused run that couldn't go on is still paused, with the error besides.
+  /// </summary>
   [Fact]
   public void Status_PausedWithError_StaysPausedAndTellsError()
   {
@@ -250,6 +271,9 @@ public sealed class WorldInspectorTests
     Assert.Contains("no thread", answer.GetProperty("error").GetString());
   }
 
+  /// <summary>
+  /// The summary counts what is on the map, without removed objects.
+  /// </summary>
   [Fact]
   public void Summary_CountsLiveObjects()
   {
@@ -267,6 +291,9 @@ public sealed class WorldInspectorTests
     Assert.Equal(1, summary.GetProperty("spaces")[0].GetProperty("id").GetInt32());
   }
 
+  /// <summary>
+  /// Issues can be filtered by severity, keep their index in the whole list, and name what they are about.
+  /// </summary>
   [Fact]
   public void Issues_FilterBySeverityAndCarrySubjects()
   {
@@ -294,13 +321,19 @@ public sealed class WorldInspectorTests
     Assert.False(subject.TryGetProperty("graphId", out _));
   }
 
+  /// <summary>
+  /// A severity that doesn't exist is refused.
+  /// </summary>
   [Fact]
   public void Issues_UnknownSeverity_IsBadRequest()
   {
-    // Act + Assert: Unknown severity.
+    // Act + Assert: Refused, not answered with an empty list.
     Fails(Ask(Snapshot(), "issues", ("severity", "fatal")), InspectResponse.BadRequest);
   }
 
+  /// <summary>
+  /// The inputs of the run are told as JSON objects; without a run there are none.
+  /// </summary>
   [Fact]
   public void RunInputs_WriteCanonicalJson()
   {
@@ -318,6 +351,9 @@ public sealed class WorldInspectorTests
     Fails(none, InspectResponse.Conflict);
   }
 
+  /// <summary>
+  /// A map can come without properties; its configuration is told alone.
+  /// </summary>
   [Fact]
   public void RunInputs_WithoutProps_WriteConfigOnly()
   {
@@ -335,6 +371,9 @@ public sealed class WorldInspectorTests
     Assert.False(status.TryGetProperty("textSeed", out _));
   }
 
+  /// <summary>
+  /// The camera is told in the coordinates of Stride and of the level, and needs no world.
+  /// </summary>
   [Fact]
   public void Camera_ReportsBothFramesWithoutWorld()
   {
@@ -342,7 +381,7 @@ public sealed class WorldInspectorTests
     var snapshot = new InspectSnapshot(GenerationStatus.Default, null, null, 0,
                                        new InspectCamera(new Vector3(1f, 2f, 3f), Quaternion.Identity));
 
-    // Act: Camera.
+    // Act
     JsonElement camera = Ok(Ask(snapshot, "camera"));
 
     // Assert: Stride pose as given; level frame is (x, −z, y); Stride −Z forward is library +Y; waypoint line present.
@@ -355,6 +394,9 @@ public sealed class WorldInspectorTests
                       camera.GetProperty("waypointCode").GetString());
   }
 
+  /// <summary>
+  /// A turned camera is told with its yaw in degrees and its direction.
+  /// </summary>
   [Fact]
   public void Camera_Turned_ReportsYawAndForward()
   {
@@ -362,7 +404,7 @@ public sealed class WorldInspectorTests
     Quaternion yaw = Quaternion.RotationYawPitchRoll(MathUtil.PiOverTwo, 0f, 0f);
     var snapshot = new InspectSnapshot(GenerationStatus.Default, null, null, 0, new InspectCamera(Vector3.Zero, yaw));
 
-    // Act: Camera.
+    // Act
     JsonElement camera = Ok(Ask(snapshot, "camera"));
 
     // Assert: Yaw 90°, forward −X in both frames.
@@ -375,6 +417,9 @@ public sealed class WorldInspectorTests
     Assert.Equal(-1f, camera.GetProperty("levelForward")[0].GetSingle(), 1e-5f);
   }
 
+  /// <summary>
+  /// Without a main camera the route is a conflict.
+  /// </summary>
   [Fact]
   public void Camera_WithoutCamera_IsConflict()
   {
@@ -386,6 +431,9 @@ public sealed class WorldInspectorTests
 
   #region Graph
 
+  /// <summary>
+  /// Every node is told with the number of its edges.
+  /// </summary>
   [Fact]
   public void GraphNodes_ReportDegree()
   {
@@ -397,6 +445,9 @@ public sealed class WorldInspectorTests
     Assert.All(page.GetProperty("items").EnumerateArray(), node => Assert.Equal(1, node.GetProperty("degree").GetInt32()));
   }
 
+  /// <summary>
+  /// One node is told with its edges and the areas that realize it.
+  /// </summary>
   [Fact]
   public void GraphNode_ListsEdgesAndAreas()
   {
@@ -408,6 +459,9 @@ public sealed class WorldInspectorTests
     Assert.Equal("[1]", node.GetProperty("areaIds").GetRawText());
   }
 
+  /// <summary>
+  /// A node needs a valid id of an existing node.
+  /// </summary>
   [Fact]
   public void GraphNode_BadOrUnknownId_Fails()
   {
@@ -416,13 +470,16 @@ public sealed class WorldInspectorTests
     Fails(Ask(Snapshot(), "graph/node", ("id", Guid.NewGuid().ToString())), InspectResponse.NotFound);
   }
 
+  /// <summary>
+  /// Lists are cut into pages, with the total number told, and the limits of a page are checked.
+  /// </summary>
   [Fact]
   public void Paging_CutsPagesAndValidatesLimits()
   {
-    // Act: Second node only; and limits out of range.
+    // Act: The second node only.
     JsonElement page = Ok(Ask(Snapshot(), "graph/nodes", ("offset", "1"), ("limit", "1")));
 
-    // Assert: Total stays 2, the page holds node B.
+    // Assert: The total stays 2, the page holds node B; a limit or an offset out of range is refused.
     Assert.Equal(2, page.GetProperty("total").GetInt32());
     Assert.Equal(1, page.GetProperty("count").GetInt32());
     Assert.Equal(NodeB, page.GetProperty("items")[0].GetProperty("id").GetGuid());
@@ -435,6 +492,9 @@ public sealed class WorldInspectorTests
 
   #region Map objects
 
+  /// <summary>
+  /// Removed areas are left out unless asked for, and names stand beside the indices of strings.
+  /// </summary>
   [Fact]
   public void MapObjects_Areas_SkipRemovedAndResolveStrings()
   {
@@ -451,14 +511,33 @@ public sealed class WorldInspectorTests
     Assert.Equal(2, all.GetProperty("total").GetInt32());
   }
 
+  /// <summary>
+  /// The filter by space keeps the objects of that space.
+  /// </summary>
   [Fact]
   public void MapObjects_SpaceFilter_KeepsOnlyThatSpace()
   {
-    // Act: Pieces of space 1, and openings, of which it has none.
-    JsonElement inSpace = Ok(Ask(Snapshot(), "map/objects", ("kind", "pieces"), ("space", "1")));
-    JsonElement elsewhere = Ok(Ask(Snapshot(), "map/objects", ("kind", "openings"), ("space", "1")));
+    // Arrange: A second space with a piece of its own.
+    LilWorld world = BuildWorld();
+    var editor = new LevelMapEditor(world.Map, worldSeed: 1);
+    int otherSpace = editor.AddSpace();
+    editor.AddPiece(new LilPieceSpec
+    {
+      Key = "test.other",
+      SpaceId = otherSpace,
+      Position = new NumVector3(0.5f, 0.5f, 0.5f),
+      Source = new LilPieceSource(EnPieceSource.Cells, LilBox.FromCell(new LilPoint(0, 0, 0)), null, 0),
+    });
 
-    // Assert: The piece is in space 1, with id 1 and its asset key resolved.
+    // Act: Pieces of all spaces, of space 1 and of the second one.
+    JsonElement all = Ok(Ask(Snapshot(world), "map/objects", ("kind", "pieces")));
+    JsonElement inSpace = Ok(Ask(Snapshot(world), "map/objects", ("kind", "pieces"), ("space", "1")));
+    JsonElement elsewhere = Ok(Ask(Snapshot(world), "map/objects", ("kind", "pieces"), ("space", $"{otherSpace}")));
+
+    // Assert: Without the filter there are both pieces.
+    Assert.Equal(2, all.GetProperty("total").GetInt32());
+
+    // Assert: Only the first piece is in space 1, with id 1 and its asset key resolved.
     Assert.Equal(1, inSpace.GetProperty("total").GetInt32());
     JsonElement piece = inSpace.GetProperty("items")[0];
     Assert.Equal(1, piece.GetProperty("id").GetInt32());
@@ -466,9 +545,15 @@ public sealed class WorldInspectorTests
     Assert.Equal("[0.5,0.5,0.5]", piece.GetProperty("piece").GetProperty("position").GetRawText());
     // Assert: Its hidden sides are shown by name.
     Assert.Equal("MinX, MaxZ", piece.GetProperty("piece").GetProperty("hiddenSides").GetString());
-    Assert.Equal(0, elsewhere.GetProperty("total").GetInt32());
+
+    // Assert: Only the other piece is in the second space.
+    Assert.Equal(1, elsewhere.GetProperty("total").GetInt32());
+    Assert.Equal("test.other", elsewhere.GetProperty("items")[0].GetProperty("assetKeyName").GetString());
   }
 
+  /// <summary>
+  /// A filter by space is refused for a kind without a space, and for a space that doesn't exist.
+  /// </summary>
   [Fact]
   public void MapObjects_SpaceThatCannotMatch_Refused()
   {
@@ -477,6 +562,9 @@ public sealed class WorldInspectorTests
     Assert.Contains("9", Fails(Ask(Snapshot(), "map/objects", ("kind", "areas"), ("space", "9")), InspectResponse.NotFound));
   }
 
+  /// <summary>
+  /// Entities tell what they stand on, and entity types their surfaces and the faces they can rest on.
+  /// </summary>
   [Fact]
   public void MapObjects_Stacking_ShowsSupportSurfacesAndRestFaces()
   {
@@ -520,6 +608,9 @@ public sealed class WorldInspectorTests
     Assert.Equal("Bottom, Top", types[keysType].GetProperty("entry").GetProperty("restFaces").GetString());
   }
 
+  /// <summary>
+  /// Features and openings tell their kind, shape and measures, in lists and with a cell.
+  /// </summary>
   [Fact]
   public void MapObjects_Features_ShowShapeAndHole()
   {
@@ -568,6 +659,9 @@ public sealed class WorldInspectorTests
     Assert.True(cell.GetProperty("feature").GetProperty("shape").GetString() == "Straight", $"Cell: {cell.GetRawText()}");
   }
 
+  /// <summary>
+  /// One object is found by its id, with any spelling of its kind, and also when it was removed.
+  /// </summary>
   [Fact]
   public void MapObject_FindsByIdAcrossKindSpellings()
   {
@@ -582,6 +676,9 @@ public sealed class WorldInspectorTests
     Assert.True(removed.GetProperty("area").GetProperty("removed").GetBoolean());
   }
 
+  /// <summary>
+  /// A kind or id that doesn't exist is refused.
+  /// </summary>
   [Fact]
   public void MapObject_UnknownKindOrId_Fails()
   {
@@ -595,6 +692,9 @@ public sealed class WorldInspectorTests
 
   #region Cells and chunks
 
+  /// <summary>
+  /// The cells of a box are told with owner and faces; empty ones are left out.
+  /// </summary>
   [Fact]
   public void Cells_ReturnNonEmptyCellsWithOwnerAndFaces()
   {
@@ -613,10 +713,13 @@ public sealed class WorldInspectorTests
     Assert.Equal(1, face.GetProperty("boundaryType").GetInt32());
   }
 
+  /// <summary>
+  /// A limit cuts the list, which is told; empty cells are told when asked for.
+  /// </summary>
   [Fact]
   public void Cells_LimitTruncatesAndEmptyCellsCanBeAsked()
   {
-    // Act: Limit 1; and empty cells included.
+    // Act: Both cells with a limit of 1; and a box with an empty cell, empty ones included.
     JsonElement limited = Ok(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,2,1,1"), ("limit", "1")));
     JsonElement withEmpty = Ok(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,3,1,1"), ("includeEmpty", "1")));
 
@@ -627,6 +730,9 @@ public sealed class WorldInspectorTests
     Assert.Equal(3, withEmpty.GetProperty("cells").GetArrayLength());
   }
 
+  /// <summary>
+  /// An offset continues a list that the limit has cut.
+  /// </summary>
   [Fact]
   public void Cells_OffsetGoesOnWhereTheLimitCut()
   {
@@ -643,6 +749,9 @@ public sealed class WorldInspectorTests
     Fails(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,2,1,1"), ("offset", "-1")), InspectResponse.BadRequest);
   }
 
+  /// <summary>
+  /// A box must be valid, not too large, and in a space that exists.
+  /// </summary>
   [Fact]
   public void Cells_BadBox_IsBadRequest()
   {
@@ -653,6 +762,9 @@ public sealed class WorldInspectorTests
     Fails(Ask(Snapshot(), "map/cells", ("space", "9"), ("box", "0,0,0,1,1,1")), InspectResponse.NotFound);
   }
 
+  /// <summary>
+  /// A box beyond the coordinates a level can have is refused.
+  /// </summary>
   [Theory]
   [InlineData("8192,0,0,1,1,1")] // just past the upper limit
   [InlineData("0,-8193,0,1,1,1")] // just past the lower limit
@@ -664,13 +776,19 @@ public sealed class WorldInspectorTests
     Fails(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", box)), InspectResponse.BadRequest);
   }
 
+  /// <summary>
+  /// A box whose number of cells doesn't fit into 64 bits is refused.
+  /// </summary>
   [Fact]
   public void Cells_BoxWithOverflowingVolume_IsBadRequest()
   {
-    // Act + Assert: 2^64 cells, which is 0 in the volume of the box; without a check the scan never ends (BUG-07).
+    // Act + Assert: 2^64 cells, which overflows to a volume of 0; without a check the scan would never end.
     Fails(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,2097152,2097152,4194304")), InspectResponse.BadRequest);
   }
 
+  /// <summary>
+  /// The outermost cells a level can have can still be read.
+  /// </summary>
   [Fact]
   public void Cells_BoxEndingAtCoordinateLimit_IsRead()
   {
@@ -683,6 +801,9 @@ public sealed class WorldInspectorTests
     Assert.Equal(1, first.GetProperty("cells").GetArrayLength());
   }
 
+  /// <summary>
+  /// One cell is told with all its sides, also those the neighboring cell owns, and with its area.
+  /// </summary>
   [Fact]
   public void Cell_ShowsAllSidesAndOwnerArea()
   {
@@ -698,10 +819,13 @@ public sealed class WorldInspectorTests
     Assert.Equal("home", owned.GetProperty("ownerArea").GetProperty("themeName").GetString());
   }
 
+  /// <summary>
+  /// Chunks are listed with the revision of their last change.
+  /// </summary>
   [Fact]
   public void Chunks_ListTheWrittenChunk()
   {
-    // Act: Chunks of space 1.
+    // Act
     JsonElement page = Ok(Ask(Snapshot(), "map/chunks", ("space", "1")));
 
     // Assert: The origin chunk, stamped with the revision it was written in.
@@ -719,14 +843,14 @@ public sealed class WorldInspectorTests
   [Fact]
   public void Status_ImportedMap_NamesFile()
   {
-    // Arrange: A snapshot of an imported map.
+    // Arrange
     InspectSnapshot imported = Snapshot() with { ImportedFrom = @"C:\maps\level.lilmap" };
 
     // Act
     JsonElement withFile = Ok(Ask(imported, "status"));
     JsonElement generated = Ok(Ask(Snapshot(), "status"));
 
-    // Assert
+    // Assert: The path of the file, and no such member for the generated world.
     Assert.Equal(@"C:\maps\level.lilmap", withFile.GetProperty("importedFrom").GetString());
     Assert.False(generated.TryGetProperty("importedFrom", out JsonElement value) && value.ValueKind != JsonValueKind.Null);
   }

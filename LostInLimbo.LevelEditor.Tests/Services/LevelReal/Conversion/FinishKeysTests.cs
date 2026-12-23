@@ -36,7 +36,7 @@ public sealed class FinishKeysTests
     // Act
     bool ok = FinishKeys.TryResolve(map, finish, out string? key);
 
-    // Assert
+    // Assert: The finish's key.
     Assert.True(ok);
     Assert.Equal(FacadeKey, key);
   }
@@ -53,7 +53,7 @@ public sealed class FinishKeysTests
     // Act
     bool ok = FinishKeys.TryResolve(map, FinishKeys.NoFinish, out string? key);
 
-    // Assert
+    // Assert: Resolved, to an empty key.
     Assert.True(ok);
     Assert.Equal(string.Empty, key);
   }
@@ -70,7 +70,7 @@ public sealed class FinishKeysTests
     // Act
     bool ok = FinishKeys.TryResolve(map, (ushort)map.Finishes.Count, out string? key);
 
-    // Assert
+    // Assert: Rejected, no key.
     Assert.False(ok);
     Assert.Null(key);
   }
@@ -91,7 +91,7 @@ public sealed class FinishKeysTests
     // Act
     bool ok = FinishKeys.TryResolve(map, finish, out string? key);
 
-    // Assert
+    // Assert: Rejected, no key.
     Assert.False(ok);
     Assert.Null(key);
   }

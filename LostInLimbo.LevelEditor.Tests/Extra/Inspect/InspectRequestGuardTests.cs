@@ -28,6 +28,9 @@ public sealed class InspectRequestGuardTests
   private static int? Refusal(string method, string route, string? origin = null, string? fetchSite = null, string? headerValue = null) =>
     InspectRequestGuard.Check(method, route, Port, origin, fetchSite, headerValue)?.StatusCode;
 
+  /// <summary>
+  /// Tools without special headers may read, also a route that doesn't exist.
+  /// </summary>
   [Theory]
   [InlineData("GET", "status")]
   [InlineData("get", "map/cells")]
@@ -39,6 +42,9 @@ public sealed class InspectRequestGuardTests
     Assert.Null(Refusal(method, route));
   }
 
+  /// <summary>
+  /// A POST with the header, as the MCP server sends it, may write.
+  /// </summary>
   [Fact]
   public void Export_PostWithHeader_LetThrough()
   {
@@ -46,6 +52,9 @@ public sealed class InspectRequestGuardTests
     Assert.Null(Refusal("POST", "export", headerValue: InspectRequestGuard.HeaderValue));
   }
 
+  /// <summary>
+  /// Without the right header, writing is forbidden: a web form cannot send one.
+  /// </summary>
   [Theory]
   [InlineData(null)]
   [InlineData("")]
@@ -60,6 +69,9 @@ public sealed class InspectRequestGuardTests
     Assert.Contains(InspectRequestGuard.HeaderName, refusal?.Json);
   }
 
+  /// <summary>
+  /// Every route takes only its own method.
+  /// </summary>
   [Theory]
   [InlineData("GET", "export")]
   [InlineData("POST", "status")]
@@ -73,6 +85,9 @@ public sealed class InspectRequestGuardTests
     Assert.Equal(MethodNotAllowed, Refusal(method, route, headerValue: InspectRequestGuard.HeaderValue));
   }
 
+  /// <summary>
+  /// Requests of foreign web pages are refused, whatever they ask for.
+  /// </summary>
   [Theory]
   [InlineData("https://evil.example", null)]
   [InlineData("null", null)] // sandboxed page or local file
@@ -89,6 +104,9 @@ public sealed class InspectRequestGuardTests
     Assert.Equal(Forbidden, Refusal("POST", "export", origin, fetchSite, InspectRequestGuard.HeaderValue));
   }
 
+  /// <summary>
+  /// The endpoint's own answers, opened in a browser, may read more of it.
+  /// </summary>
   [Theory]
   [InlineData("http://localhost:47811", null)]
   [InlineData("http://localhost:47811", "same-origin")]

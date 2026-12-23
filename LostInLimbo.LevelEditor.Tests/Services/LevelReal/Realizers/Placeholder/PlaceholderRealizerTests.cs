@@ -81,7 +81,7 @@ public sealed class PlaceholderRealizerTests
   /// <summary>
   /// A wall piece whose face has been opened is reported as broken with the reader's reason, without drawing anything.
   /// </summary>
-  /// <param name="key">Face piece key: a thin or a thick wall (UNDERTAKING_03a G1), both drawn as face pieces.</param>
+  /// <param name="key">Face piece key: a thin or a thick wall, both drawn as face pieces.</param>
   [Theory]
   [InlineData("debug.geo.wall")]
   [InlineData("debug.geo.wall.thick")]
@@ -105,6 +105,7 @@ public sealed class PlaceholderRealizerTests
   /// as broken without drawing anything.
   /// </summary>
   /// <param name="removed">Remove the feature (true) or turn it into a ramp (false).</param>
+  /// <param name="expected">Expected part of the problem.</param>
   [Theory]
   [InlineData(true, "unknown or removed")]
   [InlineData(false, "is a Ramp")]
@@ -156,7 +157,7 @@ public sealed class PlaceholderRealizerTests
     // Act
     realizer.FinishChunk(context);
 
-    // Assert
+    // Assert: No chunk entity.
     Assert.False(context.HasChunkEntity);
   }
 

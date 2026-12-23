@@ -85,11 +85,12 @@ public sealed class AdvPlaceholderRealizerTests
       // Act
       PieceRealization result = _realizer.RealizePiece(context, _map.Map, index, _map.Map.Pieces[index], key);
 
-      // Assert
+      // Assert: The expected outcome, and the same result as the old realizer's.
       Assert.Equal(outcome, result.Outcome);
       Assert.Equal(old.RealizePiece(ThrowingContext(), _map.Map, index, _map.Map.Pieces[index], key), result);
     }
     _realizer.FinishChunk(context);
+    // Assert: Nothing waits for the chunk's end either.
     Assert.False(context.HasChunkEntity);
   }
 
@@ -103,7 +104,7 @@ public sealed class AdvPlaceholderRealizerTests
     int tilted = _map.AddPanel(new LilPoint(0, 0, 0), EnDimension.Y, PanelMap.Facade, PanelMap.Facade,
                                rotation: NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, 0.5f));
 
-    // Act + Assert
+    // Act + Assert: Asked to spawn at once.
     Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(() => Realize(_realizer, ThrowingContext(), tilted)).Message);
   }
 
@@ -138,7 +139,7 @@ public sealed class AdvPlaceholderRealizerTests
     // Arrange
     LilMap map = Conversion.OpeningPieceReaderTests.BuildMap().Map;
 
-    // Act + Assert
+    // Act + Assert: Asked to spawn at once.
     Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(
       () => _realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.WindowKey)).Message);
   }
@@ -178,7 +179,7 @@ public sealed class AdvPlaceholderRealizerTests
     // Act
     PieceRealization result = _realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.LadderKey);
 
-    // Assert
+    // Assert: Broken, with the old realizer's result.
     Assert.Equal(EnPieceOutcome.Broken, result.Outcome);
     Assert.Equal(new PlaceholderRealizer().RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.LadderKey), result);
   }
@@ -216,7 +217,7 @@ public sealed class AdvPlaceholderRealizerTests
     if (hasPieces) Realize(_realizer, next, hidden);
     _realizer.FinishChunk(next);
 
-    // Assert
+    // Assert: Nothing spawned: the visible wall is gone.
     Assert.False(next.HasChunkEntity);
   }
 
@@ -247,7 +248,7 @@ public sealed class AdvPlaceholderRealizerTests
   [Fact]
   public void FinishDraw_NothingDrawn_DoesNotThrow()
   {
-    // Act + Assert
+    // Act + Assert: No exception.
     _realizer.FinishDraw(null, hasPieces: false);
   }
 }

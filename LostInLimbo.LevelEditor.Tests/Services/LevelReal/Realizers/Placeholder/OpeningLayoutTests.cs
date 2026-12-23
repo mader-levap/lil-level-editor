@@ -23,7 +23,7 @@ public sealed class OpeningLayoutTests
   /// <summary>Finishes of the test walls: none. The layout doesn't need them.</summary>
   private static readonly OpeningFinishes Bare = OpeningFinishes.OfFace(EnDimension.Y, "", "");
 
-  /// <summary>How far the frame stands out of each wall surface in the tests, metres.</summary>
+  /// <summary>How far the frame stands out of each wall surface in the tests, meters.</summary>
   private const float Protrusion = 0.03f;
 
   /// <summary>
@@ -151,7 +151,7 @@ public sealed class OpeningLayoutTests
   }
 
   /// <summary>
-  /// A window gets jambs, lintel and sill, and a glass pane covering exactly the clear area, centred on the plane.
+  /// A window gets jambs, lintel and sill, and a glass pane covering exactly the clear area, centered on the plane.
   /// </summary>
   [Theory]
   [MemberData(nameof(Panels))]

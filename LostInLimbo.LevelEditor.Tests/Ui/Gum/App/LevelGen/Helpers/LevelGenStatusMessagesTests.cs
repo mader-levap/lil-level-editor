@@ -21,6 +21,7 @@ public sealed class LevelGenStatusMessagesTests
   [InlineData(false, true, "mordor", "Started generation with seed \"mordor\".", EnStatusSeverity.Info)]
   [InlineData(false, true, "007", "Started generation with seed \"007\".", EnStatusSeverity.Info)]
   [InlineData(false, true, "", "Started generation with seed \"\" (current time).", EnStatusSeverity.Info)]
+  [InlineData(false, true, " ", "Started generation with seed \" \" (current time).", EnStatusSeverity.Info)]
   [InlineData(false, true, null, "Started generation with seed \"\" (current time).", EnStatusSeverity.Info)]
   [InlineData(true, true, "mordor", "Resumed generation.", EnStatusSeverity.Info)]
   [InlineData(false, false, "mordor", "Failed to start generation.", EnStatusSeverity.Error)]
@@ -138,7 +139,7 @@ public sealed class LevelGenStatusMessagesTests
     StatusEntry iteration = LevelGenStatusMessages.ForLoopIteration("5", 5, 4, 12, Map, elapsed, 0, 1);
     StatusEntry loopInvalid = LevelGenStatusMessages.ForLoopFailure("6", EnGenResult.ValidationError, null, elapsed, 2, 0);
 
-    // Assert: Counts follow the existing text; finished runs with warnings become warnings.
+    // Assert: Counts follow the usual text; finished runs with warnings become warnings.
     Assert.Equal(new StatusEntry("LevelGen: seed \"mordor\" Finished (42 ms). Graph: nodes=5, edges=4. Map: steps=12, faces=30, openings=2, pieces=17, entity pieces=5. Issues: errors=0, warnings=2.", EnStatusSeverity.Warning), finished);
     Assert.Equal(new StatusEntry("LevelGen: seed \"007\" ValidationError (42 ms). Graph: nodes=1, edges=0. Map: steps=3, faces=30, openings=2, pieces=17, entity pieces=5. Issues: errors=3, warnings=1.", EnStatusSeverity.Error), invalid);
     Assert.Equal(new StatusEntry("Loop: seed \"5\" Finished (42 ms). Graph: nodes=5, edges=4. Map: steps=12, faces=30, openings=2, pieces=17, entity pieces=5. Issues: errors=0, warnings=1.", EnStatusSeverity.Warning), iteration);
@@ -161,8 +162,8 @@ public sealed class LevelGenStatusMessagesTests
   }
 
   /// <summary>
-  /// Import messages: a complete map as before; a paused one says how to continue it; an incomplete one that can't be
-  /// continued says why.
+  /// Import messages: a complete map gets only its counts; a paused one says how to continue it; an incomplete one that can't
+  /// be continued says why.
   /// </summary>
   [Fact]
   public void ForImport_ReturnsExpectedMessages()
@@ -178,7 +179,7 @@ public sealed class LevelGenStatusMessagesTests
     StatusEntry foreign = Import(EnGenResult.Finished, EnPhase.Prepass, 0, 0, "The world has no configuration.");
     StatusEntry invalid = Import(EnGenResult.ValidationError, EnPhase.Finalization, 2, 0, null);
 
-    // Assert
+    // Assert: Texts and severities.
     Assert.Equal(new StatusEntry(text, EnStatusSeverity.Success), complete);
     Assert.Equal(new StatusEntry($"{text} It is paused in phase Map; Start or Step continues it.", EnStatusSeverity.Info), paused);
     Assert.Equal(new StatusEntry($"{text} Issues: errors=0, warnings=1. It is paused in phase Finalization; Start or Step continues it.",
@@ -202,7 +203,7 @@ public sealed class LevelGenStatusMessagesTests
     StatusEntry paused = LevelGenStatusMessages.ForOutcome(EnGenResult.Paused, null, 0, 0, 0, LevelMapCounts.Empty, null,
                                                            TimeSpan.FromMilliseconds(3), 0, 0, numericSeed: 123);
 
-    // Assert
+    // Assert: The numeric seed, without quotes.
     Assert.Equal(new StatusEntry("LevelGen: numeric seed 123 Paused (3 ms).", EnStatusSeverity.Debug), paused);
   }
 }

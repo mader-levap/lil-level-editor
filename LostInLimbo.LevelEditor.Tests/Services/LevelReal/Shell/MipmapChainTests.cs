@@ -12,7 +12,7 @@ public sealed class MipmapChainTests
   private const byte HalfLight = 188;
 
   /// <summary>
-  /// A plain image keeps its colour and opacity on every level.
+  /// A plain image keeps its color and opacity on every level.
   /// </summary>
   [Fact]
   public void Create_PlainImage_KeepsItsColour()
@@ -25,7 +25,7 @@ public sealed class MipmapChainTests
     // Act
     IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(16, 16, pixels), EnImageKind.Color);
 
-    // Assert
+    // Assert: The same color everywhere.
     Assert.All(levels, level => Assert.All(level.Pixels, pixel => Assert.Equal(color, pixel)));
   }
 
@@ -41,7 +41,7 @@ public sealed class MipmapChainTests
     // Act
     IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(8, 8, pixels), EnImageKind.Color);
 
-    // Assert
+    // Assert: Gray with half the light of white.
     var grey = new Color(HalfLight, HalfLight, HalfLight, byte.MaxValue);
     Assert.All(levels.Skip(1), level => Assert.All(level.Pixels, pixel => Assert.Equal(grey, pixel)));
   }
@@ -58,7 +58,7 @@ public sealed class MipmapChainTests
     // Act
     IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(4, 4, pixels), EnImageKind.Data);
 
-    // Assert
+    // Assert: The middle of the stored values.
     Assert.All(levels.Skip(1), level => Assert.All(level.Pixels, pixel => Assert.Equal(new Color(128, 128, 128, 255), pixel)));
   }
 
@@ -74,12 +74,12 @@ public sealed class MipmapChainTests
     // Act
     IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(2, 2, [right, left, right, left]), EnImageKind.Normal);
 
-    // Assert
+    // Assert: Straight out of the surface.
     AssertNormal(new Vector3(0, 0, 1), levels[1].Pixels[0]);
   }
 
   /// <summary>
-  /// Two flat pixels and two that lean upwards average to the direction halfway between, not to a shorter vector.
+  /// Two flat pixels and two that face upward average to the direction halfway between, not to a shorter vector.
   /// </summary>
   [Fact]
   public void Create_MixedNormals_KeepLengthOne()
@@ -90,7 +90,7 @@ public sealed class MipmapChainTests
     // Act
     IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(2, 2, [flat, up, up, flat]), EnImageKind.Normal);
 
-    // Assert
+    // Assert: Halfway between, with length 1.
     AssertNormal(new Vector3(0, 0.7071f, 0.7071f), levels[1].Pixels[0]);
   }
 
@@ -104,7 +104,7 @@ public sealed class MipmapChainTests
     IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(
       new MipmapLevel(2, 2, [Stored(1, 0, 0), Stored(-1, 0, 0), Stored(0, 1, 0), Stored(0, -1, 0)]), EnImageKind.Normal);
 
-    // Assert
+    // Assert: Straight out of the surface.
     AssertNormal(new Vector3(0, 0, 1), levels[1].Pixels[0]);
   }
 
@@ -119,7 +119,7 @@ public sealed class MipmapChainTests
   private static Color Stored(float x, float y, float z) =>
     new((byte)MathF.Round(127.5f + 127.5f * x), (byte)MathF.Round(127.5f + 127.5f * y), (byte)MathF.Round(127.5f + 127.5f * z));
 
-  /// <summary>Asserts that a pixel holds a normal, up to one step of its channels.</summary>
+  /// <summary>Asserts that a pixel holds a normal, up to rounding.</summary>
   private static void AssertNormal(Vector3 expected, Color pixel)
   {
     Vector3 actual = new Vector3(pixel.R, pixel.G, pixel.B) / 127.5f - Vector3.One;
@@ -132,7 +132,7 @@ public sealed class MipmapChainTests
   [Fact]
   public void Create_FourSpots_StayInTheirCorners()
   {
-    // Arrange: Four corners of 2 × 2 pixels, each in one plain colour.
+    // Arrange: Four corners of 2 × 2 pixels, each in one plain color.
     Color[] corners = [Color.Red, Color.Lime, Color.Blue, Color.White];
     Color[] pixels = Enumerable.Range(0, 4 * 4).Select(index => corners[index / 8 * 2 + index % 4 / 2]).ToArray();
 
@@ -154,7 +154,7 @@ public sealed class MipmapChainTests
     // Act
     IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(8, 2, new Color[16]), EnImageKind.Color);
 
-    // Assert
+    // Assert: Each level half as large, with all its pixels; a single pixel has one level.
     Assert.Equal([(8, 2), (4, 1), (2, 1), (1, 1)], levels.Select(level => (level.Width, level.Height)));
     Assert.All(levels, level => Assert.Equal(level.Width * level.Height, level.Pixels.Length));
     Assert.Single(MipmapChain.Create(new MipmapLevel(1, 1, new Color[1]), EnImageKind.Color));

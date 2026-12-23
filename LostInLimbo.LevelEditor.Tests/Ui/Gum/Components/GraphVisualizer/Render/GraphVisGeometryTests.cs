@@ -233,7 +233,7 @@ public sealed class GraphVisGeometryTests
   }
 
   /// <summary>
-  /// Verifies up to the limit every marker gets its own labelled dot.
+  /// Verifies up to the limit every marker gets its own labeled dot.
   /// </summary>
   [Fact]
   public void MarkerDots_UpToLimit_ShowsEachMarker()
@@ -249,7 +249,7 @@ public sealed class GraphVisGeometryTests
   }
 
   /// <summary>
-  /// Verifies more markers than the limit collapse into one dot labelled with the count, which
+  /// Verifies more markers than the limit collapse into one dot labeled with the count, which
   /// still knows every marker it stands for (needed to highlight it).
   /// </summary>
   [Fact]
@@ -258,7 +258,7 @@ public sealed class GraphVisGeometryTests
     // Act: Four markers with a limit of three.
     IReadOnlyList<GraphVisMarkerDot> dots = GraphVisGeometry.MarkerDots(Markers("a", "b", "c", "d"), 3);
 
-    // Assert: A single collapsed dot labelled "4" holding all identifiers.
+    // Assert: A single collapsed dot labeled "4" holding all identifiers.
     GraphVisMarkerDot dot = Assert.Single(dots);
     Assert.True(dot.IsCollapsed);
     Assert.Equal("4", dot.Label);
@@ -299,8 +299,8 @@ public sealed class GraphVisGeometryTests
   }
 
   /// <summary>
-  /// Verifies wide labels push dots apart so the labels do not overlap (the spike showed
-  /// "Start" and "Red Key" running together with fixed spacing).
+  /// Verifies wide labels push dots apart so the labels do not overlap (with fixed spacing,
+  /// "Start" and "Red Key" would run together).
   /// </summary>
   [Fact]
   public void MarkerOffsets_WideLabels_DoNotOverlap()
@@ -421,12 +421,13 @@ public sealed class GraphVisGeometryTests
 
   /// <summary>
   /// Verifies a bent curve starts and ends on the circle borders and its middle lies at least the
-  /// bend away from the line between the centers, on the left of the edge direction.
+  /// bend away from the line between the centers, on the +Y side for an edge along +X (left of its
+  /// direction with Y up, right on screen, where Y points down).
   /// </summary>
   [Fact]
   public void EdgeCurve_WithBend_EndsOnBordersAndBulgesLeft()
   {
-    // Arrange: Edge along +X; with screen Y pointing down, "left" of +X is +Y.
+    // Arrange: Edge along +X.
     var from = new Vector2(0, 0);
     var to = new Vector2(200, 0);
     const float bend = 20f;
@@ -442,15 +443,15 @@ public sealed class GraphVisGeometryTests
 
   /// <summary>
   /// Verifies the middle of a curve between small nodes lies (almost exactly) the bend away from
-  /// the line, on the right for a negative bend.
+  /// the line, on the -Y side for a negative bend and an edge along +X.
   /// </summary>
   [Fact]
   public void EdgeCurve_SmallNodes_MiddleIsTheBendAway()
   {
-    // Act: Tiny circles far apart, bend to the right (-Y for an edge along +X).
+    // Act: Tiny circles far apart, negative bend (toward -Y for an edge along +X).
     GraphVisCurve curve = GraphVisGeometry.EdgeCurve(new Vector2(0, 0), 1f, new Vector2(400, 0), 1f, -15f)!.Value;
 
-    // Assert: Middle 15 below the line, at the middle of the edge.
+    // Assert: Middle 15 from the line toward -Y (above it on screen), at the middle of the edge.
     Assert.Equal(-15f, curve.Middle.Y, 0.1f);
     Assert.Equal(200f, curve.Middle.X, 0.1f);
   }
@@ -488,7 +489,8 @@ public sealed class GraphVisGeometryTests
   }
 
   /// <summary>
-  /// Verifies the tangents of a curve point from the ends towards the control point.
+  /// Verifies the tangents of a curve follow its direction: the first points from the start to the
+  /// control point, the second from the control point to the end.
   /// </summary>
   [Fact]
   public void Curve_Tangents_PointAlongTheCurve()
@@ -496,7 +498,7 @@ public sealed class GraphVisGeometryTests
     // Arrange: Start, control and end of a simple arch.
     var curve = new GraphVisCurve(new Vector2(0, 0), new Vector2(50, 50), new Vector2(100, 0));
 
-    // Assert: Leaves towards the control point, arrives from it; both unit length.
+    // Assert: Leaves toward the control point, arrives from it; both unit length.
     float diagonal = MathF.Sqrt(0.5f);
     AssertClose(new Vector2(diagonal, diagonal), curve.StartTangent);
     AssertClose(new Vector2(diagonal, -diagonal), curve.EndTangent);
@@ -677,7 +679,7 @@ public sealed class GraphVisGeometryTests
   [Fact]
   public void MarkerPositions_WithInvalidArguments_Throws()
   {
-    // Act + Assert: Null widths, non-positive or infinite radius.
+    // Act + Assert: Null widths, a radius of zero or NaN.
     Assert.Throws<ArgumentNullException>(() => GraphVisGeometry.MarkerPositions(null!, 40f, MarkerMetrics));
     Assert.Throws<ArgumentOutOfRangeException>(() => GraphVisGeometry.MarkerPositions([10f], 0f, MarkerMetrics));
     Assert.Throws<ArgumentOutOfRangeException>(() => GraphVisGeometry.MarkerPositions([10f], float.NaN, MarkerMetrics));

@@ -18,7 +18,7 @@ public sealed class EscapeKeyRouterTests
     Assert.Equal(EnEscapeAction.OpenMenu, action);
   }
 
-  /// <summary>An overlay is open: Esc closes it (existing behavior).</summary>
+  /// <summary>An overlay is open: Esc closes it.</summary>
   [Fact]
   public void Decide_OverlayOpen_ClosesOverlay()
   {
@@ -36,7 +36,7 @@ public sealed class EscapeKeyRouterTests
     // Act: Decide with a dialog open over an open overlay.
     EnEscapeAction action = EscapeKeyRouter.Decide(isMenuOpen: false, isOverlayOpen: true, isDialogOpen: true);
 
-    // Assert: The dialog is cancelled; the overlay stays.
+    // Assert: The dialog is canceled; the overlay stays.
     Assert.Equal(EnEscapeAction.CancelDialog, action);
   }
 

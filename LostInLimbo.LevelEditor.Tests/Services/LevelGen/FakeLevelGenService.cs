@@ -31,7 +31,7 @@ internal sealed class FakeLevelGenService : ILevelGenService
   /// <summary>Generation result a successful <see cref="Import"/> reports.</summary>
   public EnGenResult ImportedStatus { get; set; } = EnGenResult.Finished;
 
-  /// <summary>Result of <see cref="Start"/>.
+  /// <summary>Result of <see cref="Start"/>.</summary>
   public bool StartResult { get; set; } = true;
 
   /// <summary>Result of <see cref="Step"/>.</summary>

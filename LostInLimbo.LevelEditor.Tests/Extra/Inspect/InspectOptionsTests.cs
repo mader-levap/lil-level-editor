@@ -40,6 +40,9 @@ public sealed class InspectOptionsTests
     _applied = 0;
   }
 
+  /// <summary>
+  /// The options are told together with their possible values; reading applies nothing.
+  /// </summary>
   [Fact]
   public async Task Options_DescribesValuesAndChoices()
   {
@@ -69,6 +72,9 @@ public sealed class InspectOptionsTests
     { "uiScale", "150", new DatOptions { Graphics = new DatGraphicsOptions { UiScalePercent = 150 } } },
   };
 
+  /// <summary>
+  /// A change of one option leaves the others alone.
+  /// </summary>
   [Theory]
   [MemberData(nameof(SingleChanges))]
   public async Task SetOptions_OneValue_ChangesOnlyThat(string name, string value, DatOptions expected)
@@ -84,6 +90,9 @@ public sealed class InspectOptionsTests
     Assert.Equal(answer.Json, (await _editor.Send(_actions, "options")).Json);
   }
 
+  /// <summary>
+  /// Options that aren't given keep their values, also when these are not the defaults.
+  /// </summary>
   [Fact]
   public async Task SetOptions_KeepsOtherValues()
   {
@@ -99,10 +108,13 @@ public sealed class InspectOptionsTests
     // Act
     await _editor.Send(_actions, "set-options", ("fpsCap", "30"));
 
-    // Assert
+    // Assert: Only the frame rate limit differs.
     Assert.Equal(new DatOptions { Controls = controls, Graphics = before with { FpsCap = 30 } }, Current);
   }
 
+  /// <summary>
+  /// A value the panel doesn't offer is refused, and nothing of the request is applied.
+  /// </summary>
   [Theory]
   [InlineData("mouseSensitivityX", "0.2")]
   [InlineData("mouseSensitivityX", "3.05")]
@@ -118,8 +130,11 @@ public sealed class InspectOptionsTests
   [InlineData("uiScale", "200")]
   public async Task SetOptions_NotOffered_NothingChanged(string name, string value)
   {
-    // Act: Together with a good value.
-    InspectResponse answer = await _editor.Send(_actions, "set-options", ("fpsCap", "30"), (name, value));
+    // Arrange: A good value for another option than the refused one.
+    (string Name, string Value) good = name == "fpsCap" ? ("limitOnDefocus", "false") : ("fpsCap", "30");
+
+    // Act: Both together.
+    InspectResponse answer = await _editor.Send(_actions, "set-options", good, (name, value));
 
     // Assert: Refused as a whole, naming the parameter.
     Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
@@ -128,6 +143,9 @@ public sealed class InspectOptionsTests
     Assert.Empty(_editor.LevelGen.OptionChanges);
   }
 
+  /// <summary>
+  /// A resolution can be set only for a framed window.
+  /// </summary>
   [Fact]
   public async Task Resolution_OnlyForAWindow()
   {
@@ -144,6 +162,9 @@ public sealed class InspectOptionsTests
     Assert.Equal(1280, Current.Graphics.WindowedWidth);
   }
 
+  /// <summary>
+  /// Setting the value an option has already is accepted and does nothing.
+  /// </summary>
   [Fact]
   public async Task SetOptions_SameValue_DoesNothing()
   {
@@ -156,10 +177,13 @@ public sealed class InspectOptionsTests
     Assert.Empty(_editor.LevelGen.OptionChanges);
   }
 
+  /// <summary>
+  /// A request must give at least one option.
+  /// </summary>
   [Fact]
   public async Task SetOptions_NoValue_IsBadRequest()
   {
-    // Act + Assert
+    // Act + Assert: Refused, or the caller would believe that something was changed.
     Assert.Equal(InspectResponse.BadRequest, (await _editor.Send(_actions, "set-options")).StatusCode);
   }
 }

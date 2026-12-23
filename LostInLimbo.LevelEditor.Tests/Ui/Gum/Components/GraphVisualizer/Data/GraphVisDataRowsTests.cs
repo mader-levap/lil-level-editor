@@ -90,7 +90,7 @@ public sealed class GraphVisDataRowsTests
   }
 
   /// <summary>
-  /// Verifies nothing fitting and no pairs give an empty column.
+  /// Verifies the key column is empty when no pair fits on one row, and that no pairs give no rows.
   /// </summary>
   [Fact]
   public void Arrange_NothingFits_AllStacked()

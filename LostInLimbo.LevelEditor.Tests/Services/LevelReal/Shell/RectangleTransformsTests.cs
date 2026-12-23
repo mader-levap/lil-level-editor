@@ -10,7 +10,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Shell;
 public sealed class RectangleTransformsTests
 {
   /// <summary>
-  /// Every rectangle keeps its place in the order, with its own matrix and the inverse of it; the box holds the centres only.
+  /// Every rectangle keeps its place in the order, with its own matrix and the inverse of it; the box holds the centers only.
   /// </summary>
   [Fact]
   public void Of_GivesMatricesInversesAndCentres()
@@ -28,7 +28,7 @@ public sealed class RectangleTransformsTests
 
     // Assert: The matrices.
     Assert.Equal(rectangles.Select(rectangle => rectangle.ToMatrix()), transforms.World);
-    // Assert: The inverses take each rectangle's centre and corner back to the unit rectangle.
+    // Assert: The inverses take each rectangle's center and corner back to the unit rectangle.
     Assert.Equal(rectangles.Length, transforms.Inverse.Length);
     for (int index = 0; index < rectangles.Length; index++)
     {
@@ -39,7 +39,7 @@ public sealed class RectangleTransformsTests
       Assert.True(center.Length() < 0.001f, $"Rectangle {index}: its centre came back as {center}.");
       Assert.True((unitCorner - new Vector3(0.5f, 0.5f, 0)).Length() < 0.001f, $"Rectangle {index}: its corner came back as {unitCorner}.");
     }
-    // Assert: The box of the centres, without the sizes.
+    // Assert: The box of the centers, without the sizes.
     Assert.Equal(new BoundingBox(new Vector3(-4, 0, -70), new Vector3(500, 9, 6)), transforms.Centers);
   }
 

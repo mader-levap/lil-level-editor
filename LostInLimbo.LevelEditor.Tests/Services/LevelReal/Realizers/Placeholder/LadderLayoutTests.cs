@@ -11,7 +11,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder
 /// </summary>
 public sealed class LadderLayoutTests
 {
-  /// <summary>Tolerance for float comparisons, metres.</summary>
+  /// <summary>Tolerance for float comparisons, meters.</summary>
   private const float Tolerance = 1e-4f;
 
   /// <summary>The placeholder's ladder: 0.45 m wide, 0.15 m deep, 3 m high.</summary>
@@ -59,7 +59,7 @@ public sealed class LadderLayoutTests
   /// <summary>
   /// Rungs sit at every multiple of the spacing below the top, between the rails and inside their depth.
   /// </summary>
-  /// <param name="height">Ladder height, metres.</param>
+  /// <param name="height">Ladder height, meters.</param>
   /// <param name="expected">Expected rung count.</param>
   [Theory]
   [InlineData(3.0f, 9)]
@@ -70,7 +70,7 @@ public sealed class LadderLayoutTests
     // Act
     LadderParts ladder = LadderLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, Scale with { Z = height });
 
-    // Assert: The count, each rung's centre height, and every rung between the rails within their depth.
+    // Assert: The count, each rung's center height, and every rung between the rails within their depth.
     Assert.True(ladder.Rungs.Count == expected, $"Height {height}: {ladder.Rungs.Count} rungs, expected {expected}.");
     float inner = Scale.X / 2 - LadderLayout.RailSize;
     for (int index = 0; index < ladder.Rungs.Count; index++)
@@ -108,11 +108,11 @@ public sealed class LadderLayoutTests
   /// A ladder with room to spare keeps its rails' size and stand-off (so one that fills its cell is drawn at the wall),
   /// and in one too small for them everything shrinks to stay inside its width and depth.
   /// </summary>
-  /// <param name="width">Ladder width, metres.</param>
-  /// <param name="depth">Ladder depth, metres.</param>
-  /// <param name="railWidth">Expected rail width, metres.</param>
-  /// <param name="front">Expected distance from the wall to the rails, metres.</param>
-  /// <param name="back">Expected distance from the wall to the rails' far side, metres.</param>
+  /// <param name="width">Ladder width, meters.</param>
+  /// <param name="depth">Ladder depth, meters.</param>
+  /// <param name="railWidth">Expected rail width, meters.</param>
+  /// <param name="front">Expected distance from the wall to the rails, meters.</param>
+  /// <param name="back">Expected distance from the wall to the rails' far side, meters.</param>
   [Theory]
   [InlineData(1.0f, 1.0f, 0.05f, 0.1f, 0.15f)]
   [InlineData(0.45f, 0.06f, 0.05f, 0.04f, 0.06f)]
@@ -146,7 +146,7 @@ public sealed class LadderLayoutTests
   [Fact]
   public void Layout_BadScale_Throws()
   {
-    // Act + Assert
+    // Act + Assert: Refused.
     Assert.Throws<ArgumentOutOfRangeException>(() => LadderLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, Scale with { Z = 0.0f }));
     Assert.Throws<ArgumentOutOfRangeException>(() => LadderLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, Scale with { X = float.NaN }));
   }

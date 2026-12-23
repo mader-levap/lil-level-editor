@@ -35,8 +35,8 @@ public sealed class LevelInfoRefreshCheckTests
   }
 
   /// <summary>
-  /// Verifies that a new run that started and finished between two checks is noticed, even though
-  /// the result is the same and its inputs are equal by value (the F5 bug).
+  /// Verifies that a new run that started and finished between two checks is noticed, even though the result is the same and
+  /// its inputs are equal by value (as when the same level is generated again).
   /// </summary>
   [Fact]
   public void IsStale_NewRunWithSameResult_IsTrue()

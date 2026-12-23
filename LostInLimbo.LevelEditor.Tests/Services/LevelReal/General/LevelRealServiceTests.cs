@@ -19,9 +19,8 @@ using Stride.Engine;
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 
 /// <summary>
-/// Headless tests for the engine-free state of <see cref="LevelRealService"/>. Nothing here touches
-/// the scene or the graphics device, which the service only resolves on first use: generation is faked and never
-/// publishes a world, so nothing is drawn.
+/// Headless tests for <see cref="LevelRealService"/> without a graphics device: generation is faked. Where a test draws a
+/// world, so are the realizers, and the world's space is marked as removed, so the debug overlay draws nothing.
 /// </summary>
 public sealed class LevelRealServiceTests
 {
@@ -199,7 +198,7 @@ public sealed class LevelRealServiceTests
     // Act
     service.Rebuild(new LilWorld { Map = map });
 
-    // Assert
+    // Assert: Pieces of a chunk, then its end; each chunk with one context of its own.
     Assert.Equal(["piece 0", "piece 2", "chunk", "piece 1", "chunk", "draw"], realizer.Calls);
     Assert.Same(realizer.Contexts[0], realizer.Contexts[2]);
     Assert.Same(realizer.Contexts[3], realizer.Contexts[4]);
@@ -343,7 +342,7 @@ public sealed class LevelRealServiceTests
     // Arrange
     using var service = new LevelRealService(new ServiceRegistry());
 
-    // Act + Assert
+    // Act + Assert: Both say so.
     Assert.Throws<InvalidOperationException>(() => service.Sync());
     Assert.Throws<InvalidOperationException>(() => service.RequestFraming(EnCameraFraming.Always));
   }
@@ -361,7 +360,7 @@ public sealed class LevelRealServiceTests
     service.Dispose();
     service.Dispose();
 
-    // Assert
+    // Assert: Refused.
     Assert.Throws<ObjectDisposedException>(() => service.Sync());
   }
 }

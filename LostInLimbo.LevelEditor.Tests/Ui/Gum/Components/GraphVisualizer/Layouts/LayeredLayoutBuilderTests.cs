@@ -6,7 +6,7 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.Components.GraphVisualizer.Layouts;
 
 /// <summary>
-/// Headless tests for <see cref="LayeredLayoutBuilder"/> (rows by distance from the root, top to bottom).
+/// Headless tests for <see cref="LayeredLayoutBuilder"/> (rows by distance from the root, top to bottom, or columns left to right).
 /// </summary>
 public sealed class LayeredLayoutBuilderTests
 {
@@ -222,7 +222,7 @@ public sealed class LayeredLayoutBuilderTests
   }
 
   /// <summary>
-  /// Verifies every edge joins nodes in the same or neighbouring rows.
+  /// Verifies every edge joins nodes in the same or neighboring rows.
   /// </summary>
   [Fact]
   public void Place_EdgesSkipNoRow()
@@ -389,7 +389,7 @@ public sealed class LayeredLayoutBuilderTests
   }
 
   /// <summary>
-  /// Verifies a node with a single neighbour (a side room) is placed between its neighbour's row
+  /// Verifies a node with a single neighbor (a side room) is placed between its neighbor's row
   /// and the next row, not on the next row where an edge runs along the row.
   /// </summary>
   [Fact]
@@ -402,7 +402,7 @@ public sealed class LayeredLayoutBuilderTests
     // Act: Place it in rows.
     Vector2[] positions = Builder.Place(Radii(5), edges, Gap, [0]);
 
-    // Assert: The side room is below its neighbour's row and above the next row.
+    // Assert: The side room is below its neighbor's row and above the next row.
     Assert.True(positions[3].Y > positions[1].Y + Radius, "Side room is not below row 1.");
     Assert.True(positions[3].Y < positions[4].Y - Radius, "Side room is not above row 2.");
   }

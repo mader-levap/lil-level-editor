@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 /// </summary>
 public sealed class BoxSidesTests
 {
-  /// <summary>Slack for rounding, metres.</summary>
+  /// <summary>Slack for rounding, meters.</summary>
   private const float Tolerance = 1e-5f;
 
   /// <summary>The six sides with their outward direction in the piece's own frame (library axes).</summary>
@@ -48,7 +48,7 @@ public sealed class BoxSidesTests
     RectanglesOf(beam, EnPieceSides.MinY).SelectMany(part => new[] { part.Bounds.Minimum.X, part.Bounds.Maximum.X }).ToArray();
 
   /// <summary>
-  /// Every side of a turned box is one rectangle that faces outwards and spans exactly that side.
+  /// Every side of a turned box is one rectangle that faces outward and spans exactly that side.
   /// </summary>
   [Theory]
   [MemberData(nameof(Rotations))]
@@ -78,7 +78,7 @@ public sealed class BoxSidesTests
   }
 
   /// <summary>
-  /// A side over 1 m is cut at whole metres; its parts follow each other without gaps or overlaps. A shorter one stays whole.
+  /// A side over 1 m is cut at whole meters; its parts follow each other without gaps or overlaps. A shorter one stays whole.
   /// </summary>
   [Theory]
   [InlineData(0.25f, 0.75f, new[] { 0.25f, 0.75f })]
@@ -114,7 +114,7 @@ public sealed class BoxSidesTests
   }
 
   /// <summary>
-  /// An end that misses a whole metre only by rounding gives no sliver, and no part gets too long for a rectangle.
+  /// An end that misses a whole meter only by rounding gives no sliver, and no part gets too long for a rectangle.
   /// </summary>
   [Theory]
   [InlineData(0.9999f, 2, 1)]
@@ -139,10 +139,10 @@ public sealed class BoxSidesTests
   [Fact]
   public void Append_ThinSideFarAway_KeepsItsSize()
   {
-    // Arrange: 0.1 mm thick at 8 km, where neighbouring numbers are 0.5 mm apart.
+    // Arrange: 0.1 mm thick at 8 km, where neighboring numbers are 0.5 mm apart.
     var box = new LevelBox(new Vector3(8000.5f, 0.5f, 0.5f), Quaternion.Identity, new Vector3(0.0001f, 1, 1));
 
-    // Act + Assert
+    // Act + Assert: The thickness it was given.
     Assert.Equal(0.0001f, Assert.Single(RectanglesOf(box, EnPieceSides.MinY)).Width);
   }
 
@@ -201,7 +201,7 @@ public sealed class BoxSidesTests
   [InlineData(EnPieceSides.MinX | EnPieceSides.MaxX)]
   public void Append_NotOneSide_Throws(EnPieceSides side)
   {
-    // Act + Assert
+    // Act + Assert: Refused.
     Assert.Throws<ArgumentOutOfRangeException>(() => RectanglesOf(Beam(0, 1), side));
   }
 }

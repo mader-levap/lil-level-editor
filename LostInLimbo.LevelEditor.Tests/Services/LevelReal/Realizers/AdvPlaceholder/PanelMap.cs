@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlacehol
 /// </summary>
 internal sealed class PanelMap
 {
-  /// <summary>Thickness of its walls, metres.</summary>
+  /// <summary>Thickness of its walls, meters.</summary>
   public const float Thickness = 0.2f;
 
   /// <summary>Finish keys it knows.</summary>
@@ -75,8 +75,8 @@ internal sealed class PanelMap
   /// <summary>
   /// Adds a filler.
   /// </summary>
-  /// <param name="min">Minimum corner, metres.</param>
-  /// <param name="size">Size, metres.</param>
+  /// <param name="min">Minimum corner, meters.</param>
+  /// <param name="size">Size, meters.</param>
   /// <param name="finishes">Finishes of the sides facing along X, Y and Z.</param>
   /// <param name="hidden">Hidden sides.</param>
   /// <returns>Index of the piece.</returns>

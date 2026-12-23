@@ -21,7 +21,8 @@ internal static class MchTestHelpers
   }
 
   /// <summary>
-  /// Asserts two quaternions describe the same rotation (q and −q are equal), within <see cref="Tolerance"/>.
+  /// Asserts two quaternions describe the same rotation (q and −q are equal). <see cref="Tolerance"/> applies to their dot
+  /// product, so rotations up to about 1.6° apart pass; use <see cref="AngleDegrees"/> for a stricter check.
   /// </summary>
   /// <param name="expected">Expected rotation.</param>
   /// <param name="actual">Actual rotation.</param>
@@ -46,7 +47,7 @@ internal static class MchTestHelpers
   /// <summary>
   /// Builds a pure yaw rotation from degrees.
   /// </summary>
-  /// <param name="degrees">Yaw in degrees; positive turns left (towards −X when looking along −Z).</param>
+  /// <param name="degrees">Yaw in degrees; positive turns left (toward −X when looking along −Z).</param>
   /// <returns>Rotation.</returns>
   public static Quaternion Yaw(float degrees) => Quaternion.RotationYawPitchRoll(MathUtil.DegreesToRadians(degrees), 0f, 0f);
 

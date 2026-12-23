@@ -29,17 +29,20 @@ public sealed class InspectViewTests
     _editor.LevelReal.DebugOverlayVisible, _editor.LevelReal.DebugOverlayParts, _editor.LevelReal.SelectedRealizer,
     _editor.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _editor.SceneLighting.IsDaylight);
 
+  /// <summary>
+  /// The view settings are told together with the possible realizers.
+  /// </summary>
   [Fact]
   public async Task View_Describes()
   {
-    // Arrange: Values that differ from each other and from the defaults.
+    // Arrange: Two settings not at their defaults.
     _editor.LevelReal.DebugOverlayVisible = true;
     _editor.LevelReal.DebugOverlayParts = new DebugOverlayParts { Areas = false };
 
     // Act
     InspectResponse answer = await _editor.Send(_actions, "view");
 
-    // Assert
+    // Assert: All settings as set, and the names of the realizers.
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
     Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true""" +
                  ""","realizer":"First","screenSpaceAo":true,"daylight":true,"realizers":["First","Second one"]}""", answer.Json);
@@ -57,6 +60,9 @@ public sealed class InspectViewTests
     { "daylight", "false", false, true, true, true, "First", true, false },
   };
 
+  /// <summary>
+  /// A change of one setting leaves the others alone.
+  /// </summary>
   [Theory]
   [MemberData(nameof(SingleChanges))]
   public async Task SetView_OneValue_ChangesOnlyThat(
@@ -72,6 +78,9 @@ public sealed class InspectViewTests
     Assert.Equal(answer.Json, (await _editor.Send(_actions, "view")).Json);
   }
 
+  /// <summary>
+  /// Settings that aren't given keep their values, also when these are not the defaults.
+  /// </summary>
   [Fact]
   public async Task SetView_KeepsOtherValues()
   {
@@ -88,10 +97,13 @@ public sealed class InspectViewTests
     Assert.Equal(before with { Item1 = false }, State);
     await _editor.Send(_actions, "set-view", ("daylight", "true"));
 
-    // Assert
+    // Assert: Only the two given ones differ.
     Assert.Equal(before with { Item1 = false, Item5 = true }, State);
   }
 
+  /// <summary>
+  /// A wrong value is refused, and nothing of the request is applied.
+  /// </summary>
   [Theory]
   [InlineData("realizer", "Third", "Second one")]
   [InlineData("daylight", "dark", "daylight")]
@@ -110,10 +122,13 @@ public sealed class InspectViewTests
     Assert.Equal(before, State);
   }
 
+  /// <summary>
+  /// A request must give at least one setting.
+  /// </summary>
   [Fact]
   public async Task SetView_NoValue_IsBadRequest()
   {
-    // Act + Assert
+    // Act + Assert: Refused, or the caller would believe that something was changed.
     Assert.Equal(InspectResponse.BadRequest, (await _editor.Send(_actions, "set-view")).StatusCode);
   }
 }

@@ -96,6 +96,8 @@ public sealed class SceneLightingServiceTests
   }
 
   /// <summary>Runs something and counts the warnings of the service.</summary>
+  /// <param name="action">What to run.</param>
+  /// <returns>Number of warnings.</returns>
   private static int CountWarnings(Action action)
   {
     int warnings = 0;
@@ -126,7 +128,7 @@ public sealed class SceneLightingServiceTests
     // Arrange + Act
     var view = new TestView();
 
-    // Assert
+    // Assert: Daylight, and the scene was not asked for.
     Assert.True(view.Service.IsDaylight, "Daylight must be the default.");
     Assert.Equal(0, view.SceneCalls);
   }
@@ -143,7 +145,7 @@ public sealed class SceneLightingServiceTests
     // Act
     view.Service.IsDaylight = false;
 
-    // Assert
+    // Assert: Only the dark background and the lamp are on.
     Assert.False(view.Service.IsDaylight);
     Assert.Equal((false, false, false, true, true), view.Enabled);
   }
@@ -162,7 +164,7 @@ public sealed class SceneLightingServiceTests
     // Act
     view.Service.IsDaylight = true;
 
-    // Assert
+    // Assert: Everything of the day is on, with the compositor's own tone mapping.
     Assert.Equal((true, true, true, false, true), view.Enabled);
     Assert.Same(view.ToneMap, view.Current);
   }
@@ -233,7 +235,7 @@ public sealed class SceneLightingServiceTests
     // Act
     view.Service.IsDaylight = false;
 
-    // Assert
+    // Assert: The scene was asked for once.
     Assert.Equal(1, view.SceneCalls);
   }
 
@@ -252,7 +254,7 @@ public sealed class SceneLightingServiceTests
     // Act
     view.Service.IsDaylight = false;
 
-    // Assert
+    // Assert: Off, although it is below another entity.
     Assert.False(view.Sun.Enabled, "The nested sun must be found.");
   }
 
@@ -275,7 +277,7 @@ public sealed class SceneLightingServiceTests
       view.Service.IsDaylight = false;
     });
 
-    // Assert
+    // Assert: One warning; all but the removed sun is switched, the exposure too.
     Assert.Equal(1, warnings);
     Assert.Equal((false, false, true, true, true), view.Enabled);
     Assert.False(view.Current.AutoExposure);
@@ -298,12 +300,12 @@ public sealed class SceneLightingServiceTests
     // Act
     int warnings = CountWarnings(() => view.Service.IsDaylight = false);
 
-    // Assert
+    // Assert: One warning, the lights are switched, the exposure isn't yet.
     Assert.Equal(1, warnings);
     Assert.Equal((false, false, false, true, true), view.Enabled);
     Assert.Same(view.ToneMap, view.Current);
 
-    // Act + Assert
+    // Act + Assert: The same value again, now with post effects.
     view.HasRenderer = true;
     view.Service.IsDaylight = false;
     Assert.False(view.Current.AutoExposure);
@@ -321,7 +323,7 @@ public sealed class SceneLightingServiceTests
     // Act
     service.IsDaylight = false;
 
-    // Assert
+    // Assert: Dark, although there was nothing to switch.
     Assert.False(service.IsDaylight);
   }
 
@@ -331,7 +333,7 @@ public sealed class SceneLightingServiceTests
   [Fact]
   public void Null_Throws()
   {
-    // Act + Assert
+    // Act + Assert: Neither function may be missing.
     Assert.Throws<ArgumentNullException>(() => new SceneLightingService(null!, () => null));
     Assert.Throws<ArgumentNullException>(() => new SceneLightingService(() => null, null!));
   }
@@ -354,7 +356,7 @@ public sealed class SceneLightingServiceTests
     // Act
     string[] lines = File.ReadAllLines(Path.Combine(root.FullName, "LostInLimbo.LevelEditor.Game", "Assets", "Scenes", "MainScene", "MapScene.sdscene"));
 
-    // Assert
+    // Assert: Exactly one entity has the name.
     Assert.Single(lines, line => line.Trim() == $"Name: {name}");
   }
 }

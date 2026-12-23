@@ -16,10 +16,10 @@ public sealed class EntityTypeReaderTests
   /// <summary>Entity id used in problem texts.</summary>
   private const int EntityId = 7;
 
-  /// <summary>Local box of the test chair type.</summary>
+  /// <summary>Minimum corner of the test chair type's local box.</summary>
   private static readonly NumVector3 BoxMin = new(-0.25f, -0.25f, 0.0f);
 
-  /// <summary>Local box of the test chair type.</summary>
+  /// <summary>Maximum corner of the test chair type's local box.</summary>
   private static readonly NumVector3 BoxMax = new(0.25f, 0.25f, 0.9f);
 
   /// <summary>
@@ -52,7 +52,7 @@ public sealed class EntityTypeReaderTests
     // Act
     bool ok = EntityTypeReader.TryRead(map, EntityId, type, out EntityTypeData? data, out string? problem);
 
-    // Assert
+    // Assert: Key, box and the type itself, no problem.
     Assert.True(ok, problem);
     Assert.NotNull(data);
     Assert.Equal(DebugAssetCatalog.ChairKey, data.Key);
@@ -77,7 +77,7 @@ public sealed class EntityTypeReaderTests
     // Act
     bool ok = EntityTypeReader.TryRead(map, EntityId, typeIndex, out EntityTypeData? data, out string? problem);
 
-    // Assert
+    // Assert: Rejected with a reason that names the entity.
     Assert.False(ok);
     Assert.Null(data);
     Assert.Contains($"entity {EntityId}", problem);
@@ -100,7 +100,7 @@ public sealed class EntityTypeReaderTests
     // Act
     bool ok = EntityTypeReader.TryRead(map, EntityId, type, out EntityTypeData? data, out string? problem);
 
-    // Assert
+    // Assert: Rejected with a reason.
     Assert.False(ok);
     Assert.Null(data);
     Assert.Contains("key index", problem);
@@ -133,7 +133,7 @@ public sealed class EntityTypeReaderTests
     // Act
     bool ok = EntityTypeReader.TryRead(map, EntityId, type, out EntityTypeData? data, out string? problem);
 
-    // Assert
+    // Assert: Rejected with a reason.
     Assert.False(ok);
     Assert.Null(data);
     Assert.Contains("empty box", problem);

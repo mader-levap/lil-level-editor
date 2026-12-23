@@ -24,7 +24,7 @@ public sealed class OpeningPieceReaderTests
   /// <summary>The door's inset: 0.1 m jambs and lintel, 0.05 m threshold.</summary>
   private static readonly LilInset DoorInset = new(0.1f, 0.05f, 0.1f, 0.1f);
 
-  /// <summary>How far the door's frame stands out of the wall, metres.</summary>
+  /// <summary>How far the door's frame stands out of the wall, meters.</summary>
   private const float DoorProtrusion = 0.03f;
 
   /// <summary>
@@ -79,7 +79,7 @@ public sealed class OpeningPieceReaderTests
     // Act
     bool ok = OpeningPieceReader.TryRead(map, map.Pieces[0], out OpeningPieceData? data, out string? problem);
 
-    // Assert: Everything read, no problem.
+    // Assert: Everything read, no problem. The next test checks the finishes.
     Assert.True(ok, problem);
     Assert.Equal(new OpeningPieceData(openingId, EnOpeningKind.Doorway, 1.0f, 2.0f, Thickness, DoorInset, DoorProtrusion, data!.Finishes), data);
   }
@@ -100,7 +100,7 @@ public sealed class OpeningPieceReaderTests
     // Act
     bool ok = OpeningPieceReader.TryRead(map, map.Pieces[0], out OpeningPieceData? data, out string? problem);
 
-    // Assert
+    // Assert: The rect, the finishes of both faces, and none beyond the rect.
     Assert.True(ok, problem);
     OpeningFinishes finishes = data!.Finishes;
     Assert.Equal((EnDimension.Y, 1, 2, 0.0f, 0.0f), (finishes.Axis, finishes.SizeU, finishes.SizeV, finishes.OffsetU, finishes.OffsetV));
@@ -245,7 +245,7 @@ public sealed class OpeningPieceReaderTests
     Assert.Equal(protrusion, data!.FrameProtrusion);
   }
 
-  /// <summary>Tolerance of rebased margins and sizes, metres.</summary>
+  /// <summary>Tolerance of rebased margins and sizes, meters.</summary>
   private const float Tolerance = 1e-5f;
 
   /// <summary>

@@ -57,6 +57,9 @@ public sealed class InspectGraphViewTests
     return JsonDocument.Parse(answer.Json).RootElement;
   }
 
+  /// <summary>
+  /// The graph view is described with its layout, selection and a page of nodes; reading changes nothing.
+  /// </summary>
   [Fact]
   public async Task View_DescribesGraph()
   {
@@ -79,6 +82,9 @@ public sealed class InspectGraphViewTests
     Assert.Empty(View.Calls);
   }
 
+  /// <summary>
+  /// A request does only what is needed for the values it gives, in an order in which nothing undoes another.
+  /// </summary>
   [Theory]
   [InlineData("layout=ring", "layout Ring")]
   [InlineData("layout=Stress&edgePull=0.3", "pull 0.3")] // that layout is in use already
@@ -101,17 +107,23 @@ public sealed class InspectGraphViewTests
     Assert.False(json.TryGetProperty("nodes", out _), "The nodes are only in the answer to a read.");
   }
 
+  /// <summary>
+  /// The answer to a change is the new state.
+  /// </summary>
   [Fact]
   public async Task SetView_AnswersWithNewState()
   {
     // Act
     JsonElement json = await Ok("set-graph-view", "selectNode=N0&zoom=2");
 
-    // Assert
+    // Assert: Zoom and selection as they are now.
     Assert.Equal(2f, json.GetProperty("zoom").GetSingle());
     Assert.Equal(FakeGraphView.FirstNode.ToString(), json.GetProperty("selection").GetProperty("id").GetString());
   }
 
+  /// <summary>
+  /// Parameters that are missing, wrong or contradict each other are refused as a whole.
+  /// </summary>
   [Theory]
   [InlineData("")]
   [InlineData("fit=false&deselect=false&resetLayout=false")] // nothing to change
@@ -136,35 +148,44 @@ public sealed class InspectGraphViewTests
     // Act
     InspectResponse answer = await _editor.Send(_actions, "set-graph-view", Parse(query));
 
-    // Assert
+    // Assert: Refused, and also the good ones were not applied.
     Assert.True(answer.StatusCode == InspectResponse.BadRequest, answer.Json);
     Assert.Empty(View.Calls);
   }
 
+  /// <summary>
+  /// An id that is unknown, or belongs to the other kind of element, is not found.
+  /// </summary>
   [Theory]
   [InlineData("set-graph-view", "edgePull=0.2&selectNode=E")] // an edge is no node
   [InlineData("set-graph-view", "edgePull=0.2&selectEdge=N0")]
   [InlineData("graph-view/move-node", "id=E&position=1,2")]
   public async Task UnknownElement_IsNotFound_NothingChanged(string route, string query)
   {
-    // Act + Assert
+    // Act + Assert: Also the good parameter was not applied.
     Assert.Equal(InspectResponse.NotFound, (await _editor.Send(_actions, route, Parse(query))).StatusCode);
     Assert.Empty(View.Calls);
   }
 
+  /// <summary>
+  /// A node can be moved; the answer has it at its new place, with the layout in motion again.
+  /// </summary>
   [Fact]
   public async Task MoveNode_AnswersWithTheNode()
   {
     // Act
     JsonElement json = await Ok("graph-view/move-node", "id=N1&position=-5,7");
 
-    // Assert
+    // Assert: Moved once, and told with its id and position.
     Assert.Equal(["place 1 -5 7"], View.Calls);
     Assert.Equal((FakeGraphView.SecondNode.ToString(), "[-5,7]"),
                  (json.GetProperty("moved").GetProperty("id").GetString(), json.GetProperty("moved").GetProperty("position").GetRawText()));
     Assert.False(json.GetProperty("settled").GetBoolean());
   }
 
+  /// <summary>
+  /// A node can be moved to the edge of what the fitted view shows at the smallest zoom.
+  /// </summary>
   [Theory]
   [InlineData("855,430")]
   [InlineData("-745,-370")]
@@ -175,6 +196,9 @@ public sealed class InspectGraphViewTests
     Assert.Single(View.Calls);
   }
 
+  /// <summary>
+  /// A node cannot be moved without a place, or out of reach of the view.
+  /// </summary>
   [Theory]
   [InlineData("id=N1")]
   [InlineData("position=1,2")]
@@ -185,11 +209,14 @@ public sealed class InspectGraphViewTests
   [InlineData("id=N1&position=0,-371")]
   public async Task MoveNode_BadParameters_NothingChanged(string query)
   {
-    // Act + Assert
+    // Act + Assert: Refused, nothing moved.
     Assert.Equal(InspectResponse.BadRequest, (await _editor.Send(_actions, "graph-view/move-node", Parse(query))).StatusCode);
     Assert.Empty(View.Calls);
   }
 
+  /// <summary>
+  /// When no graph is shown, the answer tells why: not drawn yet, no level, or the overlay is closed.
+  /// </summary>
   [Theory]
   [InlineData("graph-view", "")]
   [InlineData("set-graph-view", "fit=true")]

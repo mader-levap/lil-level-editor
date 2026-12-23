@@ -20,16 +20,19 @@ public sealed class HiddenSidesCoverageTests
   /// <summary>Longest wait for one generation step.</summary>
   private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
 
-  /// <summary>Lengths the library counts as nothing, with slack for rounding, metres.</summary>
+  /// <summary>Lengths the library counts as nothing, with slack for rounding, meters.</summary>
   private const float Slack = 0.0012f;
 
-  /// <summary>How far in front of a side is looked for something covering it, metres; above <see cref="Slack"/>.</summary>
+  /// <summary>How far in front of a side is looked for something covering it, meters; above <see cref="Slack"/>.</summary>
   private const float Step = 0.002f;
 
   /// <summary>Spots looked at along each edge of a rectangle.</summary>
   private const int SpotsPerEdge = 9;
 
-  /// <summary>Everything drawn that can cover a side: solid boxes with the key of their piece, and visible rectangles.</summary>
+  /// <summary>
+  /// Everything drawn that can cover a side (solid boxes with the key of their piece, and visible rectangles), and the
+  /// rectangles left out as hidden.
+  /// </summary>
   private sealed record DrawnGeometry(List<(BoundingBox Box, string Key)> Boxes, List<LevelRectangle> Visible, List<LevelRectangle> Hidden);
 
   /// <summary>
@@ -58,8 +61,7 @@ public sealed class HiddenSidesCoverageTests
             string[] covering = near.Where(entry => Contains(entry.Box, spot + side.Normal * Step)).Select(entry => entry.Key).ToArray();
             bool isOwned = onPlane.Any(other => Contains(other.Bounds, spot));
 
-            // Assert
-            // Not Assert.True: it would put the message together for every spot.
+            // Assert: Something covers the spot. Not Assert.True: it would put the message together for every spot.
             if (covering.Length == 0 && !isOwned) Assert.Fail($"Seed {seed}: nothing covers {spot} on the hidden side {side}.");
             if (!isOwned && covering.All(DebugAssetCatalog.IsOpeningPiece)) neededOpenings.UnionWith(covering);
           }

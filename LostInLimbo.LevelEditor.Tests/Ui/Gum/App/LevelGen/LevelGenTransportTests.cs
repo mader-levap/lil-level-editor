@@ -132,7 +132,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.Start();
 
-    // Assert
+    // Assert: One start with the seed of the form, framed, logged and awaited, with the buttons of a running run.
     Assert.Equal([nameof(ILevelGenService.Start)], _levelGen.Calls);
     Assert.Equal("5", _levelGen.LastProps?.TextSeed);
     Assert.Equal([EnCameraFraming.Always], _levelReal.Framings);
@@ -153,7 +153,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.Start();
 
-    // Assert
+    // Assert: Logged as a resume.
     Assert.Equal(LevelGenStatusMessages.ForStart(true, true, "5"), LastEntry);
   }
 
@@ -169,7 +169,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.Start();
 
-    // Assert
+    // Assert: The failure is logged, and nothing else happens.
     Assert.Equal(LevelGenStatusMessages.ForStart(false, false, "5"), LastEntry);
     Assert.Empty(_levelReal.Framings);
     Assert.Empty(_view.States);
@@ -191,7 +191,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.Step();
 
-    // Assert
+    // Assert: Logged, never framed; disabled and awaited only when accepted.
     Assert.Equal(LevelGenStatusMessages.ForStep(accepted), LastEntry);
     Assert.Empty(_levelReal.Framings);
     Assert.Equal(accepted, _transport.IsAwaitingResult);
@@ -250,7 +250,7 @@ public sealed class LevelGenTransportTests
     if (step) _transport.Step();
     else _transport.Start();
 
-    // Assert
+    // Assert: The usual text without a reason.
     string text = step ? "Failed to make one generation step." : "Failed to start generation.";
     Assert.Equal(new StatusEntry(text, EnStatusSeverity.Error), LastEntry);
   }
@@ -295,7 +295,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.Pause();
 
-    // Assert
+    // Assert: Disabled and awaited when accepted, otherwise the failure is logged.
     Assert.Equal(accepted, _transport.IsAwaitingResult);
     if (accepted) Assert.Equal([LevelGenUiState.AllDisabled], _view.States);
     else Assert.Equal(LevelGenStatusMessages.PauseFailed, LastEntry);
@@ -307,14 +307,14 @@ public sealed class LevelGenTransportTests
   [Fact]
   public void Stop_Paused_ClearsAtOnce()
   {
-    // Arrange: Paused; the clear leaves no run.
+    // Arrange: Paused; the clear is accepted.
     _levelGen.SetResult(EnGenResult.Paused);
     _levelGen.ClearResult = true;
 
     // Act
     _transport.Stop();
 
-    // Assert
+    // Assert: Cleared, not canceled; logged, and the current state applied (the fake keeps its result after a clear).
     Assert.Equal([nameof(ILevelGenService.Clear)], _levelGen.Calls);
     Assert.Equal(LevelGenStatusMessages.Cleared, LastEntry);
     Assert.Equal(LevelGenUiState.For(EnGenResult.Paused), _view.LastState);
@@ -338,7 +338,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.Stop();
 
-    // Assert
+    // Assert: The failure is logged, and nothing else happens.
     Assert.Equal(LevelGenStatusMessages.StopFailed, LastEntry);
     Assert.Empty(_view.States);
     Assert.False(_transport.IsAwaitingResult);
@@ -356,7 +356,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.Stop();
 
-    // Assert
+    // Assert: Canceled, disabled and awaited.
     Assert.Equal([nameof(ILevelGenService.Cancel)], _levelGen.Calls);
     Assert.Equal([LevelGenUiState.AllDisabled], _view.States);
     Assert.True(_transport.IsAwaitingResult);
@@ -480,7 +480,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.Update();
 
-    // Assert
+    // Assert: No state, no progress, no message.
     Assert.Empty(_view.States);
     Assert.Empty(_view.Targets);
     Assert.Empty(_log.Entries);
@@ -501,7 +501,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.Update();
 
-    // Assert
+    // Assert: The bar moves; no new state or message, and still waiting.
     Assert.Equal([0.4f], _view.Targets);
     Assert.Equal(states, _view.States.Count);
     Assert.Equal(entries, _log.Entries.Count);
@@ -558,7 +558,7 @@ public sealed class LevelGenTransportTests
       ],
     };
 
-    // Act + Assert
+    // Act + Assert: Errors first, then warnings; none without issues.
     Assert.Equal((2, 1), LevelGenTransport.CountIssues(status));
     Assert.Equal((0, 0), LevelGenTransport.CountIssues(GenerationStatus.Default));
   }
@@ -576,7 +576,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.ToggleLoop();
 
-    // Assert
+    // Assert: Looping is shown and logged; one run started with the seed of the form, framed only to zoom out, and awaited.
     Assert.True(_transport.IsLooping);
     Assert.Equal([true], _view.Looping);
     Assert.Equal("5", _view.Seed);
@@ -647,7 +647,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.Update();
 
-    // Assert
+    // Assert: The loop is over and logged as failed; the buttons are those of the failed run, and no other run started.
     Assert.False(_transport.IsLooping);
     Assert.Equal([true, false], _view.Looping);
     Assert.Equal(
@@ -668,7 +668,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.ToggleLoop();
 
-    // Assert
+    // Assert: The loop is over and logged as failed; nothing is awaited or framed.
     Assert.False(_transport.IsLooping);
     Assert.Equal([true, false], _view.Looping);
     Assert.Equal(LevelGenStatusMessages.ForLoopStartFailed("5"), LastEntry);
@@ -689,14 +689,14 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.ToggleLoop();
 
-    // Assert: Stopped and cancelled; still awaiting the run's end.
+    // Assert: Stopped and canceled; still awaiting the run's end.
     Assert.False(_transport.IsLooping);
     Assert.Equal([true, false], _view.Looping);
     Assert.Equal(nameof(ILevelGenService.Cancel), _levelGen.Calls[^1]);
     Assert.Equal(LevelGenUiState.AllDisabled, _view.LastState);
     Assert.True(_transport.IsAwaitingResult);
 
-    // Act + Assert: The cancelled run is reported as an outcome, and no new run starts.
+    // Act + Assert: The canceled run is reported as an outcome, and no new run starts.
     EndRun(EnGenResult.Cancelled);
     _transport.Update();
     Assert.Equal(LevelGenUiState.For(EnGenResult.Cancelled), _view.LastState);
@@ -739,7 +739,7 @@ public sealed class LevelGenTransportTests
     // Act: First quick generation.
     _transport.QuickGenerate();
 
-    // Assert
+    // Assert: The seed as entered; framed, logged and awaited.
     Assert.Equal("5", _view.Seed);
     Assert.Equal([EnCameraFraming.Always], _levelReal.Framings);
     Assert.Equal(LevelGenStatusMessages.ForQuickGenerateStart("5"), LastEntry);
@@ -757,7 +757,7 @@ public sealed class LevelGenTransportTests
   }
 
   /// <summary>
-  /// Quick generation does nothing while a result is awaited, while looping, or while paused.
+  /// Quick generation does nothing while a result is awaited or a run is paused.
   /// </summary>
   [Fact]
   public void QuickGenerate_Blocked_DoesNothing()
@@ -786,7 +786,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.QuickGenerate();
 
-    // Assert
+    // Assert: The failure is logged; the seed stays, and nothing is awaited or framed.
     Assert.Equal(LevelGenStatusMessages.ForQuickGenerateStartFailed("5"), LastEntry);
     Assert.Equal("5", _view.Seed);
     Assert.False(_transport.IsAwaitingResult);
@@ -846,7 +846,8 @@ public sealed class LevelGenTransportTests
   }
 
   /// <summary>
-  /// A command of a tool is accepted exactly when its button is enabled; a refused one changes and logs nothing.
+  /// A command of a tool is accepted exactly when its button is enabled; a refused one changes and logs nothing. "Next" has no
+  /// button: it needs what F5 needs.
   /// </summary>
   /// <param name="state">State (see <see cref="Enter"/>).</param>
   /// <param name="allowed">Commands possible in it.</param>
@@ -873,7 +874,7 @@ public sealed class LevelGenTransportTests
       // Act
       LevelGenCommandResult result = test._transport.Execute(command);
 
-      // Assert
+      // Assert: Accepted and listed as possible as expected; the log names the tool, or a reason is given and nothing happened.
       bool expected = allowed.Split(' ').Contains(command.ToString());
       Assert.True(expected == (result.Outcome == EnLevelGenCommandOutcome.Accepted), $"{command} while {state}: {result}");
       Assert.True(expected == listed, $"{command} while {state}: listed as possible is {listed}.");
@@ -897,7 +898,7 @@ public sealed class LevelGenTransportTests
   [Fact]
   public void Execute_BeforeBuild_Refused()
   {
-    // Act + Assert
+    // Act + Assert: Nothing is listed as possible, and nothing reaches the service.
     Assert.Empty(_transport.State.PossibleCommands);
     Assert.Equal(EnLevelGenCommandOutcome.Refused, _transport.Execute(EnLevelGenCommand.Next).Outcome);
     Assert.Equal(EnLevelGenCommandOutcome.Refused, _transport.Execute(EnLevelGenCommand.Start).Outcome);
@@ -918,7 +919,7 @@ public sealed class LevelGenTransportTests
     // Act
     LevelGenCommandResult result = _transport.Execute(EnLevelGenCommand.Start);
 
-    // Assert
+    // Assert: Everything a click does, with the tool's line first; the forms are not filled.
     Assert.Equal(LevelGenCommandResult.Accepted, result);
     Assert.Equal([EnCameraFraming.Always], _levelReal.Framings);
     Assert.Equal(LevelGenUiState.For(EnGenResult.Running), _view.LastState);
@@ -944,7 +945,7 @@ public sealed class LevelGenTransportTests
     _transport.Update();
     _transport.Execute(EnLevelGenCommand.Step, new LevelGenCommandInputs(Difficulty: 15, ManyThemes: true));
 
-    // Assert
+    // Assert: The seed and builder of the first call are kept, and the forms filled once per call.
     Assert.Equal(PropMain.Default with { TextSeed = "mordor", Difficulty = 15, ManyThemes = true }, _levelGen.LastProps);
     Assert.Equal(new LevelGenConfigOverrides(EnGraphBuilder.Linear), _levelGen.LastOverrides);
     Assert.Equal(2, _view.Shown.Count);
@@ -958,7 +959,7 @@ public sealed class LevelGenTransportTests
   }
 
   /// <summary>
-  /// Values the form cannot show, and values for a command without a new run, are wrong in every state.
+  /// Values the form cannot show, and values for a command that takes none, are invalid.
   /// </summary>
   [Fact]
   public void Execute_UnusableInputs_Invalid()
@@ -970,7 +971,7 @@ public sealed class LevelGenTransportTests
     LevelGenCommandResult difficulty = _transport.Execute(EnLevelGenCommand.Start, new LevelGenCommandInputs(Difficulty: 7));
     LevelGenCommandResult loopOff = _transport.Execute(EnLevelGenCommand.LoopOff, new LevelGenCommandInputs("a"));
 
-    // Assert
+    // Assert: Both invalid; the reason lists the difficulties on offer, and nothing happened.
     Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, difficulty.Outcome);
     Assert.Contains("0, 5, 10, 15, 20", difficulty.Reason);
     Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, loopOff.Outcome);
@@ -990,7 +991,7 @@ public sealed class LevelGenTransportTests
     // Act
     LevelGenCommandResult result = _transport.Execute(EnLevelGenCommand.Start, new LevelGenCommandInputs("mordor"));
 
-    // Assert
+    // Assert: Refused, with nothing started or filled in.
     Assert.Equal(EnLevelGenCommandOutcome.Refused, result.Outcome);
     Assert.Empty(_levelGen.Calls);
     Assert.Empty(_view.Shown);
@@ -1015,7 +1016,7 @@ public sealed class LevelGenTransportTests
     // Act
     LevelGenCommandResult result = _transport.Execute(command);
 
-    // Assert
+    // Assert: Refused with the text of the last message, which is an error.
     Assert.Equal(LevelGenCommandResult.Refused(LastEntry.Text), result);
     Assert.Equal(EnStatusSeverity.Error, LastEntry.Severity);
   }
@@ -1033,7 +1034,7 @@ public sealed class LevelGenTransportTests
     // Act
     LevelGenCommandResult result = _transport.Execute(EnLevelGenCommand.Next);
 
-    // Assert
+    // Assert: The next seed, and the tool's line before that of F5.
     Assert.Equal(LevelGenCommandResult.Accepted, result);
     Assert.Equal("6", _view.Seed);
     Assert.Equal([LevelGenStatusMessages.ForToolCommand(EnLevelGenCommand.Next), LevelGenStatusMessages.ForQuickGenerateStart("6")],
@@ -1054,7 +1055,7 @@ public sealed class LevelGenTransportTests
     // Arrange
     Enter(state);
 
-    // Act + Assert
+    // Act + Assert: The reason fits the state.
     Assert.Contains(reason, _transport.Execute(EnLevelGenCommand.Next).Reason);
   }
 
@@ -1070,7 +1071,7 @@ public sealed class LevelGenTransportTests
     // Act
     LevelGenCommandResult result = _transport.Execute(EnLevelGenCommand.Start, new LevelGenCommandInputs(Seed: ""));
 
-    // Assert
+    // Assert: Accepted; the seed is empty in the box and in the run.
     Assert.Equal(LevelGenCommandResult.Accepted, result);
     Assert.Equal("", _view.Seed);
     Assert.Equal("", _levelGen.LastProps?.TextSeed);
@@ -1098,7 +1099,7 @@ public sealed class LevelGenTransportTests
     // Act
     LevelGenCommandResult result = _transport.SetForms(new LevelGenCommandInputs("mordor", ManyThemes: true));
 
-    // Assert
+    // Assert: Never a run; the forms and one line in the log change only when possible.
     Assert.Equal(possible, _transport.Forms?.CanChange);
     Assert.Empty(_levelGen.Calls);
     if (possible)
@@ -1117,7 +1118,7 @@ public sealed class LevelGenTransportTests
   }
 
   /// <summary>
-  /// Nothing to change, or a value the form cannot show, is wrong in every state.
+  /// Nothing to change, or a value the form cannot show, is invalid.
   /// </summary>
   [Fact]
   public void SetForms_UnusableInputs_Invalid()
@@ -1125,7 +1126,7 @@ public sealed class LevelGenTransportTests
     // Arrange
     _transport.ApplyCurrentState();
 
-    // Act + Assert
+    // Act + Assert: Both invalid, with nothing filled in or logged.
     Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, _transport.SetForms(new LevelGenCommandInputs()).Outcome);
     Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, _transport.SetForms(new LevelGenCommandInputs(Difficulty: 7)).Outcome);
     Assert.Empty(_view.Shown);
@@ -1142,7 +1143,7 @@ public sealed class LevelGenTransportTests
     _log.Add("one");
     _log.Add("two", EnStatusSeverity.Error);
 
-    // Act + Assert
+    // Act + Assert: Both lines in order; the clear removes both and leaves its own.
     Assert.Equal([new LevelGenLogLine("Info", "one"), new LevelGenLogLine("Error", "two")], _transport.LogLines);
     Assert.Equal(2, _transport.ClearLog());
     Assert.Equal([LevelGenStatusMessages.ToolLogCleared], _log.Entries);
@@ -1161,7 +1162,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.ToggleLoop();
 
-    // Assert
+    // Assert: Settled before the loop, not during it.
     Assert.Equal((false, true), (idle.IsLooping, idle.IsSettled));
     Assert.Equal((true, false), (_transport.State.IsLooping, _transport.State.IsSettled));
   }
@@ -1242,7 +1243,7 @@ public sealed class LevelGenTransportTests
     // Act
     bool imported = _transport.Import(map);
 
-    // Assert
+    // Assert: Taken, framed, and logged with its phase, its warning and the reason why it can't be continued.
     Assert.True(imported);
     Assert.Same(map, _levelGen.CurrentImport);
     Assert.Equal([EnCameraFraming.Always], _levelReal.Framings);
@@ -1268,7 +1269,7 @@ public sealed class LevelGenTransportTests
     // Act
     Assert.True(_transport.Import(map));
 
-    // Assert
+    // Assert: Buttons of a paused run, the forms filled from the map, nothing awaited.
     Assert.Equal(LevelGenUiState.For(EnGenResult.Paused), _view.LastState);
     Assert.Equal(map.World.Meta.Props, Assert.Single(_view.Shown).Properties);
     Assert.False(_transport.IsAwaitingResult);
@@ -1290,7 +1291,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.QuickGenerate();
 
-    // Assert
+    // Assert: The seed after the map's.
     Assert.Equal("42", _levelGen.LastProps?.TextSeed);
   }
 
@@ -1306,7 +1307,7 @@ public sealed class LevelGenTransportTests
     // Act
     Assert.True(_transport.Import(map));
 
-    // Assert
+    // Assert: The forms are filled; the warning comes after the import message.
     Assert.Equal("mordor", _view.Seed);
     Assert.Equal(2, _log.Entries.Count);
     Assert.Contains(map.FilePath, _log.Entries[0].Text);
@@ -1327,7 +1328,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.Update();
 
-    // Assert
+    // Assert: The numeric seed, and no note about a time-based one.
     Assert.Contains("numeric seed 123", LastEntry.Text);
     Assert.DoesNotContain(LevelGenSeedFormat.TimeBasedNote, LastEntry.Text);
   }
@@ -1364,7 +1365,7 @@ public sealed class LevelGenTransportTests
     // Act
     bool imported = _transport.Import(GeneratedMap("mordor", 5, EnPhase.Map, null));
 
-    // Assert
+    // Assert: Refused, with nothing filled in, asked or logged.
     Assert.False(_transport.CanImport);
     Assert.Empty(_view.Shown);
     Assert.False(imported);
@@ -1384,7 +1385,7 @@ public sealed class LevelGenTransportTests
     // Act
     bool imported = _transport.Import(GeneratedMap("mordor", 5, EnPhase.Map, null));
 
-    // Assert
+    // Assert: Refused, with nothing filled in, framed or logged.
     Assert.False(imported);
     Assert.Empty(_view.Shown);
     Assert.Empty(_levelReal.Framings);
@@ -1400,7 +1401,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.ReportExport(@"C:\maps\a.lilmap");
 
-    // Assert
+    // Assert: The message of an export.
     Assert.Equal(LevelGenStatusMessages.ForExport(@"C:\maps\a.lilmap"), LastEntry);
   }
 
@@ -1413,7 +1414,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.ReportToolExport(@"C:\maps\a.lilmap");
 
-    // Assert
+    // Assert: The tool's line first.
     Assert.Equal([LevelGenStatusMessages.ToolExport, LevelGenStatusMessages.ForExport(@"C:\maps\a.lilmap")], _log.Entries);
   }
 
@@ -1426,7 +1427,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.ReportToolOptions("vSync = false");
 
-    // Assert
+    // Assert: A tool's line with the new values.
     Assert.Equal(EnStatusSeverity.Tool, LastEntry.Severity);
     Assert.Contains("options (vSync = false)", LastEntry.Text);
   }
@@ -1440,7 +1441,7 @@ public sealed class LevelGenTransportTests
     // Act
     _transport.ReportToolDeletion(@"C:\clips\a.json");
 
-    // Assert
+    // Assert: A tool's line with the path.
     Assert.Equal(EnStatusSeverity.Tool, LastEntry.Severity);
     Assert.Contains("deleted \"C:\\clips\\a.json\"", LastEntry.Text);
   }

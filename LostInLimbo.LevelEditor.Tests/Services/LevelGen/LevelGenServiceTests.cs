@@ -187,7 +187,7 @@ public sealed class LevelGenServiceTests
   #region Import
 
   /// <summary>
-  /// An imported map without errors.
+  /// Builds an imported map that is already complete.
   /// </summary>
   /// <param name="issues">Validation issues; none when null.</param>
   /// <returns>Map.</returns>
@@ -212,7 +212,7 @@ public sealed class LevelGenServiceTests
     // Act
     bool imported = service.Import(map);
 
-    // Assert
+    // Assert: The imported map in place of the run, as one more command.
     Assert.True(imported);
     Assert.Same(map, service.Imported());
     Assert.Same(map.World, service.World());
@@ -257,12 +257,13 @@ public sealed class LevelGenServiceTests
     Assert.Null(service.World());
 
     // Arrange + Act + Assert: Step from scratch.
-    Assert.True(service.Import(Map()));
+    ImportedMap map = Map();
+    Assert.True(service.Import(map));
     Assert.True(service.Step(PropMain.Default));
     Assert.Null(service.Imported());
     Assert.NotNull(service.RunInputs());
     WaitWhileRunning(service);
-    Assert.NotSame(Map().World, service.World());
+    Assert.NotSame(map.World, service.World());
   }
 
   /// <summary>
@@ -279,7 +280,7 @@ public sealed class LevelGenServiceTests
     // Act
     bool started = service.Start(PropMain.Default with { Difficulty = -1 });
 
-    // Assert
+    // Assert: Refused, and the map is still shown.
     Assert.False(started);
     Assert.Same(map, service.Imported());
     Assert.Same(map.World, service.World());
@@ -464,7 +465,7 @@ public sealed class LevelGenServiceTests
     // Act
     Assert.True(service.Import(map));
 
-    // Assert
+    // Assert: The errors and the world, not a paused run.
     Assert.Equal(EnGenResult.ValidationError, service.Status().Result);
     Assert.Equal([error], service.Status().ValidationIssues);
     Assert.Same(map.World, service.World());
@@ -486,7 +487,7 @@ public sealed class LevelGenServiceTests
     // Act
     Assert.True(service.Import(map));
 
-    // Assert
+    // Assert: Finished, with the seed and the inputs of the original run.
     Assert.Equal(EnGenResult.Finished, service.Status().Result);
     Assert.Equal(original.Status().Seed, service.Status().Seed);
     Assert.Equal(original.RunInputs(), service.RunInputs());
@@ -511,7 +512,7 @@ public sealed class LevelGenServiceTests
     // Act
     Assert.True(service.Import(map));
 
-    // Assert
+    // Assert: Paused, with the configuration of the map and no properties.
     Assert.Equal(EnGenResult.Paused, service.Status().Result);
     LevelGenRunInputs? inputs = service.RunInputs();
     Assert.NotNull(inputs);

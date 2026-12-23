@@ -41,7 +41,7 @@ public sealed class EntityLayoutTests
   private static void AssertNear(Vector3 expected, Vector3 actual)
     => Assert.True(Vector3.Distance(expected, actual) < Tolerance, $"Expected {expected}, got {actual}.");
 
-  /// <summary>A table: 1.6 × 0.8 × 0.75 m, pivot at the bottom centre.</summary>
+  /// <summary>A table: 1.6 × 0.8 × 0.75 m, pivot at the bottom center.</summary>
   private static EntityPieceData Table => new(1, "debug.ent.table", new NumVector3(-0.8f, -0.4f, 0.0f), new NumVector3(0.8f, 0.4f, 0.75f), []);
 
   /// <summary>
@@ -64,7 +64,7 @@ public sealed class EntityLayoutTests
   }
 
   /// <summary>
-  /// The facing tab sits on the +Y face: 30% of its width and height, centred, 3 cm deep; it follows a turn.
+  /// The facing tab sits on the +Y face: 30% of its width and height, centered, 3 cm deep; it follows a turn.
   /// </summary>
   [Fact]
   public void Layout_FacingTab_OnFacingFace()
@@ -129,7 +129,7 @@ public sealed class EntityLayoutTests
   }
 
   /// <summary>
-  /// A wall lamp's point light sits just in front of its +Y face centre, on whichever side it faces.
+  /// A wall lamp's point light sits just in front of its +Y face center, on whichever side it faces.
   /// </summary>
   [Theory]
   [InlineData(90.0f)]
@@ -137,7 +137,7 @@ public sealed class EntityLayoutTests
   [InlineData(0.0f)]
   public void Layout_WallLamp_PointInFrontOfFacing(float yawDegrees)
   {
-    // Arrange: Pivot at the back centre, box towards +Y (as the generator places wall items).
+    // Arrange: Pivot at the back center, box toward +Y (as the generator places wall items).
     var wallLamp = new EntityPieceData(1, "debug.ent.lamp.wall", new NumVector3(-0.15f, 0.0f, -0.15f), new NumVector3(0.15f, 0.2f, 0.15f), []);
     NumQuaternion rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathUtil.DegreesToRadians(yawDegrees));
 

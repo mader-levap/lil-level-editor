@@ -60,7 +60,7 @@ public sealed class UnknownPieceLayoutTests
   };
 
   /// <summary>
-  /// An opening piece's box covers its rect from the pivot (minimum corner), centred across the plane.
+  /// An opening piece's box covers its rect from the pivot (minimum corner), centered across the plane.
   /// </summary>
   [Theory]
   [MemberData(nameof(Panels))]
@@ -104,7 +104,7 @@ public sealed class UnknownPieceLayoutTests
   }
 
   /// <summary>
-  /// An entity piece's box stays centred on its pivot.
+  /// An entity piece's box stays centered on its pivot.
   /// </summary>
   [Fact]
   public void Layout_EntitySource_CentredOnPivot()

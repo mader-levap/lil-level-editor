@@ -80,7 +80,7 @@ public sealed class PublishedWorldCheckTests
   [Fact]
   public void Decide_ClearedOrNewRunWithoutWorld_Clear()
   {
-    // Act + Assert: Both cases clear.
+    // Act + Assert: All of them clear.
     Assert.Equal(EnSyncAction.Clear, PublishedWorldCheck.Decide(false, EnGenResult.None, runInputsChanged: true));
     Assert.Equal(EnSyncAction.Clear, PublishedWorldCheck.Decide(false, EnGenResult.None, runInputsChanged: false));
     Assert.Equal(EnSyncAction.Clear, PublishedWorldCheck.Decide(false, EnGenResult.Running, runInputsChanged: true));
@@ -97,7 +97,7 @@ public sealed class PublishedWorldCheckTests
   }
 
   /// <summary>
-  /// A continued run that was stopped or failed has lost its world for good: the level is cleared (BUG-11).
+  /// A continued run that was stopped or failed has lost its world for good: the level is cleared.
   /// </summary>
   /// <param name="result">Current result.</param>
   [Theory]

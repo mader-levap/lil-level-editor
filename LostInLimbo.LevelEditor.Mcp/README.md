@@ -101,6 +101,8 @@ curl -d "" -H "X-Lil-Inspect: 1" "http://localhost:47811/generation/start?seed=m
 
 Use `-d ""`, not `-X POST`: Windows refuses a POST without a length.
 
+Do not send `Connection: close`: on some computers such a request never gets its answer. Something below the editor, in Windows or a network filter, loses the end of an answer when the server closes the connection. It was seen on a computer with Avast; the cause is not confirmed. `curl` keeps the connection open by default. In Python use `http.client`, because `urllib` always asks for the close.
+
 ## Development
 
 - How to add a route and its tool: "Developing endpoints" in the root `AGENTS.md`.

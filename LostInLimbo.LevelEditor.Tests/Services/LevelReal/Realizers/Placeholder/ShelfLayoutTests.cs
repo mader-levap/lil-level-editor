@@ -15,17 +15,17 @@ public sealed class ShelfLayoutTests
 {
   #region Helpers
 
-  /// <summary>Tolerance for float comparisons, metres.</summary>
+  /// <summary>Tolerance for float comparisons, meters.</summary>
   private const float Tolerance = 1e-4f;
 
-  /// <summary>Heights the bookcase's compartments stand at, metres (as in the library's placeholder).</summary>
+  /// <summary>Heights the bookcase's compartments stand at, meters (as in the library's placeholder).</summary>
   private static readonly float[] CompartmentFloors = [0.05f, 0.47f, 0.89f, 1.31f];
 
-  /// <summary>Height of a bookcase compartment, metres.</summary>
+  /// <summary>Height of a bookcase compartment, meters.</summary>
   private const float CompartmentHeight = 0.4f;
 
   /// <summary>
-  /// The placeholder's bookcase: 0.8 × 0.3 × 1.8 m, pivot at the bottom centre, four compartments of
+  /// The placeholder's bookcase: 0.8 × 0.3 × 1.8 m, pivot at the bottom center, four compartments of
   /// 0.76 × 0.28 × 0.4 m, and its open top.
   /// </summary>
   private static EntityPieceData Bookcase => new(1, DebugAssetCatalog.BookcaseKey, new NumVector3(-0.4f, -0.15f, 0.0f), new NumVector3(0.4f, 0.15f, 1.8f),
@@ -70,7 +70,7 @@ public sealed class ShelfLayoutTests
       [new LilEntitySurface(new NumVector3(-0.8f, -0.4f, 0.75f), new NumVector3(0.8f, 0.4f, 0.75f))]);
     var vase = new EntityPieceData(3, DebugAssetCatalog.VaseKey, new NumVector3(-0.075f, -0.075f, 0.0f), new NumVector3(0.075f, 0.075f, 0.45f), []);
 
-    // Act + Assert
+    // Act + Assert: Only the bookcase is a shelf; laying out the table as one is refused.
     Assert.True(ShelfLayout.IsShelf(Bookcase), "The bookcase is a shelf.");
     Assert.False(ShelfLayout.IsShelf(table), "A table is a plain box.");
     Assert.False(ShelfLayout.IsShelf(vase), "A box without surfaces is a plain box.");
@@ -126,7 +126,7 @@ public sealed class ShelfLayoutTests
     Assert.Equal(8, panels.Count);
     Assert.All(panels, panel => Assert.True(Inside(panel, (data.BoxMin, data.BoxMax)), $"Panel {panel.Min}..{panel.Max} leaves the box."));
 
-    // Assert: Back (0.01 m), sides (0.02 m), at full height.
+    // Assert: Back 0.01 m thick and at full height, sides 0.02 m thick.
     Assert.True(MathF.Abs(panels[0].Max.Y - (-0.14f)) <= Tolerance && MathF.Abs(panels[0].Max.Z - 1.8f) <= Tolerance, $"Back {panels[0]}.");
     Assert.True(MathF.Abs(panels[1].Max.X - (-0.38f)) <= Tolerance && MathF.Abs(panels[2].Min.X - 0.38f) <= Tolerance, $"Sides {panels[1]}, {panels[2]}.");
 

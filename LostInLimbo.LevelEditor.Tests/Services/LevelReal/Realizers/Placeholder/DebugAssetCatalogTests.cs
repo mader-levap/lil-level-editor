@@ -25,12 +25,12 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
-  /// Every known finish has its own colour.
+  /// Every known finish has its own color.
   /// </summary>
   [Fact]
   public void FinishColor_KnownKeys_HaveTheirColours()
   {
-    // Act + Assert: Each finish maps to its colour.
+    // Act + Assert: Each finish maps to its color.
     Assert.Equal(DebugAssetCatalog.WallpaperColor, DebugAssetCatalog.FinishColor("debug.fin.wallpaper"));
     Assert.Equal(DebugAssetCatalog.CeilingColor, DebugAssetCatalog.FinishColor("debug.fin.ceiling"));
     Assert.Equal(DebugAssetCatalog.WoodFloorColor, DebugAssetCatalog.FinishColor("debug.fin.floor.wood"));
@@ -40,19 +40,19 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
-  /// No finish is grey; an unknown finish is the error colour.
+  /// No finish is gray; an unknown finish is the error color.
   /// </summary>
   [Fact]
   public void FinishColor_NoneAndUnknown_GreyAndMagenta()
   {
-    // Act + Assert: Missing finish is grey, unknown is magenta.
+    // Act + Assert: Missing finish is gray, unknown is magenta.
     Assert.Equal(DebugAssetCatalog.NoFinishColor, DebugAssetCatalog.FinishColor(null));
     Assert.Equal(DebugAssetCatalog.NoFinishColor, DebugAssetCatalog.FinishColor(string.Empty));
     Assert.Equal(new Color(255, 0, 255), DebugAssetCatalog.FinishColor("debug.fin.unknown"));
   }
 
   /// <summary>
-  /// A custom finish with a <c>#rrggbb</c> colour is drawn in that colour, in either letter case.
+  /// A custom finish with a <c>#rrggbb</c> color is drawn in that color, in either letter case.
   /// </summary>
   [Theory]
   [InlineData("#c3cad3", 195, 202, 211)]
@@ -61,12 +61,12 @@ public sealed class DebugAssetCatalogTests
   [InlineData("#ffffff", 255, 255, 255)]
   public void FinishColor_CustomHexColour_IsThatColour(string hex, int red, int green, int blue)
   {
-    // Act + Assert: The custom key's colour, opaque.
+    // Act + Assert: The custom key's color, opaque.
     Assert.Equal(new Color((byte)red, (byte)green, (byte)blue), DebugAssetCatalog.FinishColor(DebugAssetCatalog.CustomFinishPrefix + hex));
   }
 
   /// <summary>
-  /// A custom finish without exactly <c>#rrggbb</c> after the prefix is the error colour.
+  /// A custom finish without exactly <c>#rrggbb</c> after the prefix is the error color.
   /// </summary>
   [Theory]
   [InlineData("debug.fin.custom.")]
@@ -84,17 +84,17 @@ public sealed class DebugAssetCatalogTests
   [InlineData("debug.fin.custom#c3cad3")]
   public void FinishColor_CustomWithoutHexColour_IsMagenta(string key)
   {
-    // Act + Assert: Anything but a valid colour is an error.
+    // Act + Assert: Anything but a valid color is an error.
     Assert.Equal(LevelRealColors.Error, DebugAssetCatalog.FinishColor(key));
   }
 
   /// <summary>
-  /// Doors and windows are opening pieces with their frame colours; only windows have glass.
+  /// Doors and windows are opening pieces with their frame colors; only windows have glass.
   /// </summary>
   [Fact]
   public void OpeningPieces_KeysColoursAndGlass()
   {
-    // Act + Assert: Classification, frame colours, glass.
+    // Act + Assert: Classification, frame colors, glass.
     Assert.True(DebugAssetCatalog.IsOpeningPiece("debug.geo.door"));
     Assert.True(DebugAssetCatalog.IsOpeningPiece("debug.geo.window"));
     Assert.False(DebugAssetCatalog.IsOpeningPiece("debug.geo.wall"));
@@ -126,7 +126,7 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
-  /// Parts of a wide window are windows like a lone one: opening pieces with glass and the window frame colour.
+  /// Parts of a wide window are windows like a lone one: opening pieces with glass and the window frame color.
   /// </summary>
   [Theory]
   [InlineData("debug.geo.window.left")]
@@ -134,7 +134,7 @@ public sealed class DebugAssetCatalogTests
   [InlineData("debug.geo.window.right")]
   public void OpeningPieces_WindowParts_AreWindows(string key)
   {
-    // Act + Assert: Classified, glazed and coloured as a window.
+    // Act + Assert: Classified, glazed and colored as a window.
     Assert.True(DebugAssetCatalog.IsOpeningPiece(key));
     Assert.True(DebugAssetCatalog.HasGlass(key));
     Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.FrameColor(key));
@@ -158,12 +158,12 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
-  /// Entity colours: every distinct kind of entity has its own colour; lamps share one; unknown is magenta.
+  /// Entity colors: every distinct kind of entity has its own color; lamps share one; unknown is magenta.
   /// </summary>
   [Fact]
   public void EntityColor_DistinctPerKind()
   {
-    // Arrange: One key per colour-carrying kind.
+    // Arrange: One key per color-carrying kind.
     string[] keys =
     [
       DebugAssetCatalog.SpawnKey, DebugAssetCatalog.StandingLampKey, DebugAssetCatalog.ChairKey, DebugAssetCatalog.TableKey,
@@ -174,7 +174,7 @@ public sealed class DebugAssetCatalogTests
     // Act
     var colors = keys.Select(DebugAssetCatalog.EntityColor).ToList();
 
-    // Assert: Pairwise distinct and not the error colour; lamps share; unknown is magenta.
+    // Assert: Pairwise distinct and not the error color; lamps share; unknown is magenta.
     Assert.Equal(colors.Count, colors.Distinct().Count());
     Assert.DoesNotContain(LevelRealColors.Error, colors);
     Assert.Equal(DebugAssetCatalog.EntityColor(DebugAssetCatalog.StandingLampKey), DebugAssetCatalog.EntityColor(DebugAssetCatalog.WallLampKey));
@@ -183,7 +183,7 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
-  /// A facing tab is the entity's colour at 40% brightness; carpet and spawn have none.
+  /// A facing tab is the entity's color at 40% brightness; carpet and spawn have none.
   /// </summary>
   [Fact]
   public void FacingTab_ColourAndPresence()
@@ -199,12 +199,12 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
-  /// The stacking keys (bookcase, book, vase) are known entities with their colours; carried items keep a facing tab.
+  /// The stacking keys (bookcase, book, vase) are known entities with their colors; carried items keep a facing tab.
   /// </summary>
   [Fact]
   public void StackingKeys_KnownWithColoursAndTabs()
   {
-    // Act + Assert: Known, coloured as listed; book and vase show their turn with a tab.
+    // Act + Assert: Known, colored as listed; book and vase show their turn with a tab.
     Assert.True(DebugAssetCatalog.IsKnownEntity("debug.ent.bookcase") && DebugAssetCatalog.IsKnownEntity("debug.ent.book")
       && DebugAssetCatalog.IsKnownEntity("debug.ent.vase"), "A stacking key is unknown.");
     Assert.Equal(DebugAssetCatalog.BookcaseColor, DebugAssetCatalog.EntityColor(DebugAssetCatalog.BookcaseKey));
@@ -215,20 +215,20 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
-  /// The small picture (UNDERTAKING_03a G1) is a known entity with its own colour and a facing tab; its key matches the
-  /// library's placeholder (whose constant is internal).
+  /// The small picture is a known entity with its own color and a facing tab; its key matches the library's placeholder
+  /// (whose constant is internal).
   /// </summary>
   [Fact]
   public void PictureKey_KnownWithColourAndTab()
   {
-    // Act + Assert: Known by the library's key, coloured, with a tab.
+    // Act + Assert: Known by the library's key, colored, with a tab.
     Assert.True(DebugAssetCatalog.IsKnownEntity("debug.ent.picture"), "The picture key is unknown.");
     Assert.Equal(DebugAssetCatalog.PictureColor, DebugAssetCatalog.EntityColor("debug.ent.picture"));
     Assert.True(DebugAssetCatalog.HasFacingTab("debug.ent.picture"));
   }
 
   /// <summary>
-  /// The thick wall key (UNDERTAKING_03a G1) matches the library's placeholder boundary type key.
+  /// The thick wall key matches the library's placeholder boundary type key.
   /// </summary>
   [Fact]
   public void ThickWallKey_MatchesLibrary()
@@ -254,12 +254,12 @@ public sealed class DebugAssetCatalogTests
   }
 
   /// <summary>
-  /// Feature keys have their colours, only the staircase is stairs, and a null key throws.
+  /// Feature keys have their colors, only the staircase is stairs, and a null key throws.
   /// </summary>
   [Fact]
   public void FeaturePieces_ColoursStairsAndNull()
   {
-    // Act + Assert: Colours, the stairs flag, the error colour for others, null refused.
+    // Act + Assert: Colors, the stairs flag, the error color for others, null refused.
     Assert.Equal(DebugAssetCatalog.StairsColor, DebugAssetCatalog.FeatureColor(DebugAssetCatalog.StairsStraightKey));
     Assert.Equal(DebugAssetCatalog.LadderColor, DebugAssetCatalog.FeatureColor(DebugAssetCatalog.LadderKey));
     Assert.Equal(new Color(255, 0, 255), DebugAssetCatalog.FeatureColor("debug.feat.stairs.uturn"));
@@ -274,7 +274,7 @@ public sealed class DebugAssetCatalogTests
   [Fact]
   public void LampKind_PerKey()
   {
-    // Act + Assert
+    // Act + Assert: Each lamp's kind, none for the chair.
     Assert.Equal(EnLampKind.Standing, DebugAssetCatalog.LampKind(DebugAssetCatalog.StandingLampKey));
     Assert.Equal(EnLampKind.Ceiling, DebugAssetCatalog.LampKind(DebugAssetCatalog.CeilingLampKey));
     Assert.Equal(EnLampKind.Wall, DebugAssetCatalog.LampKind(DebugAssetCatalog.WallLampKey));

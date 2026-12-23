@@ -16,7 +16,7 @@ public sealed class GameInputTests
   [Fact]
   public void IsKeyDown_WhenKeyboardNotCaptured_ReturnsRawState()
   {
-    // Arrange: raw reads report W down and A up; the keyboard is not captured.
+    // Arrange: Raw reads report W down and A up; the keyboard is not captured.
     GameInput gameInput = new(
       hasKeyboard: () => true,
       isKeyDown: key => key == Keys.W,
@@ -33,12 +33,12 @@ public sealed class GameInputTests
 
   /// <summary>
   /// Verifies that a captured keyboard suppresses a physically held key,
-  /// so typing in a text field never moves the camera (the original bug).
+  /// so typing in a text field never moves the camera.
   /// </summary>
   [Fact]
   public void IsKeyDown_WhenKeyboardCaptured_SuppressesRawDownState()
   {
-    // Arrange: raw reads report W down, but the keyboard is captured for typing.
+    // Arrange: Raw reads report W down, but the keyboard is captured for typing.
     GameInput gameInput = new(
       hasKeyboard: () => true,
       isKeyDown: key => key == Keys.W,
@@ -58,7 +58,7 @@ public sealed class GameInputTests
   [Fact]
   public void HasKeyboard_WhenKeyboardCaptured_StillReportsDevicePresence()
   {
-    // Arrange: a keyboard device is present and the keyboard is captured.
+    // Arrange: A keyboard device is present and the keyboard is captured.
     GameInput gameInput = new(
       hasKeyboard: () => true,
       isKeyDown: key => false,
@@ -78,7 +78,7 @@ public sealed class GameInputTests
   [Fact]
   public void HasKeyboard_WhenNoKeyboardDevice_ReturnsFalse()
   {
-    // Arrange: no keyboard device is present; nothing is captured.
+    // Arrange: No keyboard device is present; nothing is captured.
     GameInput gameInput = new(
       hasKeyboard: () => false,
       isKeyDown: key => true,
@@ -98,7 +98,7 @@ public sealed class GameInputTests
   [Fact]
   public void Constructor_WhenCapturePredicateIsNull_ThrowsArgumentNullException()
   {
-    // Act/Assert: Constructing without a capture predicate throws.
+    // Act + Assert: Constructing without a capture predicate throws.
     Assert.Throws<ArgumentNullException>(() => new GameInput(
       hasKeyboard: () => true,
       isKeyDown: key => true,

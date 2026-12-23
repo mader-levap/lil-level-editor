@@ -54,7 +54,7 @@ public sealed class CameraLookMathTests
   [Fact]
   public void PitchOf_ZeroDirection_IsZero()
   {
-    // Act + Assert
+    // Act + Assert: Zero.
     Assert.Equal(0f, CameraLookMath.PitchOf(Vector3.Zero, Vector3.UnitY));
   }
 
@@ -64,7 +64,7 @@ public sealed class CameraLookMathTests
   [Fact]
   public void ClampPitchDelta_WithinLimits_Unchanged()
   {
-    // Act + Assert
+    // Act + Assert: The change as requested, up and down.
     Assert.Equal(0.1f, CameraLookMath.ClampPitchDelta(0.2f, 0.1f, Max), Tolerance);
     Assert.Equal(-0.3f, CameraLookMath.ClampPitchDelta(0.2f, -0.3f, Max), Tolerance);
   }
@@ -75,7 +75,7 @@ public sealed class CameraLookMathTests
   [Fact]
   public void ClampPitchDelta_LargeDelta_StopsAtLimit()
   {
-    // Act + Assert
+    // Act + Assert: Only the way to the limit is left.
     Assert.Equal(Max - 0.2f, CameraLookMath.ClampPitchDelta(0.2f, 5f, Max), Tolerance);
     Assert.Equal(-Max - 0.2f, CameraLookMath.ClampPitchDelta(0.2f, -5f, Max), Tolerance);
   }
@@ -90,7 +90,7 @@ public sealed class CameraLookMathTests
     // Arrange: Straight down, beyond -Max.
     float current = -MathUtil.PiOverTwo;
 
-    // Act + Assert
+    // Act + Assert: No change, blocked, allowed.
     Assert.Equal(0f, CameraLookMath.ClampPitchDelta(current, 0f, Max));
     Assert.Equal(0f, CameraLookMath.ClampPitchDelta(current, -0.1f, Max));
     Assert.Equal(0.1f, CameraLookMath.ClampPitchDelta(current, 0.1f, Max), Tolerance);
@@ -128,7 +128,7 @@ public sealed class CameraLookMathTests
     Vector3 down = CameraLookMath.RightAxis(-Vector3.UnitY, Vector3.UnitY, fallback);
     Vector3 up = CameraLookMath.RightAxis(Vector3.UnitY * 1.0001f, Vector3.UnitY, fallback);
 
-    // Assert
+    // Assert: The normalized fallback both times.
     Assert.Equal(Vector3.UnitZ, down);
     Assert.Equal(Vector3.UnitZ, up);
   }
@@ -167,7 +167,7 @@ public sealed class CameraLookMathTests
     (float Yaw, float Pitch) slanted = CameraLookMath.AnglesOf(new Vector3(-5f, -5f, 0f), 1f);
     (float Yaw, float Pitch) down = CameraLookMath.AnglesOf(new Vector3(0f, -7f, 0f), 1f);
 
-    // Assert
+    // Assert: 90° left and 45° down; straight down with the given yaw.
     Assert.Equal(MathUtil.PiOverTwo, slanted.Yaw, 1e-4f);
     Assert.Equal(-MathUtil.PiOverFour, slanted.Pitch, 1e-4f);
     Assert.Equal(1f, down.Yaw);

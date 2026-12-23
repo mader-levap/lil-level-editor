@@ -23,7 +23,7 @@ public sealed class GameAssemblyTests
   }
 
   /// <summary>
-  /// Verifies the game package assembly reports a three-component version number.
+  /// Verifies the game package assembly has a version number with at least three components.
   /// </summary>
   [Fact]
   public void GameAssembly_HasExpectedVersionFormat()
@@ -31,8 +31,7 @@ public sealed class GameAssemblyTests
     // Arrange: Get version.
     var version = typeof(BasicCameraController).Assembly.GetName().Version;
 
-    // Assert: The version starts with d.d.d (a four-component version or
-    // an informational version appending "+<commit>" may follow).
+    // Assert: The version starts with d.d.d (a fourth component may follow).
     Assert.NotNull(version);
     Assert.Matches(@"^\d+\.\d+\.\d+", version.ToString());
   }

@@ -40,8 +40,8 @@ public sealed class LostPressGuardTests
   }
 
   /// <summary>
-  /// The window loses focus during a drag (BUG-12): the press ends in the engine first, because the UI reads the button
-  /// from there and would otherwise take it for a new press. The following frames do nothing more.
+  /// The window loses focus during a drag: the press ends in the engine first, because the UI reads the button from there and
+  /// would otherwise take it for a new press. The following frames do nothing more.
   /// </summary>
   [Fact]
   public void Update_HeldWithoutFocus_EndsPressOnceEngineFirst()

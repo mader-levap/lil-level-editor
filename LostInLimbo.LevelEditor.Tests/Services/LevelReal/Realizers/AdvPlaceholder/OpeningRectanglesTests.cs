@@ -16,7 +16,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlacehol
 /// </summary>
 public sealed class OpeningRectanglesTests
 {
-  /// <summary>Lengths that rounding may add, metres.</summary>
+  /// <summary>Lengths that rounding may add, meters.</summary>
   private const float Slack = 1e-4f;
 
   /// <summary>Pivot of the test pieces.</summary>
@@ -29,7 +29,7 @@ public sealed class OpeningRectanglesTests
   private static readonly LilInset WindowInset = new(0.05f, 0.05f, 0.05f, 0.05f);
 
   /// <summary>
-  /// Thicknesses of the test walls, metres: also thinner than anything sticks out of them, and barely thicker than a window frame.
+  /// Thicknesses of the test walls, meters: also thinner than anything sticks out of them, and barely thicker than a window frame.
   /// </summary>
   private static readonly float[] Depths = [0.005f, 0.05f, 0.0703f, 0.15f, 0.5f, 0.95f];
 
@@ -153,7 +153,7 @@ public sealed class OpeningRectanglesTests
     if (maxX < data.Width) edges.Add((new NumVector3(data.Width, 0, 0), new NumVector3(0, 0, data.Height)));
     if (minZ > 0.0f) edges.Add((NumVector3.Zero, new NumVector3(data.Width, 0, 0)));
     if (maxZ < data.Height) edges.Add((new NumVector3(0, 0, data.Height), new NumVector3(data.Width, 0, 0)));
-    // Beyond a joined side stands a neighbour, which isn't part of this.
+    // Beyond a joined side stands a neighbor, which isn't part of this.
     EnJoinedSides joined = DebugAssetCatalog.JoinedSides(key);
     float leftmost = joined.HasFlag(EnJoinedSides.MinU) ? 0.0f : float.NegativeInfinity, rightmost = joined.HasFlag(EnJoinedSides.MaxU) ? data.Width : float.PositiveInfinity;
     var random = new Random(1); // seeded, so a failure can be repeated
@@ -181,7 +181,7 @@ public sealed class OpeningRectanglesTests
       }
       looked++;
 
-      // Assert
+      // Assert: Something is in the way.
       if (!drawn.Any(rectangle => IsMet(rectangle, eye, spot))) Assert.Fail($"The edge of the wall at {spot} can be seen from {eye}.");
     }
     Assert.True(looked > 2_000, $"Only {looked} looks.");
@@ -203,7 +203,7 @@ public sealed class OpeningRectanglesTests
     // Act
     Drawn[] drawn = Draw(key, data);
 
-    // Assert
+    // Assert: Every line through a band meets a rectangle, from both sides.
     const int steps = 60;
     for (int row = 0; row < steps; row++)
       for (int column = 0; column < steps; column++)
@@ -229,13 +229,13 @@ public sealed class OpeningRectanglesTests
     EnJoinedSides joined = DebugAssetCatalog.JoinedSides(key);
     float fromX = joined.HasFlag(EnJoinedSides.MinU) ? -OpeningParts.JointOverlap : 0.0f;
     float toX = data.Width + (joined.HasFlag(EnJoinedSides.MaxU) ? OpeningParts.JointOverlap : 0.0f);
-    // What reaches into a joined neighbour must lie behind the front of its frame, or behind the surface of the wall.
+    // What reaches into a joined neighbor must lie behind the front of its frame, or behind the surface of the wall.
     float neighbourFront = MathF.Max(depth / 2, MathF.Min(OpeningParts.WindowFrameDepth / 2, depth / 2 + protrusion));
 
     // Act
     Drawn[] drawn = Draw(key, data);
 
-    // Assert
+    // Assert: Inside the piece, not too far out of the wall, and outside the clear area.
     Assert.NotEmpty(drawn);
     Assert.All(drawn, rectangle =>
     {
@@ -263,7 +263,7 @@ public sealed class OpeningRectanglesTests
     // Act
     Drawn[] drawn = Draw(key, DataOf(key, axis, depth, protrusion, inset));
 
-    // Assert
+    // Assert: No two that overlap look different.
     for (int one = 0; one < drawn.Length; one++)
       for (int other = 0; other < one; other++)
       {
@@ -286,7 +286,7 @@ public sealed class OpeningRectanglesTests
     OpeningPieceData data = DataOf(key, axis, depth, protrusion, inset);
     (float minX, float maxX, _, _) = ClearOf(key, data);
 
-    // Act + Assert
+    // Act + Assert: Longer along the board than across.
     foreach (Drawn rectangle in Draw(key, data).Where(rectangle => IsWood(rectangle.SurfaceKey)))
     {
       NumVector3 size = rectangle.Max - rectangle.Min;
@@ -303,8 +303,8 @@ public sealed class OpeningRectanglesTests
   /// Casing and window frame have the same depth in every wall. In a thin wall the window frame sticks out, but not farther than
   /// the opening allows.
   /// </summary>
-  /// <param name="depth">Thickness of the wall, metres.</param>
-  /// <param name="frameDepth">Depth of the window frame, metres.</param>
+  /// <param name="depth">Thickness of the wall, meters.</param>
+  /// <param name="frameDepth">Depth of the window frame, meters.</param>
   [Theory]
   [InlineData(0.01f, 0.05f)]
   [InlineData(0.05f, 0.07f)]
@@ -317,7 +317,7 @@ public sealed class OpeningRectanglesTests
     IReadOnlyList<OpeningPart> window = OpeningParts.Layout(DebugAssetCatalog.WindowKey, DataOf(DebugAssetCatalog.WindowKey, EnDimension.Y, depth, 0.02f, WindowInset), true);
     IReadOnlyList<OpeningPart> door = OpeningParts.Layout(DebugAssetCatalog.DoorKey, DataOf(DebugAssetCatalog.DoorKey, EnDimension.Y, depth, 0.02f, DoorInset), true);
 
-    // Assert: Window: jambs of the frame reach from edge to edge of it; the sill goes through the wall.
+    // Assert: The window's jambs are as deep as its frame; the sill goes through the wall.
     OpeningPart[] jambs = window.Where(part => part.SurfaceKey == SurfacePatterns.WindowKey && part.Grain == EnDimension.Z).ToArray();
     Assert.Equal(2, jambs.Length);
     Assert.All(jambs, jamb =>
@@ -329,7 +329,7 @@ public sealed class OpeningRectanglesTests
     Assert.Equal(OpeningParts.SillThickness, sill.Max.Z, Slack);
     Assert.Equal(depth + 0.04f, sill.Max.Y - sill.Min.Y, Slack);
 
-    // Assert: Door: three boards of casing per side, 2 cm deep and set back 1 cm; the lining goes through the wall.
+    // Assert: The door has three boards of casing per side, 2 cm deep and set back 1 cm; the lining goes through the wall.
     OpeningPart[] casing = door.Where(part => part.SurfaceKey == SurfacePatterns.DoorKey && MathF.Abs(part.Min.Y + part.Max.Y) > Slack).ToArray();
     Assert.Equal(6, casing.Length);
     Assert.All(casing, board => Assert.Equal(0.02f, board.Max.Y - board.Min.Y, Slack));
@@ -341,8 +341,8 @@ public sealed class OpeningRectanglesTests
   /// A window frame sticks out of a thin wall on both sides, with all its outer edges, so it covers the joint to the wall. When
   /// the opening allows nothing to stick out, it is as deep as the wall.
   /// </summary>
-  /// <param name="protrusion">How far something may stick out of the wall, metres.</param>
-  /// <param name="outer">Expected distance of the frame's front from the middle of the wall, metres.</param>
+  /// <param name="protrusion">How far something may stick out of the wall, meters.</param>
+  /// <param name="outer">Expected distance of the frame's front from the middle of the wall, meters.</param>
   [Theory]
   [InlineData(0.02f, 0.035f)]
   [InlineData(0.004f, 0.029f)]
@@ -368,9 +368,9 @@ public sealed class OpeningRectanglesTests
   /// Where threshold and casing stick out of the wall, no gap is left between them, although the casing is set back from the
   /// opening: the lining behind can't be seen there from anywhere.
   /// </summary>
-  /// <param name="depth">Thickness of the wall, metres.</param>
-  /// <param name="protrusion">How far they stick out, metres.</param>
-  /// <param name="band">Width of the jambs, metres.</param>
+  /// <param name="depth">Thickness of the wall, meters.</param>
+  /// <param name="protrusion">How far they stick out, meters.</param>
+  /// <param name="band">Width of the jambs, meters.</param>
   [Theory]
   [InlineData(0.05f, 0.02f, 0.1f)]
   [InlineData(0.15f, 0.02f, 0.1f)]
@@ -387,7 +387,7 @@ public sealed class OpeningRectanglesTests
     // Act
     Drawn[] drawn = Draw(DebugAssetCatalog.DoorKey, data);
 
-    // Assert
+    // Assert: Something is always in the way.
     for (int attempt = 0; attempt < 20_000; attempt++)
     {
       // From in front of the door, also from below, to a spot just in front of the lining beside the threshold.
@@ -412,7 +412,7 @@ public sealed class OpeningRectanglesTests
     // Act
     ChunkRectangles rectangles = Collect(DebugAssetCatalog.WindowKey, DataOf(DebugAssetCatalog.WindowKey, axis, 0.5f, 0.02f, WindowInset));
 
-    // Assert
+    // Assert: Facade only on side A, wallpaper only on side B.
     float plane = axis switch { EnDimension.X => Pivot.X, EnDimension.Y => Pivot.Y, _ => Pivot.Z };
     float NormalOf(Vector3 point) => axis switch { EnDimension.X => point.X, EnDimension.Y => -point.Z, _ => point.Y } - plane;
     Assert.All(rectangles.BySurface[PanelMap.Facade], rectangle => Assert.True(NormalOf(rectangle.Center) < 0, $"{rectangle} is on side B."));
@@ -452,7 +452,7 @@ public sealed class OpeningRectanglesTests
     // Act
     Drawn[] drawn = Draw(DebugAssetCatalog.WindowKey, DataOf(DebugAssetCatalog.WindowKey, EnDimension.Y, 0.5f, 0.02f, WindowInset));
 
-    // Assert
+    // Assert: On both sides, a strip behind each joint, reaching beyond it both ways.
     foreach ((float side, string key) in new[] { (-1.0f, PanelMap.Facade), (1.0f, PanelMap.Wallpaper) })
       foreach ((float x, float z) in new[] { (-0.003f, 0.5f), (1.003f, 0.5f), (0.5f, 1.003f), (0.003f, 0.5f), (0.997f, 0.5f), (0.5f, 0.997f) })
       {
@@ -469,7 +469,7 @@ public sealed class OpeningRectanglesTests
   [Fact]
   public void Reveal_SeveralFinishes_FollowTheFaces()
   {
-    // Arrange: 2 x 2 faces, cut 0.25 m at minimum U. Side A: facade, but wood at the upper right. Side B: bare, but wallpaper
+    // Arrange: 2 × 2 faces, cut 0.25 m at minimum U. Side A: facade, but wood at the upper right. Side B: bare, but wallpaper
     // at the lower left.
     var finishes = new OpeningFinishes(EnDimension.Y, 2, 2, 0.25f, 0.0f, [PanelMap.Facade, PanelMap.Facade, PanelMap.Facade, PanelMap.Wood],
                                        [PanelMap.Wallpaper, PanelMap.None, PanelMap.None, PanelMap.None]);
@@ -478,7 +478,7 @@ public sealed class OpeningRectanglesTests
     // Act
     Drawn[] drawn = Draw(DebugAssetCatalog.WindowKey, data);
 
-    // Assert
+    // Assert: Each spot has the finish of the face beside it, or of that face's other side.
     float right = 1.75f - OpeningParts.RevealThickness, top = 2.0f - OpeningParts.RevealThickness;
     Assert.Equal(PanelMap.Facade, FacingAt(right, -0.2f, 0.9f, -NumVector3.UnitX));
     Assert.Equal(PanelMap.Wood, FacingAt(right, -0.2f, 1.1f, -NumVector3.UnitX));
@@ -508,7 +508,7 @@ public sealed class OpeningRectanglesTests
     // Act
     bool isAdded = OpeningRectangles.TryAdd(rectangles, piece, DebugAssetCatalog.DoorKey, DataOf(DebugAssetCatalog.DoorKey, EnDimension.Y, 0.15f, 0.02f, DoorInset));
 
-    // Assert
+    // Assert: Refused, with nothing added.
     Assert.False(isAdded, "A turned piece can't be made of rectangles.");
     Assert.Empty(rectangles.BySurface);
   }

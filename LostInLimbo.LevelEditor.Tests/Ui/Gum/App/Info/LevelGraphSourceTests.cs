@@ -22,7 +22,7 @@ public sealed class LevelGraphSourceTests
     new(EnGenResult.Finished, Inputs, 42L, EnPhase.Completed, 10L);
 
   /// <summary>
-  /// Verifies that the same run seen twice (each refresh copies the world) is the same source.
+  /// Verifies that the same run seen twice is the same source, also when its inputs are separate but equal objects.
   /// </summary>
   [Fact]
   public void SameRun_IsEqual()

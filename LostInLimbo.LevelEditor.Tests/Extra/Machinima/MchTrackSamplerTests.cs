@@ -45,7 +45,7 @@ public sealed class MchTrackSamplerTests
 
   /// <summary>
   /// Smooth interpolation keeps a hold still: between two equal waypoints the pose does not drift, although the
-  /// neighbours move. Regression: the hold's waypoints got a Catmull-Rom velocity from their neighbours, so the camera
+  /// neighbors move. Regression: the hold's waypoints got a Catmull-Rom velocity from their neighbors, so the camera
   /// moved away and back during the hold.
   /// </summary>
   [Fact]

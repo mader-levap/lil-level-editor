@@ -30,7 +30,7 @@ public sealed class GraphVisColorsTests
     // Arrange: Any color.
     var color = new UiRgba(10, 20, 30);
 
-    // Assert: 0 gives black, 1 keeps the color.
+    // Act + Assert: 0 gives black, 1 keeps the color.
     Assert.Equal(UiRgba.Black, GraphVisColors.Darken(color, 0f));
     Assert.Equal(color, GraphVisColors.Darken(color, 1f));
   }
@@ -50,7 +50,8 @@ public sealed class GraphVisColorsTests
   }
 
   /// <summary>
-  /// Verifies brightening mixes the color with white, keeps alpha, and covers the range ends.
+  /// Verifies brightening mixes the color with white and keeps alpha, covers the range ends and
+  /// rejects a value above 1.
   /// </summary>
   [Fact]
   public void Brighten_MixesWithWhiteAndKeepsAlpha()
@@ -58,7 +59,7 @@ public sealed class GraphVisColorsTests
     // Arrange: A translucent color.
     var color = new UiRgba(0, 100, 255, 128);
 
-    // Act + Assert: Half way to white; 0 keeps the color, 1 gives white with the same alpha.
+    // Act + Assert: Halfway to white; 0 keeps the color, 1 gives white with the same alpha; above 1 is rejected.
     Assert.Equal(new UiRgba(128, 178, 255, 128), GraphVisColors.Brighten(color, 0.5f));
     Assert.Equal(color, GraphVisColors.Brighten(color, 0f));
     Assert.Equal(new UiRgba(255, 255, 255, 128), GraphVisColors.Brighten(color, 1f));
@@ -135,7 +136,7 @@ public sealed class GraphVisColorsTests
     var red = new UiRgba(255, 0, 0);
     var blue = new UiRgba(0, 0, 255);
 
-    // Assert: Known values, symmetry, alpha ignored.
+    // Act + Assert: Known values, symmetry, alpha ignored.
     Assert.Equal(0f, GraphVisColors.PerceptualDifference(red, red), Tolerance);
     Assert.Equal(100f, GraphVisColors.PerceptualDifference(UiRgba.Black, UiRgba.White), 0.01f);
     Assert.Equal(GraphVisColors.PerceptualDifference(red, blue), GraphVisColors.PerceptualDifference(blue, red), Tolerance);

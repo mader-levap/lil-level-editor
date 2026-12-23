@@ -55,7 +55,9 @@ public sealed class UiScaleMathTests
     Assert.Equal(1.25f, zoom, 3);
   }
 
-  /// <summary>The zoom is limited so the canvas stays at least the minimum canvas size, and never goes below 1.</summary>
+  /// <summary>
+  /// The zoom is limited so the canvas stays at least the minimum canvas size, and is never below 1 or above the maximum scale.
+  /// </summary>
   [Theory]
   [InlineData(1280, 720, 175, 1.3333f)]
   [InlineData(1920, 1080, 175, 1.75f)]
@@ -99,7 +101,7 @@ public sealed class UiScaleMathTests
     // Act
     string label = UiScaleMath.Label(DatGraphicsOptions.AutoUiScale, displayScale);
 
-    // Assert
+    // Assert: The scale that is really requested.
     Assert.Equal(expected, label);
   }
 }

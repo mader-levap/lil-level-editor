@@ -14,7 +14,7 @@ public sealed class FpsCapTextTests
   [InlineData(144, "144 fps")]
   public void Label_Cap_ShowsNumberOrNoCap(int cap, string expected)
   {
-    // Act and assert: Expected text.
+    // Act + Assert: Expected text.
     Assert.Equal(expected, FpsCapText.Label(cap));
   }
 }

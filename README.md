@@ -5,7 +5,7 @@ This is a level generator front-end, editor and viewer for a future game codenam
 ## Stack
 
 - **Language**: C#
-- **Game engine**: Stride 4.4.3, Direct3D 12
+- **Game engine**: Stride 4.4.4, Direct3D 12
 - **Other**:
   - **UI library**: Gum 2026.12.2.1
 

@@ -79,6 +79,9 @@ public sealed class InspectActionsTests
   private static string ErrorOf(InspectResponse response) =>
     response.StatusCode == InspectResponse.Ok ? string.Empty : JsonDocument.Parse(response.Json).RootElement.GetProperty("error").GetString() ?? string.Empty;
 
+  /// <summary>
+  /// While the main menu or a dialog is open, a route that changes something is refused, unless it is listed as possible.
+  /// </summary>
   [Theory]
   [MemberData(nameof(ChangingRoutes))]
   public async Task ModalOpen_ChangeRefusedUnlessListed(string route)
@@ -94,6 +97,9 @@ public sealed class InspectActionsTests
     Assert.True(refused != PossibleWhileModal.Contains(route), $"{route}: {answer.StatusCode} {answer.Json}");
   }
 
+  /// <summary>
+  /// While a machinima plays, a route that changes something is refused, unless it is listed as possible.
+  /// </summary>
   [Theory]
   [MemberData(nameof(ChangingRoutes))]
   public async Task MachinimaPlays_ChangeRefusedUnlessListed(string route)
@@ -104,11 +110,14 @@ public sealed class InspectActionsTests
     // Act
     InspectResponse answer = await Send(route);
 
-    // Assert
+    // Assert: Refused with the way out, or not for this reason.
     bool refused = answer.StatusCode == InspectResponse.Conflict && ErrorOf(answer).Contains("machinima/stop");
     Assert.True(refused != PossibleWhilePlaying.Contains(route), $"{route}: {answer.StatusCode} {answer.Json}");
   }
 
+  /// <summary>
+  /// Until the UI exists, no route of the areas answers, and the caller learns that the editor is still loading.
+  /// </summary>
   [Theory]
   [MemberData(nameof(AllRoutes))]
   public async Task NoUiYet_IsUnavailable(string route)
@@ -119,11 +128,14 @@ public sealed class InspectActionsTests
     // Act
     InspectResponse answer = await Send(route);
 
-    // Assert
+    // Assert: Unavailable, not a wrong request.
     Assert.True(answer.StatusCode == InspectResponse.Unavailable, $"{route}: {answer.StatusCode} {answer.Json}");
     Assert.Contains("loading", ErrorOf(answer));
   }
 
+  /// <summary>
+  /// A parameter a route doesn't know is refused and nothing happens, or a typing mistake would go unnoticed.
+  /// </summary>
   [Theory]
   [MemberData(nameof(AllRoutes))]
   public async Task UnknownParameter_IsBadRequest(string route)
@@ -152,14 +164,20 @@ public sealed class InspectActionsTests
     Assert.Empty(_editor.Ui.GraphView!.Calls);
   }
 
+  /// <summary>
+  /// An unknown route is not taken by any area.
+  /// </summary>
   [Fact]
   public async Task UnknownRoute_IsNotFound()
   {
-    // Act + Assert
+    // Act + Assert: Neither handled nor answered.
     Assert.False(_actions.Handles("nope"));
     Assert.Equal(InspectResponse.NotFound, (await Send("nope")).StatusCode);
   }
 
+  /// <summary>
+  /// Every route of the static list has an area that handles it.
+  /// </summary>
   [Fact]
   public void EveryListedRoute_IsHandled()
   {
@@ -167,6 +185,9 @@ public sealed class InspectActionsTests
     Assert.All(InspectActions.Routes, route => Assert.True(_actions.Handles(route.Name), route.Name));
   }
 
+  /// <summary>
+  /// Every route can be reached through the MCP server, and the server knows which ones only read.
+  /// </summary>
   [Fact]
   public void EveryRoute_HasItsMcpTool()
   {
@@ -185,6 +206,9 @@ public sealed class InspectActionsTests
       tools[pair.Tool].ReadOnly == (pair.Route.Method == InspectRequestGuard.ReadMethod), $"{pair.Tool}: ReadOnly is wrong."));
   }
 
+  /// <summary>
+  /// The MCP tools offer exactly the parameters of their routes.
+  /// </summary>
   [Fact]
   public void EveryTool_TakesTheParametersOfItsRoute()
   {

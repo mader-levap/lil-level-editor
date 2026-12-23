@@ -25,7 +25,7 @@ public sealed class CameraFramingTests
   private static Vector3 Forward(Quaternion rotation) => Vector3.Transform(-Vector3.UnitZ, rotation);
 
   /// <summary>
-  /// The camera looks straight at the box centre, from above.
+  /// The camera looks straight at the box center, from above.
   /// </summary>
   [Fact]
   public void Frame_LooksAtCentreFromAbove()
@@ -33,7 +33,7 @@ public sealed class CameraFramingTests
     // Act
     CameraPlacement placement = CameraFraming.Frame(Room, FieldOfView, 16.0f / 9.0f);
 
-    // Assert: Direction to the centre equals forward; camera is above the centre.
+    // Assert: Direction to the center equals forward; camera is above the center.
     Vector3 toCenter = Room.Center - placement.Position;
     Assert.True(Vector3.Distance(Vector3.Normalize(toCenter), Forward(placement.Rotation)) < Tolerance);
     Assert.True(placement.Position.Y > Room.Center.Y);
@@ -110,14 +110,14 @@ public sealed class CameraFramingTests
   [Fact]
   public void Frame_RequiredFarPlane_ReachesFarSide()
   {
-    // Arrange: A large level, radius well beyond Stride's default far plane reach.
+    // Arrange: A level so large that Stride's default far plane (1000 m) would clip it.
     var level = new BoundingBox(new Vector3(-400, 0, -300), new Vector3(400, 10, 300));
     float radius = level.Extent.Length();
 
     // Act
     CameraPlacement placement = CameraFraming.Frame(level, FieldOfView, 16.0f / 9.0f);
 
-    // Assert: Distance to the centre plus the radius.
+    // Assert: Distance to the center plus the radius, beyond the default.
     float distance = Vector3.Distance(placement.Position, level.Center);
     Assert.Equal(distance + radius, placement.RequiredFarPlane, 0.01f);
     Assert.True(placement.RequiredFarPlane > 1000.0f);
@@ -135,12 +135,12 @@ public sealed class CameraFramingTests
     // Arrange
     var bounds = new BoundingBox(Vector3.Zero, new Vector3(1, value, 1));
 
-    // Act + Assert
+    // Act + Assert: Rejected.
     Assert.Throws<ArgumentOutOfRangeException>(() => CameraFraming.Frame(bounds, FieldOfView, 1.5f));
   }
 
   /// <summary>
-  /// Another direction still shows the centre, from the same distance; one that is not given is the usual one.
+  /// Another direction still shows the center, from the same distance; one that is not given is the usual one.
   /// </summary>
   [Fact]
   public void Frame_OtherDirection_SameDistance()
@@ -150,7 +150,7 @@ public sealed class CameraFramingTests
     CameraPlacement top = CameraFraming.Frame(Room, FieldOfView, 1.5f, pitch: -MathUtil.PiOverTwo);
     CameraPlacement turned = CameraFraming.Frame(Room, FieldOfView, 1.5f, yaw: 0.0f);
 
-    // Assert: Straight above the centre; and in front of it with the usual pitch.
+    // Assert: Straight above the center; and in front of it with the usual pitch.
     float distance = Vector3.Distance(usual.Position, Room.Center);
     Assert.True(Vector3.Distance(Room.Center + Vector3.UnitY * distance, top.Position) < 0.01f, $"{top.Position}");
     Assert.Equal(distance, Vector3.Distance(turned.Position, Room.Center), Tolerance);

@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.Overlay;
 public sealed class OverlayLabelAdapterTests
 {
   /// <summary>
-  /// Anchors, row texts, row order and colours are carried over unchanged.
+  /// Anchors, row texts, row order and colors are carried over unchanged.
   /// </summary>
   [Fact]
   public void ToWorldLabels_CarriesAnchorRowsAndColours()
@@ -28,7 +28,7 @@ public sealed class OverlayLabelAdapterTests
     // Act: Convert.
     WorldLabel label = Assert.Single(OverlayLabelAdapter.ToWorldLabels([overlay]));
 
-    // Assert: Same anchor, rows in order, colours as UI colours.
+    // Assert: Same anchor, rows in order, colors as UI colors.
     Assert.Equal(anchor, label.Anchor);
     Assert.Equal(["s.outside", "s.outside.rest"], label.Rows.Select(row => row.Text));
     Assert.Equal(new UiRgba(0, 220, 255), label.Rows[0].Color);

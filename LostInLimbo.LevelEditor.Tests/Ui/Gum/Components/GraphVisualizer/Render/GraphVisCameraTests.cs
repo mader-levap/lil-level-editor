@@ -42,7 +42,7 @@ public sealed class GraphVisCameraTests
     // Act: Convert there and back.
     Vector2 screen = camera.WorldToScreen(world);
 
-    // Assert: screen = world * zoom + translation, and the inverse returns the original.
+    // Assert: Screen = world * zoom + translation, and the inverse returns the original.
     AssertClose(new Vector2(40, 4), screen);
     AssertClose(world, camera.ScreenToWorld(screen));
   }
@@ -132,7 +132,7 @@ public sealed class GraphVisCameraTests
   [Fact]
   public void Fit_LargeGraph_ShrinksAndCenters()
   {
-    // Arrange: 1000x200 graph, 520x220 viewport with 10 px padding (500x200 usable).
+    // Arrange: 1000 × 200 graph, 520 × 220 viewport with 10 px padding (500 × 200 usable).
     var bounds = new GraphVisBounds(new Vector2(-500, 0), new Vector2(500, 200));
     var viewport = new Vector2(520, 220);
 
@@ -267,7 +267,7 @@ public sealed class GraphVisCameraTests
   [Fact]
   public void AroundCircles_WithoutCircles_ReturnsNull()
   {
-    // Assert: Nothing to enclose.
+    // Act + Assert: Nothing to enclose.
     Assert.Null(GraphVisBounds.AroundCircles([]));
   }
 
@@ -297,7 +297,7 @@ public sealed class GraphVisCameraTests
   [Fact]
   public void AroundCircles_FromEmptyLists_ReturnsNull()
   {
-    // Assert: Nothing to enclose.
+    // Act + Assert: Nothing to enclose.
     Assert.Null(GraphVisBounds.AroundCircles(Array.Empty<Vector2>(), Array.Empty<float>()));
   }
 
@@ -307,7 +307,7 @@ public sealed class GraphVisCameraTests
   [Fact]
   public void AroundCircles_FromListsOfDifferentLength_Throws()
   {
-    // Assert: Every center needs a radius.
+    // Act + Assert: Every center needs a radius.
     Assert.Throws<ArgumentException>(() => GraphVisBounds.AroundCircles([Vector2.Zero], Array.Empty<float>()));
   }
 

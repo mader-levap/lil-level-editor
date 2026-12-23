@@ -55,7 +55,7 @@ public sealed class MonitorChangeDetectorTests
 
   /// <summary>
   /// Another monitor is a change, and so is the same monitor with another resolution, place, work area or display scale
-  /// (BUG-06: only the move to another monitor was noticed).
+  /// (once, only the move to another monitor was noticed).
   /// </summary>
   /// <param name="name">Name of the case.</param>
   /// <param name="reading">New reading.</param>
@@ -77,7 +77,7 @@ public sealed class MonitorChangeDetectorTests
     Assert.Equal(reading, detector.Current);
   }
 
-  /// <summary>A failed reading is ignored; reading the same monitor afterwards is then no change.</summary>
+  /// <summary>A failed reading is ignored; reading the same monitor afterward is then no change.</summary>
   [Fact]
   public void Update_FailedReadingThenSame_NoChange()
   {

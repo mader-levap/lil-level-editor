@@ -22,7 +22,7 @@ public sealed class MouseLookGateTests
 
   /// <summary>
   /// The button was released in another window and the user came back: Stride still reports it as held, but the camera
-  /// must not turn (BUG-10).
+  /// must not turn.
   /// </summary>
   [Fact]
   public void ShouldLook_ReleasedInAnotherWindow_False()

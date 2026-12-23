@@ -108,9 +108,13 @@ public sealed class GraphVisHitTestTests
     // Act + Assert: Far from everything.
     Assert.Equal(GraphVisHit.None, GraphVisHitTest.Find(new Vector2(200, 100), Positions, Radii, [new GraphVisEdgeShape(0, 1, 0f)], EdgeTolerance));
 
-    // Act + Assert: Edge between overlapping nodes is not drawn, so the point beside both nodes misses.
-    Vector2[] touching = [new Vector2(0, 0), new Vector2(30, 0)];
-    Assert.Equal(GraphVisHit.None, GraphVisHitTest.Find(new Vector2(15, 21), touching, Radii, [new GraphVisEdgeShape(0, 1, 0f)], EdgeTolerance));
+    // Act + Assert: Outside two touching nodes, but within the tolerance of the line between them, which is not drawn.
+    Vector2[] touching = [new Vector2(0, 0), new Vector2(40, 0)];
+    Assert.Equal(GraphVisHit.None, GraphVisHitTest.Find(new Vector2(20, 3), touching, Radii, [new GraphVisEdgeShape(0, 1, 0f)], EdgeTolerance));
+
+    // Act + Assert: With a small gap the edge is drawn, and a point as close to it hits it.
+    Vector2[] apart = [new Vector2(0, 0), new Vector2(44, 0)];
+    Assert.Equal(GraphVisHit.ForEdge(0), GraphVisHitTest.Find(new Vector2(22, 3), apart, Radii, [new GraphVisEdgeShape(0, 1, 0f)], EdgeTolerance));
   }
 
   /// <summary>

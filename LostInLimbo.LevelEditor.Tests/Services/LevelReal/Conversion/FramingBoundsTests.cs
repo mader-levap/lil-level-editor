@@ -54,7 +54,7 @@ public sealed class FramingBoundsTests
   [Fact]
   public void Of_Nothing_Empty()
   {
-    // Act + Assert
+    // Act + Assert: An empty box.
     Assert.Equal(BoundingBox.Empty, FramingBounds.Of([], []));
   }
 }

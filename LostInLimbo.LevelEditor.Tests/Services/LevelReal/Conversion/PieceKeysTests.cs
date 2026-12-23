@@ -29,7 +29,7 @@ public sealed class PieceKeysTests
     LilMap map = BuildMap();
     var piece = new LilPiece { AssetKey = map.Strings.Count - 1 };
 
-    // Act + Assert
+    // Act + Assert: The key.
     Assert.Equal("debug.wall", PieceKeys.Resolve(map, piece));
   }
 
@@ -45,7 +45,7 @@ public sealed class PieceKeysTests
     // Arrange
     var piece = new LilPiece { AssetKey = index };
 
-    // Act + Assert
+    // Act + Assert: The index is named.
     Assert.Equal($"<bad key index {index}>", PieceKeys.Resolve(BuildMap(), piece));
   }
 }
