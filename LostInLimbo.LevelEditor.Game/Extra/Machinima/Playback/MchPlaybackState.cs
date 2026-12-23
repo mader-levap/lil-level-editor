@@ -41,7 +41,8 @@ public sealed class MchPlaybackState
   }
 
   /// <summary>
-  /// Takes the pending play request, if any, so it is handled once. Called by the player only (public so tests can drive it).
+  /// Takes the pending play request, if any, so it is handled once. Called by the player; anybody else only takes back a
+  /// request of its own.
   /// </summary>
   /// <param name="animation">The requested animation, when there was a request.</param>
   /// <returns>True when a request was pending.</returns>

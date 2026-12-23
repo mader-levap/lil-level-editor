@@ -102,4 +102,10 @@ internal sealed class FakeLevelGenControl : ILevelGenControl
 
   /// <inheritdoc />
   public void ReportToolOptions(string changes) => OptionChanges.Add(changes);
+
+  /// <summary>Files reported as deleted, in order.</summary>
+  public List<string> Deletions { get; } = [];
+
+  /// <inheritdoc />
+  public void ReportToolDeletion(string filePath) => Deletions.Add(filePath);
 }

@@ -554,6 +554,9 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   /// <inheritdoc />
   public void ReportToolOptions(string changes) => _statusLog.Add(LevelGenStatusMessages.ForToolOptions(changes));
 
+  /// <inheritdoc />
+  public void ReportToolDeletion(string filePath) => _statusLog.Add(LevelGenStatusMessages.ForToolDeletion(filePath));
+
   #endregion
 
   #region Loop

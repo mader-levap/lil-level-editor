@@ -185,6 +185,10 @@ confirmation dialog; Enter confirms, Esc cancels), **Refresh** (rescan; opening 
 is saved with the editor settings (`machinima.selectedAnimation`) and restored at startup, so F12 works without
 opening the card.
 
+AI can do the same through the `lil-editor` MCP server (Debug builds): `machinima` lists the files, `machinima_select`,
+`machinima_play`, `machinima_stop`, `machinima_refresh` and `machinima_delete` do what the panel does. The latter deletes
+without asking; the status log of the level generation panel names the deleted file.
+
 ## Authoring a clip
 
 1. Generate the level with the seed you want to show.

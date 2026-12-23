@@ -49,6 +49,13 @@ public static class LevelGenStatusMessages
   public static StatusEntry ForToolOptions(string changes) => new($"Requested by a tool: options ({changes}).", EnStatusSeverity.Tool);
 
   /// <summary>
+  /// Message about a file that a tool deleted. The file is gone for good, so the user must learn of it.
+  /// </summary>
+  /// <param name="filePath">Path of the file.</param>
+  /// <returns>Status entry.</returns>
+  public static StatusEntry ForToolDeletion(string filePath) => new($"Requested by a tool: deleted \"{filePath}\".", EnStatusSeverity.Tool);
+
+  /// <summary>
   /// Message after Start was clicked.
   /// </summary>
   /// <param name="wasPaused">Whether the run was paused before (so Start meant resume).</param>

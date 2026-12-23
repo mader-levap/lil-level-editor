@@ -1431,5 +1431,19 @@ public sealed class LevelGenTransportTests
     Assert.Contains("options (vSync = false)", LastEntry.Text);
   }
 
+  /// <summary>
+  /// A file deleted by a tool is named in the log, as it cannot be brought back.
+  /// </summary>
+  [Fact]
+  public void ReportToolDeletion_LogsTheFile()
+  {
+    // Act
+    _transport.ReportToolDeletion(@"C:\clips\a.json");
+
+    // Assert
+    Assert.Equal(EnStatusSeverity.Tool, LastEntry.Severity);
+    Assert.Contains("deleted \"C:\\clips\\a.json\"", LastEntry.Text);
+  }
+
   #endregion
 }

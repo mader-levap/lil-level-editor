@@ -25,13 +25,15 @@ public sealed class InspectActionsTests
     ["set-options"] = [("vSync", "false")],
     ["set-camera"] = [("yaw", "10")],
     ["set-forms"] = [("seed", "a")],
+    ["machinima/select"] = [("file", "a.json")],
+    ["machinima/delete"] = [("file", "a.json")],
   };
 
   /// <summary>Changing routes that work while the main menu or a dialog is open.</summary>
-  private static readonly string[] PossibleWhileModal = ["export", "dialog/answer", "menu/close"];
+  private static readonly string[] PossibleWhileModal = ["export", "dialog/answer", "menu/close", "machinima/stop"];
 
   /// <summary>Changing routes that work while a machinima plays.</summary>
-  private static readonly string[] PossibleWhilePlaying = ["export", "dialog/answer", "menu/close"];
+  private static readonly string[] PossibleWhilePlaying = ["export", "dialog/answer", "menu/close", "machinima/stop"];
 
   /// <summary>Tools whose name does not follow from their route.</summary>
   private static readonly Dictionary<string, string> OtherToolNames = new() { ["export"] = "export_world", ["import"] = "import_world" };
@@ -99,7 +101,7 @@ public sealed class InspectActionsTests
     InspectResponse answer = await Send(route);
 
     // Assert
-    bool refused = answer.StatusCode == InspectResponse.Conflict && ErrorOf(answer).Contains("machinima");
+    bool refused = answer.StatusCode == InspectResponse.Conflict && ErrorOf(answer).Contains("machinima/stop");
     Assert.True(refused != PossibleWhilePlaying.Contains(route), $"{route}: {answer.StatusCode} {answer.Json}");
   }
 
@@ -141,6 +143,7 @@ public sealed class InspectActionsTests
     Assert.Empty(_editor.LevelReal.Frames);
     Assert.Empty(_editor.LevelGen.FormChanges);
     Assert.Equal(0, _editor.LevelGen.LogClears);
+    Assert.False(_editor.IsPlaying);
   }
 
   [Fact]

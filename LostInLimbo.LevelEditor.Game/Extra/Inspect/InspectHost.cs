@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using LostInLimbo.LevelEditor.Extra.Machinima.Library;
+using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Extra.Screenshot;
 using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelGen;
@@ -56,8 +58,11 @@ public sealed class InspectHost
   /// <summary>Tells whether the main menu or a dialog is open.</summary>
   public required Func<bool> IsModalOpen { get; init; }
 
-  /// <summary>Tells whether a machinima plays.</summary>
-  public required Func<bool> IsMachinimaPlaying { get; init; }
+  /// <summary>Gets the machinima animations and which one is selected.</summary>
+  public required MchLibrary MachinimaLibrary { get; init; }
+
+  /// <summary>Gets whether a machinima plays, and the way to start and stop one.</summary>
+  public required MchPlaybackState MachinimaPlayback { get; init; }
 
   /// <summary>
   /// Reads a map file (pool thread); throws <see cref="IOException"/>, <see cref="UnauthorizedAccessException"/> or

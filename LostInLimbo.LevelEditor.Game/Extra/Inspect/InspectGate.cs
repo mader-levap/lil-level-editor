@@ -70,8 +70,8 @@ public sealed class InspectGate
   /// <exception cref="InspectException">The editor is in one of them.</exception>
   private void Check(EnInspectBlock blockedBy)
   {
-    if (blockedBy.HasFlag(EnInspectBlock.Machinima) && _host.IsMachinimaPlaying())
-      throw new InspectException("Not possible while a machinima plays.", InspectResponse.Conflict);
+    if (blockedBy.HasFlag(EnInspectBlock.Machinima) && _host.MachinimaPlayback.IsPlaying)
+      throw new InspectException($"Not possible while a machinima plays. '{InspectMachinima.StopRoute}' stops it.", InspectResponse.Conflict);
     if (blockedBy.HasFlag(EnInspectBlock.Modal) && _host.IsModalOpen())
     {
       throw new InspectException(

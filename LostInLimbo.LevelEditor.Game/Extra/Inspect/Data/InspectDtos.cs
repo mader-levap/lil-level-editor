@@ -295,3 +295,26 @@ public sealed record DatInspectOptionChoices(
 /// <param name="Max">Highest.</param>
 /// <param name="Step">Distance of two neighbors.</param>
 public sealed record DatInspectRange(float Min, float Max, float Step);
+
+/// <summary>Machinima animations and playback.</summary>
+/// <param name="Folder">Folder of the animation files.</param>
+/// <param name="Playing">Whether an animation plays.</param>
+/// <param name="Selected">File name of the selected animation; null when none is selected.</param>
+/// <param name="Animations">Animations as of the last scan of the folder: unusable files first, then by name.</param>
+public sealed record DatInspectMachinima(
+  string Folder, bool Playing, string? Selected, IReadOnlyList<DatInspectAnimation> Animations);
+
+/// <summary>One machinima animation file. An unusable one has only a file name and an error.</summary>
+/// <param name="File">File name.</param>
+/// <param name="Error">Why the file is unusable; null when it is fine.</param>
+/// <param name="Name">Name of the animation.</param>
+/// <param name="Description">Description; null when it has none.</param>
+/// <param name="Loop">Whether the motion repeats until it is stopped.</param>
+/// <param name="MotionSeconds">Length of the motion, once through.</param>
+/// <param name="PreRollSeconds">Hold before the motion.</param>
+/// <param name="PostRollSeconds">Hold after the motion; not used when looping.</param>
+/// <param name="Tracks">Number of tracks; each moves one object.</param>
+/// <param name="Waypoints">Number of waypoints of all tracks.</param>
+public sealed record DatInspectAnimation(
+  string File, string? Error, string? Name = null, string? Description = null, bool? Loop = null, float? MotionSeconds = null,
+  float? PreRollSeconds = null, float? PostRollSeconds = null, int? Tracks = null, int? Waypoints = null);

@@ -144,7 +144,7 @@ public sealed class WorldInspectorTests
     [
       "export", "generation/start", "generation/step", "generation/pause", "generation/stop", "generation/clear",
       "generation/next", "set-forms", "status-log/clear", "generation/loop", "import", "dialog/answer", "menu/close", "set-view", "set-options",
-      "set-camera", "camera/frame",
+      "set-camera", "camera/frame", "machinima/refresh", "machinima/select", "machinima/play", "machinima/stop", "machinima/delete",
     ];
     Assert.All(help.EnumerateArray(), route => Assert.Equal(
       post.Contains(route.GetProperty("route").GetString()) ? "POST" : "GET", route.GetProperty("method").GetString()));

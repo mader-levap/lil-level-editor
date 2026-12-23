@@ -199,7 +199,8 @@ public sealed class LostInLimboEditor : Game
     var playbackState = new MchPlaybackState();
     Services.AddService(playbackState);
     // Machinima animation files (JSON) and the selected one; scanned when the UI is built (UiMain).
-    Services.AddService(new MchLibrary(ResolveMachinimaFolder()));
+    var machinimaLibrary = new MchLibrary(ResolveMachinimaFolder());
+    Services.AddService(machinimaLibrary);
     // Reads and writes map files (Maps panel).
     var mapFileService = new MapFileService(ResolveUserFolder(MapsFolderName));
     Services.AddService<IMapFileService>(mapFileService);
@@ -219,7 +220,8 @@ public sealed class LostInLimboEditor : Game
       Options = optionsService,
       Window = _windowService,
       IsModalOpen = () => modalState.IsOpen,
-      IsMachinimaPlaying = () => playbackState.IsPlaying,
+      MachinimaLibrary = machinimaLibrary,
+      MachinimaPlayback = playbackState,
       ReadMap = mapFileService.Read,
     });
     _inspectServer.Start();

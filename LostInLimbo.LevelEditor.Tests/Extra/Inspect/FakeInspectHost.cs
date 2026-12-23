@@ -1,4 +1,6 @@
 using LostInLimbo.LevelEditor.Extra.Inspect;
+using LostInLimbo.LevelEditor.Extra.Machinima.Library;
+using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Extra.Screenshot;
 using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.Lighting;
@@ -29,7 +31,26 @@ internal sealed class FakeInspectHost
   public bool IsModalOpen { get; set; }
 
   /// <summary>Whether a machinima plays.</summary>
-  public bool IsPlaying { get; set; }
+  public bool IsPlaying
+  {
+    get => Playback.IsPlaying;
+    set => Playback.SetPlaying(value);
+  }
+
+  /// <summary>Machinima playback.</summary>
+  public MchPlaybackState Playback { get; } = new();
+
+  /// <summary>Whether there is a player that follows requests.</summary>
+  public bool HasPlayer { get; set; } = true;
+
+  /// <summary>Frames the player lets pass before it follows a request.</summary>
+  public int PlayerDelay { get; set; }
+
+  /// <summary>Frames the current request has waited for the player.</summary>
+  private int _playerWaited;
+
+  /// <summary>Machinima animations; the folder does not exist unless a test creates it.</summary>
+  public MchLibrary Machinima { get; } = new(Path.Combine(Path.GetTempPath(), "lil-inspect-tests-" + Guid.NewGuid().ToString("N")));
 
   /// <summary>Control of level generation.</summary>
   public FakeLevelGenControl LevelGen { get; } = new();
@@ -90,7 +111,8 @@ internal sealed class FakeInspectHost
       Options = Options,
       Window = Window,
       IsModalOpen = () => IsModalOpen,
-      IsMachinimaPlaying = () => IsPlaying,
+      MachinimaLibrary = Machinima,
+      MachinimaPlayback = Playback,
       ReadMap = path => ReadMap(path),
       WriteMap = (path, world, overwrite) => WriteMap(path, world, overwrite),
     };
@@ -120,10 +142,23 @@ internal sealed class FakeInspectHost
     while (!request.IsCompleted)
     {
       Queue.Pump();
+      if (HasPlayer) UpdatePlayer();
       onFrame?.Invoke();
       await Task.Delay(1);
     }
     return await request;
+  }
+
+  /// <summary>
+  /// Follows the requests to play and stop as the real player does.
+  /// </summary>
+  private void UpdatePlayer()
+  {
+    if (!Playback.IsPlayRequested && !Playback.IsStopRequested) return;
+    if (_playerWaited++ < PlayerDelay) return;
+    _playerWaited = 0;
+    if (Playback.TryTakePlayRequest(out _)) Playback.SetPlaying(true);
+    if (Playback.IsStopRequested) Playback.SetPlaying(false);
   }
 
   /// <summary>

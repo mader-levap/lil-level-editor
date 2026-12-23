@@ -74,4 +74,10 @@ public interface ILevelGenControl
   /// </summary>
   /// <param name="changes">Options and their new values, for example <c>vSync = false</c>.</param>
   void ReportToolOptions(string changes);
+
+  /// <summary>
+  /// Tells the user, in the status log, that a tool deleted a file.
+  /// </summary>
+  /// <param name="filePath">Path of the deleted file.</param>
+  void ReportToolDeletion(string filePath);
 }
