@@ -34,7 +34,9 @@ public sealed class WorldInspectTools
   [McpServerTool(Name = "status", ReadOnly = true), Description(
     "Generation status of the running Lost in Limbo level editor: result (None/Running/Paused/Finished/...), seed, " +
     "completion, error, validation issue counts, whether a world exists, its run id and phase, and the file of an imported map (importedFrom; " +
-    "gone once the map is continued). Start here.")]
+    "gone once the map is continued). Also whether a generation loop runs (looping), whether everything is finished and drawn " +
+    "(settled), and which generation commands are possible now (possibleCommands: start, step, next, pause, stop, clear, loopOn, loopOff); " +
+    "an open menu or dialog, or a machinima, blocks them all the same, see ui_state. Start here.")]
   public Task<string> Status(CancellationToken cancellationToken) => _client.Get("status", cancellationToken);
 
   /// <summary>Main camera pose.</summary>

@@ -1,7 +1,7 @@
 namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
 
 /// <summary>
-/// Command of <see cref="ILevelGenControl"/>; each stands for a button of the level generation panel.
+/// Command of <see cref="ILevelGenControl"/>; each stands for a button of the level generation panel, or a key.
 /// </summary>
 public enum EnLevelGenCommand
 {
@@ -19,4 +19,8 @@ public enum EnLevelGenCommand
   LoopOn,
   /// <summary>Stop the loop.</summary>
   LoopOff,
+  /// <summary>
+  /// Generate one map (F5): with the seed in the form if it was not generated yet, otherwise with the next one.
+  /// </summary>
+  Next,
 }

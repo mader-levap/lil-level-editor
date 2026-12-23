@@ -109,6 +109,7 @@ public sealed class InspectCommandsTests : IDisposable
   [InlineData("generation/pause", EnLevelGenCommand.Pause)]
   [InlineData("generation/stop", EnLevelGenCommand.Stop)]
   [InlineData("generation/clear", EnLevelGenCommand.Clear)]
+  [InlineData("generation/next", EnLevelGenCommand.Next)]
   [InlineData("generation/loop?on=true", EnLevelGenCommand.LoopOn)]
   [InlineData("generation/loop?on=false", EnLevelGenCommand.LoopOff)]
   public async Task Route_GivesItsCommand(string address, EnLevelGenCommand expected)
@@ -140,6 +141,25 @@ public sealed class InspectCommandsTests : IDisposable
     Assert.Equal(new LevelGenCommandInputs(" mordor ", 15, true, new LevelGenConfigOverrides(EnGraphBuilder.Linear)), Control.LastInputs);
   }
 
+  [Theory]
+  [InlineData("generation/start")]
+  [InlineData("generation/step")]
+  public async Task Inputs_RandomSeed_IsBlankSeed(string route)
+  {
+    // Act
+    Ok(await Pump(Send(route, ("randomSeed", "true"))));
+
+    // Assert: Blank, not "keep".
+    Assert.Equal(new LevelGenCommandInputs(Seed: ""), Control.LastInputs);
+  }
+
+  [Fact]
+  public async Task Inputs_RandomSeedAndSeed_IsBadRequest()
+  {
+    // Act + Assert
+    Refused(await Pump(Send("generation/start", ("seed", "a"), ("randomSeed", "true"))), InspectResponse.BadRequest, "not both");
+  }
+
   [Fact]
   public async Task Inputs_AutoGraphBuilder_IsNoOverride()
   {
@@ -161,6 +181,9 @@ public sealed class InspectCommandsTests : IDisposable
   [InlineData("generation/step", "then", "pause", "Unknown parameter 'then'")]
   [InlineData("generation/stop", "seed", "x", "Unknown parameter 'seed'")]
   [InlineData("generation/clear", "wait", "true", "no parameters")]
+  [InlineData("generation/start", "seed", " ", "'seed' has no value")]
+  [InlineData("generation/next", "seed", "x", "Unknown parameter 'seed'")]
+  [InlineData("generation/loop", "randomSeed", "true", "Unknown parameter 'randomSeed'")]
   [InlineData("generation/loop", "seed", "x", "'on' is required")]
   [InlineData("import", "path", "a.lilmap", "absolute")]
   public async Task BadParameter_IsBadRequest(string route, string name, string value, string message)

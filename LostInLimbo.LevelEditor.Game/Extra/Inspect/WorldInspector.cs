@@ -56,7 +56,8 @@ public sealed class WorldInspector
   public static IReadOnlyList<DatInspectRoute> Routes { get; } =
   [
     new("help", "This list.", null),
-    new("status", "Generation status: result, seed, completion, error, issue counts, run id, file an imported map came from.", null),
+    new("status", "Generation status: result, seed, completion, error, issue counts, run id, file an imported map came from, loop, " +
+                  "whether everything has settled, commands possible now.", null),
     new("camera", "Main camera pose: Stride frame (machinima waypoints) and LevelGen frame (map data), plus a waypoint line.", null),
     new("summary", "World overview: phase, steps, revisions, object counts, spaces.", null),
     new("issues", "Validation issues of the run (paged).", "severity=error|warning, offset, limit"),
@@ -148,7 +149,10 @@ public sealed class WorldInspector
       snapshot.World != null,
       snapshot.World?.RunId,
       snapshot.World?.Phase.ToString(),
-      snapshot.ImportedFrom);
+      snapshot.ImportedFrom,
+      snapshot.Control?.IsLooping,
+      snapshot.Control?.IsSettled,
+      snapshot.Control?.PossibleCommands.Select(command => JsonNamingPolicy.CamelCase.ConvertName(command.ToString())).ToArray());
   }
 
   /// <summary>
@@ -611,7 +615,7 @@ public sealed class WorldInspector
   /// <param name="select">Turns an item into the value to write.</param>
   /// <returns>Page.</returns>
   /// <exception cref="InspectException">Bad offset or limit.</exception>
-  private static DatInspectPage Page<T>(InspectRequest request, IReadOnlyList<T> items, Func<T, object> select)
+  internal static DatInspectPage Page<T>(InspectRequest request, IReadOnlyList<T> items, Func<T, object> select)
   {
     int offset = request.Int("offset", 0);
     int limit = request.Int("limit", DefaultPageSize);

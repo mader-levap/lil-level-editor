@@ -4,9 +4,9 @@ using LostInLimbo.LevelEditor.Services.Settings.Data;
 namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
 
 /// <summary>
-/// Form values a command changes before a new run starts. A null member leaves the form as it is.
+/// Form values to change, on their own or before a new run starts. A null member leaves the form as it is.
 /// </summary>
-/// <param name="Seed">Seed text.</param>
+/// <param name="Seed">Seed text; empty for a random level (the library then takes the seed from the current time).</param>
 /// <param name="Difficulty">Difficulty; the form offers only some values.</param>
 /// <param name="ManyThemes">Whether the map may use different themes.</param>
 /// <param name="Overrides">

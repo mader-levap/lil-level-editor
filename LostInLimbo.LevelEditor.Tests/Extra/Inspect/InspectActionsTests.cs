@@ -24,6 +24,7 @@ public sealed class InspectActionsTests
     ["set-view"] = [("debugOverlay", "true")],
     ["set-options"] = [("vSync", "false")],
     ["set-camera"] = [("yaw", "10")],
+    ["set-forms"] = [("seed", "a")],
   };
 
   /// <summary>Changing routes that work while the main menu or a dialog is open.</summary>
@@ -138,6 +139,8 @@ public sealed class InspectActionsTests
     Assert.Empty(_editor.LevelGen.OptionChanges);
     Assert.Equal(camera, _editor.Camera);
     Assert.Empty(_editor.LevelReal.Frames);
+    Assert.Empty(_editor.LevelGen.FormChanges);
+    Assert.Equal(0, _editor.LevelGen.LogClears);
   }
 
   [Fact]

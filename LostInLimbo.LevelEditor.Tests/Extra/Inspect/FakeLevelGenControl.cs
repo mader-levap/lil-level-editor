@@ -1,6 +1,7 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
+using LostInLimbo.LevelEditor.Services.Settings.Data;
 
 namespace LostInLimbo.LevelEditor.Tests.Extra.Inspect;
 
@@ -14,6 +15,44 @@ internal sealed class FakeLevelGenControl : ILevelGenControl
 
   /// <inheritdoc />
   public bool IsSettled { get; set; } = true;
+
+  /// <inheritdoc />
+  public LevelGenControlState State { get; set; } = new(false, true, []);
+
+  /// <inheritdoc />
+  public LevelGenForms? Forms { get; set; } = new(DatLevelGenSettings.Default, true);
+
+  /// <summary>Changes of the forms, in order.</summary>
+  public List<LevelGenCommandInputs> FormChanges { get; } = [];
+
+  /// <summary>Result of the next changes of the forms.</summary>
+  public LevelGenCommandResult FormsResult { get; set; } = LevelGenCommandResult.Accepted;
+
+  /// <inheritdoc />
+  public LevelGenCommandResult SetForms(LevelGenCommandInputs inputs)
+  {
+    FormChanges.Add(inputs);
+    if (FormsResult == LevelGenCommandResult.Accepted) Forms = Forms! with { Values = inputs.ApplyTo(Forms.Values) };
+    return FormsResult;
+  }
+
+  /// <summary>Lines of the log, oldest first.</summary>
+  public List<LevelGenLogLine> Lines { get; } = [];
+
+  /// <inheritdoc />
+  public IReadOnlyList<LevelGenLogLine> LogLines => Lines;
+
+  /// <summary>How often the log was cleared.</summary>
+  public int LogClears { get; private set; }
+
+  /// <inheritdoc />
+  public int ClearLog()
+  {
+    LogClears++;
+    int removed = Lines.Count;
+    Lines.Clear();
+    return removed;
+  }
 
   /// <summary>Commands given, in order.</summary>
   public List<EnLevelGenCommand> Commands { get; } = [];

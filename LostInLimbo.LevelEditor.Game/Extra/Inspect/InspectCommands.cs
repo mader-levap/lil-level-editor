@@ -9,7 +9,6 @@ using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
-using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Status;
 
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
@@ -30,7 +29,8 @@ public sealed record InspectCommandTiming(TimeSpan Poll, TimeSpan Settle)
 }
 
 /// <summary>
-/// Carries out requests that operate level generation: start, step, pause, stop, clear, loop and map import. Engine- and
+/// Carries out requests that operate level generation: start, step, pause, stop, clear, next seed, loop and map
+/// import. Engine- and
 /// transport-free, like <see cref="WorldInspector"/>, which answers the requests that only read.
 /// </summary>
 /// <remarks>
@@ -56,6 +56,9 @@ public sealed class InspectCommands : IInspectArea
   /// <summary>Route that clears the map.</summary>
   public const string ClearRoute = "generation/clear";
 
+  /// <summary>Route that generates a map with the next seed.</summary>
+  public const string NextRoute = "generation/next";
+
   /// <summary>Route that switches the loop on or off.</summary>
   public const string LoopRoute = "generation/loop";
 
@@ -65,23 +68,20 @@ public sealed class InspectCommands : IInspectArea
   /// <summary>Longest delay of a follow-up, in milliseconds.</summary>
   public const int MaxFollowUpDelayMs = 5000;
 
-  /// <summary>Value of <c>graphBuilder</c> that leaves the choice to the library.</summary>
-  private const string AutoGraphBuilder = "auto";
-
-  /// <summary>Parameters that change form values.</summary>
-  private static readonly string[] InputParameters = ["seed", "difficulty", "manyThemes", "graphBuilder"];
-
   /// <summary>Gets the routes of this area.</summary>
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
     Command(StartRoute, "Generates a level, or continues a paused run to its end. Given values are written into the forms first " +
             $"(graphBuilder 'auto': no override). 'then' (pause or stop) follows after 'afterMs' (0 to {MaxFollowUpDelayMs}).",
-            [.. InputParameters, "then", "afterMs", "wait"]),
-    Command(StepRoute, "Makes one generation step; a new run starts when none is paused.", [.. InputParameters, "wait"]),
+            [.. InspectForms.Parameters, "then", "afterMs", "wait"]),
+    Command(StepRoute, "Makes one generation step; a new run starts when none is paused.", [.. InspectForms.Parameters, "wait"]),
     Command(PauseRoute, "Pauses the running run.", "wait"),
     Command(StopRoute, "Stops the running run, or discards a paused one.", "wait"),
     Command(ClearRoute, "Clears the generated map."),
-    Command(LoopRoute, "Switches the generation loop on or off ('on', required).", ["on", .. InputParameters]),
+    Command(NextRoute, "Generates a level like F5: with the seed in the form if it was not generated yet, otherwise with the next one.", "wait"),
+    // A loop counts up from its first seed, so it cannot start without one.
+    Command(LoopRoute, "Switches the generation loop on or off ('on', required).",
+            ["on", .. InspectForms.Parameters.Where(name => name != InspectForms.RandomSeedParameter)]),
     Command(ImportRoute, "Shows a map file (absolute path) instead of the current level.", "path"),
   ];
 
@@ -134,6 +134,7 @@ public sealed class InspectCommands : IInspectArea
   {
     ArgumentNullException.ThrowIfNull(route);
     ArgumentNullException.ThrowIfNull(request);
+    request.RefuseEmptyValues();
     return await CarryOutAsync(Parse(request), route.BlockedBy, stopping).ConfigureAwait(false);
   }
 
@@ -172,57 +173,23 @@ public sealed class InspectCommands : IInspectArea
         if (request.Text("on") == null) throw new InspectException("Parameter 'on' is required.");
         bool on = request.Bool("on", false);
         // A loop has no end to wait for.
-        return Simple(on ? EnLevelGenCommand.LoopOn : EnLevelGenCommand.LoopOff, ReadInputs(request), wait: !on);
+        return Simple(on ? EnLevelGenCommand.LoopOn : EnLevelGenCommand.LoopOff, InspectForms.Read(request), wait: !on);
       case StartRoute:
-        return Simple(EnLevelGenCommand.Start, ReadInputs(request), request.Bool("wait", true)) with { FollowUp = ReadFollowUp(request) };
+        return Simple(EnLevelGenCommand.Start, InspectForms.Read(request), request.Bool("wait", true)) with { FollowUp = ReadFollowUp(request) };
       case StepRoute:
-        return Simple(EnLevelGenCommand.Step, ReadInputs(request), request.Bool("wait", true));
+        return Simple(EnLevelGenCommand.Step, InspectForms.Read(request), request.Bool("wait", true));
       case PauseRoute:
         return Simple(EnLevelGenCommand.Pause, null, request.Bool("wait", true));
       case StopRoute:
         return Simple(EnLevelGenCommand.Stop, null, request.Bool("wait", true));
+      case NextRoute:
+        return Simple(EnLevelGenCommand.Next, null, request.Bool("wait", true));
       default:
         return Simple(EnLevelGenCommand.Clear, null, wait: true);
     }
 
     static ParsedCommand Simple(EnLevelGenCommand command, LevelGenCommandInputs? inputs, bool wait) =>
       new(control => control.Execute(command, inputs), wait);
-  }
-
-  /// <summary>
-  /// Reads the form values to change.
-  /// </summary>
-  /// <param name="request">Request.</param>
-  /// <returns>Values; empty when none is given.</returns>
-  /// <exception cref="InspectException">Bad parameter.</exception>
-  private static LevelGenCommandInputs ReadInputs(InspectRequest request)
-  {
-    // Not trimmed like other texts: spaces are part of a seed.
-    string? seed = request.Query.GetValueOrDefault("seed");
-    if (string.IsNullOrWhiteSpace(seed)) seed = null;
-    int? difficulty = request.Text("difficulty") == null ? null : request.Int("difficulty", 0);
-    bool? manyThemes = request.Text("manyThemes") == null ? null : request.Bool("manyThemes", false);
-    return new LevelGenCommandInputs(seed, difficulty, manyThemes, ReadOverrides(request));
-  }
-
-  /// <summary>
-  /// Reads the graph builder.
-  /// </summary>
-  /// <param name="request">Request.</param>
-  /// <returns>Overrides; null when none is given.</returns>
-  /// <exception cref="InspectException">Unknown graph builder.</exception>
-  private static LevelGenConfigOverrides? ReadOverrides(InspectRequest request)
-  {
-    if (request.Text("graphBuilder") is not { } text) return null;
-    if (text.Equals(AutoGraphBuilder, StringComparison.OrdinalIgnoreCase)) return LevelGenConfigOverrides.None;
-
-    // By name only; Enum.Parse would take numbers too.
-    foreach (EnGraphBuilder builder in Enum.GetValues<EnGraphBuilder>())
-    {
-      if (text.Equals(builder.ToString(), StringComparison.OrdinalIgnoreCase)) return new LevelGenConfigOverrides(builder);
-    }
-    throw new InspectException(
-      $"Parameter 'graphBuilder' must be {string.Join(", ", Enum.GetNames<EnGraphBuilder>())} or {AutoGraphBuilder}, got '{text}'.");
   }
 
   /// <summary>
@@ -332,7 +299,7 @@ public sealed class InspectCommands : IInspectArea
   /// </summary>
   /// <param name="result">Result of the command.</param>
   /// <returns>Exception to throw.</returns>
-  private static InspectException Refusal(LevelGenCommandResult result) => new(
+  internal static InspectException Refusal(LevelGenCommandResult result) => new(
     result.Reason ?? "The command was refused.",
     result.Outcome == EnLevelGenCommandOutcome.InvalidInputs ? InspectResponse.BadRequest : InspectResponse.Conflict);
 

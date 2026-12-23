@@ -1,0 +1,54 @@
+using LostInLimbo.LevelEditor.Mcp.Inspect;
+
+namespace LostInLimbo.LevelEditor.Mcp.Tests.Inspect;
+
+/// <summary>
+/// Headless tests for <see cref="FormsTools"/>: route, parameter names and HTTP method of each tool.
+/// </summary>
+public sealed class FormsToolsTests : IDisposable
+{
+  /// <summary>Fake editor that records the requests.</summary>
+  private readonly FakeHttpHandler _handler = new();
+
+  /// <summary>Client over the fake editor.</summary>
+  private readonly EditorInspectClient _client;
+
+  /// <summary>Tools under test.</summary>
+  private readonly FormsTools _tools;
+
+  /// <summary>
+  /// Creates the tools over a fake editor.
+  /// </summary>
+  public FormsToolsTests()
+  {
+    _client = new EditorInspectClient(new Uri("http://localhost:47811/"), _handler);
+    _tools = new FormsTools(_client);
+  }
+
+  /// <inheritdoc />
+  public void Dispose() => _client.Dispose();
+
+  [Fact]
+  public async Task Forms_Reads()
+  {
+    // Act
+    string answer = await _tools.Forms();
+
+    // Assert: A plain GET; the editor's answer is passed on.
+    Assert.Equal(_handler.Body, answer);
+    Assert.Equal((HttpMethod.Get, "forms"), (_handler.LastMethod!, _handler.LastPathAndQuery));
+  }
+
+  [Fact]
+  public async Task SetForms_PostsWhatIsGiven()
+  {
+    // Act + Assert: Every value under its own name.
+    await _tools.SetForms("a b", 10, true, "Linear", false);
+    Assert.Equal((HttpMethod.Post, "1"), (_handler.LastMethod!, _handler.LastInspectHeader));
+    Assert.Equal("set-forms?seed=a%20b&difficulty=10&manyThemes=true&graphBuilder=Linear&randomSeed=false", _handler.LastPathAndQuery);
+
+    // Act + Assert: What is omitted is not sent.
+    await _tools.SetForms(randomSeed: true);
+    Assert.Equal("set-forms?randomSeed=true", _handler.LastPathAndQuery);
+  }
+}

@@ -1,0 +1,12 @@
+using LostInLimbo.LevelEditor.Services.Settings.Data;
+
+namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
+
+/// <summary>
+/// The forms of the level generation panel.
+/// </summary>
+/// <param name="Values">Values in the forms.</param>
+/// <param name="CanChange">
+/// Whether the panel shows the forms, so that they can be changed. During a run, also a paused one, it shows the progress instead.
+/// </param>
+public sealed record LevelGenForms(DatLevelGenSettings Values, bool CanChange);

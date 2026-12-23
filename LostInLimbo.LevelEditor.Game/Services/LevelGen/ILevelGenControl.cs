@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
 
@@ -22,6 +23,28 @@ public interface ILevelGenControl
   /// follows the current generation state.
   /// </summary>
   bool IsSettled { get; }
+
+  /// <summary>Gets what goes on and which commands are possible.</summary>
+  LevelGenControlState State { get; }
+
+  /// <summary>Gets the forms; null while they do not exist yet.</summary>
+  LevelGenForms? Forms { get; }
+
+  /// <summary>Gets the lines of the status log, oldest first. It keeps only a limited number.</summary>
+  IReadOnlyList<LevelGenLogLine> LogLines { get; }
+
+  /// <summary>
+  /// Changes form values without starting a run. Possible while the panel shows the forms.
+  /// </summary>
+  /// <param name="inputs">Values to change.</param>
+  /// <returns>What became of it.</returns>
+  LevelGenCommandResult SetForms(LevelGenCommandInputs inputs);
+
+  /// <summary>
+  /// Clears the status log for a tool. A line that tells so is all that is left.
+  /// </summary>
+  /// <returns>Number of lines removed.</returns>
+  int ClearLog();
 
   /// <summary>
   /// Gives a command. It is accepted exactly when its button is enabled.

@@ -25,16 +25,21 @@ public sealed class GenerationTools
     "Answer only when the run has ended and the level is drawn, after 10 s at the latest (default true).";
 
   /// <summary>Description of the seed parameter.</summary>
-  private const string SeedNote = "Seed text. Omit to keep the one in the form.";
+  internal const string SeedNote = "Seed text. Omit to keep the one in the form.";
+
+  /// <summary>Description of the random seed parameter.</summary>
+  internal const string RandomSeedNote =
+    "true leaves the seed box blank: a different level each time, which its seed cannot bring back (use export_world to keep " +
+    "it). Not together with seed.";
 
   /// <summary>Description of the difficulty parameter.</summary>
-  private const string DifficultyNote = "Difficulty: 0, 5, 10, 15 or 20. Omit to keep the one in the form.";
+  internal const string DifficultyNote = "Difficulty: 0, 5, 10, 15 or 20. Omit to keep the one in the form.";
 
   /// <summary>Description of the many themes parameter.</summary>
-  private const string ManyThemesNote = "Whether the map may use different themes. Omit to keep the form's value.";
+  internal const string ManyThemesNote = "Whether the map may use different themes. Omit to keep the form's value.";
 
   /// <summary>Description of the graph builder parameter.</summary>
-  private const string GraphBuilderNote =
+  internal const string GraphBuilderNote =
     "Graph builder: OneNode, Simple, Linear, or auto to let the library choose. Omit to keep the form's value.";
 
   /// <summary>Client of the editor endpoint.</summary>
@@ -54,6 +59,7 @@ public sealed class GenerationTools
   /// <param name="difficulty">Difficulty.</param>
   /// <param name="manyThemes">Many themes.</param>
   /// <param name="graphBuilder">Graph builder.</param>
+  /// <param name="randomSeed">Whether the seed box is left blank.</param>
   /// <param name="then">Follow-up command.</param>
   /// <param name="afterMs">Delay of the follow-up.</param>
   /// <param name="wait">Whether to wait for the end.</param>
@@ -69,18 +75,20 @@ public sealed class GenerationTools
     [Description(DifficultyNote)] int? difficulty = null,
     [Description(ManyThemesNote)] bool? manyThemes = null,
     [Description(GraphBuilderNote)] string? graphBuilder = null,
+    [Description(RandomSeedNote)] bool? randomSeed = null,
     [Description("Command to give after the start: pause or stop.")] string? then = null,
     [Description("Delay of 'then' in milliseconds, 0 to 5000 (default 0: in the same frame).")] int? afterMs = null,
     [Description(WaitNote)] bool? wait = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("generation/start", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
-         ("graphBuilder", graphBuilder), ("then", then), ("afterMs", Text(afterMs)), ("wait", Text(wait)));
+         ("graphBuilder", graphBuilder), ("randomSeed", Text(randomSeed)), ("then", then), ("afterMs", Text(afterMs)), ("wait", Text(wait)));
 
   /// <summary>Makes one step.</summary>
   /// <param name="seed">Seed text.</param>
   /// <param name="difficulty">Difficulty.</param>
   /// <param name="manyThemes">Many themes.</param>
   /// <param name="graphBuilder">Graph builder.</param>
+  /// <param name="randomSeed">Whether the seed box is left blank.</param>
   /// <param name="wait">Whether to wait for the end of the step.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
@@ -92,10 +100,11 @@ public sealed class GenerationTools
     [Description(DifficultyNote)] int? difficulty = null,
     [Description(ManyThemesNote)] bool? manyThemes = null,
     [Description(GraphBuilderNote)] string? graphBuilder = null,
+    [Description(RandomSeedNote)] bool? randomSeed = null,
     [Description(WaitNote)] bool? wait = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("generation/step", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
-         ("graphBuilder", graphBuilder), ("wait", Text(wait)));
+         ("graphBuilder", graphBuilder), ("randomSeed", Text(randomSeed)), ("wait", Text(wait)));
 
   /// <summary>Pauses the run.</summary>
   /// <param name="wait">Whether to wait until it is paused.</param>
@@ -127,6 +136,19 @@ public sealed class GenerationTools
   [McpServerTool(Name = "generation_clear", ReadOnly = false, Destructive = true), Description(
     "Clears the generated or imported map (also a paused run), so the editor is as before the first run." + AnswerNote)]
   public Task<string> Clear(CancellationToken cancellationToken = default) => _client.Post("generation/clear", cancellationToken);
+
+  /// <summary>Generates a map with the next seed.</summary>
+  /// <param name="wait">Whether to wait for the end.</param>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "generation_next", ReadOnly = false, Destructive = true), Description(
+    "Generates a level in the running editor like the F5 key: with the seed in the form if it was not generated yet, otherwise with " +
+    "the next one (7 after 6; 0 after a blank seed or one that is not a number), which the form then shows. Good for looking through levels one by one. Replaces the level the user " +
+    "sees. Refused while a run is paused, and after a failed run, whose seed stays in the form." + AnswerNote)]
+  public Task<string> Next(
+    [Description(WaitNote)] bool? wait = null,
+    CancellationToken cancellationToken = default) =>
+    _client.Post("generation/next", cancellationToken, ("wait", Text(wait)));
 
   /// <summary>Switches the loop.</summary>
   /// <param name="on">Whether the loop runs.</param>

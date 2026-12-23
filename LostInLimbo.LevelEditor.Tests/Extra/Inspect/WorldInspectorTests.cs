@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LostInLimbo.LevelEditor.Extra.Inspect;
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config;
@@ -142,7 +143,7 @@ public sealed class WorldInspectorTests
     string[] post =
     [
       "export", "generation/start", "generation/step", "generation/pause", "generation/stop", "generation/clear",
-      "generation/loop", "import", "dialog/answer", "menu/close", "set-view", "set-options",
+      "generation/next", "set-forms", "status-log/clear", "generation/loop", "import", "dialog/answer", "menu/close", "set-view", "set-options",
       "set-camera", "camera/frame",
     ];
     Assert.All(help.EnumerateArray(), route => Assert.Equal(
@@ -151,7 +152,7 @@ public sealed class WorldInspectorTests
     // Assert: Every command is listed, with its parameters.
     Assert.All(post, name => Assert.Contains(help.EnumerateArray(), route => route.GetProperty("route").GetString() == name));
     JsonElement start = help.EnumerateArray().Single(route => route.GetProperty("route").GetString() == "generation/start");
-    Assert.Equal("seed, difficulty, manyThemes, graphBuilder, then, afterMs, wait", start.GetProperty("parameters").GetString());
+    Assert.Equal("seed, randomSeed, difficulty, manyThemes, graphBuilder, then, afterMs, wait", start.GetProperty("parameters").GetString());
   }
 
   [Fact]
@@ -200,6 +201,23 @@ public sealed class WorldInspectorTests
     Assert.Equal(3, withWorld.GetProperty("runId").GetInt64());
     Assert.False(withoutWorld.GetProperty("hasWorld").GetBoolean());
     Assert.False(withoutWorld.TryGetProperty("runId", out _));
+  }
+
+  [Fact]
+  public void Status_TellsWhatGoesOnAndWhatIsPossible()
+  {
+    // Arrange: A loop runs; before the UI exists nothing is known.
+    InspectSnapshot looping = Snapshot() with { Control = new LevelGenControlState(true, false, [EnLevelGenCommand.LoopOff, EnLevelGenCommand.Next]) };
+
+    // Act
+    JsonElement answer = Ok(Ask(looping, "status"));
+    JsonElement loading = Ok(Ask(EmptySnapshot, "status"));
+
+    // Assert
+    Assert.True(answer.GetProperty("looping").GetBoolean());
+    Assert.False(answer.GetProperty("settled").GetBoolean());
+    Assert.Equal(["loopOff", "next"], answer.GetProperty("possibleCommands").EnumerateArray().Select(name => name.GetString()));
+    Assert.All(["looping", "settled", "possibleCommands"], name => Assert.False(loading.TryGetProperty(name, out _), name));
   }
 
   [Fact]

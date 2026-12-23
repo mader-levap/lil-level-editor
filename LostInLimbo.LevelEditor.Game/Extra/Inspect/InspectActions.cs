@@ -17,6 +17,8 @@ public sealed class InspectActions
   [
     .. InspectExport.AllRoutes,
     .. InspectCommands.AllRoutes,
+    .. InspectForms.AllRoutes,
+    .. InspectStatusLog.AllRoutes,
     .. InspectUi.AllRoutes,
     .. InspectScreenshot.AllRoutes,
     .. InspectView.AllRoutes,
@@ -50,6 +52,8 @@ public sealed class InspectActions
   public static InspectActions Create(InspectGate gate, Func<InspectSnapshot> takeSnapshot, InspectHost host) => new(
     new InspectExport(gate, takeSnapshot, host),
     new InspectCommands(gate, takeSnapshot, host),
+    new InspectForms(gate, host),
+    new InspectStatusLog(gate, host),
     new InspectUi(gate, host),
     new InspectScreenshot(gate, host),
     new InspectView(gate, host),

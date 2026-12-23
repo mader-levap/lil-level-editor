@@ -35,6 +35,12 @@ public static class LevelGenStatusMessages
   /// <summary>Message before the message about a map export that a tool asked for.</summary>
   public static StatusEntry ToolExport { get; } = new("Requested by a tool: export.", EnStatusSeverity.Tool);
 
+  /// <summary>Message about form values that a tool changes without starting a run.</summary>
+  public static StatusEntry ToolForms { get; } = new("Requested by a tool: change of the forms.", EnStatusSeverity.Tool);
+
+  /// <summary>Message that replaces the lines of a log that a tool cleared.</summary>
+  public static StatusEntry ToolLogCleared { get; } = new("Requested by a tool: clear the log.", EnStatusSeverity.Tool);
+
   /// <summary>
   /// Message about options that a tool changes. Nothing else in the log tells about options.
   /// </summary>

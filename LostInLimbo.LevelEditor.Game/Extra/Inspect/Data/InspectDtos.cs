@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.Options.Data;
+using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -45,9 +46,16 @@ public sealed record DatInspectRoute(
 /// Path of the map file the world was imported from; null when it was generated or continued since. An imported map has
 /// no elapsed time; its seed is 0 when the file holds no configuration.
 /// </param>
+/// <param name="Looping">Whether a generation loop runs; null (like the two below) while the UI is still loading.</param>
+/// <param name="Settled">Whether nothing is going on: no loop, no run, and the level is drawn.</param>
+/// <param name="PossibleCommands">
+/// Generation commands possible now, like the enabled buttons (<c>start</c>, <c>loopOn</c>, ...). An open menu or dialog, or a
+/// machinima, blocks them all the same.
+/// </param>
 public sealed record DatInspectStatus(
   string Result, long Seed, string? TextSeed, float Completion, double ElapsedMs, string? Error, int ErrorIssues,
-  int WarningIssues, long CommandVersion, bool HasWorld, long? RunId, string? Phase, string? ImportedFrom);
+  int WarningIssues, long CommandVersion, bool HasWorld, long? RunId, string? Phase, string? ImportedFrom,
+  bool? Looping, bool? Settled, IReadOnlyList<string>? PossibleCommands);
 
 /// <summary>Overview of a world.</summary>
 /// <param name="Phase">Generation phase.</param>
@@ -225,6 +233,23 @@ public sealed record DatInspectCommand(
 /// <param name="Done">Whether it was given in time.</param>
 /// <param name="Reason">Why it was not given; null when it was.</param>
 public sealed record DatInspectFollowUp(string Command, bool Done, string? Reason);
+
+/// <summary>Generation forms.</summary>
+/// <param name="CanChange">Whether they can be changed; not during a run, also a paused one.</param>
+/// <param name="Seed">Seed text; null when the box is blank.</param>
+/// <param name="RandomSeed">Whether the box is blank, so that the seed comes from the current time.</param>
+/// <param name="Difficulty">Difficulty.</param>
+/// <param name="ManyThemes">Whether the map may use different themes.</param>
+/// <param name="GraphBuilder">Graph builder the configuration override picks; <c>auto</c> when it is switched off.</param>
+/// <param name="Difficulties">Difficulties to choose from.</param>
+/// <param name="GraphBuilders">Graph builders to choose from.</param>
+public sealed record DatInspectForms(
+  bool CanChange, string? Seed, bool RandomSeed, int Difficulty, bool ManyThemes, string GraphBuilder,
+  IReadOnlyList<DifficultyPreset> Difficulties, IReadOnlyList<string> GraphBuilders);
+
+/// <summary>Result of clearing the status log.</summary>
+/// <param name="Removed">Number of lines removed.</param>
+public sealed record DatInspectLogCleared(int Removed);
 
 /// <summary>What the 3D view shows.</summary>
 /// <param name="DebugOverlay">Whether the debug overlay is shown.</param>

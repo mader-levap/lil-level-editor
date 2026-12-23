@@ -851,12 +851,12 @@ public sealed class LevelGenTransportTests
   /// <param name="state">State (see <see cref="Enter"/>).</param>
   /// <param name="allowed">Commands possible in it.</param>
   [Theory]
-  [InlineData("Idle", "Start Step LoopOn")]
+  [InlineData("Idle", "Start Step LoopOn Next")]
   [InlineData("Running", "Pause Stop")]
   [InlineData("Pending", "")]
   [InlineData("Paused", "Start Step Stop Clear")]
-  [InlineData("Finished", "Start Step Clear LoopOn")]
-  [InlineData("Cancelled", "Start Step Clear LoopOn")]
+  [InlineData("Finished", "Start Step Clear LoopOn Next")]
+  [InlineData("Cancelled", "Start Step Clear LoopOn Next")]
   [InlineData("Error", "Start Step Clear LoopOn")]
   [InlineData("ValidationError", "Start Step Clear LoopOn")]
   [InlineData("Looping", "LoopOff")]
@@ -868,6 +868,7 @@ public sealed class LevelGenTransportTests
       var test = new LevelGenTransportTests();
       test.Enter(state);
       int entries = test._log.Entries.Count;
+      bool listed = test._transport.State.PossibleCommands.Contains(command);
 
       // Act
       LevelGenCommandResult result = test._transport.Execute(command);
@@ -875,6 +876,7 @@ public sealed class LevelGenTransportTests
       // Assert
       bool expected = allowed.Split(' ').Contains(command.ToString());
       Assert.True(expected == (result.Outcome == EnLevelGenCommandOutcome.Accepted), $"{command} while {state}: {result}");
+      Assert.True(expected == listed, $"{command} while {state}: listed as possible is {listed}.");
       if (expected)
       {
         Assert.Equal(LevelGenStatusMessages.ForToolCommand(command), test._log.Entries[entries]);
@@ -896,6 +898,8 @@ public sealed class LevelGenTransportTests
   public void Execute_BeforeBuild_Refused()
   {
     // Act + Assert
+    Assert.Empty(_transport.State.PossibleCommands);
+    Assert.Equal(EnLevelGenCommandOutcome.Refused, _transport.Execute(EnLevelGenCommand.Next).Outcome);
     Assert.Equal(EnLevelGenCommandOutcome.Refused, _transport.Execute(EnLevelGenCommand.Start).Outcome);
     Assert.Empty(_levelGen.Calls);
   }
@@ -1000,6 +1004,7 @@ public sealed class LevelGenTransportTests
   [InlineData(EnLevelGenCommand.Start)]
   [InlineData(EnLevelGenCommand.Step)]
   [InlineData(EnLevelGenCommand.LoopOn)]
+  [InlineData(EnLevelGenCommand.Next)]
   public void Execute_ServiceRefuses_ReasonFromLog(EnLevelGenCommand command)
   {
     // Arrange
@@ -1013,6 +1018,152 @@ public sealed class LevelGenTransportTests
     // Assert
     Assert.Equal(LevelGenCommandResult.Refused(LastEntry.Text), result);
     Assert.Equal(EnStatusSeverity.Error, LastEntry.Severity);
+  }
+
+  /// <summary>
+  /// "Next" of a tool does what F5 does, after a line that names the tool.
+  /// </summary>
+  [Fact]
+  public void Execute_Next_SameAsF5()
+  {
+    // Arrange: The seed in the form was generated already.
+    Enter("Finished");
+    int entries = _log.Entries.Count;
+
+    // Act
+    LevelGenCommandResult result = _transport.Execute(EnLevelGenCommand.Next);
+
+    // Assert
+    Assert.Equal(LevelGenCommandResult.Accepted, result);
+    Assert.Equal("6", _view.Seed);
+    Assert.Equal([LevelGenStatusMessages.ForToolCommand(EnLevelGenCommand.Next), LevelGenStatusMessages.ForQuickGenerateStart("6")],
+                 _log.Entries.Skip(entries));
+  }
+
+  /// <summary>
+  /// "Next" is pickier than Start; the reason tells the way out.
+  /// </summary>
+  /// <param name="state">State (see <see cref="Enter"/>).</param>
+  /// <param name="reason">Text the reason must contain.</param>
+  [Theory]
+  [InlineData("Paused", "Continue or stop it first")]
+  [InlineData("ValidationError", "failed run (ValidationError)")]
+  [InlineData("Looping", "loop runs")]
+  public void Execute_NextNotPossible_ReasonTellsWhy(string state, string reason)
+  {
+    // Arrange
+    Enter(state);
+
+    // Act + Assert
+    Assert.Contains(reason, _transport.Execute(EnLevelGenCommand.Next).Reason);
+  }
+
+  /// <summary>
+  /// An empty seed is not "keep": it blanks the box, so the library takes the seed from the current time.
+  /// </summary>
+  [Fact]
+  public void Execute_EmptySeed_BlanksTheBox()
+  {
+    // Arrange
+    _transport.ApplyCurrentState();
+
+    // Act
+    LevelGenCommandResult result = _transport.Execute(EnLevelGenCommand.Start, new LevelGenCommandInputs(Seed: ""));
+
+    // Assert
+    Assert.Equal(LevelGenCommandResult.Accepted, result);
+    Assert.Equal("", _view.Seed);
+    Assert.Equal("", _levelGen.LastProps?.TextSeed);
+  }
+
+  /// <summary>
+  /// Forms change exactly while the panel shows them, without a run; the user is told.
+  /// </summary>
+  /// <param name="state">State (see <see cref="Enter"/>).</param>
+  /// <param name="possible">Whether the panel shows the forms.</param>
+  [Theory]
+  [InlineData("Idle", true)]
+  [InlineData("Finished", true)]
+  [InlineData("Error", true)]
+  [InlineData("Running", false)]
+  [InlineData("Paused", false)]
+  [InlineData("Pending", false)]
+  [InlineData("Looping", false)]
+  public void SetForms_OnlyWhileShown(string state, bool possible)
+  {
+    // Arrange
+    Enter(state);
+    int entries = _log.Entries.Count;
+
+    // Act
+    LevelGenCommandResult result = _transport.SetForms(new LevelGenCommandInputs("mordor", ManyThemes: true));
+
+    // Assert
+    Assert.Equal(possible, _transport.Forms?.CanChange);
+    Assert.Empty(_levelGen.Calls);
+    if (possible)
+    {
+      Assert.Equal(LevelGenCommandResult.Accepted, result);
+      Assert.Equal(PropMain.Default with { TextSeed = "mordor", ManyThemes = true }, _transport.Forms?.Values.Properties);
+      Assert.Equal([LevelGenStatusMessages.ToolForms], _log.Entries.Skip(entries));
+    }
+    else
+    {
+      Assert.Equal(EnLevelGenCommandOutcome.Refused, result.Outcome);
+      Assert.Contains("forms cannot be changed", result.Reason);
+      Assert.Empty(_view.Shown);
+      Assert.Equal(entries, _log.Entries.Count);
+    }
+  }
+
+  /// <summary>
+  /// Nothing to change, or a value the form cannot show, is wrong in every state.
+  /// </summary>
+  [Fact]
+  public void SetForms_UnusableInputs_Invalid()
+  {
+    // Arrange
+    _transport.ApplyCurrentState();
+
+    // Act + Assert
+    Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, _transport.SetForms(new LevelGenCommandInputs()).Outcome);
+    Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, _transport.SetForms(new LevelGenCommandInputs(Difficulty: 7)).Outcome);
+    Assert.Empty(_view.Shown);
+    Assert.Empty(_log.Entries);
+  }
+
+  /// <summary>
+  /// A tool reads the lines oldest first; when it clears them, a line tells the user who did it.
+  /// </summary>
+  [Fact]
+  public void Log_ReadAndCleared()
+  {
+    // Arrange
+    _log.Add("one");
+    _log.Add("two", EnStatusSeverity.Error);
+
+    // Act + Assert
+    Assert.Equal([new LevelGenLogLine("Info", "one"), new LevelGenLogLine("Error", "two")], _transport.LogLines);
+    Assert.Equal(2, _transport.ClearLog());
+    Assert.Equal([LevelGenStatusMessages.ToolLogCleared], _log.Entries);
+  }
+
+  /// <summary>
+  /// The state tells about the loop and whether all is finished.
+  /// </summary>
+  [Fact]
+  public void State_TellsLoopAndSettled()
+  {
+    // Arrange
+    _transport.ApplyCurrentState();
+    LevelGenControlState idle = _transport.State;
+
+    // Act
+    _transport.ToggleLoop();
+
+    // Assert
+    Assert.Equal((false, true), (idle.IsLooping, idle.IsSettled));
+    Assert.Equal((true, false), (_transport.State.IsLooping, _transport.State.IsSettled));
   }
 
   /// <summary>

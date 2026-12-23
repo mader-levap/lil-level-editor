@@ -38,6 +38,9 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// <summary>Reads the main camera pose on the game thread; returns null when there is no camera.</summary>
   private readonly Func<InspectCamera?> _readCamera;
 
+  /// <summary>Editor parts.</summary>
+  private readonly InspectHost _host;
+
   /// <summary>Answers the requests.</summary>
   private readonly WorldInspector _inspector = new();
 
@@ -73,6 +76,7 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
     ArgumentOutOfRangeException.ThrowIfLessThan(port, IPEndPoint.MinPort + 1);
     ArgumentOutOfRangeException.ThrowIfGreaterThan(port, IPEndPoint.MaxPort);
     Port = port;
+    _host = host ?? throw new ArgumentNullException(nameof(host));
     _actions = InspectActions.Create(new InspectGate(_gameThread, host, GameThreadTimeout), TakeSnapshot, host);
   }
 
@@ -119,7 +123,7 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// Takes a snapshot of the generation state. Game thread.
   /// </summary>
   /// <returns>Snapshot.</returns>
-  private InspectSnapshot TakeSnapshot() => InspectSnapshot.Take(_levelGenService, _readCamera());
+  private InspectSnapshot TakeSnapshot() => InspectSnapshot.Take(_levelGenService, _readCamera(), _host.FindLevelGen()?.State);
 
   /// <summary>
   /// Stops listening and fails the requests still waiting for the game thread.

@@ -51,6 +51,7 @@ public sealed class GenerationToolsTests : IDisposable
     Assert.Equal("generation/pause", await Posted(tools => tools.Pause()));
     Assert.Equal("generation/stop", await Posted(tools => tools.Stop()));
     Assert.Equal("generation/clear", await Posted(tools => tools.Clear()));
+    Assert.Equal("generation/next", await Posted(tools => tools.Next()));
     Assert.Equal("generation/loop?on=false", await Posted(tools => tools.Loop(false)));
   }
 
@@ -58,10 +59,12 @@ public sealed class GenerationToolsTests : IDisposable
   public async Task AllArguments_ByTheEditorsNames()
   {
     // Act + Assert
-    Assert.Equal("generation/start?seed=a%20b&difficulty=10&manyThemes=true&graphBuilder=Linear&then=pause&afterMs=20&wait=false",
-      await Posted(tools => tools.Start("a b", 10, true, "Linear", "pause", 20, false)));
-    Assert.Equal("generation/step?seed=7&difficulty=0&manyThemes=false&graphBuilder=auto&wait=true",
-      await Posted(tools => tools.Step("7", 0, false, "auto", true)));
+    Assert.Equal("generation/start?seed=a%20b&difficulty=10&manyThemes=true&graphBuilder=Linear&randomSeed=false&then=pause&afterMs=20&wait=false",
+      await Posted(tools => tools.Start("a b", 10, true, "Linear", false, "pause", 20, false)));
+    Assert.Equal("generation/step?seed=7&difficulty=0&manyThemes=false&graphBuilder=auto&randomSeed=false&wait=true",
+      await Posted(tools => tools.Step("7", 0, false, "auto", false, true)));
+    Assert.Equal("generation/start?randomSeed=true", await Posted(tools => tools.Start(randomSeed: true)));
+    Assert.Equal("generation/next?wait=false", await Posted(tools => tools.Next(false)));
     Assert.Equal("generation/pause?wait=false", await Posted(tools => tools.Pause(false)));
     Assert.Equal("generation/stop?wait=true", await Posted(tools => tools.Stop(true)));
     Assert.Equal("generation/loop?on=true&seed=1&difficulty=5&manyThemes=true&graphBuilder=Simple",

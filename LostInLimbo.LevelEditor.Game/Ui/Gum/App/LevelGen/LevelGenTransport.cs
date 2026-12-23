@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
@@ -121,7 +122,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     _levelRealService = levelRealService;
     _statusLog = statusLog ?? throw new ArgumentNullException(nameof(statusLog));
     _view = view ?? throw new ArgumentNullException(nameof(view));
-    _statusLog.Added += (_, entry) => LogLineAdded?.Invoke(this, new LevelGenLogLine(entry.Severity.ToString(), entry.Text));
+    _statusLog.Added += (_, entry) => LogLineAdded?.Invoke(this, LineOf(entry));
   }
 
   /// <summary>
@@ -349,17 +350,46 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   public bool IsSettled => !IsAwaitingResult && !_loop.IsActive && IsRealizationInSync;
 
   /// <inheritdoc />
+  public LevelGenControlState State => new(
+    _loop.IsActive, IsSettled, Enum.GetValues<EnLevelGenCommand>().Where(command => RefusalOf(command) == null).ToArray());
+
+  /// <inheritdoc />
+  public LevelGenForms? Forms => _view.CaptureSettings() is { } settings ? new LevelGenForms(settings, _uiState.PropsVisible) : null;
+
+  /// <inheritdoc />
+  public LevelGenCommandResult SetForms(LevelGenCommandInputs inputs)
+  {
+    ArgumentNullException.ThrowIfNull(inputs);
+    if (inputs.IsEmpty) return LevelGenCommandResult.InvalidInputs("No form value is given.");
+    if (UnusableInputsOf(inputs) is { } unusable) return LevelGenCommandResult.InvalidInputs(unusable);
+    if (!_uiState.PropsVisible || _view.CaptureSettings() is not { } settings)
+      return LevelGenCommandResult.Refused($"The forms cannot be changed during a run. {BusyReason()}");
+
+    _statusLog.Add(LevelGenStatusMessages.ToolForms);
+    _view.ShowSettings(inputs.ApplyTo(settings));
+    return LevelGenCommandResult.Accepted;
+  }
+
+  /// <summary>
+  /// Tells what is wrong with form values in every state.
+  /// </summary>
+  /// <param name="inputs">Values to change; null for none.</param>
+  /// <returns>Reason, as a sentence; null when they are usable.</returns>
+  private static string? UnusableInputsOf(LevelGenCommandInputs? inputs)
+  {
+    // The form would silently show another value.
+    if (inputs?.Difficulty is not { } difficulty || DifficultyPresets.All.Any(preset => preset.Value == difficulty)) return null;
+    string offered = string.Join(", ", DifficultyPresets.All.Select(preset => preset.Value));
+    return $"The form offers no difficulty {difficulty}, only {offered}.";
+  }
+
+  /// <inheritdoc />
   public LevelGenCommandResult Execute(EnLevelGenCommand command, LevelGenCommandInputs? inputs = null)
   {
     bool hasInputs = inputs is { IsEmpty: false };
     if (hasInputs && command is not (EnLevelGenCommand.Start or EnLevelGenCommand.Step or EnLevelGenCommand.LoopOn))
-      return LevelGenCommandResult.InvalidInputs("Only a command that starts a new run takes a seed or other form values.");
-    // The form would silently show another value.
-    if (inputs?.Difficulty is { } difficulty && !DifficultyPresets.All.Any(preset => preset.Value == difficulty))
-    {
-      string offered = string.Join(", ", DifficultyPresets.All.Select(preset => preset.Value));
-      return LevelGenCommandResult.InvalidInputs($"The form offers no difficulty {difficulty}, only {offered}.");
-    }
+      return LevelGenCommandResult.InvalidInputs("This command takes no seed or other form values.");
+    if (UnusableInputsOf(inputs) is { } unusable) return LevelGenCommandResult.InvalidInputs(unusable);
 
     if (RefusalOf(command) is { } refusal) return LevelGenCommandResult.Refused(refusal);
     if (hasInputs && _levelGenService.Status().Result == EnGenResult.Paused)
@@ -389,6 +419,9 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
         break;
       case EnLevelGenCommand.Clear:
         accepted = Clear();
+        break;
+      case EnLevelGenCommand.Next:
+        accepted = QuickGenerate();
         break;
       default:
         ToggleLoop();
@@ -420,6 +453,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   {
     if (command == EnLevelGenCommand.LoopOn && _loop.IsActive) return "A generation loop already runs.";
     if (command == EnLevelGenCommand.LoopOff && !_loop.IsActive) return "No generation loop runs.";
+    if (command == EnLevelGenCommand.Next) return RefusalOfNext();
 
     bool enabled = command switch
     {
@@ -435,6 +469,20 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   }
 
   /// <summary>
+  /// Tells why quick generation is not possible now. It has no button and is pickier than Start.
+  /// </summary>
+  /// <returns>Reason; null when it is possible.</returns>
+  private string? RefusalOfNext()
+  {
+    if (!_uiState.Start) return BusyReason(); // also before the panel is built
+    EnGenResult result = _levelGenService.Status().Result;
+    if (LevelGenQuickGenerate.CanStart(result, _loop.IsActive, IsAwaitingResult)) return null;
+    return result == EnGenResult.Paused
+      ? "Not possible while a run is paused. Continue or stop it first."
+      : $"Not possible after a failed run ({result}). Its seed stays in the form: use start to try it again, or to go on with another seed.";
+  }
+
+  /// <summary>
   /// Describes the state that makes a command impossible.
   /// </summary>
   /// <returns>Reason, as a sentence.</returns>
@@ -445,6 +493,25 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
       return "Not possible while an earlier step, pause or stop is still being carried out.";
     return $"Not possible now: the generation result is {_levelGenService.Status().Result}.";
   }
+
+  /// <inheritdoc />
+  public IReadOnlyList<LevelGenLogLine> LogLines => _statusLog.Entries.Select(LineOf).ToArray();
+
+  /// <inheritdoc />
+  public int ClearLog()
+  {
+    int removed = _statusLog.Entries.Count;
+    _statusLog.Clear();
+    _statusLog.Add(LevelGenStatusMessages.ToolLogCleared); // otherwise the user would wonder where the lines went
+    return removed;
+  }
+
+  /// <summary>
+  /// Converts an entry of the status log.
+  /// </summary>
+  /// <param name="entry">Entry.</param>
+  /// <returns>Line for tools.</returns>
+  private static LevelGenLogLine LineOf(StatusEntry entry) => new(entry.Severity.ToString(), entry.Text);
 
   #endregion
 
@@ -609,9 +676,10 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   /// the next seed (see <see cref="LevelGenQuickGenerate.SeedFor"/>). The outcome is reported by <see cref="Update"/>.
   /// Does nothing when blocked (see <see cref="LevelGenQuickGenerate.CanStart"/>).
   /// </summary>
-  public void QuickGenerate()
+  /// <returns>True when a run was started; false when blocked, or when the service refused (the reason is logged).</returns>
+  public bool QuickGenerate()
   {
-    if (!LevelGenQuickGenerate.CanStart(_levelGenService.Status().Result, _loop.IsActive, IsAwaitingResult)) return;
+    if (!LevelGenQuickGenerate.CanStart(_levelGenService.Status().Result, _loop.IsActive, IsAwaitingResult)) return false;
 
     // The box holds the seed before the run starts, so a failure is reproducible with Start.
     string seed = LevelGenQuickGenerate.SeedFor(_view.Seed, _levelGenService.RunInputs()?.Props?.TextSeed);
@@ -619,7 +687,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     if (!_levelGenService.Start(_view.BuildProps(), _view.BuildOverrides()))
     {
       _statusLog.Add(LevelGenStatusMessages.ForQuickGenerateStartFailed(seed));
-      return;
+      return false;
     }
 
     _levelRealService?.RequestFraming(EnCameraFraming.Always);
@@ -627,6 +695,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     ApplyUiState(LevelGenUiState.For(EnGenResult.Running));
     _view.ResetProgress(_levelGenService.Status().Completion); // new run: no easing from the previous one
     IsAwaitingResult = true;
+    return true;
   }
 
   #endregion
