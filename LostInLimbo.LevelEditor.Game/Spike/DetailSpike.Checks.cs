@@ -167,10 +167,11 @@ public sealed partial class DetailSpike
     SetExposure(0.0f);
     var center = new Vector3(0.5f, 0.5f, 0.5f);
     using Texture extrusion = SpikeMaps.Load(GraphicsDevice, TestPath("TN_Extrusion"), EnSpikeMap.Normal);
+    using Texture indent = SpikeMaps.Load(GraphicsDevice, TestPath("TN_Indent"), EnSpikeMap.Normal);
     using Texture round = SpikeMaps.Load(GraphicsDevice, TestPath("TN_Round"), EnSpikeMap.Normal);
     foreach ((string name, SpikeSurface surface) in new[]
     {
-      ("extrusion", _neutral with { Normal = extrusion, IsGreenUp = false }), ("round", _neutral with { Normal = round, IsGreenUp = false }),
+      ("extrusion", _neutral with { Normal = extrusion }), ("indent", _neutral with { Normal = indent }), ("round", _neutral with { Normal = round }),
       ("facade", _facade), ("wood", _wood),
     })
     {
@@ -186,14 +187,14 @@ public sealed partial class DetailSpike
         Color[] image = await Shoot(null, _surfaces.Group([rectangle], material));
         Hide(light);
         parts.Add(image);
-        if (name != "extrusion") continue;
+        if (name is not ("extrusion" or "indent")) continue;
         // The four faces of the pyramid: 0.2 m from the middle.
         double Side(Vector3 offset)
         {
           (int x, int y) = Project(middle + offset * 0.2f);
           return Luminance(At(image, x, y));
         }
-        Report($"3 direction {normal}: up {Side(rectangle.Up):0}, left {Side(-rectangle.Right):0}, right {Side(rectangle.Right):0}, down {Side(-rectangle.Up):0} (lit from up left)");
+        Report($"3 {name}, direction {normal}: up {Side(rectangle.Up):0}, left {Side(-rectangle.Right):0}, right {Side(rectangle.Right):0}, down {Side(-rectangle.Up):0} (lit from up left)");
       }
       SaveSheet($"03-direction-{name}", parts, _capture.Width, _capture.Height, 3, 2);
     }
