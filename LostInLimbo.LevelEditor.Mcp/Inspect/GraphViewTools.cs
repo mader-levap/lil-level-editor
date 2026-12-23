@@ -54,7 +54,8 @@ public sealed class GraphViewTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "set_graph_view", ReadOnly = false, Destructive = false, Idempotent = true), Description(
     "Changes how the running editor draws the level graph, like the mouse and the controls of the LevelInfo overlay, which must be " +
-    "shown (show_overlay). What isn't given stays. The level itself does not change. A selected node or edge is highlighted, and " +
+    "shown (show_overlay). What isn't given stays. One bad value refuses the whole request, and nothing changes. " +
+    "The level itself does not change. A selected node or edge is highlighted, and " +
     "its data is shown beside the graph; screenshot shows both. Refused while the menu or a dialog is open, or a machinima plays. " +
     "Answers with the same as graph_view, without the nodes.")]
   public Task<string> SetView(

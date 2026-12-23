@@ -44,8 +44,8 @@ public sealed class ViewTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "set_view", ReadOnly = false, Destructive = false, Idempotent = true), Description(
     "Changes what the 3D view of the running editor shows, as the buttons of its view toolbar do; they follow. The level itself " +
-    "stays as it is. Give at least one value; what is omitted stays. Refused while the menu or a dialog is open, or a machinima " +
-    "plays. Answers with the same as view.")]
+    "stays as it is. Give at least one value; what is omitted stays. One bad value refuses the whole request, and nothing changes. " +
+    "Refused while the menu or a dialog is open, or a machinima plays. Answers with the same as view.")]
   public Task<string> SetView(
     [Description("Whether the debug overlay is shown.")] bool? debugOverlay = null,
     [Description("Whether the overlay has chunk borders. Seen only while the overlay is shown, like the other parts.")] bool? chunkBorders = null,

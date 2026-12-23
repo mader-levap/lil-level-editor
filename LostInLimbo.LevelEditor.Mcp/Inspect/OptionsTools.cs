@@ -46,7 +46,8 @@ public sealed class OptionsTools
   [McpServerTool(Name = "set_options", ReadOnly = false, Destructive = true, Idempotent = true), Description(
     "Changes options of the running editor. They take effect at once and replace the user's saved settings, so change only what the " +
     "user asked for, or put it back afterwards. Give at least one value; what is omitted stays. Other values than 'choices' in " +
-    "options lists are refused. Refused while the menu or a dialog is open, or a machinima plays. Answers with the same as options.")]
+    "options lists are refused; one bad value refuses the whole request, and nothing changes. The editor's status log tells the user " +
+    "what was changed. Refused while the menu or a dialog is open, or a machinima plays. Answers with the same as options.")]
   public Task<string> SetOptions(
     [Description("Multiplier of the horizontal mouse-look speed, 0.25 to 3 in steps of 0.05; 1 is normal.")] float? mouseSensitivityX = null,
     [Description("Multiplier of the vertical mouse-look speed, 0.25 to 3 in steps of 0.05; 1 is normal.")] float? mouseSensitivityY = null,

@@ -255,6 +255,16 @@ Debug builds of the editor serve the generated world on `http://localhost:47811/
 - Answers come from one snapshot taken on the game thread (`GameThreadQueue`); queries and serialization run on pool threads and only read the shared world.
 - A route that changes something is refused while the user could not do the same: while the main menu or a dialog is open (`ui_state`, `dialog_answer`, `menu_close` are the way out), and while a machinima plays. `InspectGate` checks that; each route says in its `InspectRoute` what blocks it (`EnInspectBlock`).
 
+Developing endpoints (what a tool does for its caller belongs in the tool's description, not here):
+
+- To add a route: put it into the `AllRoutes` of its area and add the matching tool in `LostInLimbo.LevelEditor.Mcp/Inspect/`. A tool is named like its route, with `_` for `/` and `-`. `InspectActionsTests` checks every route for its tool and for what blocks it.
+- Queries about the world live in `WorldInspector`, everything else in areas (`IInspectArea`), listed in `InspectActions`. Areas are engine-free and tested; they reach the UI only through control interfaces (`ILevelGenControl`, `IEditorUiControl`, `IGraphViewControl`).
+- Generation commands go only through `ILevelGenControl`. Never call the commands of `ILevelGenService` directly: buttons, forms, camera and status log would not follow.
+- Read and check all parameters before changing anything, so that a refused request changes nothing.
+- UI for something a tool can change must follow the change, for example by reading the service every frame as the view toolbar does.
+- A new kind of map object with a place belongs in `MapObjectBounds`, or `camera/frame` cannot show it.
+- Anything that ends the endpoint, like `editor/quit`, answers with an `InspectLastAnswer`: its work runs only after the answer was sent and the client had time to read it.
+
 ### Crashes
 
 Environment is set up for crashes. See `DOTNET_DbgMiniDumpName` to know where full dumps are.

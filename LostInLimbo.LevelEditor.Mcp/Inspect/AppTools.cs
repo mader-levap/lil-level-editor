@@ -43,7 +43,7 @@ public sealed class AppTools
   [McpServerTool(Name = "map_files", ReadOnly = true), Description(
     "Subfolders and map files (.lilmap) of a folder on the user's computer, folders first, with full paths as import_world takes " +
     "them, and the folder above. Other files are not listed. Without a folder: the editor's own map folder, also the place for " +
-    "a map to export when the user named none.")]
+    "a map to export when the user named none. A folder that is missing or cannot be read is refused; no other is listed instead.")]
   public Task<string> MapFiles(
     [Description("Absolute path of the folder; omit for the editor's map folder.")] string? folder = null,
     [Description("Entries to skip.")] int? offset = null,
