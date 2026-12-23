@@ -24,13 +24,13 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 public sealed class PlaceholderRealizer : ILevelRealizer
 {
   /// <summary>Log kind of face pieces.</summary>
-  private const string FaceKind = "face";
+  public const string FaceKind = "face";
 
   /// <summary>Log kind of opening pieces.</summary>
   private const string OpeningKind = "opening";
 
   /// <summary>Log kind of notch filler pieces.</summary>
-  private const string FillerKind = "filler";
+  public const string FillerKind = "filler";
 
   /// <summary>Log kind of entity pieces.</summary>
   private const string EntityKind = "entity";

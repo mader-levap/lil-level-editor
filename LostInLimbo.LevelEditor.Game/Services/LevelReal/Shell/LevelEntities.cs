@@ -64,29 +64,24 @@ public static class LevelEntities
   /// <param name="name">Entity name.</param>
   /// <param name="mesh">Model of the <see cref="UnitRectangle"/> (<see cref="LevelMeshes.UnitRectangle"/>).</param>
   /// <param name="rectangles">Placements, Stride coordinates; at least one.</param>
+  /// <param name="instances">The same rectangles as instances (<see cref="LevelMeshes.CreateInstances"/>).</param>
   /// <param name="material">Material of this entity (slot 0).</param>
   /// <param name="bounds">Bounds of everything spawned so far; grown by the rectangles.</param>
   /// <returns>The spawned entity.</returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   /// <exception cref="ArgumentException">There are no rectangles.</exception>
-  public static Entity SpawnRectangles(Entity parent, string name, Model mesh, IReadOnlyList<LevelRectangle> rectangles, Material material,
-                                       ref BoundingBox bounds)
+  public static Entity SpawnRectangles(Entity parent, string name, Model mesh, IReadOnlyList<LevelRectangle> rectangles, IInstancing instances,
+                                       Material material, ref BoundingBox bounds)
   {
     ArgumentNullException.ThrowIfNull(parent);
     ArgumentNullException.ThrowIfNull(name);
     ArgumentNullException.ThrowIfNull(mesh);
     ArgumentNullException.ThrowIfNull(rectangles);
+    ArgumentNullException.ThrowIfNull(instances);
     ArgumentNullException.ThrowIfNull(material);
     if (rectangles.Count == 0) throw new ArgumentException("A group needs at least one rectangle.", nameof(rectangles));
 
-    var matrices = new Matrix[rectangles.Count];
-    for (int index = 0; index < matrices.Length; index++)
-    {
-      matrices[index] = rectangles[index].ToMatrix();
-      bounds = BoundingBox.Merge(bounds, rectangles[index].Bounds);
-    }
-    var instances = new InstancingUserArray { ModelTransformUsage = ModelTransformUsage.Ignore };
-    instances.UpdateWorldMatrices(matrices, matrices.Length);
+    foreach (LevelRectangle rectangle in rectangles) bounds = BoundingBox.Merge(bounds, rectangle.Bounds);
 
     var model = new ModelComponent(mesh);
     // Material slot 0 overridden for this component only; the shared model stays untouched.
@@ -95,5 +90,18 @@ public static class LevelEntities
     var entity = new Entity(name) { model, new InstancingComponent { Type = instances } };
     parent.AddChild(entity);
     return entity;
+  }
+
+  /// <summary>
+  /// Frees the instances of every group at or below an entity that own something (<see cref="RectangleInstances"/>). Call it
+  /// after the entity was taken out of the scene.
+  /// </summary>
+  /// <param name="root">Entity that is no longer used.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="root"/> is null.</exception>
+  public static void ReleaseInstances(Entity root)
+  {
+    ArgumentNullException.ThrowIfNull(root);
+    if (root.Get<InstancingComponent>()?.Type is IDisposable instances) instances.Dispose();
+    foreach (TransformComponent child in root.Transform.Children) ReleaseInstances(child.Entity);
   }
 }

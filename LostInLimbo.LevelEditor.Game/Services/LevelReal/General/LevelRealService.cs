@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
-using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -246,12 +246,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   private readonly Dictionary<SpaceChunk, Entity> _chunkEntities = new();
 
   /// <summary>
-  /// Creates the service with the <see cref="PlaceholderRealizer"/>.
+  /// Creates the service with the <see cref="AdvPlaceholderRealizer"/>.
   /// </summary>
   /// <param name="services">Game services (engine systems may not be registered yet).</param>
   /// <exception cref="ArgumentNullException"><paramref name="services"/> is null.</exception>
   public LevelRealService(IServiceRegistry services)
-    : this(services, new PlaceholderRealizer())
+    : this(services, new AdvPlaceholderRealizer())
   {
   }
 
@@ -361,6 +361,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     // Detaching the children from the root removes them (and their subtrees) from the scene. A hidden overlay
     // is not a child; dropping the reference is enough.
     _root?.Transform.Children.Clear();
+    foreach (Entity space in _spaceEntities.Values) LevelEntities.ReleaseInstances(space);
     _overlayRoot = null;
     _overlayChunkBorders = null;
     _overlayReservations = null;
@@ -610,6 +611,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _chunkBounds.Remove(chunk);
     if (!_chunkEntities.Remove(chunk, out Entity? entity)) return;
     entity.Transform.Parent = null;
+    LevelEntities.ReleaseInstances(entity);
   }
 
   /// <summary>
@@ -620,6 +622,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   {
     if (!_spaceEntities.Remove(spaceId, out Entity? space)) return;
     space.Transform.Parent = null;
+    LevelEntities.ReleaseInstances(space);
     foreach (SpaceChunk chunk in _chunkEntities.Keys.Where(chunk => chunk.SpaceId == spaceId).ToArray())
     {
       _chunkEntities.Remove(chunk);

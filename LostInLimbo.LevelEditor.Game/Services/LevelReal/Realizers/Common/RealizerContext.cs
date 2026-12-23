@@ -97,5 +97,5 @@ public sealed class RealizerContext
   /// <param name="material">Material of this entity.</param>
   /// <returns>The spawned entity.</returns>
   public Entity SpawnRectangles(Entity parent, string name, IReadOnlyList<LevelRectangle> rectangles, Material material)
-    => LevelEntities.SpawnRectangles(parent, name, Meshes.UnitRectangle, rectangles, material, ref _bounds);
+    => LevelEntities.SpawnRectangles(parent, name, Meshes.UnitRectangle, rectangles, Meshes.CreateInstances(rectangles), material, ref _bounds);
 }

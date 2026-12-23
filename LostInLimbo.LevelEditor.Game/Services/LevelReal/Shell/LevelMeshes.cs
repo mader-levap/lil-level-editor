@@ -139,6 +139,22 @@ public sealed class LevelMeshes : IDisposable
   }
 
   /// <summary>
+  /// Creates the instances of one group of <see cref="UnitRectangle"/>s. They belong to the caller, not to this mesh set.
+  /// </summary>
+  /// <param name="rectangles">Placements, Stride coordinates; at least one.</param>
+  /// <returns>The instances; free them with <see cref="LevelEntities.ReleaseInstances"/> once their entity is removed.</returns>
+  /// <exception cref="ArgumentException">There are no rectangles.</exception>
+  /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
+  /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
+  public RectangleInstances CreateInstances(IReadOnlyList<LevelRectangle> rectangles)
+  {
+    ObjectDisposedException.ThrowIf(_disposed, this);
+    GraphicsDevice graphicsDevice = _services.GetService<IGraphicsDeviceService>()?.GraphicsDevice
+      ?? throw new InvalidOperationException("LevelMeshes: the graphics device does not exist yet.");
+    return new RectangleInstances(graphicsDevice, rectangles);
+  }
+
+  /// <summary>
   /// Unit capsule: radius 0.5, 1 m between its sphere centres, so it spans 1 × 2 × 1 m along Y; centred
   /// on its origin; one material slot (index 0).
   /// </summary>

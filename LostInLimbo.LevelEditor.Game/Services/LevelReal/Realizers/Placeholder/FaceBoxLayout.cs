@@ -50,15 +50,23 @@ public static class FaceBoxLayout
       throw new ArgumentOutOfRangeException(nameof(thickness), thickness, "Thickness must be positive and finite.");
     }
 
-    // Which way local +Y points: along +axis means local +Y is side B.
-    NumVector3 localYInSpace = NumVector3.Transform(NumVector3.UnitY, rotation);
-    float sideBSign = NumVector3.Dot(localYInSpace, AxisUnit(axis)) >= 0.0f ? 1.0f : -1.0f;
+    float sideBSign = IsSideBAtMaxY(rotation, axis) ? 1.0f : -1.0f;
 
     float quarter = thickness / 4.0f;
     LevelBox sideB = Half(position, rotation, sideBSign * quarter, thickness / 2.0f);
     LevelBox sideA = Half(position, rotation, -sideBSign * quarter, thickness / 2.0f);
     return new FaceBoxes(sideA, sideB);
   }
+
+  /// <summary>
+  /// Whether side B (facing plus) is the piece's local +Y side: local +Y then points along +axis.
+  /// </summary>
+  /// <param name="rotation">Piece rotation, library frame.</param>
+  /// <param name="axis">Face axis (plane normal).</param>
+  /// <returns>False when side B is the local −Y side.</returns>
+  /// <exception cref="ArgumentOutOfRangeException">The axis is undefined.</exception>
+  public static bool IsSideBAtMaxY(NumQuaternion rotation, EnDimension axis)
+    => NumVector3.Dot(NumVector3.Transform(NumVector3.UnitY, rotation), AxisUnit(axis)) >= 0.0f;
 
   /// <summary>
   /// Lays out one half in the panel frame and converts it to a Stride box.

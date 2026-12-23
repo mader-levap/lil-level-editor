@@ -3,6 +3,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelEditor.Tests.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Edit.Map;
@@ -203,6 +204,100 @@ public sealed class LevelRealServiceTests
     Assert.Same(realizer.Contexts[0], realizer.Contexts[2]);
     Assert.Same(realizer.Contexts[3], realizer.Contexts[4]);
     Assert.NotSame(realizer.Contexts[2], realizer.Contexts[3]);
+  }
+
+  /// <summary>
+  /// Realizer that gives every chunk one instanced group and keeps its instances.
+  /// </summary>
+  private sealed class GroupRealizer : ILevelRealizer
+  {
+    /// <summary>Instances of all groups made so far.</summary>
+    public List<FakeInstances> Groups { get; } = [];
+
+    /// <inheritdoc />
+    public string Name => "groups";
+
+    /// <inheritdoc />
+    public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
+      => PieceRealization.Drawn("test");
+
+    /// <inheritdoc />
+    public void FinishChunk(RealizerContext context)
+    {
+      var instances = new FakeInstances();
+      Groups.Add(instances);
+      context.ChunkEntity.AddChild(new Entity("Group") { new InstancingComponent { Type = instances } });
+    }
+
+    /// <inheritdoc />
+    public void FinishDraw(Entity? root, bool hasPieces)
+    {
+    }
+
+    /// <inheritdoc />
+    public void Clear()
+    {
+    }
+  }
+
+  /// <summary>
+  /// Instanced groups are freed exactly once, however they go away: replaced by a full redraw, with their space, or with the
+  /// whole level. (A single redrawn chunk isn't covered: the overlay of a live space needs a graphics device.)
+  /// </summary>
+  [Theory]
+  [InlineData("redraw")]
+  [InlineData("space")]
+  [InlineData("clear")]
+  [InlineData("dispose")]
+  public void RemovedGroups_AreFreedOnce(string way)
+  {
+    // Arrange: Two pieces in two chunks. The space is marked as removed, so the overlay needs no graphics device.
+    var map = new LilMap();
+    var editor = new LevelMapEditor(map, 1L);
+    int space = editor.AddSpace();
+    foreach (int x in new[] { 0, 20 })
+    {
+      editor.AddPiece(new LilPieceSpec
+      {
+        Key = "test", SpaceId = space, Position = new System.Numerics.Vector3(x + 0.5f, 0.5f, 0.5f),
+        Source = new LilPieceSource(EnPieceSource.Cells, LilBox.FromCell(new LilPoint(x, 0, 0)), null, 0),
+      });
+    }
+    map.Spaces[0].Removed = true;
+    var levelGen = new FakeLevelGenService { CurrentWorld = new LilWorld { Map = map, RunId = 1 } };
+    levelGen.SetResult(EnGenResult.Finished);
+    var registry = new ServiceRegistry();
+    registry.AddService<ILevelGenService>(levelGen);
+    registry.AddService(new SceneSystem(registry) { SceneInstance = new SceneInstance(registry, new Scene()) });
+    var realizer = new GroupRealizer();
+    using var service = new LevelRealService(registry, realizer);
+    service.Sync();
+    FakeInstances[] first = [.. realizer.Groups];
+    Assert.Equal([0, 0], first.Select(group => group.DisposeCount));
+
+    // Act
+    switch (way)
+    {
+      case "redraw":
+        service.Rebuild(levelGen.CurrentWorld);
+        break;
+      case "space":
+        map.RealizedRevision++; // the same run, further on: the drawn space is gone from it
+        levelGen.CommandVersion++;
+        service.Sync();
+        break;
+      case "clear":
+        service.Clear();
+        break;
+      default:
+        service.Dispose();
+        break;
+    }
+
+    // Assert: The old groups are freed; those of the redraw are in use.
+    Assert.Equal([1, 1], first.Select(group => group.DisposeCount));
+    Assert.Equal(way == "redraw" ? 4 : 2, realizer.Groups.Count);
+    Assert.All(realizer.Groups.Skip(2), group => Assert.Equal(0, group.DisposeCount));
   }
 
   /// <summary>

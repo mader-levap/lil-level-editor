@@ -1,0 +1,95 @@
+using System.Collections.Generic;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using Stride.Engine;
+
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
+
+/// <summary>
+/// Realizer of the placeholder room's <c>debug.*</c> keys that builds walls, slabs and fillers as production will
+/// (UNDERTAKING_03b): flat rectangles instead of boxes, only for the sides that can be seen, all of one finish in one chunk
+/// drawn together.
+/// </summary>
+/// <remarks>
+/// Everything else (openings, entities, features, lights) is left to a <see cref="PlaceholderRealizer"/>, and so is a wall,
+/// slab or filler that isn't aligned with the world's axes, since rectangles only face along them.
+/// </remarks>
+public sealed class AdvPlaceholderRealizer : ILevelRealizer
+{
+  /// <summary>Draws everything that isn't made of rectangles.</summary>
+  private readonly PlaceholderRealizer _placeholder = new();
+
+  /// <summary>Chunk that <see cref="_rectangles"/> belongs to; null when nothing is collected.</summary>
+  private RealizerContext? _context;
+
+  /// <summary>Rectangles of the chunk being drawn; null when nothing is collected.</summary>
+  private ChunkRectangles? _rectangles;
+
+  /// <inheritdoc />
+  public string Name => "advanced placeholder";
+
+  /// <inheritdoc />
+  public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
+  {
+    if (DebugAssetCatalog.IsFacePiece(key))
+    {
+      if (!FacePieceReader.TryRead(map, piece, out FacePieceData? face, out string? problem)) return PieceRealization.Broken(problem);
+      if (PieceRectangles.TryAddFace(RectanglesOf(context), piece, face)) return PieceRealization.Drawn(PlaceholderRealizer.FaceKind);
+    }
+    else if (DebugAssetCatalog.IsFillerPiece(key))
+    {
+      if (!FillerPieceReader.TryRead(map, piece, out FillerPieceData? filler, out string? problem)) return PieceRealization.Broken(problem);
+      if (PieceRectangles.TryAddFiller(RectanglesOf(context), piece, filler)) return PieceRealization.Drawn(PlaceholderRealizer.FillerKind);
+    }
+
+    return _placeholder.RealizePiece(context, map, pieceIndex, piece, key);
+  }
+
+  /// <inheritdoc />
+  /// <remarks>Spawns one instanced group per finish.</remarks>
+  public void FinishChunk(RealizerContext context)
+  {
+    ChunkRectangles rectangles = RectanglesOf(context);
+    Forget(); // First, so they are gone also when spawning fails.
+    foreach ((string finishKey, List<LevelRectangle> group) in rectangles.ByFinish)
+    {
+      string name = finishKey.Length > 0 ? finishKey : "(no finish)";
+      context.SpawnRectangles(context.ChunkEntity, name, group,
+                              context.Materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(finishKey)));
+    }
+    _placeholder.FinishChunk(context);
+  }
+
+  /// <inheritdoc />
+  public void FinishDraw(Entity? root, bool hasPieces) => _placeholder.FinishDraw(root, hasPieces);
+
+  /// <inheritdoc />
+  public void Clear()
+  {
+    Forget();
+    _placeholder.Clear();
+  }
+
+  /// <summary>
+  /// Gets the rectangles collected for a chunk. Those of any other chunk are dropped: its drawing was broken off by an
+  /// exception.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <returns>The chunk's rectangles so far.</returns>
+  private ChunkRectangles RectanglesOf(RealizerContext context)
+  {
+    if (_rectangles != null && ReferenceEquals(_context, context)) return _rectangles;
+    _context = context;
+    return _rectangles = new ChunkRectangles();
+  }
+
+  /// <summary>Drops the collected rectangles.</summary>
+  private void Forget()
+  {
+    _context = null;
+    _rectangles = null;
+  }
+}

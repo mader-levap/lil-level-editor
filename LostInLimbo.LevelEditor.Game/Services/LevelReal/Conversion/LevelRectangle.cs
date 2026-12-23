@@ -53,7 +53,7 @@ public readonly record struct LevelRectangle
   /// Upwards as seen from the front: +Y on walls. A floor's is north (library +Y, Stride −Z), a ceiling's south, so that
   /// <see cref="Right"/> is +X on both.
   /// </summary>
-  public Vector3 Up => Normal.Y > 0.0f ? -Vector3.UnitZ : Normal.Y < 0.0f ? Vector3.UnitZ : Vector3.UnitY;
+  public Vector3 Up => UpOf(Normal);
 
   /// <summary>To the right as seen from the front.</summary>
   public Vector3 Right => Vector3.Cross(Up, Normal);
@@ -68,6 +68,13 @@ public readonly record struct LevelRectangle
       return new BoundingBox(Center - half, Center + half);
     }
   }
+
+  /// <summary>
+  /// <see cref="Up"/> of a rectangle facing a direction.
+  /// </summary>
+  /// <param name="normal">Direction it faces, exactly along an axis.</param>
+  /// <returns>Unit vector along an axis.</returns>
+  public static Vector3 UpOf(Vector3 normal) => normal.Y > 0.0f ? -Vector3.UnitZ : normal.Y < 0.0f ? Vector3.UnitZ : Vector3.UnitY;
 
   /// <summary>
   /// World matrix that places the <see cref="UnitRectangle"/>. The scale along the normal is 1, since Stride inverts the matrix.

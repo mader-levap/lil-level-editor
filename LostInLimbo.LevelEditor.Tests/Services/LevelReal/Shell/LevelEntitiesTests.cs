@@ -7,8 +7,8 @@ using Stride.Rendering;
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Shell;
 
 /// <summary>
-/// Headless tests for <see cref="LevelEntities.SpawnRectangles"/>: entities and components work without a graphics device,
-/// so a model without buffers stands in for the shared one.
+/// Headless tests for <see cref="LevelEntities"/>: entities and components work without a graphics device, so a model without
+/// buffers stands in for the shared one, and <see cref="FakeInstances"/> for the instances.
 /// </summary>
 public sealed class LevelEntitiesTests
 {
@@ -29,19 +29,20 @@ public sealed class LevelEntitiesTests
   }
 
   /// <summary>
-  /// A group is one entity under its parent, with the shared model, its own material and one instance per rectangle.
+  /// A group is one entity under its parent, with the shared model, its own material and the given instances.
   /// </summary>
   [Fact]
-  public void SpawnRectangles_MakesOneEntityWithAnInstancePerRectangle()
+  public void SpawnRectangles_MakesOneEntityWithItsModelAndInstances()
   {
     // Arrange
     var parent = new Entity("Chunk");
     Model model = FakeModel();
     var material = new Material();
+    var instances = new FakeInstances();
     BoundingBox bounds = BoundingBox.Empty;
 
     // Act
-    Entity group = LevelEntities.SpawnRectangles(parent, "Walls", model, Rectangles, material, ref bounds);
+    Entity group = LevelEntities.SpawnRectangles(parent, "Walls", model, Rectangles, instances, material, ref bounds);
 
     // Assert: The entity.
     Assert.Same(group.Transform, Assert.Single(parent.Transform.Children));
@@ -51,11 +52,9 @@ public sealed class LevelEntitiesTests
     Assert.Same(model, component.Model);
     Assert.Same(material, component.Materials[0]);
     Assert.Null(model.Materials[0].Material);
-    // Assert: Its instances, placed in the world whatever the entity's own transform.
-    var instances = Assert.IsType<InstancingUserArray>(group.Get<InstancingComponent>().Type);
-    Assert.Equal(ModelTransformUsage.Ignore, instances.ModelTransformUsage);
-    Assert.Equal(Rectangles.Length, instances.InstanceCount);
-    Assert.Equal(Rectangles.Select(rectangle => rectangle.ToMatrix()), instances.WorldMatrices);
+    // Assert: Its instances, still in use.
+    Assert.Same(instances, group.Get<InstancingComponent>().Type);
+    Assert.Equal(0, instances.DisposeCount);
   }
 
   /// <summary>
@@ -69,7 +68,7 @@ public sealed class LevelEntitiesTests
     BoundingBox bounds = before;
 
     // Act
-    LevelEntities.SpawnRectangles(new Entity("Chunk"), "Walls", FakeModel(), Rectangles, new Material(), ref bounds);
+    LevelEntities.SpawnRectangles(new Entity("Chunk"), "Walls", FakeModel(), Rectangles, new FakeInstances(), new Material(), ref bounds);
 
     // Assert: x from the floor strip to the wall, y from what was there to the wall's top, z to the strip's end.
     BoundingBox expected = Rectangles.Aggregate(before, (box, rectangle) => BoundingBox.Merge(box, rectangle.Bounds));
@@ -89,8 +88,33 @@ public sealed class LevelEntitiesTests
     BoundingBox bounds = BoundingBox.Empty;
 
     // Act + Assert
-    Assert.Throws<ArgumentException>(() => LevelEntities.SpawnRectangles(parent, "Walls", FakeModel(), [], new Material(), ref bounds));
+    Assert.Throws<ArgumentException>(() => LevelEntities.SpawnRectangles(parent, "Walls", FakeModel(), [], new FakeInstances(), new Material(), ref bounds));
     Assert.Empty(parent.Transform.Children);
     Assert.Equal(BoundingBox.Empty, bounds);
+  }
+
+  /// <summary>
+  /// Every group at or below the entity is freed; groups beside it and instances that own nothing are left alone.
+  /// </summary>
+  [Fact]
+  public void ReleaseInstances_FreesTheWholeSubtreeOnly()
+  {
+    // Arrange: Space > chunk > two groups, one of them under a plain entity; a group on the space itself, one that owns
+    // nothing, and one in another space.
+    FakeInstances own = new(), first = new(), nested = new(), other = new();
+    static Entity Group(IInstancing instances) => new("Group") { new InstancingComponent { Type = instances } };
+    Entity space = Group(own), chunk = new("Chunk"), plain = new("Plain"), otherSpace = new("Other");
+    space.AddChild(chunk);
+    chunk.AddChild(Group(first));
+    chunk.AddChild(Group(new InstancingUserArray()));
+    chunk.AddChild(plain);
+    plain.AddChild(Group(nested));
+    otherSpace.AddChild(Group(other));
+
+    // Act
+    LevelEntities.ReleaseInstances(space);
+
+    // Assert
+    Assert.Equal([1, 1, 1, 0], new[] { own, first, nested, other }.Select(instances => instances.DisposeCount));
   }
 }
