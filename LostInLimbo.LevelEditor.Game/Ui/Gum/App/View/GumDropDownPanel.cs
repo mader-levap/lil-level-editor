@@ -41,6 +41,7 @@ public abstract class GumDropDownPanel
   {
     if (Root == null || IsOpen) return;
     Root.Visible = true;
+    Refresh();
     OnOpened();
   }
 
@@ -50,6 +51,14 @@ public abstract class GumDropDownPanel
     if (Root == null || !IsOpen) return;
     Root.Visible = false;
     OnClosed();
+  }
+
+  /// <summary>
+  /// Shows the current state, which may have changed elsewhere. Called every frame while the dropdown is open, and right
+  /// before <see cref="OnOpened"/>; must be cheap when nothing changed.
+  /// </summary>
+  public virtual void Refresh()
+  {
   }
 
   /// <summary>

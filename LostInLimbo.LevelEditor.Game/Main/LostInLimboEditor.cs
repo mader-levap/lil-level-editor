@@ -176,7 +176,8 @@ public sealed class LostInLimboEditor : Game
     Services.AddService<ILevelGenService>(levelGenService);
     Services.AddService<ISettingsService>(settingsService);
     // User options in effect (mouse sensitivity, ...); applied from the Options panel.
-    Services.AddService<IOptionsService>(new OptionsService());
+    var optionsService = new OptionsService();
+    Services.AddService<IOptionsService>(optionsService);
     // Applies the graphics options to the window; attached to the window in BeginRun.
     _windowService = new WindowService();
     Services.AddService<IWindowService>(_windowService);
@@ -184,10 +185,11 @@ public sealed class LostInLimboEditor : Game
     _levelRealService = new LevelRealService(Services);
     Services.AddService<ILevelRealService>(_levelRealService);
     // Post effects of the 3D view. The compositor isn't loaded yet; UiMain sets the saved effects once the UI is built.
-    Services.AddService<IRenderingEffectsService>(new RenderingEffectsService(() => SceneSystem.GraphicsCompositor?.Game));
+    var renderingEffects = new RenderingEffectsService(() => SceneSystem.GraphicsCompositor?.Game);
+    Services.AddService<IRenderingEffectsService>(renderingEffects);
     // Daylight or dark void; UiMain sets the saved choice, too.
-    Services.AddService<ISceneLightingService>(new SceneLightingService(() => SceneSystem.SceneInstance?.RootScene,
-                                                                        () => SceneSystem.GraphicsCompositor?.Game));
+    var sceneLighting = new SceneLightingService(() => SceneSystem.SceneInstance?.RootScene, () => SceneSystem.GraphicsCompositor?.Game);
+    Services.AddService<ISceneLightingService>(sceneLighting);
 
     // Set while a modal UI (main menu) is open; gameplay input and hotkeys are ignored meanwhile.
     var modalState = new UiModalState();
@@ -210,6 +212,11 @@ public sealed class LostInLimboEditor : Game
       FindLevelGen = () => Services.GetService<ILevelGenControl>(),
       FindUi = () => Services.GetService<IEditorUiControl>(),
       FindScreenshots = () => _screenshots,
+      LevelReal = _levelRealService,
+      RenderingEffects = renderingEffects,
+      SceneLighting = sceneLighting,
+      Options = optionsService,
+      Window = _windowService,
       IsModalOpen = () => modalState.IsOpen,
       IsMachinimaPlaying = () => playbackState.IsPlaying,
       ReadMap = mapFileService.Read,

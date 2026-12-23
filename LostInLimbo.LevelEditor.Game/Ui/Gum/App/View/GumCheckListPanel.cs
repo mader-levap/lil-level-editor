@@ -10,7 +10,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.View;
 
 /// <summary>
 /// Dropdown with several choices at once: a small solid card with one checkbox per entry (debug overlay parts, rendering
-/// effects). A checkbox change takes effect at once and leaves the dropdown open.
+/// effects). A checkbox change takes effect at once and leaves the dropdown open. While open, the checkboxes follow changes made
+/// elsewhere (<see cref="GumDropDownPanel.Refresh"/>).
 /// </summary>
 public sealed class GumCheckListPanel : GumDropDownPanel
 {
@@ -28,6 +29,9 @@ public sealed class GumCheckListPanel : GumDropDownPanel
 
   /// <summary>Entries, from top to bottom.</summary>
   private readonly IReadOnlyList<Entry> _entries;
+
+  /// <summary>Checkbox of each entry, in the same order; empty until built.</summary>
+  private readonly List<CheckBox> _boxes = [];
 
   /// <summary>
   /// Creates the panel. Call <see cref="GumDropDownPanel.Build"/> to create its visuals.
@@ -56,10 +60,26 @@ public sealed class GumCheckListPanel : GumDropDownPanel
       Spacing = ItemSpacing,
     };
 
-    foreach (Entry entry in _entries) stack.AddChild(CreateCheckBox(entry));
+    foreach (Entry entry in _entries)
+    {
+      CheckBox box = CreateCheckBox(entry);
+      _boxes.Add(box);
+      stack.AddChild(box);
+    }
 
     card.AddChild(stack.Visual);
     return card;
+  }
+
+  /// <inheritdoc />
+  public override void Refresh()
+  {
+    for (int i = 0; i < _boxes.Count; i++)
+    {
+      // Gum reports this like a click, which only sets the value that is already there.
+      bool isChecked = _entries[i].IsChecked();
+      if (_boxes[i].IsChecked != isChecked) _boxes[i].IsChecked = isChecked;
+    }
   }
 
   /// <summary>
@@ -73,7 +93,7 @@ public sealed class GumCheckListPanel : GumDropDownPanel
     var box = new CheckBox
     {
       Text = entry.Text,
-      IsChecked = entry.IsChecked,
+      IsChecked = entry.IsChecked(),
     };
     box.Width *= CheckBoxWidthFactor; // Gum's default width wraps the longer names
     box.Checked += (_, _) => entry.Changed(true);
@@ -85,7 +105,7 @@ public sealed class GumCheckListPanel : GumDropDownPanel
   /// One checkbox of the panel.
   /// </summary>
   /// <param name="Text">Text next to the checkbox.</param>
-  /// <param name="IsChecked">State when the panel is built.</param>
+  /// <param name="IsChecked">Gives the current state.</param>
   /// <param name="Changed">Called with the new state when the user changes it.</param>
-  public sealed record Entry(string Text, bool IsChecked, Action<bool> Changed);
+  public sealed record Entry(string Text, Func<bool> IsChecked, Action<bool> Changed);
 }

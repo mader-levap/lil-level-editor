@@ -1,0 +1,55 @@
+using LostInLimbo.LevelEditor.Mcp.Inspect;
+
+namespace LostInLimbo.LevelEditor.Mcp.Tests.Inspect;
+
+/// <summary>
+/// Headless tests for <see cref="ViewTools"/>: route, parameter names and HTTP method of each tool.
+/// </summary>
+public sealed class ViewToolsTests : IDisposable
+{
+  /// <summary>Fake editor that records the requests.</summary>
+  private readonly FakeHttpHandler _handler = new();
+
+  /// <summary>Client over the fake editor.</summary>
+  private readonly EditorInspectClient _client;
+
+  /// <summary>Tools under test.</summary>
+  private readonly ViewTools _tools;
+
+  /// <summary>
+  /// Creates the tools over a fake editor.
+  /// </summary>
+  public ViewToolsTests()
+  {
+    _client = new EditorInspectClient(new Uri("http://localhost:47811/"), _handler);
+    _tools = new ViewTools(_client);
+  }
+
+  /// <inheritdoc />
+  public void Dispose() => _client.Dispose();
+
+  [Fact]
+  public async Task View_Reads()
+  {
+    // Act
+    string answer = await _tools.View();
+
+    // Assert: A plain GET; the editor's answer is passed on.
+    Assert.Equal(_handler.Body, answer);
+    Assert.Equal((HttpMethod.Get, "view"), (_handler.LastMethod!, _handler.LastPathAndQuery));
+  }
+
+  [Fact]
+  public async Task SetView_PostsWhatIsGiven()
+  {
+    // Act + Assert: Every value under its own name.
+    await _tools.SetView(true, false, true, false, "Boxes", true, false);
+    Assert.Equal((HttpMethod.Post, "1"), (_handler.LastMethod!, _handler.LastInspectHeader));
+    Assert.Equal("set-view?debugOverlay=true&chunkBorders=false&areas=true&reservations=false&realizer=Boxes&screenSpaceAo=true&daylight=false",
+                 _handler.LastPathAndQuery);
+
+    // Act + Assert: What is omitted is not sent.
+    await _tools.SetView(daylight: true);
+    Assert.Equal("set-view?daylight=true", _handler.LastPathAndQuery);
+  }
+}

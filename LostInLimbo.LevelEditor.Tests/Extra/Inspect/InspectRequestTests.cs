@@ -44,6 +44,25 @@ public sealed class InspectRequestTests
     Assert.Throws<InspectException>(() => With("other", "1").RequiredInt("n"));
   }
 
+  [Fact]
+  public void Float_ParsesFallsBackAndRejects()
+  {
+    // Act + Assert: A point in every language of Windows; no other text, and nothing that isn't finite.
+    Assert.Equal(-0.35f, With("n", " -0.35 ").Float("n", 0));
+    Assert.Equal(7, With("other", "1").Float("n", 7));
+    Assert.All((string[])["abc", "0,35", "NaN", "Infinity", "1e99"],
+               text => Assert.Throws<InspectException>(() => With("n", text).Float("n", 0)));
+  }
+
+  [Fact]
+  public void RequireValues_RefusesNoneAndEmptyOnes()
+  {
+    // Act + Assert: Neither may pass as a change that was made.
+    With("n", "1").RequireValues();
+    Assert.Contains("n", Assert.Throws<InspectException>(() => With("n", " ").RequireValues()).Message);
+    Assert.Throws<InspectException>(() => InspectRequest.Create("x").RequireValues());
+  }
+
   [Theory]
   [InlineData("true", true)]
   [InlineData("TRUE", true)]

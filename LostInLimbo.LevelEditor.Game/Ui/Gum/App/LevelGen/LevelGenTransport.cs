@@ -484,6 +484,9 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     ReportExport(filePath);
   }
 
+  /// <inheritdoc />
+  public void ReportToolOptions(string changes) => _statusLog.Add(LevelGenStatusMessages.ForToolOptions(changes));
+
   #endregion
 
   #region Loop

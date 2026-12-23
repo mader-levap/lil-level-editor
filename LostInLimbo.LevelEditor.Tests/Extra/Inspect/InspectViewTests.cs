@@ -1,0 +1,119 @@
+using System.Text.Json;
+using LostInLimbo.LevelEditor.Extra.Inspect;
+using LostInLimbo.LevelEditor.Services.Effects;
+using LostInLimbo.LevelEditor.Services.LevelReal.General;
+
+namespace LostInLimbo.LevelEditor.Tests.Extra.Inspect;
+
+/// <summary>
+/// Tests for <see cref="InspectView"/> with fake services.
+/// </summary>
+public sealed class InspectViewTests
+{
+  /// <summary>Fake editor.</summary>
+  private readonly FakeInspectHost _editor = new();
+
+  /// <summary>Handler under test.</summary>
+  private readonly InspectActions _actions;
+
+  /// <summary>
+  /// Creates the handler.
+  /// </summary>
+  public InspectViewTests()
+  {
+    _actions = new InspectActions(new InspectView(_editor.Gate, _editor.Host));
+  }
+
+  /// <summary>Everything the area can change, as one comparable value.</summary>
+  private (bool, DebugOverlayParts, string, bool, bool) State => (
+    _editor.LevelReal.DebugOverlayVisible, _editor.LevelReal.DebugOverlayParts, _editor.LevelReal.SelectedRealizer,
+    _editor.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _editor.SceneLighting.IsDaylight);
+
+  [Fact]
+  public async Task View_Describes()
+  {
+    // Arrange: Values that differ from each other and from the defaults.
+    _editor.LevelReal.DebugOverlayVisible = true;
+    _editor.LevelReal.DebugOverlayParts = new DebugOverlayParts { Areas = false };
+
+    // Act
+    InspectResponse answer = await _editor.Send(_actions, "view");
+
+    // Assert
+    Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
+    Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true""" +
+                 ""","realizer":"First","screenSpaceAo":true,"daylight":true,"realizers":["First","Second one"]}""", answer.Json);
+  }
+
+  /// <summary>Each parameter with its state after the change; everything else is as before.</summary>
+  public static TheoryData<string, string, bool, bool, bool, bool, string, bool, bool> SingleChanges => new()
+  {
+    { "debugOverlay", "true", true, true, true, true, "First", true, true },
+    { "chunkBorders", "false", false, false, true, true, "First", true, true },
+    { "areas", "false", false, true, false, true, "First", true, true },
+    { "reservations", "false", false, true, true, false, "First", true, true },
+    { "realizer", "second ONE", false, true, true, true, "Second one", true, true },
+    { "screenSpaceAo", "false", false, true, true, true, "First", false, true },
+    { "daylight", "false", false, true, true, true, "First", true, false },
+  };
+
+  [Theory]
+  [MemberData(nameof(SingleChanges))]
+  public async Task SetView_OneValue_ChangesOnlyThat(
+    string name, string value, bool overlay, bool chunkBorders, bool areas, bool reservations, string realizer, bool ao, bool daylight)
+  {
+    // Act
+    InspectResponse answer = await _editor.Send(_actions, "set-view", (name, value));
+
+    // Assert: The services have it, and the answer is the new state.
+    Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
+    var parts = new DebugOverlayParts { ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations };
+    Assert.Equal((overlay, parts, realizer, ao, daylight), State);
+    Assert.Equal(answer.Json, (await _editor.Send(_actions, "view")).Json);
+  }
+
+  [Fact]
+  public async Task SetView_KeepsOtherValues()
+  {
+    // Arrange: Nothing at its default.
+    _editor.LevelReal.DebugOverlayVisible = true;
+    _editor.LevelReal.DebugOverlayParts = new DebugOverlayParts { ChunkBorders = false, Areas = false, Reservations = false };
+    _editor.LevelReal.SelectedRealizer = "Second one";
+    _editor.RenderingEffects.Effects = new RenderingEffects { ScreenSpaceAmbientOcclusion = false };
+    _editor.SceneLighting.IsDaylight = false;
+    var before = State;
+
+    // Act: Two different values, so that each one is once not given.
+    await _editor.Send(_actions, "set-view", ("debugOverlay", "false"));
+    Assert.Equal(before with { Item1 = false }, State);
+    await _editor.Send(_actions, "set-view", ("daylight", "true"));
+
+    // Assert
+    Assert.Equal(before with { Item1 = false, Item5 = true }, State);
+  }
+
+  [Theory]
+  [InlineData("realizer", "Third", "Second one")]
+  [InlineData("daylight", "dark", "daylight")]
+  [InlineData("areas", "", "areas")]
+  public async Task SetView_BadValue_NothingChanged(string name, string value, string expectedInMessage)
+  {
+    // Arrange
+    var before = State;
+
+    // Act: Together with a good value.
+    InspectResponse answer = await _editor.Send(_actions, "set-view", ("debugOverlay", "true"), (name, value));
+
+    // Assert: Refused as a whole, and the message helps.
+    Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
+    Assert.Contains(expectedInMessage, JsonDocument.Parse(answer.Json).RootElement.GetProperty("error").GetString());
+    Assert.Equal(before, State);
+  }
+
+  [Fact]
+  public async Task SetView_NoValue_IsBadRequest()
+  {
+    // Act + Assert
+    Assert.Equal(InspectResponse.BadRequest, (await _editor.Send(_actions, "set-view")).StatusCode);
+  }
+}

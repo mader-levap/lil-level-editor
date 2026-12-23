@@ -36,6 +36,13 @@ public static class LevelGenStatusMessages
   public static StatusEntry ToolExport { get; } = new("Requested by a tool: export.", EnStatusSeverity.Tool);
 
   /// <summary>
+  /// Message about options that a tool changes. Nothing else in the log tells about options.
+  /// </summary>
+  /// <param name="changes">Options and their new values.</param>
+  /// <returns>Status entry.</returns>
+  public static StatusEntry ForToolOptions(string changes) => new($"Requested by a tool: options ({changes}).", EnStatusSeverity.Tool);
+
+  /// <summary>
   /// Message after Start was clicked.
   /// </summary>
   /// <param name="wasPaused">Whether the run was paused before (so Start meant resume).</param>

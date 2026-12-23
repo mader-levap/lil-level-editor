@@ -1,9 +1,14 @@
 using System;
 using System.IO;
 using LostInLimbo.LevelEditor.Extra.Screenshot;
+using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelReal.General;
+using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
+using LostInLimbo.LevelEditor.Services.Options;
+using LostInLimbo.LevelEditor.Services.Window;
 using LostInLimbo.LevelEditor.Ui.Main;
 using LostInLimbo.LevelGen.Data.Result;
 
@@ -12,6 +17,10 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 /// <summary>
 /// What the inspection areas need from the editor. Called on the game thread unless noted otherwise.
 /// </summary>
+/// <remarks>
+/// The services are there before the UI, but it sets the saved state on them while it is built: ask for a control first
+/// (<see cref="InspectGate.Require{T}"/>).
+/// </remarks>
 public sealed class InspectHost
 {
   /// <summary>Finds the control of level generation; returns null while there is no UI.</summary>
@@ -22,6 +31,21 @@ public sealed class InspectHost
 
   /// <summary>Finds what takes pictures; returns null while nothing is drawn yet.</summary>
   public required Func<IScreenshotSource?> FindScreenshots { get; init; }
+
+  /// <summary>Gets what draws the level: debug overlay and realizer.</summary>
+  public required ILevelRealService LevelReal { get; init; }
+
+  /// <summary>Gets the effects on the finished 3D image.</summary>
+  public required IRenderingEffectsService RenderingEffects { get; init; }
+
+  /// <summary>Gets the switch between daylight and dark void.</summary>
+  public required ISceneLightingService SceneLighting { get; init; }
+
+  /// <summary>Gets the options of the Options panel.</summary>
+  public required IOptionsService Options { get; init; }
+
+  /// <summary>Gets the editor window, for the sizes to choose from.</summary>
+  public required IWindowService Window { get; init; }
 
   /// <summary>Tells whether the main menu or a dialog is open.</summary>
   public required Func<bool> IsModalOpen { get; init; }

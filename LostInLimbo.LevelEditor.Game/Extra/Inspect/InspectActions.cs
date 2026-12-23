@@ -19,6 +19,8 @@ public sealed class InspectActions
     .. InspectCommands.AllRoutes,
     .. InspectUi.AllRoutes,
     .. InspectScreenshot.AllRoutes,
+    .. InspectView.AllRoutes,
+    .. InspectOptions.AllRoutes,
   ];
 
   /// <summary>Areas by route.</summary>
@@ -48,7 +50,9 @@ public sealed class InspectActions
     new InspectExport(gate, takeSnapshot, host),
     new InspectCommands(gate, takeSnapshot, host),
     new InspectUi(gate, host),
-    new InspectScreenshot(gate, host));
+    new InspectScreenshot(gate, host),
+    new InspectView(gate, host),
+    new InspectOptions(gate, host));
 
   /// <summary>
   /// Tells whether an area handles a route.

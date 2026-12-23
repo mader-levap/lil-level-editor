@@ -142,7 +142,7 @@ public sealed class WorldInspectorTests
     string[] post =
     [
       "export", "generation/start", "generation/step", "generation/pause", "generation/stop", "generation/clear",
-      "generation/loop", "import", "dialog/answer", "menu/close",
+      "generation/loop", "import", "dialog/answer", "menu/close", "set-view", "set-options",
     ];
     Assert.All(help.EnumerateArray(), route => Assert.Equal(
       post.Contains(route.GetProperty("route").GetString()) ? "POST" : "GET", route.GetProperty("method").GetString()));

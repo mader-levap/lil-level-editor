@@ -30,11 +30,14 @@ public sealed class GumChoiceListPanel : GumDropDownPanel
   /// <summary>List of the options; null until built.</summary>
   private ListBox? _list;
 
+  /// <summary>Row that was the current option when last looked at; -1 for none.</summary>
+  private int _shownIndex = -1;
+
   /// <summary>
   /// Creates the panel. Call <see cref="GumDropDownPanel.Build"/> to create its visuals.
   /// </summary>
   /// <param name="options">Options, from top to bottom.</param>
-  /// <param name="current">Gives the current option; asked each time the dropdown opens.</param>
+  /// <param name="current">Gives the current option; asked every frame while the dropdown is open.</param>
   /// <param name="picked">Called with the option the user clicked, also when it is the current one.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   public GumChoiceListPanel(IReadOnlyList<string> options, Func<string> current, Action<string> picked)
@@ -61,8 +64,19 @@ public sealed class GumChoiceListPanel : GumDropDownPanel
     if (_list == null) return;
 
     // Set on every opening: pressing a row and letting go elsewhere selects it in the list without picking it.
-    _list.SelectedIndex = IndexOfCurrent();
+    _shownIndex = IndexOfCurrent();
+    _list.SelectedIndex = _shownIndex;
     GumUiFactory.PrepareShownDropDownList(_list);
+  }
+
+  /// <inheritdoc />
+  public override void Refresh()
+  {
+    // Only when the option changed elsewhere: a row the user is pressing right now is selected already, but not picked yet.
+    int current = IndexOfCurrent();
+    if (_list == null || current == _shownIndex) return;
+    _shownIndex = current;
+    _list.SelectedIndex = current;
   }
 
   /// <inheritdoc />

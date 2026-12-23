@@ -6,6 +6,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
@@ -82,54 +83,6 @@ public sealed class LevelGenTransportTests
 
     /// <inheritdoc />
     public void SetProgressTarget(float completion) => Targets.Add(completion);
-  }
-
-  /// <summary>
-  /// <see cref="ILevelRealService"/> that only reports sync and records framing requests.
-  /// </summary>
-  private sealed class FakeLevelRealService : ILevelRealService
-  {
-    /// <inheritdoc />
-    public bool IsInSync { get; set; } = true;
-
-    /// <summary>Framing requests, in order.</summary>
-    public List<EnCameraFraming> Framings { get; } = [];
-
-    /// <inheritdoc />
-    public bool DebugOverlayVisible { get; set; }
-
-    /// <inheritdoc />
-    public DebugOverlayParts DebugOverlayParts { get; set; } = DebugOverlayParts.All;
-
-    /// <inheritdoc />
-    public IReadOnlyList<string> RealizerNames => ["test"];
-
-    /// <inheritdoc />
-    public string SelectedRealizer { get; set; } = "test";
-
-    /// <inheritdoc />
-    public IReadOnlyList<OverlayLabel> OverlayLabels => [];
-
-    /// <inheritdoc />
-    public int OverlayLabelsVersion => 0;
-
-    /// <inheritdoc />
-    public void Clear()
-    {
-    }
-
-    /// <inheritdoc />
-    public void Rebuild(LilWorld world)
-    {
-    }
-
-    /// <inheritdoc />
-    public void Sync()
-    {
-    }
-
-    /// <inheritdoc />
-    public void RequestFraming(EnCameraFraming mode) => Framings.Add(mode);
   }
 
   /// <summary>Scripted generation service.</summary>
@@ -1311,6 +1264,20 @@ public sealed class LevelGenTransportTests
 
     // Assert
     Assert.Equal([LevelGenStatusMessages.ToolExport, LevelGenStatusMessages.ForExport(@"C:\maps\a.lilmap")], _log.Entries);
+  }
+
+  /// <summary>
+  /// Options changed by a tool are logged with their new values, as nothing else shows them.
+  /// </summary>
+  [Fact]
+  public void ReportToolOptions_LogsWhatChanged()
+  {
+    // Act
+    _transport.ReportToolOptions("vSync = false");
+
+    // Assert
+    Assert.Equal(EnStatusSeverity.Tool, LastEntry.Severity);
+    Assert.Contains("options (vSync = false)", LastEntry.Text);
   }
 
   #endregion

@@ -1,7 +1,13 @@
 using LostInLimbo.LevelEditor.Extra.Inspect;
 using LostInLimbo.LevelEditor.Extra.Screenshot;
+using LostInLimbo.LevelEditor.Services.Effects;
+using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
+using LostInLimbo.LevelEditor.Services.Options;
+using LostInLimbo.LevelEditor.Services.Window;
+using LostInLimbo.LevelEditor.Services.Settings.Data;
+using LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Ui.Main;
 using LostInLimbo.LevelGen.Data.Result;
 
@@ -33,6 +39,21 @@ internal sealed class FakeInspectHost
   /// <summary>Source of pictures.</summary>
   public FakeScreenshotSource Screenshots { get; } = new();
 
+  /// <summary>What draws the level.</summary>
+  public FakeLevelRealService LevelReal { get; } = new();
+
+  /// <summary>Rendering effects.</summary>
+  public FakeRenderingEffects RenderingEffects { get; } = new();
+
+  /// <summary>Daylight or dark void.</summary>
+  public FakeSceneLighting SceneLighting { get; } = new();
+
+  /// <summary>Options; the real service, which needs no engine.</summary>
+  public OptionsService Options { get; } = new();
+
+  /// <summary>Editor window.</summary>
+  public FakeWindowService Window { get; } = new();
+
   /// <summary>Reads a map file.</summary>
   public Func<string, ImportedMap> ReadMap { get; set; } = path => new ImportedMap(path, new LilWorld(), [], null);
 
@@ -58,6 +79,11 @@ internal sealed class FakeInspectHost
       FindLevelGen = () => HasUi ? LevelGen : null,
       FindUi = () => HasUi ? Ui : null,
       FindScreenshots = () => HasUi ? Screenshots : null,
+      LevelReal = LevelReal,
+      RenderingEffects = RenderingEffects,
+      SceneLighting = SceneLighting,
+      Options = Options,
+      Window = Window,
       IsModalOpen = () => IsModalOpen,
       IsMachinimaPlaying = () => IsPlaying,
       ReadMap = path => ReadMap(path),
@@ -94,6 +120,52 @@ internal sealed class FakeInspectHost
     Pump(actions.HandleAsync(
       InspectRequest.Create(route, parameters.Select(pair => new KeyValuePair<string, string>(pair.Name, pair.Value))),
       CancellationToken.None));
+}
+
+/// <summary>
+/// <see cref="IRenderingEffectsService"/> that only holds the effects.
+/// </summary>
+internal sealed class FakeRenderingEffects : IRenderingEffectsService
+{
+  /// <inheritdoc />
+  public RenderingEffects Effects { get; set; } = RenderingEffects.Default;
+}
+
+/// <summary>
+/// <see cref="ISceneLightingService"/> that only holds the choice.
+/// </summary>
+internal sealed class FakeSceneLighting : ISceneLightingService
+{
+  /// <inheritdoc />
+  public bool IsDaylight { get; set; } = true;
+}
+
+/// <summary>
+/// <see cref="IWindowService"/> of a window on a full HD monitor.
+/// </summary>
+internal sealed class FakeWindowService : IWindowService
+{
+  /// <inheritdoc />
+  public bool IsMonitorTrackingEnabled { get; set; }
+
+  /// <inheritdoc />
+  public float DisplayScale => 1.5f;
+
+  /// <inheritdoc />
+  public event EventHandler? MonitorChanged
+  {
+    add { }
+    remove { }
+  }
+
+  /// <inheritdoc />
+  public IReadOnlyList<WindowSize> GetSizeChoices() => [new(1280, 720), new(1600, 900)];
+
+  /// <inheritdoc />
+  public WindowSize? GetMonitorSize() => new WindowSize(1920, 1080);
+
+  /// <inheritdoc />
+  public DatWindowPlacement CapturePlacement() => DatWindowPlacement.Default;
 }
 
 /// <summary>

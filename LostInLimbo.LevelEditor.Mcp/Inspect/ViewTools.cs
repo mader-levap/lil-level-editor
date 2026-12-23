@@ -1,0 +1,61 @@
+using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
+using ModelContextProtocol.Server;
+using static LostInLimbo.LevelEditor.Mcp.Inspect.ToolRequests;
+
+namespace LostInLimbo.LevelEditor.Mcp.Inspect;
+
+/// <summary>
+/// MCP tools for what the editor's 3D view shows.
+/// </summary>
+[McpServerToolType]
+public sealed class ViewTools
+{
+  /// <summary>Client of the editor endpoint.</summary>
+  private readonly EditorInspectClient _client;
+
+  /// <summary>
+  /// Creates the tools.
+  /// </summary>
+  /// <param name="client">Client of the editor endpoint.</param>
+  public ViewTools(EditorInspectClient client)
+  {
+    _client = client;
+  }
+
+  /// <summary>Tells what the view shows.</summary>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "view", ReadOnly = true), Description(
+    "What the 3D view of the running editor shows: debug overlay and its parts (chunk borders, areas with labels, reservations), " +
+    "the realizer that draws the level and the realizers to choose from, screen-space ambient occlusion, and daylight or dark void.")]
+  public Task<string> View(CancellationToken cancellationToken = default) => _client.Get("view", cancellationToken);
+
+  /// <summary>Changes what the view shows.</summary>
+  /// <param name="debugOverlay">Debug overlay.</param>
+  /// <param name="chunkBorders">Chunk borders in the overlay.</param>
+  /// <param name="areas">Areas in the overlay.</param>
+  /// <param name="reservations">Reservations in the overlay.</param>
+  /// <param name="realizer">Realizer.</param>
+  /// <param name="screenSpaceAo">Screen-space ambient occlusion.</param>
+  /// <param name="daylight">Daylight.</param>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "set_view", ReadOnly = false, Destructive = false, Idempotent = true), Description(
+    "Changes what the 3D view of the running editor shows, as the buttons of its view toolbar do; they follow. The level itself " +
+    "stays as it is. Give at least one value; what is omitted stays. Refused while the menu or a dialog is open, or a machinima " +
+    "plays. Answers with the same as view.")]
+  public Task<string> SetView(
+    [Description("Whether the debug overlay is shown.")] bool? debugOverlay = null,
+    [Description("Whether the overlay has chunk borders. Seen only while the overlay is shown, like the other parts.")] bool? chunkBorders = null,
+    [Description("Whether the overlay has the bounds of areas, with labels.")] bool? areas = null,
+    [Description("Whether the overlay has reservations.")] bool? reservations = null,
+    [Description("Name of the realizer that draws the level, one of 'realizers' in view. The level is drawn again.")] string? realizer = null,
+    [Description("Whether screen-space ambient occlusion darkens corners.")] bool? screenSpaceAo = null,
+    [Description("true for daylight, false for a dark void in which only the level's own lights shine.")] bool? daylight = null,
+    CancellationToken cancellationToken = default) =>
+    _client.Post("set-view", cancellationToken, ("debugOverlay", Text(debugOverlay)), ("chunkBorders", Text(chunkBorders)),
+                 ("areas", Text(areas)), ("reservations", Text(reservations)), ("realizer", realizer),
+                 ("screenSpaceAo", Text(screenSpaceAo)), ("daylight", Text(daylight)));
+}

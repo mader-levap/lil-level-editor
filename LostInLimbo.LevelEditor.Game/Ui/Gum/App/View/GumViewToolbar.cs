@@ -24,6 +24,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.View;
 /// rendering effects button only open a dropdown; that of the realizers (<see cref="GumChoiceListPanel"/>) also closes when
 /// one is picked. A dropdown closes on another click on its button, when another one opens, on a click anywhere outside it
 /// (<see cref="Update"/>) or on Esc (<see cref="CloseDropDown"/>).
+/// The services hold the state; buttons and dropdowns follow them every frame, whoever made the change.
 /// </remarks>
 public sealed class GumViewToolbar
 {
@@ -80,6 +81,9 @@ public sealed class GumViewToolbar
 
   /// <summary>Opens the list of realizers; null until built.</summary>
   private Button? _btnRealizers;
+
+  /// <summary>Switches between daylight and dark void; null until built.</summary>
+  private ToggleButton? _btnSceneLight;
 
   /// <summary>
   /// Creates the toolbar. Call <see cref="Build"/> to create its visuals.
@@ -145,10 +149,10 @@ public sealed class GumViewToolbar
     Button effectsButton = GumUiFactory.CreateIconButton(GumIcons.Effects, EffectsToolTip, ButtonScale);
     stack.AddChild(effectsButton);
 
-    ToggleButton sceneLightButton = GumUiFactory.CreateIconToggleButton(GumIcons.Lightbulb, SceneLightToolTip, ButtonScale);
-    sceneLightButton.IsChecked = _sceneLighting.IsDaylight;
-    sceneLightButton.Click += (_, _) => _sceneLighting.IsDaylight = sceneLightButton.IsChecked == true; // Gum already flipped it
-    stack.AddChild(sceneLightButton);
+    _btnSceneLight = GumUiFactory.CreateIconToggleButton(GumIcons.Lightbulb, SceneLightToolTip, ButtonScale);
+    _btnSceneLight.IsChecked = _sceneLighting.IsDaylight;
+    _btnSceneLight.Click += (_, _) => OnSceneLightClicked();
+    stack.AddChild(_btnSceneLight);
 
     stack.AddToRoot();
     Root = stack;
@@ -162,11 +166,12 @@ public sealed class GumViewToolbar
   }
 
   /// <summary>
-  /// Closes an open dropdown when the primary button is pushed outside it and outside the button that opens it. Call once per
-  /// frame.
+  /// Shows the current state on buttons and dropdowns, and closes an open dropdown when the primary button is pushed outside it
+  /// and outside the button that opens it. Call once per frame.
   /// </summary>
   public void Update()
   {
+    ShowState();
     if (!IsDropDownOpen) return;
 
     var cursor = GumService.Default.Cursor;
@@ -189,15 +194,10 @@ public sealed class GumViewToolbar
   }
 
   /// <summary>
-  /// Switches the debug overlay on or off, as a click on its button does, and keeps the button in step. Used by the
-  /// Ctrl+D shortcut.
+  /// Switches the debug overlay on or off, as a click on its button does; the button follows (<see cref="Update"/>). Used by
+  /// the Ctrl+D shortcut.
   /// </summary>
-  public void ToggleDebugOverlay()
-  {
-    bool visible = !_levelReal.DebugOverlayVisible;
-    _levelReal.DebugOverlayVisible = visible;
-    if (_btnDebugOverlay != null) _btnDebugOverlay.IsChecked = visible;
-  }
+  public void ToggleDebugOverlay() => _levelReal.DebugOverlayVisible = !_levelReal.DebugOverlayVisible;
 
   /// <summary>
   /// Determines whether an element is a given container or lies inside it.
@@ -215,6 +215,42 @@ public sealed class GumViewToolbar
   }
 
   /// <summary>
+  /// Brings buttons, tooltips and the open dropdown in line with the services: tools (world inspection) and shortcuts change
+  /// them too.
+  /// </summary>
+  private void ShowState()
+  {
+    ShowChecked(_btnDebugOverlay, _levelReal.DebugOverlayVisible);
+    ShowChecked(_btnSceneLight, _sceneLighting.IsDaylight);
+
+    foreach ((Button button, GumDropDownPanel panel, Func<string?> toolTip) in _dropDowns)
+    {
+      if (panel.IsOpen) panel.Refresh(); // its button has no tooltip meanwhile
+      else ShowToolTip(button, toolTip());
+    }
+  }
+
+  /// <summary>
+  /// Shows a state on a toggle button. Gum raises no click for that.
+  /// </summary>
+  /// <param name="button">Button; null (not built yet) for nothing.</param>
+  /// <param name="isChecked">State.</param>
+  private static void ShowChecked(ToggleButton? button, bool isChecked)
+  {
+    if (button != null && button.IsChecked != isChecked) button.IsChecked = isChecked;
+  }
+
+  /// <summary>
+  /// Gives a button its tooltip when it has another one.
+  /// </summary>
+  /// <param name="button">Button.</param>
+  /// <param name="toolTip">Tooltip; null for none.</param>
+  private static void ShowToolTip(Button button, string? toolTip)
+  {
+    if (!Equals(button.ToolTip, toolTip)) button.ToolTip = toolTip;
+  }
+
+  /// <summary>
   /// Handles a click on the debug overlay button: Gum already flipped its checked state, so the
   /// new state is passed on to the level realization.
   /// </summary>
@@ -222,6 +258,15 @@ public sealed class GumViewToolbar
   {
     if (_btnDebugOverlay == null) return;
     _levelReal.DebugOverlayVisible = _btnDebugOverlay.IsChecked == true;
+  }
+
+  /// <summary>
+  /// Handles a click on the daylight button: Gum already flipped its checked state, so the new state is passed on.
+  /// </summary>
+  private void OnSceneLightClicked()
+  {
+    if (_btnSceneLight == null) return;
+    _sceneLighting.IsDaylight = _btnSceneLight.IsChecked == true;
   }
 
   /// <summary>
@@ -268,16 +313,15 @@ public sealed class GumViewToolbar
   /// it is turned on.
   /// </summary>
   /// <returns>Entries, from top to bottom.</returns>
-  private GumCheckListPanel.Entry[] CreateDebugOverlayPartEntries()
-  {
-    DebugOverlayParts parts = _levelReal.DebugOverlayParts;
-    return
-    [
-      new("Chunk borders", parts.ChunkBorders, on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { ChunkBorders = on }),
-      new("Areas", parts.Areas, on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { Areas = on }),
-      new("Reservations", parts.Reservations, on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { Reservations = on }),
-    ];
-  }
+  private GumCheckListPanel.Entry[] CreateDebugOverlayPartEntries() =>
+  [
+    new("Chunk borders", () => _levelReal.DebugOverlayParts.ChunkBorders,
+        on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { ChunkBorders = on }),
+    new("Areas", () => _levelReal.DebugOverlayParts.Areas,
+        on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { Areas = on }),
+    new("Reservations", () => _levelReal.DebugOverlayParts.Reservations,
+        on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { Reservations = on }),
+  ];
 
   /// <summary>
   /// Creates the entries of the rendering effects dropdown.
@@ -285,7 +329,7 @@ public sealed class GumViewToolbar
   /// <returns>Entries, from top to bottom.</returns>
   private GumCheckListPanel.Entry[] CreateEffectEntries() =>
   [
-    new("Screen-space AO", _renderingEffects.Effects.ScreenSpaceAmbientOcclusion,
+    new("Screen-space AO", () => _renderingEffects.Effects.ScreenSpaceAmbientOcclusion,
         on => _renderingEffects.Effects = _renderingEffects.Effects with { ScreenSpaceAmbientOcclusion = on }),
   ];
 }

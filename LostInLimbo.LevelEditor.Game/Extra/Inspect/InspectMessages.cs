@@ -115,6 +115,36 @@ public sealed record InspectRequest(string Route, IReadOnlyDictionary<string, st
     Text(name) == null ? throw new InspectException($"Parameter '{name}' is required.") : Int(name, 0);
 
   /// <summary>
+  /// Reads an optional number.
+  /// </summary>
+  /// <param name="name">Parameter name.</param>
+  /// <param name="fallback">Value when the parameter is missing.</param>
+  /// <returns>Value; always finite when given.</returns>
+  /// <exception cref="InspectException">The parameter is not a number.</exception>
+  public float Float(string name, float fallback)
+  {
+    string? text = Text(name);
+    if (text == null) return fallback;
+    return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) && float.IsFinite(value)
+      ? value
+      : throw new InspectException($"Parameter '{name}' must be a number, got '{text}'.");
+  }
+
+  /// <summary>
+  /// Refuses a request without any parameter, or with an empty one. For routes on which everything is optional and what isn't
+  /// given stays: such a request would change nothing without saying so.
+  /// </summary>
+  /// <exception cref="InspectException">No parameter, or an empty one.</exception>
+  public void RequireValues()
+  {
+    if (Query.Count == 0) throw new InspectException($"'{Route}' needs at least one parameter.");
+    foreach (string name in Query.Keys)
+    {
+      if (Text(name) == null) throw new InspectException($"Parameter '{name}' has no value.");
+    }
+  }
+
+  /// <summary>
   /// Reads an optional boolean parameter (<c>true</c>/<c>false</c>/<c>1</c>/<c>0</c>).
   /// </summary>
   /// <param name="name">Parameter name.</param>

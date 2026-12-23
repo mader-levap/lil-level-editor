@@ -45,4 +45,10 @@ public interface ILevelGenControl
   /// </summary>
   /// <param name="filePath">Path of the written file.</param>
   void ReportToolExport(string filePath);
+
+  /// <summary>
+  /// Tells the user, in the status log, that a tool changes options.
+  /// </summary>
+  /// <param name="changes">Options and their new values, for example <c>vSync = false</c>.</param>
+  void ReportToolOptions(string changes);
 }

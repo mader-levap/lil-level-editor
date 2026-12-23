@@ -21,6 +21,8 @@ public sealed class InspectActionsTests
     ["import"] = [("path", @"C:\a.lilmap")],
     ["generation/loop"] = [("on", "true")],
     ["dialog/answer"] = [("id", "1"), ("answer", "confirm")],
+    ["set-view"] = [("debugOverlay", "true")],
+    ["set-options"] = [("vSync", "false")],
   };
 
   /// <summary>Changing routes that work while the main menu or a dialog is open.</summary>
@@ -128,6 +130,8 @@ public sealed class InspectActionsTests
     Assert.Empty(_editor.LevelGen.Imports);
     Assert.Empty(_editor.LevelGen.Exports);
     Assert.Empty(_editor.Ui.Calls);
+    Assert.False(_editor.LevelReal.DebugOverlayVisible);
+    Assert.Empty(_editor.LevelGen.OptionChanges);
   }
 
   [Fact]

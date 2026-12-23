@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
+using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -224,3 +225,48 @@ public sealed record DatInspectCommand(
 /// <param name="Done">Whether it was given in time.</param>
 /// <param name="Reason">Why it was not given; null when it was.</param>
 public sealed record DatInspectFollowUp(string Command, bool Done, string? Reason);
+
+/// <summary>What the 3D view shows.</summary>
+/// <param name="DebugOverlay">Whether the debug overlay is shown.</param>
+/// <param name="ChunkBorders">Whether the overlay has chunk borders.</param>
+/// <param name="Areas">Whether the overlay has areas and their labels.</param>
+/// <param name="Reservations">Whether the overlay has reservations.</param>
+/// <param name="Realizer">Realizer that draws the level.</param>
+/// <param name="ScreenSpaceAo">Whether screen-space ambient occlusion is on.</param>
+/// <param name="Daylight">Whether there is daylight; otherwise the level lies in a dark void.</param>
+/// <param name="Realizers">Realizers to choose from.</param>
+public sealed record DatInspectView(
+  bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, string Realizer, bool ScreenSpaceAo, bool Daylight,
+  IReadOnlyList<string> Realizers);
+
+/// <summary>Options in effect.</summary>
+/// <param name="MouseSensitivityX">Multiplier of the horizontal mouse-look speed.</param>
+/// <param name="MouseSensitivityY">Multiplier of the vertical mouse-look speed.</param>
+/// <param name="WindowMode">How the window is shown.</param>
+/// <param name="Resolution">Size of the window in windowed mode, for example <c>1920x1080</c>.</param>
+/// <param name="FpsCap">Highest frame rate; 0 for none.</param>
+/// <param name="LimitOnDefocus">Whether the frame rate is kept low while another window has the focus.</param>
+/// <param name="VSync">Whether each frame waits for the monitor.</param>
+/// <param name="UiScale">Scale of the UI in percent; 0 follows Windows.</param>
+/// <param name="Choices">Values to choose from.</param>
+/// <param name="MonitorResolution">Size of the monitor the window is on, which a borderless window has; null when unknown.</param>
+/// <param name="DisplayScale">Windows' display scale of that monitor (1.5 = 150 %).</param>
+public sealed record DatInspectOptions(
+  float MouseSensitivityX, float MouseSensitivityY, EnWindowMode WindowMode, string Resolution, int FpsCap, bool LimitOnDefocus,
+  bool VSync, int UiScale, DatInspectOptionChoices Choices, string? MonitorResolution, float DisplayScale);
+
+/// <summary>Values that options can have.</summary>
+/// <param name="MouseSensitivity">Mouse sensitivities, both axes.</param>
+/// <param name="WindowMode">Window modes.</param>
+/// <param name="Resolution">Sizes that fit the monitor the window is on, and the one in effect.</param>
+/// <param name="FpsCap">FPS caps; 0 for none.</param>
+/// <param name="UiScale">UI scales in percent; 0 follows Windows.</param>
+public sealed record DatInspectOptionChoices(
+  DatInspectRange MouseSensitivity, IReadOnlyList<EnWindowMode> WindowMode, IReadOnlyList<string> Resolution, IReadOnlyList<int> FpsCap,
+  IReadOnlyList<int> UiScale);
+
+/// <summary>Numbers from a range.</summary>
+/// <param name="Min">Lowest.</param>
+/// <param name="Max">Highest.</param>
+/// <param name="Step">Distance of two neighbors.</param>
+public sealed record DatInspectRange(float Min, float Max, float Step);

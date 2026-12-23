@@ -57,4 +57,10 @@ internal sealed class FakeLevelGenControl : ILevelGenControl
 
   /// <inheritdoc />
   public void ReportToolExport(string filePath) => Exports.Add(filePath);
+
+  /// <summary>Changes of options reported, in order.</summary>
+  public List<string> OptionChanges { get; } = [];
+
+  /// <inheritdoc />
+  public void ReportToolOptions(string changes) => OptionChanges.Add(changes);
 }

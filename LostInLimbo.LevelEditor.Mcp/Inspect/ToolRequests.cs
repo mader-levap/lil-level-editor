@@ -53,6 +53,11 @@ internal static class ToolRequests
   /// <returns>Text, or null.</returns>
   public static string? Text(int? value) => value?.ToString(CultureInfo.InvariantCulture);
 
+  /// <summary>Formats an optional number for a query.</summary>
+  /// <param name="value">Value.</param>
+  /// <returns>Text, or null.</returns>
+  public static string? Text(float? value) => value?.ToString(CultureInfo.InvariantCulture);
+
   /// <summary>Formats an optional boolean for a query.</summary>
   /// <param name="value">Value.</param>
   /// <returns><c>true</c>, <c>false</c> or null.</returns>
