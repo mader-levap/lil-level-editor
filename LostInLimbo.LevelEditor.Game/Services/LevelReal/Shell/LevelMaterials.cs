@@ -59,8 +59,8 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>Created materials by kind and colour.</summary>
   private readonly Dictionary<(EnMaterialKind Kind, Color Color), Material> _cache = [];
 
-  /// <summary>Created textured materials by image, size and tint.</summary>
-  private readonly Dictionary<(string File, float SizeMetres, Color Tint), Material> _texturedCache = [];
+  /// <summary>Created textured materials by image, size, tint and whether it is that of a strip.</summary>
+  private readonly Dictionary<(string File, float SizeMetres, Color Tint, bool IsStrip), Material> _texturedCache = [];
 
   /// <summary>Textures of the textured materials.</summary>
   private readonly PatternTextures _textures;
@@ -103,18 +103,26 @@ public sealed class LevelMaterials : IDisposable
   /// <param name="file">File name of the pattern's colour image (see <see cref="PatternImages"/>).</param>
   /// <param name="sizeMetres">Edge length of one repeat, metres.</param>
   /// <param name="tint">Colour (sRGB) the pattern is multiplied by.</param>
+  /// <param name="isStrip">
+  /// Whether the surfaces are strips with lines along them: across a strip, the pattern doesn't follow the world position, but
+  /// the image's upper edge lies in the middle. The image's right runs along the longer side.
+  /// </param>
   /// <returns>Shared material, do not change its parameters; the flat one of the tint when the colour image can't be used.</returns>
   /// <exception cref="ObjectDisposedException">The cache was disposed.</exception>
-  public Material GetTextured(string file, float sizeMetres, Color tint)
+  public Material GetTextured(string file, float sizeMetres, Color tint, bool isStrip = false)
   {
     if (_textures.Get(file, EnPatternMap.Color) is not { } color) return Get(EnMaterialKind.Standard, tint);
-    if (_texturedCache.TryGetValue((file, sizeMetres, tint), out Material? material)) return material;
+    if (_texturedCache.TryGetValue((file, sizeMetres, tint, isStrip), out Material? material)) return material;
 
     var descriptor = new MaterialDescriptor { Attributes = PatternAttributes(file, color, tint) };
     material = Material.New(_graphicsDevice, descriptor, _content);
-    // A parameter, not part of the shader: every other size would compile a shader of its own.
-    foreach (MaterialPass pass in material.Passes) pass.Parameters.Set(WorldTilingKeys.TextureSize, sizeMetres);
-    _texturedCache[(file, sizeMetres, tint)] = material;
+    // Parameters, not part of the shader: every other value would compile a shader of its own.
+    foreach (MaterialPass pass in material.Passes)
+    {
+      pass.Parameters.Set(WorldTilingKeys.TextureSize, sizeMetres);
+      pass.Parameters.Set(WorldTilingKeys.IsStrip, isStrip ? 1.0f : 0.0f);
+    }
+    _texturedCache[(file, sizeMetres, tint, isStrip)] = material;
     return material;
   }
 

@@ -13,10 +13,10 @@ shader ComputeNormalWorldTiled<LinkType TTexture, LinkType TSampler> : ComputeCo
     override float4 Compute()
     {
         float3 normal = Texture.Sample(Sampler, TiledCoordinates()).xyz * 2.0f - 1.0f;
-        // Stride makes these axes from the instance's inverse matrix, so their length is 1 / width and 1 / height. Without
-        // this, relief would be ten times too strong on a strip 0.1 m wide.
-        normal.x /= length(streams.tangentToWorld[0]);
-        normal.y /= length(streams.tangentToWorld[1]);
+        if (IsImageTurned()) normal.xy = float2(normal.y, -normal.x);
+        // The axes that turn the normal into the world are 1 / width and 1 / height long. Without this, relief would be ten times
+        // too strong on a strip 0.1 m wide.
+        normal.xy *= RectangleSize();
         return float4(normal, 1.0f);
     }
 };

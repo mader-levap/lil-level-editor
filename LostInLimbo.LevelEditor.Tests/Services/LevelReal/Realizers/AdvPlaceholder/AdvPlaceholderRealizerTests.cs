@@ -108,6 +108,46 @@ public sealed class AdvPlaceholderRealizerTests
   }
 
   /// <summary>
+  /// Stairs are reported under the same kind as by the old realizer, but spawn nothing until the chunk ends. Turned a little,
+  /// they can't be made of rectangles, so the old realizer draws them at once.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_Stairs_WaitForTheChunksEndUnlessTurned()
+  {
+    // Arrange
+    LilMap map = Conversion.FeaturePieceReaderTests.BuildMap().Editor.Map;
+    LilPiece stairs = map.Pieces[0];
+    RealizerContext context = ThrowingContext();
+
+    // Act + Assert: Along the axes.
+    Assert.Equal(PieceRealization.Drawn(PlaceholderRealizer.FeatureKind),
+                 _realizer.RealizePiece(context, map, 0, stairs, DebugAssetCatalog.StairsStraightKey));
+    AssertSpawns(context);
+
+    // Act + Assert: Turned.
+    stairs.Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, 0.5f);
+    Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(
+      () => _realizer.RealizePiece(ThrowingContext(), map, 0, stairs, DebugAssetCatalog.StairsStraightKey)).Message);
+  }
+
+  /// <summary>
+  /// A staircase key over a sound feature of another kind is reported as by the old realizer.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_KeyOfAnotherFeature_ReportsLikeTheOldRealizer()
+  {
+    // Arrange: Stairs under a ladder's key.
+    LilMap map = Conversion.FeaturePieceReaderTests.BuildMap().Editor.Map;
+
+    // Act
+    PieceRealization result = _realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.LadderKey);
+
+    // Assert
+    Assert.Equal(EnPieceOutcome.Broken, result.Outcome);
+    Assert.Equal(new PlaceholderRealizer().RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.LadderKey), result);
+  }
+
+  /// <summary>
   /// A chunk whose sides are all hidden, or without any piece, gets no entity.
   /// </summary>
   [Fact]

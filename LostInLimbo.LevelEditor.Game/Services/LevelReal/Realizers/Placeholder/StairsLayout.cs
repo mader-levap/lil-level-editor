@@ -14,6 +14,41 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 public sealed record StairsParts(IReadOnlyList<LevelBox> Steps);
 
 /// <summary>
+/// Measures of a straight staircase in its local frame (see <see cref="StairsLayout"/>), metres.
+/// </summary>
+/// <param name="StepCount">Number of steps.</param>
+/// <param name="HalfWidth">Half the width of the steps.</param>
+/// <param name="Run">Depth of a step.</param>
+/// <param name="Riser">Height by which a step stands above the one before it.</param>
+public readonly record struct StairsMeasures(int StepCount, float HalfWidth, float Run, float Riser)
+{
+  /// <summary>
+  /// Measures a staircase.
+  /// </summary>
+  /// <param name="scale">Piece scale: width, length and rise, metres; each positive and finite.</param>
+  /// <returns>The measures.</returns>
+  /// <exception cref="ArgumentOutOfRangeException">A scale component is not positive and finite.</exception>
+  public static StairsMeasures Of(NumVector3 scale)
+  {
+    if (!(float.IsFinite(scale.X) && scale.X > 0.0f && float.IsFinite(scale.Y) && scale.Y > 0.0f))
+      throw new ArgumentOutOfRangeException(nameof(scale), scale, "Width and length must be positive and finite.");
+    int count = StairsLayout.StepCount(scale.Z);
+    return new StairsMeasures(count, scale.X / 2.0f, scale.Y / count, scale.Z / count);
+  }
+
+  /// <summary>
+  /// Height of a step's top above the lower floor. The last one ends a little lower (see <see cref="StairsLayout.TopStepDrop"/>).
+  /// </summary>
+  /// <param name="step">Index of the step, from 0.</param>
+  /// <returns>Height, metres.</returns>
+  public float TopOf(int step)
+  {
+    float top = (step + 1) * Riser;
+    return step == StepCount - 1 ? top - Math.Min(StairsLayout.TopStepDrop, Riser / 2.0f) : top;
+  }
+}
+
+/// <summary>
 /// Lays out a <c>debug.feat.stairs.straight</c> piece as solid steps filling its scaled box (UNDERTAKING_03, "Pieces
 /// by key"). Engine-free.
 /// </summary>
@@ -51,19 +86,13 @@ public static class StairsLayout
   /// <exception cref="ArgumentOutOfRangeException">A scale component is not positive and finite.</exception>
   public static StairsParts Layout(NumVector3 position, NumQuaternion rotation, NumVector3 scale)
   {
-    if (!(float.IsFinite(scale.X) && scale.X > 0.0f && float.IsFinite(scale.Y) && scale.Y > 0.0f))
-      throw new ArgumentOutOfRangeException(nameof(scale), scale, "Width and length must be positive and finite.");
-    int count = StepCount(scale.Z);
-    float halfWidth = scale.X / 2.0f, run = scale.Y / count, riser = scale.Z / count;
-
-    var steps = new LevelBox[count];
-    for (int index = 0; index < count; index++)
+    StairsMeasures stairs = StairsMeasures.Of(scale);
+    var steps = new LevelBox[stairs.StepCount];
+    for (int index = 0; index < steps.Length; index++)
     {
-      float top = (index + 1) * riser;
-      if (index == count - 1) top -= Math.Min(TopStepDrop, riser / 2.0f);
       steps[index] = LocalFrame.ToStrideBox(position, rotation,
-        new NumVector3(-halfWidth, index * run, 0.0f),
-        new NumVector3(halfWidth, (index + 1) * run, top));
+        new NumVector3(-stairs.HalfWidth, index * stairs.Run, 0.0f),
+        new NumVector3(stairs.HalfWidth, (index + 1) * stairs.Run, stairs.TopOf(index)));
     }
     return new StairsParts(steps);
   }

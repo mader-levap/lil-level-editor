@@ -6,9 +6,9 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Tests for <see cref="FinishPatterns"/> and the pattern images themselves.
+/// Tests for <see cref="SurfacePatterns"/> and the pattern images themselves.
 /// </summary>
-public sealed class FinishPatternsTests
+public sealed class SurfacePatternsTests
 {
   /// <summary>Finishes of the placeholder room.</summary>
   private static readonly string[] RoomFinishes =
@@ -16,6 +16,9 @@ public sealed class FinishPatternsTests
     DebugAssetCatalog.WallpaperFinishKey, DebugAssetCatalog.CeilingFinishKey, DebugAssetCatalog.WoodFloorFinishKey,
     DebugAssetCatalog.RoofFinishKey, DebugAssetCatalog.FacadeFinishKey, DebugAssetCatalog.FundamentFinishKey,
   ];
+
+  /// <summary>Surfaces of features.</summary>
+  private static readonly string[] FeatureSurfaces = [SurfacePatterns.StairsKey, SurfacePatterns.StairsEdgeKey, SurfacePatterns.LadderKey];
 
   /// <summary>Edge length of a chunk's floor, metres.</summary>
   private const float ChunkSize = 16.0f;
@@ -30,11 +33,86 @@ public sealed class FinishPatternsTests
   public void Of_RoomFinishes_HaveTheirOwnPatterns()
   {
     // Act
-    string[] files = RoomFinishes.Select(key => FinishPatterns.Of(key).File).ToArray();
+    string[] files = RoomFinishes.Select(key => SurfacePatterns.Of(key).File).ToArray();
 
     // Assert
     Assert.Equal(["Wallpaper.png", "Ceiling.png", "FloorWood.png", "Roof.png", "Facade.png", "Fundament.png"], files);
-    Assert.DoesNotContain(FinishPatterns.Plain.File, files);
+    Assert.DoesNotContain(SurfacePatterns.Plain.File, files);
+  }
+
+  /// <summary>
+  /// Every surface of a feature has a pattern of its own.
+  /// </summary>
+  [Fact]
+  public void Of_FeatureSurfaces_HaveTheirOwnPatterns()
+  {
+    // Act + Assert
+    Assert.Equal(["Concrete.png", "StairsEdge.png", "PaintedSteel.png"], FeatureSurfaces.Select(key => SurfacePatterns.Of(key).File));
+  }
+
+  /// <summary>
+  /// Finishes are tinted with their own colour, also those without a pattern, and stairs with that of the old realizer.
+  /// </summary>
+  [Fact]
+  public void TintOf_IsTheSurfacesColor()
+  {
+    // Act + Assert
+    Assert.All([.. RoomFinishes, "", "debug.fin.custom.#c3cad3", "test.unknown"],
+               key => Assert.Equal(DebugAssetCatalog.FinishColor(key), SurfacePatterns.TintOf(key)));
+    Assert.Equal(DebugAssetCatalog.StairsColor, SurfacePatterns.TintOf(SurfacePatterns.StairsKey));
+  }
+
+  /// <summary>
+  /// The ladder is mostly paint in the ladder's colour, with some spots of brighter, bare metal.
+  /// </summary>
+  [Fact]
+  public void Ladder_IsPaintInItsColorWithSomeMetal()
+  {
+    // Arrange
+    SurfacePattern pattern = SurfacePatterns.Of(SurfacePatterns.LadderKey);
+    Color tint = SurfacePatterns.TintOf(SurfacePatterns.LadderKey);
+    Color[] color = Read(pattern, EnPatternMap.Color).Pixels, metalness = Read(pattern, EnPatternMap.Metalness).Pixels;
+
+    // Act
+    float metalShare = metalness.Count(pixel => pixel.R > byte.MaxValue / 2) / (float)metalness.Length;
+    float paintShare = metalness.Count(pixel => pixel.R == 0) / (float)metalness.Length;
+    float paint = (float)color.Where((_, index) => metalness[index].R == 0).Average(pixel => MathUtil.SRgbToLinear(pixel.R / 255.0f));
+    float metal = (float)color.Where((_, index) => metalness[index].R == byte.MaxValue).Average(pixel => MathUtil.SRgbToLinear(pixel.R / 255.0f));
+
+    // Assert
+    Assert.InRange(metalShare, 0.002f, 0.1f);
+    Assert.True(paintShare > 0.9f, $"Only {paintShare:P0} is paint.");
+    Assert.True(metal > 1.5f * paint, $"Metal ({metal:0.00}) must be clearly brighter than paint ({paint:0.00}).");
+    foreach ((byte actual, byte expected) in new[] { (tint.R, DebugAssetCatalog.LadderColor.R), (tint.G, DebugAssetCatalog.LadderColor.G), (tint.B, DebugAssetCatalog.LadderColor.B) })
+      Assert.Equal(expected, 255.0f * MathUtil.LinearToSRgb(paint * MathUtil.SRgbToLinear(actual / 255.0f)), MaxPaintError);
+  }
+
+  /// <summary>
+  /// The strip on the edge of a step has whole lines along it, the same on both halves: it is centred on the strip, whose
+  /// middle is the image's upper edge.
+  /// </summary>
+  [Fact]
+  public void StairsEdge_HasWholeLinesAlongIt()
+  {
+    // Arrange
+    SurfacePattern pattern = SurfacePatterns.Of(SurfacePatterns.StairsEdgeKey);
+    MipmapLevel image = Read(pattern, EnPatternMap.Color);
+    int half = (int)MathF.Round(FeatureRectangles.EdgeDepth / 2 / pattern.SizeMetres * image.Height);
+
+    // Act: Brightness of the rows from the front to the back of the strip.
+    double[] rows = Enumerable.Range(-half, 2 * half).Select(row =>
+    {
+      int y = (row + image.Height) % image.Height;
+      return image.Pixels.Skip(y * image.Width).Take(image.Width).Average(pixel => (double)pixel.R);
+    }).ToArray();
+    double middle = (rows.Min() + rows.Max()) / 2;
+    int lines = rows.Zip(rows.Skip(1)).Count(pair => pair.First > middle && pair.Second <= middle);
+
+    // Assert
+    Assert.True(pattern.IsStrip, "The image must be centred on the strip.");
+    Assert.Equal(3, lines);
+    Assert.True(rows[0] > middle && rows[^1] > middle, "Neither edge may cut a line.");
+    for (int row = 0; row < half; row++) Assert.Equal(rows[row], rows[^(row + 1)], 12.0);
   }
 
   /// <summary>
@@ -45,7 +123,7 @@ public sealed class FinishPatternsTests
   [InlineData("debug.fin.custom.#c3cad3")]
   [InlineData("debug.fin.custom.nonsense")]
   [InlineData("test.unknown")]
-  public void Of_OtherFinishes_ArePlain(string finishKey) => Assert.Same(FinishPatterns.Plain, FinishPatterns.Of(finishKey));
+  public void Of_OtherFinishes_ArePlain(string finishKey) => Assert.Same(SurfacePatterns.Plain, SurfacePatterns.Of(finishKey));
 
   /// <summary>
   /// Every size fits into a chunk a whole number of times.
@@ -54,8 +132,8 @@ public sealed class FinishPatternsTests
   public void All_SizesDivideAChunk()
   {
     // Assert
-    Assert.Equal(RoomFinishes.Length + 1, FinishPatterns.All.Count);
-    Assert.All(FinishPatterns.All, pattern =>
+    Assert.Equal(RoomFinishes.Length + FeatureSurfaces.Length + 1, SurfacePatterns.All.Count);
+    Assert.All(SurfacePatterns.All, pattern =>
     {
       Assert.True(pattern.SizeMetres > 0, $"{pattern.File}: size {pattern.SizeMetres}.");
       Assert.True(ChunkSize % pattern.SizeMetres == 0, $"{pattern.File}: size {pattern.SizeMetres} doesn't divide {ChunkSize}.");
@@ -63,13 +141,13 @@ public sealed class FinishPatternsTests
   }
 
   /// <summary>
-  /// Every pattern's image is copied next to the program, square, grey and light. (Its sides are powers of two, or it couldn't
+  /// Every pattern's image is copied next to the program, square and grey, and light unless it has a tint made for it. (Its sides are powers of two, or it couldn't
   /// be read.)
   /// </summary>
   [Fact]
   public void All_ImagesAreUsable()
   {
-    foreach (FinishPattern pattern in FinishPatterns.All)
+    foreach (SurfacePattern pattern in SurfacePatterns.All)
     {
       // Act
       bool isRead = PatternImages.TryRead(PatternImages.ResolvePath(pattern.File), EnImageKind.Color, out IReadOnlyList<MipmapLevel>? levels, out string? problem);
@@ -81,7 +159,9 @@ public sealed class FinishPatternsTests
       Assert.All(image.Pixels, pixel => Assert.True(pixel.R == pixel.G && pixel.G == pixel.B && pixel.A == byte.MaxValue, $"{pattern.File}: {pixel} isn't an opaque grey."));
       Assert.True(image.Pixels.Distinct().Count() > 2, $"{pattern.File} has no pattern.");
       float brightness = MathUtil.SRgbToLinear(average.Pixels[0].R / (float)byte.MaxValue);
-      Assert.True(brightness >= MinBrightness, $"{pattern.File} is too dark: {brightness:0.00}.");
+      // The tints of strip and ladder belong to their images; the ladder's colour is checked above.
+      bool hasOwnTint = pattern == SurfacePatterns.Of(SurfacePatterns.LadderKey) || pattern == SurfacePatterns.Of(SurfacePatterns.StairsEdgeKey);
+      Assert.True(hasOwnTint || brightness >= MinBrightness, $"{pattern.File} is too dark: {brightness:0.00}.");
     }
   }
 
@@ -95,7 +175,7 @@ public sealed class FinishPatternsTests
   [InlineData(EnPatternMap.Specular)]
   public void All_ExtraImagesFitTheColorImage(EnPatternMap map)
   {
-    foreach (FinishPattern pattern in FinishPatterns.All)
+    foreach (SurfacePattern pattern in SurfacePatterns.All)
     {
       // Act
       MipmapLevel color = Read(pattern, EnPatternMap.Color), image = Read(pattern, map);
@@ -113,7 +193,7 @@ public sealed class FinishPatternsTests
   [Fact]
   public void All_NormalsAreValid()
   {
-    foreach (FinishPattern pattern in FinishPatterns.All)
+    foreach (SurfacePattern pattern in SurfacePatterns.All)
     {
       // Act
       Vector3[] normals = Read(pattern, EnPatternMap.Normal).Pixels
@@ -133,7 +213,7 @@ public sealed class FinishPatternsTests
   [Fact]
   public void All_GreenPointsUp()
   {
-    foreach (FinishPattern pattern in FinishPatterns.All.Where(pattern => pattern != FinishPatterns.Plain && pattern.File != "Wallpaper.png"))
+    foreach (SurfacePattern pattern in SurfacePatterns.All.Where(pattern => pattern != SurfacePatterns.Plain && pattern.File != "Wallpaper.png"))
     {
       // Arrange
       MipmapLevel image = Read(pattern, EnPatternMap.Normal);
@@ -159,11 +239,14 @@ public sealed class FinishPatternsTests
     }
   }
 
+  /// <summary>How far the ladder's paint may be off its colour, 0 to 255.</summary>
+  private const float MaxPaintError = 3.0f;
+
   /// <summary>Greatest sideways component of a pattern's average normal.</summary>
   private const float MaxTilt = 0.05f;
 
   /// <summary>Reads an image of a pattern, without its smaller versions.</summary>
-  private static MipmapLevel Read(FinishPattern pattern, EnPatternMap map)
+  private static MipmapLevel Read(SurfacePattern pattern, EnPatternMap map)
   {
     string path = PatternImages.ResolvePath(PatternMaps.FileOf(pattern.File, map));
     Assert.True(PatternImages.TryRead(path, PatternMaps.KindOf(map), out IReadOnlyList<MipmapLevel>? levels, out string? problem), problem);

@@ -5,13 +5,34 @@
 /// <remarks>
 /// Surfaces must be axis-aligned. Walls: image up = world up, unmirrored seen from the front.
 /// Floors: image up = world -Z (library north) seen from above. Ceilings: image up = world +Z seen from below.
+/// Strips (IsStrip = 1): the image runs along the longer side of the rectangle, there still by world position; across, its upper
+/// edge lies in the middle of the rectangle. So lines along a strip are whole wherever it lies.
+/// The size of a rectangle comes from tangentToWorld, so the material needs a normal map.
+/// Texture coordinates come from DynamicTextureStream, not Texturing: that has a Sampler too, which would replace the wrapping one.
 /// </remarks>
-shader WorldTiling : PositionStream4, NormalStream
+shader WorldTiling : PositionStream4, NormalStream, DynamicTextureStream<TEXCOORD0>
 {
     cbuffer PerMaterial
     {
         // Edge length of one texture repeat, in metres.
         stage float TextureSize = 1.0f;
+
+        // 1: the pattern of a strip, 0: any other.
+        stage float IsStrip = 0.0f;
+    }
+
+    // Width and height of the rectangle, in metres. Stride makes the axes from the instance's inverse matrix, so their length is
+    // 1 / width and 1 / height.
+    float2 RectangleSize()
+    {
+        return 1.0f / float2(length(streams.tangentToWorld[0]), length(streams.tangentToWorld[1]));
+    }
+
+    // Whether the image is turned by a quarter, clockwise: its right is then the rectangle's down.
+    bool IsImageTurned()
+    {
+        float2 size = RectangleSize();
+        return IsStrip > 0.5f && size.x < size.y;
     }
 
     float2 TiledCoordinates()
@@ -28,6 +49,11 @@ shader WorldTiling : PositionStream4, NormalStream
             // Exact axis, so interpolation noise in the normal cannot shift the pattern far from the origin.
             float2 axis = round(normal.xz);
             uv = float2(position.x * axis.y - position.z * axis.x, -position.y);
+        }
+        if (IsStrip > 0.5f)
+        {
+            float2 fromMiddle = (streams.TexCoord - 0.5f) * RectangleSize();
+            uv = IsImageTurned() ? float2(uv.y, -fromMiddle.x) : float2(uv.x, fromMiddle.y);
         }
         return uv / TextureSize;
     }

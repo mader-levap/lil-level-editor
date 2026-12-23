@@ -9,12 +9,12 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
 /// Realizer of the placeholder room's <c>debug.*</c> keys that builds walls, slabs and fillers as production will
-/// (UNDERTAKING_03b): flat rectangles instead of boxes, only for the sides that can be seen, all of one finish in one chunk
-/// drawn together. Each finish has a pattern (<see cref="FinishPatterns"/>).
+/// (UNDERTAKING_03b): flat rectangles instead of boxes, only for the sides that can be seen, all of one surface in one chunk
+/// drawn together. Each surface has a pattern (<see cref="SurfacePatterns"/>). Stairs and ladders are drawn the same way.
 /// </summary>
 /// <remarks>
-/// Everything else (openings, entities, features, lights) is left to a <see cref="PlaceholderRealizer"/>, and so is a wall,
-/// slab or filler that isn't aligned with the world's axes, since rectangles only face along them.
+/// Everything else (openings, entities, lights) is left to a <see cref="PlaceholderRealizer"/>, and so is whatever isn't
+/// aligned with the world's axes, since rectangles only face along them.
 /// </remarks>
 public sealed class AdvPlaceholderRealizer : ILevelRealizer
 {
@@ -43,22 +43,27 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       if (!FillerPieceReader.TryRead(map, piece, out FillerPieceData? filler, out string? problem)) return PieceRealization.Broken(problem);
       if (PieceRectangles.TryAddFiller(RectanglesOf(context), piece, filler)) return PieceRealization.Drawn(PlaceholderRealizer.FillerKind);
     }
+    else if (DebugAssetCatalog.IsFeaturePiece(key))
+    {
+      if (!PlaceholderRealizer.TryReadFeature(map, piece, key, out _, out string? problem)) return PieceRealization.Broken(problem);
+      if (FeatureRectangles.TryAdd(RectanglesOf(context), piece, key)) return PieceRealization.Drawn(PlaceholderRealizer.FeatureKind);
+    }
 
     return _placeholder.RealizePiece(context, map, pieceIndex, piece, key);
   }
 
   /// <inheritdoc />
-  /// <remarks>Spawns one instanced group per finish.</remarks>
+  /// <remarks>Spawns one instanced group per surface.</remarks>
   public void FinishChunk(RealizerContext context)
   {
     ChunkRectangles rectangles = RectanglesOf(context);
     Forget(); // First, so they are gone also when spawning fails.
-    foreach ((string finishKey, List<LevelRectangle> group) in rectangles.ByFinish)
+    foreach ((string surfaceKey, List<LevelRectangle> group) in rectangles.BySurface)
     {
-      string name = finishKey.Length > 0 ? finishKey : "(no finish)";
-      FinishPattern pattern = FinishPatterns.Of(finishKey);
+      string name = surfaceKey.Length > 0 ? surfaceKey : "(no finish)";
+      SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
       context.SpawnRectangles(context.ChunkEntity, name, group,
-                              context.Materials.GetTextured(pattern.File, pattern.SizeMetres, DebugAssetCatalog.FinishColor(finishKey)));
+                              context.Materials.GetTextured(pattern.File, pattern.SizeMetres, SurfacePatterns.TintOf(surfaceKey), pattern.IsStrip));
     }
     _placeholder.FinishChunk(context);
   }

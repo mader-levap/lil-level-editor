@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
@@ -36,7 +37,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   private const string EntityKind = "entity";
 
   /// <summary>Log kind of feature pieces.</summary>
-  private const string FeatureKind = "feature";
+  public const string FeatureKind = "feature";
 
   /// <summary>The level's ambient light under the root; null while nothing is drawn.</summary>
   private Entity? _ambientLight;
@@ -77,9 +78,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
 
     if (DebugAssetCatalog.IsFeaturePiece(key))
     {
-      if (!FeaturePieceReader.TryRead(map, piece, out FeaturePieceData? feature, out string? problem)) return PieceRealization.Broken(problem);
-      EnFeatureKind expected = DebugAssetCatalog.IsStairs(key) ? EnFeatureKind.Stairs : EnFeatureKind.Ladder;
-      if (feature.Kind != expected) return PieceRealization.Broken($"feature {feature.FeatureId} is a {feature.Kind}, the key a {expected}");
+      if (!TryReadFeature(map, piece, key, out FeaturePieceData? feature, out string? problem)) return PieceRealization.Broken(problem);
       SpawnFeaturePiece(context, key, piece, feature);
       return PieceRealization.Drawn(FeatureKind);
     }
@@ -117,6 +116,26 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   }
 
   #region Pieces
+
+  /// <summary>
+  /// Reads the data of a feature piece and checks that the feature is what the key names.
+  /// </summary>
+  /// <param name="map">The map holding the piece.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="key">A key accepted by <see cref="DebugAssetCatalog.IsFeaturePiece"/>.</param>
+  /// <param name="data">The feature data when readable; otherwise null.</param>
+  /// <param name="problem">Why the piece cannot be drawn; otherwise null.</param>
+  /// <returns>True when the data was read.</returns>
+  public static bool TryReadFeature(LilMap map, LilPiece piece, string key, [NotNullWhen(true)] out FeaturePieceData? data,
+                                    [NotNullWhen(false)] out string? problem)
+  {
+    if (!FeaturePieceReader.TryRead(map, piece, out data, out problem)) return false;
+    EnFeatureKind expected = DebugAssetCatalog.IsStairs(key) ? EnFeatureKind.Stairs : EnFeatureKind.Ladder;
+    if (data.Kind == expected) return true;
+    problem = $"feature {data.FeatureId} is a {data.Kind}, the key a {expected}";
+    data = null;
+    return false;
+  }
 
   /// <summary>
   /// Spawns a face piece as two half-thickness boxes, each with its side's finish colour.

@@ -37,7 +37,7 @@ public sealed class PieceRectanglesTests
   {
     var target = new ChunkRectangles();
     foreach (int index in pieces) Add(target, map, map.Pieces[index]);
-    return target.ByFinish.SelectMany(group => group.Value.Select(rectangle => new Finished(group.Key, rectangle))).ToList();
+    return target.BySurface.SelectMany(group => group.Value.Select(rectangle => new Finished(group.Key, rectangle))).ToList();
   }
 
   /// <summary>Adds a panel or filler as the realizer does.</summary>
@@ -222,7 +222,7 @@ public sealed class PieceRectanglesTests
   /// The finishes come in the order of their keys, whatever the order of the pieces, and adding nothing makes no group.
   /// </summary>
   [Fact]
-  public void ByFinish_IsOrderedByKey()
+  public void BySurface_IsOrderedByKey()
   {
     // Arrange
     var map = new PanelMap();
@@ -235,7 +235,7 @@ public sealed class PieceRectanglesTests
     foreach (int index in new[] { first, second, third }) Add(target, map.Map, map.Map.Pieces[index]);
 
     // Assert
-    Assert.Equal([PanelMap.Facade, PanelMap.Wood, PanelMap.Wallpaper], target.ByFinish.Keys);
+    Assert.Equal([PanelMap.Facade, PanelMap.Wood, PanelMap.Wallpaper], target.BySurface.Keys);
   }
 
   /// <summary>
@@ -255,7 +255,7 @@ public sealed class PieceRectanglesTests
     // Act + Assert
     Assert.False(PieceRectangles.TryAddFace(target, panel, face));
     Assert.False(PieceRectangles.TryAddFiller(target, filler, data));
-    Assert.Empty(target.ByFinish);
+    Assert.Empty(target.BySurface);
   }
 
   /// <summary>

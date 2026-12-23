@@ -135,9 +135,9 @@ public sealed class HiddenSidesCoverageTests
         if (frame.Sill != null) boxes.Add((BoundsOf(frame.Sill), key));
       }
     }
-    List<LevelRectangle> drawn = visible.ByFinish.Values.SelectMany(group => group).ToList();
+    List<LevelRectangle> drawn = visible.BySurface.Values.SelectMany(group => group).ToList();
     var left = drawn.ToHashSet();
-    return new DrawnGeometry(boxes, drawn, all.ByFinish.Values.SelectMany(group => group).Where(rectangle => !left.Contains(rectangle)).ToList());
+    return new DrawnGeometry(boxes, drawn, all.BySurface.Values.SelectMany(group => group).Where(rectangle => !left.Contains(rectangle)).ToList());
   }
 
   /// <summary>World bounds of a box turned by quarter turns.</summary>
