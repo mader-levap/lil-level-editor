@@ -9,6 +9,27 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 public sealed class UnitRectangleTests
 {
   /// <summary>
+  /// Whatever a rectangle faces, its tangent points to the image's right, and normal × tangent, times the handedness, to the
+  /// image's top. Otherwise relief looks inverted on some sides.
+  /// </summary>
+  [Theory]
+  [MemberData(nameof(LevelRectangleTests.Directions), MemberType = typeof(LevelRectangleTests))]
+  public void Tangent_AnyDirection_FollowsTheImage(Vector3 normal)
+  {
+    // Arrange: Not square, since the scale must not turn the axes.
+    var rectangle = new LevelRectangle(new Vector3(3, -4, 5), normal, 0.5f, 0.1f);
+    var local = new Vector3(UnitRectangle.Tangent.X, UnitRectangle.Tangent.Y, UnitRectangle.Tangent.Z);
+
+    // Act
+    Vector3 tangent = Vector3.Normalize(Vector3.TransformNormal(local, rectangle.ToMatrix()));
+    Vector3 up = UnitRectangle.Tangent.W * Vector3.Cross(rectangle.Normal, tangent);
+
+    // Assert
+    Assert.True((rectangle.Right - tangent).Length() < 1e-5f, $"Right is {rectangle.Right}, the tangent {tangent}.");
+    Assert.True((rectangle.Up - up).Length() < 1e-5f, $"Up is {rectangle.Up}, the bitangent {up}.");
+  }
+
+  /// <summary>
   /// The mesh's bounds, moved to an instance's centre without being turned (as Stride does), hold every rectangle of full
   /// size, whatever it faces.
   /// </summary>

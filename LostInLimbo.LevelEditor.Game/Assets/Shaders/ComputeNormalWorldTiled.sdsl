@@ -1,0 +1,22 @@
+/// <summary>
+/// Samples a normal map by world position (see WorldTiling). Green points up in the image.
+/// </summary>
+/// <remarks>
+/// TTexture: generic LinkType - the texture to sample. TSampler: generic LinkType - its sampler (wrapping).
+/// For instanced, scaled rectangles whose tangent points to the image's right. Returns the decoded normal, so the material's
+/// normal map feature must neither scale it nor compute its z.
+/// </remarks>
+shader ComputeNormalWorldTiled<LinkType TTexture, LinkType TSampler> : ComputeColor, WorldTiling,
+                                                                       DynamicTexture<TTexture, PerMaterial>,
+                                                                       DynamicSampler<TSampler, PerMaterial>
+{
+    override float4 Compute()
+    {
+        float3 normal = Texture.Sample(Sampler, TiledCoordinates()).xyz * 2.0f - 1.0f;
+        // Stride makes these axes from the instance's inverse matrix, so their length is 1 / width and 1 / height. Without
+        // this, relief would be ten times too strong on a strip 0.1 m wide.
+        normal.x /= length(streams.tangentToWorld[0]);
+        normal.y /= length(streams.tangentToWorld[1]);
+        return float4(normal, 1.0f);
+    }
+};

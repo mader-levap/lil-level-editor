@@ -1,10 +1,11 @@
 /// <summary>
-/// TEMPORARY spike: strength of reflection from a specular map for non-metals, and the base colour for metals.
+/// Sets the reflection of a surface from two maps: its strength for non-metals, and metalness.
 /// </summary>
 /// <remarks>
-/// The specular map holds 0 to 1 for a reflection of 0 to 8 %, the range of non-metals; 0.25 is Stride's fixed 2 %.
+/// specularMap: 0 to 1 for a reflection of 0 to 8 %, the range of non-metals; 0.25 is the 2 % of Stride's metalness feature.
+/// metalnessMap: 0 to 1. Metals reflect in the surface's colour and have no matt colour.
 /// </remarks>
-shader SpikeSurfaceSpecularMetalness : IMaterialSurfacePixel
+shader SurfaceSpecularMetalness : IMaterialSurfacePixel
 {
     compose ComputeColor specularMap;
     compose ComputeColor metalnessMap;

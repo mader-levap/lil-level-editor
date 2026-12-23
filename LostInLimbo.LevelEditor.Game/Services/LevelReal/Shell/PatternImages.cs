@@ -32,19 +32,40 @@ public static class PatternImages
   }
 
   /// <summary>
+  /// Reads one image of a pattern. If it can't be used, one pixel stands in for it where there is a neutral one.
+  /// </summary>
+  /// <param name="path">Path of the image.</param>
+  /// <param name="map">Which of a pattern's images it is.</param>
+  /// <param name="warn">Told why an image can't be used. A missing metalness image is normal and not reported.</param>
+  /// <returns>The image and its smaller versions, or its stand-in; null for a colour or metalness image that can't be used.</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static IReadOnlyList<MipmapLevel>? ReadMap(string path, EnPatternMap map, Action<string> warn)
+  {
+    ArgumentNullException.ThrowIfNull(path);
+    ArgumentNullException.ThrowIfNull(warn);
+    if (map == EnPatternMap.Metalness && !File.Exists(path)) return null;
+    if (TryRead(path, PatternMaps.KindOf(map), out IReadOnlyList<MipmapLevel>? levels, out string? problem)) return levels;
+
+    warn(problem);
+    return PatternMaps.NeutralOf(map) is { } neutral ? [new MipmapLevel(1, 1, [neutral])] : null;
+  }
+
+  /// <summary>
   /// Reads an image and makes its mipmaps.
   /// </summary>
   /// <param name="path">Path of a PNG file whose sides are powers of two.</param>
+  /// <param name="kind">What its pixels stand for.</param>
   /// <param name="levels">The image and its smaller versions (<see cref="MipmapChain"/>); null when it can't be used.</param>
   /// <param name="problem">Why it can't be used; null when it can.</param>
   /// <returns>Whether the image can be used.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
-  public static bool TryRead(string path, [NotNullWhen(true)] out IReadOnlyList<MipmapLevel>? levels, [NotNullWhen(false)] out string? problem)
+  public static bool TryRead(string path, EnImageKind kind, [NotNullWhen(true)] out IReadOnlyList<MipmapLevel>? levels,
+                             [NotNullWhen(false)] out string? problem)
   {
     ArgumentNullException.ThrowIfNull(path);
     try
     {
-      levels = MipmapChain.Create(Read(path));
+      levels = MipmapChain.Create(Read(path), kind);
       problem = null;
       return true;
     }
@@ -58,7 +79,7 @@ public static class PatternImages
   }
 
   /// <summary>
-  /// Reads the pixels of an image file.
+  /// Reads the pixels of an image file, as stored.
   /// </summary>
   /// <param name="path">Image file.</param>
   /// <returns>The image.</returns>

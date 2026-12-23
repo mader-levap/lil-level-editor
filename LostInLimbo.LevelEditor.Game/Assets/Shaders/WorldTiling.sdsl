@@ -1,7 +1,12 @@
 /// <summary>
-/// TEMPORARY spike: texture coordinates by world position, as in ComputeColorWorldTiled, shared by all maps of a material.
+/// Texture coordinates by world position, so neighbouring axis-aligned surfaces of any size continue one pattern. Shared by all
+/// maps of a material, which therefore have one size.
 /// </summary>
-shader SpikeWorldTiling : PositionStream4, NormalStream
+/// <remarks>
+/// Surfaces must be axis-aligned. Walls: image up = world up, unmirrored seen from the front.
+/// Floors: image up = world -Z (library north) seen from above. Ceilings: image up = world +Z seen from below.
+/// </remarks>
+shader WorldTiling : PositionStream4, NormalStream
 {
     cbuffer PerMaterial
     {
@@ -20,6 +25,7 @@ shader SpikeWorldTiling : PositionStream4, NormalStream
         }
         else
         {
+            // Exact axis, so interpolation noise in the normal cannot shift the pattern far from the origin.
             float2 axis = round(normal.xz);
             uv = float2(position.x * axis.y - position.z * axis.x, -position.y);
         }

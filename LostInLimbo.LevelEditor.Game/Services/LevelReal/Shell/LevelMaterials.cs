@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 /// <remarks>
 /// A material's colour is a parameter shared by every entity using it, so each colour gets its own
 /// material. Each kind compiles one shader permutation on first use; further colours only add parameters.
-/// See <c>Docs/STRIDE-RENDERING.md</c>, section 1, and section 8 for the textured ones.
+/// See <c>Docs/STRIDE-RENDERING.md</c>, section 1, and sections 8 and 9 for the textured ones.
 /// Owns the pattern textures and disposes them.
 /// </remarks>
 public sealed class LevelMaterials : IDisposable
@@ -25,6 +25,12 @@ public sealed class LevelMaterials : IDisposable
 
   /// <summary>Metalness of all materials (non-metallic).</summary>
   private const float Metalness = 0.0f;
+
+  /// <summary>
+  /// How much the ambient occlusion of patterns also dims lamps and the sun, 0 to 1. None: relief already shades the sides
+  /// that face away from them.
+  /// </summary>
+  private const float DirectOcclusion = 0.0f;
 
   /// <summary>Glossiness of unlit materials: low, so the faint dielectric highlight stays negligible.</summary>
   private const float UnlitGlossiness = 0.0f;
@@ -90,23 +96,24 @@ public sealed class LevelMaterials : IDisposable
 
   /// <summary>
   /// Gets a lit material like <see cref="EnMaterialKind.Standard"/> with a tinted pattern, creating it on first request.
-  /// The pattern follows the world position, so it runs on across surfaces of any size; they must be aligned with the world's
-  /// axes.
+  /// The pattern has relief, roughness, ambient occlusion and strength of reflection from images of its own, and metalness if
+  /// there is one (<see cref="PatternMaps"/>). It follows the world position, so it runs on across surfaces of any size; they
+  /// must be aligned with the world's axes and drawn as instances of <see cref="LevelMeshes.UnitRectangle"/>.
   /// </summary>
-  /// <param name="file">File name of the pattern image (see <see cref="PatternImages"/>).</param>
+  /// <param name="file">File name of the pattern's colour image (see <see cref="PatternImages"/>).</param>
   /// <param name="sizeMetres">Edge length of one repeat, metres.</param>
   /// <param name="tint">Colour (sRGB) the pattern is multiplied by.</param>
-  /// <returns>Shared material, do not change its parameters; the flat one of the tint when the image can't be used.</returns>
+  /// <returns>Shared material, do not change its parameters; the flat one of the tint when the colour image can't be used.</returns>
   /// <exception cref="ObjectDisposedException">The cache was disposed.</exception>
   public Material GetTextured(string file, float sizeMetres, Color tint)
   {
-    if (_textures.Get(file) is not { } texture) return Get(EnMaterialKind.Standard, tint);
+    if (_textures.Get(file, EnPatternMap.Color) is not { } color) return Get(EnMaterialKind.Standard, tint);
     if (_texturedCache.TryGetValue((file, sizeMetres, tint), out Material? material)) return material;
 
-    var descriptor = new MaterialDescriptor { Attributes = StandardAttributes(TiledPattern(texture, tint)) };
+    var descriptor = new MaterialDescriptor { Attributes = PatternAttributes(file, color, tint) };
     material = Material.New(_graphicsDevice, descriptor, _content);
     // A parameter, not part of the shader: every other size would compile a shader of its own.
-    foreach (MaterialPass pass in material.Passes) pass.Parameters.Set(ComputeColorWorldTiledKeys.TextureSize, sizeMetres);
+    foreach (MaterialPass pass in material.Passes) pass.Parameters.Set(WorldTilingKeys.TextureSize, sizeMetres);
     _texturedCache[(file, sizeMetres, tint)] = material;
     return material;
   }
@@ -117,20 +124,79 @@ public sealed class LevelMaterials : IDisposable
   public void Dispose() => _textures.Dispose();
 
   /// <summary>
-  /// Creates the colour of a tinted pattern, placed by the shader <c>ComputeColorWorldTiled</c>.
+  /// Creates the attributes of a lit surface with all images of a pattern.
   /// </summary>
-  /// <param name="texture">Pattern.</param>
-  /// <param name="tint">Colour (sRGB).</param>
-  /// <returns>The colour source.</returns>
-  private static ComputeBinaryColor TiledPattern(Texture texture, Color tint)
+  /// <param name="file">File name of the pattern's colour image.</param>
+  /// <param name="color">Texture of the colour image.</param>
+  /// <param name="tint">Colour (sRGB) it is multiplied by.</param>
+  /// <returns>Material attributes.</returns>
+  private MaterialAttributes PatternAttributes(string file, Texture color, Color tint)
+  {
+    IComputeScalar metalness = _textures.Get(file, EnPatternMap.Metalness) is { } map ? TiledValue(map) : new ComputeFloat(Metalness);
+    return new MaterialAttributes
+    {
+      Diffuse = new MaterialDiffuseMapFeature(new ComputeBinaryColor(TiledColor("ComputeColorWorldTiled", color), new ComputeColor(tint), BinaryOperator.Multiply)),
+      DiffuseModel = new MaterialDiffuseLambertModelFeature(),
+      // The shader returns the finished normal.
+      Surface = new MaterialNormalMapFeature(TiledColor("ComputeNormalWorldTiled", RequiredMap(file, EnPatternMap.Normal))) { ScaleAndBias = false, IsXYNormal = false },
+      MicroSurface = new MaterialGlossinessMapFeature(TiledValue(RequiredMap(file, EnPatternMap.Roughness))) { Invert = true },
+      Specular = new SpecularMetalnessFeature { SpecularMap = TiledValue(RequiredMap(file, EnPatternMap.Specular)), MetalnessMap = metalness },
+      SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
+      Occlusion = new MaterialOcclusionMapFeature
+      {
+        AmbientOcclusionMap = TiledValue(RequiredMap(file, EnPatternMap.Occlusion)),
+        DirectLightingFactor = new ComputeFloat(DirectOcclusion),
+        CavityMap = null,
+      },
+    };
+  }
+
+  /// <summary>
+  /// Gets an image of a pattern that has a stand-in.
+  /// </summary>
+  /// <param name="file">File name of the pattern's colour image.</param>
+  /// <param name="map">Image.</param>
+  /// <returns>The shared texture.</returns>
+  /// <exception cref="InvalidOperationException">The image has no stand-in and can't be used.</exception>
+  private Texture RequiredMap(string file, EnPatternMap map) =>
+    _textures.Get(file, map) ?? throw new InvalidOperationException($"{map} of {file} has no stand-in.");
+
+  /// <summary>
+  /// Creates a colour or normal that a shader reads from a texture by world position.
+  /// </summary>
+  /// <param name="shader">Shader with a texture and a sampler as parameters.</param>
+  /// <param name="texture">Texture.</param>
+  /// <returns>The source.</returns>
+  private static ComputeShaderClassColor TiledColor(string shader, Texture texture)
+  {
+    var source = new ComputeShaderClassColor { MixinReference = shader };
+    AddTexture(source.Generics, texture);
+    return source;
+  }
+
+  /// <summary>
+  /// Creates a number that is read from a texture's red channel by world position.
+  /// </summary>
+  /// <param name="texture">Texture.</param>
+  /// <returns>The source.</returns>
+  private static ComputeShaderClassScalar TiledValue(Texture texture)
+  {
+    var source = new ComputeShaderClassScalar { MixinReference = "ComputeColorWorldTiled" };
+    AddTexture(source.Generics, texture);
+    return source;
+  }
+
+  /// <summary>
+  /// Fills in the parameters of a tiling shader, in the order of its declaration.
+  /// </summary>
+  /// <param name="parameters">Parameters.</param>
+  /// <param name="texture">Texture.</param>
+  private static void AddTexture(ComputeColorParameters parameters, Texture texture)
   {
     var parameter = new ComputeColorParameterTexture();
     parameter.Texture.Texture = texture;
-    var pattern = new ComputeShaderClassColor { MixinReference = "ComputeColorWorldTiled" };
-    // In the order of the shader's parameters.
-    pattern.Generics.Add("TTexture", parameter);
-    pattern.Generics.Add("TSampler", new ComputeColorParameterSampler());
-    return new ComputeBinaryColor(pattern, new ComputeColor(tint), BinaryOperator.Multiply);
+    parameters.Add("TTexture", parameter);
+    parameters.Add("TSampler", new ComputeColorParameterSampler());
   }
 
   /// <summary>

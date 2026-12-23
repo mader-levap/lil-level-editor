@@ -6,8 +6,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <summary>
 /// Pattern of a finish: a grey image, tinted with the finish's colour.
 /// </summary>
-/// <param name="File">File name of the image (see <see cref="Shell.PatternImages"/>).</param>
-/// <param name="SizeMetres">Edge length of one repeat of the image, metres.</param>
+/// <param name="File">File name of its colour image; its other images are named after it (see <see cref="Shell.PatternMaps"/>).</param>
+/// <param name="SizeMetres">Edge length of one repeat of the images, metres.</param>
 public sealed record FinishPattern(string File, float SizeMetres);
 
 /// <summary>

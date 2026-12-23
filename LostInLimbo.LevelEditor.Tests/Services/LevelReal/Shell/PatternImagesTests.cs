@@ -1,4 +1,5 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Shell;
 
@@ -25,7 +26,7 @@ public sealed class PatternImagesTests : IDisposable
   private static void AssertRefused(string path)
   {
     // Act
-    bool isRead = PatternImages.TryRead(path, out IReadOnlyList<MipmapLevel>? levels, out string? problem);
+    bool isRead = PatternImages.TryRead(path, EnImageKind.Color, out IReadOnlyList<MipmapLevel>? levels, out string? problem);
 
     // Assert
     Assert.False(isRead);
@@ -69,6 +70,60 @@ public sealed class PatternImagesTests : IDisposable
 
     // Act + Assert
     AssertRefused(Write("Odd.png", odd));
+  }
+
+  /// <summary>
+  /// A missing or damaged extra image is reported and replaced by one neutral pixel.
+  /// </summary>
+  [Theory]
+  [InlineData(EnPatternMap.Normal, 128, 128, 255)]
+  [InlineData(EnPatternMap.Roughness, 179, 179, 179)]
+  [InlineData(EnPatternMap.Occlusion, 255, 255, 255)]
+  [InlineData(EnPatternMap.Specular, 64, 64, 64)]
+  public void ReadMap_UnusableExtraImage_GivesNeutralPixel(EnPatternMap map, byte red, byte green, byte blue)
+  {
+    foreach (string path in new[] { Path.Combine(_folder, "Missing.png"), Write("Text.png", "This is no image."u8.ToArray()) })
+    {
+      // Arrange
+      var problems = new List<string>();
+
+      // Act
+      IReadOnlyList<MipmapLevel>? levels = PatternImages.ReadMap(path, map, problems.Add);
+
+      // Assert
+      Assert.Equal([new Color(red, green, blue, byte.MaxValue)], Assert.Single(levels!).Pixels);
+      Assert.Contains(Path.GetFileName(path), Assert.Single(problems));
+    }
+  }
+
+  /// <summary>
+  /// A missing colour image is reported and has no stand-in, so the finish falls back to its flat colour.
+  /// </summary>
+  [Fact]
+  public void ReadMap_MissingColor_ReportsAndGivesNothing()
+  {
+    // Arrange
+    var problems = new List<string>();
+
+    // Act + Assert
+    Assert.Null(PatternImages.ReadMap(Path.Combine(_folder, "Missing.png"), EnPatternMap.Color, problems.Add));
+    Assert.Single(problems);
+  }
+
+  /// <summary>
+  /// A pattern without a metalness image is normal and not reported; a damaged one is.
+  /// </summary>
+  [Fact]
+  public void ReadMap_Metalness_IsOptional()
+  {
+    // Arrange
+    var problems = new List<string>();
+
+    // Act + Assert
+    Assert.Null(PatternImages.ReadMap(Path.Combine(_folder, "Missing_M.png"), EnPatternMap.Metalness, problems.Add));
+    Assert.Empty(problems);
+    Assert.Null(PatternImages.ReadMap(Write("Text_M.png", "This is no image."u8.ToArray()), EnPatternMap.Metalness, problems.Add));
+    Assert.Single(problems);
   }
 
   /// <summary>

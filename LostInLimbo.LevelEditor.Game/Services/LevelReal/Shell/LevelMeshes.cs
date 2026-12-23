@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core;
 using Stride.Core.Mathematics;
@@ -20,6 +21,18 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 /// <remarks>Owns the GPU buffers of the generated models and disposes them.</remarks>
 public sealed class LevelMeshes : IDisposable
 {
+  /// <summary>Vertex of <see cref="UnitRectangle"/>. The order of the fields is that of <see cref="RectangleLayout"/>.</summary>
+  /// <param name="Position">Position, metres.</param>
+  /// <param name="Normal">Normal.</param>
+  /// <param name="TextureCoordinate">Texture coordinates, from the top left corner.</param>
+  /// <param name="Tangent">Tangent for normal maps; W = handedness.</param>
+  [StructLayout(LayoutKind.Sequential, Pack = 4)]
+  private readonly record struct RectangleVertex(Vector3 Position, Vector3 Normal, Vector2 TextureCoordinate, Vector4 Tangent);
+
+  /// <summary>Layout of <see cref="RectangleVertex"/>.</summary>
+  private static readonly VertexDeclaration RectangleLayout = new(VertexElement.Position<Vector3>(), VertexElement.Normal<Vector3>(),
+    VertexElement.TextureCoordinate<Vector2>(), VertexElement.Tangent<Vector4>());
+
   /// <summary>Services used to generate procedural models.</summary>
   private readonly IServiceRegistry _services;
 
@@ -347,8 +360,9 @@ public sealed class LevelMeshes : IDisposable
       ?? throw new InvalidOperationException("LevelMeshes: the graphics device does not exist yet.");
 
     // Texture coordinates run from the top left corner, like an image.
-    VertexPositionNormalTexture[] vertices = Conversion.UnitRectangle.Corners
-      .Select(corner => new VertexPositionNormalTexture(corner, Conversion.UnitRectangle.Normal, new Vector2(corner.X + 0.5f, 0.5f - corner.Y)))
+    RectangleVertex[] vertices = Conversion.UnitRectangle.Corners
+      .Select(corner => new RectangleVertex(corner, Conversion.UnitRectangle.Normal, new Vector2(corner.X + 0.5f, 0.5f - corner.Y),
+                                            Conversion.UnitRectangle.Tangent))
       .ToArray();
     ushort[] indices = [.. Conversion.UnitRectangle.Indices];
     Buffer vertexBuffer = Buffer.Vertex.New(graphicsDevice, vertices, GraphicsResourceUsage.Immutable);
@@ -363,7 +377,7 @@ public sealed class LevelMeshes : IDisposable
       {
         PrimitiveType = PrimitiveType.TriangleList,
         DrawCount = indices.Length,
-        VertexBuffers = [new VertexBufferBinding(vertexBuffer, VertexPositionNormalTexture.Layout, vertices.Length)],
+        VertexBuffers = [new VertexBufferBinding(vertexBuffer, RectangleLayout, vertices.Length)],
         IndexBuffer = new IndexBufferBinding(indexBuffer, is32Bit: false, indices.Length),
       },
       BoundingBox = Conversion.UnitRectangle.MeshBounds,

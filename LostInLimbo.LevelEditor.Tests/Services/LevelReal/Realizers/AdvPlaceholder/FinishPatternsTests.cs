@@ -72,7 +72,7 @@ public sealed class FinishPatternsTests
     foreach (FinishPattern pattern in FinishPatterns.All)
     {
       // Act
-      bool isRead = PatternImages.TryRead(PatternImages.ResolvePath(pattern.File), out IReadOnlyList<MipmapLevel>? levels, out string? problem);
+      bool isRead = PatternImages.TryRead(PatternImages.ResolvePath(pattern.File), EnImageKind.Color, out IReadOnlyList<MipmapLevel>? levels, out string? problem);
 
       // Assert
       Assert.True(isRead, problem);
@@ -83,5 +83,90 @@ public sealed class FinishPatternsTests
       float brightness = MathUtil.SRgbToLinear(average.Pixels[0].R / (float)byte.MaxValue);
       Assert.True(brightness >= MinBrightness, $"{pattern.File} is too dark: {brightness:0.00}.");
     }
+  }
+
+  /// <summary>
+  /// Every pattern has all its other images too, as large as the colour image. (Metalness is optional.)
+  /// </summary>
+  [Theory]
+  [InlineData(EnPatternMap.Normal)]
+  [InlineData(EnPatternMap.Roughness)]
+  [InlineData(EnPatternMap.Occlusion)]
+  [InlineData(EnPatternMap.Specular)]
+  public void All_ExtraImagesFitTheColorImage(EnPatternMap map)
+  {
+    foreach (FinishPattern pattern in FinishPatterns.All)
+    {
+      // Act
+      MipmapLevel color = Read(pattern, EnPatternMap.Color), image = Read(pattern, map);
+
+      // Assert
+      Assert.Equal((color.Width, color.Height), (image.Width, image.Height));
+      if (map != EnPatternMap.Normal)
+        Assert.All(image.Pixels, pixel => Assert.True(pixel.R == pixel.G && pixel.G == pixel.B, $"{pattern.File}, {map}: {pixel} isn't grey."));
+    }
+  }
+
+  /// <summary>
+  /// Normals have length 1, point out of the surface and are flat on average, so a pattern doesn't look tilted.
+  /// </summary>
+  [Fact]
+  public void All_NormalsAreValid()
+  {
+    foreach (FinishPattern pattern in FinishPatterns.All)
+    {
+      // Act
+      Vector3[] normals = Read(pattern, EnPatternMap.Normal).Pixels
+        .Select(pixel => new Vector3(pixel.R, pixel.G, pixel.B) / 127.5f - Vector3.One).ToArray();
+      Vector3 average = normals.Aggregate(Vector3.Zero, (sum, normal) => sum + normal) / normals.Length;
+
+      // Assert
+      Assert.All(normals, normal => Assert.True(MathF.Abs(normal.Length() - 1.0f) < 0.02f && normal.Z > 0, $"{pattern.File}: normal {normal}."));
+      Assert.True(MathF.Abs(average.X) < MaxTilt && MathF.Abs(average.Y) < MaxTilt, $"{pattern.File}: average normal {average}.");
+    }
+  }
+
+  /// <summary>
+  /// Green points up: walking up the image, a surface that rises has less green. Relief that rises to the right and then up
+  /// must reach the same height as up and then right, which only holds for the right sign of green.
+  /// </summary>
+  [Fact]
+  public void All_GreenPointsUp()
+  {
+    foreach (FinishPattern pattern in FinishPatterns.All.Where(pattern => pattern != FinishPatterns.Plain && pattern.File != "Wallpaper.png"))
+    {
+      // Arrange
+      MipmapLevel image = Read(pattern, EnPatternMap.Normal);
+      Vector2 Slope(int x, int y)
+      {
+        Color pixel = image.Pixels[y * image.Width + x];
+        Vector3 normal = new Vector3(pixel.R, pixel.G, pixel.B) / 127.5f - Vector3.One;
+        return new Vector2(-normal.X, -normal.Y) / MathF.Max(normal.Z, 0.1f);
+      }
+
+      // Act: How badly both ways disagree, with green up and with green down.
+      double errorUp = 0.0, errorDown = 0.0;
+      for (int y = 2; y < image.Height - 2; y++)
+        for (int x = 2; x < image.Width - 2; x++)
+        {
+          float rightAlongUp = Slope(x, y - 2).X - Slope(x, y + 2).X, upAlongRight = Slope(x + 2, y).Y - Slope(x - 2, y).Y;
+          errorUp += Math.Pow(rightAlongUp - upAlongRight, 2);
+          errorDown += Math.Pow(rightAlongUp + upAlongRight, 2);
+        }
+
+      // Assert
+      Assert.True(errorUp < 0.5 * errorDown, $"{pattern.File}: error {errorUp:0.0} with green up, {errorDown:0.0} with green down.");
+    }
+  }
+
+  /// <summary>Greatest sideways component of a pattern's average normal.</summary>
+  private const float MaxTilt = 0.05f;
+
+  /// <summary>Reads an image of a pattern, without its smaller versions.</summary>
+  private static MipmapLevel Read(FinishPattern pattern, EnPatternMap map)
+  {
+    string path = PatternImages.ResolvePath(PatternMaps.FileOf(pattern.File, map));
+    Assert.True(PatternImages.TryRead(path, PatternMaps.KindOf(map), out IReadOnlyList<MipmapLevel>? levels, out string? problem), problem);
+    return levels![0];
   }
 }

@@ -47,9 +47,5 @@
     <!-- Patterns of level surfaces, loaded by Services/LevelReal/Shell/PatternImages.cs. Same pattern as icons. -->
     <None Remove="Resources\Game\AdvPlaceholder\**" />
     <None Include="Resources\Game\AdvPlaceholder\**\*.png" Link="LevelContent\AdvPlaceholder\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-
-    <!-- TEMPORARY: textures of the surface detail spike (Spike/, UNDERTAKING_03b P7.1). -->
-    <None Remove="Spike\Textures\**" />
-    <None Include="Spike\Textures\*.png;Resources\Graphics\Textures\Test\Normals\TN_*.png" Link="SpikeContent\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

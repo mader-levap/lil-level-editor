@@ -15,6 +15,12 @@ public static class UnitRectangle
   /// <summary>Direction the rectangle faces.</summary>
   public static readonly Vector3 Normal = Vector3.UnitZ;
 
+  /// <summary>
+  /// Tangent for normal maps: the image's right. W = 1 means that the image's up is normal × tangent, for maps whose green
+  /// points up.
+  /// </summary>
+  public static readonly Vector4 Tangent = new(1.0f, 0.0f, 0.0f, 1.0f);
+
   /// <summary>Corners: top left, top right, bottom right, bottom left, as seen from the front.</summary>
   public static readonly IReadOnlyList<Vector3> Corners =
     [new(-Half, Half, 0.0f), new(Half, Half, 0.0f), new(Half, -Half, 0.0f), new(-Half, -Half, 0.0f)];

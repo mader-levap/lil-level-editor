@@ -20,7 +20,7 @@ public sealed class PatternTextures : IDisposable
   /// <summary>Gets told about each image that can't be used.</summary>
   private readonly Action<string> _warn;
 
-  /// <summary>Loaded textures by file name; null for an image that can't be used, so it is reported only once.</summary>
+  /// <summary>Loaded textures by file name, also stand-ins and null, so an image that can't be used is reported only once.</summary>
   private readonly Dictionary<string, Texture?> _textures = new(StringComparer.Ordinal);
 
   /// <summary>Whether <see cref="Dispose"/> has run.</summary>
@@ -39,19 +39,21 @@ public sealed class PatternTextures : IDisposable
   }
 
   /// <summary>
-  /// Gets the texture of an image.
+  /// Gets the texture of one image of a pattern.
   /// </summary>
-  /// <param name="file">File name, for example <c>Plain.png</c>.</param>
-  /// <returns>The shared texture; null when the image can't be used.</returns>
+  /// <param name="colorFile">File name of the pattern's colour image, for example <c>Plain.png</c>.</param>
+  /// <param name="map">Which of the pattern's images.</param>
+  /// <returns>
+  /// The shared texture, or a neutral one when the image can't be used; null for a colour or metalness image that can't.
+  /// </returns>
   /// <exception cref="ObjectDisposedException">The set was disposed.</exception>
-  public Texture? Get(string file)
+  public Texture? Get(string colorFile, EnPatternMap map)
   {
     ObjectDisposedException.ThrowIf(_disposed, this);
+    string file = PatternMaps.FileOf(colorFile, map);
     if (_textures.TryGetValue(file, out Texture? texture)) return texture;
 
-    if (PatternImages.TryRead(PatternImages.ResolvePath(file), out IReadOnlyList<MipmapLevel>? levels, out string? problem))
-      texture = Create(levels);
-    else _warn(problem);
+    if (PatternImages.ReadMap(PatternImages.ResolvePath(file), map, _warn) is { } levels) texture = Create(levels, PatternMaps.KindOf(map));
     _textures[file] = texture;
     return texture;
   }
@@ -72,9 +74,11 @@ public sealed class PatternTextures : IDisposable
   /// Creates a texture with all its mipmaps.
   /// </summary>
   /// <param name="levels">Levels from <see cref="MipmapChain"/>.</param>
+  /// <param name="kind">What the pixels stand for: only colours are sRGB.</param>
   /// <returns>The texture.</returns>
-  private Texture Create(IReadOnlyList<MipmapLevel> levels)
+  private Texture Create(IReadOnlyList<MipmapLevel> levels, EnImageKind kind)
   {
+    PixelFormat format = kind == EnImageKind.Color ? PixelFormat.R8G8B8A8_UNorm_SRgb : PixelFormat.R8G8B8A8_UNorm;
     var handles = new GCHandle[levels.Count];
     var boxes = new DataBox[levels.Count];
     try
@@ -85,7 +89,7 @@ public sealed class PatternTextures : IDisposable
         handles[index] = GCHandle.Alloc(level.Pixels, GCHandleType.Pinned); // Stride reads the pixels through pointers
         boxes[index] = new DataBox(handles[index].AddrOfPinnedObject(), level.Width * PixelBytes, level.Pixels.Length * PixelBytes);
       }
-      return Texture.New2D(_graphicsDevice, levels[0].Width, levels[0].Height, boxes.Length, PixelFormat.R8G8B8A8_UNorm_SRgb, boxes,
+      return Texture.New2D(_graphicsDevice, levels[0].Width, levels[0].Height, boxes.Length, format, boxes,
                            TextureFlags.ShaderResource, 1, GraphicsResourceUsage.Immutable);
     }
     finally

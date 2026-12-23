@@ -205,11 +205,11 @@ Used in E5c: `Ui/Main/WorldLabelsScript` is added to the `UiMain` entity **in co
 
 Research for UNDERTAKING_03b, phase P1 (2026-12-22), on Stride **4.4.4**. Everything here ran in the app unless marked otherwise. The spike was removed in P3; its code is in git, in `LostInLimbo.LevelEditor.Game/Spike/` and `Assets/Spike/` (shader) of commit `a5da215`. To run it there, set the environment variable `LIL_SPIKE` to an output folder and start the editor: it writes images and `report.txt` there and closes itself. `LIL_SPIKE_ONLY=3,5` runs only those checks.
 
-The rectangle and the instanced groups are now real code: `LevelRectangle` and `UnitRectangle` (`Services/LevelReal/Conversion/`), `LevelMeshes.UnitRectangle`, `RectangleInstances` and `LevelEntities.SpawnRectangles` (`Services/LevelReal/Shell/`). `AdvPlaceholderRealizer` draws walls, slabs and fillers with them since P4. Since P5 the rest is real code as well: the shader (`Assets/Shaders/ComputeColorWorldTiled.sdsl`), its material (`LevelMaterials.GetTextured`), and the PNG loading (`PatternImages`, `MipmapChain` and `PatternTextures` in `Services/LevelReal/Shell/`).
+The rectangle and the instanced groups are now real code: `LevelRectangle` and `UnitRectangle` (`Services/LevelReal/Conversion/`), `LevelMeshes.UnitRectangle`, `RectangleInstances` and `LevelEntities.SpawnRectangles` (`Services/LevelReal/Shell/`). `AdvPlaceholderRealizer` draws walls, slabs and fillers with them since P4. Since P5 the rest is real code as well: the shader (`Assets/Shaders/ComputeColorWorldTiled.sdsl`, since P7 on top of `WorldTiling.sdsl`), its material (`LevelMaterials.GetTextured`), and the PNG loading (`PatternImages`, `MipmapChain` and `PatternTextures` in `Services/LevelReal/Shell/`).
 
 ### Custom shader in a material built in code
 
-- A `.sdsl` file under `Assets/` is compiled without being an asset itself. No Game Studio step is needed. The build also generates a class with its parameter keys (`ComputeColorWorldTiledKeys.TextureSize`).
+- A `.sdsl` file under `Assets/` is compiled without being an asset itself. No Game Studio step is needed. The build also generates a class with its parameter keys (`WorldTilingKeys.TextureSize`).
 - The shader inherits `ComputeColor` and overrides `Compute()`. `PositionStream4` gives `streams.PositionWS`, `NormalStream` gives `streams.meshNormalWS`; both are correct for instances too. `DynamicTexture<TTexture, PerMaterial>` and `DynamicSampler<TSampler, PerMaterial>` bind texture and sampler.
 - In the material it is a `ComputeShaderClassColor`; `ComputeBinaryColor` multiplies it by the tint:
 
@@ -223,7 +223,7 @@ The rectangle and the instanced groups are now real code: `LevelRectangle` and `
   ```
 
 - **Pass the `ContentManager` to `Material.New`.** Without it the first draw crashes with a `NullReferenceException` in `DescriptorSet.Record`: the specular feature's own lookup texture then stays an unloaded stand-in.
-- **A value declared in `cbuffer PerMaterial` can change at run time**, per material and without a new shader: `material.Passes[0].Parameters.Set(ComputeColorWorldTiledKeys.TextureSize, 2.0f)`. It shows in the next frame.
+- **A value declared in `cbuffer PerMaterial` can change at run time**, per material and without a new shader: `material.Passes[0].Parameters.Set(WorldTilingKeys.TextureSize, 2.0f)`. It shows in the next frame.
 - The first draw waits until the shader is compiled. With an empty cache the app started about 3 s later; there were no frames with a stand-in effect.
 - The generated key class has no XML comments, so the build shows two CS1591 warnings per shader parameter file. A rule for that file in `.editorconfig` has no effect.
 
@@ -280,7 +280,9 @@ entity.Add(new InstancingComponent { Type = instances });
 
 ## 9. Surface detail: normals, roughness, specular, ambient occlusion
 
-Checked in 03b, P7.1 (Stride 4.4.4) with the temporary spike `LostInLimbo.LevelEditor.Game/Spike/DetailSpike*.cs`, on the instanced rectangles of section 8. The results as a table are in `UNDERTAKING_03b.md`, "Checked in P7.1".
+Checked in 03b, P7.1 (Stride 4.4.4) with a temporary spike, on the instanced rectangles of section 8. The results as a table are in `UNDERTAKING_03b.md`, "Checked in P7.1". The spike was removed in P7.2; its code is in git, in `LostInLimbo.LevelEditor.Game/Spike/` and `Assets/Spike/` of commit `f3f340b`, and runs like the one of section 8.
+
+Except for screen-space AO, all of it is real code since P7.2: `LevelMaterials.GetTextured` builds the material, `PatternMaps` names the images, and the shaders are `WorldTiling`, `ComputeColorWorldTiled`, `ComputeNormalWorldTiled` and `SurfaceSpecularMetalness` in `Assets/Shaders/`.
 
 ### Normal map
 
@@ -300,11 +302,12 @@ Checked in 03b, P7.1 (Stride 4.4.4) with the temporary spike `LostInLimbo.LevelE
 
 - `MaterialGlossinessMapFeature { Invert = true }` takes a roughness map. A glossiness of 0.3 is a roughness of 0.7.
 - With `MaterialMetalnessMapFeature` at 0, a surface reflects 2 %. `MaterialSpecularMapFeature` takes strength and colour from a map; a map of 2 % gives the same picture.
-- **A material takes only one of the two:** both features go into `MaterialAttributes.Specular`. Both only set `matSpecular` (metalness also darkens `matDiffuse`), so a feature of our own can read both maps (spike `SpikeSpecularMetalnessFeature`):
-  - a class derived from `MaterialFeature` that implements `IMaterialSpecularFeature` and adds a shader derived from `IMaterialSurfacePixel` with two `ComputeColor` compositions;
+- **A material takes only one of the two:** both features go into `MaterialAttributes.Specular`. Both only set `matSpecular` (metalness also darkens `matDiffuse`), so a feature of our own can read both maps (`SpecularMetalnessFeature`):
+  - a class derived from `MaterialFeature` that implements `IMaterialSpecularFeature` and adds a shader derived from `IMaterialSurfacePixel` with two `ComputeColor` compositions. It needs a constructor without parameters, or the build warns (STRDIAG010);
   - in the shader, `matSpecular = lerp(0.08 * strength, matDiffuse, metalness)` and `matDiffuse = lerp(matDiffuse, 0, metalness)`;
   - it equals Stride's metalness feature at a strength of 0.25 (2 %), at most 1/255 apart. A constant `ComputeFloat` works in place of either map.
-- **The skybox is reflected indoors too,** since nothing blocks it. The smoother a floor, the more grey-blue it gets at a flat angle.
+- **The skybox is reflected indoors too,** since nothing blocks it. The smoother a floor, the more grey-blue it gets at a flat angle. Our wooden floor needs a roughness of 0.6 or more to stay brown.
+- **Steep relief catches light on walls that face away from the lamp or the sun.** Limit slopes to about 45° when making normal maps.
 
 ### Ambient occlusion
 
@@ -317,6 +320,7 @@ Checked in 03b, P7.1 (Stride 4.4.4) with the temporary spike `LostInLimbo.LevelE
 
 - Only the colour image is sRGB. Load the others as `R8G8B8A8_UNorm` and average their mipmaps as plain numbers.
 - Several maps can use the same tiling shader in one material. Put the coordinates and `TextureSize` into a base shader with a `stage` parameter: one key then sets it for all of them.
+- Averaging opposite normals can leave almost nothing, only rounding noise. `MipmapChain` makes such pixels flat instead of stretching the noise to length 1.
 
 ## Links
 

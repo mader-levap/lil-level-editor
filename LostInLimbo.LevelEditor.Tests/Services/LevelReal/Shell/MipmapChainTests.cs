@@ -23,7 +23,7 @@ public sealed class MipmapChainTests
     Array.Fill(pixels, color);
 
     // Act
-    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(16, 16, pixels));
+    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(16, 16, pixels), EnImageKind.Color);
 
     // Assert
     Assert.All(levels, level => Assert.All(level.Pixels, pixel => Assert.Equal(color, pixel)));
@@ -39,11 +39,91 @@ public sealed class MipmapChainTests
     Color[] pixels = Enumerable.Range(0, 8 * 8).Select(index => (index % 8 + index / 8) % 2 == 0 ? Color.Black : Color.White).ToArray();
 
     // Act
-    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(8, 8, pixels));
+    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(8, 8, pixels), EnImageKind.Color);
 
     // Assert
     var grey = new Color(HalfLight, HalfLight, HalfLight, byte.MaxValue);
     Assert.All(levels.Skip(1), level => Assert.All(level.Pixels, pixel => Assert.Equal(grey, pixel)));
+  }
+
+  /// <summary>
+  /// Plain numbers are averaged as stored: half of 255 is 128, not the value for half the light.
+  /// </summary>
+  [Fact]
+  public void Create_CheckerboardOfNumbers_AveragesStoredValues()
+  {
+    // Arrange
+    Color[] pixels = Enumerable.Range(0, 4 * 4).Select(index => (index % 4 + index / 4) % 2 == 0 ? Color.Black : Color.White).ToArray();
+
+    // Act
+    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(4, 4, pixels), EnImageKind.Data);
+
+    // Assert
+    Assert.All(levels.Skip(1), level => Assert.All(level.Pixels, pixel => Assert.Equal(new Color(128, 128, 128, 255), pixel)));
+  }
+
+  /// <summary>
+  /// Slopes that face each other average to a flat surface, and the average keeps length 1.
+  /// </summary>
+  [Fact]
+  public void Create_OpposingNormals_BecomeFlat()
+  {
+    // Arrange: 60° to the right and 60° to the left, so that the plain average would be only half as long.
+    Color right = Stored(0.866f, 0.0f, 0.5f), left = Stored(-0.866f, 0.0f, 0.5f);
+
+    // Act
+    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(2, 2, [right, left, right, left]), EnImageKind.Normal);
+
+    // Assert
+    AssertNormal(new Vector3(0, 0, 1), levels[1].Pixels[0]);
+  }
+
+  /// <summary>
+  /// Two flat pixels and two that lean upwards average to the direction halfway between, not to a shorter vector.
+  /// </summary>
+  [Fact]
+  public void Create_MixedNormals_KeepLengthOne()
+  {
+    // Arrange: Green is up.
+    Color flat = Stored(0, 0, 1), up = Stored(0, 1, 0);
+
+    // Act
+    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(2, 2, [flat, up, up, flat]), EnImageKind.Normal);
+
+    // Assert
+    AssertNormal(new Vector3(0, 0.7071f, 0.7071f), levels[1].Pixels[0]);
+  }
+
+  /// <summary>
+  /// Normals that cancel each other have no direction; the surface then counts as flat.
+  /// </summary>
+  [Fact]
+  public void Create_CancellingNormals_BecomeFlat()
+  {
+    // Act
+    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(
+      new MipmapLevel(2, 2, [Stored(1, 0, 0), Stored(-1, 0, 0), Stored(0, 1, 0), Stored(0, -1, 0)]), EnImageKind.Normal);
+
+    // Assert
+    AssertNormal(new Vector3(0, 0, 1), levels[1].Pixels[0]);
+  }
+
+  /// <summary>
+  /// An unknown kind of image is refused.
+  /// </summary>
+  [Fact]
+  public void Create_UnknownKind_Throws()
+    => Assert.Throws<ArgumentOutOfRangeException>(() => MipmapChain.Create(new MipmapLevel(1, 1, new Color[1]), (EnImageKind)99));
+
+  /// <summary>Stores a normal as a pixel.</summary>
+  private static Color Stored(float x, float y, float z) =>
+    new((byte)MathF.Round(127.5f + 127.5f * x), (byte)MathF.Round(127.5f + 127.5f * y), (byte)MathF.Round(127.5f + 127.5f * z));
+
+  /// <summary>Asserts that a pixel holds a normal, up to one step of its channels.</summary>
+  private static void AssertNormal(Vector3 expected, Color pixel)
+  {
+    Vector3 actual = new Vector3(pixel.R, pixel.G, pixel.B) / 127.5f - Vector3.One;
+    Assert.True((expected - actual).Length() < 0.02f, $"Expected {expected}, got {actual}.");
   }
 
   /// <summary>
@@ -57,7 +137,7 @@ public sealed class MipmapChainTests
     Color[] pixels = Enumerable.Range(0, 4 * 4).Select(index => corners[index / 8 * 2 + index % 4 / 2]).ToArray();
 
     // Act
-    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(4, 4, pixels));
+    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(4, 4, pixels), EnImageKind.Color);
 
     // Assert: Unchanged, then one pixel per corner, then half the light of white (two of four pixels light each channel).
     Assert.Same(pixels, levels[0].Pixels);
@@ -72,12 +152,12 @@ public sealed class MipmapChainTests
   public void Create_HasAllLevelsDownToOnePixel()
   {
     // Act
-    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(8, 2, new Color[16]));
+    IReadOnlyList<MipmapLevel> levels = MipmapChain.Create(new MipmapLevel(8, 2, new Color[16]), EnImageKind.Color);
 
     // Assert
     Assert.Equal([(8, 2), (4, 1), (2, 1), (1, 1)], levels.Select(level => (level.Width, level.Height)));
     Assert.All(levels, level => Assert.Equal(level.Width * level.Height, level.Pixels.Length));
-    Assert.Single(MipmapChain.Create(new MipmapLevel(1, 1, new Color[1])));
+    Assert.Single(MipmapChain.Create(new MipmapLevel(1, 1, new Color[1]), EnImageKind.Color));
   }
 
   /// <summary>
@@ -90,5 +170,5 @@ public sealed class MipmapChainTests
   [InlineData(-8, 8, 64)]
   [InlineData(8, 8, 63)]
   public void Create_BadSize_Throws(int width, int height, int pixelCount)
-    => Assert.Throws<ArgumentException>(() => MipmapChain.Create(new MipmapLevel(width, height, new Color[pixelCount])));
+    => Assert.Throws<ArgumentException>(() => MipmapChain.Create(new MipmapLevel(width, height, new Color[pixelCount]), EnImageKind.Color));
 }
