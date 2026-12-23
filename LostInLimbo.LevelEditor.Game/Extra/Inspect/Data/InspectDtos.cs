@@ -5,10 +5,13 @@ using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Services.SystemInfo.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Layouts;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using Vector2 = Stride.Core.Mathematics.Vector2;
 
 namespace LostInLimbo.LevelEditor.Extra.Inspect.Data;
 
@@ -350,3 +353,39 @@ public sealed record DatInspectApp(
 /// <summary>Answer to the request to quit.</summary>
 /// <param name="Quitting">Whether the editor closes now.</param>
 public sealed record DatInspectQuit(bool Quitting);
+
+/// <summary>
+/// How the level information overlay shows the level graph. Positions are <c>[x, y]</c> in graph units: pixels at zoom 1, Y
+/// down.
+/// </summary>
+/// <param name="Layout">Layout algorithm.</param>
+/// <param name="Layouts">Layouts to choose from.</param>
+/// <param name="EdgePull">How strongly edges pull their nodes together.</param>
+/// <param name="MaxEdgePull">Strongest edge pull to choose; the weakest is 0.</param>
+/// <param name="Selection">Selected node or edge; null when nothing is selected.</param>
+/// <param name="Zoom">Zoom.</param>
+/// <param name="MinZoom">Smallest zoom possible now.</param>
+/// <param name="MaxZoom">Largest zoom possible.</param>
+/// <param name="Center">Point of the graph in the middle of the drawing area.</param>
+/// <param name="Fitted">Whether the view is as fitted to the whole graph, and not moved since; it follows the window size then.</param>
+/// <param name="ViewSize">Size of the drawing area, in pixels of the UI.</param>
+/// <param name="Min">Corner of the graph with the smallest coordinates.</param>
+/// <param name="Max">Corner of the graph with the largest coordinates.</param>
+/// <param name="Settled">Whether the nodes came to rest.</param>
+/// <param name="Moved">The node that was moved, where it is now; null in other answers.</param>
+/// <param name="Nodes">Where the nodes are (<see cref="DatInspectGraphViewNode"/>); null in answers to changes.</param>
+public sealed record DatInspectGraphView(
+  EnGraphLayoutBuilder Layout, IReadOnlyList<EnGraphLayoutBuilder> Layouts, float EdgePull, float MaxEdgePull,
+  DatInspectGraphSelection? Selection, float Zoom, float MinZoom, float MaxZoom, Vector2 Center, bool Fitted, Vector2 ViewSize,
+  Vector2 Min, Vector2 Max, bool Settled, DatInspectGraphViewNode? Moved, DatInspectPage? Nodes);
+
+/// <summary>Selected element of the level graph.</summary>
+/// <param name="Kind">Node or Edge.</param>
+/// <param name="Id">GUID of the node or edge.</param>
+public sealed record DatInspectGraphSelection(EnGraphVisHitKind Kind, string Id);
+
+/// <summary>A node as drawn.</summary>
+/// <param name="Id">GUID of the node.</param>
+/// <param name="Position">Center.</param>
+/// <param name="Radius">Radius.</param>
+public sealed record DatInspectGraphViewNode(string Id, Vector2 Position, float Radius);

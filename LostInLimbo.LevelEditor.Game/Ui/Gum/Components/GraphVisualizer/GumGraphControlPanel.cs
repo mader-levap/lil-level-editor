@@ -112,6 +112,25 @@ public sealed class GumGraphControlPanel
   }
 
   /// <summary>
+  /// Selects a layout in the picker, without raising <see cref="LayoutPicked"/>. Closes its dropdown list.
+  /// </summary>
+  /// <param name="layout">Layout to show.</param>
+  public void ShowLayout(EnGraphLayoutBuilder layout)
+  {
+    if (_layoutPicker == null) return;
+    CloseLayoutPicker(); // first, so that its closing is not taken for a pick of the new layout
+    _isSyncingControls = true;
+    try
+    {
+      _layoutPicker.SelectedIndex = IndexOf(layout);
+    }
+    finally
+    {
+      _isSyncingControls = false;
+    }
+  }
+
+  /// <summary>
   /// Writes an edge pull strength to the slider and its value label, without raising
   /// <see cref="EdgePullChanged"/>.
   /// </summary>
@@ -256,6 +275,8 @@ public sealed class GumGraphControlPanel
   /// <param name="index">Picked index in <see cref="GraphLayoutBuilderPicker.All"/>; ignored when out of range.</param>
   private void OnLayoutPicked(int index)
   {
+    if (_isSyncingControls) return; // our own write, not the user
+
     IReadOnlyList<EnGraphLayoutBuilder> all = GraphLayoutBuilderPicker.All;
     if (index < 0 || index >= all.Count) return;
     LayoutPicked?.Invoke(this, all[index]);

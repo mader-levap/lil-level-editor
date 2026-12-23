@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using StrideQuaternion = Stride.Core.Mathematics.Quaternion;
+using StrideVector2 = Stride.Core.Mathematics.Vector2;
 using StrideVector3 = Stride.Core.Mathematics.Vector3;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -16,7 +17,7 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 /// Short forms: <see cref="LilPoint"/> and <see cref="Vector3"/> are <c>[x, y, z]</c>, <see cref="Quaternion"/> is
 /// <c>[x, y, z, w]</c>, <see cref="LilBox"/> is <c>{ "min": [x, y, z], "size": [x, y, z] }</c> and
 /// <see cref="LilFaceRect"/> keeps only its six primary values. Stride's <c>Vector3</c> and <c>Quaternion</c> get the same
-/// short forms as the <c>System.Numerics</c> ones. Write-only: the endpoint never reads JSON.
+/// short forms as the <c>System.Numerics</c> ones, its <c>Vector2</c> is <c>[x, y]</c>. Write-only: the endpoint never reads JSON.
 /// </remarks>
 public static class InspectJson
 {
@@ -52,6 +53,7 @@ public static class InspectJson
         new LilFaceRectConverter(),
         new Vector3Converter(),
         new QuaternionConverter(),
+        new StrideVector2Converter(),
         new StrideVector3Converter(),
         new StrideQuaternionConverter(),
       },
@@ -126,6 +128,19 @@ public static class InspectJson
       WriteFloat(writer, value.Y);
       WriteFloat(writer, value.Z);
       WriteFloat(writer, value.W);
+      writer.WriteEndArray();
+    }
+  }
+
+  /// <summary>Writes a Stride <c>Vector2</c> as <c>[x, y]</c> (its fields are not serialized otherwise).</summary>
+  private sealed class StrideVector2Converter : WriteOnlyConverter<StrideVector2>
+  {
+    /// <inheritdoc />
+    public override void Write(Utf8JsonWriter writer, StrideVector2 value, JsonSerializerOptions options)
+    {
+      writer.WriteStartArray();
+      WriteFloat(writer, value.X);
+      WriteFloat(writer, value.Y);
       writer.WriteEndArray();
     }
   }

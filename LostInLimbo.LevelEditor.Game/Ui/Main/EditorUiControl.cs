@@ -3,6 +3,7 @@ using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.ConfirmDialog;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer;
 
 namespace LostInLimbo.LevelEditor.Ui.Main;
 
@@ -23,6 +24,9 @@ public sealed class EditorUiControl : IEditorUiControl
   /// <summary>Machinima playback flag.</summary>
   private readonly MchPlaybackState _machinima;
 
+  /// <summary>Finds the control of the level graph; returns null while it is not shown.</summary>
+  private readonly Func<IGraphViewControl?> _findGraphView;
+
   /// <summary>
   /// Creates the control.
   /// </summary>
@@ -30,13 +34,16 @@ public sealed class EditorUiControl : IEditorUiControl
   /// <param name="dialog">State of the dialog.</param>
   /// <param name="overlays">Open overlay.</param>
   /// <param name="machinima">Machinima playback flag.</param>
+  /// <param name="findGraphView">Finds the control of the level graph; returns null while it is not shown.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public EditorUiControl(IMainMenu menu, ConfirmDialogState dialog, OverlaySwitcher overlays, MchPlaybackState machinima)
+  public EditorUiControl(IMainMenu menu, ConfirmDialogState dialog, OverlaySwitcher overlays, MchPlaybackState machinima,
+                         Func<IGraphViewControl?> findGraphView)
   {
     _menu = menu ?? throw new ArgumentNullException(nameof(menu));
     _dialog = dialog ?? throw new ArgumentNullException(nameof(dialog));
     _overlays = overlays ?? throw new ArgumentNullException(nameof(overlays));
     _machinima = machinima ?? throw new ArgumentNullException(nameof(machinima));
+    _findGraphView = findGraphView ?? throw new ArgumentNullException(nameof(findGraphView));
   }
 
   /// <inheritdoc />
@@ -66,6 +73,9 @@ public sealed class EditorUiControl : IEditorUiControl
 
   /// <inheritdoc />
   public void ShowOverlay(EnOverlay overlay) => _overlays.Show(overlay);
+
+  /// <inheritdoc />
+  public IGraphViewControl? FindGraphView() => _findGraphView();
 
   /// <summary>
   /// Reads the open dialog.

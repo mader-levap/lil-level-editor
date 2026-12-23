@@ -28,6 +28,8 @@ public sealed class InspectActionsTests
     ["machinima/select"] = [("file", "a.json")],
     ["machinima/delete"] = [("file", "a.json")],
     ["show-overlay"] = [("overlay", "LevelInfo")],
+    ["set-graph-view"] = [("fit", "true")],
+    ["graph-view/move-node"] = [("id", FakeGraphView.FirstNode.ToString()), ("position", "1,2")],
   };
 
   /// <summary>Changing routes that work while the main menu or a dialog is open.</summary>
@@ -146,6 +148,7 @@ public sealed class InspectActionsTests
     Assert.Equal(0, _editor.LevelGen.LogClears);
     Assert.False(_editor.IsPlaying);
     Assert.Equal(0, _editor.Quits);
+    Assert.Empty(_editor.Ui.GraphView!.Calls);
   }
 
   [Fact]

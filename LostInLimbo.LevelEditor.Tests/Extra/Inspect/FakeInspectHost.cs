@@ -13,6 +13,10 @@ using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Services.SystemInfo.Data;
 using LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Data;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Layouts;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Render;
 using LostInLimbo.LevelEditor.Ui.Main;
 using LostInLimbo.LevelGen.Data.Result;
 using Stride.Core.Mathematics;
@@ -312,5 +316,82 @@ internal sealed class FakeEditorUiControl : IEditorUiControl
   {
     Calls.Add($"overlay {overlay}");
     State = State with { Overlay = overlay.ToString() };
+  }
+
+  /// <summary>Level graph; null while the overlay is not shown.</summary>
+  public FakeGraphView? GraphView { get; set; } = new();
+
+  /// <inheritdoc />
+  public IGraphViewControl? FindGraphView() => GraphView;
+}
+
+/// <summary>
+/// Scriptable <see cref="IGraphViewControl"/> of two nodes, 0 and 1, joined by an edge: records what was asked.
+/// </summary>
+internal sealed class FakeGraphView : IGraphViewControl
+{
+  /// <summary>Id of the first node.</summary>
+  public static readonly Guid FirstNode = new("00000000-0000-0000-0000-00000000000a");
+
+  /// <summary>Id of the second node.</summary>
+  public static readonly Guid SecondNode = new("00000000-0000-0000-0000-00000000000b");
+
+  /// <summary>Id of the edge.</summary>
+  public static readonly Guid Edge = new("00000000-0000-0000-0000-00000000000c");
+
+  /// <summary>Actions asked for, in order.</summary>
+  public List<string> Calls { get; } = [];
+
+  /// <summary>State; null while nothing is drawn.</summary>
+  public GraphViewState? State { get; set; } = new(
+    [new Vector2(0, 0), new Vector2(100, 50)], [20f, 30f], EnGraphLayoutBuilder.Stress, 0.1f, GraphVisHit.None, 1f, 0.5f, 4f,
+    new Vector2(50, 25), true, new Vector2(800, 400), new GraphVisBounds(new Vector2(-20, -20), new Vector2(130, 80)), true);
+
+  /// <inheritdoc />
+  public GraphVisData? Graph { get; set; } = new(
+    [new GraphVisNode { Id = FirstNode.ToString() }, new GraphVisNode { Id = SecondNode.ToString() }],
+    [new GraphVisEdge { Id = Edge.ToString(), FromId = FirstNode.ToString(), ToId = SecondNode.ToString() }]);
+
+  /// <inheritdoc />
+  public GraphViewState? ReadState() => State;
+
+  /// <inheritdoc />
+  public void SetLayout(EnGraphLayoutBuilder layout) => Do($"layout {layout}", state => state with { Layout = layout });
+
+  /// <inheritdoc />
+  public void ResetLayout() => Do("reset", state => state);
+
+  /// <inheritdoc />
+  public void SetEdgePull(float strength) =>
+    Do(FormattableString.Invariant($"pull {strength}"), state => state with { EdgePull = strength });
+
+  /// <inheritdoc />
+  public void Select(GraphVisHit element) => Do($"select {element.Kind} {element.Index}", state => state with { Selection = element });
+
+  /// <inheritdoc />
+  public void FitView() => Do("fit", state => state);
+
+  /// <inheritdoc />
+  public void SetView(float zoom, Vector2 center) => Do(
+    FormattableString.Invariant($"view {zoom} {center.X} {center.Y}"), state => state with { Zoom = zoom, Center = center });
+
+  /// <inheritdoc />
+  public void PlaceNode(int node, Vector2 position) => Do(
+    FormattableString.Invariant($"place {node} {position.X} {position.Y}"), state =>
+    {
+      Vector2[] positions = [.. state.Positions];
+      positions[node] = position;
+      return state with { Positions = positions, Selection = GraphVisHit.ForNode(node), IsSettled = false };
+    });
+
+  /// <summary>
+  /// Records an action and changes the state.
+  /// </summary>
+  /// <param name="call">Action.</param>
+  /// <param name="change">Change of the state.</param>
+  private void Do(string call, Func<GraphViewState, GraphViewState> change)
+  {
+    Calls.Add(call);
+    if (State != null) State = change(State);
   }
 }

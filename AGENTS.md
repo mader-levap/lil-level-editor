@@ -159,6 +159,14 @@ Reference implementation: `LostInLimbo.LevelEditor.Game/Input/BasicCameraControl
 - Use `Game.UpdateTime.Elapsed` for frame-rate-independent movement, as `BasicCameraController` does.
 - Runtime-generated content must be cleaned up when it is replaced or unloaded (no leaked entities/components when regenerating a chunk).
 
+### User interface
+
+- After adding new feature, you need to add it to MCP. Rules:
+  - Same rules as for the user: a tool that changes something is refused, with the reason, whenever the user couldn't do it either: while the main menu or a dialog is open, or while a machinima plays. Tools that only read, and the screenshot, always work.
+  - Only through what the buttons use. Buttons, forms and settings follow every change.
+  - Wrong or unknown parameters are refused, never ignored. What isn't given stays as it is.
+  - You can see what AI did: options, export and deletion get a line in the status log, as generation commands already do. View and camera changes don't, because you see them directly.
+
 ### Documentation
 
 - Code should be well-commented.
@@ -238,7 +246,7 @@ An imported map is held by `LevelGenService` (`Imported()`):
 
 ### World inspection
 
-Debug builds of the editor serve the generated world on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; local clients only, try `/help`). Reading routes cover status, main camera pose (Stride and LevelGen frames), summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell and chunks. Lists are paged (`offset`, `limit`). Other routes operate the editor as the user does: generation (start, step, pause, stop, clear, next seed, loop), the generation forms, the status log, map import and export, dialogs and the main menu, overlays, what the 3D view shows, camera, options, machinima, map folders, quitting.
+Debug builds of the editor serve the generated world on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; local clients only, try `/help`). Reading routes cover status, main camera pose (Stride and LevelGen frames), summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell and chunks. Lists are paged (`offset`, `limit`). Other routes operate the editor as the user does: generation (start, step, pause, stop, clear, next seed, loop), the generation forms, the status log, map import and export, dialogs and the main menu, overlays, the picture of the level graph, what the 3D view shows, camera, options, machinima, map folders, quitting.
 
 - With Claude Code, the `lil-editor` MCP server (`.mcp.json` → `LostInLimbo.LevelEditor.Mcp`) exposes the same routes as tools; the editor must be running. Override the address with `LIL_INSPECT_URL`.
 - Claude Code starts the server with each session and builds it into `Bin/McpServer/`, apart from the normal build output, so the running server never locks files that `dotnet build` writes. Code changes to the server take effect after it is restarted (`/mcp`).
@@ -246,19 +254,6 @@ Debug builds of the editor serve the generated world on `http://localhost:47811/
 - Which requests are accepted is decided by `InspectRequestGuard`: requests of foreign web pages are refused, routes that only read need GET, and those that write or change something need POST with the header `X-Lil-Inspect: 1`, so that no web page can use them. Keep it that way for new routes.
 - Answers come from one snapshot taken on the game thread (`GameThreadQueue`); queries and serialization run on pool threads and only read the shared world.
 - A route that changes something is refused while the user could not do the same: while the main menu or a dialog is open (`ui_state`, `dialog_answer`, `menu_close` are the way out), and while a machinima plays. `InspectGate` checks that; each route says in its `InspectRoute` what blocks it (`EnInspectBlock`).
-- `screenshot` shows the window, or with `ui=false` the 3D view without UI, as a PNG picture (`Extra/Screenshot/`). It needs no focus and may be covered by other windows, but nothing is drawn while the window is minimized. Without MCP: `curl -o shot.png http://localhost:47811/screenshot`.
-- `set-view` and `set-options` keep what isn't given, and refuse a request as a whole when one value is bad. `set-options` accepts only values the Options panel offers, saves like Apply, and tells the user in the status log. The view toolbar reads the services every frame, so its buttons follow any change; new UI for something a tool can change must do the same.
-- `set-camera` and `camera/frame` move the camera; the user can fly on from there. Coordinates are those of the map unless `coordinates=stride`. Where a map object is, tells `MapObjectBounds`: a new kind of object with a place belongs there.
-- `machinima/...` works on `MchLibrary` and `MchPlaybackState`, like the Machinima panel. `machinima/stop` is the one change possible during playback. `machinima/delete` removes the file for good, without the panel's question: only for a file the user wants deleted.
-- `map-files` lists folders as the Maps panel does, but refuses a missing one instead of showing the closest. `show-overlay` takes a name and, unlike the toolbar button, never closes the overlay it is asked for.
-- `editor/quit` does what Quit in the menu does. Its answer is an `InspectLastAnswer`: the server sends it, gives the client half a second to read it (closing resets the connection), and only then runs the work. Use that for anything that ends the endpoint.
-- An export follows the rules of the Maps panel: `.lilmap` extension, an existing file is replaced only with `overwrite`, and the status log tells the user.
-- Generation commands (`InspectCommands`) also run on the game thread, and only through `ILevelGenControl`, which `LevelGenTransport` implements. Never call the commands of `ILevelGenService` directly: buttons, forms, camera and status log would not follow. A command is accepted exactly when its button is enabled (`generation/next` when F5 works); `status` lists the possible ones.
-- `set-forms` changes the generation forms without a run, only while the panel shows them. `randomSeed` leaves the seed box blank; an omitted seed keeps the one in the form.
-- `status-log` reads the log newest first. Whatever a tool does that the user may not see at once gets a line in it with the severity `Tool`; when a tool clears the log, such a line is left.
-- A run ends within a second, so a separate call to pause or stop it comes too late. Use `then` (and `afterMs`) of `generation_start`.
-- Queries about the world live in `WorldInspector`, everything else in areas (`IInspectArea`: `InspectCommands`, `InspectForms`, `InspectStatusLog`, `InspectExport`, `InspectUi`, `InspectScreenshot`, `InspectView`, `InspectOptions`, `InspectCameraCommands`, `InspectMachinima`, `InspectMapFiles`, `InspectApp`), listed in `InspectActions`. All are engine-free and tested; they reach the UI only through control interfaces that `UiMain` registers as services (`ILevelGenControl`, `IEditorUiControl`).
-- To add a route: put it into the `AllRoutes` of its area and add the matching tool in `LostInLimbo.LevelEditor.Mcp/Inspect/`. A tool is named like its route, with `_` for `/` and `-`. `InspectActionsTests` checks every route for its tool and for what blocks it.
 
 ### Crashes
 

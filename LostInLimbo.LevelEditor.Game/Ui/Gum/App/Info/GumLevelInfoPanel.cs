@@ -234,11 +234,30 @@ public sealed class GumLevelInfoPanel : IOverlayView, IDisposable
   public void Update(float deltaSeconds)
   {
     if (!IsVisible) return;
+    RefreshIfStale();
+    _graphVisualizer.Update(deltaSeconds);
+  }
+
+  /// <summary>
+  /// Finds the way to operate the graph from outside, over the graph of the current level.
+  /// </summary>
+  /// <returns>Control of the graph view; null while the overlay is hidden.</returns>
+  public IGraphViewControl? FindGraphView()
+  {
+    if (!IsVisible) return null;
+    RefreshIfStale(); // the level may have changed since the last update
+    return _graphVisualizer;
+  }
+
+  /// <summary>
+  /// Refreshes the overlay when the generation result changed or a new run started.
+  /// </summary>
+  private void RefreshIfStale()
+  {
     if (LevelInfoRefreshCheck.IsStale(
           _shownResult, _shownRunInputs, _shownVersion,
           _levelGenService.Status().Result, _levelGenService.RunInputs(), _levelGenService.CommandVersion))
       Refresh();
-    _graphVisualizer.Update(deltaSeconds);
   }
 
   /// <summary>

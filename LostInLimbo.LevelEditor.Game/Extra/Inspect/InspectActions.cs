@@ -26,6 +26,7 @@ public sealed class InspectActions
     .. InspectCameraCommands.AllRoutes,
     .. InspectMachinima.AllRoutes,
     .. InspectMapFiles.AllRoutes,
+    .. InspectGraphView.AllRoutes,
     .. InspectApp.AllRoutes,
   ];
 
@@ -64,6 +65,7 @@ public sealed class InspectActions
     new InspectCameraCommands(gate, takeSnapshot, host),
     new InspectMachinima(gate, host),
     new InspectMapFiles(gate, host),
+    new InspectGraphView(gate, host),
     new InspectApp(gate, host));
 
   /// <summary>

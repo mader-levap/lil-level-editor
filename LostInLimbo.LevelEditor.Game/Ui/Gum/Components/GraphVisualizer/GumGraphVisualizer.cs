@@ -7,6 +7,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Layouts;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Render;
+using Stride.Core.Mathematics;
 using Stride.Input;
 
 namespace LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer;
@@ -19,7 +20,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer;
 /// Knows only the generic <see cref="GraphVisData"/> model; callers translate their own data into
 /// it. Callers add <see cref="Root"/> to a parent, size it and feed it with <see cref="SetGraph"/>.
 /// </remarks>
-public sealed class GumGraphVisualizer : IDisposable
+public sealed class GumGraphVisualizer : IGraphViewControl, IDisposable
 {
   /// <summary>Padding between the panel edges and its parts, and between the parts, in pixels.</summary>
   private const float Padding = 8f;
@@ -224,6 +225,46 @@ public sealed class GumGraphVisualizer : IDisposable
   /// so an invisible list does not keep the keyboard).
   /// </summary>
   public void CloseLayoutPicker() => _controlPanel.CloseLayoutPicker();
+
+  #endregion
+
+  #region Operated from outside
+
+  /// <inheritdoc />
+  public GraphVisData? Graph => _data;
+
+  /// <inheritdoc />
+  public GraphViewState? ReadState() => _viewport.ReadState();
+
+  /// <inheritdoc />
+  public void SetLayout(EnGraphLayoutBuilder layout)
+  {
+    if (layout == _viewport.LayoutBuilder) return;
+    _controlPanel.ShowLayout(layout);
+    OnLayoutPicked(layout);
+  }
+
+  /// <inheritdoc />
+  public void ResetLayout() => OnLayoutRepicked();
+
+  /// <inheritdoc />
+  public void SetEdgePull(float strength)
+  {
+    _viewport.SetEdgePullStrength(strength);
+    _controlPanel.ShowEdgePull(strength);
+  }
+
+  /// <inheritdoc />
+  public void Select(GraphVisHit element) => _viewport.Select(element); // the data panel follows on the next update
+
+  /// <inheritdoc />
+  public void FitView() => _viewport.FitView();
+
+  /// <inheritdoc />
+  public void SetView(float zoom, Vector2 center) => _viewport.SetView(zoom, center);
+
+  /// <inheritdoc />
+  public void PlaceNode(int node, Vector2 position) => _viewport.PlaceNode(node, position);
 
   #endregion
 

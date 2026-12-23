@@ -1,4 +1,5 @@
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer;
 
 namespace LostInLimbo.LevelEditor.Ui.Main;
 
@@ -50,4 +51,10 @@ public interface IEditorUiControl
   /// </summary>
   /// <param name="overlay">Overlay; <see cref="EnOverlay.None"/> closes the open one.</param>
   void ShowOverlay(EnOverlay overlay);
+
+  /// <summary>
+  /// Finds the control of the level graph.
+  /// </summary>
+  /// <returns>Control; null while the level information overlay is not shown.</returns>
+  IGraphViewControl? FindGraphView();
 }

@@ -337,8 +337,22 @@ public sealed class GumGraphViewport : IDisposable
     if (!_simulation.IsAsleep) _boundsStale = true;
     _simulation.Step(deltaSeconds);
 
+    if (PrepareView() is not { } bounds) return;
+    _interaction.Update(ReadInput(_canvasElement, deltaSeconds), bounds, _viewportSize);
+    _highlightFade.Step(deltaSeconds, _interaction.Hover, _interaction.Selection);
+    SyncScrollBars(bounds, _viewportSize);
+  }
+
+  /// <summary>
+  /// Brings the graph extent, the viewport size and the view up to date with the nodes and the window.
+  /// </summary>
+  /// <returns>World rectangle of the graph; null when there is no graph, or no room to draw it (yet).</returns>
+  private GraphVisBounds? PrepareView()
+  {
+    if (_simulation == null || _renderer == null || _canvasElement == null) return null;
+
     var viewportSize = new Vector2(_canvasElement.AbsoluteWidth, _canvasElement.AbsoluteHeight);
-    if (viewportSize.X <= 0 || viewportSize.Y <= 0) return; // not laid out yet
+    if (viewportSize.X <= 0 || viewportSize.Y <= 0) return null; // not laid out yet
     _viewportSize = viewportSize;
 
     if (_boundsStale || _bounds == null)
@@ -346,17 +360,14 @@ public sealed class GumGraphViewport : IDisposable
       _bounds = GraphVisBounds.AroundCircles(_simulation.Positions, _renderer.Radii);
       _boundsStale = false;
     }
-    if (_bounds is not { } bounds) return;
+    if (_bounds is not { } bounds) return null;
 
     // A new graph is fitted; on a window resize a fitted view is fitted again, a navigated one
     // keeps its zoom and center.
     if (_fittedSize is not { } previousSize) _interaction.FitView(bounds, viewportSize);
     else if (previousSize != viewportSize) _interaction.ResizeView(bounds, previousSize, viewportSize);
     _fittedSize = viewportSize;
-
-    _interaction.Update(ReadInput(_canvasElement, deltaSeconds), bounds, viewportSize);
-    _highlightFade.Step(deltaSeconds, _interaction.Hover, _interaction.Selection);
-    SyncScrollBars(bounds, viewportSize);
+    return bounds;
   }
 
   /// <summary>
@@ -384,6 +395,61 @@ public sealed class GumGraphViewport : IDisposable
     }
 
     return new GraphVisInputFrame(pointer, isPointerOver, cursor.PrimaryDown, cursor.ScrollWheelChange, panAxis, deltaSeconds);
+  }
+
+  #endregion
+
+  #region Operated from outside
+
+  /// <summary>
+  /// Reads what is shown.
+  /// </summary>
+  /// <returns>State, with copies of the node positions; null when there is no graph, or no room to draw it (yet).</returns>
+  public GraphViewState? ReadState()
+  {
+    if (PrepareView() is not { } bounds || _simulation == null || _renderer == null) return null;
+    return new GraphViewState(
+      _simulation.Positions.ToArray(), _renderer.Radii, LayoutBuilder, Physics.AttractStrength, _interaction.Selection,
+      _interaction.Camera.Zoom, _interaction.MinZoomFor(bounds, _viewportSize), _interaction.MaxZoom,
+      _interaction.Camera.ScreenToWorld(_viewportSize / 2f), _interaction.IsFitted, _viewportSize, bounds, _simulation.IsAsleep);
+  }
+
+  /// <summary>
+  /// Selects a node or an edge (see <see cref="GraphVisInteraction.Select"/>).
+  /// </summary>
+  /// <param name="element">Element; <see cref="GraphVisHit.None"/> to clear.</param>
+  /// <exception cref="ArgumentOutOfRangeException">The graph has no such element.</exception>
+  public void Select(GraphVisHit element) => _interaction.Select(element);
+
+  /// <summary>
+  /// Shows the whole graph. Does nothing while there is none to draw.
+  /// </summary>
+  public void FitView()
+  {
+    if (PrepareView() is { } bounds) _interaction.FitView(bounds, _viewportSize);
+  }
+
+  /// <summary>
+  /// Moves the view (see <see cref="GraphVisInteraction.SetView"/>). Does nothing while there is no graph to draw.
+  /// </summary>
+  /// <param name="zoom">Zoom.</param>
+  /// <param name="center">World point wanted at the center.</param>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="zoom"/> is outside the limits.</exception>
+  public void SetView(float zoom, Vector2 center)
+  {
+    if (PrepareView() is { } bounds) _interaction.SetView(zoom, center, bounds, _viewportSize);
+  }
+
+  /// <summary>
+  /// Puts a node somewhere (see <see cref="GraphVisInteraction.PlaceNode"/>).
+  /// </summary>
+  /// <param name="node">Node index.</param>
+  /// <param name="position">New center, world units.</param>
+  /// <exception cref="ArgumentOutOfRangeException">The graph has no such node.</exception>
+  public void PlaceNode(int node, Vector2 position)
+  {
+    _interaction.PlaceNode(node, position);
+    _boundsStale = true;
   }
 
   #endregion

@@ -3,6 +3,8 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.ConfirmDialog;
+using LostInLimbo.LevelEditor.Tests.Extra.Inspect;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer;
 using LostInLimbo.LevelEditor.Ui.Main;
 
 namespace LostInLimbo.LevelEditor.Tests.Ui.Main;
@@ -47,6 +49,9 @@ public sealed class EditorUiControlTests
   /// <summary>Playback flag.</summary>
   private readonly MchPlaybackState _machinima = new();
 
+  /// <summary>Level graph; null while it is not shown.</summary>
+  private IGraphViewControl? _graphView;
+
   /// <summary>Control under test.</summary>
   private readonly EditorUiControl _ui;
 
@@ -55,7 +60,7 @@ public sealed class EditorUiControlTests
   /// </summary>
   public EditorUiControlTests()
   {
-    _ui = new EditorUiControl(_menu, _dialog, _overlays, _machinima);
+    _ui = new EditorUiControl(_menu, _dialog, _overlays, _machinima, () => _graphView);
   }
 
   [Fact]
@@ -139,6 +144,15 @@ public sealed class EditorUiControlTests
     _ui.ShowOverlay(EnOverlay.None);
     Assert.False(levelInfo.IsVisible);
     Assert.Equal("None", _ui.State.Overlay);
+  }
+
+  [Fact]
+  public void FindGraphView_AskedEachTime()
+  {
+    // Act + Assert: The overlay comes and goes.
+    Assert.Null(_ui.FindGraphView());
+    _graphView = new FakeGraphView();
+    Assert.Same(_graphView, _ui.FindGraphView());
   }
 
   [Fact]

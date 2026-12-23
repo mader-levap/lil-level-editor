@@ -567,4 +567,107 @@ public sealed class GraphVisInteractionTests
   }
 
   #endregion
+
+  #region Operated from outside
+
+  /// <summary>
+  /// Verifies a view set from outside shows the wanted point in the middle and is no fitted view anymore.
+  /// </summary>
+  [Fact]
+  public void SetView_ShowsCenterAtZoom()
+  {
+    // Arrange: A fitted view, and a drag in progress.
+    GraphVisInteraction interaction = CreateCentered();
+    interaction.FitView(LargeGraph, Viewport);
+    interaction.Update(Idle(new Vector2(100, 100)) with { IsPrimaryDown = true }, LargeGraph, Viewport);
+    interaction.Update(Idle(new Vector2(150, 100)) with { IsPrimaryDown = true }, LargeGraph, Viewport);
+
+    // Act
+    interaction.SetView(2f, new Vector2(300, -200), LargeGraph, Viewport);
+
+    // Assert
+    Assert.Equal(2f, interaction.Camera.Zoom);
+    AssertClose(new Vector2(300, -200), interaction.Camera.ScreenToWorld(Viewport / 2f));
+    Assert.False(interaction.IsFitted);
+    Assert.False(interaction.IsPanning);
+  }
+
+  /// <summary>
+  /// Verifies the limits of the user apply: the graph cannot be lost, and the zoom stays in its range.
+  /// </summary>
+  [Fact]
+  public void SetView_KeepsTheUsersLimits()
+  {
+    // Arrange
+    GraphVisInteraction interaction = CreateCentered();
+    float minZoom = interaction.MinZoomFor(LargeGraph, Viewport);
+
+    // Act: Far beside the graph.
+    interaction.SetView(1f, new Vector2(100_000, 0), LargeGraph, Viewport);
+
+    // Assert: The right end of the graph, with the padding, is at the right edge.
+    Assert.Equal(Viewport.X - Style.ViewPadding, interaction.Camera.WorldToScreen(LargeGraph.Max).X, Tolerance);
+
+    // Act + Assert: Both limits are possible, a bit beyond them is not and changes nothing.
+    interaction.SetView(interaction.MaxZoom, Vector2.Zero, LargeGraph, Viewport);
+    GraphVisCamera before = interaction.Camera;
+    Assert.Throws<ArgumentOutOfRangeException>(() => interaction.SetView(interaction.MaxZoom * 1.01f, Vector2.Zero, LargeGraph, Viewport));
+    Assert.Throws<ArgumentOutOfRangeException>(() => interaction.SetView(minZoom * 0.99f, Vector2.Zero, LargeGraph, Viewport));
+    Assert.Throws<ArgumentOutOfRangeException>(() => interaction.SetView(float.NaN, Vector2.Zero, LargeGraph, Viewport));
+    Assert.Equal(before, interaction.Camera);
+    interaction.SetView(minZoom, Vector2.Zero, LargeGraph, Viewport);
+    Assert.Equal(minZoom, interaction.Camera.Zoom);
+  }
+
+  /// <summary>
+  /// Verifies selecting from outside, and that elements the graph does not have are refused.
+  /// </summary>
+  [Fact]
+  public void Select_ElementOfTheGraph()
+  {
+    // Arrange: Two nodes, one edge.
+    GraphVisInteraction interaction = CreateWithGraph(out _);
+
+    // Act + Assert
+    interaction.Select(GraphVisHit.ForNode(1));
+    Assert.Equal(GraphVisHit.ForNode(1), interaction.Selection);
+    interaction.Select(GraphVisHit.ForEdge(0));
+    Assert.Equal(GraphVisHit.ForEdge(0), interaction.Selection);
+    Assert.Throws<ArgumentOutOfRangeException>(() => interaction.Select(GraphVisHit.ForNode(2)));
+    Assert.Throws<ArgumentOutOfRangeException>(() => interaction.Select(GraphVisHit.ForEdge(1)));
+    Assert.Equal(GraphVisHit.ForEdge(0), interaction.Selection);
+    interaction.Select(GraphVisHit.None);
+    Assert.Equal(GraphVisHit.None, interaction.Selection);
+  }
+
+  /// <summary>
+  /// Verifies a node put onto another one stays there while the other makes room, and is free afterwards.
+  /// </summary>
+  [Fact]
+  public void PlaceNode_OthersMakeRoom()
+  {
+    // Arrange: The user drags node 0.
+    GraphVisInteraction interaction = CreateWithGraph(out GraphVisSimulation simulation);
+    interaction.Update(Idle(new Vector2(100, 100)) with { IsPrimaryDown = true }, LargeGraph, Viewport);
+    interaction.Update(Idle(new Vector2(100, 130)) with { IsPrimaryDown = true }, LargeGraph, Viewport);
+    GraphVisCamera view = interaction.Camera;
+    Vector2 target = simulation.Positions[0] + new Vector2(5, 0);
+
+    // Act: Node 1 almost onto node 0.
+    interaction.PlaceNode(1, target);
+
+    // Assert: It is where it was put, node 0 went away, and nothing is held anymore.
+    AssertClose(target, simulation.Positions[1]);
+    Assert.True(Vector2.Distance(simulation.Positions[0], simulation.Positions[1]) >= 2 * NodeRadius, "The nodes overlap.");
+    Assert.Equal(GraphVisHit.ForNode(1), interaction.Selection);
+    Assert.Null(interaction.DraggedNode);
+    Assert.Null(simulation.PinnedNode);
+    Assert.False(simulation.IsAsleep); // so that all settle without the hold
+    Assert.Equal(view, interaction.Camera);
+
+    // Act + Assert: No such node.
+    Assert.Throws<ArgumentOutOfRangeException>(() => interaction.PlaceNode(2, Vector2.Zero));
+  }
+
+  #endregion
 }

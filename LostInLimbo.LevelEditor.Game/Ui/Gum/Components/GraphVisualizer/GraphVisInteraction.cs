@@ -260,6 +260,63 @@ public sealed class GraphVisInteraction
     IsFitted = false;
   }
 
+  /// <summary>Largest zoom the user may reach.</summary>
+  public float MaxZoom => _style.MaxZoom;
+
+  /// <summary>
+  /// Shows a place of the graph at a zoom, within the limits the user has: like after navigating there, the graph cannot be
+  /// lost, so the view may end up beside the wanted center. Ends a gesture in progress; the selection stays.
+  /// </summary>
+  /// <param name="zoom">Zoom, from <see cref="MinZoomFor"/> to <see cref="MaxZoom"/>.</param>
+  /// <param name="center">World point wanted at the viewport center.</param>
+  /// <param name="bounds">World rectangle of the graph.</param>
+  /// <param name="viewportSize">Viewport size, in pixels.</param>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="zoom"/> is outside the limits.</exception>
+  public void SetView(float zoom, Vector2 center, GraphVisBounds bounds, Vector2 viewportSize)
+  {
+    if (!(zoom >= MinZoomFor(bounds, viewportSize) && zoom <= MaxZoom))
+      throw new ArgumentOutOfRangeException(nameof(zoom), zoom, "Zoom is outside the limits.");
+    Reset(new GraphVisCamera(zoom, viewportSize / 2f - center * zoom).ClampTo(bounds, viewportSize, _style.ViewPadding));
+  }
+
+  /// <summary>
+  /// Selects a node or an edge, like a click on it, or clears the selection.
+  /// </summary>
+  /// <param name="element">Element; <see cref="GraphVisHit.None"/> to clear.</param>
+  /// <exception cref="ArgumentOutOfRangeException">The graph has no such element.</exception>
+  public void Select(GraphVisHit element)
+  {
+    int count = element.Kind switch
+    {
+      EnGraphVisHitKind.Node => _radii.Count,
+      EnGraphVisHitKind.Edge => _edges.Count,
+      _ => 0,
+    };
+    if (element.Kind != EnGraphVisHitKind.None && (element.Index < 0 || element.Index >= count))
+      throw new ArgumentOutOfRangeException(nameof(element), element, "The graph has no such element.");
+    Selection = element.Kind == EnGraphVisHitKind.None ? GraphVisHit.None : element;
+  }
+
+  /// <summary>
+  /// Puts a node somewhere, as if the user had dragged it there, held it until the others came to rest, and let go. Selects
+  /// it and ends a gesture in progress; the view stays.
+  /// </summary>
+  /// <param name="node">Node index.</param>
+  /// <param name="position">New center, world units.</param>
+  /// <exception cref="ArgumentOutOfRangeException">The graph has no such node.</exception>
+  public void PlaceNode(int node, Vector2 position)
+  {
+    EndGesture(); // before selecting: it may hold another node
+    Select(GraphVisHit.ForNode(node));
+    if (_simulation == null) return; // no graph has no nodes: Select refused already
+
+    _simulation.PinnedNode = node;
+    _simulation.MoveNode(node, position);
+    _simulation.Settle(_simulation.Physics.SettleSteps);
+    _simulation.PinnedNode = null;
+    _simulation.Wake();
+  }
+
   /// <summary>
   /// Finds the node or edge under a viewport point.
   /// </summary>
@@ -354,7 +411,7 @@ public sealed class GraphVisInteraction
   /// <param name="bounds">World rectangle of the graph.</param>
   /// <param name="viewportSize">Viewport size, in pixels.</param>
   /// <returns>Smallest zoom.</returns>
-  private float MinZoomFor(GraphVisBounds bounds, Vector2 viewportSize)
+  public float MinZoomFor(GraphVisBounds bounds, Vector2 viewportSize)
   {
     float fitZoom = GraphVisCamera.Fit(bounds, viewportSize, _style.ViewPadding, _style.MinZoom, _style.MaxFitZoom).Zoom;
 
