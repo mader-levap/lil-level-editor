@@ -15,9 +15,11 @@ public static class UiStateSettings
   /// <param name="openOverlay">Overlay currently open.</param>
   /// <param name="debugOverlayVisible">Whether the debug overlay toggle is on.</param>
   /// <param name="debugOverlayParts">Parts of the debug overlay checked in the overlay parts dropdown.</param>
+  /// <param name="advancedRealizer">Whether the realizer toggle is on.</param>
   /// <returns>Settings section.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="debugOverlayParts"/> is null.</exception>
-  public static DatUiSettings Capture(EnOverlay openOverlay, bool debugOverlayVisible, DebugOverlayParts debugOverlayParts)
+  public static DatUiSettings Capture(EnOverlay openOverlay, bool debugOverlayVisible, DebugOverlayParts debugOverlayParts,
+                                      bool advancedRealizer)
   {
     ArgumentNullException.ThrowIfNull(debugOverlayParts);
     return new DatUiSettings
@@ -27,6 +29,7 @@ public static class UiStateSettings
       DebugOverlayChunkBorders = debugOverlayParts.ChunkBorders,
       DebugOverlayAreas = debugOverlayParts.Areas,
       DebugOverlayReservations = debugOverlayParts.Reservations,
+      AdvancedRealizer = advancedRealizer,
     };
   }
 

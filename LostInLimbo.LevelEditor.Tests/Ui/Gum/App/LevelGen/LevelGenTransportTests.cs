@@ -102,6 +102,9 @@ public sealed class LevelGenTransportTests
     public DebugOverlayParts DebugOverlayParts { get; set; } = DebugOverlayParts.All;
 
     /// <inheritdoc />
+    public bool UseAdvancedRealizer { get; set; } = true;
+
+    /// <inheritdoc />
     public IReadOnlyList<OverlayLabel> OverlayLabels => [];
 
     /// <inheritdoc />

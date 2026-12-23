@@ -5,6 +5,7 @@ using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -84,6 +85,16 @@ public interface ILevelRealService
   DebugOverlayParts DebugOverlayParts { get; set; }
 
   /// <summary>
+  /// Whether the level is drawn by the advanced placeholder realizer (flat, textured rectangles) instead of the old one
+  /// (resized cubes). True at start.
+  /// </summary>
+  /// <remarks>
+  /// Set by the view toolbar's realizer toggle. Takes effect at once: the world that is shown is drawn again as a whole,
+  /// also while a run goes on; the camera stays where it is. With nothing shown, it holds from the next draw on.
+  /// </remarks>
+  bool UseAdvancedRealizer { get; set; }
+
+  /// <summary>
   /// Labels of the debug overlay from the last build (area tags, one block per area box, one row per area); empty
   /// after <see cref="Clear"/>. The UI shows them while <see cref="DebugOverlayVisible"/> is true and
   /// <see cref="DebugOverlayParts"/> shows areas.
@@ -129,7 +140,8 @@ public interface ILevelRealService
 /// <para>
 /// The work is split: this service does what every realizer shares (syncing with generation, the hierarchy, partial
 /// redraws, the debug overlay, camera framing, the error box of unknown keys, the log); an <see cref="ILevelRealizer"/>
-/// turns each piece into entities (see <c>Realizers/</c>).
+/// turns each piece into entities (see <c>Realizers/</c>). There are two, one of them in use
+/// (see <see cref="ILevelRealService.UseAdvancedRealizer"/>).
 /// </para>
 /// </remarks>
 public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisposable
@@ -182,8 +194,14 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Game services; the engine systems are resolved from them on first use.</summary>
   private readonly IServiceRegistry _services;
 
-  /// <summary>Turns pieces into entities.</summary>
-  private readonly ILevelRealizer _realizer;
+  /// <summary>Realizer used while <see cref="UseAdvancedRealizer"/> is true.</summary>
+  private readonly ILevelRealizer _advancedRealizer;
+
+  /// <summary>Realizer used while <see cref="UseAdvancedRealizer"/> is false.</summary>
+  private readonly ILevelRealizer _simpleRealizer;
+
+  /// <summary>Backing field of <see cref="UseAdvancedRealizer"/>.</summary>
+  private bool _useAdvancedRealizer = true;
 
   /// <summary>Root entity of everything spawned; null until first needed.</summary>
   private Entity? _root;
@@ -239,6 +257,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>What the level shows; null when nothing is drawn (start, after <see cref="Clear"/>).</summary>
   private DrawnLevel? _drawn;
 
+  /// <summary>
+  /// World the level shows, for drawing it again (see <see cref="UseAdvancedRealizer"/>); null when nothing is drawn.
+  /// Kept because generation has no world to give while a run goes on. Shared, so read-only.
+  /// </summary>
+  private LilWorld? _drawnWorld;
+
   /// <summary>Space entities under the root, by space id.</summary>
   private readonly Dictionary<int, Entity> _spaceEntities = new();
 
@@ -246,12 +270,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   private readonly Dictionary<SpaceChunk, Entity> _chunkEntities = new();
 
   /// <summary>
-  /// Creates the service with the <see cref="AdvPlaceholderRealizer"/>.
+  /// Creates the service with the <see cref="AdvPlaceholderRealizer"/> and the <see cref="PlaceholderRealizer"/>.
   /// </summary>
   /// <param name="services">Game services (engine systems may not be registered yet).</param>
   /// <exception cref="ArgumentNullException"><paramref name="services"/> is null.</exception>
   public LevelRealService(IServiceRegistry services)
-    : this(services, new AdvPlaceholderRealizer())
+    : this(services, new AdvPlaceholderRealizer(), new PlaceholderRealizer())
   {
   }
 
@@ -259,13 +283,18 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// Creates the service.
   /// </summary>
   /// <param name="services">Game services (engine systems may not be registered yet).</param>
-  /// <param name="realizer">Turns pieces into entities.</param>
+  /// <param name="advancedRealizer">Realizer used while <see cref="UseAdvancedRealizer"/> is true.</param>
+  /// <param name="simpleRealizer">Realizer used while it is false.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public LevelRealService(IServiceRegistry services, ILevelRealizer realizer)
+  public LevelRealService(IServiceRegistry services, ILevelRealizer advancedRealizer, ILevelRealizer simpleRealizer)
   {
     _services = services ?? throw new ArgumentNullException(nameof(services));
-    _realizer = realizer ?? throw new ArgumentNullException(nameof(realizer));
+    _advancedRealizer = advancedRealizer ?? throw new ArgumentNullException(nameof(advancedRealizer));
+    _simpleRealizer = simpleRealizer ?? throw new ArgumentNullException(nameof(simpleRealizer));
   }
+
+  /// <summary>The realizer in use: turns pieces into entities.</summary>
+  private ILevelRealizer Realizer => _useAdvancedRealizer ? _advancedRealizer : _simpleRealizer;
 
   #region Commands
 
@@ -309,6 +338,24 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       if (_debugOverlayParts == value) return;
       _debugOverlayParts = value;
       ApplyOverlayParts();
+    }
+  }
+
+  /// <inheritdoc />
+  public bool UseAdvancedRealizer
+  {
+    get => _useAdvancedRealizer;
+    set
+    {
+      if (_useAdvancedRealizer == value) return;
+
+      // Cleared first, while the realizer that drew the level is still in use: it has to drop what it holds.
+      LilWorld? world = _drawnWorld;
+      Clear();
+      _useAdvancedRealizer = value;
+
+      // The camera stays, also with a framing request pending: that one waits for the world of its own run.
+      if (world?.Map is { } map) DrawAll(world, map, "realizer switched", mayFrame: false);
     }
   }
 
@@ -369,8 +416,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _spaceEntities.Clear();
     _chunkEntities.Clear();
     _chunkBounds.Clear();
-    _realizer.Clear();
+    Realizer.Clear();
     _drawn = null;
+    _drawnWorld = null;
     if (_overlayLabels.Count > 0) OverlayLabels = [];
   }
 
@@ -381,16 +429,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     ObjectDisposedException.ThrowIf(_disposed, this);
     Clear();
 
-    LilMap? map = world.Map;
-    if (map == null) return;
-
-    var counts = new BuildCounts();
-    foreach (PieceGroup group in PieceGrouping.Group(map.Pieces))
-    {
-      SpawnGroup(map, group, counts);
-    }
-
-    FinishDraw(world, map, counts, "full rebuild");
+    if (world.Map is { } map) DrawAll(world, map, "full rebuild", mayFrame: true);
   }
 
   /// <summary>
@@ -446,6 +485,24 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
+  /// Draws all pieces of a world into the empty level.
+  /// </summary>
+  /// <param name="world">World to show.</param>
+  /// <param name="map">Its map.</param>
+  /// <param name="kind">What kind of draw it is, for the log.</param>
+  /// <param name="mayFrame">Whether a pending framing request may move the camera now.</param>
+  private void DrawAll(LilWorld world, LilMap map, string kind, bool mayFrame)
+  {
+    var counts = new BuildCounts();
+    foreach (PieceGroup group in PieceGrouping.Group(map.Pieces))
+    {
+      SpawnGroup(map, group, counts);
+    }
+
+    FinishDraw(world, map, counts, kind, mayFrame);
+  }
+
+  /// <summary>
   /// Redraws the planned chunks (old entity out, current pieces in; a chunk without pieces left loses its entity) and
   /// drops the entities of removed spaces.
   /// </summary>
@@ -489,13 +546,15 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="map">Its map.</param>
   /// <param name="counts">Pieces drawn now.</param>
   /// <param name="kind">What kind of draw it was, for the log.</param>
-  private void FinishDraw(LilWorld world, LilMap map, BuildCounts counts, string kind)
+  /// <param name="mayFrame">Whether a pending framing request may move the camera now; otherwise it stays pending.</param>
+  private void FinishDraw(LilWorld world, LilMap map, BuildCounts counts, string kind, bool mayFrame = true)
   {
     OverlayCounts overlay = BuildOverlay(map);
     _drawn = new DrawnLevel(world.RunId, map.RealizedRevision, _spaceEntities.Keys.ToArray());
+    _drawnWorld = world;
     LogBuild(kind, counts, overlay);
-    ApplyFramingRequest(map);
-    _realizer.FinishDraw(_root, _chunkEntities.Count > 0);
+    if (mayFrame) ApplyFramingRequest(map);
+    Realizer.FinishDraw(_root, _chunkEntities.Count > 0);
   }
 
   /// <summary>
@@ -556,7 +615,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
         continue;
       }
 
-      PieceRealization result = _realizer.RealizePiece(context, map, pieceIndex, piece, key);
+      PieceRealization result = Realizer.RealizePiece(context, map, pieceIndex, piece, key);
       switch (result.Outcome)
       {
         case EnPieceOutcome.Drawn:
@@ -579,7 +638,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     }
 
     // Before the bounds are kept: they include what is spawned here.
-    _realizer.FinishChunk(context);
+    Realizer.FinishChunk(context);
     if (context.HasChunkEntity) _chunkBounds[new SpaceChunk(group.SpaceId, group.ChunkKey)] = context.Bounds;
   }
 
@@ -868,7 +927,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     string unknown = ResolveUnknown(counts);
     List<string> problems = counts.Problems;
 
-    string logMsg = $"LevelReal: {kind} ({_chunkEntities.Count} chunks shown, {_realizer.Name} realizer);"
+    string logMsg = $"LevelReal: {kind} ({_chunkEntities.Count} chunks shown, {Realizer.Name} realizer);"
              + $"\ndrew {drawn};";
     if (unknown != "none" || problems.Count > 0) logMsg += $"\nunknown keys: {unknown}; broken: {problems.Count};";
     logMsg += $"\noverlay: {overlay.Chunks} chunk(s), {overlay.Reservations} reservation(s), {overlay.Areas} area(s)";

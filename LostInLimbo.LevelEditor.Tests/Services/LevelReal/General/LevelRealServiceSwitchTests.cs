@@ -1,0 +1,343 @@
+using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.General;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelEditor.Tests.Services.LevelReal.Shell;
+using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using Stride.Core;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+using Stride.Rendering;
+using Stride.Rendering.Compositing;
+
+namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
+
+/// <summary>
+/// Headless tests for switching <see cref="LevelRealService.UseAdvancedRealizer"/>, with realizers that spawn entities, a
+/// group and a light without a graphics device. The real realizers need one, so they are only checked in the app.
+/// </summary>
+public sealed class LevelRealServiceSwitchTests : IDisposable
+{
+  /// <summary>
+  /// Realizer that draws every piece as an entity, gives every chunk an instanced group and the level a light. Like the
+  /// real ones, it holds on to its light until the level is cleared.
+  /// </summary>
+  /// <param name="name">Its name, part of the name of every entity it makes.</param>
+  private sealed class FakeRealizer(string name) : ILevelRealizer
+  {
+    /// <summary>Its light; null when the level is empty.</summary>
+    private Entity? _light;
+
+    /// <summary>Instances of all groups made so far.</summary>
+    public List<FakeInstances> Groups { get; } = [];
+
+    /// <summary>Whether it still holds on to a light.</summary>
+    public bool HasLight => _light != null;
+
+    /// <summary>How many draws it finished.</summary>
+    public int DrawCount { get; private set; }
+
+    /// <inheritdoc />
+    public string Name => name;
+
+    /// <inheritdoc />
+    public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
+    {
+      // A model without buffers stands in for a shared mesh, so the chunk gets bounds.
+      var model = new Model();
+      model.Meshes.Add(new Mesh { MaterialIndex = 0 });
+      model.Materials.Add(new MaterialInstance());
+      var box = new LevelBox(LevelCoordinates.ToStridePosition(piece.Position), Quaternion.Identity, Vector3.One);
+      context.SpawnMesh(context.ChunkEntity, $"{name} piece {pieceIndex}", model, LevelEntities.UnitHalfExtent, box, new Material());
+      return PieceRealization.Drawn("test");
+    }
+
+    /// <inheritdoc />
+    public void FinishChunk(RealizerContext context)
+    {
+      var instances = new FakeInstances();
+      Groups.Add(instances);
+      context.ChunkEntity.AddChild(new Entity($"{name} group") { new InstancingComponent { Type = instances } });
+    }
+
+    /// <inheritdoc />
+    public void FinishDraw(Entity? root, bool hasPieces)
+    {
+      DrawCount++;
+      if (_light != null || root == null || !hasPieces) return;
+      _light = new Entity($"{name} light");
+      root.AddChild(_light);
+    }
+
+    /// <inheritdoc />
+    public void Clear() => _light = null;
+  }
+
+  /// <summary>Realizer used while the toggle is on.</summary>
+  private readonly FakeRealizer _advanced = new("advanced");
+
+  /// <summary>Realizer used while the toggle is off.</summary>
+  private readonly FakeRealizer _simple = new("simple");
+
+  /// <summary>Scripted generation.</summary>
+  private readonly FakeLevelGenService _levelGen = new();
+
+  /// <summary>Scene the level goes into.</summary>
+  private readonly Scene _scene = new();
+
+  /// <summary>Main camera, with a fixed aspect ratio.</summary>
+  private readonly CameraComponent _camera = new() { UseCustomAspectRatio = true, AspectRatio = 1.5f };
+
+  /// <summary>Service under test.</summary>
+  private readonly LevelRealService _service;
+
+  /// <summary>Creates the service over the fakes.</summary>
+  public LevelRealServiceSwitchTests()
+  {
+    var registry = new ServiceRegistry();
+    registry.AddService<ILevelGenService>(_levelGen);
+    var compositor = new GraphicsCompositor();
+    // While running, the engine puts the camera into its slot; there is no public way.
+    var slot = new SceneCameraSlot();
+    typeof(SceneCameraSlot).GetProperty(nameof(SceneCameraSlot.Camera))!.SetValue(slot, _camera);
+    compositor.Cameras.Add(slot);
+    _ = new Entity("Camera") { _camera };
+    _camera.Update();
+    registry.AddService(new SceneSystem(registry)
+    {
+      SceneInstance = new SceneInstance(registry, _scene), GraphicsCompositor = compositor,
+    });
+    _service = new LevelRealService(registry, _advanced, _simple);
+  }
+
+  /// <inheritdoc />
+  public void Dispose() => _service.Dispose();
+
+  /// <summary>
+  /// Makes a world with one piece per given X, chunks being 16 m wide. Its space is marked as removed: the debug overlay
+  /// then draws nothing, so no graphics device is needed.
+  /// </summary>
+  /// <param name="runId">Id of its run.</param>
+  /// <param name="xs">Cells of the pieces.</param>
+  /// <returns>The world.</returns>
+  private static LilWorld World(long runId, params int[] xs)
+  {
+    var map = new LilMap();
+    var editor = new LevelMapEditor(map, 1L);
+    int space = editor.AddSpace();
+    foreach (int x in xs)
+    {
+      editor.AddPiece(new LilPieceSpec
+      {
+        Key = "test", SpaceId = space, Position = new System.Numerics.Vector3(x + 0.5f, 0.5f, 0.5f),
+        Source = new LilPieceSource(EnPieceSource.Cells, LilBox.FromCell(new LilPoint(x, 0, 0)), null, 0),
+      });
+    }
+    map.Spaces[0].Removed = true;
+    return new LilWorld { Map = map, RunId = runId };
+  }
+
+  /// <summary>
+  /// Publishes a world, as the end of a run or step does, and lets the service draw it.
+  /// </summary>
+  /// <param name="world">The world.</param>
+  private void Publish(LilWorld world)
+  {
+    _levelGen.CurrentWorld = world;
+    _levelGen.SetResult(EnGenResult.Finished);
+    _service.Sync();
+  }
+
+  /// <summary>
+  /// Lists all entities of the scene, indented by depth, in order.
+  /// </summary>
+  /// <returns>One line per entity.</returns>
+  private List<string> Tree()
+  {
+    var lines = new List<string>();
+    foreach (Entity entity in _scene.Entities) Add(entity, 0);
+    return lines;
+
+    void Add(Entity entity, int depth)
+    {
+      lines.Add(new string(' ', depth) + entity.Name);
+      foreach (TransformComponent child in entity.Transform.Children) Add(child.Entity, depth + 1);
+    }
+  }
+
+  /// <summary>
+  /// A new service uses the advanced realizer, and only that one.
+  /// </summary>
+  [Fact]
+  public void NewService_UsesAdvancedRealizer()
+  {
+    // Act
+    Publish(World(1, 0));
+
+    // Assert
+    Assert.True(_service.UseAdvancedRealizer);
+    Assert.Equal(1, _advanced.DrawCount);
+    Assert.Equal(0, _simple.DrawCount);
+  }
+
+  /// <summary>
+  /// Switching draws the same pieces with the other realizer and leaves nothing of the first one; switching back gives the
+  /// same entities as before. No group is freed twice or forgotten.
+  /// </summary>
+  [Fact]
+  public void Switch_ThereAndBack_SameLevelNothingLeft()
+  {
+    // Arrange: Pieces in two chunks.
+    Publish(World(1, 0, 1, 20));
+    List<string> before = Tree();
+
+    // Act
+    _service.UseAdvancedRealizer = false;
+    List<string> switched = Tree();
+
+    // Assert: The other realizer's entities at the same places, light included.
+    Assert.False(_service.UseAdvancedRealizer);
+    Assert.Equal(before.Select(line => line.Replace("advanced", "simple")), switched);
+    Assert.Contains(" simple light", switched);
+    Assert.False(_advanced.HasLight, "The realizer that is no longer used must let go of its light.");
+    Assert.Equal([1, 1], _advanced.Groups.Select(group => group.DisposeCount));
+    Assert.Equal([0, 0], _simple.Groups.Select(group => group.DisposeCount));
+
+    // Act: Back.
+    _service.UseAdvancedRealizer = true;
+
+    // Assert
+    Assert.True(_service.UseAdvancedRealizer);
+    Assert.Equal(before, Tree());
+    Assert.Equal([1, 1, 0, 0], _advanced.Groups.Select(group => group.DisposeCount));
+    Assert.Equal([1, 1], _simple.Groups.Select(group => group.DisposeCount));
+  }
+
+  /// <summary>
+  /// Setting the value it already has draws nothing.
+  /// </summary>
+  [Fact]
+  public void SetSameValue_DrawsNothing()
+  {
+    // Arrange
+    Publish(World(1, 0));
+
+    // Act
+    _service.UseAdvancedRealizer = true;
+
+    // Assert
+    Assert.Equal(1, _advanced.DrawCount);
+    Assert.Equal(0, Assert.Single(_advanced.Groups).DisposeCount);
+  }
+
+  /// <summary>
+  /// With nothing shown, whether never or no longer, switching draws nothing; the next world gets the new realizer.
+  /// </summary>
+  /// <param name="wasDrawn">Whether a level was shown and cleared before.</param>
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void Switch_NothingShown_HoldsForNextWorld(bool wasDrawn)
+  {
+    // Arrange
+    if (wasDrawn)
+    {
+      Publish(World(1, 0));
+      _service.Clear();
+    }
+
+    // Act
+    _service.UseAdvancedRealizer = false;
+
+    // Assert: Nothing drawn.
+    Assert.Equal(0, _simple.DrawCount);
+    Assert.DoesNotContain(Tree(), line => line.Contains("simple"));
+
+    // Act: The next world.
+    _levelGen.CommandVersion++;
+    Publish(World(2, 0));
+
+    // Assert
+    Assert.Equal(1, _simple.DrawCount);
+    Assert.Contains("   simple piece 0", Tree());
+  }
+
+  /// <summary>
+  /// While a step is running, generation has no world, but the level stays. Switching then draws what is shown, and the
+  /// step's world is still drawn afterwards.
+  /// </summary>
+  [Fact]
+  public void Switch_WhileStepping_RedrawsShownLevel()
+  {
+    // Arrange: A level shown, and a step under way.
+    Publish(World(1, 0));
+    _levelGen.CurrentWorld = null;
+    _levelGen.CommandVersion++;
+    _levelGen.SetResult(EnGenResult.Running);
+    _service.Sync();
+
+    // Act
+    _service.UseAdvancedRealizer = false;
+
+    // Assert
+    Assert.Contains("   simple piece 0", Tree());
+    Assert.DoesNotContain(Tree(), line => line.Contains("advanced"));
+
+    // Act: The step ends with one more piece.
+    LilWorld next = World(1, 0, 20);
+    next.Map!.RealizedRevision++;
+    Publish(next);
+
+    // Assert: The new state is handled, by the new realizer.
+    Assert.True(_service.IsInSync);
+    Assert.Equal(2, _simple.DrawCount);
+    Assert.Equal(1, _advanced.DrawCount);
+  }
+
+  /// <summary>
+  /// Switching never moves the camera. A framing asked for by a run that is still going waits for that run's world.
+  /// </summary>
+  [Fact]
+  public void Switch_FramingPending_CameraWaitsForRun()
+  {
+    // Arrange: A level shown, and a paused run resumed by Start, which asks for framing.
+    Publish(World(1, 0));
+    _levelGen.CurrentWorld = null;
+    _levelGen.CommandVersion++;
+    _levelGen.SetResult(EnGenResult.Running);
+    _service.RequestFraming(EnCameraFraming.Always);
+    _service.Sync();
+    Vector3 place = _camera.Entity.Transform.Position;
+
+    // Act
+    _service.UseAdvancedRealizer = false;
+
+    // Assert: Not moved.
+    Assert.Equal(place, _camera.Entity.Transform.Position);
+
+    // Act: The run ends.
+    Publish(World(1, 0));
+
+    // Assert: Framed now.
+    Assert.NotEqual(place, _camera.Entity.Transform.Position);
+  }
+
+  /// <summary>
+  /// Missing realizers are refused.
+  /// </summary>
+  [Fact]
+  public void Constructor_NullRealizer_Throws()
+  {
+    // Act + Assert (null! on purpose: the guards are what is tested)
+    Assert.Throws<ArgumentNullException>(() => new LevelRealService(new ServiceRegistry(), null!, _simple));
+    Assert.Throws<ArgumentNullException>(() => new LevelRealService(new ServiceRegistry(), _advanced, null!));
+  }
+}

@@ -30,13 +30,20 @@ lil-level-editor/
 ├ LostInLimbo.LevelEditor.Game/           - Stride game package: all code, scripts and assets.
 │  ├ LostInLimbo.LevelEditor.Game.sdpkg   - Stride package manifest (asset/resource handling).
 │  ├ Assets/                              - Stride assets, YAML-serialized (.sdscene, .sdmat, .sdtex, ...).
+│  │  └ Shaders/                          - Our shaders (.sdsl): plain text, compiled by the build; no Game Studio step.
 │  ├ Extra/                               - Extra code handling various side things like machinima.
 │  │  ├ Inspect/                          - World inspection: local HTTP endpoint (Debug builds only) over the generated world and its generation.
 │  │  └ Machinima/                        - Scripted camera clips; animations are JSON files (see Docs/Extra/MACHINIMA.md).
 │  ├ Input/                               - Input handling.
 │  ├ Main/                                - Main start point.
 │  └ Resources/                           - Raw imported files, usually binary (textures, sounds, meshes etc).
+│     └ Game/                             - Images drawn in the 3D level, loaded directly as PNG files (not Stride assets).
 │  └ Services/                            - Services.
+│     ├ LevelReal/                        - Level realization: turns the generated world into entities.
+│     │  ├ General/                       - The service: syncing, partial redraws, debug overlay, camera framing, choice of realizer.
+│     │  ├ Conversion/                    - Level data to Stride coordinates and layouts; no graphics device needed.
+│     │  ├ Realizers/                     - What each piece looks like, one folder per realizer (AdvPlaceholder is the default).
+│     │  └ Shell/                         - Shared meshes, materials, textures and instance buffers.
 │     └ Maps/                             - Map files (`.lilmap`, the library's binary world format): import and export.
 │  └ Ui/                                  - All scripts related to user interface.
 ├ LostInLimbo.LevelEditor.Mcp/            - MCP server (stdio) forwarding tool calls to the editor's inspection endpoint.

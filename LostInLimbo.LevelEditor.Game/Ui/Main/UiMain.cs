@@ -61,7 +61,7 @@ public sealed class UiMain : SyncScript
   /// <summary>Gum machinima overlay; null until the Gum UI is built.</summary>
   private GumMachinimaPanel? _gumMachinimaPanel;
 
-  /// <summary>View toolbar (debug overlay button); null until the Gum UI is built.</summary>
+  /// <summary>View toolbar (debug overlay and realizer buttons); null until the Gum UI is built.</summary>
   private GumViewToolbar? _viewToolbar;
 
   /// <summary>Keyboard shortcuts (Esc, Enter, F5, Ctrl+D); null until the Gum UI is built.</summary>
@@ -79,7 +79,7 @@ public sealed class UiMain : SyncScript
   /// <summary>Editor settings service; null until the Gum UI is built. The only writer of the settings file.</summary>
   private ISettingsService? _settingsService;
 
-  /// <summary>Level realization (debug overlay toggle); null until the Gum UI is built.</summary>
+  /// <summary>Level realization (debug overlay and realizer toggles); null until the Gum UI is built.</summary>
   private ILevelRealService? _levelRealService;
 
   /// <summary>User options; null until the Gum UI is built. Restored from the settings file at startup, saved on Apply.</summary>
@@ -171,7 +171,7 @@ public sealed class UiMain : SyncScript
     {
       LevelGen = _gumLevelGenPanel?.CaptureSettings() ?? _loadedSettings.LevelGen,
       Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible,
-                                   _levelRealService.DebugOverlayParts),
+                                   _levelRealService.DebugOverlayParts, _levelRealService.UseAdvancedRealizer),
       Options = _optionsService?.Current ?? _loadedSettings.Options,
       Window = _windowService?.CapturePlacement() ?? _loadedSettings.Window,
       Camera = _camera?.CapturePose(_loadedSettings.Camera) ?? _loadedSettings.Camera,
@@ -220,10 +220,11 @@ public sealed class UiMain : SyncScript
     _optionsService = optionsService;
     _windowService = windowService;
 
-    // Basic UI state of the last session. The debug overlay flag and parts go first: the view toolbar reads them when built.
+    // Basic UI state of the last session. The view toggles go first: the view toolbar reads them when built.
     _loadedSettings = settingsService.Load();
     levelRealService.DebugOverlayVisible = _loadedSettings.Ui.DebugOverlayVisible;
     levelRealService.DebugOverlayParts = UiStateSettings.RestoreDebugOverlayParts(_loadedSettings.Ui);
+    levelRealService.UseAdvancedRealizer = _loadedSettings.Ui.AdvancedRealizer;
 
     // Camera pose of the last session, applied as soon as the camera exists (see Update).
     _camera = new UiCameraHandling(SceneSystem, machinima, _loadedSettings.Camera);

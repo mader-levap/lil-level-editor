@@ -13,7 +13,7 @@ public sealed record DatUiSettings
 
   #region Defaults
 
-  /// <summary>Default instance: no overlay open, debug overlay off with every part of it checked.</summary>
+  /// <summary>Default instance: no overlay open, debug overlay off with every part of it checked, advanced realizer on.</summary>
   public static DatUiSettings Default { get; } = new();
 
   #endregion
@@ -37,6 +37,9 @@ public sealed record DatUiSettings
 
   /// <summary>Whether the debug overlay's reservation boxes were checked in the overlay parts dropdown.</summary>
   public bool DebugOverlayReservations { get; init; } = true;
+
+  /// <summary>Whether the view toolbar's realizer toggle was on (advanced placeholder; off is the old one).</summary>
+  public bool AdvancedRealizer { get; init; } = true;
 
   #endregion
 }

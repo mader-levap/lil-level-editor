@@ -10,7 +10,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.View;
 
 /// <summary>
 /// Gum view toolbar: a horizontal row of independent toggle buttons at the top-left, directly
-/// under the app bar, that switch what the 3D view shows (for now only the debug overlay; Ctrl+D toggles it too).
+/// under the app bar, that switch what the 3D view shows (the debug overlay, which
+/// Ctrl+D toggles too, and the realizer that draws the level).
 /// Always visible; the editor toolbar and the overlay panels sit below it.
 /// </summary>
 /// <remarks>
@@ -55,6 +56,9 @@ public sealed class GumViewToolbar
 
   /// <summary>Dropdown choosing the debug overlay parts; null until built.</summary>
   private GumDebugOverlayPartsPanel? _debugOverlayParts;
+
+  /// <summary>Switches between the advanced and the old realizer; null until built.</summary>
+  private ToggleButton? _btnAdvancedRealizer;
 
   /// <summary>
   /// Creates the toolbar. Call <see cref="Build"/> to create its visuals.
@@ -113,6 +117,12 @@ public sealed class GumViewToolbar
     debugOverlayGroup.AddChild(_btnDebugOverlayParts);
 
     stack.AddChild(debugOverlayGroup);
+
+    _btnAdvancedRealizer = GumUiFactory.CreateIconToggleButton(GumIcons.Bricks, "Advanced placeholder (textured)", ButtonScale);
+    _btnAdvancedRealizer.IsChecked = _levelReal.UseAdvancedRealizer;
+    _btnAdvancedRealizer.Click += (_, _) => OnAdvancedRealizerClicked();
+    stack.AddChild(_btnAdvancedRealizer);
+
     stack.AddToRoot();
     Root = stack;
 
@@ -174,6 +184,16 @@ public sealed class GumViewToolbar
   {
     if (_btnDebugOverlay == null) return;
     _levelReal.DebugOverlayVisible = _btnDebugOverlay.IsChecked == true;
+  }
+
+  /// <summary>
+  /// Handles a click on the realizer button: Gum already flipped its checked state, so the new state is passed on to the
+  /// level realization, which draws the level again.
+  /// </summary>
+  private void OnAdvancedRealizerClicked()
+  {
+    if (_btnAdvancedRealizer == null) return;
+    _levelReal.UseAdvancedRealizer = _btnAdvancedRealizer.IsChecked == true;
   }
 
   /// <summary>

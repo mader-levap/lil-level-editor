@@ -10,24 +10,26 @@ namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.Editor;
 public sealed class UiStateSettingsTests
 {
   /// <summary>
-  /// Every overlay and both toggle states survive capture and restore.
+  /// Every overlay and both states of the toggles survive capture and restore.
   /// </summary>
   /// <param name="overlay">Open overlay.</param>
   /// <param name="debugOverlayVisible">Debug overlay toggle.</param>
+  /// <param name="advancedRealizer">Realizer toggle.</param>
   [Theory]
-  [InlineData(EnOverlay.None, false)]
-  [InlineData(EnOverlay.LevelGen, true)]
-  [InlineData(EnOverlay.LevelInfo, false)]
-  [InlineData(EnOverlay.Machinima, true)]
-  public void CaptureThenRestore_KeepsState(EnOverlay overlay, bool debugOverlayVisible)
+  [InlineData(EnOverlay.None, false, true)]
+  [InlineData(EnOverlay.LevelGen, true, false)]
+  [InlineData(EnOverlay.LevelInfo, false, false)]
+  [InlineData(EnOverlay.Machinima, true, true)]
+  public void CaptureThenRestore_KeepsState(EnOverlay overlay, bool debugOverlayVisible, bool advancedRealizer)
   {
     // Act: Capture, then restore.
-    DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.All);
+    DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.All, advancedRealizer);
     EnOverlay restored = UiStateSettings.RestoreOverlay(settings);
 
-    // Assert: Same overlay; the toggle kept; the overlay stored by name.
+    // Assert: Same overlay; the toggles kept; the overlay stored by name.
     Assert.Equal(overlay, restored);
     Assert.Equal(debugOverlayVisible, settings.DebugOverlayVisible);
+    Assert.Equal(advancedRealizer, settings.AdvancedRealizer);
     Assert.Equal(overlay.ToString(), settings.OpenOverlay);
   }
 
@@ -49,7 +51,7 @@ public sealed class UiStateSettingsTests
     var parts = new DebugOverlayParts { ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations };
 
     // Act: Capture, then restore.
-    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts);
+    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts, advancedRealizer: true);
     DebugOverlayParts restored = UiStateSettings.RestoreDebugOverlayParts(settings);
 
     // Assert: Same parts.

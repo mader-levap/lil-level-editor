@@ -374,6 +374,35 @@ public sealed class EditorSettingsSerializerTests
   }
 
   /// <summary>
+  /// Verifies that a UI section without the realizer toggle (files from older builds) gives the advanced realizer.
+  /// </summary>
+  [Fact]
+  public void Deserialize_MissingAdvancedRealizer_IsOn()
+  {
+    // Arrange: A UI section written before the toggle existed.
+    const string json = """{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true } }""";
+
+    // Act + Assert: On.
+    Assert.True(EditorSettingsSerializer.Deserialize(json).Ui.AdvancedRealizer);
+  }
+
+  /// <summary>
+  /// Verifies that the realizer toggle survives a save and a load when it is off.
+  /// </summary>
+  [Fact]
+  public void SerializeThenDeserialize_AdvancedRealizerOff_Kept()
+  {
+    // Arrange
+    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { AdvancedRealizer = false } };
+
+    // Act: Write, then read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(settings));
+
+    // Assert: Still off.
+    Assert.False(result.Ui.AdvancedRealizer);
+  }
+
+  /// <summary>
   /// Verifies that members this editor does not know are ignored (files from newer builds).
   /// </summary>
   [Fact]

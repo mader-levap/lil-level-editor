@@ -47,6 +47,8 @@ public static class GumIcons
   public const string Eye = "Other/Eye.png";
   /// <summary>Dropdown arrow icon (opens a toolbar dropdown, such as the debug overlay parts).</summary>
   public const string Dropdown = "Other/Dropdown.png";
+  /// <summary>Brick wall icon (realizer toggle).</summary>
+  public const string Bricks = "Other/Bricks.png";
 
   /// <summary>
   /// Resolves the absolute path of an icon file in the given base directory.
