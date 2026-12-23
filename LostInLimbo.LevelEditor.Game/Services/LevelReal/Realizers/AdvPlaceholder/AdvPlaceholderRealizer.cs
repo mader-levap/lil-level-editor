@@ -28,7 +28,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   private ChunkRectangles? _rectangles;
 
   /// <inheritdoc />
-  public string Name => "advanced placeholder";
+  public string Name => "Advanced placeholder";
 
   /// <inheritdoc />
   public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)

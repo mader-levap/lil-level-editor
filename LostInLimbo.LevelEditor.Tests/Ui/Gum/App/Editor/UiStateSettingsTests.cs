@@ -1,3 +1,4 @@
+using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
@@ -9,27 +10,32 @@ namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.Editor;
 /// </summary>
 public sealed class UiStateSettingsTests
 {
+  /// <summary>Name of the first realizer, so the default.</summary>
+  private const string FirstRealizer = "First realizer";
+
+  /// <summary>Name of the second realizer.</summary>
+  private const string SecondRealizer = "Second realizer";
+
   /// <summary>
-  /// Every overlay and both states of the toggles survive capture and restore.
+  /// Every overlay and both states of the debug overlay toggle survive capture and restore.
   /// </summary>
   /// <param name="overlay">Open overlay.</param>
   /// <param name="debugOverlayVisible">Debug overlay toggle.</param>
-  /// <param name="advancedRealizer">Realizer toggle.</param>
   [Theory]
-  [InlineData(EnOverlay.None, false, true)]
-  [InlineData(EnOverlay.LevelGen, true, false)]
-  [InlineData(EnOverlay.LevelInfo, false, false)]
-  [InlineData(EnOverlay.Machinima, true, true)]
-  public void CaptureThenRestore_KeepsState(EnOverlay overlay, bool debugOverlayVisible, bool advancedRealizer)
+  [InlineData(EnOverlay.None, false)]
+  [InlineData(EnOverlay.LevelGen, true)]
+  [InlineData(EnOverlay.LevelInfo, false)]
+  [InlineData(EnOverlay.Machinima, true)]
+  public void CaptureThenRestore_KeepsState(EnOverlay overlay, bool debugOverlayVisible)
   {
     // Act: Capture, then restore.
-    DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.All, advancedRealizer);
+    DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.All, FirstRealizer,
+                                                     RenderingEffects.Default);
     EnOverlay restored = UiStateSettings.RestoreOverlay(settings);
 
-    // Assert: Same overlay; the toggles kept; the overlay stored by name.
+    // Assert: Same overlay; the toggle kept; the overlay stored by name.
     Assert.Equal(overlay, restored);
     Assert.Equal(debugOverlayVisible, settings.DebugOverlayVisible);
-    Assert.Equal(advancedRealizer, settings.AdvancedRealizer);
     Assert.Equal(overlay.ToString(), settings.OpenOverlay);
   }
 
@@ -51,11 +57,102 @@ public sealed class UiStateSettingsTests
     var parts = new DebugOverlayParts { ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations };
 
     // Act: Capture, then restore.
-    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts, advancedRealizer: true);
+    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts, FirstRealizer,
+                                                     RenderingEffects.Default);
     DebugOverlayParts restored = UiStateSettings.RestoreDebugOverlayParts(settings);
 
     // Assert: Same parts.
     Assert.Equal(parts, restored);
+  }
+
+  /// <summary>
+  /// The selected realizer survives capture and restore, whether it is the default or not.
+  /// </summary>
+  /// <param name="realizer">Name of the realizer.</param>
+  [Theory]
+  [InlineData(FirstRealizer)]
+  [InlineData(SecondRealizer)]
+  public void CaptureThenRestore_KeepsRealizer(string realizer)
+  {
+    // Act: Capture, then restore.
+    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All, realizer,
+                                                     RenderingEffects.Default);
+    string restored = UiStateSettings.RestoreRealizer(settings, [FirstRealizer, SecondRealizer]);
+
+    // Assert: Same realizer.
+    Assert.Equal(realizer, restored);
+  }
+
+  /// <summary>
+  /// Realizer names are matched ignoring case and surrounding spaces (hand-edited files); the name as the realizer has it is
+  /// returned.
+  /// </summary>
+  [Fact]
+  public void RestoreRealizer_OtherCase_Matches()
+  {
+    // Arrange
+    var settings = new DatUiSettings { Realizer = " second REALIZER " };
+
+    // Act + Assert
+    Assert.Equal(SecondRealizer, UiStateSettings.RestoreRealizer(settings, [FirstRealizer, SecondRealizer]));
+  }
+
+  /// <summary>
+  /// A missing name, or one that no realizer has, restores as the default realizer.
+  /// </summary>
+  /// <param name="name">Saved name.</param>
+  [Theory]
+  [InlineData(null)]
+  [InlineData("")]
+  [InlineData("Gone")]
+  public void RestoreRealizer_UnknownName_First(string? name)
+  {
+    // Arrange
+    var settings = new DatUiSettings { Realizer = name };
+
+    // Act + Assert
+    Assert.Equal(FirstRealizer, UiStateSettings.RestoreRealizer(settings, [FirstRealizer, SecondRealizer]));
+  }
+
+  /// <summary>
+  /// Without any realizer there is nothing to restore.
+  /// </summary>
+  [Fact]
+  public void RestoreRealizer_NoRealizers_Throws()
+  {
+    // Act + Assert
+    Assert.Throws<ArgumentException>(() => UiStateSettings.RestoreRealizer(DatUiSettings.Default, []));
+  }
+
+  /// <summary>
+  /// Rendering effects survive capture and restore, on and off.
+  /// </summary>
+  /// <param name="occlusion">Screen-space ambient occlusion.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void CaptureThenRestore_KeepsRenderingEffects(bool occlusion)
+  {
+    // Arrange: Effects to save.
+    var effects = new RenderingEffects { ScreenSpaceAmbientOcclusion = occlusion };
+
+    // Act: Capture, then restore.
+    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All,
+                                                     FirstRealizer, effects);
+    RenderingEffects restored = UiStateSettings.RestoreRenderingEffects(settings);
+
+    // Assert: Same effects.
+    Assert.Equal(effects, restored);
+  }
+
+  /// <summary>
+  /// Default settings restore every rendering effect as on.
+  /// </summary>
+  [Fact]
+  public void RestoreRenderingEffects_Default_AllOn()
+  {
+    // Act + Assert
+    Assert.Equal(RenderingEffects.Default, UiStateSettings.RestoreRenderingEffects(DatUiSettings.Default));
   }
 
   /// <summary>

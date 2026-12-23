@@ -39,10 +39,11 @@ lil-level-editor/
 │  └ Resources/                           - Raw imported files, usually binary (textures, sounds, meshes etc).
 │     └ Game/                             - Images drawn in the 3D level, loaded directly as PNG files (not Stride assets).
 │  └ Services/                            - Services.
+│     ├ Effects/                          - Effects on the finished 3D image (screen-space ambient occlusion), set on the compositor from code.
 │     ├ LevelReal/                        - Level realization: turns the generated world into entities.
 │     │  ├ General/                       - The service: syncing, partial redraws, debug overlay, camera framing, choice of realizer.
 │     │  ├ Conversion/                    - Level data to Stride coordinates and layouts; no graphics device needed.
-│     │  ├ Realizers/                     - What each piece looks like, one folder per realizer (AdvPlaceholder is the default).
+│     │  ├ Realizers/                     - What each piece looks like, one folder per realizer; LevelRealizers lists them (the first is the default).
 │     │  └ Shell/                         - Shared meshes, materials, textures and instance buffers.
 │     └ Maps/                             - Map files (`.lilmap`, the library's binary world format): import and export.
 │  └ Ui/                                  - All scripts related to user interface.

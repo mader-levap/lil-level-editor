@@ -282,7 +282,7 @@ entity.Add(new InstancingComponent { Type = instances });
 
 Checked in 03b, P7.1 (Stride 4.4.4) with a temporary spike, on the instanced rectangles of section 8. The results as a table are in `UNDERTAKING_03b.md`, "Checked in P7.1". The spike was removed in P7.2; its code is in git, in `LostInLimbo.LevelEditor.Game/Spike/` and `Assets/Spike/` of commit `f3f340b`, and runs like the one of section 8.
 
-Except for screen-space AO, all of it is real code since P7.2: `LevelMaterials.GetTextured` builds the material, `PatternMaps` names the images, and the shaders are `WorldTiling`, `ComputeColorWorldTiled`, `ComputeNormalWorldTiled` and `SurfaceSpecularMetalness` in `Assets/Shaders/`.
+All of it is real code since P7: `LevelMaterials.GetTextured` builds the material, `PatternMaps` names the images, and the shaders are `WorldTiling`, `ComputeColorWorldTiled`, `ComputeNormalWorldTiled` and `SurfaceSpecularMetalness` in `Assets/Shaders/`. `RenderingEffectsService` (`Services/Effects/`) switches screen-space ambient occlusion.
 
 ### Normal map
 
@@ -314,7 +314,8 @@ Except for screen-space AO, all of it is real code since P7.2: `LevelMaterials.G
 - **Map:** `MaterialOcclusionMapFeature`, with `CavityMap = null`. It dims the ambient light and the skybox, and lamps and the sun only with `DirectLightingFactor` above 0.
 - **Screen space:** `PostProcessingEffects.AmbientOcclusion.Enabled`, in the forward renderer's post effects. It can be set from code at run time, without touching the compositor asset. Gum wraps the asset's renderer in a collection of its own, so search for the `ForwardRenderer`.
 - Its default values fit rooms (intensity 0.2, radius 1, projection scale 0.5). An intensity of 0.6 gives black bands along edges.
-- It costs 0.9 ms at 1920 × 1080, and 0.1 ms with `TempSize = Size0612`, which is a little softer.
+- **It is stronger around vertical edges than around horizontal ones** on wide images, so corners between walls get darker than those at floors and ceilings. This is a bug in Stride: the shader measures its sampling disc as a share of the image's width and height. We wait for a fix ([draft of the issue](Issues/STRIDE-ISSUE-SSAO-ASPECT.md)) and use an intensity of 0.1 meanwhile (`RenderingEffectsService`). None of the effect's settings helps, since they scale both directions alike.
+- It costs 0.4 to 1 ms and 20 MB at 1920 × 1080, and 0.1 ms with `TempSize = Size0612`, which is a little softer.
 
 ### Textures
 

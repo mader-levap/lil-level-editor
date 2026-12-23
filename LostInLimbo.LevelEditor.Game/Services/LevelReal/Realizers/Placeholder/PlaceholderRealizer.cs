@@ -42,7 +42,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   private Entity? _ambientLight;
 
   /// <inheritdoc />
-  public string Name => "placeholder";
+  public string Name => "Placeholder";
 
   /// <inheritdoc />
   public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)

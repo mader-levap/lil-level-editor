@@ -4,6 +4,7 @@ using LostInLimbo.LevelEditor.Extra.Machinima;
 using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Input;
+using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Maps;
@@ -61,7 +62,7 @@ public sealed class UiMain : SyncScript
   /// <summary>Gum machinima overlay; null until the Gum UI is built.</summary>
   private GumMachinimaPanel? _gumMachinimaPanel;
 
-  /// <summary>View toolbar (debug overlay and realizer buttons); null until the Gum UI is built.</summary>
+  /// <summary>View toolbar (debug overlay, realizer and rendering effects buttons); null until the Gum UI is built.</summary>
   private GumViewToolbar? _viewToolbar;
 
   /// <summary>Keyboard shortcuts (Esc, Enter, F5, Ctrl+D); null until the Gum UI is built.</summary>
@@ -79,8 +80,11 @@ public sealed class UiMain : SyncScript
   /// <summary>Editor settings service; null until the Gum UI is built. The only writer of the settings file.</summary>
   private ISettingsService? _settingsService;
 
-  /// <summary>Level realization (debug overlay and realizer toggles); null until the Gum UI is built.</summary>
+  /// <summary>Level realization (debug overlay, choice of realizer); null until the Gum UI is built.</summary>
   private ILevelRealService? _levelRealService;
+
+  /// <summary>Rendering effects of the 3D view; null until the Gum UI is built.</summary>
+  private IRenderingEffectsService? _renderingEffectsService;
 
   /// <summary>User options; null until the Gum UI is built. Restored from the settings file at startup, saved on Apply.</summary>
   private IOptionsService? _optionsService;
@@ -165,13 +169,14 @@ public sealed class UiMain : SyncScript
   /// </summary>
   private void SaveSettings()
   {
-    if (_settingsService == null || _levelRealService == null) return; // UI never built: nothing to save
+    if (_settingsService == null || _levelRealService == null || _renderingEffectsService == null) return; // UI never built: nothing to save
 
     DatEditorSettings settings = _loadedSettings with
     {
       LevelGen = _gumLevelGenPanel?.CaptureSettings() ?? _loadedSettings.LevelGen,
       Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible,
-                                   _levelRealService.DebugOverlayParts, _levelRealService.UseAdvancedRealizer),
+                                   _levelRealService.DebugOverlayParts, _levelRealService.SelectedRealizer,
+                                   _renderingEffectsService.Effects),
       Options = _optionsService?.Current ?? _loadedSettings.Options,
       Window = _windowService?.CapturePlacement() ?? _loadedSettings.Window,
       Camera = _camera?.CapturePose(_loadedSettings.Camera) ?? _loadedSettings.Camera,
@@ -198,6 +203,8 @@ public sealed class UiMain : SyncScript
       ?? throw new InvalidOperationException("ISettingsService was not registered.");
     ILevelRealService levelRealService = Game.Services.GetService<ILevelRealService>()
       ?? throw new InvalidOperationException("ILevelRealService was not registered.");
+    IRenderingEffectsService renderingEffectsService = Game.Services.GetService<IRenderingEffectsService>()
+      ?? throw new InvalidOperationException("IRenderingEffectsService was not registered.");
     UiModalState modalState = Game.Services.GetService<UiModalState>()
       ?? throw new InvalidOperationException("UiModalState was not registered.");
     IOptionsService optionsService = Game.Services.GetService<IOptionsService>()
@@ -217,6 +224,7 @@ public sealed class UiMain : SyncScript
     _uiBuilt = true;
     _settingsService = settingsService;
     _levelRealService = levelRealService;
+    _renderingEffectsService = renderingEffectsService;
     _optionsService = optionsService;
     _windowService = windowService;
 
@@ -224,7 +232,8 @@ public sealed class UiMain : SyncScript
     _loadedSettings = settingsService.Load();
     levelRealService.DebugOverlayVisible = _loadedSettings.Ui.DebugOverlayVisible;
     levelRealService.DebugOverlayParts = UiStateSettings.RestoreDebugOverlayParts(_loadedSettings.Ui);
-    levelRealService.UseAdvancedRealizer = _loadedSettings.Ui.AdvancedRealizer;
+    levelRealService.SelectedRealizer = UiStateSettings.RestoreRealizer(_loadedSettings.Ui, levelRealService.RealizerNames);
+    renderingEffectsService.Effects = UiStateSettings.RestoreRenderingEffects(_loadedSettings.Ui);
 
     // Camera pose of the last session, applied as soon as the camera exists (see Update).
     _camera = new UiCameraHandling(SceneSystem, machinima, _loadedSettings.Camera);
@@ -280,7 +289,7 @@ public sealed class UiMain : SyncScript
     // toolbar: its dropdown opens over the editor toolbar.
     // The menu button reads _mainMenu when clicked: the menu is built below.
     new GumEditorToolbar(_overlaySwitcher, () => _mainMenu?.Open()).Build();
-    _viewToolbar = new GumViewToolbar(levelRealService);
+    _viewToolbar = new GumViewToolbar(levelRealService, renderingEffectsService);
     _viewToolbar.Build();
     machinimaHandler.AttachUi(_viewToolbar, worldLabels);
 

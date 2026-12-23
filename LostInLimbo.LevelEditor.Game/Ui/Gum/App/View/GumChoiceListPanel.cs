@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+using Gum.Forms.Controls;
+using Gum.Wireframe;
+using LostInLimbo.LevelEditor.Ui.Gum.Common;
+
+namespace LostInLimbo.LevelEditor.Ui.Gum.App.View;
+
+/// <summary>
+/// Dropdown with exactly one choice (realizers): looks like the open list of a combo box, one row per option with the
+/// current one filled.
+/// </summary>
+/// <remarks>
+/// It does not close itself: whoever gets the pick decides (see <see cref="GumViewToolbar"/>).
+/// </remarks>
+public sealed class GumChoiceListPanel : GumDropDownPanel
+{
+  /// <summary>Width of the list, in pixels.</summary>
+  private const float ListWidth = 220;
+
+  /// <summary>Options, from top to bottom.</summary>
+  private readonly IReadOnlyList<string> _options;
+
+  /// <summary>Gives the current option.</summary>
+  private readonly Func<string> _current;
+
+  /// <summary>Called with the option the user clicked, also when it is the current one.</summary>
+  private readonly Action<string> _picked;
+
+  /// <summary>List of the options; null until built.</summary>
+  private ListBox? _list;
+
+  /// <summary>
+  /// Creates the panel. Call <see cref="GumDropDownPanel.Build"/> to create its visuals.
+  /// </summary>
+  /// <param name="options">Options, from top to bottom.</param>
+  /// <param name="current">Gives the current option; asked each time the dropdown opens.</param>
+  /// <param name="picked">Called with the option the user clicked, also when it is the current one.</param>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public GumChoiceListPanel(IReadOnlyList<string> options, Func<string> current, Action<string> picked)
+  {
+    _options = options ?? throw new ArgumentNullException(nameof(options));
+    _current = current ?? throw new ArgumentNullException(nameof(current));
+    _picked = picked ?? throw new ArgumentNullException(nameof(picked));
+  }
+
+  /// <inheritdoc />
+  protected override GraphicalUiElement CreateRoot()
+  {
+    _list = GumUiFactory.CreateDropDownList(ListWidth);
+    foreach (string option in _options) _list.Items.Add(option);
+
+    // Not SelectionChanged: Gum raises that when a row is pressed, and also when the selection is set from code.
+    _list.ItemClicked += (_, _) => OnItemClicked();
+    return _list.Visual;
+  }
+
+  /// <inheritdoc />
+  protected override void OnOpened()
+  {
+    if (_list == null) return;
+
+    // Set on every opening: pressing a row and letting go elsewhere selects it in the list without picking it.
+    _list.SelectedIndex = IndexOfCurrent();
+    GumUiFactory.PrepareShownDropDownList(_list);
+  }
+
+  /// <inheritdoc />
+  protected override void OnClosed()
+  {
+    if (_list != null) _list.IsFocused = false; // a focused list would take the keyboard from the camera
+  }
+
+  /// <summary>
+  /// Finds the row of the current option.
+  /// </summary>
+  /// <returns>Index of the row; -1 (nothing selected) when the current option is not in the list.</returns>
+  private int IndexOfCurrent()
+  {
+    string current = _current();
+    for (int i = 0; i < _options.Count; i++)
+    {
+      if (_options[i] == current) return i;
+    }
+    return -1;
+  }
+
+  /// <summary>Reports the clicked row; Gum has selected it already.</summary>
+  private void OnItemClicked()
+  {
+    int index = _list?.SelectedIndex ?? -1;
+    if (index >= 0 && index < _options.Count) _picked(_options[index]);
+  }
+}

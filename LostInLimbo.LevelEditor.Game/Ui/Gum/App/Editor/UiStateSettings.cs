@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 
@@ -15,13 +17,18 @@ public static class UiStateSettings
   /// <param name="openOverlay">Overlay currently open.</param>
   /// <param name="debugOverlayVisible">Whether the debug overlay toggle is on.</param>
   /// <param name="debugOverlayParts">Parts of the debug overlay checked in the overlay parts dropdown.</param>
-  /// <param name="advancedRealizer">Whether the realizer toggle is on.</param>
+  /// <param name="realizer">Name of the realizer selected in the realizer list.</param>
+  /// <param name="renderingEffects">Effects checked in the rendering effects dropdown.</param>
   /// <returns>Settings section.</returns>
-  /// <exception cref="ArgumentNullException"><paramref name="debugOverlayParts"/> is null.</exception>
+  /// <exception cref="ArgumentNullException">
+  /// <paramref name="debugOverlayParts"/>, <paramref name="realizer"/> or <paramref name="renderingEffects"/> is null.
+  /// </exception>
   public static DatUiSettings Capture(EnOverlay openOverlay, bool debugOverlayVisible, DebugOverlayParts debugOverlayParts,
-                                      bool advancedRealizer)
+                                      string realizer, RenderingEffects renderingEffects)
   {
     ArgumentNullException.ThrowIfNull(debugOverlayParts);
+    ArgumentNullException.ThrowIfNull(realizer);
+    ArgumentNullException.ThrowIfNull(renderingEffects);
     return new DatUiSettings
     {
       OpenOverlay = openOverlay.ToString(),
@@ -29,7 +36,8 @@ public static class UiStateSettings
       DebugOverlayChunkBorders = debugOverlayParts.ChunkBorders,
       DebugOverlayAreas = debugOverlayParts.Areas,
       DebugOverlayReservations = debugOverlayParts.Reservations,
-      AdvancedRealizer = advancedRealizer,
+      Realizer = realizer,
+      ScreenSpaceAmbientOcclusion = renderingEffects.ScreenSpaceAmbientOcclusion,
     };
   }
 
@@ -67,5 +75,39 @@ public static class UiStateSettings
       Areas = settings.DebugOverlayAreas,
       Reservations = settings.DebugOverlayReservations,
     };
+  }
+
+  /// <summary>
+  /// Reads the realizer to use from saved settings.
+  /// </summary>
+  /// <param name="settings">Settings section.</param>
+  /// <param name="realizerNames">Names of the realizers to choose from; the first one is the default.</param>
+  /// <returns>The name of the saved realizer; the default when the saved name is missing or not in the list.</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  /// <exception cref="ArgumentException"><paramref name="realizerNames"/> is empty.</exception>
+  public static string RestoreRealizer(DatUiSettings settings, IReadOnlyList<string> realizerNames)
+  {
+    ArgumentNullException.ThrowIfNull(settings);
+    ArgumentNullException.ThrowIfNull(realizerNames);
+    if (realizerNames.Count == 0) throw new ArgumentException("At least one realizer is needed.", nameof(realizerNames));
+
+    string? saved = settings.Realizer?.Trim();
+    foreach (string name in realizerNames)
+    {
+      if (string.Equals(name, saved, StringComparison.OrdinalIgnoreCase)) return name;
+    }
+    return realizerNames[0];
+  }
+
+  /// <summary>
+  /// Reads the rendering effects from saved settings.
+  /// </summary>
+  /// <param name="settings">Settings section.</param>
+  /// <returns>The saved effects (an effect missing from the file is on).</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
+  public static RenderingEffects RestoreRenderingEffects(DatUiSettings settings)
+  {
+    ArgumentNullException.ThrowIfNull(settings);
+    return new RenderingEffects { ScreenSpaceAmbientOcclusion = settings.ScreenSpaceAmbientOcclusion };
   }
 }

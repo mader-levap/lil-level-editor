@@ -21,7 +21,7 @@ using Stride.Rendering.Compositing;
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 
 /// <summary>
-/// Headless tests for switching <see cref="LevelRealService.UseAdvancedRealizer"/>, with realizers that spawn entities, a
+/// Headless tests for switching <see cref="LevelRealService.SelectedRealizer"/>, with realizers that spawn entities, a
 /// group and a light without a graphics device. The real realizers need one, so they are only checked in the app.
 /// </summary>
 public sealed class LevelRealServiceSwitchTests : IDisposable
@@ -81,11 +81,14 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     public void Clear() => _light = null;
   }
 
-  /// <summary>Realizer used while the toggle is on.</summary>
+  /// <summary>First realizer, so the default.</summary>
   private readonly FakeRealizer _advanced = new("advanced");
 
-  /// <summary>Realizer used while the toggle is off.</summary>
+  /// <summary>Second realizer.</summary>
   private readonly FakeRealizer _simple = new("simple");
+
+  /// <summary>Third realizer.</summary>
+  private readonly FakeRealizer _other = new("other");
 
   /// <summary>Scripted generation.</summary>
   private readonly FakeLevelGenService _levelGen = new();
@@ -115,7 +118,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     {
       SceneInstance = new SceneInstance(registry, _scene), GraphicsCompositor = compositor,
     });
-    _service = new LevelRealService(registry, _advanced, _simple);
+    _service = new LevelRealService(registry, [_advanced, _simple, _other]);
   }
 
   /// <inheritdoc />
@@ -174,18 +177,20 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
   }
 
   /// <summary>
-  /// A new service uses the advanced realizer, and only that one.
+  /// A new service offers its realizers in the order given and uses the first one, and only that one.
   /// </summary>
   [Fact]
-  public void NewService_UsesAdvancedRealizer()
+  public void NewService_UsesFirstRealizer()
   {
     // Act
     Publish(World(1, 0));
 
     // Assert
-    Assert.True(_service.UseAdvancedRealizer);
+    Assert.Equal(["advanced", "simple", "other"], _service.RealizerNames);
+    Assert.Equal("advanced", _service.SelectedRealizer);
     Assert.Equal(1, _advanced.DrawCount);
     Assert.Equal(0, _simple.DrawCount);
+    Assert.Equal(0, _other.DrawCount);
   }
 
   /// <summary>
@@ -200,11 +205,11 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     List<string> before = Tree();
 
     // Act
-    _service.UseAdvancedRealizer = false;
+    _service.SelectedRealizer = "simple";
     List<string> switched = Tree();
 
     // Assert: The other realizer's entities at the same places, light included.
-    Assert.False(_service.UseAdvancedRealizer);
+    Assert.Equal("simple", _service.SelectedRealizer);
     Assert.Equal(before.Select(line => line.Replace("advanced", "simple")), switched);
     Assert.Contains(" simple light", switched);
     Assert.False(_advanced.HasLight, "The realizer that is no longer used must let go of its light.");
@@ -212,13 +217,58 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     Assert.Equal([0, 0], _simple.Groups.Select(group => group.DisposeCount));
 
     // Act: Back.
-    _service.UseAdvancedRealizer = true;
+    _service.SelectedRealizer = "advanced";
 
     // Assert
-    Assert.True(_service.UseAdvancedRealizer);
+    Assert.Equal("advanced", _service.SelectedRealizer);
     Assert.Equal(before, Tree());
     Assert.Equal([1, 1, 0, 0], _advanced.Groups.Select(group => group.DisposeCount));
     Assert.Equal([1, 1], _simple.Groups.Select(group => group.DisposeCount));
+  }
+
+  /// <summary>
+  /// Every realizer can follow every other one: the level is always drawn by the selected one alone.
+  /// </summary>
+  [Fact]
+  public void Switch_ThroughAll_OnlySelectedDraws()
+  {
+    // Arrange
+    Publish(World(1, 0));
+
+    foreach (string name in (string[])["other", "simple", "other", "advanced"])
+    {
+      // Act
+      _service.SelectedRealizer = name;
+
+      // Assert: The space and chunk entities have no realizer's name.
+      Assert.Equal(name, _service.SelectedRealizer);
+      List<string> tree = Tree();
+      Assert.Contains($"   {name} piece 0", tree);
+      Assert.All(_service.RealizerNames.Where(other => other != name),
+                 other => Assert.DoesNotContain(tree, line => line.Contains(other)));
+    }
+  }
+
+  /// <summary>
+  /// A name that no realizer has is refused; the realizer in use and the level stay.
+  /// </summary>
+  /// <param name="name">The name.</param>
+  [Theory]
+  [InlineData("gone")]
+  [InlineData("")]
+  [InlineData(null)]
+  public void SetUnknownName_ThrowsAndKeepsRealizer(string? name)
+  {
+    // Arrange: Not the default one, so falling back to that would show.
+    Publish(World(1, 0));
+    _service.SelectedRealizer = "simple";
+    List<string> before = Tree();
+
+    // Act + Assert (null! on purpose: the guard is what is tested)
+    Assert.ThrowsAny<ArgumentException>(() => _service.SelectedRealizer = name!);
+    Assert.Equal("simple", _service.SelectedRealizer);
+    Assert.Equal(before, Tree());
+    Assert.Equal(1, _simple.DrawCount);
   }
 
   /// <summary>
@@ -231,7 +281,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     Publish(World(1, 0));
 
     // Act
-    _service.UseAdvancedRealizer = true;
+    _service.SelectedRealizer = "advanced";
 
     // Assert
     Assert.Equal(1, _advanced.DrawCount);
@@ -255,7 +305,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     }
 
     // Act
-    _service.UseAdvancedRealizer = false;
+    _service.SelectedRealizer = "simple";
 
     // Assert: Nothing drawn.
     Assert.Equal(0, _simple.DrawCount);
@@ -285,7 +335,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     _service.Sync();
 
     // Act
-    _service.UseAdvancedRealizer = false;
+    _service.SelectedRealizer = "simple";
 
     // Assert
     Assert.Contains("   simple piece 0", Tree());
@@ -318,7 +368,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     Vector3 place = _camera.Entity.Transform.Position;
 
     // Act
-    _service.UseAdvancedRealizer = false;
+    _service.SelectedRealizer = "simple";
 
     // Assert: Not moved.
     Assert.Equal(place, _camera.Entity.Transform.Position);
@@ -331,13 +381,31 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
   }
 
   /// <summary>
-  /// Missing realizers are refused.
+  /// A missing list of realizers is refused.
   /// </summary>
   [Fact]
-  public void Constructor_NullRealizer_Throws()
+  public void Constructor_NullList_Throws()
   {
-    // Act + Assert (null! on purpose: the guards are what is tested)
-    Assert.Throws<ArgumentNullException>(() => new LevelRealService(new ServiceRegistry(), null!, _simple));
-    Assert.Throws<ArgumentNullException>(() => new LevelRealService(new ServiceRegistry(), _advanced, null!));
+    // Act + Assert (null! on purpose: the guard is what is tested)
+    Assert.Throws<ArgumentNullException>(() => new LevelRealService(new ServiceRegistry(), null!));
+  }
+
+  /// <summary>
+  /// A list the user could not choose from by name is refused: empty, or with a missing realizer, a blank or a repeated name.
+  /// </summary>
+  /// <param name="names">Names of the realizers; null stands for a missing realizer.</param>
+  [Theory]
+  [InlineData]
+  [InlineData("a", null)]
+  [InlineData("a", " ")]
+  [InlineData("a", "b", "a")]
+  [InlineData("a", "A")]
+  public void Constructor_BadList_Throws(params string?[] names)
+  {
+    // Arrange (null! on purpose: the guard is what is tested)
+    ILevelRealizer[] realizers = [.. names.Select(name => name == null ? null! : new FakeRealizer(name))];
+
+    // Act + Assert
+    Assert.Throws<ArgumentException>(() => new LevelRealService(new ServiceRegistry(), realizers));
   }
 }

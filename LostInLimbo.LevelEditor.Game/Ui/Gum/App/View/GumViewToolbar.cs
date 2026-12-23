@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Gum;
 using Gum.Forms.Controls;
 using Gum.Wireframe;
+using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
@@ -9,15 +12,17 @@ using LostInLimbo.LevelEditor.Ui.Gum.Common;
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.View;
 
 /// <summary>
-/// Gum view toolbar: a horizontal row of independent toggle buttons at the top-left, directly
+/// Gum view toolbar: a horizontal row of independent buttons at the top-left, directly
 /// under the app bar, that switch what the 3D view shows (the debug overlay, which
-/// Ctrl+D toggles too, and the realizer that draws the level).
+/// Ctrl+D toggles too, the realizer that draws the level, and rendering effects).
 /// Always visible; the editor toolbar and the overlay panels sit below it.
 /// </summary>
 /// <remarks>
 /// The debug overlay button is a split button: the eye toggles the overlay, the thin arrow joined to its right opens
-/// a dropdown (<see cref="GumDebugOverlayPartsPanel"/>) choosing which parts of the overlay are shown. The dropdown
-/// closes on another arrow click, a click anywhere outside it (<see cref="Update"/>) or Esc (<see cref="CloseDropDown"/>).
+/// a dropdown (<see cref="GumCheckListPanel"/>) choosing which parts of the overlay are shown. The realizers button and the
+/// rendering effects button only open a dropdown; that of the realizers (<see cref="GumChoiceListPanel"/>) also closes when
+/// one is picked. A dropdown closes on another click on its button, when another one opens, on a click anywhere outside it
+/// (<see cref="Update"/>) or on Esc (<see cref="CloseDropDown"/>).
 /// </remarks>
 public sealed class GumViewToolbar
 {
@@ -39,6 +44,12 @@ public sealed class GumViewToolbar
   /// <summary>Gap between the toolbar and an open dropdown below it, in pixels.</summary>
   private const float DropDownGap = 2;
 
+  /// <summary>Text on the realizers button when its icon file is missing. Its tooltip is the name of the current realizer.</summary>
+  private const string RealizersText = "Realizers";
+
+  /// <summary>Tooltip of the rendering effects button.</summary>
+  private const string EffectsToolTip = "Rendering effects";
+
   /// <summary>
   /// Lower edge of the toolbar row, in pixels from the window top. Content placed under the
   /// toolbar starts here (plus its own margin).
@@ -48,40 +59,45 @@ public sealed class GumViewToolbar
   /// <summary>Level realization whose view options the buttons switch.</summary>
   private readonly ILevelRealService _levelReal;
 
+  /// <summary>Rendering effects the checkboxes switch.</summary>
+  private readonly IRenderingEffectsService _renderingEffects;
+
+  /// <summary>
+  /// Dropdowns of the toolbar, each with the button that opens it and what gives that button's tooltip (null: it has none);
+  /// empty until built.
+  /// </summary>
+  private readonly List<(Button Button, GumDropDownPanel Panel, Func<string?> ToolTip)> _dropDowns = [];
+
   /// <summary>Toggles the debug overlay; null until built.</summary>
   private ToggleButton? _btnDebugOverlay;
 
-  /// <summary>Opens the debug overlay parts dropdown; null until built.</summary>
-  private Button? _btnDebugOverlayParts;
-
-  /// <summary>Dropdown choosing the debug overlay parts; null until built.</summary>
-  private GumDebugOverlayPartsPanel? _debugOverlayParts;
-
-  /// <summary>Switches between the advanced and the old realizer; null until built.</summary>
-  private ToggleButton? _btnAdvancedRealizer;
+  /// <summary>Opens the list of realizers; null until built.</summary>
+  private Button? _btnRealizers;
 
   /// <summary>
   /// Creates the toolbar. Call <see cref="Build"/> to create its visuals.
   /// </summary>
   /// <param name="levelReal">Level realization whose view options the buttons switch.</param>
-  /// <exception cref="ArgumentNullException"><paramref name="levelReal"/> is null.</exception>
-  public GumViewToolbar(ILevelRealService levelReal)
+  /// <param name="renderingEffects">Rendering effects the checkboxes switch.</param>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public GumViewToolbar(ILevelRealService levelReal, IRenderingEffectsService renderingEffects)
   {
     _levelReal = levelReal ?? throw new ArgumentNullException(nameof(levelReal));
+    _renderingEffects = renderingEffects ?? throw new ArgumentNullException(nameof(renderingEffects));
   }
 
   /// <summary>Root panel of the toolbar; null until <see cref="Build"/> is called.</summary>
   public StackPanel? Root { get; private set; }
 
   /// <summary>Whether a dropdown of the toolbar is open.</summary>
-  public bool IsDropDownOpen => _debugOverlayParts?.IsOpen == true;
+  public bool IsDropDownOpen => _dropDowns.Any(dropDown => dropDown.Panel.IsOpen);
 
   /// <summary>
-  /// Builds the toolbar and its dropdown and adds them to the Gum root.
+  /// Builds the toolbar and its dropdowns and adds them to the Gum root.
   /// </summary>
   /// <remarks>
   /// Call only after <c>GumService.Default.Initialize</c> has returned, and after the other UI of the Gum root, so the
-  /// dropdown is drawn over it.
+  /// dropdowns are drawn over it.
   /// </remarks>
   /// <exception cref="InvalidOperationException">The toolbar was already built.</exception>
   public void Build()
@@ -108,47 +124,55 @@ public sealed class GumViewToolbar
     _btnDebugOverlay.Click += (_, _) => OnDebugOverlayClicked();
     debugOverlayGroup.AddChild(_btnDebugOverlay);
 
-    _btnDebugOverlayParts = GumUiFactory.CreateNarrowIconButton(
+    Button debugOverlayPartsButton = GumUiFactory.CreateNarrowIconButton(
       GumIcons.Dropdown, "Debug overlay parts", DropDownIconSize, DropDownIconPadding, ButtonScale);
-    // No tooltip: it would cover the dropdown that opens right under the button. (The text passed above is still the
-    // fallback label when the icon file is missing.)
-    _btnDebugOverlayParts.ToolTip = null;
-    _btnDebugOverlayParts.Click +=(_, _) => ToggleDebugOverlayParts();
-    debugOverlayGroup.AddChild(_btnDebugOverlayParts);
+    debugOverlayGroup.AddChild(debugOverlayPartsButton);
 
     stack.AddChild(debugOverlayGroup);
 
-    _btnAdvancedRealizer = GumUiFactory.CreateIconToggleButton(GumIcons.Bricks, "Advanced placeholder (textured)", ButtonScale);
-    _btnAdvancedRealizer.IsChecked = _levelReal.UseAdvancedRealizer;
-    _btnAdvancedRealizer.Click += (_, _) => OnAdvancedRealizerClicked();
-    stack.AddChild(_btnAdvancedRealizer);
+    _btnRealizers = GumUiFactory.CreateIconButton(GumIcons.Bricks, RealizersText, ButtonScale);
+    stack.AddChild(_btnRealizers);
+
+    Button effectsButton = GumUiFactory.CreateIconButton(GumIcons.Effects, EffectsToolTip, ButtonScale);
+    stack.AddChild(effectsButton);
 
     stack.AddToRoot();
     Root = stack;
 
-    // Under the split button, left-aligned with its arrow (the arrow starts right after the eye: the group has no spacing).
-    _debugOverlayParts = new GumDebugOverlayPartsPanel(_levelReal);
-    _debugOverlayParts.Build(Margin + GumUiFactory.IconButtonSize * ButtonScale, Bottom + DropDownGap);
+    // After the buttons have their places, which the dropdowns take over.
+    // The arrow has no tooltip: the eye next to it says what it is about.
+    AddDropDown(debugOverlayPartsButton, new GumCheckListPanel(CreateDebugOverlayPartEntries()), () => null);
+    AddDropDown(_btnRealizers, new GumChoiceListPanel(_levelReal.RealizerNames, () => _levelReal.SelectedRealizer, OnRealizerPicked),
+                () => _levelReal.SelectedRealizer);
+    AddDropDown(effectsButton, new GumCheckListPanel(CreateEffectEntries()), () => EffectsToolTip);
   }
 
   /// <summary>
-  /// Closes an open dropdown when the primary button is pushed outside it and outside its arrow button. Call once per
+  /// Closes an open dropdown when the primary button is pushed outside it and outside the button that opens it. Call once per
   /// frame.
   /// </summary>
   public void Update()
   {
-    if (!IsDropDownOpen || _debugOverlayParts == null || _btnDebugOverlayParts == null) return;
+    if (!IsDropDownOpen) return;
 
     var cursor = GumService.Default.Cursor;
     if (cursor == null) return;
     GraphicalUiElement? over = cursor.VisualOver;
-    if (DropDownCloseRule.ShouldClose(IsDropDownOpen, cursor.PrimaryPush, _debugOverlayParts.Contains(over),
-                                      IsInside(over, _btnDebugOverlayParts.Visual)))
+    // At most one is open, so closing the one that asks for it closes all.
+    if (_dropDowns.Any(dropDown => DropDownCloseRule.ShouldClose(dropDown.Panel.IsOpen, cursor.PrimaryPush, dropDown.Panel.Contains(over),
+                                                                 IsInside(over, dropDown.Button.Visual))))
       CloseDropDown();
   }
 
   /// <summary>Closes an open dropdown (Esc, machinima playback).</summary>
-  public void CloseDropDown() => _debugOverlayParts?.Close();
+  public void CloseDropDown()
+  {
+    foreach ((Button button, GumDropDownPanel panel, Func<string?> toolTip) in _dropDowns)
+    {
+      panel.Close();
+      button.ToolTip = toolTip();
+    }
+  }
 
   /// <summary>
   /// Switches the debug overlay on or off, as a click on its button does, and keeps the button in step. Used by the
@@ -187,22 +211,67 @@ public sealed class GumViewToolbar
   }
 
   /// <summary>
-  /// Handles a click on the realizer button: Gum already flipped its checked state, so the new state is passed on to the
-  /// level realization, which draws the level again.
+  /// Switches to the realizer picked in the list, which draws the level again when it is not the current one, and closes the
+  /// list.
   /// </summary>
-  private void OnAdvancedRealizerClicked()
+  /// <param name="name">Name of the realizer.</param>
+  private void OnRealizerPicked(string name)
   {
-    if (_btnAdvancedRealizer == null) return;
-    _levelReal.UseAdvancedRealizer = _btnAdvancedRealizer.IsChecked == true;
+    _levelReal.SelectedRealizer = name;
+    CloseDropDown(); // last: the button's tooltip then gets the new name
   }
 
   /// <summary>
-  /// Handles a click on the arrow of the debug overlay button: opens the parts dropdown, or closes it when open.
+  /// Builds a hidden dropdown right under a button, left-aligned with it, and lets the button open and close it.
   /// </summary>
-  private void ToggleDebugOverlayParts()
+  /// <param name="button">Button; must have its final place in the Gum root.</param>
+  /// <param name="panel">Dropdown, not built yet.</param>
+  /// <param name="toolTip">Gives the button's tooltip, null for none; asked again whenever dropdowns close.</param>
+  private void AddDropDown(Button button, GumDropDownPanel panel, Func<string?> toolTip)
   {
-    if (_debugOverlayParts == null) return;
-    if (_debugOverlayParts.IsOpen) _debugOverlayParts.Close();
-    else _debugOverlayParts.Open();
+    button.ToolTip = toolTip();
+    panel.Build(button.Visual.AbsoluteLeft, Bottom + DropDownGap);
+    button.Click += (_, _) => ToggleDropDown(button, panel);
+    _dropDowns.Add((button, panel, toolTip));
   }
+
+  /// <summary>
+  /// Opens a dropdown and closes any other, or closes it when open.
+  /// </summary>
+  /// <param name="button">Button that opens it.</param>
+  /// <param name="panel">Dropdown.</param>
+  private void ToggleDropDown(Button button, GumDropDownPanel panel)
+  {
+    bool open = !panel.IsOpen;
+    CloseDropDown();
+    if (!open) return;
+    button.ToolTip = null; // it would cover the dropdown; closing brings it back
+    panel.Open();
+  }
+
+  /// <summary>
+  /// Creates the entries of the debug overlay parts dropdown. They work whether the overlay is shown or not: the parts apply when
+  /// it is turned on.
+  /// </summary>
+  /// <returns>Entries, from top to bottom.</returns>
+  private GumCheckListPanel.Entry[] CreateDebugOverlayPartEntries()
+  {
+    DebugOverlayParts parts = _levelReal.DebugOverlayParts;
+    return
+    [
+      new("Chunk borders", parts.ChunkBorders, on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { ChunkBorders = on }),
+      new("Areas", parts.Areas, on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { Areas = on }),
+      new("Reservations", parts.Reservations, on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { Reservations = on }),
+    ];
+  }
+
+  /// <summary>
+  /// Creates the entries of the rendering effects dropdown.
+  /// </summary>
+  /// <returns>Entries, from top to bottom.</returns>
+  private GumCheckListPanel.Entry[] CreateEffectEntries() =>
+  [
+    new("Screen-space AO", _renderingEffects.Effects.ScreenSpaceAmbientOcclusion,
+        on => _renderingEffects.Effects = _renderingEffects.Effects with { ScreenSpaceAmbientOcclusion = on }),
+  ];
 }

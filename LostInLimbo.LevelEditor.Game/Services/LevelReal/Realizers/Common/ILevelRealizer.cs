@@ -9,10 +9,13 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 /// generation, the Level → Space → Chunk hierarchy, partial redraws, the debug overlay, camera framing, the error box
 /// of unknown keys) is done by <see cref="LevelRealService"/>, the same for every realizer.
 /// </summary>
-/// <remarks>Each realizer lives in its own folder under <c>Realizers/</c>.</remarks>
+/// <remarks>Each realizer lives in its own folder under <c>Realizers/</c> and is listed in <see cref="LevelRealizers"/>.</remarks>
 public interface ILevelRealizer
 {
-  /// <summary>Short name for the log.</summary>
+  /// <summary>
+  /// Name shown to the user (view toolbar), also used in the log and to save the choice. Unique among the realizers,
+  /// ignoring case, and always the same.
+  /// </summary>
   string Name { get; }
 
   /// <summary>

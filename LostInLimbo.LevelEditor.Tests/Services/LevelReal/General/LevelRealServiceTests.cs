@@ -194,7 +194,7 @@ public sealed class LevelRealServiceTests
     }
     map.Spaces[0].Removed = true;
     var realizer = new RecordingRealizer(isDrawn ? PieceRealization.Drawn("test") : PieceRealization.Broken("test"));
-    using var service = new LevelRealService(new ServiceRegistry(), realizer, new GroupRealizer());
+    using var service = new LevelRealService(new ServiceRegistry(), [realizer]);
 
     // Act
     service.Rebuild(new LilWorld { Map = map });
@@ -270,7 +270,7 @@ public sealed class LevelRealServiceTests
     registry.AddService<ILevelGenService>(levelGen);
     registry.AddService(new SceneSystem(registry) { SceneInstance = new SceneInstance(registry, new Scene()) });
     var realizer = new GroupRealizer();
-    using var service = new LevelRealService(registry, realizer, new GroupRealizer());
+    using var service = new LevelRealService(registry, [realizer]);
     service.Sync();
     FakeInstances[] first = [.. realizer.Groups];
     Assert.Equal([0, 0], first.Select(group => group.DisposeCount));

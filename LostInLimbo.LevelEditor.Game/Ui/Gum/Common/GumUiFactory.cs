@@ -318,11 +318,54 @@ public static class GumUiFactory
     {
       Width = width,
     };
-    var listVisual = comboBox.ListBox?.Visual as ListBoxVisual
-      ?? throw new InvalidOperationException("Gum ComboBox dropdown is not a V3 ListBoxVisual.");
-    listVisual.MakeHeightSizedToChildren();
+    SizeListToRows(comboBox.ListBox);
     comboBox.DropDownOpened += OnComboBoxDropDownOpened;
     return comboBox;
+  }
+
+  /// <summary>
+  /// Creates a list that looks like the open dropdown of a combo box (see <see cref="CreateComboBox"/>), for a dropdown
+  /// opened by something else than a combo box.
+  /// </summary>
+  /// <param name="width">Width in pixels.</param>
+  /// <returns>List box; call <see cref="PrepareShownDropDownList"/> each time it was made visible.</returns>
+  /// <exception cref="InvalidOperationException">Gum's list is not a V3 <see cref="ListBoxVisual"/>.</exception>
+  public static ListBox CreateDropDownList(float width)
+  {
+    var listBox = new ListBox
+    {
+      Width = width,
+      WidthUnits = DimensionUnitType.Absolute,
+    };
+    SizeListToRows(listBox);
+    return listBox;
+  }
+
+  /// <summary>
+  /// Adjusts a list of <see cref="CreateDropDownList"/> that was just made visible, as a combo box dropdown is adjusted when
+  /// it opens: the selected row is filled, at most <see cref="DropDownMaxVisibleRows"/> rows show, and a list that scrolls is
+  /// centered on the selected row.
+  /// </summary>
+  /// <param name="listBox">List (visible and laid out), with its selection set.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="listBox"/> is null.</exception>
+  public static void PrepareShownDropDownList(ListBox listBox)
+  {
+    ArgumentNullException.ThrowIfNull(listBox);
+    listBox.DoListItemsHaveFocus = false;
+    CapDropDownHeight(listBox);
+    ScrollSelectionToCenter(listBox); // last: needs the final height
+  }
+
+  /// <summary>
+  /// Lets the height of a list follow its rows.
+  /// </summary>
+  /// <param name="listBox">List.</param>
+  /// <exception cref="InvalidOperationException">Gum's list is not a V3 <see cref="ListBoxVisual"/>.</exception>
+  private static void SizeListToRows(ListBox? listBox)
+  {
+    var listVisual = listBox?.Visual as ListBoxVisual
+      ?? throw new InvalidOperationException("Gum dropdown list is not a V3 ListBoxVisual.");
+    listVisual.MakeHeightSizedToChildren();
   }
 
   /// <summary>
@@ -380,7 +423,7 @@ public static class GumUiFactory
   private static void CapDropDownHeight(ListBox listBox)
   {
     if (listBox.ListBoxItems.Count == 0) return; // nothing to measure
-    if (listBox.Visual is not ListBoxVisual listVisual) return; // checked in CreateComboBox
+    if (listBox.Visual is not ListBoxVisual listVisual) return; // checked in SizeListToRows
 
     float rowHeight = listBox.ListBoxItems[0].Visual.AbsoluteHeight;
     float maxHeight = rowHeight * DropDownMaxVisibleRows;

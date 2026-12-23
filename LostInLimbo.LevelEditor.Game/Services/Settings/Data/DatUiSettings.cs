@@ -1,7 +1,7 @@
 namespace LostInLimbo.LevelEditor.Services.Settings.Data;
 
 /// <summary>
-/// Basic UI state kept between editor sessions: the open overlay and the view toolbar toggles.
+/// Basic UI state kept between editor sessions: the open overlay and the view toolbar choices.
 /// </summary>
 /// <remarks>
 /// Add a field per new view toggle; a field missing from the file keeps its default.
@@ -13,7 +13,7 @@ public sealed record DatUiSettings
 
   #region Defaults
 
-  /// <summary>Default instance: no overlay open, debug overlay off with every part of it checked, advanced realizer on.</summary>
+  /// <summary>Default instance: no overlay open, debug overlay off with every part of it checked, default realizer, rendering effects on.</summary>
   public static DatUiSettings Default { get; } = new();
 
   #endregion
@@ -38,8 +38,14 @@ public sealed record DatUiSettings
   /// <summary>Whether the debug overlay's reservation boxes were checked in the overlay parts dropdown.</summary>
   public bool DebugOverlayReservations { get; init; } = true;
 
-  /// <summary>Whether the view toolbar's realizer toggle was on (advanced placeholder; off is the old one).</summary>
-  public bool AdvancedRealizer { get; init; } = true;
+  /// <summary>
+  /// Name of the realizer selected in the view toolbar's realizer list. Null, or a name that no realizer has (any more),
+  /// restores as the default realizer.
+  /// </summary>
+  public string? Realizer { get; init; }
+
+  /// <summary>Whether screen-space ambient occlusion was checked in the rendering effects dropdown.</summary>
+  public bool ScreenSpaceAmbientOcclusion { get; init; } = true;
 
   #endregion
 }

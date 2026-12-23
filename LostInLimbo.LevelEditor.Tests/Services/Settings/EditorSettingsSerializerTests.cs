@@ -374,32 +374,69 @@ public sealed class EditorSettingsSerializerTests
   }
 
   /// <summary>
-  /// Verifies that a UI section without the realizer toggle (files from older builds) gives the advanced realizer.
+  /// Verifies that a UI section from an older build, with an on/off setting for the realizer or with none, reads and names no
+  /// realizer.
   /// </summary>
-  [Fact]
-  public void Deserialize_MissingAdvancedRealizer_IsOn()
+  /// <param name="member">Realizer setting of the older build.</param>
+  [Theory]
+  [InlineData("")]
+  [InlineData(""", "advancedRealizer": false""")]
+  public void Deserialize_OlderRealizerSetting_NoRealizerNamed(string member)
   {
-    // Arrange: A UI section written before the toggle existed.
-    const string json = """{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true } }""";
+    // Arrange
+    string json = $$"""{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true{{member}} } }""";
 
-    // Act + Assert: On.
-    Assert.True(EditorSettingsSerializer.Deserialize(json).Ui.AdvancedRealizer);
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: No name; the rest of the section read.
+    Assert.Null(result.Ui.Realizer);
+    Assert.True(result.Ui.DebugOverlayVisible);
   }
 
   /// <summary>
-  /// Verifies that the realizer toggle survives a save and a load when it is off.
+  /// Verifies that the name of the realizer survives a save and a load.
   /// </summary>
   [Fact]
-  public void SerializeThenDeserialize_AdvancedRealizerOff_Kept()
+  public void SerializeThenDeserialize_Realizer_Kept()
   {
     // Arrange
-    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { AdvancedRealizer = false } };
+    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { Realizer = "Some realizer" } };
+
+    // Act: Write, then read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(settings));
+
+    // Assert: Same name.
+    Assert.Equal("Some realizer", result.Ui.Realizer);
+  }
+
+  /// <summary>
+  /// Verifies that a UI section without rendering effects (files from older builds) has them on.
+  /// </summary>
+  [Fact]
+  public void Deserialize_MissingRenderingEffects_AreOn()
+  {
+    // Arrange: A UI section written before the effects existed.
+    const string json = """{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true } }""";
+
+    // Act + Assert: On.
+    Assert.True(EditorSettingsSerializer.Deserialize(json).Ui.ScreenSpaceAmbientOcclusion);
+  }
+
+  /// <summary>
+  /// Verifies that rendering effects switched off survive a save and a load.
+  /// </summary>
+  [Fact]
+  public void SerializeThenDeserialize_RenderingEffectsOff_Kept()
+  {
+    // Arrange
+    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { ScreenSpaceAmbientOcclusion = false } };
 
     // Act: Write, then read.
     DatEditorSettings result = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(settings));
 
     // Assert: Still off.
-    Assert.False(result.Ui.AdvancedRealizer);
+    Assert.False(result.Ui.ScreenSpaceAmbientOcclusion);
   }
 
   /// <summary>

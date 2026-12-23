@@ -51,7 +51,9 @@ public sealed class GumIconsTests
   [InlineData(GumIcons.Loop)]
   [InlineData(GumIcons.LoopStop)]
   [InlineData(GumIcons.Eye)]
+  [InlineData(GumIcons.Dropdown)]
   [InlineData(GumIcons.Bricks)]
+  [InlineData(GumIcons.Effects)]
   public void ResolvePath_KnownIcon_FileExistsInOutput(string iconFile)
   {
     // Act: Resolve against the test output folder.

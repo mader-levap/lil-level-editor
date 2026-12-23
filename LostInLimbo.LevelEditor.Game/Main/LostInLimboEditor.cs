@@ -6,6 +6,7 @@ using LostInLimbo.LevelEditor.Extra.Inspect;
 using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Input;
+using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Maps;
@@ -165,6 +166,8 @@ public sealed class LostInLimboEditor : Game
     // Resolves the scene system, graphics device and content manager itself on first use (not registered yet here).
     _levelRealService = new LevelRealService(Services);
     Services.AddService<ILevelRealService>(_levelRealService);
+    // Post effects of the 3D view. The compositor isn't loaded yet; UiMain sets the saved effects once the UI is built.
+    Services.AddService<IRenderingEffectsService>(new RenderingEffectsService(() => SceneSystem.GraphicsCompositor?.Game));
 
     // Set while a modal UI (main menu) is open; gameplay input and hotkeys are ignored meanwhile.
     var modalState = new UiModalState();
