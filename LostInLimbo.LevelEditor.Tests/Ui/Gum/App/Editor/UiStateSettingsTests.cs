@@ -30,7 +30,7 @@ public sealed class UiStateSettingsTests
   {
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.All, FirstRealizer,
-                                                     RenderingEffects.Default);
+                                                     RenderingEffects.Default, daylight: true);
     EnOverlay restored = UiStateSettings.RestoreOverlay(settings);
 
     // Assert: Same overlay; the toggle kept; the overlay stored by name.
@@ -58,7 +58,7 @@ public sealed class UiStateSettingsTests
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts, FirstRealizer,
-                                                     RenderingEffects.Default);
+                                                     RenderingEffects.Default, daylight: true);
     DebugOverlayParts restored = UiStateSettings.RestoreDebugOverlayParts(settings);
 
     // Assert: Same parts.
@@ -76,7 +76,7 @@ public sealed class UiStateSettingsTests
   {
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All, realizer,
-                                                     RenderingEffects.Default);
+                                                     RenderingEffects.Default, daylight: true);
     string restored = UiStateSettings.RestoreRealizer(settings, [FirstRealizer, SecondRealizer]);
 
     // Assert: Same realizer.
@@ -138,11 +138,28 @@ public sealed class UiStateSettingsTests
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All,
-                                                     FirstRealizer, effects);
+                                                     FirstRealizer, effects, daylight: true);
     RenderingEffects restored = UiStateSettings.RestoreRenderingEffects(settings);
 
     // Assert: Same effects.
     Assert.Equal(effects, restored);
+  }
+
+  /// <summary>
+  /// The daylight toggle is captured as it is.
+  /// </summary>
+  /// <param name="daylight">Daylight toggle.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Capture_KeepsDaylight(bool daylight)
+  {
+    // Act
+    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All,
+                                                     FirstRealizer, RenderingEffects.Default, daylight);
+
+    // Assert
+    Assert.Equal(daylight, settings.Daylight);
   }
 
   /// <summary>

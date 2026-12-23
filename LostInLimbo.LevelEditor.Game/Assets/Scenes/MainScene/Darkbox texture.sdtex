@@ -1,0 +1,7 @@
+!Texture
+Id: f24247e2-3245-4c27-93c0-9e5e262afa02
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../Resources/Game/Scene/darkbox_texture_ldr.dds
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

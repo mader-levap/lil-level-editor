@@ -6,6 +6,7 @@ using Gum.Forms.Controls;
 using Gum.Wireframe;
 using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
+using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Ui.Gum.App.AppBar;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 
@@ -14,7 +15,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.View;
 /// <summary>
 /// Gum view toolbar: a horizontal row of independent buttons at the top-left, directly
 /// under the app bar, that switch what the 3D view shows (the debug overlay, which
-/// Ctrl+D toggles too, the realizer that draws the level, and rendering effects).
+/// Ctrl+D toggles too, the realizer that draws the level, rendering effects, and daylight).
 /// Always visible; the editor toolbar and the overlay panels sit below it.
 /// </summary>
 /// <remarks>
@@ -50,6 +51,9 @@ public sealed class GumViewToolbar
   /// <summary>Tooltip of the rendering effects button.</summary>
   private const string EffectsToolTip = "Rendering effects";
 
+  /// <summary>Tooltip of the daylight button.</summary>
+  private const string SceneLightToolTip = "Scene lighting";
+
   /// <summary>
   /// Lower edge of the toolbar row, in pixels from the window top. Content placed under the
   /// toolbar starts here (plus its own margin).
@@ -61,6 +65,9 @@ public sealed class GumViewToolbar
 
   /// <summary>Rendering effects the checkboxes switch.</summary>
   private readonly IRenderingEffectsService _renderingEffects;
+
+  /// <summary>Daylight or dark void, switched by the daylight button.</summary>
+  private readonly ISceneLightingService _sceneLighting;
 
   /// <summary>
   /// Dropdowns of the toolbar, each with the button that opens it and what gives that button's tooltip (null: it has none);
@@ -79,11 +86,13 @@ public sealed class GumViewToolbar
   /// </summary>
   /// <param name="levelReal">Level realization whose view options the buttons switch.</param>
   /// <param name="renderingEffects">Rendering effects the checkboxes switch.</param>
+  /// <param name="sceneLighting">Daylight or dark void, switched by the daylight button.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public GumViewToolbar(ILevelRealService levelReal, IRenderingEffectsService renderingEffects)
+  public GumViewToolbar(ILevelRealService levelReal, IRenderingEffectsService renderingEffects, ISceneLightingService sceneLighting)
   {
     _levelReal = levelReal ?? throw new ArgumentNullException(nameof(levelReal));
     _renderingEffects = renderingEffects ?? throw new ArgumentNullException(nameof(renderingEffects));
+    _sceneLighting = sceneLighting ?? throw new ArgumentNullException(nameof(sceneLighting));
   }
 
   /// <summary>Root panel of the toolbar; null until <see cref="Build"/> is called.</summary>
@@ -135,6 +144,11 @@ public sealed class GumViewToolbar
 
     Button effectsButton = GumUiFactory.CreateIconButton(GumIcons.Effects, EffectsToolTip, ButtonScale);
     stack.AddChild(effectsButton);
+
+    ToggleButton sceneLightButton = GumUiFactory.CreateIconToggleButton(GumIcons.Lightbulb, SceneLightToolTip, ButtonScale);
+    sceneLightButton.IsChecked = _sceneLighting.IsDaylight;
+    sceneLightButton.Click += (_, _) => _sceneLighting.IsDaylight = sceneLightButton.IsChecked == true; // Gum already flipped it
+    stack.AddChild(sceneLightButton);
 
     stack.AddToRoot();
     Root = stack;

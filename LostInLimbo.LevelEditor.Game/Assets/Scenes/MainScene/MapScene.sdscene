@@ -7,6 +7,7 @@ Offset: {X: 0.0, Y: 0.0, Z: 0.0}
 Hierarchy:
     RootParts:
         - ref!! 465e7984-7938-4f32-89e6-cb3f1b0ead5f
+        - ref!! 5d0c3f0e-8f0b-4c58-9a51-3b7c2f7a6e14
         - ref!! a19ed5d8-ddbf-4677-873a-2e4bfc04ee44
         - ref!! 1716d2c8-b130-41e1-b4f3-43c719853068
         - ref!! a4d74fdb-2dd5-4c22-8245-927040222ce4
@@ -57,6 +58,21 @@ Hierarchy:
                         Id: e3c8082a-6bdf-4e84-b321-ab00b0533ab6
                         Type: !LightSkybox
                             Skybox: da605d46-95b1-464d-b66b-0afad59c4be6:Scenes/MainScene/Skybox
+        -   Folder: World
+            Entity:
+                Id: 5d0c3f0e-8f0b-4c58-9a51-3b7c2f7a6e14
+                Name: Darkbox
+                Components:
+                    2f6b1c9d4e7a4b0f8c3d5a1e9b702c46: !TransformComponent
+                        Id: 8a4e6d21-0b7f-4f3c-b2d9-61c5e07a9f38
+                        Position: {X: 0.0, Y: 2.0, Z: -2.0}
+                        Rotation: {X: 0.0, Y: 0.0, Z: 0.0, W: 1.0}
+                        Scale: {X: 1.0, Y: 1.0, Z: 1.0}
+                        Children: {}
+                    b13d7e5890cf4a62a7e41f6c2d8b3059: !BackgroundComponent
+                        Id: c9f2a7b4-36e1-4d85-9e0a-7f4b18d6c253
+                        Enabled: false
+                        Texture: f24247e2-3245-4c27-93c0-9e5e262afa02:Scenes/MainScene/Darkbox texture
         -   Folder: Extra
             Entity:
                 Id: 7bd4acb7-eb23-4227-8948-9d002f9c7e80
@@ -78,7 +94,7 @@ Hierarchy:
                     a3294146fd186c7e2c4ba3f89c23bda9: !TransformComponent
                         Id: fe1ac515-3707-491e-b222-2cba21efb07c
                         Position: {X: 0.0, Y: 20.0, Z: 0.0}
-                        Rotation: {X: 1.131334E-08, Y: -0.9659258, Z: -0.25881904, W: -4.222196E-08}
+                        Rotation: {X: -0.08852133, Y: 0.90767336, Z: 0.24321035, W: 0.3303661}
                         Scale: {X: 1.0, Y: 1.0, Z: 1.0}
                         Children: {}
                     1392ba253a6ff62041052ab2bd43f031: !LightComponent

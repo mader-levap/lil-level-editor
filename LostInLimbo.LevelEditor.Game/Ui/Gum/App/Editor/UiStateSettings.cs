@@ -19,12 +19,13 @@ public static class UiStateSettings
   /// <param name="debugOverlayParts">Parts of the debug overlay checked in the overlay parts dropdown.</param>
   /// <param name="realizer">Name of the realizer selected in the realizer list.</param>
   /// <param name="renderingEffects">Effects checked in the rendering effects dropdown.</param>
+  /// <param name="daylight">Whether the daylight toggle is on.</param>
   /// <returns>Settings section.</returns>
   /// <exception cref="ArgumentNullException">
   /// <paramref name="debugOverlayParts"/>, <paramref name="realizer"/> or <paramref name="renderingEffects"/> is null.
   /// </exception>
   public static DatUiSettings Capture(EnOverlay openOverlay, bool debugOverlayVisible, DebugOverlayParts debugOverlayParts,
-                                      string realizer, RenderingEffects renderingEffects)
+                                      string realizer, RenderingEffects renderingEffects, bool daylight)
   {
     ArgumentNullException.ThrowIfNull(debugOverlayParts);
     ArgumentNullException.ThrowIfNull(realizer);
@@ -38,6 +39,7 @@ public static class UiStateSettings
       DebugOverlayReservations = debugOverlayParts.Reservations,
       Realizer = realizer,
       ScreenSpaceAmbientOcclusion = renderingEffects.ScreenSpaceAmbientOcclusion,
+      Daylight = daylight,
     };
   }
 

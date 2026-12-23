@@ -47,5 +47,8 @@ public sealed record DatUiSettings
   /// <summary>Whether screen-space ambient occlusion was checked in the rendering effects dropdown.</summary>
   public bool ScreenSpaceAmbientOcclusion { get; init; } = true;
 
+  /// <summary>Whether the view toolbar's daylight toggle was on; otherwise the level lay in a dark void.</summary>
+  public bool Daylight { get; init; } = true;
+
   #endregion
 }

@@ -51,6 +51,8 @@ public static class GumIcons
   public const string Bricks = "Other/Bricks.png";
   /// <summary>Ball with a shadow icon (opens the rendering effects dropdown).</summary>
   public const string Effects = "Other/Effects.png";
+  /// <summary>Lightbulb icon (daylight toggle).</summary>
+  public const string Lightbulb = "Other/Lightbulb.png";
 
   /// <summary>
   /// Resolves the absolute path of an icon file in the given base directory.

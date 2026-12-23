@@ -112,7 +112,16 @@ new LightComponent { Type = new LightAmbient { Color = new ColorRgbProvider(Colo
 - Angles are in degrees. `Radius` / `Range` limit the light, which matters for the clustered renderer.
 - Shadows are **off** by default (`Shadow.Enabled = false`). Keep them off for the debug room (cheaper; cube shadows of many small lights cost a lot).
 - The compositor already has `LightClusteredPointSpotGroupRenderer` and the point, spot and ambient renderers. A room-sized number of lamps needs no change.
-- **Scene lighting:** the scene's skybox light and directional light (intensity 20) stay until E4, where the mood is set (dark ambient so the lamps matter).
+- **Scene lighting:** the scene's sky light and sun are on in daylight and off in the dark void, where only the level's lamps and its weak ambient light are left. `SceneLightingService` (`Services/Lighting/`) switches them, together with the background and the exposure.
+- **Switching a background:** Stride draws the first enabled `BackgroundComponent` it finds, so of several in a scene only one may be enabled.
+
+### Exposure
+
+- **Automatic exposure (`ToneMap.AutoExposure`) uses the average brightness of the whole screen**, as a logarithmic mean. The more dark void is in view, the brighter the level gets: a room that looks right from inside is far too bright from outside.
+- **It has no lower or upper limit.** `TemporalAdaptation` and `AdaptationRate` only set how fast it follows, and `Exposure` is ignored while it is on. For a dark scene, switch it off and set `Exposure` (the image is multiplied by 2 to this power).
+- **Replace the `ToneMap` to change this at runtime:** put a new object into `PostProcessingEffects.ColorTransforms.Transforms`. Changing `AutoExposure` of the one in use has no effect.
+- **A class derived from `ToneMap` doesn't work,** for example to add limits: the post effects look for exactly this type and wouldn't measure the brightness for it.
+- UI and world labels are drawn after the post effects, so the exposure doesn't touch them. The lines of the debug overlay are drawn before; they stay readable in the dark void, except for the black grid.
 
 ## 4. Lines and wireframes
 
@@ -275,7 +284,7 @@ entity.Add(new InstancingComponent { Type = instances });
 
 - `GraphicsDevice.BuffersMemory` falls with every rebuilt instanced group and becomes negative with `InstancingUserArray`; with buffers of our own it is right. Reading textures back does the same to `TextureMemory`. Use Windows' counter `\GPU Process Memory(pid_*)\Dedicated Usage` instead.
 - `FrameTriangleCount` counts indices, so divide it by 3.
-- The tone mapping adapts its exposure. To compare images of different scenes, replace the `ToneMap` in the post effects by a new one with `AutoExposure = false`; changing the existing one has no effect.
+- The tone mapping adapts its exposure. To compare images of different scenes, replace the `ToneMap` in the post effects by a new one with `AutoExposure = false` (section 3, "Exposure").
 - **Sun shadows aren't repeatable:** the same scene from the same place gave soft shadow edges that differed in up to 4,580 pixels between two passes over the same views. To compare geometry, switch off the light's shadow.
 - Measure frame time as well as draw calls: `GraphicsDevice.Presenter.PresentInterval = PresentInterval.Immediate` and `IsFixedTimeStep = false`, then the median over some hundred frames.
 - FXAA turns tiny numeric differences into visible ones on single pixels (up to 39/255). Switch it off (`PostProcessingEffects.Antialiasing = null`) before comparing pixels.

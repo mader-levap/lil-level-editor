@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Stride.Rendering.Compositing;
 using Stride.Rendering.Images;
 
@@ -68,25 +67,11 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
   }
 
   /// <summary>
-  /// Finds the post effects below a renderer. Gum puts the compositor's renderer into a collection of its own, so their place
-  /// isn't fixed.
-  /// </summary>
-  /// <param name="renderer">Renderer to search, with everything below it; null gives null.</param>
-  /// <returns>Post effects of the first forward renderer that has any; null if there are none.</returns>
-  private static PostProcessingEffects? FindPostEffects(ISceneRenderer? renderer) => renderer switch
-  {
-    ForwardRenderer forward => forward.PostEffects as PostProcessingEffects,
-    SceneCameraRenderer camera => FindPostEffects(camera.Child),
-    SceneRendererCollection list => list.Children.Select(FindPostEffects).FirstOrDefault(found => found != null),
-    _ => null,
-  };
-
-  /// <summary>
   /// Passes the effects on to the compositor. Without post effects only the first attempt is reported; the next change tries again.
   /// </summary>
   private void Apply()
   {
-    if (FindPostEffects(_getRenderer()) is not { } postEffects)
+    if (PostEffectsFinder.Find(_getRenderer()) is not { } postEffects)
     {
       if (!_isMissingReported) Log.Warning("The graphics compositor has no post effects, so rendering effects can't be switched.");
       _isMissingReported = true;

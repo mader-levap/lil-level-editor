@@ -440,6 +440,35 @@ public sealed class EditorSettingsSerializerTests
   }
 
   /// <summary>
+  /// Verifies that a UI section without the daylight toggle (files from older builds) gives daylight.
+  /// </summary>
+  [Fact]
+  public void Deserialize_MissingDaylight_IsOn()
+  {
+    // Arrange: A UI section written before the toggle existed.
+    const string json = """{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true } }""";
+
+    // Act + Assert: On.
+    Assert.True(EditorSettingsSerializer.Deserialize(json).Ui.Daylight);
+  }
+
+  /// <summary>
+  /// Verifies that the dark void survives a save and a load.
+  /// </summary>
+  [Fact]
+  public void SerializeThenDeserialize_DaylightOff_Kept()
+  {
+    // Arrange
+    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { Daylight = false } };
+
+    // Act: Write, then read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(settings));
+
+    // Assert: Still off.
+    Assert.False(result.Ui.Daylight);
+  }
+
+  /// <summary>
   /// Verifies that members this editor does not know are ignored (files from newer builds).
   /// </summary>
   [Fact]

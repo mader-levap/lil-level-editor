@@ -9,6 +9,7 @@ using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
+using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Options;
 using LostInLimbo.LevelEditor.Services.Options.Data;
@@ -168,6 +169,9 @@ public sealed class LostInLimboEditor : Game
     Services.AddService<ILevelRealService>(_levelRealService);
     // Post effects of the 3D view. The compositor isn't loaded yet; UiMain sets the saved effects once the UI is built.
     Services.AddService<IRenderingEffectsService>(new RenderingEffectsService(() => SceneSystem.GraphicsCompositor?.Game));
+    // Daylight or dark void; UiMain sets the saved choice, too.
+    Services.AddService<ISceneLightingService>(new SceneLightingService(() => SceneSystem.SceneInstance?.RootScene,
+                                                                        () => SceneSystem.GraphicsCompositor?.Game));
 
     // Set while a modal UI (main menu) is open; gameplay input and hotkeys are ignored meanwhile.
     var modalState = new UiModalState();
