@@ -1300,5 +1300,18 @@ public sealed class LevelGenTransportTests
     Assert.Equal(LevelGenStatusMessages.ForExport(@"C:\maps\a.lilmap"), LastEntry);
   }
 
+  /// <summary>
+  /// An export by a tool is logged like one of the user, after a line that tells who asked for it.
+  /// </summary>
+  [Fact]
+  public void ReportToolExport_LogsWhoAsked()
+  {
+    // Act
+    _transport.ReportToolExport(@"C:\maps\a.lilmap");
+
+    // Assert
+    Assert.Equal([LevelGenStatusMessages.ToolExport, LevelGenStatusMessages.ForExport(@"C:\maps\a.lilmap")], _log.Entries);
+  }
+
   #endregion
 }

@@ -39,4 +39,10 @@ public interface ILevelGenControl
   /// <param name="map">Map; its world must not be changed afterwards.</param>
   /// <returns>What became of it.</returns>
   LevelGenCommandResult ImportMap(ImportedMap map);
+
+  /// <summary>
+  /// Tells the user, in the status log, that a tool wrote the current map to a file.
+  /// </summary>
+  /// <param name="filePath">Path of the written file.</param>
+  void ReportToolExport(string filePath);
 }

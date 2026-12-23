@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
@@ -75,6 +76,18 @@ public sealed record InspectRequest(string Route, IReadOnlyDictionary<string, st
   /// <returns>Value, or null when missing or blank.</returns>
   public string? Text(string name) =>
     Query.TryGetValue(name, out string? value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
+
+  /// <summary>
+  /// Reads a required path parameter. It must be absolute: the caller does not know the editor's working directory.
+  /// </summary>
+  /// <param name="name">Parameter name.</param>
+  /// <returns>Path as given.</returns>
+  /// <exception cref="InspectException">The parameter is missing or relative.</exception>
+  public string AbsolutePath(string name)
+  {
+    string path = Text(name) ?? throw new InspectException($"Parameter '{name}' is required.");
+    return Path.IsPathFullyQualified(path) ? path : throw new InspectException($"Parameter '{name}' must be absolute, got '{path}'.");
+  }
 
   /// <summary>
   /// Reads an optional integer parameter.

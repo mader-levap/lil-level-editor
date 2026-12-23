@@ -18,49 +18,46 @@ public sealed class InspectCommandsTests : IDisposable
 {
   /// <summary>Times short enough for tests.</summary>
   private static readonly InspectCommandTiming Timing =
-    new(GameThread: TimeSpan.FromSeconds(30), Poll: TimeSpan.FromMilliseconds(1), Settle: TimeSpan.FromMilliseconds(100));
+    new(Poll: TimeSpan.FromMilliseconds(1), Settle: TimeSpan.FromMilliseconds(100));
+
+  /// <summary>Fake editor.</summary>
+  private readonly FakeInspectHost _editor = new();
 
   /// <summary>Fake control.</summary>
-  private readonly FakeLevelGenControl _control = new();
+  private FakeLevelGenControl Control => _editor.LevelGen;
 
   /// <summary>Generation state the answers report.</summary>
   private readonly FakeLevelGenService _levelGen = new();
 
-  /// <summary>Queue between the handler and the "game thread" of the test.</summary>
-  private readonly GameThreadQueue _queue = new();
-
   /// <summary>Shutdown signal.</summary>
   private readonly CancellationTokenSource _stopping = new();
 
-  /// <summary>Whether the UI exists.</summary>
-  private bool _hasUi = true;
-
-  /// <summary>Whether a machinima plays.</summary>
-  private bool _playing;
-
-  /// <summary>Reads a map file.</summary>
-  private Func<string, ImportedMap> _readMap = path => new ImportedMap(path, new LilWorld(), [], null);
-
   /// <summary>Handler under test.</summary>
-  private readonly InspectCommands _commands;
+  private readonly InspectActions _commands;
 
   /// <summary>
   /// Creates the handler over the fakes. A start or step makes the service run, as the real one does.
   /// </summary>
   public InspectCommandsTests()
   {
-    _control.OnCommand = command =>
+    Control.OnCommand = command =>
     {
       if (command is EnLevelGenCommand.Start or EnLevelGenCommand.Step) _levelGen.Start(LostInLimbo.LevelGen.Data.Prop.PropMain.Default);
       return LevelGenCommandResult.Accepted;
     };
-    _commands = new InspectCommands(
-      _queue, () => InspectSnapshot.Take(_levelGen, null),
-      new InspectCommandHost(() => _hasUi ? _control : null, () => _playing, path => _readMap(path)), Timing);
+    _commands = Commands(Timing);
   }
 
   /// <inheritdoc />
   public void Dispose() => _stopping.Dispose();
+
+  /// <summary>
+  /// Creates a handler over the fakes.
+  /// </summary>
+  /// <param name="timing">Waiting times.</param>
+  /// <returns>Handler.</returns>
+  private InspectActions Commands(InspectCommandTiming timing) =>
+    new(new InspectCommands(_editor.Gate, () => InspectSnapshot.Take(_levelGen, null), _editor.Host, timing));
 
   /// <summary>
   /// Sends a request without pumping.
@@ -77,16 +74,7 @@ public sealed class InspectCommandsTests : IDisposable
   /// <param name="request">Running request.</param>
   /// <param name="onFrame">Called after each frame; null for nothing.</param>
   /// <returns>Answer.</returns>
-  private async Task<InspectResponse> Pump(Task<InspectResponse> request, Action? onFrame = null)
-  {
-    while (!request.IsCompleted)
-    {
-      _queue.Pump();
-      onFrame?.Invoke();
-      await Task.Delay(1);
-    }
-    return await request;
-  }
+  private Task<InspectResponse> Pump(Task<InspectResponse> request, Action? onFrame = null) => _editor.Pump(request, onFrame);
 
   /// <summary>
   /// Checks that a request succeeded.
@@ -109,8 +97,8 @@ public sealed class InspectCommandsTests : IDisposable
   {
     Assert.Equal(statusCode, response.StatusCode);
     Assert.Contains(text, JsonDocument.Parse(response.Json).RootElement.GetProperty("error").GetString());
-    Assert.Empty(_control.Commands);
-    Assert.Empty(_control.Imports);
+    Assert.Empty(Control.Commands);
+    Assert.Empty(Control.Imports);
   }
 
   #region Parameters
@@ -133,13 +121,13 @@ public sealed class InspectCommandsTests : IDisposable
     JsonElement answer = Ok(await Pump(Send(parts[0], parameters)));
 
     // Assert: The command once, nothing changed in the forms, its log line and the status in the answer.
-    Assert.Equal([expected], _control.Commands);
-    Assert.True(_control.LastInputs?.IsEmpty ?? true);
+    Assert.Equal([expected], Control.Commands);
+    Assert.True(Control.LastInputs?.IsEmpty ?? true);
     Assert.Equal(expected.ToString(), Assert.Single(answer.GetProperty("log").EnumerateArray()).GetProperty("text").GetString());
     Assert.True(answer.GetProperty("settled").GetBoolean());
     Assert.True(answer.GetProperty("status").TryGetProperty("result", out _));
     Assert.False(answer.TryGetProperty("followUp", out _));
-    Assert.False(_control.HasListeners, "The handler must stop listening to the log.");
+    Assert.False(Control.HasListeners, "The handler must stop listening to the log.");
   }
 
   [Fact]
@@ -149,7 +137,7 @@ public sealed class InspectCommandsTests : IDisposable
     Ok(await Pump(Send("generation/start", ("seed", " mordor "), ("difficulty", "15"), ("manythemes", "true"), ("graphBuilder", "linear"))));
 
     // Assert
-    Assert.Equal(new LevelGenCommandInputs(" mordor ", 15, true, new LevelGenConfigOverrides(EnGraphBuilder.Linear)), _control.LastInputs);
+    Assert.Equal(new LevelGenCommandInputs(" mordor ", 15, true, new LevelGenConfigOverrides(EnGraphBuilder.Linear)), Control.LastInputs);
   }
 
   [Fact]
@@ -159,7 +147,7 @@ public sealed class InspectCommandsTests : IDisposable
     Ok(await Pump(Send("generation/loop", ("on", "1"), ("graphBuilder", "auto"))));
 
     // Assert
-    Assert.Equal(new LevelGenCommandInputs(Overrides: LevelGenConfigOverrides.None), _control.LastInputs);
+    Assert.Equal(new LevelGenCommandInputs(Overrides: LevelGenConfigOverrides.None), Control.LastInputs);
   }
 
   [Theory]
@@ -196,7 +184,7 @@ public sealed class InspectCommandsTests : IDisposable
   public async Task ControlRefuses_ReasonAndStatusCode(EnLevelGenCommandOutcome outcome, int statusCode)
   {
     // Arrange
-    _control.OnCommand = _ => new LevelGenCommandResult(outcome, "Because.");
+    Control.OnCommand = _ => new LevelGenCommandResult(outcome, "Because.");
 
     // Act
     InspectResponse response = await Pump(Send("generation/start"));
@@ -204,7 +192,7 @@ public sealed class InspectCommandsTests : IDisposable
     // Assert
     Assert.Equal(statusCode, response.StatusCode);
     Assert.Contains("Because.", response.Json);
-    Assert.False(_control.HasListeners, "The handler must stop listening to the log.");
+    Assert.False(Control.HasListeners, "The handler must stop listening to the log.");
   }
 
   #endregion
@@ -215,7 +203,7 @@ public sealed class InspectCommandsTests : IDisposable
   public async Task NoUiYet_IsUnavailable()
   {
     // Arrange
-    _hasUi = false;
+    _editor.HasUi = false;
 
     // Act + Assert
     Refused(await Pump(Send("generation/start")), InspectResponse.Unavailable, "loading");
@@ -227,7 +215,7 @@ public sealed class InspectCommandsTests : IDisposable
   public async Task MachinimaPlays_IsConflict(string route)
   {
     // Arrange
-    _playing = true;
+    _editor.IsPlaying = true;
     (string, string)[] parameters = route == "import" ? [("path", @"C:\a.lilmap")] : [];
 
     // Act + Assert
@@ -238,18 +226,18 @@ public sealed class InspectCommandsTests : IDisposable
   public async Task Shutdown_EndsWaitingRequest()
   {
     // Arrange: A request that waits for a run.
-    _control.IsSettled = false;
+    Control.IsSettled = false;
     Task<InspectResponse> request = Send("generation/start");
-    _queue.Pump();
+    _editor.Queue.Pump();
 
     // Act
     await _stopping.CancelAsync();
-    _queue.Close();
+    _editor.Queue.Close();
 
     // Assert: Ends at once with an exception the server knows as shutdown.
     Exception exception = await Assert.ThrowsAnyAsync<Exception>(() => request);
     Assert.True(exception is OperationCanceledException or ObjectDisposedException, exception.ToString());
-    Assert.False(_control.HasListeners, "The handler must stop listening to the log.");
+    Assert.False(Control.HasListeners, "The handler must stop listening to the log.");
   }
 
   #endregion
@@ -260,7 +248,7 @@ public sealed class InspectCommandsTests : IDisposable
   public async Task Wait_AnswersOnceSettled_WithLaterLogLines()
   {
     // Arrange: The run ends after a few frames.
-    _control.IsSettled = false;
+    Control.IsSettled = false;
     int frames = 0;
 
     // Act
@@ -268,8 +256,8 @@ public sealed class InspectCommandsTests : IDisposable
     {
       if (++frames != 5) return;
       _levelGen.SetResult(EnGenResult.Finished);
-      _control.Log("Outcome");
-      _control.IsSettled = true;
+      Control.Log("Outcome");
+      Control.IsSettled = true;
     }));
 
     // Assert
@@ -282,7 +270,7 @@ public sealed class InspectCommandsTests : IDisposable
   public async Task Wait_RunTakesTooLong_AnswersStillRunning()
   {
     // Arrange
-    _control.IsSettled = false;
+    Control.IsSettled = false;
 
     // Act
     JsonElement answer = Ok(await Pump(Send("generation/start")));
@@ -298,9 +286,8 @@ public sealed class InspectCommandsTests : IDisposable
   public async Task NoWait_AnswersAtOnce(string route, string name, string value)
   {
     // Arrange: A handler that would wait very long.
-    _control.IsSettled = false;
-    var commands = new InspectCommands(_queue, () => InspectSnapshot.Take(_levelGen, null),
-      new InspectCommandHost(() => _control, () => false, _readMap), Timing with { Settle = TimeSpan.FromSeconds(30) });
+    Control.IsSettled = false;
+    var commands = Commands(Timing with { Settle = TimeSpan.FromSeconds(30) });
     var clock = Stopwatch.StartNew();
 
     // Act
@@ -325,10 +312,10 @@ public sealed class InspectCommandsTests : IDisposable
     Task<InspectResponse> request = Send("generation/start", ("then", then));
 
     // Act: One frame.
-    _queue.Pump();
+    _editor.Queue.Pump();
 
     // Assert: Both commands were given in it.
-    Assert.Equal([EnLevelGenCommand.Start, expected], _control.Commands);
+    Assert.Equal([EnLevelGenCommand.Start, expected], Control.Commands);
     JsonElement followUp = Ok(await Pump(request)).GetProperty("followUp");
     Assert.Equal(then, followUp.GetProperty("command").GetString());
     Assert.True(followUp.GetProperty("done").GetBoolean());
@@ -340,8 +327,8 @@ public sealed class InspectCommandsTests : IDisposable
     // Arrange
     var clock = Stopwatch.StartNew();
     TimeSpan? stoppedAt = null;
-    var onCommand = _control.OnCommand;
-    _control.OnCommand = command =>
+    var onCommand = Control.OnCommand;
+    Control.OnCommand = command =>
     {
       if (command == EnLevelGenCommand.Stop) stoppedAt = clock.Elapsed;
       return onCommand(command);
@@ -368,15 +355,15 @@ public sealed class InspectCommandsTests : IDisposable
     JsonElement followUp = answer.GetProperty("followUp");
     Assert.False(followUp.GetProperty("done").GetBoolean());
     Assert.Contains("Too late", followUp.GetProperty("reason").GetString());
-    Assert.Equal([EnLevelGenCommand.Start], _control.Commands);
+    Assert.Equal([EnLevelGenCommand.Start], Control.Commands);
   }
 
   [Fact]
   public async Task FollowUp_RunEndsWhileItIsGiven_ReportedAsTooLate()
   {
     // Arrange: The service refuses the pause because the run has just ended.
-    var onCommand = _control.OnCommand;
-    _control.OnCommand = command =>
+    var onCommand = Control.OnCommand;
+    Control.OnCommand = command =>
     {
       if (command != EnLevelGenCommand.Pause) return onCommand(command);
       _levelGen.SetResult(EnGenResult.Finished);
@@ -400,14 +387,14 @@ public sealed class InspectCommandsTests : IDisposable
     // Act: The user starts another run right away.
     JsonElement answer = Ok(await Pump(request, () =>
     {
-      if (restarted || _control.Commands.Count == 0) return;
+      if (restarted || Control.Commands.Count == 0) return;
       restarted = true;
       _levelGen.CommandVersion++;
     }));
 
     // Assert
     Assert.False(answer.GetProperty("followUp").GetProperty("done").GetBoolean());
-    Assert.Equal([EnLevelGenCommand.Start], _control.Commands);
+    Assert.Equal([EnLevelGenCommand.Start], Control.Commands);
   }
 
   #endregion
@@ -421,7 +408,7 @@ public sealed class InspectCommandsTests : IDisposable
     Ok(await Pump(Send("import", ("path", @"C:\maps\a.lilmap"))));
 
     // Assert
-    Assert.Equal(@"C:\maps\a.lilmap", Assert.Single(_control.Imports).FilePath);
+    Assert.Equal(@"C:\maps\a.lilmap", Assert.Single(Control.Imports).FilePath);
   }
 
   /// <summary>Exceptions of a map file that cannot be read.</summary>
@@ -433,7 +420,7 @@ public sealed class InspectCommandsTests : IDisposable
   public async Task Import_UnreadableFile_IsBadRequest(Exception failure)
   {
     // Arrange
-    _readMap = _ => throw failure;
+    _editor.ReadMap = _ => throw failure;
 
     // Act + Assert
     Refused(await Pump(Send("import", ("path", @"C:\maps\a.lilmap"))), InspectResponse.BadRequest, failure.Message);

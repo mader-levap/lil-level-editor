@@ -1,0 +1,132 @@
+using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
+using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
+using LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
+using LostInLimbo.LevelEditor.Ui.Gum.Common;
+using LostInLimbo.LevelEditor.Ui.Gum.Components.ConfirmDialog;
+using LostInLimbo.LevelEditor.Ui.Main;
+
+namespace LostInLimbo.LevelEditor.Tests.Ui.Main;
+
+/// <summary>
+/// Headless tests for <see cref="EditorUiControl"/>.
+/// </summary>
+public sealed class EditorUiControlTests
+{
+  /// <summary>Scriptable main menu.</summary>
+  private sealed class FakeMenu : IMainMenu
+  {
+    /// <inheritdoc />
+    public EnMenuPage Page { get; set; }
+
+    /// <inheritdoc />
+    public bool IsBusy { get; set; }
+
+    /// <inheritdoc />
+    public void Close() => Page = EnMenuPage.Closed;
+  }
+
+  /// <summary>Main menu.</summary>
+  private readonly FakeMenu _menu = new();
+
+  /// <summary>Dialog.</summary>
+  private readonly ConfirmDialogState _dialog = new();
+
+  /// <summary>Playback flag.</summary>
+  private readonly MchPlaybackState _machinima = new();
+
+  /// <summary>Control under test.</summary>
+  private readonly EditorUiControl _ui;
+
+  /// <summary>
+  /// Creates the control.
+  /// </summary>
+  public EditorUiControlTests()
+  {
+    _ui = new EditorUiControl(_menu, _dialog, new OverlaySwitcher(), _machinima);
+  }
+
+  [Fact]
+  public void State_NothingOpen()
+  {
+    // Act + Assert
+    Assert.Equal(new EditorUiState("Closed", null, "None", false), _ui.State);
+  }
+
+  [Fact]
+  public void State_ReadsDialogWithoutMarkup()
+  {
+    // Arrange: A notice over the Options panel, with bold and colored text.
+    _menu.Page = EnMenuPage.Options;
+    _machinima.SetPlaying(true);
+    _dialog.OpenNotice("Maps", $"The file\n{DialogMarkup.Bold(@"C:\[a]\b.lilmap")}\nis gone.",
+                       detail: DialogMarkup.Colored("why", new UiRgba(0xB4, 0x08, 0x0D, 0xFF)));
+
+    // Act
+    EditorUiState state = _ui.State;
+
+    // Assert: Brackets of the path are no markup.
+    Assert.Equal("Options", state.Menu);
+    Assert.True(state.MachinimaPlaying);
+    Assert.Equal(new EditorDialog(1, "Maps", "The file\nC:\\[a]\\b.lilmap\nis gone.", "why", "OK", false), state.Dialog);
+  }
+
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void AnswerDialog_PressesTheButton(bool confirm)
+  {
+    // Arrange
+    int done = 0;
+    _dialog.Open("Delete", "Sure?", "Delete", () => done++);
+
+    // Act + Assert
+    Assert.Null(_ui.AnswerDialog(_dialog.Id, confirm));
+    Assert.False(_dialog.IsOpen);
+    Assert.Equal(confirm ? 1 : 0, done);
+
+    // Act + Assert: Nothing left to answer.
+    Assert.NotNull(_ui.AnswerDialog(_dialog.Id, confirm));
+  }
+
+  [Fact]
+  public void AnswerDialog_ReplacedMeanwhile_Refused()
+  {
+    // Arrange: The dialog read, then another one with the same title.
+    int done = 0;
+    _dialog.Open("Overwrite map", "a?", "Overwrite", () => done++);
+    int id = _ui.State.Dialog?.Id ?? 0;
+    _dialog.Open("Overwrite map", "b?", "Overwrite", () => done++);
+
+    // Act
+    string? refusal = _ui.AnswerDialog(id, confirm: true);
+
+    // Assert
+    Assert.NotNull(refusal);
+    Assert.True(_dialog.IsOpen);
+    Assert.Equal(0, done);
+  }
+
+  [Fact]
+  public void CloseMenu_OnlyWhenNothingKeepsItOpen()
+  {
+    // Act + Assert: Closed already.
+    Assert.Contains("not open", _ui.CloseMenu());
+
+    // Act + Assert: A map is being written.
+    _menu.Page = EnMenuPage.Maps;
+    _menu.IsBusy = true;
+    Assert.Contains("imported or exported", _ui.CloseMenu());
+    Assert.Equal(EnMenuPage.Maps, _menu.Page);
+
+    // Act + Assert: A dialog is above it.
+    _menu.IsBusy = false;
+    _dialog.OpenNotice("Maps", "Hm.");
+    Assert.Contains("Answer it first", _ui.CloseMenu());
+    Assert.Equal(EnMenuPage.Maps, _menu.Page);
+
+    // Act + Assert: Free.
+    _dialog.Confirm();
+    Assert.Null(_ui.CloseMenu());
+    Assert.Equal(EnMenuPage.Closed, _menu.Page);
+  }
+}

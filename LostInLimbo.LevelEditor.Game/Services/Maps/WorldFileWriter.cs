@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelEditor.Services.Maps;
 /// Writes worlds to files in the library's binary world format (<see cref="LevelGenWorldSerializer"/>).
 /// </summary>
 /// <remarks>
-/// Writes a temporary file next to the target and then replaces the target, so a failed write leaves an existing file
+/// Writes a temporary file next to the target and then moves it to the target, so a failed write leaves an existing file
 /// as it was.
 /// </remarks>
 public static class WorldFileWriter
@@ -18,15 +18,16 @@ public static class WorldFileWriter
   private const string TempSuffix = ".tmp";
 
   /// <summary>
-  /// Writes a world, replacing an existing file.
+  /// Writes a world.
   /// </summary>
   /// <param name="path">Full path of the file.</param>
   /// <param name="world">World; only read.</param>
+  /// <param name="overwrite">Whether to replace an existing file.</param>
   /// <returns>Size of the file, in bytes.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="world"/> is null.</exception>
-  /// <exception cref="IOException">The file cannot be written.</exception>
+  /// <exception cref="IOException">The file cannot be written, or exists and must not be replaced.</exception>
   /// <exception cref="UnauthorizedAccessException">The file must not be written, or is a directory.</exception>
-  public static long Write(string path, LilWorld world)
+  public static long Write(string path, LilWorld world, bool overwrite = true)
   {
     ArgumentNullException.ThrowIfNull(world);
 
@@ -39,7 +40,7 @@ public static class WorldFileWriter
         LevelGenWorldSerializer.Write(world, stream);
         size = stream.Length;
       }
-      File.Move(tempPath, path, overwrite: true);
+      File.Move(tempPath, path, overwrite);
       return size;
     }
     catch

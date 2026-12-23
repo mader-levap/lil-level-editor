@@ -20,6 +20,7 @@ using LostInLimbo.LevelEditor.Services.SystemInfo;
 using LostInLimbo.LevelEditor.Services.Window;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Theme;
+using LostInLimbo.LevelEditor.Ui.Main;
 using Stride.Engine;
 using Stride.Games;
 using Stride.Input;
@@ -198,10 +199,16 @@ public sealed class LostInLimboEditor : Game
     Services.AddService<IMapFileService>(mapFileService);
 
 #if DEBUG
-    // Lets tools (and the LostInLimbo.LevelEditor.Mcp server) read the generated world and operate generation; never in
-    // Release builds. The control is registered by UiMain once the UI is built.
-    _inspectServer = new WorldInspectServer(levelGenService, ReadMainCameraPose, new InspectCommandHost(
-      () => Services.GetService<ILevelGenControl>(), () => playbackState.IsPlaying, mapFileService.Read));
+    // Lets tools (and the LostInLimbo.LevelEditor.Mcp server) read the generated world and operate the editor; never in
+    // Release builds. The controls are registered by UiMain once the UI is built.
+    _inspectServer = new WorldInspectServer(levelGenService, ReadMainCameraPose, new InspectHost
+    {
+      FindLevelGen = () => Services.GetService<ILevelGenControl>(),
+      FindUi = () => Services.GetService<IEditorUiControl>(),
+      IsModalOpen = () => modalState.IsOpen,
+      IsMachinimaPlaying = () => playbackState.IsPlaying,
+      ReadMap = mapFileService.Read,
+    });
     _inspectServer.Start();
 #endif
 

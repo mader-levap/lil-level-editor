@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
-using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -20,8 +18,8 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
 /// <summary>
 /// Answers inspection requests about the generated world: status, issues, run inputs, graph, map objects, cells and
-/// chunks, and binary export. Engine- and transport-free (see <see cref="WorldInspectServer"/> for the HTTP shell).
-/// Requests that operate level generation are carried out by <see cref="InspectCommands"/>.
+/// chunks. Engine- and transport-free (see <see cref="WorldInspectServer"/> for the HTTP shell).
+/// Requests that operate the editor are carried out by <see cref="InspectActions"/>.
 /// </summary>
 /// <remarks>
 /// Worlds are large, so nothing dumps a whole world: lists are paged (<c>offset</c>, <c>limit</c>) and cells are read
@@ -47,20 +45,6 @@ public sealed class WorldInspector
   /// <summary>Message of requests that need a world when there is none.</summary>
   private const string NoWorldMessage = "No generated world. Generate a level first (or Step once).";
 
-  /// <summary>Writes a world to a file and returns the file's size; replaced in tests.</summary>
-  private readonly Func<string, LilWorld, long> _writeFile;
-
-  /// <summary>
-  /// Creates the inspector.
-  /// </summary>
-  /// <param name="writeFile">
-  /// Writes a world to a file and returns the file's size (export); null for <see cref="WorldFileWriter.Write"/>.
-  /// </param>
-  public WorldInspector(Func<string, LilWorld, long>? writeFile = null)
-  {
-    _writeFile = writeFile ?? WorldFileWriter.Write;
-  }
-
   /// <summary>Kinds accepted by <c>map/objects</c> and <c>map/object</c>. Declared before <see cref="Routes"/>, which uses it.</summary>
   private static readonly string[] MapKinds =
   [
@@ -68,10 +52,7 @@ public sealed class WorldInspector
     "boundaryTypes", "finishes", "entityTypes",
   ];
 
-  /// <summary>Hint for routes that write or change something.</summary>
-  private const string HeaderNote = $"Needs the header '{InspectRequestGuard.HeaderName}: {InspectRequestGuard.HeaderValue}'.";
-
-  /// <summary>Routes of the endpoint, for the help answer; commands included (see <see cref="InspectCommands"/>).</summary>
+  /// <summary>Routes of the endpoint, for the help answer; those of the areas included (see <see cref="InspectActions"/>).</summary>
   public static IReadOnlyList<DatInspectRoute> Routes { get; } =
   [
     new("help", "This list.", null),
@@ -91,26 +72,8 @@ public sealed class WorldInspector
         "space, box=x,y,z,sizeX,sizeY,sizeZ, includeEmpty, faces, limit"),
     new("map/cell", "One cell with its six faces, owning area and feature.", "space, cell=x,y,z"),
     new("map/chunks", "Chunks of a space with their revisions (paged).", "space, offset, limit"),
-    new("export", "Writes the world as a binary LevelGen world file, replacing an existing one. " + HeaderNote,
-        "path (absolute)", InspectRequestGuard.WriteMethod),
-    Command(InspectCommands.StartRoute, "Generates a level, or continues a paused run to its end. Given values are written into the forms first " +
-            $"(graphBuilder 'auto': no override). 'then' (pause or stop) follows after 'afterMs' (0 to {InspectCommands.MaxFollowUpDelayMs})."),
-    Command(InspectCommands.StepRoute, "Makes one generation step; a new run starts when none is paused."),
-    Command(InspectCommands.PauseRoute, "Pauses the running run."),
-    Command(InspectCommands.StopRoute, "Stops the running run, or discards a paused one."),
-    Command(InspectCommands.ClearRoute, "Clears the generated map."),
-    Command(InspectCommands.LoopRoute, "Switches the generation loop on or off ('on', required)."),
-    Command(InspectCommands.ImportRoute, "Shows a map file (absolute path) instead of the current level."),
+    .. InspectActions.Routes.Select(route => route.ToHelp()),
   ];
-
-  /// <summary>
-  /// Describes a command route.
-  /// </summary>
-  /// <param name="route">Route.</param>
-  /// <param name="description">What it does.</param>
-  /// <returns>Route entry.</returns>
-  private static DatInspectRoute Command(string route, string description) =>
-    new(route, $"{description} {HeaderNote}", InspectCommands.ParametersOf(route), InspectRequestGuard.WriteMethod);
 
   /// <summary>
   /// HTTP method a route needs.
@@ -151,7 +114,6 @@ public sealed class WorldInspector
         "map/cells" => Cells(request, RequireWorld(snapshot).Map),
         "map/cell" => Cell(request, RequireWorld(snapshot).Map),
         "map/chunks" => Chunks(request, RequireWorld(snapshot).Map),
-        "export" => Export(request, RequireWorld(snapshot)),
         _ => throw new InspectException($"Unknown route '{request.Route}'. See 'help'.", InspectResponse.NotFound),
       };
       return InspectResponse.Success(result);
@@ -604,33 +566,6 @@ public sealed class WorldInspector
 
   #endregion
 
-  #region Export
-
-  /// <summary>
-  /// Writes the world as a binary LevelGen world file.
-  /// </summary>
-  /// <param name="request">Request (<c>path</c>).</param>
-  /// <param name="world">World.</param>
-  /// <returns>Written file and size.</returns>
-  /// <exception cref="InspectException">Missing or relative path, or the file could not be written.</exception>
-  private DatInspectExport Export(InspectRequest request, LilWorld world)
-  {
-    string path = request.Text("path") ?? throw new InspectException("Parameter 'path' is required.");
-    if (!Path.IsPathFullyQualified(path)) throw new InspectException($"Parameter 'path' must be absolute, got '{path}'.");
-
-    try
-    {
-      return new DatInspectExport(path, _writeFile(path, world));
-    }
-    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-    {
-      // A bad target is the caller's problem; tell it why.
-      throw new InspectException($"Could not write '{path}': {exception.Message}");
-    }
-  }
-
-  #endregion
-
   #region Helpers
 
   /// <summary>
@@ -639,7 +574,7 @@ public sealed class WorldInspector
   /// <param name="snapshot">Snapshot.</param>
   /// <returns>World.</returns>
   /// <exception cref="InspectException">There is no world.</exception>
-  private static LilWorld RequireWorld(InspectSnapshot snapshot) =>
+  internal static LilWorld RequireWorld(InspectSnapshot snapshot) =>
     snapshot.World ?? throw new InspectException(NoWorldMessage, InspectResponse.Conflict);
 
   /// <summary>

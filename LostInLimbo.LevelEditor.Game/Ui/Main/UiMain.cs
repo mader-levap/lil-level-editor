@@ -120,8 +120,9 @@ public sealed class UiMain : SyncScript
     _machinimaHandler?.Dispose();
     _machinimaHandler = null;
 
-    // Tools must not operate the panel anymore once it is gone.
+    // Tools must not operate the UI anymore once it is gone.
     if (_gumLevelGenPanel != null) Game.Services.RemoveService<ILevelGenControl>();
+    if (_mainMenu != null) Game.Services.RemoveService<IEditorUiControl>();
 
     // Panels release their resources (drawing resources, log subscriptions) with the script.
     _gumLevelGenPanel?.Dispose();
@@ -314,6 +315,8 @@ public sealed class UiMain : SyncScript
     var mainMenu = new GumMainMenu(modalState, optionsService, windowService, maps, game.Exit);
     mainMenu.Build();
     _mainMenu = mainMenu;
+    // Lets tools (world inspection) see and answer what is open.
+    Game.Services.AddService<IEditorUiControl>(new EditorUiControl(mainMenu, confirmDialog.State, _overlaySwitcher, machinima));
 
     // Keyboard shortcuts, once everything they drive exists.
     _keyboard = new UiKeyboardHandler(Input, gameInput, _overlaySwitcher, mainMenu, confirmDialog, levelGenPanel,

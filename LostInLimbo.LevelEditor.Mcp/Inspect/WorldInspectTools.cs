@@ -1,9 +1,8 @@
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using ModelContextProtocol.Server;
+using static LostInLimbo.LevelEditor.Mcp.Inspect.ToolRequests;
 
 namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 
@@ -36,7 +35,7 @@ public sealed class WorldInspectTools
     "Generation status of the running Lost in Limbo level editor: result (None/Running/Paused/Finished/...), seed, " +
     "completion, error, validation issue counts, whether a world exists, its run id and phase, and the file of an imported map (importedFrom; " +
     "gone once the map is continued). Start here.")]
-  public Task<string> Status(CancellationToken cancellationToken) => Get("status", cancellationToken);
+  public Task<string> Status(CancellationToken cancellationToken) => _client.Get("status", cancellationToken);
 
   /// <summary>Main camera pose.</summary>
   /// <param name="cancellationToken">Cancels the call.</param>
@@ -45,14 +44,14 @@ public sealed class WorldInspectTools
     "Pose of the editor's main camera. Stride frame (Y up, -Z forward; what machinima waypoints use): position, " +
     "rotation quaternion, yaw/pitch/roll in degrees, forward. LevelGen frame (Z up; comparable with map cells, entities " +
     "and pieces): levelPosition, levelForward. Also a ready-to-paste JSON waypoint line for machinima files. Needs no generated world.")]
-  public Task<string> Camera(CancellationToken cancellationToken) => Get("camera", cancellationToken);
+  public Task<string> Camera(CancellationToken cancellationToken) => _client.Get("camera", cancellationToken);
 
   /// <summary>World overview.</summary>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "summary", ReadOnly = true), Description(
     "Overview of the generated world (LilWorld): phase, steps, revisions, object counts by list, live spaces with bounds.")]
-  public Task<string> Summary(CancellationToken cancellationToken) => Get("summary", cancellationToken);
+  public Task<string> Summary(CancellationToken cancellationToken) => _client.Get("summary", cancellationToken);
 
   /// <summary>Validation issues.</summary>
   /// <param name="severity">Severity filter.</param>
@@ -67,7 +66,7 @@ public sealed class WorldInspectTools
     [Description("First item (default 0).")] int? offset = null,
     [Description("Page size (default 100, max 1000).")] int? limit = null,
     CancellationToken cancellationToken = default) =>
-    Get("issues", cancellationToken, ("severity", severity), ("offset", Text(offset)), ("limit", Text(limit)));
+    _client.Get("issues", cancellationToken, ("severity", severity), ("offset", Text(offset)), ("limit", Text(limit)));
 
   /// <summary>Run inputs.</summary>
   /// <param name="cancellationToken">Cancels the call.</param>
@@ -75,7 +74,7 @@ public sealed class WorldInspectTools
   [McpServerTool(Name = "run_inputs", ReadOnly = true), Description(
     "Properties (PropMain) and generated configuration (CnfLevelGeneration) of the current or last run, in the " +
     "canonical LevelGen JSON format, plus the seed text. For a map imported from a file: those it was generated from, if the file holds them.")]
-  public Task<string> RunInputs(CancellationToken cancellationToken) => Get("run-inputs", cancellationToken);
+  public Task<string> RunInputs(CancellationToken cancellationToken) => _client.Get("run-inputs", cancellationToken);
 
   /// <summary>Graph nodes.</summary>
   /// <param name="offset">First item.</param>
@@ -88,7 +87,7 @@ public sealed class WorldInspectTools
     [Description("First item (default 0).")] int? offset = null,
     [Description("Page size (default 100, max 1000).")] int? limit = null,
     CancellationToken cancellationToken = default) =>
-    Get("graph/nodes", cancellationToken, ("offset", Text(offset)), ("limit", Text(limit)));
+    _client.Get("graph/nodes", cancellationToken, ("offset", Text(offset)), ("limit", Text(limit)));
 
   /// <summary>One graph node.</summary>
   /// <param name="id">Node id.</param>
@@ -99,7 +98,7 @@ public sealed class WorldInspectTools
   public Task<string> GraphNode(
     [Description("Node id (GUID).")] string id,
     CancellationToken cancellationToken = default) =>
-    Get("graph/node", cancellationToken, ("id", id));
+    _client.Get("graph/node", cancellationToken, ("id", id));
 
   /// <summary>Graph edges.</summary>
   /// <param name="offset">First item.</param>
@@ -112,7 +111,7 @@ public sealed class WorldInspectTools
     [Description("First item (default 0).")] int? offset = null,
     [Description("Page size (default 100, max 1000).")] int? limit = null,
     CancellationToken cancellationToken = default) =>
-    Get("graph/edges", cancellationToken, ("offset", Text(offset)), ("limit", Text(limit)));
+    _client.Get("graph/edges", cancellationToken, ("offset", Text(offset)), ("limit", Text(limit)));
 
   /// <summary>One graph edge.</summary>
   /// <param name="id">Edge id.</param>
@@ -123,7 +122,7 @@ public sealed class WorldInspectTools
   public Task<string> GraphEdge(
     [Description("Edge id (GUID).")] string id,
     CancellationToken cancellationToken = default) =>
-    Get("graph/edge", cancellationToken, ("id", id));
+    _client.Get("graph/edge", cancellationToken, ("id", id));
 
   /// <summary>Map objects of one kind.</summary>
   /// <param name="kind">Object kind.</param>
@@ -143,7 +142,7 @@ public sealed class WorldInspectTools
     [Description("First item (default 0).")] int? offset = null,
     [Description("Page size (default 100, max 1000).")] int? limit = null,
     CancellationToken cancellationToken = default) =>
-    Get("map/objects", cancellationToken, ("kind", kind), ("space", Text(space)), ("includeRemoved", Text(includeRemoved)),
+    _client.Get("map/objects", cancellationToken, ("kind", kind), ("space", Text(space)), ("includeRemoved", Text(includeRemoved)),
         ("offset", Text(offset)), ("limit", Text(limit)));
 
   /// <summary>One map object.</summary>
@@ -157,7 +156,7 @@ public sealed class WorldInspectTools
     [Description("Same kinds as map_objects.")] string kind,
     [Description("Object id.")] int id,
     CancellationToken cancellationToken = default) =>
-    Get("map/object", cancellationToken, ("kind", kind), ("id", Text(id)));
+    _client.Get("map/object", cancellationToken, ("kind", kind), ("id", Text(id)));
 
   /// <summary>Cells of a box.</summary>
   /// <param name="space">Space id.</param>
@@ -178,7 +177,7 @@ public sealed class WorldInspectTools
     [Description("Also return each cell's own non-empty -X, -Y, -Z faces (boundary type, finishes, opening).")] bool? faces = null,
     [Description("Most cells returned (default 500, max 5000).")] int? limit = null,
     CancellationToken cancellationToken = default) =>
-    Get("map/cells", cancellationToken, ("space", Text(space)), ("box", box), ("includeEmpty", Text(includeEmpty)),
+    _client.Get("map/cells", cancellationToken, ("space", Text(space)), ("box", box), ("includeEmpty", Text(includeEmpty)),
         ("faces", Text(faces)), ("limit", Text(limit)));
 
   /// <summary>One cell.</summary>
@@ -192,7 +191,7 @@ public sealed class WorldInspectTools
     [Description("Space id.")] int space,
     [Description("Cell as 'x,y,z'.")] string cell,
     CancellationToken cancellationToken = default) =>
-    Get("map/cell", cancellationToken, ("space", Text(space)), ("cell", cell));
+    _client.Get("map/cell", cancellationToken, ("space", Text(space)), ("cell", cell));
 
   /// <summary>Chunks of a space.</summary>
   /// <param name="space">Space id.</param>
@@ -207,44 +206,20 @@ public sealed class WorldInspectTools
     [Description("First item (default 0).")] int? offset = null,
     [Description("Page size (default 100, max 1000).")] int? limit = null,
     CancellationToken cancellationToken = default) =>
-    Get("map/chunks", cancellationToken, ("space", Text(space)), ("offset", Text(offset)), ("limit", Text(limit)));
+    _client.Get("map/chunks", cancellationToken, ("space", Text(space)), ("offset", Text(offset)), ("limit", Text(limit)));
 
   /// <summary>Exports the world.</summary>
   /// <param name="path">Target file.</param>
+  /// <param name="overwrite">Whether to replace an existing file.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
-  [McpServerTool(Name = "export_world", Destructive = true), Description(
-    "Writes the whole world as a binary LevelGen world file (LevelGenWorldSerializer), for offline analysis. Overwrites the file.")]
+  [McpServerTool(Name = "export_world", ReadOnly = false, Destructive = true), Description(
+    "Writes the whole world as a map file (.lilmap, binary LevelGenWorldSerializer format), like the editor's Maps panel. The " +
+    "extension is added to a name without it; the answer holds the final path. Fails when the file exists, unless 'overwrite' " +
+    "is true. The user sees the export in the editor's status log.")]
   public Task<string> ExportWorld(
     [Description("Absolute path of the file to write.")] string path,
+    [Description("Replace the file when it exists (default false).")] bool? overwrite = null,
     CancellationToken cancellationToken = default) =>
-    _client.PostAsync("export", [new KeyValuePair<string, string?>("path", path)], cancellationToken);
-
-  #region Helpers
-
-  /// <summary>
-  /// Asks the editor.
-  /// </summary>
-  /// <param name="route">Route.</param>
-  /// <param name="cancellationToken">Cancels the call.</param>
-  /// <param name="parameters">Parameters as name, value pairs; null values are left out.</param>
-  /// <returns>JSON answer.</returns>
-  private Task<string> Get(string route, CancellationToken cancellationToken, params (string Name, string? Value)[] parameters)
-  {
-    var pairs = new List<KeyValuePair<string, string?>>(parameters.Length);
-    foreach ((string name, string? value) in parameters) pairs.Add(new KeyValuePair<string, string?>(name, value));
-    return _client.GetAsync(route, pairs, cancellationToken);
-  }
-
-  /// <summary>Formats an optional integer for a query.</summary>
-  /// <param name="value">Value.</param>
-  /// <returns>Text, or null.</returns>
-  private static string? Text(int? value) => value?.ToString(CultureInfo.InvariantCulture);
-
-  /// <summary>Formats an optional boolean for a query.</summary>
-  /// <param name="value">Value.</param>
-  /// <returns><c>true</c>, <c>false</c> or null.</returns>
-  private static string? Text(bool? value) => value switch { true => "true", false => "false", null => null };
-
-  #endregion
+    _client.Post("export", cancellationToken, ("path", path), ("overwrite", Text(overwrite)));
 }

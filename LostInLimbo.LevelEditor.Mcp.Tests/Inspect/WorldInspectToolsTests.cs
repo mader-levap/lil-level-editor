@@ -101,6 +101,9 @@ public sealed class WorldInspectToolsTests : IDisposable
 
     // Assert: Export route with the escaped path.
     Assert.Equal("export?path=C%3A%5Ca%20b%5Cw.lilworld", requested);
+
+    // Act + Assert: Replacing a file has to be asked for.
+    Assert.Equal("export?path=C%3A%5Cw&overwrite=true", await Requested(tools => tools.ExportWorld(@"C:\w", true)));
   }
 
   [Fact]

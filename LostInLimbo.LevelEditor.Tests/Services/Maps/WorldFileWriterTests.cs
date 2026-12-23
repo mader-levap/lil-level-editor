@@ -43,6 +43,20 @@ public sealed class WorldFileWriterTests : IDisposable
   }
 
   /// <summary>
+  /// Verifies that an existing file stays when it must not be replaced.
+  /// </summary>
+  [Fact]
+  public void Write_WithoutOverwrite_OldFileKept()
+  {
+    // Act + Assert: Throws.
+    Assert.Throws<IOException>(() => WorldFileWriter.Write(_path, new LilWorld(), overwrite: false));
+
+    // Assert: Old content, nothing else in the folder.
+    Assert.Equal("my text", File.ReadAllText(_path));
+    Assert.Equal([_path], Directory.GetFiles(_folder));
+  }
+
+  /// <summary>
   /// Verifies that a write that fails half-way keeps the old file and leaves no temporary file.
   /// </summary>
   [Fact]

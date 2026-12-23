@@ -15,31 +15,18 @@ using LostInLimbo.LevelGen.Data.Status;
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
 /// <summary>
-/// What <see cref="InspectCommands"/> needs from the editor.
-/// </summary>
-/// <param name="FindControl">Finds the control of level generation (game thread); returns null while there is no UI.</param>
-/// <param name="IsMachinimaPlaying">Tells whether a machinima plays (game thread).</param>
-/// <param name="ReadMap">
-/// Reads a map file (pool thread); throws <see cref="IOException"/>, <see cref="UnauthorizedAccessException"/> or
-/// <see cref="InvalidDataException"/> when it cannot.
-/// </param>
-public sealed record InspectCommandHost(
-  Func<ILevelGenControl?> FindControl, Func<bool> IsMachinimaPlaying, Func<string, ImportedMap> ReadMap);
-
-/// <summary>
 /// Waiting times of <see cref="InspectCommands"/>; tests use shorter ones.
 /// </summary>
-/// <param name="GameThread">Longest wait for the game thread to begin.</param>
 /// <param name="Poll">Pause between two looks at whether a command is finished.</param>
 /// <param name="Settle">Longest wait for a command to finish.</param>
-public sealed record InspectCommandTiming(TimeSpan GameThread, TimeSpan Poll, TimeSpan Settle)
+public sealed record InspectCommandTiming(TimeSpan Poll, TimeSpan Settle)
 {
   /// <summary>
   /// Gets the times used by the editor. Together with <see cref="InspectCommands.MaxFollowUpDelayMs"/> they must stay
   /// below the request timeout of the MCP server (<c>EditorInspectClient</c>).
   /// </summary>
   public static InspectCommandTiming Default { get; } =
-    new(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(50), TimeSpan.FromSeconds(10));
+    new(TimeSpan.FromMilliseconds(50), TimeSpan.FromSeconds(10));
 }
 
 /// <summary>
@@ -47,10 +34,10 @@ public sealed record InspectCommandTiming(TimeSpan GameThread, TimeSpan Poll, Ti
 /// transport-free, like <see cref="WorldInspector"/>, which answers the requests that only read.
 /// </summary>
 /// <remarks>
-/// Runs on pool threads; everything that touches level generation goes through the <see cref="GameThreadQueue"/>.
+/// Runs on pool threads; everything that touches level generation goes through the <see cref="InspectGate"/>.
 /// Commands go through <see cref="ILevelGenControl"/>, so the editor's UI follows them.
 /// </remarks>
-public sealed class InspectCommands
+public sealed class InspectCommands : IInspectArea
 {
   #region Routes
 
@@ -84,42 +71,43 @@ public sealed class InspectCommands
   /// <summary>Parameters that change form values.</summary>
   private static readonly string[] InputParameters = ["seed", "difficulty", "manyThemes", "graphBuilder"];
 
-  /// <summary>Known parameters by route. Others are refused: a misspelled one must not start something else than asked.</summary>
-  private static readonly Dictionary<string, string[]> Parameters = new()
-  {
-    [StartRoute] = [.. InputParameters, "then", "afterMs", "wait"],
-    [StepRoute] = [.. InputParameters, "wait"],
-    [PauseRoute] = ["wait"],
-    [StopRoute] = ["wait"],
-    [ClearRoute] = [],
-    [LoopRoute] = ["on", .. InputParameters],
-    [ImportRoute] = ["path"],
-  };
+  /// <summary>Gets the routes of this area.</summary>
+  public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
+  [
+    Command(StartRoute, "Generates a level, or continues a paused run to its end. Given values are written into the forms first " +
+            $"(graphBuilder 'auto': no override). 'then' (pause or stop) follows after 'afterMs' (0 to {MaxFollowUpDelayMs}).",
+            [.. InputParameters, "then", "afterMs", "wait"]),
+    Command(StepRoute, "Makes one generation step; a new run starts when none is paused.", [.. InputParameters, "wait"]),
+    Command(PauseRoute, "Pauses the running run.", "wait"),
+    Command(StopRoute, "Stops the running run, or discards a paused one.", "wait"),
+    Command(ClearRoute, "Clears the generated map."),
+    Command(LoopRoute, "Switches the generation loop on or off ('on', required).", ["on", .. InputParameters]),
+    Command(ImportRoute, "Shows a map file (absolute path) instead of the current level.", "path"),
+  ];
 
   /// <summary>
-  /// Tells whether a route is a command.
+  /// Describes a command. Like F5, commands are refused while a menu, a dialog or a machinima would keep the user from them.
   /// </summary>
-  /// <param name="route">Route, normalized (see <see cref="InspectRequest.Route"/>).</param>
-  /// <returns>True for a route that <see cref="HandleAsync"/> answers.</returns>
-  public static bool Handles(string route) => Parameters.ContainsKey(route);
+  /// <param name="name">Route.</param>
+  /// <param name="description">What it does.</param>
+  /// <param name="parameters">Known parameters.</param>
+  /// <returns>Route.</returns>
+  private static InspectRoute Command(string name, string description, params string[] parameters) =>
+    InspectRoute.Change(name, description, EnInspectBlock.Busy, parameters);
 
-  /// <summary>
-  /// Lists the parameters of a command, for the help answer.
-  /// </summary>
-  /// <param name="route">Command route.</param>
-  /// <returns>Parameter names; null when it has none.</returns>
-  internal static string? ParametersOf(string route) => Parameters[route] is { Length: > 0 } names ? string.Join(", ", names) : null;
+  /// <inheritdoc />
+  public IReadOnlyList<InspectRoute> Routes => AllRoutes;
 
   #endregion
 
-  /// <summary>Work for the game thread.</summary>
-  private readonly GameThreadQueue _gameThread;
+  /// <summary>Way to the game thread.</summary>
+  private readonly InspectGate _gate;
 
   /// <summary>Takes a snapshot of the generation state (game thread).</summary>
   private readonly Func<InspectSnapshot> _takeSnapshot;
 
-  /// <summary>Editor parts the commands need.</summary>
-  private readonly InspectCommandHost _host;
+  /// <summary>Editor parts.</summary>
+  private readonly InspectHost _host;
 
   /// <summary>Waiting times.</summary>
   private readonly InspectCommandTiming _timing;
@@ -127,45 +115,26 @@ public sealed class InspectCommands
   /// <summary>
   /// Creates the command handler.
   /// </summary>
-  /// <param name="gameThread">Work for the game thread.</param>
+  /// <param name="gate">Way to the game thread.</param>
   /// <param name="takeSnapshot">Takes a snapshot of the generation state (called on the game thread).</param>
-  /// <param name="host">Editor parts the commands need.</param>
+  /// <param name="host">Editor parts.</param>
   /// <param name="timing">Waiting times; null for <see cref="InspectCommandTiming.Default"/>.</param>
   /// <exception cref="ArgumentNullException">A required argument is null.</exception>
-  public InspectCommands(GameThreadQueue gameThread, Func<InspectSnapshot> takeSnapshot, InspectCommandHost host,
+  public InspectCommands(InspectGate gate, Func<InspectSnapshot> takeSnapshot, InspectHost host,
                          InspectCommandTiming? timing = null)
   {
-    _gameThread = gameThread ?? throw new ArgumentNullException(nameof(gameThread));
+    _gate = gate ?? throw new ArgumentNullException(nameof(gate));
     _takeSnapshot = takeSnapshot ?? throw new ArgumentNullException(nameof(takeSnapshot));
     _host = host ?? throw new ArgumentNullException(nameof(host));
     _timing = timing ?? InspectCommandTiming.Default;
   }
 
-  /// <summary>
-  /// Carries out a command. Pool thread.
-  /// </summary>
-  /// <param name="request">Request; its route must be a command (see <see cref="Handles"/>).</param>
-  /// <param name="stopping">Cancelled on shutdown.</param>
-  /// <returns>
-  /// Answer with the state reached (see <see cref="DatInspectCommand"/>); an error answer for bad parameters or a command
-  /// that is not possible now.
-  /// </returns>
-  /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
-  /// <exception cref="TimeoutException">The game thread did not answer in time.</exception>
-  /// <exception cref="OperationCanceledException">The editor is shutting down.</exception>
-  /// <exception cref="ObjectDisposedException">The editor is shutting down.</exception>
-  public async Task<InspectResponse> HandleAsync(InspectRequest request, CancellationToken stopping)
+  /// <inheritdoc />
+  public async Task<object> HandleAsync(InspectRoute route, InspectRequest request, CancellationToken stopping)
   {
+    ArgumentNullException.ThrowIfNull(route);
     ArgumentNullException.ThrowIfNull(request);
-    try
-    {
-      CheckParameterNames(request);
-      return InspectResponse.Success(await CarryOutAsync(Parse(request), stopping).ConfigureAwait(false));
-    }
-    catch (InspectException exception)
-    {
-      return InspectResponse.Error(exception.StatusCode, exception.Message);
-    }
+    return await CarryOutAsync(Parse(request), route.BlockedBy, stopping).ConfigureAwait(false);
   }
 
   #region Reading requests
@@ -185,24 +154,6 @@ public sealed class InspectCommands
   /// <param name="Command">Command.</param>
   /// <param name="Delay">Delay after the start; zero gives it in the same frame.</param>
   private sealed record FollowUp(string Name, EnLevelGenCommand Command, TimeSpan Delay);
-
-  /// <summary>
-  /// Refuses unknown parameters.
-  /// </summary>
-  /// <param name="request">Request.</param>
-  /// <exception cref="InspectException">Unknown route or parameter.</exception>
-  private static void CheckParameterNames(InspectRequest request)
-  {
-    if (!Parameters.TryGetValue(request.Route, out string[]? known))
-      throw new InspectException($"Unknown command '{request.Route}'. See 'help'.", InspectResponse.NotFound);
-
-    foreach (string name in request.Query.Keys)
-    {
-      if (known.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
-      throw new InspectException(
-        $"Unknown parameter '{name}' for '{request.Route}'. It takes {ParametersOf(request.Route) ?? "no parameters"}.");
-    }
-  }
 
   /// <summary>
   /// Reads the command of a request; for an import this reads the file.
@@ -309,9 +260,7 @@ public sealed class InspectCommands
   /// <exception cref="InspectException">Missing or relative path, or the file could not be read.</exception>
   private ImportedMap ReadMap(InspectRequest request)
   {
-    string path = request.Text("path") ?? throw new InspectException("Parameter 'path' is required.");
-    if (!Path.IsPathFullyQualified(path)) throw new InspectException($"Parameter 'path' must be absolute, got '{path}'.");
-
+    string path = request.AbsolutePath("path");
     try
     {
       return _host.ReadMap(path);
@@ -331,10 +280,11 @@ public sealed class InspectCommands
   /// Gives a command and its follow-up, and waits for them when asked.
   /// </summary>
   /// <param name="command">Command.</param>
+  /// <param name="blockedBy">States of the editor in which it is refused.</param>
   /// <param name="stopping">Cancelled on shutdown.</param>
   /// <returns>State reached.</returns>
   /// <exception cref="InspectException">The command is not possible now.</exception>
-  private async Task<DatInspectCommand> CarryOutAsync(ParsedCommand command, CancellationToken stopping)
+  private async Task<DatInspectCommand> CarryOutAsync(ParsedCommand command, EnInspectBlock blockedBy, CancellationToken stopping)
   {
     var log = new List<LevelGenLogLine>(); // touched on the game thread only
     EventHandler<LevelGenLogLine> addLine = (_, line) => log.Add(line);
@@ -344,9 +294,9 @@ public sealed class InspectCommands
 
     try
     {
-      await _gameThread.Run(() =>
+      await _gate.RunAsync(blockedBy, () =>
       {
-        control = FindReadyControl();
+        control = InspectGate.Require(_host.FindLevelGen());
         control.LogLineAdded += addLine;
         LevelGenCommandResult result = command.Execute(control);
         if (result.Outcome != EnLevelGenCommandOutcome.Accepted) throw Refusal(result);
@@ -355,39 +305,26 @@ public sealed class InspectCommands
         // In the same frame, before the run had time to end.
         if (command.FollowUp is { } now && now.Delay == TimeSpan.Zero) followUp = GiveFollowUp(control, now, version);
         return true;
-      }, _timing.GameThread).ConfigureAwait(false);
+      }).ConfigureAwait(false);
 
       ILevelGenControl given = control!; // set above, or the call threw
       if (command.FollowUp is { } later && later.Delay > TimeSpan.Zero)
       {
         await Task.Delay(later.Delay, stopping).ConfigureAwait(false);
-        followUp = await _gameThread.Run(() => GiveFollowUp(given, later, version), _timing.GameThread).ConfigureAwait(false);
+        // Announced with the start, so nothing opened meanwhile keeps it back.
+        followUp = await _gate.RunAsync(EnInspectBlock.None, () => GiveFollowUp(given, later, version)).ConfigureAwait(false);
       }
 
       if (command.Wait) await WaitUntilSettledAsync(given, stopping).ConfigureAwait(false);
 
-      return await _gameThread.Run(
-        () => new DatInspectCommand(WorldInspector.Status(_takeSnapshot()), given.IsSettled, followUp, log.ToArray()),
-        _timing.GameThread).ConfigureAwait(false);
+      return await _gate.RunAsync(EnInspectBlock.None,
+        () => new DatInspectCommand(WorldInspector.Status(_takeSnapshot()), given.IsSettled, followUp, log.ToArray()))
+        .ConfigureAwait(false);
     }
     finally
     {
       if (control != null) control.LogLineAdded -= addLine;
     }
-  }
-
-  /// <summary>
-  /// Finds the control of level generation. Game thread.
-  /// </summary>
-  /// <returns>Control.</returns>
-  /// <exception cref="InspectException">There is no UI yet, or a machinima plays.</exception>
-  private ILevelGenControl FindReadyControl()
-  {
-    ILevelGenControl control = _host.FindControl()
-      ?? throw new InspectException("The editor is still loading. Try again in a few seconds.", InspectResponse.Unavailable);
-    // Like F5: a new level would spoil the clip.
-    if (_host.IsMachinimaPlaying()) throw new InspectException("Not possible while a machinima plays.", InspectResponse.Conflict);
-    return control;
   }
 
   /// <summary>
@@ -434,7 +371,7 @@ public sealed class InspectCommands
   private async Task WaitUntilSettledAsync(ILevelGenControl control, CancellationToken stopping)
   {
     var clock = Stopwatch.StartNew();
-    while (!await _gameThread.Run(() => control.IsSettled, _timing.GameThread).ConfigureAwait(false))
+    while (!await _gate.RunAsync(EnInspectBlock.None, () => control.IsSettled).ConfigureAwait(false))
     {
       if (clock.Elapsed >= _timing.Settle) return;
       await Task.Delay(_timing.Poll, stopping).ConfigureAwait(false);

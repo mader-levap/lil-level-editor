@@ -32,8 +32,8 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
   /// <summary>Stops the stand-in for the game thread.</summary>
   private readonly CancellationTokenSource _stopping = new();
 
-  /// <summary>Records the commands given.</summary>
-  private readonly FakeLevelGenControl _control = new();
+  /// <summary>Fake editor; records the commands given.</summary>
+  private readonly FakeInspectHost _editor = new();
 
   /// <summary>HTTP client.</summary>
   private readonly HttpClient _http = new();
@@ -45,10 +45,10 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
   private Task _frames = Task.CompletedTask;
 
   /// <summary>File an export would overwrite.</summary>
-  private string Target => Path.Combine(_folder, "target.txt");
+  private string Target => Path.Combine(_folder, "target.lilmap");
 
   /// <summary>Address of an export to <see cref="Target"/>.</summary>
-  private string ExportAddress => $"http://localhost:{_server.Port}/export?path={Uri.EscapeDataString(Target)}";
+  private string ExportAddress => $"http://localhost:{_server.Port}/export?path={Uri.EscapeDataString(Target)}&overwrite=true";
 
   /// <summary>Address of a start with a seed.</summary>
   private string StartAddress => $"http://localhost:{_server.Port}/generation/start?seed=a%20b";
@@ -62,7 +62,7 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     var levelGen = new FakeLevelGenService { CurrentWorld = new LilWorld { Meta = { Props = PropMain.Default with { TextSeed = Seed } } } };
     for (int attempt = 0; attempt < PortAttempts; attempt++)
     {
-      var host = new InspectCommandHost(() => _control, () => false, path => throw new FileNotFoundException(path));
+      var host = _editor.Host;
       _server = new WorldInspectServer(levelGen, () => null, host, FreePort());
       _server.Start();
       if (_server.IsListening) break;
@@ -209,8 +209,8 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
 
     // Assert: Given once, with its parameter.
     Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
-    Assert.Equal([EnLevelGenCommand.Start], _control.Commands);
-    Assert.Equal("a b", _control.LastInputs?.Seed);
+    Assert.Equal([EnLevelGenCommand.Start], _editor.LevelGen.Commands);
+    Assert.Equal("a b", _editor.LevelGen.LastInputs?.Seed);
   }
 
   [Theory]
@@ -227,7 +227,7 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
 
     // Assert
     Assert.Equal(expected, answer.StatusCode);
-    Assert.Empty(_control.Commands);
+    Assert.Empty(_editor.LevelGen.Commands);
   }
 
   [Fact]

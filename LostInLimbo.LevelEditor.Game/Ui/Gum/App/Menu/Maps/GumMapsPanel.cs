@@ -71,6 +71,9 @@ public sealed class GumMapsPanel
   /// <summary>Whether the panel is shown.</summary>
   public bool IsOpen => Root?.Visible == true;
 
+  /// <summary>Whether an import or export runs.</summary>
+  public bool IsBusy => _model.IsBusy;
+
   /// <summary>
   /// Builds the panel visuals, hidden. The caller adds <see cref="Root"/> to its parent.
   /// </summary>

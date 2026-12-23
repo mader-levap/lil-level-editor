@@ -11,9 +11,9 @@ using LostInLimbo.LevelEditor.Services.LevelGen;
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
 /// <summary>
-/// Local HTTP endpoint for inspecting the generated world and operating level generation from outside the editor (tools,
-/// scripts, the <c>LostInLimbo.LevelEditor.Mcp</c> server). Thin shell: <see cref="WorldInspector"/> answers questions,
-/// <see cref="InspectCommands"/> carries out commands.
+/// Local HTTP endpoint for inspecting the generated world and operating the editor from outside (tools, scripts, the
+/// <c>LostInLimbo.LevelEditor.Mcp</c> server). Thin shell: <see cref="WorldInspector"/> answers questions about the world,
+/// <see cref="InspectActions"/> does everything else.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -29,8 +29,8 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// <summary>Default port; the MCP server uses the same one.</summary>
   public const int DefaultPort = 47811;
 
-  /// <summary>Longest wait for the game thread to take a snapshot.</summary>
-  private static readonly TimeSpan SnapshotTimeout = TimeSpan.FromSeconds(5);
+  /// <summary>Longest wait for the game thread to begin with the work of a request.</summary>
+  private static readonly TimeSpan GameThreadTimeout = TimeSpan.FromSeconds(5);
 
   /// <summary>Level generation service the snapshots are taken from.</summary>
   private readonly ILevelGenService _levelGenService;
@@ -41,8 +41,8 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// <summary>Answers the requests.</summary>
   private readonly WorldInspector _inspector = new();
 
-  /// <summary>Carries out the commands.</summary>
-  private readonly InspectCommands _commands;
+  /// <summary>Carries out the requests that operate the editor.</summary>
+  private readonly InspectActions _actions;
 
   /// <summary>Work the request handlers have for the game thread.</summary>
   private readonly GameThreadQueue _gameThread = new();
@@ -61,11 +61,11 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// </summary>
   /// <param name="levelGenService">Level generation service.</param>
   /// <param name="readCamera">Reads the main camera pose (called on the game thread); returns null when there is none.</param>
-  /// <param name="commandHost">What commands need from the editor.</param>
+  /// <param name="host">What requests that operate the editor need from it.</param>
   /// <param name="port">Port to listen on.</param>
   /// <exception cref="ArgumentNullException">A delegate or service is null.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> is not a valid port.</exception>
-  public WorldInspectServer(ILevelGenService levelGenService, Func<InspectCamera?> readCamera, InspectCommandHost commandHost,
+  public WorldInspectServer(ILevelGenService levelGenService, Func<InspectCamera?> readCamera, InspectHost host,
                             int port = DefaultPort)
   {
     _levelGenService = levelGenService ?? throw new ArgumentNullException(nameof(levelGenService));
@@ -73,7 +73,7 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
     ArgumentOutOfRangeException.ThrowIfLessThan(port, IPEndPoint.MinPort + 1);
     ArgumentOutOfRangeException.ThrowIfGreaterThan(port, IPEndPoint.MaxPort);
     Port = port;
-    _commands = new InspectCommands(_gameThread, TakeSnapshot, commandHost);
+    _actions = InspectActions.Create(new InspectGate(_gameThread, host, GameThreadTimeout), TakeSnapshot, host);
   }
 
   /// <summary>Port the server listens (or would listen) on.</summary>
@@ -191,13 +191,13 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
             context.Response.Headers["Allow"] = WorldInspector.MethodOf(request.Route);
           response = refusal;
         }
-        else if (InspectCommands.Handles(request.Route))
+        else if (_actions.Handles(request.Route))
         {
-          response = await _commands.HandleAsync(request, stopping).ConfigureAwait(false);
+          response = await _actions.HandleAsync(request, stopping).ConfigureAwait(false);
         }
         else
         {
-          InspectSnapshot snapshot = await _gameThread.Run(TakeSnapshot, SnapshotTimeout).ConfigureAwait(false);
+          InspectSnapshot snapshot = await _gameThread.Run(TakeSnapshot, GameThreadTimeout).ConfigureAwait(false);
           response = _inspector.Handle(request, snapshot);
         }
       }

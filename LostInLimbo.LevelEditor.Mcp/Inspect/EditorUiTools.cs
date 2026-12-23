@@ -1,0 +1,58 @@
+using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
+using ModelContextProtocol.Server;
+using static LostInLimbo.LevelEditor.Mcp.Inspect.ToolRequests;
+
+namespace LostInLimbo.LevelEditor.Mcp.Inspect;
+
+/// <summary>
+/// MCP tools for the editor's menu and dialogs.
+/// </summary>
+[McpServerToolType]
+public sealed class EditorUiTools
+{
+  /// <summary>Client of the editor endpoint.</summary>
+  private readonly EditorInspectClient _client;
+
+  /// <summary>
+  /// Creates the tools.
+  /// </summary>
+  /// <param name="client">Client of the editor endpoint.</param>
+  public EditorUiTools(EditorInspectClient client)
+  {
+    _client = client;
+  }
+
+  /// <summary>Tells what is open.</summary>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "ui_state", ReadOnly = true), Description(
+    "What is open in the running editor: page of the main menu (Closed, Main, Options, Maps), dialog with id, title, message and " +
+    "buttons (absent when none is open), overlay, and whether a machinima plays. While the menu or a dialog is open, tools that " +
+    "change something are refused, just as the user cannot click anything else then.")]
+  public Task<string> State(CancellationToken cancellationToken = default) => _client.Get("ui/state", cancellationToken);
+
+  /// <summary>Answers the dialog.</summary>
+  /// <param name="id">Dialog id.</param>
+  /// <param name="answer">Answer.</param>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "dialog_answer", ReadOnly = false, Destructive = true), Description(
+    "Presses a button of the dialog that is open in the running editor. Confirming does what the dialog asks about, for example " +
+    "overwriting or deleting a file, so read it with ui_state first. The user may have opened it: confirm only what the user " +
+    "wants. Answers with the same as ui_state.")]
+  public Task<string> AnswerDialog(
+    [Description("Id of the dialog, from ui_state.")] int id,
+    [Description("confirm (the confirming button, also OK of a notice) or cancel.")] string answer,
+    CancellationToken cancellationToken = default) =>
+    _client.Post("dialog/answer", cancellationToken, ("id", Text(id)), ("answer", answer));
+
+  /// <summary>Closes the main menu.</summary>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "menu_close", ReadOnly = false, Destructive = true), Description(
+    "Closes the main menu of the running editor, with its Options or Maps panel. Options the user changed but did not apply yet " +
+    "are dropped. Refused while a map is imported or exported, or a dialog is open. Answers with the same as ui_state.")]
+  public Task<string> CloseMenu(CancellationToken cancellationToken = default) => _client.Post("menu/close", cancellationToken);
+}

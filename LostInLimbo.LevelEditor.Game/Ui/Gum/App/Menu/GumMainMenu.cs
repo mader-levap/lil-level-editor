@@ -23,7 +23,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
 /// menu options there. The Maps and Options panels are shown inside the menu's modal root (same backdrop),
 /// with the menu panel hidden meanwhile. A successful import or export closes the whole menu.
 /// </remarks>
-public sealed class GumMainMenu
+public sealed class GumMainMenu : IMainMenu
 {
   /// <summary>Title shown at the top of the menu.</summary>
   private const string Title = "Menu";
@@ -83,6 +83,18 @@ public sealed class GumMainMenu
 
   /// <summary>Whether the menu is open.</summary>
   public bool IsOpen { get; private set; }
+
+  /// <inheritdoc />
+  public EnMenuPage Page => (IsOpen, _optionsPanel.IsOpen, _mapsPanel.IsOpen) switch
+  {
+    (false, _, _) => EnMenuPage.Closed,
+    (_, true, _) => EnMenuPage.Options,
+    (_, _, true) => EnMenuPage.Maps,
+    _ => EnMenuPage.Main,
+  };
+
+  /// <inheritdoc />
+  public bool IsBusy => _mapsPanel.IsBusy;
 
   /// <summary>
   /// Builds the menu visuals. The menu starts closed; nothing is added to Gum yet.

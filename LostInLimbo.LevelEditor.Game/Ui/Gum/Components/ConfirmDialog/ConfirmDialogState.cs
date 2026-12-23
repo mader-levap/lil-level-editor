@@ -25,6 +25,9 @@ public sealed class ConfirmDialogState
   /// <summary>Gets whether the dialog is open.</summary>
   public bool IsOpen { get; private set; }
 
+  /// <summary>Gets the number of the dialog opened last; every opening has its own, so callers can tell dialogs apart.</summary>
+  public int Id { get; private set; }
+
   /// <summary>Gets the dialog title; empty while closed.</summary>
   public string Title { get; private set; } = string.Empty;
 
@@ -95,6 +98,7 @@ public sealed class ConfirmDialogState
     ArgumentException.ThrowIfNullOrWhiteSpace(confirmText);
     _onConfirm = onConfirm ?? throw new ArgumentNullException(nameof(onConfirm));
 
+    Id++;
     Title = title;
     Message = message;
     ConfirmText = confirmText;

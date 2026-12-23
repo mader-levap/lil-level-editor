@@ -51,4 +51,10 @@ internal sealed class FakeLevelGenControl : ILevelGenControl
     Imports.Add(map);
     return LevelGenCommandResult.Accepted;
   }
+
+  /// <summary>Files reported as exported, in order.</summary>
+  public List<string> Exports { get; } = [];
+
+  /// <inheritdoc />
+  public void ReportToolExport(string filePath) => Exports.Add(filePath);
 }

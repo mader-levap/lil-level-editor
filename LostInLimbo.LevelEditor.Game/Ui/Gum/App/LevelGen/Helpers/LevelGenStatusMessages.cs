@@ -32,6 +32,9 @@ public static class LevelGenStatusMessages
   /// <summary>Message before a map import that a tool asked for.</summary>
   public static StatusEntry ToolImport { get; } = new("Requested by a tool: import.", EnStatusSeverity.Tool);
 
+  /// <summary>Message before the message about a map export that a tool asked for.</summary>
+  public static StatusEntry ToolExport { get; } = new("Requested by a tool: export.", EnStatusSeverity.Tool);
+
   /// <summary>
   /// Message after Start was clicked.
   /// </summary>

@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LostInLimbo.LevelEditor.Game\LostInLimbo.LevelEditor.Game.csproj" />
+    <!-- Only to check that every route of the inspection endpoint has its MCP tool. -->
+    <ProjectReference Include="..\LostInLimbo.LevelEditor.Mcp\LostInLimbo.LevelEditor.Mcp.csproj" />
   </ItemGroup>
 
 </Project>

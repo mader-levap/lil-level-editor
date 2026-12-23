@@ -1,9 +1,8 @@
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using ModelContextProtocol.Server;
+using static LostInLimbo.LevelEditor.Mcp.Inspect.ToolRequests;
 
 namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 
@@ -17,6 +16,7 @@ public sealed class GenerationTools
 {
   /// <summary>What every command answers.</summary>
   private const string AnswerNote =
+    " Refused while the main menu or a dialog is open (see ui_state) or a machinima plays." +
     " Answers with the generation status, 'settled' (whether everything is finished and drawn) and the new lines of the " +
     "editor's status log. Fails with 409 and the reason when the command is not possible now.";
 
@@ -73,7 +73,7 @@ public sealed class GenerationTools
     [Description("Delay of 'then' in milliseconds, 0 to 5000 (default 0: in the same frame).")] int? afterMs = null,
     [Description(WaitNote)] bool? wait = null,
     CancellationToken cancellationToken = default) =>
-    Post("generation/start", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
+    _client.Post("generation/start", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
          ("graphBuilder", graphBuilder), ("then", then), ("afterMs", Text(afterMs)), ("wait", Text(wait)));
 
   /// <summary>Makes one step.</summary>
@@ -94,7 +94,7 @@ public sealed class GenerationTools
     [Description(GraphBuilderNote)] string? graphBuilder = null,
     [Description(WaitNote)] bool? wait = null,
     CancellationToken cancellationToken = default) =>
-    Post("generation/step", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
+    _client.Post("generation/step", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
          ("graphBuilder", graphBuilder), ("wait", Text(wait)));
 
   /// <summary>Pauses the run.</summary>
@@ -107,7 +107,7 @@ public sealed class GenerationTools
   public Task<string> Pause(
     [Description(WaitNote)] bool? wait = null,
     CancellationToken cancellationToken = default) =>
-    Post("generation/pause", cancellationToken, ("wait", Text(wait)));
+    _client.Post("generation/pause", cancellationToken, ("wait", Text(wait)));
 
   /// <summary>Stops the run.</summary>
   /// <param name="wait">Whether to wait until it is stopped.</param>
@@ -119,14 +119,14 @@ public sealed class GenerationTools
   public Task<string> Stop(
     [Description(WaitNote)] bool? wait = null,
     CancellationToken cancellationToken = default) =>
-    Post("generation/stop", cancellationToken, ("wait", Text(wait)));
+    _client.Post("generation/stop", cancellationToken, ("wait", Text(wait)));
 
   /// <summary>Clears the map.</summary>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_clear", ReadOnly = false, Destructive = true), Description(
     "Clears the generated or imported map (also a paused run), so the editor is as before the first run." + AnswerNote)]
-  public Task<string> Clear(CancellationToken cancellationToken = default) => Post("generation/clear", cancellationToken);
+  public Task<string> Clear(CancellationToken cancellationToken = default) => _client.Post("generation/clear", cancellationToken);
 
   /// <summary>Switches the loop.</summary>
   /// <param name="on">Whether the loop runs.</param>
@@ -147,7 +147,7 @@ public sealed class GenerationTools
     [Description(ManyThemesNote)] bool? manyThemes = null,
     [Description(GraphBuilderNote)] string? graphBuilder = null,
     CancellationToken cancellationToken = default) =>
-    Post("generation/loop", cancellationToken, ("on", Text(on)), ("seed", seed), ("difficulty", Text(difficulty)),
+    _client.Post("generation/loop", cancellationToken, ("on", Text(on)), ("seed", seed), ("difficulty", Text(difficulty)),
          ("manyThemes", Text(manyThemes)), ("graphBuilder", graphBuilder));
 
   /// <summary>Imports a map file.</summary>
@@ -160,33 +160,5 @@ public sealed class GenerationTools
   public Task<string> ImportWorld(
     [Description("Absolute path of the file to read.")] string path,
     CancellationToken cancellationToken = default) =>
-    Post("import", cancellationToken, ("path", path));
-
-  #region Helpers
-
-  /// <summary>
-  /// Gives the editor a command.
-  /// </summary>
-  /// <param name="route">Route.</param>
-  /// <param name="cancellationToken">Cancels the call.</param>
-  /// <param name="parameters">Parameters as name, value pairs; null values are left out.</param>
-  /// <returns>JSON answer.</returns>
-  private Task<string> Post(string route, CancellationToken cancellationToken, params (string Name, string? Value)[] parameters)
-  {
-    var pairs = new List<KeyValuePair<string, string?>>(parameters.Length);
-    foreach ((string name, string? value) in parameters) pairs.Add(new KeyValuePair<string, string?>(name, value));
-    return _client.PostAsync(route, pairs, cancellationToken);
-  }
-
-  /// <summary>Formats an optional integer for a query.</summary>
-  /// <param name="value">Value.</param>
-  /// <returns>Text, or null.</returns>
-  private static string? Text(int? value) => value?.ToString(CultureInfo.InvariantCulture);
-
-  /// <summary>Formats an optional boolean for a query.</summary>
-  /// <param name="value">Value.</param>
-  /// <returns><c>true</c>, <c>false</c> or null.</returns>
-  private static string? Text(bool? value) => value switch { true => "true", false => "false", null => null };
-
-  #endregion
+    _client.Post("import", cancellationToken, ("path", path));
 }
