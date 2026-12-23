@@ -1,12 +1,13 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelGen.Data.Result;
+using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 
 /// <summary>
-/// <see cref="ILevelRealService"/> that draws nothing: it holds the view options, reports sync as set and records framing
-/// requests.
+/// <see cref="ILevelRealService"/> that draws nothing: it holds the view options, reports sync and bounds as set, and records
+/// framing.
 /// </summary>
 internal sealed class FakeLevelRealService : ILevelRealService
 {
@@ -51,4 +52,20 @@ internal sealed class FakeLevelRealService : ILevelRealService
 
   /// <inheritdoc />
   public void RequestFraming(EnCameraFraming mode) => Framings.Add(mode);
+
+  /// <inheritdoc />
+  public BoundingBox? ShownBounds { get; set; }
+
+  /// <summary>Whether there is a camera to frame with.</summary>
+  public bool HasCamera { get; set; } = true;
+
+  /// <summary>What was framed at once, in order.</summary>
+  public List<(BoundingBox Bounds, float? Yaw, float? Pitch)> Frames { get; } = [];
+
+  /// <inheritdoc />
+  public bool FrameCamera(BoundingBox bounds, float? yaw = null, float? pitch = null)
+  {
+    if (HasCamera) Frames.Add((bounds, yaw, pitch));
+    return HasCamera;
+  }
 }

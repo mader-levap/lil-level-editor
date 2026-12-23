@@ -124,6 +124,21 @@ public interface ILevelRealService
   /// </remarks>
   /// <exception cref="InvalidOperationException">The level generation service is not registered.</exception>
   void RequestFraming(EnCameraFraming mode);
+
+  /// <summary>
+  /// Extent of what is drawn, Stride coordinates: all pieces, or the areas while there are no pieces yet. Null when nothing is
+  /// drawn.
+  /// </summary>
+  BoundingBox? ShownBounds { get; }
+
+  /// <summary>
+  /// Moves the camera at once so that it shows a box as a whole.
+  /// </summary>
+  /// <param name="bounds">Box, Stride coordinates.</param>
+  /// <param name="yaw">Yaw to look with, radians; null for the usual one (<see cref="CameraFraming.YawRadians"/>).</param>
+  /// <param name="pitch">Pitch to look with, radians; null for the usual one (<see cref="CameraFraming.PitchRadians"/>).</param>
+  /// <returns>False when the camera was not moved: there is none, its picture has no size, or the box is not finite.</returns>
+  bool FrameCamera(BoundingBox bounds, float? yaw = null, float? pitch = null);
 }
 
 /// <summary>
@@ -594,8 +609,23 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _framingRequest = null;
     BoundingBox bounds = LevelBounds(map);
     if (bounds == BoundingBox.Empty) return; // nothing to frame
-    FrameCamera(bounds, mode);
+    MoveCameraToFrame(bounds, mode);
   }
+
+  /// <inheritdoc />
+  public BoundingBox? ShownBounds
+  {
+    get
+    {
+      if (_drawnWorld == null) return null;
+      BoundingBox bounds = LevelBounds(_drawnWorld.Map);
+      return bounds == BoundingBox.Empty ? null : bounds;
+    }
+  }
+
+  /// <inheritdoc />
+  public bool FrameCamera(BoundingBox bounds, float? yaw = null, float? pitch = null) =>
+    MoveCameraToFrame(bounds, EnCameraFraming.Always, yaw, pitch);
 
   /// <summary>
   /// Extent of what is drawn: all piece chunks, or the live areas while there are no pieces.
@@ -879,12 +909,14 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Moves the scene's main camera to a 3/4 view of the given bounds.
+  /// Moves the scene's main camera to a view of the given bounds, usually a 3/4 one.
   /// </summary>
   /// <param name="bounds">Bounds to show, Stride coordinates.</param>
   /// <param name="mode">Whether to move always, or only when the view zooms out.</param>
+  /// <param name="yaw">Yaw to look with, radians; null for the usual one.</param>
+  /// <param name="pitch">Pitch to look with, radians; null for the usual one.</param>
   /// <returns>True when a camera was found and moved.</returns>
-  private bool FrameCamera(BoundingBox bounds, EnCameraFraming mode)
+  private bool MoveCameraToFrame(BoundingBox bounds, EnCameraFraming mode, float? yaw = null, float? pitch = null)
   {
     SceneSystem sceneSystem = Require<SceneSystem>();
     CameraComponent? camera = sceneSystem.GraphicsCompositor?.Cameras.Count > 0
@@ -913,7 +945,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
     // Stride gives the field of view in degrees.
     CameraPlacement placement = CameraFraming.Frame(
-      bounds, MathUtil.DegreesToRadians(camera.VerticalFieldOfView), aspectRatio);
+      bounds, MathUtil.DegreesToRadians(camera.VerticalFieldOfView), aspectRatio, yaw, pitch);
     if (mode == EnCameraFraming.ZoomOutOnly
         && !CameraFraming.IsFarther(camera.Entity.Transform.Position, placement, bounds.Center))
       return false; // the camera already sees it from farther away

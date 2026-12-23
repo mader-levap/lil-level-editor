@@ -10,6 +10,7 @@ using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Ui.Main;
 using LostInLimbo.LevelGen.Data.Result;
+using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Tests.Extra.Inspect;
 
@@ -41,6 +42,9 @@ internal sealed class FakeInspectHost
 
   /// <summary>What draws the level.</summary>
   public FakeLevelRealService LevelReal { get; } = new();
+
+  /// <summary>Pose of the main camera; null when there is none.</summary>
+  public InspectCamera? Camera { get; set; } = new(new Vector3(1, 2, 3), Quaternion.Identity);
 
   /// <summary>Rendering effects.</summary>
   public FakeRenderingEffects RenderingEffects { get; } = new();
@@ -80,6 +84,7 @@ internal sealed class FakeInspectHost
       FindUi = () => HasUi ? Ui : null,
       FindScreenshots = () => HasUi ? Screenshots : null,
       LevelReal = LevelReal,
+      MoveCamera = MoveCamera,
       RenderingEffects = RenderingEffects,
       SceneLighting = SceneLighting,
       Options = Options,
@@ -90,6 +95,18 @@ internal sealed class FakeInspectHost
       WriteMap = (path, world, overwrite) => WriteMap(path, world, overwrite),
     };
     Gate = new InspectGate(Queue, Host, GameThreadTimeout);
+  }
+
+  /// <summary>
+  /// Puts the camera somewhere.
+  /// </summary>
+  /// <param name="pose">Pose.</param>
+  /// <returns>False when there is none.</returns>
+  private bool MoveCamera(InspectCamera pose)
+  {
+    if (Camera == null) return false;
+    Camera = pose;
+    return true;
   }
 
   /// <summary>

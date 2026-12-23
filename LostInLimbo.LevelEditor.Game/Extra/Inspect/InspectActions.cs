@@ -21,6 +21,7 @@ public sealed class InspectActions
     .. InspectScreenshot.AllRoutes,
     .. InspectView.AllRoutes,
     .. InspectOptions.AllRoutes,
+    .. InspectCameraCommands.AllRoutes,
   ];
 
   /// <summary>Areas by route.</summary>
@@ -52,7 +53,8 @@ public sealed class InspectActions
     new InspectUi(gate, host),
     new InspectScreenshot(gate, host),
     new InspectView(gate, host),
-    new InspectOptions(gate, host));
+    new InspectOptions(gate, host),
+    new InspectCameraCommands(gate, takeSnapshot, host));
 
   /// <summary>
   /// Tells whether an area handles a route.

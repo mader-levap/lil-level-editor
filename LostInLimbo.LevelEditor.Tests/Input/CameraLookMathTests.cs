@@ -132,4 +132,45 @@ public sealed class CameraLookMathTests
     Assert.Equal(Vector3.UnitZ, down);
     Assert.Equal(Vector3.UnitZ, up);
   }
+
+  /// <summary>
+  /// Yaw and pitch survive the way to a rotation and back, and the rotation looks where the angles say.
+  /// </summary>
+  [Theory]
+  [InlineData(0f, 0f, 0f, 0f, -1f)]
+  [InlineData(90f, 0f, -1f, 0f, 0f)]
+  [InlineData(-90f, 0f, 1f, 0f, 0f)]
+  [InlineData(180f, 0f, 0f, 0f, 1f)]
+  [InlineData(0f, 45f, 0f, 0.70711f, -0.70711f)]
+  [InlineData(30f, -90f, 0f, -1f, 0f)]
+  [InlineData(30f, 90f, 0f, 1f, 0f)]
+  public void RotationOf_AnglesOf_MatchDirection(float yaw, float pitch, float x, float y, float z)
+  {
+    // Act
+    Quaternion rotation = CameraLookMath.RotationOf(MathUtil.DegreesToRadians(yaw), MathUtil.DegreesToRadians(pitch));
+    (float Yaw, float Pitch) angles = CameraLookMath.AnglesOf(rotation);
+
+    // Assert: Direction, and the same angles again, also straight up and down, where the direction alone has no yaw.
+    Assert.True(Vector3.Distance(new Vector3(x, y, z), Vector3.Transform(-Vector3.UnitZ, rotation)) < 1e-4f);
+    Assert.Equal(MathF.Cos(MathUtil.DegreesToRadians(yaw)), MathF.Cos(angles.Yaw), 1e-3f);
+    Assert.Equal(MathF.Sin(MathUtil.DegreesToRadians(yaw)), MathF.Sin(angles.Yaw), 1e-3f);
+    Assert.Equal(pitch, MathUtil.RadiansToDegrees(angles.Pitch), 0.05f);
+  }
+
+  /// <summary>
+  /// A direction gives its angles whatever its length; one straight down takes the yaw it is given.
+  /// </summary>
+  [Fact]
+  public void AnglesOf_Direction()
+  {
+    // Act
+    (float Yaw, float Pitch) slanted = CameraLookMath.AnglesOf(new Vector3(-5f, -5f, 0f), 1f);
+    (float Yaw, float Pitch) down = CameraLookMath.AnglesOf(new Vector3(0f, -7f, 0f), 1f);
+
+    // Assert
+    Assert.Equal(MathUtil.PiOverTwo, slanted.Yaw, 1e-4f);
+    Assert.Equal(-MathUtil.PiOverFour, slanted.Pitch, 1e-4f);
+    Assert.Equal(1f, down.Yaw);
+    Assert.Equal(-MathUtil.PiOverTwo, down.Pitch, 1e-4f);
+  }
 }

@@ -55,6 +55,18 @@ public sealed class InspectRequestTests
   }
 
   [Fact]
+  public void Floats_ParsesAndRejects()
+  {
+    // Act + Assert: Exactly so many finite numbers, or nothing at all.
+    float[]? values = With("p", "1.5, -2,0").Floats("p", 3);
+    Assert.NotNull(values);
+    Assert.Equal([1.5f, -2, 0], values);
+    Assert.Null(With("other", "1").Floats("p", 3));
+    Assert.All((string[])["1,2", "1,2,3,4", "1,2,x", "1,,3", "1,2,NaN", "1;2;3"],
+               text => Assert.Throws<InspectException>(() => With("p", text).Floats("p", 3)));
+  }
+
+  [Fact]
   public void RequireValues_RefusesNoneAndEmptyOnes()
   {
     // Act + Assert: Neither may pass as a change that was made.

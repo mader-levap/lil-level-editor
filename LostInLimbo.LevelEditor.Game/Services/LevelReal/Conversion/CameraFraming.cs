@@ -12,14 +12,14 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 public sealed record CameraPlacement(Vector3 Position, Quaternion Rotation, float RequiredFarPlane);
 
 /// <summary>
-/// Frames a box with the camera from a fixed 3/4 view: from above, diagonally. Engine-free.
+/// Frames a box with the camera, usually from a 3/4 view: from above, diagonally. Engine-free.
 /// </summary>
 public static class CameraFraming
 {
-  /// <summary>Yaw of the view: 45° turned from looking along −Z.</summary>
+  /// <summary>Usual yaw of the view: 45° turned from looking along −Z.</summary>
   public const float YawRadians = MathUtil.PiOverFour;
 
-  /// <summary>Pitch of the view: looking down by 35°.</summary>
+  /// <summary>Usual pitch of the view: looking down by 35°.</summary>
   public static readonly float PitchRadians = MathUtil.DegreesToRadians(-35.0f);
 
   /// <summary>Extra distance factor, so the box does not touch the screen edges.</summary>
@@ -34,10 +34,13 @@ public static class CameraFraming
   /// <param name="bounds">Box to show, Stride coordinates.</param>
   /// <param name="verticalFieldOfView">Vertical field of view, radians, in (0, π).</param>
   /// <param name="aspectRatio">Width / height, &gt; 0.</param>
+  /// <param name="yaw">Yaw to look with, radians (0 looks along −Z, more turns left); null for <see cref="YawRadians"/>.</param>
+  /// <param name="pitch">Pitch to look with, radians (negative looks down); null for <see cref="PitchRadians"/>.</param>
   /// <returns>Camera placement.</returns>
   /// <exception cref="ArgumentOutOfRangeException">The bounds are not finite, or the field of view or the aspect ratio
   /// is out of range.</exception>
-  public static CameraPlacement Frame(BoundingBox bounds, float verticalFieldOfView, float aspectRatio)
+  public static CameraPlacement Frame(
+    BoundingBox bounds, float verticalFieldOfView, float aspectRatio, float? yaw = null, float? pitch = null)
   {
     if (!(verticalFieldOfView > 0.0f && verticalFieldOfView < MathUtil.Pi))
     {
@@ -62,7 +65,7 @@ public static class CameraFraming
     float halfAngle = MathF.Min(halfVertical, halfHorizontal);
     float distance = radius / MathF.Sin(halfAngle) * Margin;
 
-    Quaternion rotation = Quaternion.RotationYawPitchRoll(YawRadians, PitchRadians, 0.0f);
+    Quaternion rotation = Quaternion.RotationYawPitchRoll(yaw ?? YawRadians, pitch ?? PitchRadians, 0.0f);
     Vector3 forward = Vector3.Transform(-Vector3.UnitZ, rotation);
     return new CameraPlacement(center - forward * distance, rotation, distance + radius);
   }

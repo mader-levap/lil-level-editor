@@ -59,4 +59,40 @@ public static class CameraLookMath
     right.Normalize();
     return right;
   }
+
+  /// <summary>
+  /// Yaw and pitch of a view direction. Yaw 0 looks along −Z and grows to the left, pitch is the elevation above the horizontal
+  /// plane; both as <see cref="RotationOf"/> takes them.
+  /// </summary>
+  /// <param name="direction">Direction, not zero; Y is up.</param>
+  /// <param name="verticalYaw">Yaw to give for a direction straight up or down, which has none.</param>
+  /// <returns>Yaw and pitch, radians.</returns>
+  public static (float Yaw, float Pitch) AnglesOf(Vector3 direction, float verticalYaw)
+  {
+    direction.Normalize();
+    float pitch = PitchOf(direction, Vector3.UnitY);
+    bool isVertical = direction.X * direction.X + direction.Z * direction.Z < ParallelLengthSquared;
+    return (isVertical ? verticalYaw : MathF.Atan2(-direction.X, -direction.Z), pitch);
+  }
+
+  /// <summary>
+  /// Yaw and pitch of a camera; its roll is left out. Also right for a camera that looks straight up or down.
+  /// </summary>
+  /// <param name="rotation">Camera rotation (unit; it looks along its local −Z).</param>
+  /// <returns>Yaw and pitch, radians.</returns>
+  public static (float Yaw, float Pitch) AnglesOf(Quaternion rotation)
+  {
+    Vector3 forward = Vector3.Transform(-Vector3.UnitZ, rotation);
+    // Looking straight down, the top of the picture shows where the camera would look when raised; looking up, the opposite.
+    Vector3 top = Vector3.Transform(Vector3.UnitY, rotation) * -MathF.Sign(forward.Y);
+    return AnglesOf(forward, MathF.Atan2(-top.X, -top.Z));
+  }
+
+  /// <summary>
+  /// Rotation of an upright camera.
+  /// </summary>
+  /// <param name="yaw">Yaw, radians: 0 looks along −Z, more turns left.</param>
+  /// <param name="pitch">Pitch, radians: negative looks down.</param>
+  /// <returns>Rotation (unit).</returns>
+  public static Quaternion RotationOf(float yaw, float pitch) => Quaternion.RotationYawPitchRoll(yaw, pitch, 0.0f);
 }

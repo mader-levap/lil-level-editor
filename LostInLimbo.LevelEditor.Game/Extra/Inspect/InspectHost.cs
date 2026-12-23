@@ -35,6 +35,12 @@ public sealed class InspectHost
   /// <summary>Gets what draws the level: debug overlay and realizer.</summary>
   public required ILevelRealService LevelReal { get; init; }
 
+  /// <summary>
+  /// Puts the main camera somewhere; returns false while there is none. The pose is read with the snapshot
+  /// (<see cref="InspectSnapshot.Camera"/>).
+  /// </summary>
+  public required Func<InspectCamera, bool> MoveCamera { get; init; }
+
   /// <summary>Gets the effects on the finished 3D image.</summary>
   public required IRenderingEffectsService RenderingEffects { get; init; }
 

@@ -131,6 +131,27 @@ public sealed record InspectRequest(string Route, IReadOnlyDictionary<string, st
   }
 
   /// <summary>
+  /// Reads an optional list of numbers separated by commas.
+  /// </summary>
+  /// <param name="name">Parameter name.</param>
+  /// <param name="count">Expected number of values.</param>
+  /// <returns>Values, all finite; null when the parameter is missing.</returns>
+  /// <exception cref="InspectException">Another count, or something that is not a number.</exception>
+  public float[]? Floats(string name, int count)
+  {
+    if (Text(name) is not { } text) return null;
+    string[] parts = text.Split(',', StringSplitOptions.TrimEntries);
+    var values = new float[count];
+    bool valid = parts.Length == count;
+    for (int index = 0; index < count && valid; index++)
+    {
+      valid = float.TryParse(parts[index], NumberStyles.Float, CultureInfo.InvariantCulture, out values[index])
+              && float.IsFinite(values[index]);
+    }
+    return valid ? values : throw new InspectException($"Parameter '{name}' must hold {count} comma-separated numbers, got '{text}'.");
+  }
+
+  /// <summary>
   /// Refuses a request without any parameter, or with an empty one. For routes on which everything is optional and what isn't
   /// given stays: such a request would change nothing without saying so.
   /// </summary>
@@ -138,6 +159,15 @@ public sealed record InspectRequest(string Route, IReadOnlyDictionary<string, st
   public void RequireValues()
   {
     if (Query.Count == 0) throw new InspectException($"'{Route}' needs at least one parameter.");
+    RefuseEmptyValues();
+  }
+
+  /// <summary>
+  /// Refuses a request with an empty parameter: it would be taken for one that isn't given.
+  /// </summary>
+  /// <exception cref="InspectException">An empty parameter.</exception>
+  public void RefuseEmptyValues()
+  {
     foreach (string name in Query.Keys)
     {
       if (Text(name) == null) throw new InspectException($"Parameter '{name}' has no value.");

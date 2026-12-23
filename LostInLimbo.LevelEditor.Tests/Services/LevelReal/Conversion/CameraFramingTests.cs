@@ -138,4 +138,23 @@ public sealed class CameraFramingTests
     // Act + Assert
     Assert.Throws<ArgumentOutOfRangeException>(() => CameraFraming.Frame(bounds, FieldOfView, 1.5f));
   }
+
+  /// <summary>
+  /// Another direction still shows the centre, from the same distance; one that is not given is the usual one.
+  /// </summary>
+  [Fact]
+  public void Frame_OtherDirection_SameDistance()
+  {
+    // Act
+    CameraPlacement usual = CameraFraming.Frame(Room, FieldOfView, 1.5f);
+    CameraPlacement top = CameraFraming.Frame(Room, FieldOfView, 1.5f, pitch: -MathUtil.PiOverTwo);
+    CameraPlacement turned = CameraFraming.Frame(Room, FieldOfView, 1.5f, yaw: 0.0f);
+
+    // Assert: Straight above the centre; and in front of it with the usual pitch.
+    float distance = Vector3.Distance(usual.Position, Room.Center);
+    Assert.True(Vector3.Distance(Room.Center + Vector3.UnitY * distance, top.Position) < 0.01f, $"{top.Position}");
+    Assert.Equal(distance, Vector3.Distance(turned.Position, Room.Center), Tolerance);
+    Assert.Equal(Room.Center.X, turned.Position.X, Tolerance);
+    Assert.Equal(usual.Position.Y, turned.Position.Y, Tolerance);
+  }
 }

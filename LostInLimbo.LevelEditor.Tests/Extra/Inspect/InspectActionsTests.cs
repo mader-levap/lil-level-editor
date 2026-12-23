@@ -23,6 +23,7 @@ public sealed class InspectActionsTests
     ["dialog/answer"] = [("id", "1"), ("answer", "confirm")],
     ["set-view"] = [("debugOverlay", "true")],
     ["set-options"] = [("vSync", "false")],
+    ["set-camera"] = [("yaw", "10")],
   };
 
   /// <summary>Changing routes that work while the main menu or a dialog is open.</summary>
@@ -46,7 +47,7 @@ public sealed class InspectActionsTests
   public InspectActionsTests()
   {
     var levelGen = new FakeLevelGenService();
-    _actions = InspectActions.Create(_editor.Gate, () => InspectSnapshot.Take(levelGen, null), _editor.Host);
+    _actions = InspectActions.Create(_editor.Gate, () => InspectSnapshot.Take(levelGen, _editor.Camera), _editor.Host);
   }
 
   /// <summary>Names of the routes that change something.</summary>
@@ -120,6 +121,9 @@ public sealed class InspectActionsTests
   [MemberData(nameof(AllRoutes))]
   public async Task UnknownParameter_IsBadRequest(string route)
   {
+    // Arrange
+    InspectCamera? camera = _editor.Camera;
+
     // Act: A parameter no route has, besides the valid ones.
     InspectResponse answer = await _editor.Send(_actions, route, [.. RequiredParameters.GetValueOrDefault(route) ?? [], ("sede", "1")]);
 
@@ -132,6 +136,8 @@ public sealed class InspectActionsTests
     Assert.Empty(_editor.Ui.Calls);
     Assert.False(_editor.LevelReal.DebugOverlayVisible);
     Assert.Empty(_editor.LevelGen.OptionChanges);
+    Assert.Equal(camera, _editor.Camera);
+    Assert.Empty(_editor.LevelReal.Frames);
   }
 
   [Fact]

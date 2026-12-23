@@ -113,7 +113,7 @@ public sealed class UiCameraHandling
   /// <returns>The transform, or null when the compositor has no camera.</returns>
   private TransformComponent? FindMainCamera()
   {
-    // Same lookup as LevelRealService.FrameCamera, WorldLabelsScript and MchPlayerScript: the compositor's first camera slot.
+    // Same lookup as LevelRealService.MoveCameraToFrame, WorldLabelsScript and MchPlayerScript: the compositor's first camera slot.
     var compositor = _sceneSystem.GraphicsCompositor;
     CameraComponent? camera = compositor?.Cameras.Count > 0 ? compositor.Cameras[0].Camera : null;
     return camera?.Entity?.Transform;

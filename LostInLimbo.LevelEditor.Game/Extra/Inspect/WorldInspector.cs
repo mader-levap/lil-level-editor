@@ -157,10 +157,9 @@ public sealed class WorldInspector
   /// <param name="snapshot">Snapshot.</param>
   /// <returns>Camera pose in both frames.</returns>
   /// <exception cref="InspectException">There is no main camera.</exception>
-  private static DatInspectCamera Camera(InspectSnapshot snapshot)
+  internal static DatInspectCamera Camera(InspectSnapshot snapshot)
   {
-    InspectCamera camera = snapshot.Camera
-      ?? throw new InspectException("No main camera (the scene may still be loading).", InspectResponse.Conflict);
+    InspectCamera camera = RequireCamera(snapshot);
     Quaternion rotation = Quaternion.Normalize(camera.Rotation);
     Vector3 angles = rotation.YawPitchRoll;
     // Stride cameras look along their local −Z.
@@ -390,8 +389,7 @@ public sealed class WorldInspector
   {
     string kind = request.Text("kind") ?? throw new InspectException(
       $"Parameter 'kind' is required: {string.Join(", ", MapKinds)}.");
-    string normalized = kind.Replace("-", "").Replace("_", "").ToLowerInvariant();
-    return normalized switch
+    return NormalizeKind(kind) switch
     {
       "spaces" => map.Spaces.Select(space => new MapItem(space.Id, space.Removed, null, SpaceDto(space))).ToList(),
       "areas" => map.Areas.Select(area => new MapItem(area.Id, area.Removed, area.SpaceId, AreaDto(map, area))).ToList(),
@@ -428,13 +426,7 @@ public sealed class WorldInspector
   private static DatInspectCells Cells(InspectRequest request, LilMap map)
   {
     LilSpace space = RequireSpace(request, map);
-    int[] values = request.RequiredInts("box", 6);
-    var box = new LilBox(new LilPoint(values[0], values[1], values[2]), new LilPoint(values[3], values[4], values[5]));
-    if (!box.IsValid) throw new InspectException("Parameter 'box' must have a positive size on every axis.");
-    // Before the volume: it overflows for huge boxes, but not within the limits.
-    if (!box.IsWithinLimits)
-      throw new InspectException(
-        $"Box must lie within the coordinate limits, from -{CoordinateLimits.MaxCoordinate} to {CoordinateLimits.MaxCoordinate} on every axis.");
+    LilBox box = RequiredBox(request);
     if (box.Volume > MaxCellsScanned)
       throw new InspectException($"Box holds {box.Volume} cells; at most {MaxCellsScanned} are scanned. Use a smaller box.");
 
@@ -569,6 +561,39 @@ public sealed class WorldInspector
   #region Helpers
 
   /// <summary>
+  /// Gets the pose of the main camera, or fails when there is no camera.
+  /// </summary>
+  /// <param name="snapshot">Generation state.</param>
+  /// <returns>Pose.</returns>
+  /// <exception cref="InspectException">There is no camera.</exception>
+  internal static InspectCamera RequireCamera(InspectSnapshot snapshot) => snapshot.Camera
+    ?? throw new InspectException("No main camera (the scene may still be loading).", InspectResponse.Conflict);
+
+  /// <summary>
+  /// Reads the required parameter <c>box</c>: cells as <c>x,y,z,sizeX,sizeY,sizeZ</c>.
+  /// </summary>
+  /// <param name="request">Request.</param>
+  /// <returns>Valid box within the coordinate limits, so its volume does not overflow.</returns>
+  /// <exception cref="InspectException">The parameter is missing or not such a box.</exception>
+  internal static LilBox RequiredBox(InspectRequest request)
+  {
+    int[] values = request.RequiredInts("box", 6);
+    var box = new LilBox(new LilPoint(values[0], values[1], values[2]), new LilPoint(values[3], values[4], values[5]));
+    if (!box.IsValid) throw new InspectException("Parameter 'box' must have a positive size on every axis.");
+    if (!box.IsWithinLimits)
+      throw new InspectException(
+        $"Box must lie within the coordinate limits, from -{CoordinateLimits.MaxCoordinate} to {CoordinateLimits.MaxCoordinate} on every axis.");
+    return box;
+  }
+
+  /// <summary>
+  /// Brings the name of a kind of map objects to one spelling.
+  /// </summary>
+  /// <param name="kind">Name as given, for example <c>object-links</c>.</param>
+  /// <returns>Lower case, without separators.</returns>
+  internal static string NormalizeKind(string kind) => kind.Replace("-", "").Replace("_", "").ToLowerInvariant();
+
+  /// <summary>
   /// Returns the world or fails with a "no world" answer.
   /// </summary>
   /// <param name="snapshot">Snapshot.</param>
@@ -613,7 +638,7 @@ public sealed class WorldInspector
   /// <param name="objects">Objects.</param>
   /// <param name="id">Id; 0 finds nothing.</param>
   /// <returns>Object, or null.</returns>
-  private static T? FindById<T>(List<T> objects, int id) where T : class, IMapObject
+  internal static T? FindById<T>(List<T> objects, int id) where T : class, IMapObject
   {
     if (id == 0) return null;
     // Ids are list index + 1; check the slot first, then fall back to a scan in case the invariant is broken.

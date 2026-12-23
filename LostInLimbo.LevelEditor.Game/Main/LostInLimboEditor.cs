@@ -213,6 +213,7 @@ public sealed class LostInLimboEditor : Game
       FindUi = () => Services.GetService<IEditorUiControl>(),
       FindScreenshots = () => _screenshots,
       LevelReal = _levelRealService,
+      MoveCamera = MoveMainCamera,
       RenderingEffects = renderingEffects,
       SceneLighting = sceneLighting,
       Options = optionsService,
@@ -317,9 +318,32 @@ public sealed class LostInLimboEditor : Game
   /// <returns>Local position and rotation of the camera entity; null while there is no camera.</returns>
   private InspectCamera? ReadMainCameraPose()
   {
-    var compositor = SceneSystem.GraphicsCompositor;
-    TransformComponent? camera = compositor?.Cameras.Count > 0 ? compositor.Cameras[0].Camera?.Entity?.Transform : null;
+    TransformComponent? camera = FindMainCamera();
     return camera == null ? null : new InspectCamera(camera.Position, camera.Rotation);
+  }
+
+  /// <summary>
+  /// Puts the main camera somewhere for the world inspection. The camera controller leaves it there until the user moves it.
+  /// </summary>
+  /// <param name="pose">Pose.</param>
+  /// <returns>False when there is no main camera (yet).</returns>
+  private bool MoveMainCamera(InspectCamera pose)
+  {
+    TransformComponent? camera = FindMainCamera();
+    if (camera == null) return false;
+    camera.Position = pose.Position;
+    camera.Rotation = pose.Rotation;
+    return true;
+  }
+
+  /// <summary>
+  /// Finds the main camera: the first camera slot of the compositor.
+  /// </summary>
+  /// <returns>Transform of its entity; null when there is none (yet).</returns>
+  private TransformComponent? FindMainCamera()
+  {
+    var compositor = SceneSystem.GraphicsCompositor;
+    return compositor?.Cameras.Count > 0 ? compositor.Cameras[0].Camera?.Entity?.Transform : null;
   }
 
   /// <summary>
