@@ -59,8 +59,8 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>Created materials by kind and colour.</summary>
   private readonly Dictionary<(EnMaterialKind Kind, Color Color), Material> _cache = [];
 
-  /// <summary>Created textured materials by image, size, tint and whether it is that of a strip.</summary>
-  private readonly Dictionary<(string File, float SizeMetres, Color Tint, bool IsStrip), Material> _texturedCache = [];
+  /// <summary>Created textured materials by image, size, tint and distance of its lines.</summary>
+  private readonly Dictionary<(string File, float SizeMetres, Color Tint, float LineSpacing), Material> _texturedCache = [];
 
   /// <summary>Textures of the textured materials.</summary>
   private readonly PatternTextures _textures;
@@ -103,16 +103,16 @@ public sealed class LevelMaterials : IDisposable
   /// <param name="file">File name of the pattern's colour image (see <see cref="PatternImages"/>).</param>
   /// <param name="sizeMetres">Edge length of one repeat, metres.</param>
   /// <param name="tint">Colour (sRGB) the pattern is multiplied by.</param>
-  /// <param name="isStrip">
-  /// Whether the surfaces are strips with lines along them: across a strip, the pattern doesn't follow the world position, but
-  /// the image's upper edge lies in the middle. The image's right runs along the longer side.
+  /// <param name="lineSpacing">
+  /// For strips with lines along them, the distance of the lines, metres: the pattern is moved so that one lies in the middle of
+  /// every strip. The image's right runs along the longer side. 0 for any other surface.
   /// </param>
   /// <returns>Shared material, do not change its parameters; the flat one of the tint when the colour image can't be used.</returns>
   /// <exception cref="ObjectDisposedException">The cache was disposed.</exception>
-  public Material GetTextured(string file, float sizeMetres, Color tint, bool isStrip = false)
+  public Material GetTextured(string file, float sizeMetres, Color tint, float lineSpacing = 0.0f)
   {
     if (_textures.Get(file, EnPatternMap.Color) is not { } color) return Get(EnMaterialKind.Standard, tint);
-    if (_texturedCache.TryGetValue((file, sizeMetres, tint, isStrip), out Material? material)) return material;
+    if (_texturedCache.TryGetValue((file, sizeMetres, tint, lineSpacing), out Material? material)) return material;
 
     var descriptor = new MaterialDescriptor { Attributes = PatternAttributes(file, color, tint) };
     material = Material.New(_graphicsDevice, descriptor, _content);
@@ -120,9 +120,9 @@ public sealed class LevelMaterials : IDisposable
     foreach (MaterialPass pass in material.Passes)
     {
       pass.Parameters.Set(WorldTilingKeys.TextureSize, sizeMetres);
-      pass.Parameters.Set(WorldTilingKeys.IsStrip, isStrip ? 1.0f : 0.0f);
+      pass.Parameters.Set(WorldTilingKeys.LineSpacing, lineSpacing);
     }
-    _texturedCache[(file, sizeMetres, tint, isStrip)] = material;
+    _texturedCache[(file, sizeMetres, tint, lineSpacing)] = material;
     return material;
   }
 

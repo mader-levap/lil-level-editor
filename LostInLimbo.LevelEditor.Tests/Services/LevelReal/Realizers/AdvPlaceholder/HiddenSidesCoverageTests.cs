@@ -130,9 +130,9 @@ public sealed class HiddenSidesCoverageTests
       else if (DebugAssetCatalog.IsOpeningPiece(key))
       {
         Assert.True(OpeningPieceReader.TryRead(map, piece, out OpeningPieceData? opening, out string? problem), problem);
-        OpeningBoxes frame = OpeningLayout.Layout(piece.Position, piece.Rotation, opening, false, DebugAssetCatalog.JoinedSides(key));
-        boxes.AddRange(frame.Frame.Select(member => (BoundsOf(member), key)));
-        if (frame.Sill != null) boxes.Add((BoundsOf(frame.Sill), key));
+        // That these parts can't be looked behind is tested in OpeningRectanglesTests.
+        IReadOnlyList<OpeningPart> parts = OpeningParts.Layout(key, opening, FaceBoxLayout.IsSideBAtMaxY(piece.Rotation, opening.Finishes.Axis));
+        boxes.AddRange(parts.Select(part => (BoundsOf(LocalFrame.ToStrideBox(piece.Position, piece.Rotation, part.Min, part.Max)), key)));
       }
     }
     List<LevelRectangle> drawn = visible.BySurface.Values.SelectMany(group => group).ToList();

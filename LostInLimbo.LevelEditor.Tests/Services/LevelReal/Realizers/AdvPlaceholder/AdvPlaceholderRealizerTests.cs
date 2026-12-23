@@ -108,6 +108,42 @@ public sealed class AdvPlaceholderRealizerTests
   }
 
   /// <summary>
+  /// A door is reported under the same kind as by the old realizer, but spawns nothing until the chunk ends. Turned a little, it
+  /// can't be made of rectangles, so the old realizer draws it at once.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_Door_WaitsForTheChunksEndUnlessTurned()
+  {
+    // Arrange
+    LilMap map = Conversion.OpeningPieceReaderTests.BuildMap().Map;
+    LilPiece door = map.Pieces[0];
+    RealizerContext context = ThrowingContext();
+
+    // Act + Assert: Along the axes.
+    Assert.Equal(PieceRealization.Drawn(PlaceholderRealizer.OpeningKind), _realizer.RealizePiece(context, map, 0, door, DebugAssetCatalog.DoorKey));
+    AssertSpawns(context);
+
+    // Act + Assert: Turned.
+    door.Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, 0.5f);
+    Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(
+      () => _realizer.RealizePiece(ThrowingContext(), map, 0, door, DebugAssetCatalog.DoorKey)).Message);
+  }
+
+  /// <summary>
+  /// The glass of a window isn't made of rectangles: it is spawned at once.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_Window_SpawnsItsGlass()
+  {
+    // Arrange
+    LilMap map = Conversion.OpeningPieceReaderTests.BuildMap().Map;
+
+    // Act + Assert
+    Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(
+      () => _realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.WindowKey)).Message);
+  }
+
+  /// <summary>
   /// Stairs are reported under the same kind as by the old realizer, but spawn nothing until the chunk ends. Turned a little,
   /// they can't be made of rectangles, so the old realizer draws them at once.
   /// </summary>

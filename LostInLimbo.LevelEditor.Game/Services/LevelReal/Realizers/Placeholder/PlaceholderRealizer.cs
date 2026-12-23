@@ -28,7 +28,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   public const string FaceKind = "face";
 
   /// <summary>Log kind of opening pieces.</summary>
-  private const string OpeningKind = "opening";
+  public const string OpeningKind = "opening";
 
   /// <summary>Log kind of notch filler pieces.</summary>
   public const string FillerKind = "filler";
@@ -202,19 +202,43 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     {
       context.SpawnBox(entity, $"Frame {index}", boxes.Frame[index], frameMaterial);
     }
-    if (boxes.Glass != null)
-    {
-      // A flat two-sided pane (not a cube): no end faces, so the panes of a wide window meet without a seam.
-      // The glass box's across-plane axis is Stride local Z, the pane's normal.
-      Entity glass = context.SpawnMesh(entity, "Glass", context.Meshes.UnitPane, LevelEntities.UnitHalfExtent, boxes.Glass,
-                                       materials.Get(EnMaterialKind.Glass, DebugAssetCatalog.GlassColor));
-      glass.Get<ModelComponent>().IsShadowCaster = false;
-    }
+    if (boxes.Glass != null) SpawnGlass(context, entity, "Glass", boxes.Glass);
     if (boxes.Sill != null)
     {
       context.SpawnBox(entity, "Sill", boxes.Sill, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.SillColor(key)));
     }
     context.ChunkEntity.AddChild(entity);
+  }
+
+  /// <summary>
+  /// Spawns the glass of a window alone.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="parent">Receives the glass.</param>
+  /// <param name="name">Name of its entity.</param>
+  /// <param name="key">Piece key, accepted by <see cref="DebugAssetCatalog.HasGlass"/>.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="opening">Its data, read from the map.</param>
+  internal static void SpawnGlass(RealizerContext context, Entity parent, string name, string key, LilPiece piece, OpeningPieceData opening)
+  {
+    OpeningBoxes boxes = OpeningLayout.Layout(piece.Position, piece.Rotation, opening, true, DebugAssetCatalog.JoinedSides(key));
+    SpawnGlass(context, parent, name, boxes.Glass!); // asked for above
+  }
+
+  /// <summary>
+  /// Spawns a pane of glass.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="parent">Receives the glass.</param>
+  /// <param name="name">Name of its entity.</param>
+  /// <param name="box">Its box.</param>
+  private static void SpawnGlass(RealizerContext context, Entity parent, string name, LevelBox box)
+  {
+    // A flat two-sided pane (not a cube): no end faces, so the panes of a wide window meet without a seam.
+    // The glass box's across-plane axis is Stride local Z, the pane's normal.
+    Entity glass = context.SpawnMesh(parent, name, context.Meshes.UnitPane, LevelEntities.UnitHalfExtent, box,
+                                     context.Materials.Get(EnMaterialKind.Glass, DebugAssetCatalog.GlassColor));
+    glass.Get<ModelComponent>().IsShadowCaster = false;
   }
 
   /// <summary>

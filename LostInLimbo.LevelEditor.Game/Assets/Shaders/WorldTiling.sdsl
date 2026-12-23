@@ -5,8 +5,9 @@
 /// <remarks>
 /// Surfaces must be axis-aligned. Walls: image up = world up, unmirrored seen from the front.
 /// Floors: image up = world -Z (library north) seen from above. Ceilings: image up = world +Z seen from below.
-/// Strips (IsStrip = 1): the image runs along the longer side of the rectangle, there still by world position; across, its upper
-/// edge lies in the middle of the rectangle. So lines along a strip are whole wherever it lies.
+/// Strips (LineSpacing above 0): the image has lines to its right, which run along the longer side of the rectangle. Across it,
+/// the image is moved to the nearest line, so that one lies in the middle of every rectangle. The rest still follows the world
+/// position, so neighbouring strips look different.
 /// The size of a rectangle comes from tangentToWorld, so the material needs a normal map.
 /// Texture coordinates come from DynamicTextureStream, not Texturing: that has a Sampler too, which would replace the wrapping one.
 /// </remarks>
@@ -17,8 +18,8 @@ shader WorldTiling : PositionStream4, NormalStream, DynamicTextureStream<TEXCOOR
         // Edge length of one texture repeat, in metres.
         stage float TextureSize = 1.0f;
 
-        // 1: the pattern of a strip, 0: any other.
-        stage float IsStrip = 0.0f;
+        // Distance of the lines of a strip's pattern, in metres; 0: not a strip.
+        stage float LineSpacing = 0.0f;
     }
 
     // Width and height of the rectangle, in metres. Stride makes the axes from the instance's inverse matrix, so their length is
@@ -32,7 +33,7 @@ shader WorldTiling : PositionStream4, NormalStream, DynamicTextureStream<TEXCOOR
     bool IsImageTurned()
     {
         float2 size = RectangleSize();
-        return IsStrip > 0.5f && size.x < size.y;
+        return LineSpacing > 0.0f && size.x < size.y;
     }
 
     float2 TiledCoordinates()
@@ -50,10 +51,15 @@ shader WorldTiling : PositionStream4, NormalStream, DynamicTextureStream<TEXCOOR
             float2 axis = round(normal.xz);
             uv = float2(position.x * axis.y - position.z * axis.x, -position.y);
         }
-        if (IsStrip > 0.5f)
+        if (LineSpacing > 0.0f)
         {
             float2 fromMiddle = (streams.TexCoord - 0.5f) * RectangleSize();
-            uv = IsImageTurned() ? float2(uv.y, -fromMiddle.x) : float2(uv.x, fromMiddle.y);
+            // Along: to the image's right. Across: down the image, once from the middle and once in the world.
+            bool isTurned = IsImageTurned();
+            float along = isTurned ? uv.y : uv.x;
+            float across = isTurned ? -fromMiddle.x : fromMiddle.y;
+            float middle = (isTurned ? -uv.x : uv.y) - across;
+            uv = float2(along, round(middle / LineSpacing) * LineSpacing + across);
         }
         return uv / TextureSize;
     }

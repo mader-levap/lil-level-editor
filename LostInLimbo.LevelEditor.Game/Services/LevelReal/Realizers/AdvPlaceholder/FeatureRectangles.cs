@@ -3,6 +3,8 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using Stride.Core.Mathematics;
 using NumVector3 = System.Numerics.Vector3;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
@@ -64,8 +66,6 @@ public static class FeatureRectangles
     StairsMeasures stairs = StairsMeasures.Of(piece.Scale);
     int last = stairs.StepCount - 1;
     float edgeDepth = MathF.Min(EdgeDepth, stairs.Run * MaxEdgeShare);
-    // Equal parts instead of cuts at whole metres: a part must be longer than deep, as the lines run along its longer side.
-    int stripParts = (int)MathF.Ceiling(2.0f * stairs.HalfWidth / LevelRectangle.MaxSize);
     float overlapAlong = MathF.Min(Overlap, stairs.Run), overlapDown = MathF.Min(Overlap, stairs.Riser);
     for (int step = 0; step <= last; step++)
     {
@@ -77,24 +77,14 @@ public static class FeatureRectangles
       target.Add(SurfacePatterns.StairsKey, whole, EnPieceSides.MinZ);
       target.Add(SurfacePatterns.StairsKey, step == 0 ? whole : BoxOf(front, back, step * stairs.Riser - overlapDown, top), EnPieceSides.MinY);
       if (step == last) target.Add(SurfacePatterns.StairsKey, whole, EnPieceSides.MaxY);
-      for (int part = 0; part < stripParts; part++)
-        target.Add(SurfacePatterns.StairsEdgeKey, PartOf(part, front, front + edgeDepth, 0.0f, top), EnPieceSides.MaxZ);
+      target.AddStrip(SurfacePatterns.StairsEdgeKey, BoxOf(front, front + edgeDepth, 0.0f, top), EnDimension.X, EnPieceSides.MaxZ);
       target.Add(SurfacePatterns.StairsKey, BoxOf(front + edgeDepth, back, 0.0f, top), EnPieceSides.MaxZ);
     }
     return true;
 
     // A box over the whole width, in the piece's frame.
-    LevelBox BoxOf(float fromY, float toY, float fromZ, float toZ) => Between(-stairs.HalfWidth, stairs.HalfWidth, fromY, toY, fromZ, toZ);
-
-    // A box over one of the strip's parts.
-    LevelBox PartOf(int part, float fromY, float toY, float fromZ, float toZ)
-    {
-      float width = 2.0f * stairs.HalfWidth / stripParts;
-      return Between(-stairs.HalfWidth + part * width, -stairs.HalfWidth + (part + 1) * width, fromY, toY, fromZ, toZ);
-    }
-
-    LevelBox Between(float fromX, float toX, float fromY, float toY, float fromZ, float toZ) => LocalFrame.ToStrideBox(
-      piece.Position, piece.Rotation, new NumVector3(fromX, fromY, fromZ), new NumVector3(toX, toY, toZ));
+    LevelBox BoxOf(float fromY, float toY, float fromZ, float toZ) => LocalFrame.ToStrideBox(
+      piece.Position, piece.Rotation, new NumVector3(-stairs.HalfWidth, fromY, fromZ), new NumVector3(stairs.HalfWidth, toY, toZ));
   }
 
   /// <summary>
@@ -109,13 +99,11 @@ public static class FeatureRectangles
     if (!BoxSides.CanConvert(LocalFrame.ToStrideBox(piece.Position, piece.Rotation, NumVector3.Zero, piece.Scale))) return false;
 
     LadderParts ladder = LadderLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
-    foreach (LevelBox rail in ladder.Rails) Add(rail, EnPieceSides.MinX, EnPieceSides.MaxX, EnPieceSides.MinY, EnPieceSides.MaxY, EnPieceSides.MinZ, EnPieceSides.MaxZ);
-    foreach (LevelBox rung in ladder.Rungs) Add(rung, EnPieceSides.MinY, EnPieceSides.MaxY, EnPieceSides.MinZ, EnPieceSides.MaxZ);
+    foreach (LevelBox rail in ladder.Rails)
+      foreach (EnPieceSides side in (ReadOnlySpan<EnPieceSides>)[EnPieceSides.MinX, EnPieceSides.MaxX, EnPieceSides.MinY, EnPieceSides.MaxY, EnPieceSides.MinZ, EnPieceSides.MaxZ])
+        target.Add(SurfacePatterns.LadderKey, rail, side);
+    foreach (LevelBox rung in ladder.Rungs)
+      target.AddStrip(SurfacePatterns.LadderRungKey, rung, EnDimension.X, EnPieceSides.MinY, EnPieceSides.MaxY, EnPieceSides.MinZ, EnPieceSides.MaxZ);
     return true;
-
-    void Add(LevelBox box, params ReadOnlySpan<EnPieceSides> sides)
-    {
-      foreach (EnPieceSides side in sides) target.Add(SurfacePatterns.LadderKey, box, side);
-    }
   }
 }

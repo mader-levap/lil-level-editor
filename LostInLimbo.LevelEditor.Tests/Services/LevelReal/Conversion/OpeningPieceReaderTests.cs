@@ -31,7 +31,7 @@ public sealed class OpeningPieceReaderTests
   /// Builds a map with a wall, a door cut into it and the door's piece.
   /// </summary>
   /// <returns>The map and the opening id.</returns>
-  private static (LilMap Map, int OpeningId) BuildMap()
+  internal static (LilMap Map, int OpeningId) BuildMap()
   {
     var map = new LilMap();
     var editor = new LevelMapEditor(map, 1L);
@@ -81,7 +81,61 @@ public sealed class OpeningPieceReaderTests
 
     // Assert: Everything read, no problem.
     Assert.True(ok, problem);
-    Assert.Equal(new OpeningPieceData(openingId, EnOpeningKind.Doorway, 1.0f, 2.0f, Thickness, DoorInset, DoorProtrusion), data);
+    Assert.Equal(new OpeningPieceData(openingId, EnOpeningKind.Doorway, 1.0f, 2.0f, Thickness, DoorInset, DoorProtrusion, data!.Finishes), data);
+  }
+
+  /// <summary>
+  /// The finishes of every face the opening cuts are read, by side; a side without one takes the other's.
+  /// </summary>
+  [Fact]
+  public void TryRead_SoundPiece_ReadsTheFinishesOfItsFaces()
+  {
+    // Arrange: Lower face with two finishes, upper one with side B only.
+    (LilMap map, int openingId) = BuildMap();
+    var editor = new LevelMapEditor(map, 1L);
+    ushort facade = editor.AddFinish("test.facade"), wallpaper = editor.AddFinish("test.wallpaper");
+    SetFinishes(editor, openingId, 0, facade, wallpaper);
+    SetFinishes(editor, openingId, 1, 0, wallpaper);
+
+    // Act
+    bool ok = OpeningPieceReader.TryRead(map, map.Pieces[0], out OpeningPieceData? data, out string? problem);
+
+    // Assert
+    Assert.True(ok, problem);
+    OpeningFinishes finishes = data!.Finishes;
+    Assert.Equal((EnDimension.Y, 1, 2, 0.0f, 0.0f), (finishes.Axis, finishes.SizeU, finishes.SizeV, finishes.OffsetU, finishes.OffsetV));
+    Assert.Equal(("test.facade", "test.wallpaper"), (finishes.KeyAt(EnFaceSide.A, 0, 0), finishes.KeyAt(EnFaceSide.B, 0, 0)));
+    Assert.Equal(("test.wallpaper", "test.wallpaper"), (finishes.KeyAt(EnFaceSide.A, 0, 1), finishes.KeyAt(EnFaceSide.B, 0, 1)));
+    Assert.Throws<ArgumentOutOfRangeException>(() => finishes.KeyAt(EnFaceSide.A, 1, 0));
+  }
+
+  /// <summary>
+  /// A finish that isn't in the map's table is reported.
+  /// </summary>
+  [Fact]
+  public void TryRead_UnknownFinish_ReportsProblem()
+  {
+    // Arrange: The finish goes away after it was used.
+    (LilMap map, int openingId) = BuildMap();
+    var editor = new LevelMapEditor(map, 1L);
+    SetFinishes(editor, openingId, 1, 0, editor.AddFinish("test.wallpaper"));
+    map.Finishes.RemoveAt(map.Finishes.Count - 1);
+
+    // Act
+    bool ok = OpeningPieceReader.TryRead(map, map.Pieces[0], out OpeningPieceData? data, out string? problem);
+
+    // Assert: Rejected with a reason.
+    Assert.False(ok);
+    Assert.Null(data);
+    Assert.Contains("finish", problem);
+  }
+
+  /// <summary>Sets the finishes of one face of the door.</summary>
+  private static void SetFinishes(LevelMapEditor editor, int openingId, int row, ushort finishA, ushort finishB)
+  {
+    int spaceId = editor.Map.Openings[openingId - 1].SpaceId;
+    LilFaceRef face = DoorRect.GetFace(0, row);
+    editor.SetFace(spaceId, face, editor.Map.Spaces[spaceId - 1].GetFace(face) with { FinishA = finishA, FinishB = finishB });
   }
 
   /// <summary>
@@ -265,8 +319,9 @@ public sealed class OpeningPieceReaderTests
     // Act
     bool ok = OpeningPieceReader.TryRead(map, map.Pieces[0], out OpeningPieceData? data, out string? problem);
 
-    // Assert: 1.5 m tall; 0.05 m at the bottom, 0.1 m at the top.
+    // Assert: 1.5 m tall; 0.05 m at the bottom, 0.1 m at the top. The piece starts 0.2 m above its first face.
     Assert.True(ok, problem);
+    Assert.Equal(0.2f, data!.Finishes.OffsetV, Tolerance);
     Assert.Equal(1.5f, data!.Height, Tolerance);
     AssertInset(new LilInset(0.1f, 0.05f, 0.1f, 0.1f), data.Inset);
   }

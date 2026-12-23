@@ -10,16 +10,19 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <param name="File">File name of its colour image; its other images are named after it (see <see cref="Shell.PatternMaps"/>).</param>
 /// <param name="SizeMetres">Edge length of one repeat of the images, metres.</param>
 /// <param name="Tint">Its colour (sRGB); null when it is that of the finish.</param>
-/// <param name="IsStrip">Whether it has lines along a strip, which must lie the same on every strip (see <see cref="Shell.LevelMaterials.GetTextured"/>).</param>
-public sealed record SurfacePattern(string File, float SizeMetres, Color? Tint = null, bool IsStrip = false);
+/// <param name="LineSpacing">
+/// For strips with lines along them, the distance of the lines, metres; a whole number of them fits into the image. They lie the
+/// same on every strip (see <see cref="Shell.LevelMaterials.GetTextured"/>). 0 for any other surface.
+/// </param>
+public sealed record SurfacePattern(string File, float SizeMetres, Color? Tint = null, float LineSpacing = 0.0f);
 
 /// <summary>
 /// Patterns of the surfaces of the placeholder room. A surface is named by its key: a finish of walls, slabs and fillers, or a
-/// part of a feature (stairs, ladder). Engine-free.
+/// part of a feature (stairs, ladder) or opening (door, window). Engine-free.
 /// </summary>
 /// <remarks>
-/// Images follow the world position. The parts of features have any size and place, so their patterns have neither joints nor
-/// a direction, except for strips.
+/// Images follow the world position. The parts of features and openings have any size and place, so their patterns have neither joints nor
+/// a direction, except for strips and boards.
 /// </remarks>
 public static class SurfacePatterns
 {
@@ -29,14 +32,26 @@ public static class SurfacePatterns
   /// <summary>Surface of the strip along the front edge of every step.</summary>
   public const string StairsEdgeKey = "debug.feat.stairs.edge";
 
-  /// <summary>Surface of ladders.</summary>
+  /// <summary>Surface of ladders, but for <see cref="LadderRungKey"/>.</summary>
   public const string LadderKey = DebugAssetCatalog.LadderKey;
+
+  /// <summary>Surface of a ladder's rungs.</summary>
+  public const string LadderRungKey = "debug.feat.ladder.rung";
+
+  /// <summary>Surface of doors, but for <see cref="ThresholdKey"/>.</summary>
+  public const string DoorKey = DebugAssetCatalog.DoorKey;
+
+  /// <summary>Surface of door thresholds.</summary>
+  public const string ThresholdKey = "debug.geo.door.threshold";
+
+  /// <summary>Surface of window frames and sills.</summary>
+  public const string WindowKey = DebugAssetCatalog.WindowKey;
 
   /// <summary>Colour of <see cref="StairsEdgeKey"/>: darker than the stairs, so single steps can be told apart from above.</summary>
   private static readonly Color StairsEdgeTint = new(104, 104, 108);
 
   /// <summary>
-  /// Tint of <see cref="LadderKey"/>: that of its bare metal, as images only darken a tint. The paint's grey in the image makes
+  /// Tint of <see cref="LadderKey"/> and <see cref="LadderRungKey"/>: that of its bare metal, as images only darken a tint. The paint's grey in the image makes
   /// it <see cref="DebugAssetCatalog.LadderColor"/>.
   /// </summary>
   private static readonly Color LadderTint = new(176, 190, 214);
@@ -54,8 +69,13 @@ public static class SurfacePatterns
     [DebugAssetCatalog.FacadeFinishKey] = new SurfacePattern("Facade.png", 1.0f),
     [DebugAssetCatalog.FundamentFinishKey] = new SurfacePattern("Fundament.png", 2.0f),
     [StairsKey] = new SurfacePattern("Concrete.png", 1.0f, DebugAssetCatalog.StairsColor),
-    [StairsEdgeKey] = new SurfacePattern("StairsEdge.png", 0.25f, StairsEdgeTint, IsStrip: true),
+    [StairsEdgeKey] = new SurfacePattern("StairsEdge.png", 0.25f, StairsEdgeTint, 0.25f / 20),
     [LadderKey] = new SurfacePattern("PaintedSteel.png", 0.5f, LadderTint),
+    [LadderRungKey] = new SurfacePattern("PaintedRung.png", 0.25f, LadderTint, 0.25f / 26),
+    // Wood has no lines that must be whole; a small distance only lets the grain run along the boards.
+    [DoorKey] = new SurfacePattern("DoorWood.png", 1.0f, DebugAssetCatalog.DoorFrameColor, 1.0f / 128),
+    [ThresholdKey] = new SurfacePattern("DoorWood.png", 1.0f, DebugAssetCatalog.ThresholdColor, 1.0f / 128),
+    [WindowKey] = new SurfacePattern("PaintedWood.png", 0.5f, DebugAssetCatalog.WindowFrameColor, 0.5f / 64),
   };
 
   /// <summary>All patterns.</summary>

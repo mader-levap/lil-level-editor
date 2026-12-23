@@ -18,11 +18,12 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="Inset">Frame margins inside the piece (the opening's rect-relative inset less each edge's trim, at least 0);
 /// the clear area is what remains.</param>
 /// <param name="FrameProtrusion">How far the frame stands out of each wall surface, metres; 0 = flush.</param>
+/// <param name="Finishes">Finishes of the faces the opening cuts.</param>
 public sealed record OpeningPieceData(int OpeningId, EnOpeningKind Kind, float Width, float Height, float Depth, LilInset Inset,
-                                      float FrameProtrusion);
+                                      float FrameProtrusion, OpeningFinishes Finishes);
 
 /// <summary>
-/// Reads an opening piece's opening, size, depth, inset and frame protrusion from the map (UNDERTAKING_03, "Reading pieces").
+/// Reads an opening piece's opening, size, depth, inset, frame protrusion and finishes from the map (UNDERTAKING_03, "Reading pieces").
 /// Engine-free; a broken piece is reported with a reason, never guessed.
 /// </summary>
 /// <remarks>
@@ -145,8 +146,39 @@ public static class OpeningPieceReader
       return false;
     }
 
-    data = new OpeningPieceData(id, opening.Kind, width, height, thickness, inset, protrusion);
+    if (!TryReadFinishes(map, map.Spaces[spaceIndex], rect, out string[]? keysA, out string[]? keysB))
+    {
+      problem = $"opening {id} cuts a face with a finish index out of range";
+      return false;
+    }
+
+    var finishes = new OpeningFinishes(rect.Axis, rect.SizeU, rect.SizeV, trimMinU / CellSize, trimMinV / CellSize, keysA, keysB);
+    data = new OpeningPieceData(id, opening.Kind, width, height, thickness, inset, protrusion, finishes);
     problem = null;
+    return true;
+  }
+
+  /// <summary>
+  /// Reads the finish keys of every face of a rect, in the order <see cref="OpeningFinishes"/> wants.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="space">The rect's space.</param>
+  /// <param name="rect">The rect.</param>
+  /// <param name="keysA">Keys of side A; null when unresolvable.</param>
+  /// <param name="keysB">Keys of side B; null when unresolvable.</param>
+  /// <returns>False when a finish index is out of range.</returns>
+  private static bool TryReadFinishes(LilMap map, LilSpace space, LilFaceRect rect, [NotNullWhen(true)] out string[]? keysA,
+                                      [NotNullWhen(true)] out string[]? keysB)
+  {
+    string[] readA = new string[rect.SizeU * rect.SizeV], readB = new string[readA.Length];
+    keysA = keysB = null;
+    for (int index = 0; index < readA.Length; index++)
+    {
+      LilFace face = space.GetFace(rect.GetFace(rect.MinU + index % rect.SizeU, rect.MinV + index / rect.SizeU));
+      if (!FinishKeys.TryResolve(map, face.FinishA, out string? keyA) || !FinishKeys.TryResolve(map, face.FinishB, out string? keyB)) return false;
+      (readA[index], readB[index]) = (keyA, keyB);
+    }
+    (keysA, keysB) = (readA, readB);
     return true;
   }
 

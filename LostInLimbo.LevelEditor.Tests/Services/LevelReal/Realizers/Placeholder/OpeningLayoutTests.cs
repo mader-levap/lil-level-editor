@@ -20,6 +20,9 @@ public sealed class OpeningLayoutTests
   /// <summary>Wall thickness used by the tests.</summary>
   private const float Depth = 0.2f;
 
+  /// <summary>Finishes of the test walls: none. The layout doesn't need them.</summary>
+  private static readonly OpeningFinishes Bare = OpeningFinishes.OfFace(EnDimension.Y, "", "");
+
   /// <summary>How far the frame stands out of each wall surface in the tests, metres.</summary>
   private const float Protrusion = 0.03f;
 
@@ -94,7 +97,7 @@ public sealed class OpeningLayoutTests
   public void Layout_Door_JambsLintelAndThreshold(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
   {
     // Arrange: 1 × 2 m door, 0.1 m jambs and lintel, 0.05 m threshold.
-    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, new LilInset(0.1f, 0.05f, 0.1f, 0.1f), Protrusion);
+    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, new LilInset(0.1f, 0.05f, 0.1f, 0.1f), Protrusion, Bare);
 
     // Act
     OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: false);
@@ -118,7 +121,7 @@ public sealed class OpeningLayoutTests
   public void Layout_TrimmedWindow_StaysWithinItsWidth(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
   {
     // Arrange: 0.75 × 1 m window, 0.05 m frame all round.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 0.75f, 1.0f, Depth, new LilInset(0.05f, 0.05f, 0.05f, 0.05f), Protrusion);
+    var data = new OpeningPieceData(1, EnOpeningKind.Window, 0.75f, 1.0f, Depth, new LilInset(0.05f, 0.05f, 0.05f, 0.05f), Protrusion, Bare);
 
     // Act
     OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true);
@@ -139,7 +142,7 @@ public sealed class OpeningLayoutTests
   public void Layout_NoBottomMargin_NoSill()
   {
     // Arrange
-    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, new LilInset(0.1f, 0.0f, 0.1f, 0.1f), Protrusion);
+    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, new LilInset(0.1f, 0.0f, 0.1f, 0.1f), Protrusion, Bare);
 
     // Act + Assert: Jambs and lintel only.
     OpeningBoxes boxes = OpeningLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, data, withGlass: false);
@@ -155,7 +158,7 @@ public sealed class OpeningLayoutTests
   public void Layout_Window_FourMembersAndGlass(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
   {
     // Arrange: 2 × 1 m window with distinct margins.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 2.0f, 1.0f, Depth, new LilInset(0.1f, 0.2f, 0.15f, 0.25f), Protrusion);
+    var data = new OpeningPieceData(1, EnOpeningKind.Window, 2.0f, 1.0f, Depth, new LilInset(0.1f, 0.2f, 0.15f, 0.25f), Protrusion, Bare);
 
     // Act
     OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true);
@@ -183,7 +186,7 @@ public sealed class OpeningLayoutTests
   public void Layout_WindowLeftPart_NoJambAtMaxU(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
   {
     // Arrange: 1 × 1 m window part.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset, Protrusion);
+    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset, Protrusion, Bare);
 
     // Act
     OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true, EnJoinedSides.MaxU);
@@ -207,7 +210,7 @@ public sealed class OpeningLayoutTests
   public void Layout_WindowRightPart_NoJambAtMinU(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
   {
     // Arrange: 1 × 1 m window part.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset, Protrusion);
+    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset, Protrusion, Bare);
 
     // Act
     OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true, EnJoinedSides.MinU);
@@ -231,7 +234,7 @@ public sealed class OpeningLayoutTests
   public void Layout_WindowMiddlePart_NoJambs(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
   {
     // Arrange: 1 × 1 m window part.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset, Protrusion);
+    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset, Protrusion, Bare);
 
     // Act
     OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true, EnJoinedSides.MinU | EnJoinedSides.MaxU);
@@ -253,7 +256,7 @@ public sealed class OpeningLayoutTests
   public void Layout_NoInset_NoFrame()
   {
     // Arrange
-    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, default, Protrusion);
+    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, default, Protrusion, Bare);
 
     // Act + Assert: Nothing to frame.
     Assert.Empty(OpeningLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, data, withGlass: false).Frame);
@@ -270,7 +273,7 @@ public sealed class OpeningLayoutTests
   public void Layout_FrameProtrusion_SetsTheDepthOfEveryMember(float protrusion)
   {
     // Arrange: 1 × 1 m window, 0.1 m frame all round.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, new LilInset(0.1f, 0.1f, 0.1f, 0.1f), protrusion);
+    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, new LilInset(0.1f, 0.1f, 0.1f, 0.1f), protrusion, Bare);
 
     // Act
     OpeningBoxes boxes = OpeningLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, data, withGlass: true);
@@ -297,7 +300,7 @@ public sealed class OpeningLayoutTests
   public void Layout_BadFrameProtrusion_Throws(float protrusion)
   {
     // Arrange
-    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, default, protrusion);
+    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, default, protrusion, Bare);
 
     // Act + Assert: Rejected.
     Assert.Throws<ArgumentOutOfRangeException>(() => OpeningLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, data, withGlass: false));
@@ -310,7 +313,7 @@ public sealed class OpeningLayoutTests
   public void Layout_ZeroDepth_Throws()
   {
     // Arrange
-    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, 0.0f, default, Protrusion);
+    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, 0.0f, default, Protrusion, Bare);
 
     // Act + Assert: Rejected.
     Assert.Throws<ArgumentOutOfRangeException>(() => OpeningLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, data, withGlass: false));

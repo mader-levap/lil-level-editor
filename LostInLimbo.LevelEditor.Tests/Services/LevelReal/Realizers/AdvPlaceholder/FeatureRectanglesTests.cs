@@ -150,7 +150,8 @@ public sealed class FeatureRectanglesTests
     ChunkRectangles rectangles = Collect(piece, DebugAssetCatalog.LadderKey);
 
     // Assert
-    Assert.Equal([SurfacePatterns.LadderKey], rectangles.BySurface.Keys);
+    // A very low ladder has no rungs.
+    Assert.Equal(ladder.Rungs.Count > 0 ? [SurfacePatterns.LadderKey, SurfacePatterns.LadderRungKey] : [SurfacePatterns.LadderKey], rectangles.BySurface.Keys);
     AssertCoversOutside([.. ladder.Rails, .. ladder.Rungs], rectangles);
   }
 
@@ -249,7 +250,32 @@ public sealed class FeatureRectanglesTests
       Assert.Equal(FeatureRectangles.EdgeDepth, along, Slack);
       Assert.True(across > 10 * along, $"{strip} is too short.");
     });
-    Assert.Equal(17 * width, strips.Sum(strip => MathF.Max(strip.Width, strip.Height)), 0.01f);
+    // Three parts per step, which overlap at both joints.
+    Assert.Equal(17 * (width + 2 * ChunkRectangles.StripOverlap), strips.Sum(strip => MathF.Max(strip.Width, strip.Height)), 0.01f);
+  }
+
+  /// <summary>
+  /// Rungs of a wide ladder are divided into parts, none of them shorter than it is thick, for the same reason as strips.
+  /// </summary>
+  [Theory]
+  [InlineData(0)]
+  [InlineData(1)]
+  public void Ladder_PartsOfRungsRunAcross(int quarterTurns)
+  {
+    // Arrange: 2.22 m between the rails.
+    LilPiece piece = Piece(2.22f + 2 * LadderLayout.RailSize, 0.15f, 3, quarterTurns) with { Position = new NumVector3(3.9f, 3.9f, 0) };
+
+    // Act
+    List<LevelRectangle> rungs = Collect(piece, DebugAssetCatalog.LadderKey).BySurface[SurfacePatterns.LadderRungKey];
+
+    // Assert
+    Assert.All(rungs, rung =>
+    {
+      Vector3 size = rung.Bounds.Maximum - rung.Bounds.Minimum;
+      float across = quarterTurns == 0 ? size.X : size.Z, thickness = quarterTurns == 0 ? size.Z + size.Y : size.X + size.Y;
+      Assert.Equal(LadderLayout.RungSize, thickness, Slack);
+      Assert.True(across > 10 * thickness, $"{rung} is too short.");
+    });
   }
 
   /// <summary>

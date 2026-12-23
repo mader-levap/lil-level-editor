@@ -18,7 +18,10 @@ public sealed class SurfacePatternsTests
   ];
 
   /// <summary>Surfaces of features.</summary>
-  private static readonly string[] FeatureSurfaces = [SurfacePatterns.StairsKey, SurfacePatterns.StairsEdgeKey, SurfacePatterns.LadderKey];
+  private static readonly string[] FeatureSurfaces = [SurfacePatterns.StairsKey, SurfacePatterns.StairsEdgeKey, SurfacePatterns.LadderKey, SurfacePatterns.LadderRungKey];
+
+  /// <summary>Surfaces of doors and windows.</summary>
+  private static readonly string[] OpeningSurfaces = [SurfacePatterns.DoorKey, SurfacePatterns.ThresholdKey, SurfacePatterns.WindowKey];
 
   /// <summary>Edge length of a chunk's floor, metres.</summary>
   private const float ChunkSize = 16.0f;
@@ -47,7 +50,51 @@ public sealed class SurfacePatternsTests
   public void Of_FeatureSurfaces_HaveTheirOwnPatterns()
   {
     // Act + Assert
-    Assert.Equal(["Concrete.png", "StairsEdge.png", "PaintedSteel.png"], FeatureSurfaces.Select(key => SurfacePatterns.Of(key).File));
+    Assert.Equal(["Concrete.png", "StairsEdge.png", "PaintedSteel.png", "PaintedRung.png"], FeatureSurfaces.Select(key => SurfacePatterns.Of(key).File));
+  }
+
+  /// <summary>
+  /// Doors and windows are wood in the colours of the old realizer. The threshold is the same wood as the frame in its own
+  /// colour.
+  /// </summary>
+  [Fact]
+  public void Of_OpeningSurfaces_AreWoodInTheOldColors()
+  {
+    // Act + Assert
+    Assert.Equal(["DoorWood.png", "DoorWood.png", "PaintedWood.png"], OpeningSurfaces.Select(key => SurfacePatterns.Of(key).File));
+    Assert.Equal([DebugAssetCatalog.DoorFrameColor, DebugAssetCatalog.ThresholdColor, DebugAssetCatalog.WindowFrameColor], OpeningSurfaces.Select(SurfacePatterns.TintOf));
+  }
+
+  /// <summary>
+  /// The grain of wood runs along the board, which is to the right in the image: there, brightness changes much less than
+  /// across. The pattern has a line distance, or it wouldn't follow the board, and the image holds a whole number of them.
+  /// </summary>
+  /// <param name="surfaceKey">Surface of a board.</param>
+  [Theory]
+  [InlineData(SurfacePatterns.DoorKey)]
+  [InlineData(SurfacePatterns.ThresholdKey)]
+  [InlineData(SurfacePatterns.WindowKey)]
+  public void Wood_GrainRunsToTheRight(string surfaceKey)
+  {
+    // Arrange
+    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
+    MipmapLevel image = Read(pattern, EnPatternMap.Color);
+    const int step = 4; // pixels
+
+    // Act
+    double along = 0.0, across = 0.0;
+    for (int y = 0; y < image.Height - step; y++)
+      for (int x = 0; x < image.Width - step; x++)
+      {
+        int grey = image.Pixels[y * image.Width + x].R;
+        along += Math.Abs(image.Pixels[y * image.Width + x + step].R - grey);
+        across += Math.Abs(image.Pixels[(y + step) * image.Width + x].R - grey);
+      }
+
+    // Assert
+    Assert.True(across > 2.0 * along, $"Brightness changes by {along:0} along the grain and {across:0} across.");
+    float lines = pattern.SizeMetres / pattern.LineSpacing;
+    Assert.True(pattern.LineSpacing > 0.0f && lines == MathF.Round(lines), $"Line distance {pattern.LineSpacing}.");
   }
 
   /// <summary>
@@ -63,14 +110,17 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// The ladder is mostly paint in the ladder's colour, with some spots of brighter, bare metal.
+  /// The ladder is mostly paint, on average in the ladder's colour, with some spots of brighter, bare metal.
   /// </summary>
-  [Fact]
-  public void Ladder_IsPaintInItsColorWithSomeMetal()
+  /// <param name="surfaceKey">Surface of the ladder.</param>
+  [Theory]
+  [InlineData(SurfacePatterns.LadderKey)]
+  [InlineData(SurfacePatterns.LadderRungKey)]
+  public void Ladder_IsPaintInItsColorWithSomeMetal(string surfaceKey)
   {
     // Arrange
-    SurfacePattern pattern = SurfacePatterns.Of(SurfacePatterns.LadderKey);
-    Color tint = SurfacePatterns.TintOf(SurfacePatterns.LadderKey);
+    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
+    Color tint = SurfacePatterns.TintOf(surfaceKey);
     Color[] color = Read(pattern, EnPatternMap.Color).Pixels, metalness = Read(pattern, EnPatternMap.Metalness).Pixels;
 
     // Act
@@ -80,39 +130,56 @@ public sealed class SurfacePatternsTests
     float metal = (float)color.Where((_, index) => metalness[index].R == byte.MaxValue).Average(pixel => MathUtil.SRgbToLinear(pixel.R / 255.0f));
 
     // Assert
-    Assert.InRange(metalShare, 0.002f, 0.1f);
-    Assert.True(paintShare > 0.9f, $"Only {paintShare:P0} is paint.");
+    Assert.InRange(metalShare, 0.02f, 0.15f);
+    Assert.True(paintShare > 0.8f, $"Only {paintShare:P0} is paint.");
     Assert.True(metal > 1.5f * paint, $"Metal ({metal:0.00}) must be clearly brighter than paint ({paint:0.00}).");
     foreach ((byte actual, byte expected) in new[] { (tint.R, DebugAssetCatalog.LadderColor.R), (tint.G, DebugAssetCatalog.LadderColor.G), (tint.B, DebugAssetCatalog.LadderColor.B) })
       Assert.Equal(expected, 255.0f * MathUtil.LinearToSRgb(paint * MathUtil.SRgbToLinear(actual / 255.0f)), MaxPaintError);
   }
 
   /// <summary>
-  /// The strip on the edge of a step has whole lines along it, the same on both halves: it is centred on the strip, whose
-  /// middle is the image's upper edge.
+  /// The ladder's paint isn't one even colour: its brightness varies from place to place, also apart from bare metal.
   /// </summary>
   [Fact]
-  public void StairsEdge_HasWholeLinesAlongIt()
+  public void Ladder_PaintIsUneven()
   {
     // Arrange
-    SurfacePattern pattern = SurfacePatterns.Of(SurfacePatterns.StairsEdgeKey);
-    MipmapLevel image = Read(pattern, EnPatternMap.Color);
-    int half = (int)MathF.Round(FeatureRectangles.EdgeDepth / 2 / pattern.SizeMetres * image.Height);
+    SurfacePattern pattern = SurfacePatterns.Of(SurfacePatterns.LadderKey);
+    Color[] metalness = Read(pattern, EnPatternMap.Metalness).Pixels;
 
-    // Act: Brightness of the rows from the front to the back of the strip.
-    double[] rows = Enumerable.Range(-half, 2 * half).Select(row =>
-    {
-      int y = (row + image.Height) % image.Height;
-      return image.Pixels.Skip(y * image.Width).Take(image.Width).Average(pixel => (double)pixel.R);
-    }).ToArray();
-    double middle = (rows.Min() + rows.Max()) / 2;
-    int lines = rows.Zip(rows.Skip(1)).Count(pair => pair.First > middle && pair.Second <= middle);
+    // Act
+    double[] paint = Read(pattern, EnPatternMap.Color).Pixels.Where((_, index) => metalness[index].R == 0).Select(pixel => (double)pixel.R).ToArray();
+    double average = paint.Average(), deviation = Math.Sqrt(paint.Average(grey => Math.Pow(grey - average, 2)));
 
     // Assert
-    Assert.True(pattern.IsStrip, "The image must be centred on the strip.");
-    Assert.Equal(3, lines);
-    Assert.True(rows[0] > middle && rows[^1] > middle, "Neither edge may cut a line.");
-    for (int row = 0; row < half; row++) Assert.Equal(rows[row], rows[^(row + 1)], 12.0);
+    Assert.True(deviation > 12.0, $"The paint's grey deviates by only {deviation:0.0} from {average:0}.");
+  }
+
+  /// <summary>
+  /// Strips have lines at every multiple of the distance the pattern names. As the middle of a strip lies on one of them, three
+  /// whole lines fit onto it, with none cut at the edges.
+  /// </summary>
+  /// <param name="surfaceKey">Surface of the strip.</param>
+  /// <param name="depth">Its size across the lines, metres.</param>
+  [Theory]
+  [InlineData(SurfacePatterns.StairsEdgeKey, FeatureRectangles.EdgeDepth)]
+  [InlineData(SurfacePatterns.LadderRungKey, LadderLayout.RungSize)]
+  public void Strips_HaveWholeLines(string surfaceKey, float depth)
+  {
+    // Arrange
+    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
+    MipmapLevel image = Read(pattern, EnPatternMap.Color);
+    float lines = pattern.SizeMetres / pattern.LineSpacing;
+
+    // Act: Brightness of a row, given in lines from the upper edge.
+    double RowAt(double line) => image.Pixels.Skip((int)Math.Floor(line / lines * image.Height) * image.Width).Take(image.Width).Average(pixel => (double)pixel.R);
+
+    // Assert
+    Assert.Equal(MathF.Round(lines), lines, 1e-3f);
+    for (int line = 0; line < (int)MathF.Round(lines); line++)
+      Assert.True(RowAt(line + 0.03) < 0.8 * RowAt(line + 0.5), $"No line at {line} of {lines}: {RowAt(line + 0.03):0} beside {RowAt(line + 0.5):0}.");
+    float edge = depth / 2 / pattern.LineSpacing; // the outer lines are at 1
+    Assert.InRange(edge, 1.3f, 1.7f);
   }
 
   /// <summary>
@@ -132,7 +199,7 @@ public sealed class SurfacePatternsTests
   public void All_SizesDivideAChunk()
   {
     // Assert
-    Assert.Equal(RoomFinishes.Length + FeatureSurfaces.Length + 1, SurfacePatterns.All.Count);
+    Assert.Equal(RoomFinishes.Length + FeatureSurfaces.Length + OpeningSurfaces.Length + 1, SurfacePatterns.All.Count);
     Assert.All(SurfacePatterns.All, pattern =>
     {
       Assert.True(pattern.SizeMetres > 0, $"{pattern.File}: size {pattern.SizeMetres}.");
@@ -159,8 +226,8 @@ public sealed class SurfacePatternsTests
       Assert.All(image.Pixels, pixel => Assert.True(pixel.R == pixel.G && pixel.G == pixel.B && pixel.A == byte.MaxValue, $"{pattern.File}: {pixel} isn't an opaque grey."));
       Assert.True(image.Pixels.Distinct().Count() > 2, $"{pattern.File} has no pattern.");
       float brightness = MathUtil.SRgbToLinear(average.Pixels[0].R / (float)byte.MaxValue);
-      // The tints of strip and ladder belong to their images; the ladder's colour is checked above.
-      bool hasOwnTint = pattern == SurfacePatterns.Of(SurfacePatterns.LadderKey) || pattern == SurfacePatterns.Of(SurfacePatterns.StairsEdgeKey);
+      // The tints of the strip and the ladder belong to their images; the ladder's colour is checked above.
+      bool hasOwnTint = new[] { SurfacePatterns.StairsEdgeKey, SurfacePatterns.LadderKey, SurfacePatterns.LadderRungKey }.Any(key => pattern == SurfacePatterns.Of(key));
       Assert.True(hasOwnTint || brightness >= MinBrightness, $"{pattern.File} is too dark: {brightness:0.00}.");
     }
   }

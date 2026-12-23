@@ -266,6 +266,8 @@ entity.Add(new InstancingComponent { Type = instances });
 - **Dividing a rectangle** into parts of at most 1 m opens no gaps. It moves the rounding, so single pixels differ where a shadow has fine stripes (387 of 2 million in the worst view, next to a strong point light; cubes show the same stripes).
 - **Joints:** walls whose rectangles meet edge to edge show no gaps (0 pixels in 30 views), also strips and far from the origin. Seen from very close they can (33 pixels along one joint, from 11 cm away; the same with cubes). Where one long edge meets several short ones, single pixels show through, about one per 1920 × 1080 view.
 - **Overlap rectangles of one surface where many joints meet,** as on the flank of stairs (03b, P8). Each rectangle's corners come from its own centre and size, so "equal" edges differ by rounding, also where they meet one to one: 16 pixels showed through in 90 views, with 1 cm of overlap 2. The overlap can't be seen, since textures follow the world position. Two *different* surfaces in one plane would flicker.
+- **Where an overlap is impossible, put something 1 mm behind the joint** (03b, P9): boards whose grain runs in different directions, or a thin layer that meets a wall's surface. At windows 53 to 90 single pixels showed through in 200 views, with a strip behind the joint 2. Giving both rectangles exactly the same edges didn't help.
+- **Counting such pixels:** switch off the skybox, bloom and FXAA, clear with a glaring colour (`ForwardRenderer.Clear`), and count tiny spots of it. With bloom on, the glare colours everything around it.
 - **Draw calls:** 1000 cubes need 5000 calls, 1000 instances need 5 (five passes each, presumably the image and four shadow cascades).
 - **Memory:** flat over 300 rebuilds with changing instance counts (239.6 MB of GPU memory throughout, as reported by Windows).
 
@@ -297,7 +299,7 @@ All of it is real code since P7: `LevelMaterials.GetTextured` builds the materia
   normal.y /= length(streams.tangentToWorld[1]);
   ```
 
-- The same lengths give a shader the size of each instance, without data of its own: `1 / length(streams.tangentToWorld[0])` is the width. `WorldTiling` centres the pattern of strips with it.
+- The same lengths give a shader the size of each instance, without data of its own: `1 / length(streams.tangentToWorld[0])` is the width. `WorldTiling` finds the middle of strips with it, to move their pattern to the nearest line.
 - **Don't inherit `Texturing` to get `TexCoord` next to `DynamicSampler`.** Its own `Sampler` replaces the wrapping one, and every tiled texture is stretched beyond its first repeat, without an error. `DynamicTextureStream<TEXCOORD0>` gives only the coordinates.
 - Averaged normals in mipmaps needn't be normalized again: the images are equal, since the shader normalizes the result.
 
@@ -309,7 +311,7 @@ All of it is real code since P7: `LevelMaterials.GetTextured` builds the materia
   - a class derived from `MaterialFeature` that implements `IMaterialSpecularFeature` and adds a shader derived from `IMaterialSurfacePixel` with two `ComputeColor` compositions. It needs a constructor without parameters, or the build warns (STRDIAG010);
   - in the shader, `matSpecular = lerp(0.08 * strength, matDiffuse, metalness)` and `matDiffuse = lerp(matDiffuse, 0, metalness)`;
   - it equals Stride's metalness feature at a strength of 0.25 (2 %), at most 1/255 apart. A constant `ComputeFloat` works in place of either map;
-  - **metal takes its reflection from the colour image times the tint,** so it can't be brighter than the tint. For bare metal in darker paint, the tint must be that of the metal and the image must darken the paint (`PaintedSteel.png`, the ladder).
+  - **metal takes its reflection from the colour image times the tint,** so it can't be brighter than the tint. For bare metal in darker paint, the tint must be that of the metal and the image must darken the paint (`PaintedSteel.png` and `PaintedRung.png`, the ladder).
 - **The skybox is reflected indoors too,** since nothing blocks it. The smoother a floor, the more grey-blue it gets at a flat angle. Our wooden floor needs a roughness of 0.6 or more to stay brown.
 - **Steep relief catches light on walls that face away from the lamp or the sun.** Limit slopes to about 45° when making normal maps.
 
