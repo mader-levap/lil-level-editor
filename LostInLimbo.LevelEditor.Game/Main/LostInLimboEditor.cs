@@ -205,6 +205,8 @@ public sealed class LostInLimboEditor : Game
   protected override Task LoadContent()
   {
     EnsureGumInitialized();
+    // TEMPORARY: surface detail spike; does nothing unless its environment variable is set.
+    LostInLimbo.LevelEditor.Spike.DetailSpike.StartIfRequested(this);
     return base.LoadContent();
   }
 

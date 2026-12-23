@@ -278,6 +278,46 @@ entity.Add(new InstancingComponent { Type = instances });
 - FXAA turns tiny numeric differences into visible ones on single pixels (up to 39/255). Switch it off (`PostProcessingEffects.Antialiasing = null`) before comparing pixels.
 - The back buffer's alpha holds leftovers of the post effects. Set it to 255 before saving an image.
 
+## 9. Surface detail: normals, roughness, specular, ambient occlusion
+
+Checked in 03b, P7.1 (Stride 4.4.4) with the temporary spike `LostInLimbo.LevelEditor.Game/Spike/DetailSpike*.cs`, on the instanced rectangles of section 8. The results as a table are in `UNDERTAKING_03b.md`, "Checked in P7.1".
+
+### Normal map
+
+- `MaterialNormalMapFeature` goes into `MaterialAttributes.Surface`. Set `ScaleAndBias` and `IsXYNormal` to false if the shader decodes the normal itself.
+- **The mesh needs a tangent** (`float4`, w = handedness; the bitangent is w × cross(normal, tangent)). With (1, 0, 0, +1) our rectangle takes maps whose **green points up** (OpenGL, Blender). Maps with green down, such as `TN_*`, need y negated.
+- **Scaled instances distort the relief.** Stride builds the tangent frame of an instance from its inverse matrix and doesn't normalize it, so the relief is multiplied by 1/width and 1/height. Divide that out in the shader that samples the map:
+
+  ```hlsl
+  float3 normal = Texture.Sample(Sampler, TiledCoordinates()).xyz * 2.0f - 1.0f;
+  normal.x /= length(streams.tangentToWorld[0]);
+  normal.y /= length(streams.tangentToWorld[1]);
+  ```
+
+- Averaged normals in mipmaps needn't be normalized again: the images are equal, since the shader normalizes the result.
+
+### Roughness and specular
+
+- `MaterialGlossinessMapFeature { Invert = true }` takes a roughness map. A glossiness of 0.3 is a roughness of 0.7.
+- With `MaterialMetalnessMapFeature` at 0, a surface reflects 2 %. `MaterialSpecularMapFeature` takes strength and colour from a map; a map of 2 % gives the same picture.
+- **A material takes only one of the two:** both features go into `MaterialAttributes.Specular`. Both only set `matSpecular` (metalness also darkens `matDiffuse`), so a feature of our own can read both maps (spike `SpikeSpecularMetalnessFeature`):
+  - a class derived from `MaterialFeature` that implements `IMaterialSpecularFeature` and adds a shader derived from `IMaterialSurfacePixel` with two `ComputeColor` compositions;
+  - in the shader, `matSpecular = lerp(0.08 * strength, matDiffuse, metalness)` and `matDiffuse = lerp(matDiffuse, 0, metalness)`;
+  - it equals Stride's metalness feature at a strength of 0.25 (2 %), at most 1/255 apart. A constant `ComputeFloat` works in place of either map.
+- **The skybox is reflected indoors too,** since nothing blocks it. The smoother a floor, the more grey-blue it gets at a flat angle.
+
+### Ambient occlusion
+
+- **Map:** `MaterialOcclusionMapFeature`, with `CavityMap = null`. It dims the ambient light and the skybox, and lamps and the sun only with `DirectLightingFactor` above 0.
+- **Screen space:** `PostProcessingEffects.AmbientOcclusion.Enabled`, in the forward renderer's post effects. It can be set from code at run time, without touching the compositor asset. Gum wraps the asset's renderer in a collection of its own, so search for the `ForwardRenderer`.
+- Its default values fit rooms (intensity 0.2, radius 1, projection scale 0.5). An intensity of 0.6 gives black bands along edges.
+- It costs 0.9 ms at 1920 × 1080, and 0.1 ms with `TempSize = Size0612`, which is a little softer.
+
+### Textures
+
+- Only the colour image is sRGB. Load the others as `R8G8B8A8_UNorm` and average their mipmaps as plain numbers.
+- Several maps can use the same tiling shader in one material. Put the coordinates and `TextureSize` into a base shader with a `stage` parameter: one key then sets it for all of them.
+
 ## Links
 
 - Stride manual, materials for developers: https://doc.stride3d.net/latest/en/manual/graphics/materials/materials-for-developers.html

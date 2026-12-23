@@ -1,0 +1,28 @@
+/// <summary>
+/// TEMPORARY spike: texture coordinates by world position, as in ComputeColorWorldTiled, shared by all maps of a material.
+/// </summary>
+shader SpikeWorldTiling : PositionStream4, NormalStream
+{
+    cbuffer PerMaterial
+    {
+        // Edge length of one texture repeat, in metres.
+        stage float TextureSize = 1.0f;
+    }
+
+    float2 TiledCoordinates()
+    {
+        float3 position = streams.PositionWS.xyz;
+        float3 normal = streams.meshNormalWS;
+        float2 uv;
+        if (abs(normal.y) > 0.5f)
+        {
+            uv = float2(position.x, normal.y > 0.0f ? position.z : -position.z);
+        }
+        else
+        {
+            float2 axis = round(normal.xz);
+            uv = float2(position.x * axis.y - position.z * axis.x, -position.y);
+        }
+        return uv / TextureSize;
+    }
+};
