@@ -52,27 +52,39 @@ public sealed class WorldInspector
     "boundaryTypes", "finishes", "entityTypes",
   ];
 
+  /// <summary>Those of <see cref="MapKinds"/> whose objects lie in one space.</summary>
+  private static readonly string[] KindsWithSpace = ["areas", "openings", "features", "entities", "pieces"];
+
+  /// <summary>Routes answered here. Declared before <see cref="Routes"/>, which uses it.</summary>
+  private static readonly InspectRoute[] OwnRoutes =
+  [
+    InspectRoute.Read("help", "This list."),
+    InspectRoute.Read("status", "Generation status: result, seed, completion, error, issue counts, run id, file an imported map came from, loop, " +
+                  "whether everything has settled, commands possible now."),
+    InspectRoute.Read("camera", "Main camera pose: Stride frame (machinima waypoints) and LevelGen frame (map data), plus a waypoint line."),
+    InspectRoute.Read("summary", "World overview: phase, steps, revisions, object counts, spaces."),
+    InspectRoute.Read("issues", "Validation issues of the run (paged). 'severity' is error or warning.", "severity", "offset", "limit"),
+    InspectRoute.Read("run-inputs", "Properties and generated configuration of the run, in the canonical LevelGen JSON format (an imported " +
+                                    "map brings its own, if its file holds them)."),
+    InspectRoute.Read("graph/nodes", "Graph nodes, short form (paged).", "offset", "limit"),
+    InspectRoute.Read("graph/node", "One graph node with its edges and the map areas that realize it. 'id' is a GUID.", "id"),
+    InspectRoute.Read("graph/edges", "Graph edges (paged).", "offset", "limit"),
+    InspectRoute.Read("graph/edge", "One graph edge with the map passages that realize it. 'id' is a GUID.", "id"),
+    InspectRoute.Read("map/objects", $"Map objects of one kind (paged; removed ones skipped unless asked). Kinds: {string.Join(", ", MapKinds)}. " +
+                                     $"'space' only with {string.Join(", ", KindsWithSpace)}.",
+                      "kind", "space", "includeRemoved", "offset", "limit"),
+    InspectRoute.Read("map/object", "One map object by id (table index for tables and strings, list index + 1 for pieces).", "kind", "id"),
+    InspectRoute.Read("map/cells", $"Cells of a 'box' x,y,z,sizeX,sizeY,sizeZ (non-empty unless asked; at most {MaxCellsScanned} cells scanned). " +
+                                   "'offset' skips cells that match.",
+                      "space", "box", "includeEmpty", "faces", "offset", "limit"),
+    InspectRoute.Read("map/cell", "One 'cell' x,y,z with its six faces, owning area and feature.", "space", "cell"),
+    InspectRoute.Read("map/chunks", "Chunks of a space with their revisions (paged).", "space", "offset", "limit"),
+  ];
+
   /// <summary>Routes of the endpoint, for the help answer; those of the areas included (see <see cref="InspectActions"/>).</summary>
   public static IReadOnlyList<DatInspectRoute> Routes { get; } =
   [
-    new("help", "This list.", null),
-    new("status", "Generation status: result, seed, completion, error, issue counts, run id, file an imported map came from, loop, " +
-                  "whether everything has settled, commands possible now.", null),
-    new("camera", "Main camera pose: Stride frame (machinima waypoints) and LevelGen frame (map data), plus a waypoint line.", null),
-    new("summary", "World overview: phase, steps, revisions, object counts, spaces.", null),
-    new("issues", "Validation issues of the run (paged).", "severity=error|warning, offset, limit"),
-    new("run-inputs", "Properties and generated configuration of the run, in the canonical LevelGen JSON format (an imported map brings its own, if its file holds them).", null),
-    new("graph/nodes", "Graph nodes, short form (paged).", "offset, limit"),
-    new("graph/node", "One graph node with its edges and the map areas that realize it.", "id (GUID)"),
-    new("graph/edges", "Graph edges (paged).", "offset, limit"),
-    new("graph/edge", "One graph edge with the map passages that realize it.", "id (GUID)"),
-    new("map/objects", "Map objects of one kind (paged; removed ones skipped unless asked). Kinds: " +
-                       string.Join(", ", MapKinds) + ".", "kind, space, includeRemoved, offset, limit"),
-    new("map/object", "One map object by id (table index for tables and strings, list index + 1 for pieces).", "kind, id"),
-    new("map/cells", $"Cells of a box (non-empty unless asked; at most {MaxCellsScanned} cells scanned).",
-        "space, box=x,y,z,sizeX,sizeY,sizeZ, includeEmpty, faces, limit"),
-    new("map/cell", "One cell with its six faces, owning area and feature.", "space, cell=x,y,z"),
-    new("map/chunks", "Chunks of a space with their revisions (paged).", "space, offset, limit"),
+    .. OwnRoutes.Select(route => route.ToHelp()),
     .. InspectActions.Routes.Select(route => route.ToHelp()),
   ];
 
@@ -98,6 +110,7 @@ public sealed class WorldInspector
 
     try
     {
+      OwnRoutes.FirstOrDefault(route => route.Name == request.Route)?.CheckParameters(request);
       object result = request.Route switch
       {
         "" or "help" => Routes,
@@ -352,12 +365,20 @@ public sealed class WorldInspector
   /// <param name="request">Request (<c>kind</c>, <c>space</c>, <c>includeRemoved</c>, paging).</param>
   /// <param name="map">Map.</param>
   /// <returns>Page of objects.</returns>
-  /// <exception cref="InspectException">Bad parameter.</exception>
+  /// <exception cref="InspectException">Bad parameter, no such space, or a kind whose objects lie in none.</exception>
   private static DatInspectPage MapObjects(InspectRequest request, LilMap map)
   {
     IReadOnlyList<MapItem> items = MapItems(request, map);
     bool includeRemoved = request.Bool("includeRemoved", false);
-    int? spaceId = request.Text("space") == null ? null : request.Int("space", 0);
+    int? spaceId = null;
+    if (request.Text("space") != null)
+    {
+      // An empty list would look as if there were no such objects.
+      string kind = NormalizeKind(request.Text("kind")!); // MapItems checked that it is given
+      if (!KindsWithSpace.Contains(kind))
+        throw new InspectException($"Parameter 'space' is possible only with {string.Join(", ", KindsWithSpace)}, not with '{request.Text("kind")}'.");
+      spaceId = RequireSpace(request, map).Id;
+    }
     List<MapItem> matching = items
       .Where(item => (includeRemoved || !item.Removed) && (spaceId == null || item.SpaceId == spaceId))
       .ToList();
@@ -423,7 +444,7 @@ public sealed class WorldInspector
   /// <summary>
   /// Reads the cells of a box.
   /// </summary>
-  /// <param name="request">Request (<c>space</c>, <c>box</c>, <c>includeEmpty</c>, <c>faces</c>, <c>limit</c>).</param>
+  /// <param name="request">Request (<c>space</c>, <c>box</c>, <c>includeEmpty</c>, <c>faces</c>, <c>offset</c>, <c>limit</c>).</param>
   /// <param name="map">Map.</param>
   /// <returns>Cells.</returns>
   /// <exception cref="InspectException">Bad parameter, box too large or outside the coordinate limits, or no such space.</exception>
@@ -436,6 +457,8 @@ public sealed class WorldInspector
 
     bool includeEmpty = request.Bool("includeEmpty", false);
     bool faces = request.Bool("faces", false);
+    int offset = request.Int("offset", 0);
+    if (offset < 0) throw new InspectException("Parameter 'offset' must not be negative.");
     int limit = request.Int("limit", DefaultCellLimit);
     if (limit < 1 || limit > MaxCellLimit)
       throw new InspectException($"Parameter 'limit' must be between 1 and {MaxCellLimit}.");
@@ -455,12 +478,12 @@ public sealed class WorldInspector
                          cell.Owner == 0 && (cell.Faces == null || cell.Faces.Count == 0);
           if (isEmpty && !includeEmpty) continue;
 
+          if (matching >= offset && cells.Count < limit) cells.Add(cell);
           matching++;
-          if (cells.Count < limit) cells.Add(cell);
         }
       }
     }
-    return new DatInspectCells(space.Id, box, matching, matching > cells.Count, cells);
+    return new DatInspectCells(space.Id, box, matching, offset, matching > (long)offset + cells.Count, cells);
   }
 
   /// <summary>

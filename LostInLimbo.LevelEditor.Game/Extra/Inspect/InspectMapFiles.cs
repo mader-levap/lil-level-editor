@@ -50,7 +50,6 @@ public sealed class InspectMapFiles : IInspectArea
   {
     ArgumentNullException.ThrowIfNull(route);
     ArgumentNullException.ThrowIfNull(request);
-    request.RefuseEmptyValues();
     string? folder = request.Query.ContainsKey("folder") ? request.AbsolutePath("folder") : null;
     await _gate.RunAsync(route.BlockedBy, () => InspectGate.Require(_host.FindUi())).ConfigureAwait(false);
 

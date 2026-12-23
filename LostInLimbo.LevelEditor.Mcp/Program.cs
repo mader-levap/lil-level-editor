@@ -11,8 +11,9 @@ builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogL
 builder.Services.AddSingleton(_ => new EditorInspectClient(EditorInspectClient.ResolveBaseAddress(
   Environment.GetEnvironmentVariable(EditorInspectClient.BaseAddressVariable))));
 builder.Services
-  .AddMcpServer()
+  .AddMcpServer(options => options.ServerInstructions = ServerGuide.Text)
   .WithStdioServerTransport()
-  .WithToolsFromAssembly();
+  .WithToolsFromAssembly()
+  .WithRequestFilters(filters => filters.AddCallToolFilter(ToolArgumentCheck.Filter));
 
 await builder.Build().RunAsync();

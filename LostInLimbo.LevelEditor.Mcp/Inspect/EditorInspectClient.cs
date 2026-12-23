@@ -30,9 +30,9 @@ public sealed class EditorInspectClient : IDisposable
 
   /// <summary>
   /// Longest wait for one answer. A command takes up to 15 s in the editor: 5 s until its follow-up and 10 s until the run
-  /// has ended (<c>InspectCommandTiming</c>); the rest is for an editor that is slow to react.
+  /// has ended (<c>InspectCommandTiming</c>). An editor that is slow to react adds up to 5 s at each of four points.
   /// </summary>
-  private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
+  private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(45);
 
   /// <summary>HTTP client bound to the endpoint.</summary>
   private readonly HttpClient _http;
@@ -75,7 +75,8 @@ public sealed class EditorInspectClient : IDisposable
   }
 
   /// <summary>
-  /// Builds the relative request address of a route and its parameters; parameters without a value are left out.
+  /// Builds the relative request address of a route and its parameters; those that are null are left out. An empty one is sent,
+  /// so that the editor refuses it instead of taking it for one that isn't given.
   /// </summary>
   /// <param name="route">Route, for example <c>graph/node</c>.</param>
   /// <param name="parameters">Parameters by name.</param>
@@ -83,7 +84,7 @@ public sealed class EditorInspectClient : IDisposable
   public static string BuildRequestUri(string route, IEnumerable<KeyValuePair<string, string?>> parameters)
   {
     string query = string.Join("&", parameters
-      .Where(parameter => !string.IsNullOrEmpty(parameter.Value))
+      .Where(parameter => parameter.Value != null)
       .Select(parameter => $"{Uri.EscapeDataString(parameter.Key)}={Uri.EscapeDataString(parameter.Value!)}"));
     return query.Length == 0 ? route : $"{route}?{query}";
   }
@@ -162,7 +163,13 @@ public sealed class EditorInspectClient : IDisposable
     {
       response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
-    catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+    catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+    {
+      throw new McpException(
+        $"The level editor did not answer '{route}' within {RequestTimeout.TotalSeconds:0} s. It may be busy and still carry out the " +
+        "request, so do not repeat it at once; ask status first.", exception);
+    }
+    catch (HttpRequestException exception)
     {
       throw new McpException(
         $"The level editor is not reachable at {_http.BaseAddress}: {exception.Message} " +

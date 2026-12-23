@@ -21,6 +21,7 @@ public sealed class InspectActionsTests
     ["import"] = [("path", @"C:\a.lilmap")],
     ["generation/loop"] = [("on", "true")],
     ["dialog/answer"] = [("id", "1"), ("answer", "confirm")],
+    ["menu/open"] = [("page", "Options")],
     ["set-view"] = [("debugOverlay", "true")],
     ["set-options"] = [("vSync", "false")],
     ["set-camera"] = [("yaw", "10")],
@@ -33,10 +34,10 @@ public sealed class InspectActionsTests
   };
 
   /// <summary>Changing routes that work while the main menu or a dialog is open.</summary>
-  private static readonly string[] PossibleWhileModal = ["export", "dialog/answer", "menu/close", "machinima/stop"];
+  private static readonly string[] PossibleWhileModal = ["export", "dialog/answer", "menu/close", "machinima/stop", "window/restore"];
 
   /// <summary>Changing routes that work while a machinima plays.</summary>
-  private static readonly string[] PossibleWhilePlaying = ["export", "dialog/answer", "menu/close", "machinima/stop"];
+  private static readonly string[] PossibleWhilePlaying = ["export", "dialog/answer", "menu/close", "machinima/stop", "window/restore"];
 
   /// <summary>Tools whose name does not follow from their route.</summary>
   private static readonly Dictionary<string, string> OtherToolNames = new() { ["export"] = "export_world", ["import"] = "import_world" };
@@ -182,5 +183,23 @@ public sealed class InspectActionsTests
     Assert.Equal(expected.Select(pair => pair.Tool).Order(), tools.Keys.Order());
     Assert.All(expected, pair => Assert.True(
       tools[pair.Tool].ReadOnly == (pair.Route.Method == InspectRequestGuard.ReadMethod), $"{pair.Tool}: ReadOnly is wrong."));
+  }
+
+  [Fact]
+  public void EveryTool_TakesTheParametersOfItsRoute()
+  {
+    // Arrange: Parameters of the tools by tool name.
+    Dictionary<string, string> tools = typeof(EditorInspectClient).Assembly.GetTypes().SelectMany(type => type.GetMethods())
+      .Where(method => method.GetCustomAttribute<McpServerToolAttribute>() != null)
+      .ToDictionary(method => method.GetCustomAttribute<McpServerToolAttribute>()!.Name ?? string.Empty,
+                    method => string.Join(", ", method.GetParameters()
+                      .Where(parameter => parameter.ParameterType != typeof(CancellationToken)).Select(parameter => parameter.Name).Order()));
+
+    // Act + Assert: The same names on both sides, so nothing the editor can do is out of reach.
+    Assert.All(WorldInspector.Routes.Where(route => route.Route != "help"), route =>
+    {
+      string tool = OtherToolNames.GetValueOrDefault(route.Route) ?? route.Route.Replace('/', '_').Replace('-', '_');
+      Assert.Equal(string.Join(", ", (route.Parameters?.Split(", ") ?? []).Order()), tools[tool]);
+    });
   }
 }

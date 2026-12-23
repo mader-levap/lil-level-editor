@@ -139,7 +139,7 @@ public sealed class WorldInspectTools
     "key and the sides others cover (hiddenSides, along the piece's own axes), table entries with their key. Removed objects (tombstones) are skipped unless asked.")]
   public Task<string> MapObjects(
     [Description("spaces, areas, openings, features, passages, portals, entities, objectLinks, pieces, strings, boundaryTypes, finishes or entityTypes.")] string kind,
-    [Description("Only objects in this space (kinds with a space: areas, openings, features, entities, pieces).")] int? space = null,
+    [Description("Only objects in this space. Possible only with areas, openings, features, entities and pieces.")] int? space = null,
     [Description("Also list removed objects.")] bool? includeRemoved = null,
     [Description("First item (default 0).")] int? offset = null,
     [Description("Page size (default 100, max 1000).")] int? limit = null,
@@ -165,22 +165,25 @@ public sealed class WorldInspectTools
   /// <param name="box">Box.</param>
   /// <param name="includeEmpty">Whether empty cells are returned.</param>
   /// <param name="faces">Whether faces are returned.</param>
+  /// <param name="offset">First matching cell.</param>
   /// <param name="limit">Most cells returned.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "map_cells", ReadOnly = true), Description(
     "Cells of a box in one space: fill, shape, material, feature and owning area per cell, in z, y, x order. " +
     "Empty cells (no fill, no owner) are skipped unless asked. At most 262144 cells are scanned per call; " +
-    "the box must lie within -8192 to 8192 on every axis.")]
+    "the box must lie within -8192 to 8192 on every axis. 'matching' counts all cells found; 'truncated' tells that more follow: " +
+    "ask again with a higher offset.")]
   public Task<string> MapCells(
     [Description("Space id (see summary).")] int space,
     [Description("Box as 'x,y,z,sizeX,sizeY,sizeZ' in cells.")] string box,
     [Description("Also return empty cells.")] bool? includeEmpty = null,
     [Description("Also return each cell's own non-empty -X, -Y, -Z faces (boundary type, finishes, opening).")] bool? faces = null,
+    [Description("Matching cells to skip (default 0).")] int? offset = null,
     [Description("Most cells returned (default 500, max 5000).")] int? limit = null,
     CancellationToken cancellationToken = default) =>
     _client.Get("map/cells", cancellationToken, ("space", Text(space)), ("box", box), ("includeEmpty", Text(includeEmpty)),
-        ("faces", Text(faces)), ("limit", Text(limit)));
+        ("faces", Text(faces)), ("offset", Text(offset)), ("limit", Text(limit)));
 
   /// <summary>One cell.</summary>
   /// <param name="space">Space id.</param>
@@ -218,7 +221,7 @@ public sealed class WorldInspectTools
   [McpServerTool(Name = "export_world", ReadOnly = false, Destructive = true), Description(
     "Writes the whole world as a map file (.lilmap, binary LevelGenWorldSerializer format), like the editor's Maps panel. The " +
     "extension is added to a name without it; the answer holds the final path. Fails when the file exists, unless 'overwrite' " +
-    "is true. The user sees the export in the editor's status log.")]
+    "is true. The user sees the export in the editor's status log. Works at any time, also while the menu or a dialog is open, or a machinima plays.")]
   public Task<string> ExportWorld(
     [Description("Absolute path of the file to write.")] string path,
     [Description("Replace the file when it exists (default false).")] bool? overwrite = null,

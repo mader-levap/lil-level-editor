@@ -211,7 +211,6 @@ public sealed class InspectCameraCommands : IInspectArea
   /// <exception cref="InspectException">Bad parameter.</exception>
   private Action ParseFrame(InspectRequest request)
   {
-    request.RefuseEmptyValues();
     (float? yaw, float? pitch) = ReadAngles(request);
     Func<BoundingBox> findBounds = ParseTarget(request);
     return () =>

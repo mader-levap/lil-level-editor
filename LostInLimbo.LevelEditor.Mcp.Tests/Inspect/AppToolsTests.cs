@@ -50,6 +50,17 @@ public sealed class AppToolsTests : IDisposable
   }
 
   [Fact]
+  public async Task RestoreWindow_PostsWithHeader()
+  {
+    // Act
+    await _tools.RestoreWindow();
+
+    // Assert
+    Assert.Equal((HttpMethod.Post, "window/restore", "1"),
+                 (_handler.LastMethod!, _handler.LastPathAndQuery, _handler.LastInspectHeader));
+  }
+
+  [Fact]
   public async Task Quit_PostsWithHeader()
   {
     // Act

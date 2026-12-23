@@ -303,6 +303,51 @@ public sealed class InspectCommandsTests : IDisposable
     Assert.Equal("Running", answer.GetProperty("status").GetProperty("result").GetString());
   }
 
+  /// <summary>
+  /// Creates a handler that gives up on the game thread quickly.
+  /// </summary>
+  /// <param name="settle">Longest wait for a command to finish.</param>
+  /// <returns>Handler.</returns>
+  private InspectActions ImpatientCommands(TimeSpan settle) => new(new InspectCommands(
+    new InspectGate(_editor.Queue, _editor.Host, TimeSpan.FromMilliseconds(100)), () => InspectSnapshot.Take(_levelGen, null), _editor.Host,
+    Timing with { Settle = settle }));
+
+  [Fact]
+  public async Task Wait_GameThreadStalls_GoesOnWaiting()
+  {
+    // Arrange: The command is accepted, then a big level is drawn: no frame for a while.
+    Control.IsSettled = false;
+    Task<InspectResponse> request = ImpatientCommands(TimeSpan.FromSeconds(30)).HandleAsync(InspectRequest.Create("generation/start"), _stopping.Token);
+    _editor.Queue.Pump();
+    await Task.Delay(400);
+
+    // Act: Drawn.
+    _levelGen.SetResult(EnGenResult.Finished);
+    Control.IsSettled = true;
+    JsonElement answer = Ok(await Pump(request));
+
+    // Assert: The caller learns how it ended, not that the editor was slow.
+    Assert.True(answer.GetProperty("settled").GetBoolean());
+    Assert.Equal([EnLevelGenCommand.Start], Control.Commands);
+  }
+
+  [Fact]
+  public async Task Wait_GameThreadHangs_TellsThatTheCommandWasAccepted()
+  {
+    // Arrange
+    Control.IsSettled = false;
+    Task<InspectResponse> request = ImpatientCommands(TimeSpan.FromMilliseconds(100)).HandleAsync(InspectRequest.Create("generation/start"), _stopping.Token);
+    _editor.Queue.Pump();
+
+    // Act: No frame anymore.
+    InspectResponse answer = await request;
+
+    // Assert: Otherwise the caller would give the command again.
+    Assert.Equal(InspectResponse.Unavailable, answer.StatusCode);
+    Assert.Contains("was accepted", answer.Json);
+    Assert.False(Control.HasListeners, "The handler must stop listening to the log.");
+  }
+
   [Theory]
   [InlineData("generation/start", "wait", "false")]
   [InlineData("generation/loop", "on", "true")]

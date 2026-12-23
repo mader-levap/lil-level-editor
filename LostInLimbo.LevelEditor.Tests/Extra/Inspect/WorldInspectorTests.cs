@@ -145,7 +145,7 @@ public sealed class WorldInspectorTests
       "export", "generation/start", "generation/step", "generation/pause", "generation/stop", "generation/clear",
       "generation/next", "set-forms", "status-log/clear", "generation/loop", "import", "dialog/answer", "menu/close", "set-view", "set-options",
       "set-camera", "camera/frame", "machinima/refresh", "machinima/select", "machinima/play", "machinima/stop", "machinima/delete",
-      "show-overlay", "editor/quit", "set-graph-view", "graph-view/move-node",
+      "show-overlay", "editor/quit", "menu/open", "window/restore", "set-graph-view", "graph-view/move-node",
     ];
     Assert.All(help.EnumerateArray(), route => Assert.Equal(
       post.Contains(route.GetProperty("route").GetString()) ? "POST" : "GET", route.GetProperty("method").GetString()));
@@ -161,6 +161,17 @@ public sealed class WorldInspectorTests
   {
     // Act + Assert: An unknown route names the help route.
     Assert.Contains("help", Fails(Ask(EmptySnapshot, "nope"), InspectResponse.NotFound));
+  }
+
+  [Theory]
+  [InlineData("issues", "severty", "error", "Unknown parameter 'severty'")]
+  [InlineData("status", "limit", "1", "no parameters")]
+  [InlineData("graph/nodes", "limit", "", "'limit' has no value")]
+  [InlineData("map/objects", "kinds", "areas", "Unknown parameter 'kinds'")]
+  public void BadParameter_IsBadRequest(string route, string name, string value, string message)
+  {
+    // Act + Assert: Refused with the reason, not answered as if it was not there.
+    Assert.Contains(message, Fails(Ask(Snapshot(), route, (name, value)), InspectResponse.BadRequest));
   }
 
   [Fact]
@@ -443,9 +454,9 @@ public sealed class WorldInspectorTests
   [Fact]
   public void MapObjects_SpaceFilter_KeepsOnlyThatSpace()
   {
-    // Act: Pieces of space 1 and of space 2.
+    // Act: Pieces of space 1, and openings, of which it has none.
     JsonElement inSpace = Ok(Ask(Snapshot(), "map/objects", ("kind", "pieces"), ("space", "1")));
-    JsonElement elsewhere = Ok(Ask(Snapshot(), "map/objects", ("kind", "pieces"), ("space", "2")));
+    JsonElement elsewhere = Ok(Ask(Snapshot(), "map/objects", ("kind", "openings"), ("space", "1")));
 
     // Assert: The piece is in space 1, with id 1 and its asset key resolved.
     Assert.Equal(1, inSpace.GetProperty("total").GetInt32());
@@ -456,6 +467,14 @@ public sealed class WorldInspectorTests
     // Assert: Its hidden sides are shown by name.
     Assert.Equal("MinX, MaxZ", piece.GetProperty("piece").GetProperty("hiddenSides").GetString());
     Assert.Equal(0, elsewhere.GetProperty("total").GetInt32());
+  }
+
+  [Fact]
+  public void MapObjects_SpaceThatCannotMatch_Refused()
+  {
+    // Act + Assert: An empty list would look like "there are none".
+    Assert.Contains("areas", Fails(Ask(Snapshot(), "map/objects", ("kind", "passages"), ("space", "1")), InspectResponse.BadRequest));
+    Assert.Contains("9", Fails(Ask(Snapshot(), "map/objects", ("kind", "areas"), ("space", "9")), InspectResponse.NotFound));
   }
 
   [Fact]
@@ -606,6 +625,22 @@ public sealed class WorldInspectorTests
     Assert.Equal(1, limited.GetProperty("cells").GetArrayLength());
     Assert.True(limited.GetProperty("truncated").GetBoolean());
     Assert.Equal(3, withEmpty.GetProperty("cells").GetArrayLength());
+  }
+
+  [Fact]
+  public void Cells_OffsetGoesOnWhereTheLimitCut()
+  {
+    // Act: The second of two cells, and past the end.
+    JsonElement second = Ok(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,2,1,1"), ("offset", "1"), ("limit", "1")));
+    JsonElement past = Ok(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,2,1,1"), ("offset", "2147483647")));
+
+    // Assert: All are counted; nothing follows.
+    Assert.Equal("[1,0,0]", Assert.Single(second.GetProperty("cells").EnumerateArray()).GetProperty("position").GetRawText());
+    Assert.Equal((2, 1), (second.GetProperty("matching").GetInt32(), second.GetProperty("offset").GetInt32()));
+    Assert.False(second.GetProperty("truncated").GetBoolean());
+    Assert.Equal((2, 0), (past.GetProperty("matching").GetInt32(), past.GetProperty("cells").GetArrayLength()));
+    Assert.False(past.GetProperty("truncated").GetBoolean());
+    Fails(Ask(Snapshot(), "map/cells", ("space", "1"), ("box", "0,0,0,2,1,1"), ("offset", "-1")), InspectResponse.BadRequest);
   }
 
   [Fact]

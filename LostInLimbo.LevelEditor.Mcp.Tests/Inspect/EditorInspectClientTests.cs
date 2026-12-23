@@ -66,14 +66,14 @@ public sealed class EditorInspectClientTests
   }
 
   [Fact]
-  public void BuildRequestUri_DropsMissingValuesAndEscapes()
+  public void BuildRequestUri_DropsOnlyMissingValuesAndEscapes()
   {
     // Act: A null, an empty and two real values, one needing escapes.
     string uri = EditorInspectClient.BuildRequestUri("export",
       Params(("a", null), ("b", ""), ("path", @"C:\x y\w.lilworld"), ("box", "1,2,3")));
 
-    // Assert: Only real values, escaped, in order.
-    Assert.Equal("export?path=C%3A%5Cx%20y%5Cw.lilworld&box=1%2C2%2C3", uri);
+    // Assert: Escaped, in order. The empty one is sent, so that the editor can refuse it.
+    Assert.Equal("export?b=&path=C%3A%5Cx%20y%5Cw.lilworld&box=1%2C2%2C3", uri);
   }
 
   #endregion
@@ -142,6 +142,21 @@ public sealed class EditorInspectClientTests
     Assert.Contains(BaseAddress.ToString(), exception.Message);
     Assert.Contains("Debug build", exception.Message);
     Assert.IsType<HttpRequestException>(exception.InnerException);
+  }
+
+  [Fact]
+  public async Task PostAsync_NoAnswerInTime_IsNotReportedAsUnreachable()
+  {
+    // Arrange: The editor runs, but is slow; HttpClient then cancels by itself.
+    using var client = new EditorInspectClient(BaseAddress, new FakeHttpHandler { TimeOut = true });
+
+    // Act
+    var exception = await Assert.ThrowsAsync<McpException>(() => client.PostAsync("export", Params(), CancellationToken.None));
+
+    // Assert: No advice to start it; the command may still be carried out.
+    Assert.DoesNotContain("not reachable", exception.Message);
+    Assert.Contains("did not answer", exception.Message);
+    Assert.Contains("status", exception.Message);
   }
 
   [Fact]

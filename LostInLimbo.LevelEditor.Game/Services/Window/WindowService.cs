@@ -38,6 +38,12 @@ public interface IWindowService
   DatWindowPlacement CapturePlacement();
 
   /// <summary>
+  /// Restores the minimized window. The window that has the focus keeps it.
+  /// </summary>
+  /// <returns>False when the window is not minimized, or the service is not attached to it yet.</returns>
+  bool Restore();
+
+  /// <summary>
   /// Whether <see cref="MonitorChanged"/> is raised. Off by default; turned on only while something shows
   /// monitor-dependent values (the Options panel). Turning it on does not raise the event.
   /// </summary>
@@ -196,6 +202,14 @@ public sealed class WindowService : GameServiceBase, IWindowService, IDisposable
 
     Int2 position = _framedPosition ?? _window.Position;
     return _placement.Capture(_window.IsMinimized, position.X, position.Y);
+  }
+
+  /// <inheritdoc />
+  public bool Restore()
+  {
+    if (_window is not { IsMinimized: true }) return false;
+    NativeWindowMethods.RestoreWithoutFocus(WindowHandle);
+    return true;
   }
 
   /// <summary>

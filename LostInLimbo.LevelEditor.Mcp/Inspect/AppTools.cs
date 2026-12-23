@@ -51,6 +51,15 @@ public sealed class AppTools
     CancellationToken cancellationToken = default) =>
     _client.Get("map-files", cancellationToken, ("folder", folder), ("offset", Text(offset)), ("limit", Text(limit)));
 
+  /// <summary>Restores the window.</summary>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "window_restore", ReadOnly = false, Destructive = false), Description(
+    "Restores the minimized window of the running editor, for example because screenshot needs it. It does not get the focus, but may " +
+    "cover other windows of the user. Always possible; fails with 409 when the window is not minimized (see app_info). Answers with the same as " +
+    "app_info.")]
+  public Task<string> RestoreWindow(CancellationToken cancellationToken = default) => _client.Post("window/restore", cancellationToken);
+
   /// <summary>Quits.</summary>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>

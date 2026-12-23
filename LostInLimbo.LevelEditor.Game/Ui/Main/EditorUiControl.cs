@@ -61,6 +61,16 @@ public sealed class EditorUiControl : IEditorUiControl
   }
 
   /// <inheritdoc />
+  public string? OpenMenu(EnMenuPage page)
+  {
+    if (_dialog.IsOpen) return $"Dialog {_dialog.Id} (\"{_dialog.Title}\") is open. Answer it first.";
+    if (_menu.Page != EnMenuPage.Closed) return $"The main menu is open already, on page {_menu.Page}. Close it first.";
+
+    _menu.Open(page);
+    return null;
+  }
+
+  /// <inheritdoc />
   public string? CloseMenu()
   {
     if (_menu.Page == EnMenuPage.Closed) return "The main menu is not open.";

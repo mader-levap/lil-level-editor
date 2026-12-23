@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
@@ -71,6 +72,35 @@ public sealed record InspectRequest(string Route, IReadOnlyDictionary<string, st
     }
     string route = (path ?? string.Empty).Trim('/').ToLowerInvariant();
     return new InspectRequest(route, parameters);
+  }
+
+  /// <summary>
+  /// Reads the parameters of a query string. What is ambiguous is refused, not guessed.
+  /// </summary>
+  /// <param name="query">Query string as parsed by .NET (already URL-decoded): the values of a repeated parameter are in one entry,
+  /// and a part without '=' has no name.</param>
+  /// <returns>Parameters.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="query"/> is null.</exception>
+  /// <exception cref="InspectException">A parameter is repeated, or has no name or no '='.</exception>
+  public static IReadOnlyList<KeyValuePair<string, string>> ReadQuery(NameValueCollection query)
+  {
+    ArgumentNullException.ThrowIfNull(query);
+    var parameters = new List<KeyValuePair<string, string>>();
+    for (int index = 0; index < query.Count; index++)
+    {
+      string? name = query.GetKey(index);
+      string[] values = query.GetValues(index) ?? [];
+      if (name == null)
+      {
+        if (Array.Find(values, value => value.Length > 0) is { } part)
+          throw new InspectException($"'{part}' in the query is no parameter. Write 'name=value'.");
+        continue; // two '&' in a row, or one at the end
+      }
+      if (name.Length == 0) throw new InspectException("The query holds a value without a name. Write 'name=value'.");
+      if (values.Length > 1) throw new InspectException($"Parameter '{name}' is given more than once.");
+      parameters.Add(new KeyValuePair<string, string>(name, values.Length > 0 ? values[0] : string.Empty));
+    }
+    return parameters;
   }
 
   /// <summary>

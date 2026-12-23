@@ -278,6 +278,23 @@ public sealed class WorldInspectServerTests : IAsyncLifetime
     Assert.Equal([0x89, (byte)'P', (byte)'N', (byte)'G'], (await answer.Content.ReadAsByteArrayAsync())[..4]);
   }
 
+  [Theory]
+  [InlineData("limit=1&limit=2", "limit")]
+  [InlineData("limit=1&LIMIT=1", "limit")]
+  [InlineData("limit", "limit")]
+  [InlineData("=5", "without a name")]
+  public async Task AmbiguousQuery_IsBadRequest(string query, string message)
+  {
+    // Act: A repeated parameter, one without a value, one without a name.
+    using HttpResponseMessage answer = await Send(HttpMethod.Get, $"http://localhost:{_server.Port}/status-log?{query}");
+
+    // Assert: Refused with a reason that names it as given.
+    string body = await answer.Content.ReadAsStringAsync();
+    Assert.Equal(HttpStatusCode.BadRequest, answer.StatusCode);
+    Assert.Contains(message, body);
+    Assert.DoesNotContain("1,2", body);
+  }
+
   [Fact]
   public async Task Status_PlainGet_Answered()
   {

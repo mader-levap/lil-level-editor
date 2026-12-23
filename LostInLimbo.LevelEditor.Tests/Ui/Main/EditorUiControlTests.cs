@@ -24,6 +24,9 @@ public sealed class EditorUiControlTests
     public bool IsBusy { get; set; }
 
     /// <inheritdoc />
+    public void Open(EnMenuPage page) => Page = page;
+
+    /// <inheritdoc />
     public void Close() => Page = EnMenuPage.Closed;
   }
 
@@ -153,6 +156,24 @@ public sealed class EditorUiControlTests
     Assert.Null(_ui.FindGraphView());
     _graphView = new FakeGraphView();
     Assert.Same(_graphView, _ui.FindGraphView());
+  }
+
+  [Fact]
+  public void OpenMenu_OnlyWhenNothingIsOpen()
+  {
+    // Act + Assert: A dialog without menu.
+    _dialog.OpenNotice("Settings", "Hm.");
+    Assert.Contains("Answer it first", _ui.OpenMenu(EnMenuPage.Maps));
+    Assert.Equal(EnMenuPage.Closed, _menu.Page);
+
+    // Act + Assert: Free.
+    _dialog.Confirm();
+    Assert.Null(_ui.OpenMenu(EnMenuPage.Maps));
+    Assert.Equal(EnMenuPage.Maps, _menu.Page);
+
+    // Act + Assert: Open already; the page stays.
+    Assert.Contains("Maps", _ui.OpenMenu(EnMenuPage.Options));
+    Assert.Equal(EnMenuPage.Maps, _menu.Page);
   }
 
   [Fact]

@@ -101,6 +101,34 @@ public sealed class InspectUiTests
     Assert.Empty(_editor.Ui.Calls);
   }
 
+  [Theory]
+  [InlineData("main", "Main")]
+  [InlineData("Options", "Options")]
+  [InlineData("MAPS", "Maps")]
+  public async Task OpenMenu_OnThePage(string name, string expected)
+  {
+    // Act
+    InspectResponse answer = await _editor.Send(_actions, "menu/open", ("page", name));
+
+    // Assert
+    Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
+    Assert.Equal([$"open menu {expected}"], _editor.Ui.Calls);
+  }
+
+  [Theory]
+  [InlineData(null)]
+  [InlineData("Closed")]
+  [InlineData("Quit")]
+  public async Task OpenMenu_NoPageToOpen_NothingDone(string? name)
+  {
+    // Act
+    InspectResponse answer = await _editor.Send(_actions, "menu/open", name == null ? [] : [("page", name)]);
+
+    // Assert
+    Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
+    Assert.Empty(_editor.Ui.Calls);
+  }
+
   [Fact]
   public async Task Refusal_IsConflictWithReason()
   {

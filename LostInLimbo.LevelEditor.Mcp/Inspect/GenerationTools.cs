@@ -160,7 +160,7 @@ public sealed class GenerationTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_loop", ReadOnly = false, Destructive = true), Description(
     "Switches the generation loop on or off. The loop generates one level after another with the next seed each time and ends " +
-    "by itself at the first failure. While it runs every other command is refused, so switch it off when done. Switching on " +
+    "by itself at the first failure. It counts up from the seed in the form, or from 0 when that is blank or not a number. While it runs every other command is refused, so switch it off when done. Switching on " +
     "answers at once; form values may be given only then." + AnswerNote)]
   public Task<string> Loop(
     [Description("true to start the loop, false to stop it.")] bool on,

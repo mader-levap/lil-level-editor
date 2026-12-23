@@ -1,4 +1,5 @@
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
+using LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer;
 
 namespace LostInLimbo.LevelEditor.Ui.Main;
@@ -39,6 +40,13 @@ public interface IEditorUiControl
   /// <param name="confirm">True for the confirming button, false for cancel (also closes a notice, like Esc).</param>
   /// <returns>Why it was refused: no dialog is open, or another one. Null when it was done.</returns>
   string? AnswerDialog(int id, bool confirm);
+
+  /// <summary>
+  /// Opens the main menu on a page.
+  /// </summary>
+  /// <param name="page">Page; not <see cref="EnMenuPage.Closed"/>.</param>
+  /// <returns>Why it was refused: the menu or a dialog is open already. Null when it was done.</returns>
+  string? OpenMenu(EnMenuPage page);
 
   /// <summary>
   /// Closes the main menu with all its panels; options that were not applied are dropped.

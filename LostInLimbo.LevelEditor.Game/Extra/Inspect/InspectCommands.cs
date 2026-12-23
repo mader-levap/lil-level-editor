@@ -79,8 +79,8 @@ public sealed class InspectCommands : IInspectArea
     Command(StopRoute, "Stops the running run, or discards a paused one.", "wait"),
     Command(ClearRoute, "Clears the generated map."),
     Command(NextRoute, "Generates a level like F5: with the seed in the form if it was not generated yet, otherwise with the next one.", "wait"),
-    // A loop counts up from its first seed, so it cannot start without one.
-    Command(LoopRoute, "Switches the generation loop on or off ('on', required).",
+    // A loop counts up from its first seed, so a random one makes no sense; it starts at 0 when the form holds no number.
+    Command(LoopRoute, "Switches the generation loop on or off ('on', required). It counts up from the seed, from 0 when that is no number.",
             ["on", .. InspectForms.Parameters.Where(name => name != InspectForms.RandomSeedParameter)]),
     Command(ImportRoute, "Shows a map file (absolute path) instead of the current level.", "path"),
   ];
@@ -134,7 +134,6 @@ public sealed class InspectCommands : IInspectArea
   {
     ArgumentNullException.ThrowIfNull(route);
     ArgumentNullException.ThrowIfNull(request);
-    request.RefuseEmptyValues();
     return await CarryOutAsync(Parse(request), route.BlockedBy, stopping).ConfigureAwait(false);
   }
 
@@ -279,18 +278,46 @@ public sealed class InspectCommands : IInspectArea
       {
         await Task.Delay(later.Delay, stopping).ConfigureAwait(false);
         // Announced with the start, so nothing opened meanwhile keeps it back.
-        followUp = await _gate.RunAsync(EnInspectBlock.None, () => GiveFollowUp(given, later, version)).ConfigureAwait(false);
+        followUp = await GiveLateFollowUpAsync(given, later, version).ConfigureAwait(false);
       }
 
       if (command.Wait) await WaitUntilSettledAsync(given, stopping).ConfigureAwait(false);
 
-      return await _gate.RunAsync(EnInspectBlock.None,
-        () => new DatInspectCommand(WorldInspector.Status(_takeSnapshot()), given.IsSettled, followUp, log.ToArray()))
-        .ConfigureAwait(false);
+      try
+      {
+        return await _gate.RunAsync(EnInspectBlock.None,
+          () => new DatInspectCommand(WorldInspector.Status(_takeSnapshot()), given.IsSettled, followUp, log.ToArray()))
+          .ConfigureAwait(false);
+      }
+      catch (TimeoutException)
+      {
+        throw new InspectException(
+          "The command was accepted, but the editor does not answer now, so what became of it is not known. Do not give it again; " +
+          "ask 'status' in a while.", InspectResponse.Unavailable);
+      }
     }
     finally
     {
       if (control != null) control.LogLineAdded -= addLine;
+    }
+  }
+
+  /// <summary>
+  /// Gives a follow-up that had to wait. Pool thread.
+  /// </summary>
+  /// <param name="control">Control.</param>
+  /// <param name="followUp">Follow-up.</param>
+  /// <param name="version">Command version right after the start.</param>
+  /// <returns>What became of it.</returns>
+  private async Task<DatInspectFollowUp> GiveLateFollowUpAsync(ILevelGenControl control, FollowUp followUp, long version)
+  {
+    try
+    {
+      return await _gate.RunAsync(EnInspectBlock.None, () => GiveFollowUp(control, followUp, version)).ConfigureAwait(false);
+    }
+    catch (TimeoutException)
+    {
+      return new DatInspectFollowUp(followUp.Name, false, "The editor did not answer in time.");
     }
   }
 
@@ -330,7 +357,8 @@ public sealed class InspectCommands : IInspectArea
   }
 
   /// <summary>
-  /// Waits until nothing is going on anymore, but not longer than <see cref="InspectCommandTiming.Settle"/>.
+  /// Waits until nothing is going on anymore, but not longer than <see cref="InspectCommandTiming.Settle"/>. A frame that takes
+  /// long, for example because a big level is drawn, is part of the wait and no failure: the command was accepted.
   /// </summary>
   /// <param name="control">Control.</param>
   /// <param name="stopping">Cancelled on shutdown.</param>
@@ -338,8 +366,16 @@ public sealed class InspectCommands : IInspectArea
   private async Task WaitUntilSettledAsync(ILevelGenControl control, CancellationToken stopping)
   {
     var clock = Stopwatch.StartNew();
-    while (!await _gate.RunAsync(EnInspectBlock.None, () => control.IsSettled).ConfigureAwait(false))
+    while (true)
     {
+      try
+      {
+        if (await _gate.RunAsync(EnInspectBlock.None, () => control.IsSettled).ConfigureAwait(false)) return;
+      }
+      catch (TimeoutException)
+      {
+        // Not settled as far as anyone knows.
+      }
       if (clock.Elapsed >= _timing.Settle) return;
       await Task.Delay(_timing.Poll, stopping).ConfigureAwait(false);
     }

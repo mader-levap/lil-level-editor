@@ -161,6 +161,18 @@ public sealed class GumMainMenu : IMainMenu
     _modalState.Set(this, true);
   }
 
+  /// <inheritdoc />
+  public void Open(EnMenuPage page)
+  {
+    if (page == EnMenuPage.Closed) throw new ArgumentOutOfRangeException(nameof(page), page, "Not a page to open.");
+    if (IsOpen) return;
+
+    Open();
+    if (!IsOpen) return; // not built yet
+    if (page == EnMenuPage.Maps) OpenMaps();
+    else if (page == EnMenuPage.Options) OpenOptions();
+  }
+
   /// <summary>
   /// Closes the menu: removes it from Gum's modal root and releases the modal state. Does
   /// nothing when already closed.

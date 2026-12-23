@@ -41,6 +41,25 @@ public sealed class InspectAppTests
   }
 
   [Fact]
+  public async Task Restore_OnlyAMinimizedWindow()
+  {
+    // Arrange: The user can do it at any time, too.
+    _editor.IsModalOpen = true;
+    _editor.Window.IsMinimized = true;
+
+    // Act + Assert: Restored, and described as it is now.
+    InspectResponse answer = await _editor.Send(_actions, "window/restore");
+    Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
+    Assert.False(_editor.Window.IsMinimized);
+    Assert.Contains("windowWidth", answer.Json);
+
+    // Act + Assert: Nothing to restore.
+    answer = await _editor.Send(_actions, "window/restore");
+    Assert.Equal(InspectResponse.Conflict, answer.StatusCode);
+    Assert.Contains("not minimized", answer.Json);
+  }
+
+  [Fact]
   public async Task Quit_OnlyAfterTheAnswer()
   {
     // Act

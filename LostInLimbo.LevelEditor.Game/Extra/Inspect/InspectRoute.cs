@@ -70,11 +70,11 @@ public sealed record InspectRoute(
     Method);
 
   /// <summary>
-  /// Refuses unknown parameters.
+  /// Refuses unknown parameters, and empty ones, which would be taken for ones that aren't given.
   /// </summary>
   /// <param name="request">Request.</param>
   /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
-  /// <exception cref="InspectException">Unknown parameter.</exception>
+  /// <exception cref="InspectException">Unknown or empty parameter.</exception>
   public void CheckParameters(InspectRequest request)
   {
     ArgumentNullException.ThrowIfNull(request);
@@ -84,5 +84,6 @@ public sealed record InspectRoute(
       string known = Parameters.Count > 0 ? string.Join(", ", Parameters) : "no parameters";
       throw new InspectException($"Unknown parameter '{name}' for '{Name}'. It takes {known}.");
     }
+    request.RefuseEmptyValues();
   }
 }

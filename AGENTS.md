@@ -246,7 +246,7 @@ An imported map is held by `LevelGenService` (`Imported()`):
 
 ### World inspection
 
-Debug builds of the editor serve the generated world on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; local clients only, try `/help`). Reading routes cover status, main camera pose (Stride and LevelGen frames), summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell and chunks. Lists are paged (`offset`, `limit`). Other routes operate the editor as the user does: generation (start, step, pause, stop, clear, next seed, loop), the generation forms, the status log, map import and export, dialogs and the main menu, overlays, the picture of the level graph, what the 3D view shows, camera, options, machinima, map folders, quitting.
+Debug builds of the editor serve the generated world on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; local clients only, try `/help`). Reading routes cover status, main camera pose (Stride and LevelGen frames), summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell and chunks. Lists are paged (`offset`, `limit`). Other routes operate the editor as the user does: generation (start, step, pause, stop, clear, next seed, loop), the generation forms, the status log, map import and export, dialogs, opening and closing the main menu, overlays, the picture of the level graph, what the 3D view shows, camera, options, machinima, map folders, restoring the minimized window, quitting.
 
 - With Claude Code, the `lil-editor` MCP server (`.mcp.json` → `LostInLimbo.LevelEditor.Mcp`) exposes the same routes as tools; the editor must be running. Override the address with `LIL_INSPECT_URL`.
 - Claude Code starts the server with each session and builds it into `Bin/McpServer/`, apart from the normal build output, so the running server never locks files that `dotnet build` writes. Code changes to the server take effect after it is restarted (`/mcp`).
@@ -257,7 +257,9 @@ Debug builds of the editor serve the generated world on `http://localhost:47811/
 
 Developing endpoints (what a tool does for its caller belongs in the tool's description, not here):
 
-- To add a route: put it into the `AllRoutes` of its area and add the matching tool in `LostInLimbo.LevelEditor.Mcp/Inspect/`. A tool is named like its route, with `_` for `/` and `-`. `InspectActionsTests` checks every route for its tool and for what blocks it.
+- To add a route: put it into the `AllRoutes` of its area (`OwnRoutes` in `WorldInspector`) and add the matching tool in `LostInLimbo.LevelEditor.Mcp/Inspect/`. A tool is named like its route, with `_` for `/` and `-`. `InspectActionsTests` checks every route for its tool, its parameters and for what blocks it.
+- Unknown, missing and wrongly typed tool arguments are refused by the MCP server (`ToolArgumentCheck`), because the SDK drops unknown ones silently. The editor checks parameters again (`InspectRoute.CheckParameters`), because `curl` does not go through the server.
+- What a client should know before it uses any tool belongs in `ServerGuide`.
 - Queries about the world live in `WorldInspector`, everything else in areas (`IInspectArea`), listed in `InspectActions`. Areas are engine-free and tested; they reach the UI only through control interfaces (`ILevelGenControl`, `IEditorUiControl`, `IGraphViewControl`).
 - Generation commands go only through `ILevelGenControl`. Never call the commands of `ILevelGenService` directly: buttons, forms, camera and status log would not follow.
 - Read and check all parameters before changing anything, so that a refused request changes nothing.

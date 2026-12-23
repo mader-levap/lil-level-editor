@@ -30,6 +30,12 @@ public interface IMainMenu
   bool IsBusy { get; }
 
   /// <summary>
+  /// Opens the menu on a page. Does nothing when it is open already.
+  /// </summary>
+  /// <param name="page">Page; not <see cref="EnMenuPage.Closed"/>.</param>
+  void Open(EnMenuPage page);
+
+  /// <summary>
   /// Closes the menu and its panels. Does nothing when it is closed.
   /// </summary>
   void Close();

@@ -53,7 +53,7 @@ public sealed class InspectHost
   /// <summary>Gets the options of the Options panel.</summary>
   public required IOptionsService Options { get; init; }
 
-  /// <summary>Gets the editor window, for the sizes to choose from.</summary>
+  /// <summary>Gets the editor window: the sizes to choose from, and restoring it.</summary>
   public required IWindowService Window { get; init; }
 
   /// <summary>Tells whether the main menu or a dialog is open.</summary>

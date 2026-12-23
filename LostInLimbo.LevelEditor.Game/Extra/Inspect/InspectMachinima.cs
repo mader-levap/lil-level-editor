@@ -119,7 +119,6 @@ public sealed class InspectMachinima : IInspectArea
   /// <exception cref="InspectException">Bad parameter.</exception>
   private Action Parse(InspectRequest request)
   {
-    request.RefuseEmptyValues();
     switch (request.Route)
     {
       case RefreshRoute:

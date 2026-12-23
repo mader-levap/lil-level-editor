@@ -184,9 +184,10 @@ public sealed record DatInspectFace(
 /// <param name="SpaceId">Space.</param>
 /// <param name="Box">Queried box.</param>
 /// <param name="Matching">Number of cells that matched (non-empty, or all when empty cells were asked).</param>
-/// <param name="Truncated">Whether more cells matched than were returned.</param>
+/// <param name="Offset">Number of matching cells skipped.</param>
+/// <param name="Truncated">Whether more matching cells follow the returned ones.</param>
 /// <param name="Cells">Returned cells, in z, y, x order.</param>
-public sealed record DatInspectCells(int SpaceId, LilBox Box, int Matching, bool Truncated, IReadOnlyList<DatInspectCell> Cells);
+public sealed record DatInspectCells(int SpaceId, LilBox Box, int Matching, int Offset, bool Truncated, IReadOnlyList<DatInspectCell> Cells);
 
 /// <summary>A chunk of a space.</summary>
 /// <param name="Key">Chunk key.</param>

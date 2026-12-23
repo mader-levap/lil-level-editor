@@ -78,7 +78,7 @@ public sealed class InspectScreenshot : IInspectArea
       {
         IScreenshotSource source = InspectGate.Require(_host.FindScreenshots());
         if (source.IsMinimized)
-          throw new InspectException("The editor's window is minimized, so nothing is drawn.", InspectResponse.Conflict);
+          throw new InspectException($"The editor's window is minimized, so nothing is drawn. '{InspectApp.RestoreRoute}' restores it.", InspectResponse.Conflict);
         givingUp.CancelAfter(_frameTimeout);
         return source.CaptureAsync(withUi, givingUp.Token);
       }).ConfigureAwait(false);

@@ -26,6 +26,9 @@ public sealed class InspectExport : IInspectArea
       "An existing file is replaced only with 'overwrite'. 'path' must be absolute.", EnInspectBlock.None, "path", "overwrite"),
   ];
 
+  /// <summary>How often to try to tell the user about the file, each time as long as the gate waits.</summary>
+  private const int ReportAttempts = 3;
+
   /// <summary>Way to the game thread.</summary>
   private readonly InspectGate _gate;
 
@@ -67,12 +70,33 @@ public sealed class InspectExport : IInspectArea
     }).ConfigureAwait(false);
 
     long bytes = Write(path, world, overwrite);
-    await _gate.RunAsync(EnInspectBlock.None, () =>
-    {
-      _host.FindLevelGen()?.ReportToolExport(path);
-      return true;
-    }).ConfigureAwait(false);
+    await ReportAsync(path).ConfigureAwait(false);
     return new DatInspectExport(path, bytes);
+  }
+
+  /// <summary>
+  /// Tells the user about the written file. The file is there, so an editor that does not react is no failure of the export.
+  /// </summary>
+  /// <param name="path">File.</param>
+  /// <returns>Task that ends when the user was told, or could not be.</returns>
+  private async Task ReportAsync(string path)
+  {
+    for (int attempt = 0; attempt < ReportAttempts; attempt++)
+    {
+      try
+      {
+        await _gate.RunAsync(EnInspectBlock.None, () =>
+        {
+          _host.FindLevelGen()?.ReportToolExport(path);
+          return true;
+        }).ConfigureAwait(false);
+        return;
+      }
+      catch (TimeoutException)
+      {
+        // Work given up is never done later, so another try cannot report twice.
+      }
+    }
   }
 
   /// <summary>

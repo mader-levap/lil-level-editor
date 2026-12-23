@@ -7,7 +7,7 @@ using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
 /// <summary>
-/// Tells about the application itself, and quits it.
+/// Tells about the application itself, restores its minimized window, and quits it.
 /// </summary>
 public sealed class InspectApp : IInspectArea
 {
@@ -17,12 +17,18 @@ public sealed class InspectApp : IInspectArea
   /// <summary>Route that quits.</summary>
   public const string QuitRoute = "editor/quit";
 
+  /// <summary>Route that restores the minimized window.</summary>
+  public const string RestoreRoute = "window/restore";
+
   /// <summary>Gets the routes of this area.</summary>
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
     InspectRoute.Read(InfoRoute, "Name, version and build, frame rate, size and state of the window, UI scale."),
     InspectRoute.Change(QuitRoute, "Closes the editor, like Quit in the main menu. Settings are saved, the level is not.",
                         EnInspectBlock.Busy),
+    // The taskbar works for the user at any time, too.
+    InspectRoute.Change(RestoreRoute, $"Restores the minimized window, without giving it the focus. Answers like '{InfoRoute}'.",
+                        EnInspectBlock.None),
   ];
 
   /// <summary>Way to the game thread.</summary>
@@ -54,6 +60,8 @@ public sealed class InspectApp : IInspectArea
     return _gate.RunAsync<object>(route.BlockedBy, () =>
     {
       InspectGate.Require(_host.FindUi()); // it saves the settings on exit
+      if (request.Route == RestoreRoute && !_host.Window.Restore())
+        throw new InspectException("The window is not minimized.", InspectResponse.Conflict);
       return request.Route == QuitRoute
         ? new InspectLastAnswer(new DatInspectQuit(true), QuitAsync)
         : _host.ReadApp();

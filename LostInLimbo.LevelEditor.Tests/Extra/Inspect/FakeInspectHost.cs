@@ -13,6 +13,7 @@ using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Services.SystemInfo.Data;
 using LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
+using LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Layouts;
@@ -228,6 +229,17 @@ internal sealed class FakeSceneLighting : ISceneLightingService
 /// </summary>
 internal sealed class FakeWindowService : IWindowService
 {
+  /// <summary>Whether the window is minimized.</summary>
+  public bool IsMinimized { get; set; }
+
+  /// <inheritdoc />
+  public bool Restore()
+  {
+    bool wasMinimized = IsMinimized;
+    IsMinimized = false;
+    return wasMinimized;
+  }
+
   /// <inheritdoc />
   public bool IsMonitorTrackingEnabled { get; set; }
 
@@ -301,6 +313,13 @@ internal sealed class FakeEditorUiControl : IEditorUiControl
   public string? AnswerDialog(int id, bool confirm)
   {
     Calls.Add($"answer {id} {confirm}");
+    return Refusal;
+  }
+
+  /// <inheritdoc />
+  public string? OpenMenu(EnMenuPage page)
+  {
+    Calls.Add($"open menu {page}");
     return Refusal;
   }
 

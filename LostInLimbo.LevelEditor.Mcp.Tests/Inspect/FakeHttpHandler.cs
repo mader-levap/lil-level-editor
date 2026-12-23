@@ -22,6 +22,9 @@ internal sealed class FakeHttpHandler : HttpMessageHandler
   /// <summary>Whether requests fail as if the connection was refused.</summary>
   public bool RefuseConnection { get; set; }
 
+  /// <summary>Whether requests fail as if no answer came in time.</summary>
+  public bool TimeOut { get; set; }
+
   /// <summary>Absolute addresses of the requests, in order.</summary>
   public List<Uri> Requests { get; } = [];
 
@@ -42,6 +45,8 @@ internal sealed class FakeHttpHandler : HttpMessageHandler
     LastMethod = request.Method;
     LastInspectHeader = request.Headers.TryGetValues("X-Lil-Inspect", out IEnumerable<string>? values) ? values.Single() : null;
     if (RefuseConnection) throw new HttpRequestException("Connection refused (fake).");
+
+    if (TimeOut) throw new TaskCanceledException("Timeout (fake).", new TimeoutException());
 
     if (Picture != null)
     {

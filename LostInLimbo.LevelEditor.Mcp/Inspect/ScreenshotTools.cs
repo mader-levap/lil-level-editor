@@ -32,7 +32,7 @@ public sealed class ScreenshotTools
   /// <returns>Picture.</returns>
   [McpServerTool(Name = "screenshot", ReadOnly = true), Description(
     "Picture of what the running editor shows right now: the 3D view with the UI over it. Works while the window is behind " +
-    "others, not while it is minimized. After a change of the lighting the brightness needs a moment to adapt.")]
+    "others, not while it is minimized (window_restore helps). After a change of the lighting the brightness needs a moment to adapt.")]
   public async Task<ContentBlock> Screenshot(
     [Description("Whether the UI is in the picture (default true). Without it the labels in the level are missing, too.")] bool? ui = null,
     [Description("Largest width in pixels, 100 to 7680 (default 1600). A wider picture is made smaller, a narrower one stays.")] int? maxWidth = null,

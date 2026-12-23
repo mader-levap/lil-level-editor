@@ -22,6 +22,9 @@ internal static class NativeWindowMethods
   /// <summary>SetWindowPos: do not activate the window.</summary>
   private const uint SwpNoActivate = 0x0010;
 
+  /// <summary>SW_SHOWNOACTIVATE: show the window at its last size and position, also a minimized one, without activating it.</summary>
+  private const int SwShowNoActivate = 4;
+
   /// <summary>MONITOR_DEFAULTTONEAREST: the monitor nearest to the window when it is on none.</summary>
   private const uint MonitorDefaultToNearest = 0x00000002;
 
@@ -37,6 +40,15 @@ internal static class NativeWindowMethods
   {
     if (handle == IntPtr.Zero || !GetClientRect(handle, out Rect client)) return null;
     return new WindowSize(client.Right - client.Left, client.Bottom - client.Top);
+  }
+
+  /// <summary>
+  /// Restores a minimized window without taking the focus from the window that has it.
+  /// </summary>
+  /// <param name="handle">Window handle; nothing happens for zero.</param>
+  public static void RestoreWithoutFocus(IntPtr handle)
+  {
+    if (handle != IntPtr.Zero) ShowWindow(handle, SwShowNoActivate);
   }
 
   /// <summary>
@@ -323,6 +335,14 @@ internal static class NativeWindowMethods
   [DllImport("user32.dll")]
   [return: MarshalAs(UnmanagedType.Bool)]
   private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+
+  /// <summary>Shows, hides, minimizes or restores a window.</summary>
+  /// <param name="hwnd">Window handle.</param>
+  /// <param name="command">SW_* command.</param>
+  /// <returns>Whether the window was visible before.</returns>
+  [DllImport("user32.dll")]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  private static extern bool ShowWindow(IntPtr hwnd, int command);
 
   /// <summary>Changes a window's size, position or Z order.</summary>
   /// <param name="hwnd">Window handle.</param>

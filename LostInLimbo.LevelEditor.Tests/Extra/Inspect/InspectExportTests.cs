@@ -72,6 +72,25 @@ public sealed class InspectExportTests : IDisposable
   }
 
   [Fact]
+  public async Task GameThreadHangsAfterwards_StillAnswersWithTheFile()
+  {
+    // Arrange: One frame to read the world, none to write to the status log.
+    string path = Path.Combine(_folder, "a.lilmap");
+    var actions = new InspectActions(new InspectExport(
+      new InspectGate(_editor.Queue, _editor.Host, TimeSpan.FromMilliseconds(100)), () => InspectSnapshot.Take(_levelGen, null), _editor.Host));
+    Task<InspectResponse> request = actions.HandleAsync(
+      InspectRequest.Create("export", [new KeyValuePair<string, string>("path", path)]), CancellationToken.None);
+
+    // Act
+    _editor.Queue.Pump();
+    InspectResponse answer = await request;
+
+    // Assert: The file is there, so it is no failure.
+    Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
+    Assert.True(File.Exists(path));
+  }
+
+  [Fact]
   public async Task ExistingFile_ReplacedOnlyOnRequest()
   {
     // Arrange: A file the caller names without its extension.

@@ -48,6 +48,19 @@ public sealed class EditorUiTools
     CancellationToken cancellationToken = default) =>
     _client.Post("dialog/answer", cancellationToken, ("id", Text(id)), ("answer", answer));
 
+  /// <summary>Opens the main menu.</summary>
+  /// <param name="page">Page.</param>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "menu_open", ReadOnly = false, Destructive = false), Description(
+    "Opens the main menu of the running editor on one of its pages, for a screenshot of it or for the user. Not needed for anything " +
+    "else: options, maps and quitting have their own tools, which are refused while the menu is open, like all other changes. So close " +
+    "it with menu_close afterwards, also to go to another page. Refused while the menu or a dialog is open, or a machinima plays. " +
+    "Answers with the same as ui_state.")]
+  public Task<string> OpenMenu(
+    [Description("Main (the menu's own buttons), Options or Maps.")] string page,
+    CancellationToken cancellationToken = default) => _client.Post("menu/open", cancellationToken, ("page", page));
+
   /// <summary>Closes the main menu.</summary>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>

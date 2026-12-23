@@ -88,8 +88,8 @@ public sealed class WorldInspectToolsTests : IDisposable
     // Act + Assert: Commas in box and cell are escaped; options by the editor's names.
     Assert.Equal("map/cells?space=1&box=0%2C0%2C0%2C4%2C4%2C4",
       await Requested(tools => tools.MapCells(1, "0,0,0,4,4,4")));
-    Assert.Equal("map/cells?space=1&box=0%2C0%2C0%2C1%2C1%2C1&includeEmpty=true&faces=true&limit=9",
-      await Requested(tools => tools.MapCells(1, "0,0,0,1,1,1", includeEmpty: true, faces: true, limit: 9)));
+    Assert.Equal("map/cells?space=1&box=0%2C0%2C0%2C1%2C1%2C1&includeEmpty=true&faces=true&offset=18&limit=9",
+      await Requested(tools => tools.MapCells(1, "0,0,0,1,1,1", includeEmpty: true, faces: true, offset: 18, limit: 9)));
     Assert.Equal("map/cell?space=1&cell=-4%2C-6%2C-1", await Requested(tools => tools.MapCell(1, "-4,-6,-1")));
   }
 

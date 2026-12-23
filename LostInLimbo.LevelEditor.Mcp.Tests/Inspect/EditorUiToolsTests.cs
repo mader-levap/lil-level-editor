@@ -47,6 +47,11 @@ public sealed class EditorUiToolsTests : IDisposable
     Assert.Equal((HttpMethod.Post, "dialog/answer?id=3&answer=confirm", "1"),
                  (_handler.LastMethod!, _handler.LastPathAndQuery, _handler.LastInspectHeader));
 
+    // Act + Assert: The menu is opened on a page.
+    await _tools.OpenMenu("Options");
+    Assert.Equal((HttpMethod.Post, "menu/open?page=Options", "1"),
+                 (_handler.LastMethod!, _handler.LastPathAndQuery, _handler.LastInspectHeader));
+
     // Act + Assert: Closing the menu needs nothing.
     await _tools.CloseMenu();
     Assert.Equal((HttpMethod.Post, "menu/close", "1"),

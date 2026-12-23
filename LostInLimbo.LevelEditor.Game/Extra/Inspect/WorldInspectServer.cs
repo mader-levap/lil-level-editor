@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -190,7 +188,7 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
       }
       else
       {
-        InspectRequest request = InspectRequest.Create(httpRequest.Url?.AbsolutePath, QueryOf(httpRequest.QueryString));
+        InspectRequest request = InspectRequest.Create(httpRequest.Url?.AbsolutePath);
         InspectResponse? refusal = InspectRequestGuard.Check(
           httpRequest.HttpMethod, request.Route, Port, httpRequest.Headers["Origin"], httpRequest.Headers["Sec-Fetch-Site"],
           httpRequest.Headers[InspectRequestGuard.HeaderName]);
@@ -201,16 +199,16 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
             context.Response.Headers["Allow"] = WorldInspector.MethodOf(request.Route);
           response = refusal;
         }
-        else if (_actions.Handles(request.Route))
-        {
-          response = await _actions.HandleAsync(request, stopping).ConfigureAwait(false);
-        }
         else
         {
-          InspectSnapshot snapshot = await _gameThread.Run(TakeSnapshot, GameThreadTimeout).ConfigureAwait(false);
-          response = _inspector.Handle(request, snapshot);
+          request = InspectRequest.Create(request.Route, InspectRequest.ReadQuery(httpRequest.QueryString));
+          response = await AnswerAsync(request, stopping).ConfigureAwait(false);
         }
       }
+    }
+    catch (InspectException exception)
+    {
+      response = InspectResponse.Error(exception.StatusCode, exception.Message);
     }
     catch (TimeoutException)
     {
@@ -230,6 +228,19 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
 
     await WriteAsync(context, response).ConfigureAwait(false);
     if (response.AfterSent != null) await RunAfterSentAsync(response.AfterSent).ConfigureAwait(false);
+  }
+
+  /// <summary>
+  /// Passes a request on to whoever answers its route.
+  /// </summary>
+  /// <param name="request">Request.</param>
+  /// <param name="stopping">Cancelled on shutdown.</param>
+  /// <returns>Answer.</returns>
+  private async Task<InspectResponse> AnswerAsync(InspectRequest request, CancellationToken stopping)
+  {
+    if (_actions.Handles(request.Route)) return await _actions.HandleAsync(request, stopping).ConfigureAwait(false);
+    InspectSnapshot snapshot = await _gameThread.Run(TakeSnapshot, GameThreadTimeout).ConfigureAwait(false);
+    return _inspector.Handle(request, snapshot);
   }
 
   /// <summary>
@@ -273,20 +284,6 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
     {
       // The client went away or the editor is closing; nobody is left to tell.
       Log.Verbose($"World inspection: could not send the answer - {exception.Message}");
-    }
-  }
-
-  /// <summary>
-  /// Converts the query string collection (already URL-decoded) into pairs; parameters without a name are skipped.
-  /// </summary>
-  /// <param name="query">Query string collection.</param>
-  /// <returns>Parameters.</returns>
-  private static IEnumerable<KeyValuePair<string, string>> QueryOf(NameValueCollection query)
-  {
-    foreach (string? key in query.AllKeys)
-    {
-      if (key == null) continue;
-      yield return new KeyValuePair<string, string>(key, query[key] ?? string.Empty);
     }
   }
 
