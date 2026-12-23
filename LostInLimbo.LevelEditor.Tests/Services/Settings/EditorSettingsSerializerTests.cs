@@ -24,7 +24,7 @@ public sealed class EditorSettingsSerializerTests
     Options = DatOptions.Default with
     {
       Controls = DatControlsOptions.Default with { MouseSensitivityX = 1.5f, MouseSensitivityY = 0.5f },
-      Graphics = new DatGraphicsOptions { WindowMode = EnWindowMode.Borderless, WindowedWidth = 1600, WindowedHeight = 900 },
+      Graphics = new DatGraphicsOptions { WindowMode = EnWindowMode.Borderless, WindowedWidth = 1600, WindowedHeight = 900, FpsCap = 144, LimitOnDefocus = false, VSync = false },
     },
     Window = new DatWindowPlacement { X = -1200, Y = 40 },
     Camera = new DatCameraPose
@@ -293,6 +293,24 @@ public sealed class EditorSettingsSerializerTests
 
     // Assert: Nearest offered value, 150 %.
     Assert.Equal(150, result.Options.Graphics.UiScalePercent);
+  }
+
+  /// <summary>
+  /// Verifies that the frame rate options are read under their JSON names, and that those missing keep their defaults.
+  /// </summary>
+  [Fact]
+  public void Deserialize_FrameRate_ReadAndMissingKeepDefaults()
+  {
+    // Arrange: No cap and no limit without focus; VSync is missing.
+    const string json = """{ "settingsVersion": 1, "options": { "graphics": { "fpsCap": 0, "limitOnDefocus": false } } }""";
+
+    // Act: Read.
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
+
+    // Assert: Read values, VSync on.
+    Assert.Equal(DatGraphicsOptions.NoFpsCap, result.Options.Graphics.FpsCap);
+    Assert.False(result.Options.Graphics.LimitOnDefocus, "Limit on defocus was not read.");
+    Assert.True(result.Options.Graphics.VSync, "Missing VSync should keep its default.");
   }
 
   /// <summary>

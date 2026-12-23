@@ -5,7 +5,7 @@ using System.Linq;
 namespace LostInLimbo.LevelEditor.Services.Options.Data;
 
 /// <summary>
-/// Graphics options (Options panel, Graphics tab): window mode and windowed size.
+/// Graphics options (Options panel, Graphics tab): window mode, windowed size, frame rate and UI scale.
 /// </summary>
 /// <remarks>
 /// Init properties with defaults (not a positional record), so a member missing from the settings file keeps its
@@ -37,6 +37,15 @@ public sealed record DatGraphicsOptions
   /// <summary>UI scale values offered, in percent; <see cref="AutoUiScale"/> first, up to <see cref="MaxUiScalePercent"/>.</summary>
   public static IReadOnlyList<int> UiScaleChoices { get; } = [AutoUiScale, 100, 125, 150, MaxUiScalePercent];
 
+  /// <summary>FPS cap value meaning "no cap".</summary>
+  public const int NoFpsCap = 0;
+
+  /// <summary>Default FPS cap.</summary>
+  public const int DefaultFpsCap = 60;
+
+  /// <summary>FPS caps offered, in frames per second; <see cref="NoFpsCap"/> first.</summary>
+  public static IReadOnlyList<int> FpsCapChoices { get; } = [NoFpsCap, 30, DefaultFpsCap, 75, 90, 120, 144, 165, 240];
+
   /// <summary>Default graphics options.</summary>
   public static DatGraphicsOptions Default { get; } = new();
 
@@ -49,13 +58,25 @@ public sealed record DatGraphicsOptions
   /// <summary>Client height of the window in <see cref="EnWindowMode.Windowed"/> mode, in pixels.</summary>
   public int WindowedHeight { get; init; } = DefaultWindowedHeight;
 
+  /// <summary>
+  /// Highest frame rate in frames per second, one of <see cref="FpsCapChoices"/>; <see cref="NoFpsCap"/> for none. With
+  /// <see cref="VSync"/> it is also never higher than the monitor's refresh rate.
+  /// </summary>
+  public int FpsCap { get; init; } = DefaultFpsCap;
+
+  /// <summary>Whether the frame rate is kept low while another window has the focus. A minimized window is always limited.</summary>
+  public bool LimitOnDefocus { get; init; } = true;
+
+  /// <summary>Whether each frame waits for the monitor, so the image does not tear.</summary>
+  public bool VSync { get; init; } = true;
+
   /// <summary>Scale of the user interface in percent, one of <see cref="UiScaleChoices"/>; <see cref="AutoUiScale"/> follows Windows.</summary>
   public int UiScalePercent { get; init; } = AutoUiScale;
 
   /// <summary>
   /// Returns a copy with every value in its allowed range: an unknown window mode becomes
-  /// <see cref="EnWindowMode.Windowed"/>, sizes are clamped, and a UI scale that is not offered becomes the nearest
-  /// offered one (zero or less: <see cref="AutoUiScale"/>).
+  /// <see cref="EnWindowMode.Windowed"/>, sizes are clamped, and an FPS cap or UI scale that is not offered becomes the
+  /// nearest offered one (zero or less: <see cref="NoFpsCap"/>, <see cref="AutoUiScale"/>).
   /// </summary>
   /// <returns>Valid options.</returns>
   public DatGraphicsOptions Sanitized() => this with
@@ -63,18 +84,20 @@ public sealed record DatGraphicsOptions
     WindowMode = Enum.IsDefined(WindowMode) ? WindowMode : EnWindowMode.Windowed,
     WindowedWidth = Math.Clamp(WindowedWidth, MinWindowWidth, MaxWindowSize),
     WindowedHeight = Math.Clamp(WindowedHeight, MinWindowHeight, MaxWindowSize),
-    UiScalePercent = SanitizeUiScale(UiScalePercent),
+    FpsCap = SnapToChoice(FpsCap, FpsCapChoices, NoFpsCap),
+    UiScalePercent = SnapToChoice(UiScalePercent, UiScaleChoices, AutoUiScale),
   };
 
   /// <summary>
-  /// Brings a UI scale to an offered value.
+  /// Brings a value to an offered one.
   /// </summary>
-  /// <param name="percent">Value to check.</param>
-  /// <returns><paramref name="percent"/> when offered; <see cref="AutoUiScale"/> for zero or less; otherwise the nearest offered percentage.</returns>
-  private static int SanitizeUiScale(int percent)
+  /// <param name="value">Value to check.</param>
+  /// <param name="choices">Offered values, <paramref name="special"/> among them.</param>
+  /// <param name="special">Offered value with a meaning of its own; never chosen for being the nearest.</param>
+  /// <returns><paramref name="special"/> for zero or less; otherwise the nearest of the other offered values.</returns>
+  private static int SnapToChoice(int value, IReadOnlyList<int> choices, int special)
   {
-    if (percent <= AutoUiScale) return AutoUiScale;
-    if (UiScaleChoices.Contains(percent)) return percent;
-    return UiScaleChoices.Where(choice => choice != AutoUiScale).MinBy(choice => Math.Abs(choice - percent));
+    if (value <= 0) return special;
+    return choices.Where(choice => choice != special).MinBy(choice => Math.Abs((long)choice - value));
   }
 }

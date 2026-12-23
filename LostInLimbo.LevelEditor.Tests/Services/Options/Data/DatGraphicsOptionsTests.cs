@@ -96,4 +96,39 @@ public sealed class DatGraphicsOptionsTests
     // Assert: Expected offered value.
     Assert.Equal(expected, sanitized.UiScalePercent);
   }
+
+  /// <summary>By default the frame rate is capped at 60, lower without focus, and follows the monitor.</summary>
+  [Fact]
+  public void Default_FrameRateIsLimited()
+  {
+    // Arrange: Default options.
+    DatGraphicsOptions options = DatGraphicsOptions.Default;
+
+    // Assert: 60 fps, both switches on.
+    Assert.Equal(60, options.FpsCap);
+    Assert.True(options.LimitOnDefocus, "Limit on defocus should be on by default.");
+    Assert.True(options.VSync, "VSync should be on by default.");
+  }
+
+  /// <summary>Sanitized keeps offered caps, maps zero or less to "no cap" and others to the nearest offered cap.</summary>
+  [Theory]
+  [InlineData(0, 0)]
+  [InlineData(-60, 0)]
+  [InlineData(1, 30)]
+  [InlineData(30, 30)]
+  [InlineData(50, 60)]
+  [InlineData(144, 144)]
+  [InlineData(100000, 240)]
+  [InlineData(int.MaxValue, 240)]
+  public void Sanitized_FpsCap_SnapsToOffered(int stored, int expected)
+  {
+    // Arrange: Options with the stored cap.
+    var options = new DatGraphicsOptions { FpsCap = stored };
+
+    // Act: Sanitize.
+    DatGraphicsOptions sanitized = options.Sanitized();
+
+    // Assert: Expected offered value.
+    Assert.Equal(expected, sanitized.FpsCap);
+  }
 }

@@ -324,6 +324,29 @@ Result [live]: after the move, Win32 client, mouse surface, Stride client, back 
 
 **Checked live:** the whole UI scales correctly, including the graph visualizer, world labels and drop-downs, with sharp text and correct hit-testing; Auto follows the window between the 150 % and 100 % monitors.
 
+## 6d. Frame rate
+
+What limits the frame rate in Stride 4.4.4 [src, live]:
+
+| Limit | Stride's default | Set by us |
+|---|---|---|
+| VSync: `GraphicsDeviceManager.SynchronizeWithVerticalRetrace` | on | "VSync" |
+| Window in use: `Game.WindowMinimumUpdateRate` | no limit | "FPS cap" |
+| Minimized window: `Game.MinimizedMinimumUpdateRate` | 15 fps | always 15 fps |
+| Window without focus is treated as minimized: `Game.TreatNotFocusedLikeMinimized` | on | "Limit on defocus" |
+
+- All of them can be changed while running and work from the next frame. With VSync on, the lower of cap and refresh rate counts.
+- **The limiters need a precise timer.** They wait with `Thread.Sleep`, which Windows ends only every 15.6 ms by default. `PreciseSystemTimer` asks for 1 ms (`timeBeginPeriod`) while the editor runs:
+
+  | Cap, VSync off | 60 | 90 | 120 | 144 | 165 | 240 |
+  |---|---|---|---|---|---|---|
+  | Default timer | 59.9 fps, frames of 1 to 31 ms | 85.9 | 102.4 | 127.4 | 128.8 | 128.5 |
+  | 1 ms timer | 60.0 fps, frames of 15 to 18 ms | 90.0 | 120.0 | 144.1 | 165.1 | 240.2 |
+
+- `ThreadThrottler` stays at its standard setting: single frames are off by up to 1.5 ms, but the average is right and it costs no processor time. The precise settings keep a processor core busy instead.
+- A cap equal to the refresh rate goes well with VSync: at 60 Hz no late frame in 24 s.
+- Without a cap and VSync the empty editor reached about 500 fps.
+
 ## 7. Graphics tab (implemented)
 
 The Options panel's Graphics tab follows the findings above:
@@ -333,6 +356,7 @@ The Options panel's Graphics tab follows the findings above:
 - **Startup:** `LostInLimboEditor.PrepareContext` reads the settings and sets the device manager's preferred size, so the window is created at the saved windowed size (§4). `BeginRun` turns off drag resizing (`AllowUserResizing = false`: only the options size the window), restores the saved position when it is still on a monitor, and attaches the window service. The position is set a second time when it differs after the move: Stride computes it with the frame the window had before, and on a monitor with another display scale Windows then changes the frame, which shifts the client area (`WindowService.MoveFramedWindow`). The window stays hidden until then (`MakeWindowVisibleOnRun = false`, §4), and the saved Borderless mode is applied there too, so the window appears directly at its saved place and mode. `UiMain`'s later apply of the saved options changes nothing.
 - **Saving:** `UiMain.SaveSettings` stores the window placement (`IWindowService.CapturePlacement`, the framed position also while borderless) on Apply and on exit.
 - **UI:** `Ui/Gum/App/Menu/Options/GumGraphicsOptionsTab.cs`: "Window mode" and "Resolution" combo boxes. The size list is rebuilt each time the panel opens; a saved size the monitor does not offer is still listed. In Borderless the resolution box is disabled and shows the monitor size. When the window is dragged to another monitor, or its monitor gets another resolution, work area or display scale, the tab re-reads the monitor: `WindowService.Update` (called every frame from `LostInLimboEditor.Update`) reads the window's monitor again after a message from Windows (§2) and raises `IWindowService.MonitorChanged` when it changed. The event is raised only while the Options panel is open (`IsMonitorTrackingEnabled`, turned on and off by `GumOptionsPanel`); the window itself follows such changes always. The game loop pauses while Windows drags a window, so the move is handled right after the window is released.
+- **Frame rate** (§6d): "FPS cap" (`FpsCap`, 0 = no cap, default 60; a number that is not offered becomes the nearest offered one), "Limit on defocus" (`LimitOnDefocus`, default on) and "VSync" (`VSync`, default on). `Services/FrameRate/FrameRateLimiter.cs` applies them at startup (`BeginRun`) and on `IOptionsService.Changed`. To offer another cap, add it to `DatGraphicsOptions.FpsCapChoices`.
 - **UI scale:** "User interface → UI scale" (Auto or a fixed percentage) zooms the Gum UI (§6c).
 - **Display scale changes:** `WindowService.Update` also keeps the window at the chosen size and the back buffer equal to the window when Windows rescales the window on another monitor; the launcher declares per-monitor V2 DPI awareness (§6b).
 - `AdaptBackBufferToScreen` must stay off in GameSettings.

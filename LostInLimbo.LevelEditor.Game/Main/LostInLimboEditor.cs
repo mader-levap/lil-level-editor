@@ -7,6 +7,7 @@ using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.Effects;
+using LostInLimbo.LevelEditor.Services.FrameRate;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Lighting;
@@ -53,6 +54,9 @@ public sealed class LostInLimboEditor : Game
   /// <summary>Window service; attached to the window in <see cref="BeginRun"/>, disposed in <see cref="Destroy"/>.</summary>
   private WindowService? _windowService;
 
+  /// <summary>Applies the frame rate options; created in <see cref="BeginRun"/>, disposed in <see cref="Destroy"/>.</summary>
+  private FrameRateLimiter? _frameRateLimiter;
+
   /// <summary>
   /// Local HTTP endpoint for inspecting the generated world and operating generation (Extra/Inspect); created in Debug builds only, disposed in
   /// <see cref="Destroy"/>.
@@ -84,7 +88,7 @@ public sealed class LostInLimboEditor : Game
   /// <summary>
   /// Sets up the window once the game runs, while it is still hidden: title from <see cref="ISystemInfoService"/>,
   /// fixed size (only the Graphics options change it), saved position and window mode. Then shows it; from now on the
-  /// window service applies graphics options.
+  /// window service and the frame rate limiter apply graphics options.
   /// </summary>
   protected override void BeginRun()
   {
@@ -98,6 +102,13 @@ public sealed class LostInLimboEditor : Game
       IOptionsService options = Services.GetService<IOptionsService>()
         ?? throw new InvalidOperationException("IOptionsService was not registered.");
       _windowService?.Attach(Window, GraphicsDevice, options, _startupSettings.Window, _startupSettings.Options.Graphics);
+      _frameRateLimiter = new FrameRateLimiter(
+        options,
+        _startupSettings.Options.Graphics,
+        WindowMinimumUpdateRate,
+        MinimizedMinimumUpdateRate,
+        setLimitOnDefocus: limit => TreatNotFocusedLikeMinimized = limit,
+        setVSync: vSync => GraphicsDeviceManager.SynchronizeWithVerticalRetrace = vSync);
     }
     finally
     {
@@ -295,6 +306,8 @@ public sealed class LostInLimboEditor : Game
     _levelRealService = null;
     _windowService?.Dispose();
     _windowService = null;
+    _frameRateLimiter?.Dispose();
+    _frameRateLimiter = null;
     _inspectServer?.Dispose();
     _inspectServer = null;
     base.Destroy();

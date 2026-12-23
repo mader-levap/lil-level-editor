@@ -40,7 +40,7 @@ public sealed class GumOptionsPanel
   private const float TabsWidth = 560;
 
   /// <summary>Height of the tab control (headers and page), in pixels.</summary>
-  private const float TabsHeight = 300;
+  private const float TabsHeight = 350;
 
   /// <summary>Padding between a tab page's edge and its content, in pixels.</summary>
   private const float TabPagePadding = 12;

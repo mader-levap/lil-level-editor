@@ -9,7 +9,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.Common;
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.Menu.Options;
 
 /// <summary>
-/// Options panel tab "Graphics": edits <see cref="DatOptions.Graphics"/> (window mode, windowed resolution and UI scale).
+/// Options panel tab "Graphics": edits <see cref="DatOptions.Graphics"/> (window mode, windowed resolution, frame rate and UI scale).
 /// </summary>
 /// <remarks>
 /// The resolution list comes from the monitor the window is on and is rebuilt every time the panel opens, because
@@ -45,6 +45,15 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
 
   /// <summary>Chosen windowed size; kept while borderless is selected.</summary>
   private WindowSize _windowedSize = new(DatGraphicsOptions.DefaultWindowedWidth, DatGraphicsOptions.DefaultWindowedHeight);
+
+  /// <summary>FPS cap box; null until <see cref="Build"/>. Items follow <see cref="DatGraphicsOptions.FpsCapChoices"/>.</summary>
+  private ComboBox? _fpsCapBox;
+
+  /// <summary>Checkbox limiting the frame rate without focus; null until <see cref="Build"/>.</summary>
+  private CheckBox? _limitOnDefocusBox;
+
+  /// <summary>VSync checkbox; null until <see cref="Build"/>.</summary>
+  private CheckBox? _vSyncBox;
 
   /// <summary>UI scale box; null until <see cref="Build"/>. Items follow <see cref="DatGraphicsOptions.UiScaleChoices"/>.</summary>
   private ComboBox? _uiScaleBox;
@@ -96,6 +105,17 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
     _resolutionBox.SelectionChanged += (_, _) => OnResolutionChanged();
     content.AddChild(GumUiFactory.CreateFormRow("Resolution", _resolutionBox, GumOptionSliderRow.LabelWidth));
 
+    _fpsCapBox = GumUiFactory.CreateComboBox(ComboBoxWidth);
+    foreach (int fpsCap in DatGraphicsOptions.FpsCapChoices) ItemsOf(_fpsCapBox).Add(FpsCapText.Label(fpsCap));
+    content.AddChild(GumUiFactory.CreateFormRow("FPS cap", _fpsCapBox, GumOptionSliderRow.LabelWidth));
+
+    _limitOnDefocusBox = new CheckBox { Text = string.Empty };
+    content.AddChild(GumUiFactory.CreateFormRow("Limit on defocus", _limitOnDefocusBox, GumOptionSliderRow.LabelWidth));
+
+    _vSyncBox = new CheckBox { Text = string.Empty };
+    content.AddChild(GumUiFactory.CreateFormRow("VSync", _vSyncBox, GumOptionSliderRow.LabelWidth));
+    ShowFrameRate(DatGraphicsOptions.Default);
+
     // User interface section.
     Label interfaceHeader = GumUiFactory.CreateSectionLabel("User interface");
     interfaceHeader.X = SectionHeaderIndent;
@@ -126,13 +146,14 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
       if (_modeBox != null) _modeBox.SelectedIndex = Math.Max(0, Array.IndexOf(WindowModes, graphics.WindowMode));
       FillUiScaleLabels();
       if (_uiScaleBox != null)
-        _uiScaleBox.SelectedIndex = Math.Max(0, IndexOfScale(graphics.UiScalePercent));
+        _uiScaleBox.SelectedIndex = Math.Max(0, IndexOf(DatGraphicsOptions.UiScaleChoices, graphics.UiScalePercent));
     }
     finally
     {
       _isFilling = false;
     }
 
+    ShowFrameRate(graphics);
     ShowResolution();
   }
 
@@ -144,6 +165,9 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
       WindowMode = SelectedMode,
       WindowedWidth = _windowedSize.Width,
       WindowedHeight = _windowedSize.Height,
+      FpsCap = SelectedFpsCap,
+      LimitOnDefocus = _limitOnDefocusBox?.IsChecked ?? options.Graphics.LimitOnDefocus,
+      VSync = _vSyncBox?.IsChecked ?? options.Graphics.VSync,
       UiScalePercent = SelectedUiScale,
     },
   };
@@ -153,6 +177,7 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
   {
     if (_modeBox != null) _modeBox.IsDropDownOpen = false;
     if (_resolutionBox != null) _resolutionBox.IsDropDownOpen = false;
+    if (_fpsCapBox != null) _fpsCapBox.IsDropDownOpen = false;
     if (_uiScaleBox != null) _uiScaleBox.IsDropDownOpen = false;
   }
 
@@ -174,6 +199,23 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
     _sizes = WindowSizeMath.IncludeSize(_window.GetSizeChoices(), _windowedSize);
     ShowResolution();
     FillUiScaleLabels(); // the Auto label shows the new monitor's display scale
+  }
+
+  /// <summary>Cap selected in the FPS cap box.</summary>
+  private int SelectedFpsCap =>
+    _fpsCapBox is { SelectedIndex: >= 0 } box && box.SelectedIndex < DatGraphicsOptions.FpsCapChoices.Count
+      ? DatGraphicsOptions.FpsCapChoices[box.SelectedIndex]
+      : DatGraphicsOptions.DefaultFpsCap;
+
+  /// <summary>
+  /// Shows the frame rate options in their controls.
+  /// </summary>
+  /// <param name="graphics">Options to show.</param>
+  private void ShowFrameRate(DatGraphicsOptions graphics)
+  {
+    if (_fpsCapBox != null) _fpsCapBox.SelectedIndex = Math.Max(0, IndexOf(DatGraphicsOptions.FpsCapChoices, graphics.FpsCap));
+    if (_limitOnDefocusBox != null) _limitOnDefocusBox.IsChecked = graphics.LimitOnDefocus;
+    if (_vSyncBox != null) _vSyncBox.IsChecked = graphics.VSync;
   }
 
   /// <summary>UI scale selected in the UI scale box.</summary>
@@ -205,21 +247,6 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
     {
       _isFilling = wasFilling;
     }
-  }
-
-  /// <summary>
-  /// Index of a UI scale in <see cref="DatGraphicsOptions.UiScaleChoices"/>.
-  /// </summary>
-  /// <param name="percent">UI scale.</param>
-  /// <returns>Index; -1 when not offered.</returns>
-  private static int IndexOfScale(int percent)
-  {
-    for (int index = 0; index < DatGraphicsOptions.UiScaleChoices.Count; index++)
-    {
-      if (DatGraphicsOptions.UiScaleChoices[index] == percent) return index;
-    }
-
-    return -1;
   }
 
   /// <summary>
@@ -268,16 +295,17 @@ public sealed class GumGraphicsOptionsTab : IOptionsTab
   }
 
   /// <summary>
-  /// Index of a size in a list.
+  /// Index of a value in a list.
   /// </summary>
-  /// <param name="sizes">List to search.</param>
-  /// <param name="size">Size to find.</param>
+  /// <typeparam name="T">Type of the values.</typeparam>
+  /// <param name="values">List to search.</param>
+  /// <param name="value">Value to find.</param>
   /// <returns>Index; -1 when not listed.</returns>
-  private static int IndexOf(IReadOnlyList<WindowSize> sizes, WindowSize size)
+  private static int IndexOf<T>(IReadOnlyList<T> values, T value) where T : IEquatable<T>
   {
-    for (int index = 0; index < sizes.Count; index++)
+    for (int index = 0; index < values.Count; index++)
     {
-      if (sizes[index] == size) return index;
+      if (values[index].Equals(value)) return index;
     }
 
     return -1;
