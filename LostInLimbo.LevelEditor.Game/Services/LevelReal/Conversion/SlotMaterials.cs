@@ -96,6 +96,24 @@ public static class SlotMaterials
     return true;
   }
 
+  /// <summary>
+  /// Resolves the material of a model drawn in one: that of its first slot.
+  /// </summary>
+  /// <param name="map">The map holding the piece.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="asset">Its asset.</param>
+  /// <param name="key">Material key; empty for none, also when the asset has no slots; null when unresolvable.</param>
+  /// <param name="problem">Why the material can't be resolved; otherwise null.</param>
+  /// <returns>True when the material was resolved.</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static bool TryResolveFirst(LilMap map, LilPiece piece, ThmAsset asset, [NotNullWhen(true)] out string? key, [NotNullWhen(false)] out string? problem)
+  {
+    ArgumentNullException.ThrowIfNull(asset);
+    if (asset.MaterialSlots.Count > 0) return TryResolveSlot(map, piece, asset, asset.MaterialSlots[0], out key, out problem);
+    key = TryCheckVariant(piece, asset, out problem) ? string.Empty : null;
+    return key != null;
+  }
+
   /// <summary>Whether the asset has the look the piece names.</summary>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   private static bool TryCheckVariant(LilPiece piece, ThmAsset asset, [NotNullWhen(false)] out string? problem)

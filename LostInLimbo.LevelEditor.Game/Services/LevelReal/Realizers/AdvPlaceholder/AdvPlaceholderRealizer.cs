@@ -4,19 +4,18 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using Stride.Engine;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Realizer that builds panels, half panels, fillers, doors and windows of any catalog as production will: flat rectangles instead of boxes,
-/// only for the sides that can be seen, all of one surface in one chunk drawn together. Each surface has a pattern
-/// (<see cref="SurfacePatterns"/>). The placeholder room's stairs and ladders (<c>debug.*</c> keys) are drawn the
-/// same way.
+/// Realizer that builds everything made of flat sides as production will: rectangles instead of boxes, only for the sides that
+/// can be seen, all of one surface in one chunk drawn together. Each surface has a pattern (<see cref="SurfacePatterns"/>).
 /// </summary>
 /// <remarks>
-/// Everything else (glass, entities, lights) is left to a <see cref="PlaceholderRealizer"/>, and so is whatever isn't
-/// aligned with the world's axes, since rectangles only face along them.
+/// Entities and glass are left to a <see cref="PlaceholderRealizer"/>, and so is whatever isn't aligned with the world's axes,
+/// since rectangles only face along them.
 /// </remarks>
 public sealed class AdvPlaceholderRealizer : ILevelRealizer
 {
@@ -35,28 +34,41 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   /// <inheritdoc />
   public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
   {
-    if (context.Catalog == null) return PieceRealization.Unknown;
-    if (context.TryGetAsset(key, out ThmAsset? asset) && SurfacePieceReader.IsSurface(asset.Kind))
+    if (context.Catalog == null || !context.TryGetAsset(key, out ThmAsset? asset)) return PieceRealization.Unknown;
+    if (!LightReader.TryRead(piece, asset, out LightData? light, out string? problem)) return PieceRealization.Broken(problem);
+    if (!TryCollect(context, map, pieceIndex, piece, key, asset, out problem))
+      return problem != null ? PieceRealization.Broken(problem) : _placeholder.RealizePiece(context, map, pieceIndex, piece, key);
+    if (light != null) PlaceholderRealizer.SpawnLight(context, key, light);
+    return PieceRealization.Drawn(PlaceholderRealizer.KindOf(piece, asset));
+  }
+
+  /// <summary>
+  /// Reads a piece and collects its rectangles. Only its glass is spawned at once.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="map">The map holding the piece.</param>
+  /// <param name="pieceIndex">Index of the piece.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="asset">Its asset.</param>
+  /// <param name="problem">Why the piece can't be drawn at all; otherwise null.</param>
+  /// <returns>True when it was collected; false without a problem when it isn't made of rectangles.</returns>
+  private bool TryCollect(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key, ThmAsset asset, out string? problem)
+  {
+    problem = null;
+    if (SurfacePieceReader.IsSurface(asset.Kind))
+      return SurfacePieceReader.TryRead(map, piece, asset, out SurfacePieceData? surface, out problem) && PieceRectangles.TryAdd(RectanglesOf(context), piece, surface);
+
+    if (asset.Kind == EnThmAssetKind.Feature && PlaceholderRealizer.HasOwnShape(key))
     {
-      if (!SurfacePieceReader.TryRead(map, piece, asset, out SurfacePieceData? surface, out string? problem)) return PieceRealization.Broken(problem);
-      if (PieceRectangles.TryAdd(RectanglesOf(context), piece, surface)) return PieceRealization.Drawn(PlaceholderRealizer.SurfaceKind(asset.Kind));
-    }
-    else if (asset != null && OpeningLayout.IsOpeningPiece(piece, asset))
-    {
-      if (!OpeningLayout.TryLayout(map, context.Openings, pieceIndex, asset, out OpeningShape? shape, out string? problem)) return PieceRealization.Broken(problem);
-      if (OpeningRectangles.TryAdd(RectanglesOf(context), piece, shape))
-      {
-        if (shape.Glass != null) PlaceholderRealizer.SpawnGlass(context, context.ChunkEntity, $"{key} #{shape.OpeningId}", piece, shape.Glass);
-        return PieceRealization.Drawn(PlaceholderRealizer.OpeningKind(asset.Kind));
-      }
-    }
-    else if (DebugAssetCatalog.IsFeaturePiece(key))
-    {
-      if (!PlaceholderRealizer.TryReadFeature(map, piece, key, out _, out string? problem)) return PieceRealization.Broken(problem);
-      if (FeatureRectangles.TryAdd(RectanglesOf(context), piece, key)) return PieceRealization.Drawn(PlaceholderRealizer.FeatureKind);
+      if (!PlaceholderRealizer.TryReadFeature(map, piece, asset, key, out FeaturePieceData? feature, out problem)) return false;
+      return key == StairsLayout.Key ? FeatureRectangles.TryAddStairs(RectanglesOf(context), piece, feature) : FeatureRectangles.TryAddLadder(RectanglesOf(context), piece, feature);
     }
 
-    return _placeholder.RealizePiece(context, map, pieceIndex, piece, key);
+    if (!BoxLayout.IsMadeOfBoxes(asset.Kind) || !BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out PieceShape? shape, out problem)
+        || !ShapeRectangles.TryAdd(RectanglesOf(context), piece, shape)) return false;
+    if (shape.Glass != null) PlaceholderRealizer.SpawnGlass(context, context.ChunkEntity, PlaceholderRealizer.NameOf(key, piece), piece, shape.Glass);
+    return true;
   }
 
   /// <inheritdoc />

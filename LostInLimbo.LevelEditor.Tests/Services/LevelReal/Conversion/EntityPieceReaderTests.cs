@@ -1,5 +1,4 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
-using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -33,7 +32,7 @@ public sealed class EntityPieceReaderTests
     int spaceId = editor.AddSpace();
     ushort type = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = DebugAssetCatalog.ChairKey,
+      Key = "test.chair",
       BoxMin = BoxMin,
       BoxMax = BoxMax,
       Occupancy = EnOccupancy.Body,
@@ -57,7 +56,7 @@ public sealed class EntityPieceReaderTests
     });
     editor.AddPiece(new LilPieceSpec
     {
-      Key = DebugAssetCatalog.ChairKey,
+      Key = "test.chair",
       SpaceId = spaceId,
       Position = position,
       Rotation = NumQuaternion.Identity,
@@ -82,7 +81,7 @@ public sealed class EntityPieceReaderTests
     // Assert: Everything read, no problem.
     Assert.True(ok, problem);
     Assert.NotNull(data);
-    Assert.Equal((entityId, DebugAssetCatalog.ChairKey, BoxMin, BoxMax), (data.EntityId, data.TypeKey, data.BoxMin, data.BoxMax));
+    Assert.Equal((entityId, "test.chair", BoxMin, BoxMax), (data.EntityId, data.TypeKey, data.BoxMin, data.BoxMax));
     Assert.Empty(data.Surfaces);
   }
 

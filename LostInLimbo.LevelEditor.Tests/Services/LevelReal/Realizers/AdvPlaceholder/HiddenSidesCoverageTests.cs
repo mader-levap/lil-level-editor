@@ -168,12 +168,12 @@ public sealed class HiddenSidesCoverageTests
         };
         boxes.AddRange(solid.Select(box => (BoundsOf(box), key, false)));
       }
-      else if (OpeningLayout.IsOpeningPiece(piece, asset))
+      else if (asset.Kind != EnThmAssetKind.Feature && BoxLayout.IsMadeOfBoxes(asset.Kind))
       {
-        Assert.True(OpeningLayout.TryLayout(map, openings, index, asset, out OpeningShape? shape, out string? problem), problem);
+        Assert.True(BoxLayout.TryLayout(map, openings, index, asset, out PieceShape? shape, out string? problem), problem);
         // A leaf may be moved away, so nothing may count on it.
         if (asset.Kind == EnThmAssetKind.OpeningPart && openings.TryFind(map, index, out _, out ThmOpeningComponent? component, out _) && component.Moves) continue;
-        // That no side of these boxes is missing is tested in OpeningRectanglesTests.
+        // That no side of these boxes is missing is tested in ShapeRectanglesTests.
         boxes.AddRange(shape.Boxes.Select(box => (BoundsOf(box.ToStride(piece)), key, true)));
       }
     }

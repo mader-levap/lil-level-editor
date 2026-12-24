@@ -77,7 +77,7 @@ Rules for the asset route:
 - Keep the colour slots as **Color** constants (not textures, not "binary operator" trees). Only a plain constant registers under the slot's `…Value` key.
 - If a slot has no constant when the material compiles, its key is not in the shader. Example: a material with no emissive feature has no emissive key, and setting `EmissiveValue` later does nothing.
 
-**Recommendation:** route A for everything. It needs no assets, no Root-asset bookkeeping, and the catalog stays pure code (`Realizers/Placeholder/DebugAssetCatalog` gives key → colour, the shell builds and caches the `Material`). Make assets only if a look needs tuning in Game Studio. The spike's three "template" inspector slots try route B with no code change.
+**Recommendation:** route A for everything. It needs no assets, no Root-asset bookkeeping, and the colours stay data (`Conversion/MaterialColors` takes them from the materials of the drawn world's catalog, the shell builds and caches the `Material`). Make assets only if a look needs tuning in Game Studio. The spike's three "template" inspector slots try route B with no code change.
 
 ## 2. Spawning a sized box
 

@@ -2,6 +2,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
@@ -17,12 +18,15 @@ public sealed class SurfacePatternsTests
   /// <summary>Finishes of the placeholder room.</summary>
   private static readonly string[] RoomFinishes =
   [
-    DebugAssetCatalog.WallpaperFinishKey, DebugAssetCatalog.CeilingFinishKey, DebugAssetCatalog.WoodFloorFinishKey,
-    DebugAssetCatalog.RoofFinishKey, DebugAssetCatalog.FacadeFinishKey, DebugAssetCatalog.FundamentFinishKey,
+    SurfacePatterns.WallpaperKey, SurfacePatterns.CeilingKey, SurfacePatterns.WoodFloorKey,
+    SurfacePatterns.RoofKey, SurfacePatterns.FacadeKey, SurfacePatterns.FundamentKey,
   ];
 
+  /// <summary>Surface keys of step edges and rungs in the debug catalog's materials, as the realizer makes them.</summary>
+  private const string Edge = SurfacePatterns.StairsKey + "|edge", Rung = SurfacePatterns.LadderKey + "|rung";
+
   /// <summary>Surfaces of features.</summary>
-  private static readonly string[] FeatureSurfaces = [SurfacePatterns.StairsKey, SurfacePatterns.StairsEdgeKey, SurfacePatterns.LadderKey, SurfacePatterns.LadderRungKey];
+  private static readonly string[] FeatureSurfaces = [SurfacePatterns.StairsKey, Edge, SurfacePatterns.LadderKey, Rung];
 
   /// <summary>Surfaces of doors and windows.</summary>
   private static readonly string[] OpeningSurfaces = [SurfacePatterns.DoorKey, SurfacePatterns.ThresholdKey, SurfacePatterns.WindowKey];
@@ -109,8 +113,7 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// Materials are tinted with their color in the given catalog, with or without a pattern, and stairs with that of the old
-  /// realizer.
+  /// Materials are tinted with their color in the given catalog, with or without a pattern, stairs among them.
   /// </summary>
   [Fact]
   public void TintOf_IsTheSurfacesColor()
@@ -119,16 +122,39 @@ public sealed class SurfacePatternsTests
     ThmCatalog debug = DebugThemeCatalog.Create();
     var materials = new Dictionary<string, ThmMaterial>(debug.Assets.Materials)
     {
-      [DebugAssetCatalog.FacadeFinishKey] = new() { Params = new Dictionary<string, string> { ["color"] = "#010203" } },
+      [SurfacePatterns.FacadeKey] = new() { Params = new Dictionary<string, string> { ["color"] = "#010203" } },
     };
     ThmCatalog other = ThmCatalog.Create(debug.Assets with { Materials = materials }, debug.Degeneration, debug.Themes.Values);
 
     // Act + Assert
-    Assert.Equal(new Color(170, 160, 145), SurfacePatterns.TintOf(DebugAssetCatalog.FacadeFinishKey, debug));
-    Assert.Equal(new Color(1, 2, 3), SurfacePatterns.TintOf(DebugAssetCatalog.FacadeFinishKey, other));
+    Assert.Equal(new Color(170, 160, 145), SurfacePatterns.TintOf(SurfacePatterns.FacadeKey, debug));
+    Assert.Equal(new Color(1, 2, 3), SurfacePatterns.TintOf(SurfacePatterns.FacadeKey, other));
     Assert.All([.. RoomFinishes, .. OpeningSurfaces, "", "debug.fin.custom.#c3cad3", "test.unknown"],
                key => Assert.Equal(MaterialColors.Of(other, key), SurfacePatterns.TintOf(key, other)));
-    Assert.Equal(DebugAssetCatalog.StairsColor, SurfacePatterns.TintOf(SurfacePatterns.StairsKey, other));
+    Assert.Equal(new Color(150, 150, 150), SurfacePatterns.TintOf(SurfacePatterns.StairsKey, other));
+  }
+
+  /// <summary>
+  /// Step edges and rungs have the pattern of their part and follow the material of their stairs or ladder, whatever that is: edges
+  /// darker, rungs in the tint that a ladder's rails have. A tint stops at white.
+  /// </summary>
+  [Fact]
+  public void EdgeOfAndRungOf_FollowTheMaterial()
+  {
+    // Arrange
+    ThmCatalog debug = DebugThemeCatalog.Create(), test = TestCatalogs.Surfaces();
+
+    // Act + Assert: The keys of the other tests.
+    Assert.Equal((Edge, Rung), (SurfacePatterns.EdgeOf(SurfacePatterns.StairsKey), SurfacePatterns.RungOf(SurfacePatterns.LadderKey)));
+    // Assert: The same patterns for any material, also for none.
+    Assert.All([TestCatalogs.Concrete, ""], key => Assert.Same(SurfacePatterns.Of(Edge), SurfacePatterns.Of(SurfacePatterns.EdgeOf(key))));
+    Assert.All([TestCatalogs.Concrete, ""], key => Assert.Same(SurfacePatterns.Of(Rung), SurfacePatterns.Of(SurfacePatterns.RungOf(key))));
+    // Assert: In the debug catalog close to 104 gray. Concrete is (100, 110, 120).
+    Assert.Equal(new Color(104, 104, 104), SurfacePatterns.TintOf(Edge, debug));
+    Assert.Equal(new Color(69, 76, 83), SurfacePatterns.TintOf(SurfacePatterns.EdgeOf(TestCatalogs.Concrete), test));
+    Assert.Equal(SurfacePatterns.TintOf(SurfacePatterns.LadderKey, debug), SurfacePatterns.TintOf(Rung, debug));
+    Assert.Equal(new Color(160, 176, 192), SurfacePatterns.TintOf(SurfacePatterns.RungOf(TestCatalogs.Concrete), test));
+    Assert.Equal(Color.White, SurfacePatterns.TintOf(SurfacePatterns.RungOf("debug.fin.custom.#ffffff"), test));
   }
 
   /// <summary>
@@ -137,12 +163,12 @@ public sealed class SurfacePatternsTests
   /// <param name="surfaceKey">Surface of the ladder.</param>
   [Theory]
   [InlineData(SurfacePatterns.LadderKey)]
-  [InlineData(SurfacePatterns.LadderRungKey)]
+  [InlineData(Rung)]
   public void Ladder_IsPaintInItsColorWithSomeMetal(string surfaceKey)
   {
     // Arrange
     SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
-    Color tint = SurfacePatterns.TintOf(surfaceKey, null);
+    Color tint = SurfacePatterns.TintOf(surfaceKey, DebugThemeCatalog.Create());
     Color[] color = Read(pattern, EnPatternMap.Color).Pixels, metalness = Read(pattern, EnPatternMap.Metalness).Pixels;
 
     // Act
@@ -155,7 +181,7 @@ public sealed class SurfacePatternsTests
     Assert.InRange(metalShare, 0.02f, 0.15f);
     Assert.True(paintShare > 0.8f, $"Only {paintShare:P0} is paint.");
     Assert.True(metal > 1.5f * paint, $"Metal ({metal:0.00}) must be clearly brighter than paint ({paint:0.00}).");
-    foreach ((byte actual, byte expected) in new[] { (tint.R, DebugAssetCatalog.LadderColor.R), (tint.G, DebugAssetCatalog.LadderColor.G), (tint.B, DebugAssetCatalog.LadderColor.B) })
+    foreach ((byte actual, byte expected) in new (byte, byte)[] { (tint.R, 110), (tint.G, 120), (tint.B, 135) })
       Assert.Equal(expected, 255.0f * MathUtil.LinearToSRgb(paint * MathUtil.SRgbToLinear(actual / 255.0f)), MaxPaintError);
   }
 
@@ -184,8 +210,8 @@ public sealed class SurfacePatternsTests
   /// <param name="surfaceKey">Surface of the strip.</param>
   /// <param name="depth">Its size across the lines, meters.</param>
   [Theory]
-  [InlineData(SurfacePatterns.StairsEdgeKey, FeatureRectangles.EdgeDepth)]
-  [InlineData(SurfacePatterns.LadderRungKey, LadderLayout.RungSize)]
+  [InlineData(Edge, FeatureRectangles.EdgeDepth)]
+  [InlineData(Rung, LadderLayout.RungSize)]
   public void Strips_HaveWholeLines(string surfaceKey, float depth)
   {
     // Arrange
@@ -230,7 +256,7 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// Every pattern's image is copied next to the program, square and gray, and light unless it has a tint made for it. (Its
+  /// Every pattern's image is copied next to the program, square and gray, and light unless it has a brightness made for it. (Its
   /// sides are powers of two, or it couldn't be read.)
   /// </summary>
   [Fact]
@@ -248,9 +274,9 @@ public sealed class SurfacePatternsTests
       Assert.All(image.Pixels, pixel => Assert.True(pixel.R == pixel.G && pixel.G == pixel.B && pixel.A == byte.MaxValue, $"{pattern.File}: {pixel} isn't an opaque grey."));
       Assert.True(image.Pixels.Distinct().Count() > 2, $"{pattern.File} has no pattern.");
       float brightness = MathUtil.SRgbToLinear(average.Pixels[0].R / (float)byte.MaxValue);
-      // The tints of the strip and the ladder belong to their images; the ladder's color is checked above.
-      bool hasOwnTint = new[] { SurfacePatterns.StairsEdgeKey, SurfacePatterns.LadderKey, SurfacePatterns.LadderRungKey }.Any(key => pattern == SurfacePatterns.Of(key));
-      Assert.True(hasOwnTint || brightness >= MinBrightness, $"{pattern.File} is too dark: {brightness:0.00}.");
+      // The brightness of the strip and the ladder belongs to their images; the ladder's color is checked above.
+      bool hasOwnBrightness = new[] { Edge, SurfacePatterns.LadderKey, Rung }.Any(key => pattern == SurfacePatterns.Of(key));
+      Assert.True(hasOwnBrightness || brightness >= MinBrightness, $"{pattern.File} is too dark: {brightness:0.00}.");
     }
   }
 

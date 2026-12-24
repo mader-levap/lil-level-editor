@@ -1,5 +1,4 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
-using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -199,7 +198,7 @@ public sealed class ReservedBoxesTests
   {
     // Arrange: A prop and a reservation in different cells.
     var test = new TestMap();
-    ushort chair = test.AddCellType(DebugAssetCatalog.ChairKey);
+    ushort chair = test.AddCellType("test.chair");
     ushort door = test.AddCellType(DoorClearanceKey);
     test.AddEntity(EnEntityKind.Prop, chair, new NumVector3(0.5f, 0.5f, 0.0f));
     int id = test.AddEntity(EnEntityKind.Reserve, door, new NumVector3(2.5f, 2.5f, 0.0f));

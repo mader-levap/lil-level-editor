@@ -693,7 +693,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
         case EnPieceOutcome.Unknown:
           // Unknown key: a magenta box, so it cannot go unnoticed.
           context.SpawnBox(context.ChunkEntity, $"{key} (unknown)",
-                           UnknownPieceLayout.Layout(piece.Position, piece.Rotation, piece.Scale, piece.Source.Kind),
+                           UnknownPieceLayout.Layout(map, piece),
                            context.Materials.Get(EnMaterialKind.Standard, LevelRealColors.Error));
           counts.UnknownByKey[key] = counts.UnknownByKey.GetValueOrDefault(key) + 1;
           break;

@@ -11,13 +11,6 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// A box in a piece's own frame, before the piece's scale.
-/// </summary>
-/// <param name="Min">Minimum corner.</param>
-/// <param name="Max">Maximum corner.</param>
-public readonly record struct PieceBox(NumVector3 Min, NumVector3 Max);
-
-/// <summary>
 /// What the editor needs to draw one piece of a door or window, the opening's own model or a further part, besides its
 /// transform. All sizes are before the piece's scale and as seen from the piece's own front, so on a piece turned to the back,
 /// left and right are already swapped.
@@ -29,7 +22,7 @@ public readonly record struct PieceBox(NumVector3 Min, NumVector3 Max);
 /// <param name="MaxY">Where it ends along local Y; 0 when only its box says so.</param>
 /// <param name="Anchor">Where its pivot lies in the clear area, as fractions of its size; null for the lower −X corner of the frame's outline.</param>
 /// <param name="Closes">Edges of the outline it closes through the whole wall.</param>
-/// <param name="Box">Box of its asset; null when that has none.</param>
+/// <param name="Box">Box of its asset, before the scale; null when that has none.</param>
 /// <param name="Material">Key of its material; empty for none.</param>
 /// <param name="Glass">Key of the material of its glass; null when it has no glass.</param>
 /// <param name="Moves">Whether the game may move it.</param>
@@ -70,13 +63,13 @@ public static class OpeningPieceReader
       throw new ArgumentException($"An asset of the kind {asset.Kind} isn't part of an opening.", nameof(asset));
     data = null;
     LilPiece piece = map.Pieces[pieceIndex];
-    if (!TryCheckSource(map, piece, out problem) || !TryReadBox(asset, out PieceBox? box, out problem)) return false;
+    if (!TryCheckSource(map, piece, out problem) || !PieceBoxReader.TryReadBox(asset, out PieceBox? box, out problem)) return false;
 
     ThmAsset? model = asset;
     ThmOpeningComponent? component = null;
     if (asset.Kind == EnThmAssetKind.OpeningPart && !openings.TryFind(map, pieceIndex, out model, out component, out problem)) return false;
 
-    if (model.Clear is not { } clear || !IsPositive(clear.Width) || !IsPositive(clear.Height))
+    if (model.Clear is not { } clear || !PieceBoxReader.IsPositive(clear.Width) || !PieceBoxReader.IsPositive(clear.Height))
     {
       problem = $"the opening's clear size {model.Clear} is not positive";
       return false;
@@ -103,7 +96,7 @@ public static class OpeningPieceReader
     }
     else if (box == null || glass != null)
     {
-      if (asset.Depth is not { } depth || !IsPositive(depth) || !float.IsFinite(model.FrameProtrusion))
+      if (asset.Depth is not { } depth || !PieceBoxReader.IsPositive(depth) || !float.IsFinite(model.FrameProtrusion))
       {
         problem = $"depth {asset.Depth} or protrusion {model.FrameProtrusion} makes no sense";
         return false;
@@ -142,34 +135,9 @@ public static class OpeningPieceReader
     if (piece.Source.Kind != EnPieceSource.Opening) problem = $"source is {piece.Source.Kind}, not an opening";
     else if (id < 1 || id > map.Openings.Count || map.Openings[id - 1].Removed) problem = $"opening {id} is unknown or removed";
     else if (map.Openings[id - 1].SpaceId != piece.SpaceId) problem = $"opening {id} lies in space {map.Openings[id - 1].SpaceId}, the piece in space {piece.SpaceId}";
-    else if (!IsPositive(piece.Scale.X) || !IsPositive(piece.Scale.Y) || !IsPositive(piece.Scale.Z)) problem = $"scale {piece.Scale} is not positive";
-    else problem = null;
-    return problem == null;
-  }
-
-  /// <summary>
-  /// Reads the box of an asset that needn't have one.
-  /// </summary>
-  /// <param name="asset">The asset.</param>
-  /// <param name="box">Its box; null when it has none.</param>
-  /// <param name="problem">What is wrong with the box; otherwise null.</param>
-  /// <returns>False when the box makes no sense.</returns>
-  internal static bool TryReadBox(ThmAsset asset, out PieceBox? box, [NotNullWhen(false)] out string? problem)
-  {
-    box = null;
-    problem = null;
-    if (asset.BoxMin == null && asset.BoxMax == null) return true;
-    if (asset.BoxMin is { } min && asset.BoxMax is { } max && IsPositive(max.X - min.X) && IsPositive(max.Y - min.Y) && IsPositive(max.Z - min.Z))
-    {
-      box = new PieceBox(min, max);
-      return true;
-    }
-    problem = $"the asset's box {asset.BoxMin} to {asset.BoxMax} makes no sense";
+    else return PieceBoxReader.TryCheckScale(piece, out problem);
     return false;
   }
-
-  /// <summary>Whether a size is above 0 and finite.</summary>
-  private static bool IsPositive(float value) => float.IsFinite(value) && value > 0.0f;
 
   /// <summary>Whether a frame may have this width: 0 for none.</summary>
   private static bool IsWidth(float value) => float.IsFinite(value) && value >= 0.0f;

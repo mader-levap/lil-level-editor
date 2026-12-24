@@ -25,7 +25,7 @@ public readonly record struct StairsMeasures(int StepCount, float HalfWidth, flo
   /// <summary>
   /// Measures a staircase.
   /// </summary>
-  /// <param name="scale">Piece scale: width, length and rise, meters; each positive and finite.</param>
+  /// <param name="scale">Size: width, length and rise, meters; each positive and finite.</param>
   /// <returns>The measures.</returns>
   /// <exception cref="ArgumentOutOfRangeException">A scale component is not positive and finite.</exception>
   public static StairsMeasures Of(NumVector3 scale)
@@ -60,6 +60,9 @@ public readonly record struct StairsMeasures(int StepCount, float HalfWidth, flo
 /// </remarks>
 public static class StairsLayout
 {
+  /// <summary>Key of the only asset drawn as steps, the straight staircase of the debug catalog.</summary>
+  public const string Key = "debug.feat.stairs.straight";
+
   /// <summary>
   /// How far the last step's top lies below the floor it arrives at, meters, so the two do not z-fight where the stairs
   /// clip into the floor. At most half a riser, so the last step stays above the one before it.
@@ -78,9 +81,9 @@ public static class StairsLayout
   /// <summary>
   /// Lays out the steps.
   /// </summary>
-  /// <param name="position">Piece position (the pivot), library frame.</param>
+  /// <param name="position">The pivot (see the remarks), library frame.</param>
   /// <param name="rotation">Piece rotation, library frame.</param>
-  /// <param name="scale">Piece scale: width, length and rise, meters; each positive and finite.</param>
+  /// <param name="scale">Size: width, length and rise, meters; each positive and finite.</param>
   /// <returns>The steps, Stride coordinates.</returns>
   /// <exception cref="ArgumentOutOfRangeException">A scale component is not positive and finite.</exception>
   public static StairsParts Layout(NumVector3 position, NumQuaternion rotation, NumVector3 scale)

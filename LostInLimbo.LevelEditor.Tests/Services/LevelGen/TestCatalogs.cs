@@ -1,4 +1,5 @@
 using System.Numerics;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
@@ -71,7 +72,28 @@ internal static class TestCatalogs
   public const string ThresholdKey = "test.threshold", FrontThresholdKey = "test.threshold.front", ConcreteThresholdKey = "test.threshold.concrete";
 
   /// <summary>
-  /// A catalog made by hand, with assets of every kind made of surfaces, some doors and windows, and without a theme: enough to draw pieces with, but
+  /// Seams along an edge: with the materials of both surfaces in a box that isn't even, of concrete, and with the second surface's
+  /// material only and without a box.
+  /// </summary>
+  public const string SeamKey = "test.seam", ConcreteSeamKey = "test.seam.concrete", SecondSeamKey = "test.seam.second";
+
+  /// <summary>
+  /// Dressings without a box, stretched along both axes, along X and not at all, and one with a box. Each is of wood, with a
+  /// variant of concrete.
+  /// </summary>
+  public const string CurtainKey = "test.curtain", ValanceKey = "test.valance", LockKey = "test.lock", PlateKey = "test.plate";
+
+  /// <summary>Ramp of wood with a variant of concrete and a light, its pivot at a corner of its box, 2 × 4 × 0.5 m.</summary>
+  public const string RampKey = "test.ramp";
+
+  /// <summary>Chair of wood with a variant of concrete, and two lamps: one shines in all directions, the other in a cone.</summary>
+  public const string ChairKey = "test.chair", LampKey = "test.lamp", SpotLampKey = "test.lamp.spot";
+
+  /// <summary>Things with a shape of their own, which are known by the keys of the debug catalog.</summary>
+  public const string SpawnKey = SpawnMarkerLayout.Key, StairsKey = StairsLayout.Key, LadderKey = LadderLayout.Key;
+
+  /// <summary>
+  /// A catalog made by hand, with assets of every kind, and without a theme: enough to draw pieces with, but
   /// not to generate.
   /// </summary>
   /// <returns>A new catalog.</returns>
@@ -130,6 +152,15 @@ internal static class TestCatalogs
         [ThresholdKey] = Threshold(FromPiece("back", 0), FromPiece("front", 1)),
         [FrontThresholdKey] = Threshold(FromPiece("front", 1)),
         [ConcreteThresholdKey] = Threshold(Fixed("body", Concrete)) with { BoxMin = null, BoxMax = null },
+        [SeamKey] = Seam(FromPiece("first", 0), FromPiece("second", 1)), [ConcreteSeamKey] = Seam(Fixed("body", Concrete)),
+        [SecondSeamKey] = Seam(FromPiece("second", 1)) with { BoxMin = null, BoxMax = null },
+        [CurtainKey] = Dressing(EnThmAxes.X | EnThmAxes.Z), [ValanceKey] = Dressing(EnThmAxes.X), [LockKey] = Dressing(EnThmAxes.None),
+        [PlateKey] = Dressing(EnThmAxes.X) with { BoxMin = new Vector3(-0.1f, 0.0f, -0.05f), BoxMax = new Vector3(0.1f, 0.01f, 0.05f) },
+        [RampKey] = Feature(Vector3.Zero, new Vector3(2.0f, 4.0f, 0.5f)) with { Light = new ThmLight { Range = 2.0f, Offset = new Vector3(1.0f, 2.0f, 1.0f) } },
+        [StairsKey] = Feature(new Vector3(-0.5f, 0.0f, 0.0f), new Vector3(0.5f, 1.0f, 1.0f)), [LadderKey] = Feature(new Vector3(-0.5f, 0.0f, 0.0f), new Vector3(0.5f, 1.0f, 1.0f)),
+        [ChairKey] = Entity(), [SpawnKey] = Entity(),
+        [LampKey] = Entity() with { Light = new ThmLight { Color = "#FFD6AA", Range = 4.0f, Offset = new Vector3(0.1f, 0.2f, 1.0f) } },
+        [SpotLampKey] = Entity() with { Light = new ThmLight { Kind = EnThmLightKind.Spot, Range = 5.0f, Intensity = 2.0f, Direction = new Vector3(0.0f, 2.0f, 0.0f), Angle = 60.0f } },
       },
     }, new ThmDegeneration(), []);
   }
@@ -154,6 +185,35 @@ internal static class TestCatalogs
     Kind = EnThmAssetKind.Seam, Stretch = EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z, BoxMin = new Vector3(0.0f, -0.5f, 0.0f), BoxMax = new Vector3(1.0f, 0.5f, 1.0f),
     MaterialSlots = slots,
   };
+
+  /// <summary>A strip along an edge whose box reaches farther to one side.</summary>
+  private static ThmAsset Seam(params ThmMaterialSlot[] slots) => new()
+  {
+    Kind = EnThmAssetKind.Seam, BoxMin = new Vector3(0.0f, 0.0f, -0.04f), BoxMax = new Vector3(1.0f, 0.02f, 0.06f), MaterialSlots = slots,
+  };
+
+  /// <summary>A dressing of wood without a box.</summary>
+  private static ThmAsset Dressing(EnThmAxes stretch) => new()
+  {
+    Kind = EnThmAssetKind.Dressing, Stretch = stretch, Fits = new ThmFits { Dresses = [EnOpeningKind.Doorway, EnOpeningKind.Window, EnOpeningKind.Hole] },
+    MaterialSlots = [Fixed("body", Wood)], Variants = InConcrete,
+  };
+
+  /// <summary>A feature of wood that stretches along all axes.</summary>
+  private static ThmAsset Feature(Vector3 min, Vector3 max) => new()
+  {
+    Kind = EnThmAssetKind.Feature, Stretch = EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z, BoxMin = min, BoxMax = max, MaterialSlots = [Fixed("body", Wood)], Variants = InConcrete,
+  };
+
+  /// <summary>A thing of wood with metal parts, half a meter wide.</summary>
+  private static ThmAsset Entity() => new()
+  {
+    Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Body, BoxMin = new Vector3(-0.25f, -0.25f, 0.0f), BoxMax = new Vector3(0.25f, 0.25f, 0.9f),
+    MaterialSlots = [Fixed("body", Wood), Fixed("metal", Facade)], Variants = InConcrete,
+  };
+
+  /// <summary>One look, with a body of concrete.</summary>
+  private static ThmVariant[] InConcrete => [new ThmVariant { Materials = new Dictionary<string, string> { ["body"] = Concrete } }];
 
   /// <summary>A slot with a material of its own.</summary>
   public static ThmMaterialSlot Fixed(string slot, string material) => new() { Slot = slot, From = EnThmMaterialSource.Fixed, Material = material };

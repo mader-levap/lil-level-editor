@@ -30,9 +30,9 @@ public sealed class OpeningLayoutTests
     new(1, new ThmClear(1, 2), new LilInset(0.1f, 0.2f, 0.3f, 0.4f), -0.02f, 0.03f, null, EnOpeningEdges.None, null, TestCatalogs.Wood, null, false);
 
   /// <summary>Asserts the corners of some boxes, in order.</summary>
-  private static void AssertBoxes((NumVector3 Min, NumVector3 Max)[] expected, IEnumerable<OpeningBox> actual)
+  private static void AssertBoxes((NumVector3 Min, NumVector3 Max)[] expected, IEnumerable<ShapeBox> actual)
   {
-    OpeningBox[] boxes = actual.ToArray();
+    ShapeBox[] boxes = actual.ToArray();
     Assert.True(expected.Length == boxes.Length, $"Expected {expected.Length} boxes, got {string.Join(", ", boxes.Select(box => box.ToString()))}");
     for (int index = 0; index < expected.Length; index++)
       Assert.True((expected[index].Min - boxes[index].Min).Length() < Tolerance && (expected[index].Max - boxes[index].Max).Length() < Tolerance,
@@ -67,7 +67,7 @@ public sealed class OpeningLayoutTests
     // Act
     (NumVector3 Min, NumVector3 Max)[][] boxes = pieces.Select(index =>
     {
-      Assert.True(OpeningLayout.TryLayout(map.Map, map.Index(), index, map.AssetOf(index), out OpeningShape? shape, out string? problem), problem);
+      Assert.True(BoxLayout.TryLayout(map.Map, map.Index(), index, map.AssetOf(index), out PieceShape? shape, out string? problem), problem);
       return shape.Boxes.Select(box => FromFront(box.ToStride(map.Map.Pieces[index]))).ToArray();
     }).ToArray();
 
@@ -108,27 +108,6 @@ public sealed class OpeningLayoutTests
     }
   }
 
-  /// <summary>
-  /// Models and parts belong to openings whatever they were made for; a seam only when it was made for an opening.
-  /// </summary>
-  [Fact]
-  public void IsOpeningPiece_KindsAndSources()
-  {
-    // Arrange
-    LilPiece atOpening = new() { Source = new LilPieceSource(EnPieceSource.Opening, null, null, 1) }, elsewhere = new() { Source = new LilPieceSource(EnPieceSource.Cells, null, null, 0) };
-
-    // Act + Assert
-    foreach ((EnThmAssetKind kind, bool isAtOpening, bool isElsewhere) in new[]
-             {
-               (EnThmAssetKind.Opening, true, true), (EnThmAssetKind.OpeningPart, true, true), (EnThmAssetKind.Seam, true, false), (EnThmAssetKind.Dressing, false, false),
-             })
-    {
-      var asset = new ThmAsset { Kind = kind };
-      Assert.True(isAtOpening == OpeningLayout.IsOpeningPiece(atOpening, asset), $"{kind} at an opening.");
-      Assert.True(isElsewhere == OpeningLayout.IsOpeningPiece(elsewhere, asset), $"{kind} elsewhere.");
-    }
-  }
-
   #endregion
 
   #region Single pieces
@@ -140,7 +119,7 @@ public sealed class OpeningLayoutTests
   public void Layout_Frame_FourBoxesAroundTheClearArea()
   {
     // Act
-    OpeningShape shape = OpeningLayout.Layout(Frame, NumVector3.One);
+    PieceShape shape = OpeningLayout.Layout(Frame, NumVector3.One);
 
     // Assert
     AssertBoxes(
@@ -161,9 +140,9 @@ public sealed class OpeningLayoutTests
   public void Layout_PartialFrame_LeavesOutEdges()
   {
     // Act
-    OpeningShape onlyTop = OpeningLayout.Layout(Frame with { Frame = new LilInset(0, 0, 0, 0.4f) }, NumVector3.One);
-    OpeningShape leftAndTop = OpeningLayout.Layout(Frame with { Frame = new LilInset(0.1f, 0, 0, 0.4f) }, NumVector3.One);
-    OpeningShape none = OpeningLayout.Layout(Frame with { Frame = default }, NumVector3.One);
+    PieceShape onlyTop = OpeningLayout.Layout(Frame with { Frame = new LilInset(0, 0, 0, 0.4f) }, NumVector3.One);
+    PieceShape leftAndTop = OpeningLayout.Layout(Frame with { Frame = new LilInset(0.1f, 0, 0, 0.4f) }, NumVector3.One);
+    PieceShape none = OpeningLayout.Layout(Frame with { Frame = default }, NumVector3.One);
 
     // Assert
     AssertBoxes([(new NumVector3(0, -0.02f, 2), new NumVector3(1, 0.03f, 2.4f))], onlyTop.Boxes);
@@ -198,7 +177,7 @@ public sealed class OpeningLayoutTests
     OpeningPieceData data = Frame with { Closes = edge, MinY = -0.5f, MaxY = 0.5f, Frame = hasFrame ? Frame.Frame : default };
 
     // Act
-    OpeningShape shape = OpeningLayout.Layout(data, new NumVector3(1, 0.3f, 1));
+    PieceShape shape = OpeningLayout.Layout(data, new NumVector3(1, 0.3f, 1));
 
     // Assert
     AssertBoxes([(new NumVector3(fromX, -0.15f, fromZ), new NumVector3(toX, 0.15f, toZ))], shape.Boxes);
@@ -211,7 +190,7 @@ public sealed class OpeningLayoutTests
   public void Layout_ThroughWithoutEdges_IsTheFrame()
   {
     // Act
-    OpeningShape shape = OpeningLayout.Layout(Frame with { MinY = -0.5f, MaxY = 0.5f }, new NumVector3(1, 0.3f, 1));
+    PieceShape shape = OpeningLayout.Layout(Frame with { MinY = -0.5f, MaxY = 0.5f }, new NumVector3(1, 0.3f, 1));
 
     // Assert
     Assert.Equal(4, shape.Boxes.Count);
@@ -231,7 +210,7 @@ public sealed class OpeningLayoutTests
   public void Layout_Anchor_ClearAreaAroundThePivot(float x, float z)
   {
     // Act
-    OpeningShape shape = OpeningLayout.Layout(Frame with { Anchor = new NumVector2(x, z) }, NumVector3.One);
+    PieceShape shape = OpeningLayout.Layout(Frame with { Anchor = new NumVector2(x, z) }, NumVector3.One);
 
     // Assert
     AssertBoxes([(new NumVector3(-x, -0.02f, -2 * z), new NumVector3(1 - x, 0.03f, 2 - 2 * z))], shape.Boxes);
@@ -247,7 +226,7 @@ public sealed class OpeningLayoutTests
     var box = new PieceBox(new NumVector3(-0.1f, -0.5f, 0.2f), new NumVector3(0.3f, 0.5f, 0.4f));
 
     // Act
-    OpeningShape shape = OpeningLayout.Layout(Frame with { Box = box, Anchor = NumVector2.Zero, Closes = EnOpeningEdges.MinU }, new NumVector3(1, 0.3f, 1));
+    PieceShape shape = OpeningLayout.Layout(Frame with { Box = box, Anchor = NumVector2.Zero, Closes = EnOpeningEdges.MinU }, new NumVector3(1, 0.3f, 1));
 
     // Assert
     AssertBoxes([(new NumVector3(-0.1f, -0.15f, 0.2f), new NumVector3(0.3f, 0.15f, 0.4f))], shape.Boxes);
@@ -264,7 +243,7 @@ public sealed class OpeningLayoutTests
   {
     // Act
     OpeningPieceData data = Frame with { Glass = TestCatalogs.Wallpaper, Box = hasBox ? new PieceBox(NumVector3.Zero, NumVector3.One) : null };
-    OpeningShape shape = OpeningLayout.Layout(data, NumVector3.One);
+    PieceShape shape = OpeningLayout.Layout(data, NumVector3.One);
 
     // Assert
     Assert.NotNull(shape.Glass);
@@ -272,49 +251,6 @@ public sealed class OpeningLayoutTests
     AssertBoxes([(new NumVector3(0.1f, 0.005f - half, 0.2f), new NumVector3(1.1f, 0.005f + half, 2.2f))], [shape.Glass]);
     Assert.Equal(TestCatalogs.Wallpaper, shape.Glass.Material);
     Assert.Equal(hasBox ? 1 : 4, shape.Boxes.Count);
-  }
-
-  #endregion
-
-  #region Thresholds
-
-  /// <summary>
-  /// A threshold with two materials is split in the middle of the wall: the floor behind the door toward −Y, the one before it
-  /// toward +Y. The halves cover each other there.
-  /// </summary>
-  [Fact]
-  public void Layout_ThresholdBetweenFloors_IsSplit()
-  {
-    // Arrange
-    var data = new ThresholdPieceData(1, new PieceBox(new NumVector3(0, -0.5f, 0), new NumVector3(1, 0.5f, 1)), TestCatalogs.Wood, TestCatalogs.Concrete);
-
-    // Act
-    OpeningShape shape = OpeningLayout.Layout(data, new NumVector3(0.9f, 0.4f, 0.1f));
-
-    // Assert
-    AssertBoxes([(new NumVector3(0, -0.2f, 0), new NumVector3(0.9f, 0, 0.1f)), (NumVector3.Zero, new NumVector3(0.9f, 0.2f, 0.1f))], shape.Boxes);
-    Assert.Equal([(TestCatalogs.Wood, EnPieceSides.MaxY), (TestCatalogs.Concrete, EnPieceSides.MinY)], shape.Boxes.Select(box => (box.Material, box.Covered)));
-  }
-
-  /// <summary>
-  /// A threshold is one box when both its materials are the same or its own box lies on one side of the middle.
-  /// </summary>
-  /// <param name="fromY">Start of its box across the wall.</param>
-  /// <param name="toY">End of its box across the wall.</param>
-  /// <param name="back">Its material behind the door; the other is concrete.</param>
-  /// <param name="expected">Expected material.</param>
-  [Theory]
-  [InlineData(-0.5f, 0.5f, TestCatalogs.Concrete, TestCatalogs.Concrete)]
-  [InlineData(-0.5f, 0.0f, TestCatalogs.Wood, TestCatalogs.Wood)]
-  [InlineData(0.1f, 0.5f, TestCatalogs.Wood, TestCatalogs.Concrete)]
-  public void Layout_ThresholdOfOneMaterial_IsOneBox(float fromY, float toY, string back, string expected)
-  {
-    // Act
-    OpeningShape shape = OpeningLayout.Layout(new ThresholdPieceData(1, new PieceBox(new NumVector3(0, fromY, 0), new NumVector3(1, toY, 1)), back, TestCatalogs.Concrete), NumVector3.One);
-
-    // Assert
-    AssertBoxes([(new NumVector3(0, fromY, 0), new NumVector3(1, toY, 1))], shape.Boxes);
-    Assert.Equal((expected, EnPieceSides.None), (shape.Boxes[0].Material, shape.Boxes[0].Covered));
   }
 
   #endregion

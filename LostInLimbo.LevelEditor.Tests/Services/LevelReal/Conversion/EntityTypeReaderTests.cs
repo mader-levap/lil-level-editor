@@ -1,5 +1,4 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
-using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -32,7 +31,7 @@ public sealed class EntityTypeReaderTests
     var editor = new LevelMapEditor(map, 1L);
     ushort type = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = DebugAssetCatalog.ChairKey,
+      Key = "test.chair",
       BoxMin = BoxMin,
       BoxMax = BoxMax,
       Occupancy = EnOccupancy.Body,
@@ -55,7 +54,7 @@ public sealed class EntityTypeReaderTests
     // Assert: Key, box and the type itself, no problem.
     Assert.True(ok, problem);
     Assert.NotNull(data);
-    Assert.Equal(DebugAssetCatalog.ChairKey, data.Key);
+    Assert.Equal("test.chair", data.Key);
     Assert.Equal(BoxMin, data.BoxMin);
     Assert.Equal(BoxMax, data.BoxMax);
     Assert.Same(map.EntityTypes[type], data.Type);

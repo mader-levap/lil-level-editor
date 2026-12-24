@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
@@ -15,23 +16,26 @@ using Stride.Rendering.Lights;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// Realizer that draws everything as colored boxes (and the round parts of the spawn marker) from the shared unit meshes.
-/// Panels, half panels, fillers, doors and windows of any catalog are drawn by the kind of their asset, everything else by the
-/// placeholder room's <c>debug.*</c> keys, as listed in <see cref="DebugAssetCatalog"/>.
+/// Realizer that draws everything as colored boxes (and the round parts of the spawn marker) from the shared unit meshes, by the
+/// kind of each piece's asset in the catalog of the drawn world. Colors are those of the asset's materials.
 /// </summary>
 /// <remarks>
-/// Panels are two half-thickness boxes, half panels a thin one behind their surface, fillers one box, doors and windows
-/// the boxes of their parts and glass, entities a type box with facing tab and lamp light, the spawn marker, or an open shelf, features a straight
-/// staircase's steps or a ladder's rails and rungs. A world without a catalog can't tell what its pieces are, so all are unknown.
-/// A dark ambient light is kept while anything is drawn, so the lamps matter.
+/// Panels are two half-thickness boxes, half panels a thin one behind their surface, fillers one box; doors and windows the
+/// boxes of their parts and glass; seams, dressings and features the box of their asset; entities their type's box with a facing
+/// tab, or an open shelf. Three assets have a shape of their own and are known by their keys: the spawn marker, the straight
+/// staircase and the ladder. Any piece gives the light its asset describes. A world without a catalog can't tell what its pieces
+/// are, so all are unknown. A dark ambient light is kept while anything is drawn, so the lamps matter.
 /// </remarks>
 public sealed class PlaceholderRealizer : ILevelRealizer
 {
-  /// <summary>Log kind of entity pieces.</summary>
-  private const string EntityKind = "entity";
+  /// <summary>Color of the level's ambient light.</summary>
+  private static readonly Color AmbientLightColor = new(255, 255, 255);
 
-  /// <summary>Log kind of feature pieces.</summary>
-  public const string FeatureKind = "feature";
+  /// <summary>Intensity of the level's ambient light: dark, so the lamps matter.</summary>
+  private const float AmbientLightIntensity = 0.1f;
+
+  /// <summary>Part of a spot light's cone, from its middle, that is fully lit; the light fades toward the edge.</summary>
+  private const float FullyLitShare = 0.8f;
 
   /// <summary>The level's ambient light under the root; null while nothing is drawn.</summary>
   private Entity? _ambientLight;
@@ -42,36 +46,11 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <inheritdoc />
   public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
   {
-    if (context.Catalog == null) return PieceRealization.Unknown;
-    if (context.TryGetAsset(key, out ThmAsset? asset) && SurfacePieceReader.IsSurface(asset.Kind))
-    {
-      if (!SurfacePieceReader.TryRead(map, piece, asset, out SurfacePieceData? surface, out string? problem)) return PieceRealization.Broken(problem);
-      SpawnSurfacePiece(context, key, piece, surface);
-      return PieceRealization.Drawn(SurfaceKind(asset.Kind));
-    }
-
-    if (asset != null && OpeningLayout.IsOpeningPiece(piece, asset))
-    {
-      if (!OpeningLayout.TryLayout(map, context.Openings, pieceIndex, asset, out OpeningShape? shape, out string? problem)) return PieceRealization.Broken(problem);
-      SpawnOpeningPiece(context, key, piece, shape);
-      return PieceRealization.Drawn(OpeningKind(asset.Kind));
-    }
-
-    if (DebugAssetCatalog.IsKnownEntity(key))
-    {
-      if (!EntityPieceReader.TryRead(map, piece, out EntityPieceData? entityData, out string? problem)) return PieceRealization.Broken(problem);
-      SpawnEntityPiece(context, key, piece, entityData);
-      return PieceRealization.Drawn(EntityKind);
-    }
-
-    if (DebugAssetCatalog.IsFeaturePiece(key))
-    {
-      if (!TryReadFeature(map, piece, key, out FeaturePieceData? feature, out string? problem)) return PieceRealization.Broken(problem);
-      SpawnFeaturePiece(context, key, piece, feature);
-      return PieceRealization.Drawn(FeatureKind);
-    }
-
-    return PieceRealization.Unknown;
+    if (context.Catalog == null || !context.TryGetAsset(key, out ThmAsset? asset)) return PieceRealization.Unknown;
+    if (!LightReader.TryRead(piece, asset, out LightData? light, out string? problem) || !TryDraw(context, map, pieceIndex, piece, key, asset, light != null, out problem))
+      return PieceRealization.Broken(problem);
+    if (light != null) SpawnLight(context, key, light);
+    return PieceRealization.Drawn(KindOf(piece, asset));
   }
 
   /// <inheritdoc />
@@ -106,44 +85,95 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   #region Pieces
 
   /// <summary>
-  /// Log kind of a piece made of surfaces.
+  /// Reads a piece and spawns it, without its light.
   /// </summary>
-  /// <param name="kind">Kind of its asset, accepted by <see cref="SurfacePieceReader.IsSurface"/>.</param>
-  /// <returns>The kind for the log.</returns>
-  public static string SurfaceKind(EnThmAssetKind kind) => kind switch
+  /// <param name="context">The chunk's context; its world has a catalog.</param>
+  /// <param name="map">The map holding the piece.</param>
+  /// <param name="pieceIndex">Index of the piece.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="asset">Its asset.</param>
+  /// <param name="hasLight">Whether it gives light.</param>
+  /// <param name="problem">Why the piece can't be drawn; otherwise null.</param>
+  /// <returns>True when it was spawned.</returns>
+  private static bool TryDraw(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key, ThmAsset asset, bool hasLight, [NotNullWhen(false)] out string? problem)
   {
-    EnThmAssetKind.Panel => "panel",
-    EnThmAssetKind.HalfPanel => "half panel",
-    _ => "filler",
-  };
+    if (SurfacePieceReader.IsSurface(asset.Kind))
+    {
+      if (!SurfacePieceReader.TryRead(map, piece, asset, out SurfacePieceData? surface, out problem)) return false;
+      SpawnSurfacePiece(context, key, piece, surface);
+      return true;
+    }
+    if (asset.Kind == EnThmAssetKind.Entity)
+    {
+      if (!EntityPieceReader.TryRead(map, piece, out EntityPieceData? entity, out problem)
+          || !EntityLook.TryRead(map, context.Catalog!, piece, asset, hasLight, out EntityLook? look, out problem)) return false; // drawn worlds have a catalog, see RealizePiece
+      SpawnEntityPiece(context, key, piece, entity, look);
+      return true;
+    }
+    if (asset.Kind == EnThmAssetKind.Feature && HasOwnShape(key))
+    {
+      if (!TryReadFeature(map, piece, asset, key, out FeaturePieceData? feature, out problem)) return false;
+      SpawnFeaturePiece(context, key, piece, feature);
+      return true;
+    }
+    if (BoxLayout.IsMadeOfBoxes(asset.Kind))
+    {
+      if (!BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out PieceShape? shape, out problem)) return false;
+      SpawnShape(context, key, piece, shape);
+      return true;
+    }
+    problem = $"the asset's kind {asset.Kind} is unknown";
+    return false;
+  }
 
   /// <summary>
-  /// Log kind of a piece of a door or window.
+  /// Log kind of a piece.
   /// </summary>
-  /// <param name="kind">Kind of its asset; the piece is accepted by <see cref="OpeningLayout.IsOpeningPiece"/>.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="asset">Its asset.</param>
   /// <returns>The kind for the log.</returns>
-  public static string OpeningKind(EnThmAssetKind kind) => kind switch
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static string KindOf(LilPiece piece, ThmAsset asset)
   {
-    EnThmAssetKind.Opening => "opening",
-    EnThmAssetKind.OpeningPart => "opening part",
-    _ => "threshold",
-  };
+    ArgumentNullException.ThrowIfNull(asset);
+    return asset.Kind switch
+    {
+      EnThmAssetKind.Panel => "panel",
+      EnThmAssetKind.HalfPanel => "half panel",
+      EnThmAssetKind.Filler => "filler",
+      EnThmAssetKind.Opening => "opening",
+      EnThmAssetKind.OpeningPart => "opening part",
+      EnThmAssetKind.Seam => SeamPieceReader.IsThreshold(piece) ? "threshold" : "seam",
+      EnThmAssetKind.Dressing => "dressing",
+      EnThmAssetKind.Feature => "feature",
+      _ => "entity",
+    };
+  }
 
   /// <summary>
-  /// Reads the data of a feature piece and checks that the feature is what the key names.
+  /// Whether a feature has a shape of its own: the straight staircase and the ladder. Others are drawn as the box of their asset.
+  /// </summary>
+  /// <param name="key">Key of a <see cref="EnThmAssetKind.Feature"/>.</param>
+  /// <returns>True for <see cref="StairsLayout.Key"/> and <see cref="LadderLayout.Key"/>.</returns>
+  public static bool HasOwnShape(string key) => key is StairsLayout.Key or LadderLayout.Key;
+
+  /// <summary>
+  /// Reads the data of a feature with a shape of its own and checks that the feature is what the key names.
   /// </summary>
   /// <param name="map">The map holding the piece.</param>
   /// <param name="piece">The piece.</param>
-  /// <param name="key">A key accepted by <see cref="DebugAssetCatalog.IsFeaturePiece"/>.</param>
+  /// <param name="asset">Its asset, an <see cref="EnThmAssetKind.Feature"/>.</param>
+  /// <param name="key">A key accepted by <see cref="HasOwnShape"/>.</param>
   /// <param name="data">The feature data when readable; otherwise null.</param>
   /// <param name="problem">Why the piece cannot be drawn; otherwise null.</param>
   /// <returns>True when the data was read and matches the key.</returns>
-  /// <exception cref="System.ArgumentNullException"><paramref name="map"/> or <paramref name="piece"/> is null.</exception>
-  public static bool TryReadFeature(LilMap map, LilPiece piece, string key, [NotNullWhen(true)] out FeaturePieceData? data,
+  /// <exception cref="ArgumentNullException">A reference argument is null.</exception>
+  public static bool TryReadFeature(LilMap map, LilPiece piece, ThmAsset asset, string key, [NotNullWhen(true)] out FeaturePieceData? data,
                                     [NotNullWhen(false)] out string? problem)
   {
-    if (!FeaturePieceReader.TryRead(map, piece, out data, out problem)) return false;
-    EnFeatureKind expected = DebugAssetCatalog.IsStairs(key) ? EnFeatureKind.Stairs : EnFeatureKind.Ladder;
+    if (!FeaturePieceReader.TryRead(map, piece, asset, out data, out problem)) return false;
+    EnFeatureKind expected = key == StairsLayout.Key ? EnFeatureKind.Stairs : EnFeatureKind.Ladder;
     if (data.Kind == expected) return true;
     problem = $"feature {data.FeatureId} is a {data.Kind}, the key a {expected}";
     data = null;
@@ -159,7 +189,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <param name="surface">Its data.</param>
   private static void SpawnSurfacePiece(RealizerContext context, string key, LilPiece piece, SurfacePieceData surface)
   {
-    string name = $"{key} {piece.Position}";
+    string name = NameOf(key, piece);
     switch (surface.Kind)
     {
       case EnThmAssetKind.Panel:
@@ -209,15 +239,24 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     context.Materials.Get(EnMaterialKind.Standard, MaterialColors.Of(context.Catalog, materialKey));
 
   /// <summary>
-  /// Spawns a piece of a door or window: its boxes, and the glass if it has some.
+  /// Name of the entity of a piece: its key and what it was made for.
+  /// </summary>
+  /// <param name="key">Piece key.</param>
+  /// <param name="piece">The piece.</param>
+  /// <returns>The name.</returns>
+  internal static string NameOf(string key, LilPiece piece) =>
+    piece.Source.Kind is EnPieceSource.Opening or EnPieceSource.Feature or EnPieceSource.Entity ? $"{key} #{piece.Source.Id}" : $"{key} {piece.Position}";
+
+  /// <summary>
+  /// Spawns a piece made of boxes, and the glass if it has some.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key.</param>
   /// <param name="piece">The piece.</param>
   /// <param name="shape">Its shape.</param>
-  private static void SpawnOpeningPiece(RealizerContext context, string key, LilPiece piece, OpeningShape shape)
+  private static void SpawnShape(RealizerContext context, string key, LilPiece piece, PieceShape shape)
   {
-    var entity = new Entity($"{key} #{shape.OpeningId}");
+    var entity = new Entity(NameOf(key, piece));
     for (int index = 0; index < shape.Boxes.Count; index++)
     {
       context.SpawnBox(entity, $"Box {index}", shape.Boxes[index].ToStride(piece), MaterialOf(context, shape.Boxes[index].Material));
@@ -234,7 +273,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <param name="name">Name of its entity.</param>
   /// <param name="piece">The piece it belongs to.</param>
   /// <param name="glass">Its box.</param>
-  internal static void SpawnGlass(RealizerContext context, Entity parent, string name, LilPiece piece, OpeningBox glass)
+  internal static void SpawnGlass(RealizerContext context, Entity parent, string name, LilPiece piece, ShapeBox glass)
   {
     // A flat two-sided pane (not a cube): no end faces, so the panes of a wide window meet without a seam.
     // The glass box's across-plane axis is Stride local Z, the pane's normal.
@@ -244,23 +283,22 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   }
 
   /// <summary>
-  /// Spawns an entity piece: the spawn marker, an open shelf, or the type box with its facing tab and lamp light.
+  /// Spawns an entity piece: the spawn marker, an open shelf, or the type box with its facing tab.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key.</param>
   /// <param name="piece">The piece.</param>
   /// <param name="data">Entity data read from the map.</param>
-  private static void SpawnEntityPiece(RealizerContext context, string key, LilPiece piece, EntityPieceData data)
+  /// <param name="look">Its colors.</param>
+  private static void SpawnEntityPiece(RealizerContext context, string key, LilPiece piece, EntityPieceData data, EntityLook look)
   {
-    LevelMaterials materials = context.Materials;
     LevelMeshes meshes = context.Meshes;
-    Color color = DebugAssetCatalog.EntityColor(key);
-    var entity = new Entity($"{key} #{data.EntityId}");
+    Material material = context.Materials.Get(look.Kind, look.Body);
+    var entity = new Entity(NameOf(key, piece));
 
-    if (DebugAssetCatalog.IsSpawn(key))
+    if (key == SpawnMarkerLayout.Key)
     {
       SpawnMarkerParts marker = SpawnMarkerLayout.Layout(piece.Position, piece.Rotation, data);
-      Material material = materials.Get(EnMaterialKind.Standard, color);
       context.SpawnMesh(entity, "Capsule", meshes.UnitCapsule, LevelEntities.UnitCapsuleHalfExtent, marker.Capsule, material);
       context.SpawnMesh(entity, "Arrow shaft", meshes.UnitCylinder, LevelEntities.UnitHalfExtent, marker.ArrowShaft, material);
       context.SpawnMesh(entity, "Arrow head", meshes.UnitCone, LevelEntities.UnitHalfExtent, marker.ArrowHead, material);
@@ -270,33 +308,24 @@ public sealed class PlaceholderRealizer : ILevelRealizer
 
     if (ShelfLayout.IsShelf(data))
     {
-      // An open shelf: no tab (its open front shows the facing), no light.
+      // An open shelf: no tab (its open front shows the facing).
       ShelfParts shelf = ShelfLayout.Layout(piece.Position, piece.Rotation, data);
-      Material panelMaterial = materials.Get(EnMaterialKind.Standard, color);
       for (int index = 0; index < shelf.Panels.Count; index++)
       {
-        context.SpawnBox(entity, $"Panel {index}", shelf.Panels[index], panelMaterial);
+        context.SpawnBox(entity, $"Panel {index}", shelf.Panels[index], material);
       }
       context.ChunkEntity.AddChild(entity);
       return;
     }
 
     EntityVisual visual = EntityLayout.Layout(piece.Position, piece.Rotation, data);
-    bool isLamp = DebugAssetCatalog.LampKind(key) != EnLampKind.None;
-    context.SpawnBox(entity, "Body", visual.Body, materials.Get(isLamp ? EnMaterialKind.Emissive : EnMaterialKind.Standard, color));
-    if (visual.FacingTab != null)
-    {
-      context.SpawnBox(entity, "Tab", visual.FacingTab, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FacingTabColor(key)));
-    }
-    if (visual.Light != null)
-    {
-      entity.AddChild(CreateLampLight(visual.Light));
-    }
+    context.SpawnBox(entity, "Body", visual.Body, material);
+    if (visual.FacingTab != null) context.SpawnBox(entity, "Tab", visual.FacingTab, context.Materials.Get(EnMaterialKind.Standard, look.Tab));
     context.ChunkEntity.AddChild(entity);
   }
 
   /// <summary>
-  /// Spawns a feature piece: a staircase's steps or a ladder's rails and rungs, all in the feature's color.
+  /// Spawns a feature piece: a staircase's steps or a ladder's rails and rungs, all in the color of its material.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key.</param>
@@ -304,12 +333,12 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <param name="data">Feature data read from the map.</param>
   private static void SpawnFeaturePiece(RealizerContext context, string key, LilPiece piece, FeaturePieceData data)
   {
-    Material material = context.Materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FeatureColor(key));
-    var entity = new Entity($"{key} #{data.FeatureId}");
+    Material material = MaterialOf(context, data.Material);
+    var entity = new Entity(NameOf(key, piece));
 
-    if (DebugAssetCatalog.IsStairs(key))
+    if (key == StairsLayout.Key)
     {
-      StairsParts stairs = StairsLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
+      StairsParts stairs = StairsLayout.Layout(data.FootOf(piece), piece.Rotation, data.Size);
       for (int index = 0; index < stairs.Steps.Count; index++)
       {
         context.SpawnBox(entity, $"Step {index}", stairs.Steps[index], material);
@@ -317,7 +346,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     }
     else
     {
-      LadderParts ladder = LadderLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
+      LadderParts ladder = LadderLayout.Layout(data.FootOf(piece), piece.Rotation, data.Size);
       for (int index = 0; index < ladder.Rails.Count; index++)
       {
         context.SpawnBox(entity, $"Rail {index}", ladder.Rails[index], material);
@@ -335,25 +364,28 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   #region Lights
 
   /// <summary>
-  /// Creates a lamp's point light entity (shadows off).
+  /// Spawns the light of a piece.
   /// </summary>
-  /// <param name="placement">Where the light goes.</param>
-  /// <returns>Light entity.</returns>
-  private static Entity CreateLampLight(LightPlacement placement)
-  {
-    var light = new LightComponent
-    {
-      Type = new LightPoint
-      {
-        Radius = DebugAssetCatalog.PointLightRadius,
-        Color = new ColorRgbProvider(DebugAssetCatalog.LampLightColor.ToColor3()),
-        Shadow = { Enabled = false },
-      },
-      Intensity = DebugAssetCatalog.PointLightIntensity,
-    };
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="light">The light.</param>
+  internal static void SpawnLight(RealizerContext context, string key, LightData light) => context.ChunkEntity.AddChild(CreateLight($"{key} light", light));
 
-    var entity = new Entity("Light") { light };
-    entity.Transform.Position = placement.Position;
+  /// <summary>
+  /// Creates the entity of a light (shadows off).
+  /// </summary>
+  /// <param name="name">Its name.</param>
+  /// <param name="light">The light.</param>
+  /// <returns>Light entity.</returns>
+  public static Entity CreateLight(string name, LightData light)
+  {
+    var color = new ColorRgbProvider(light.Color.ToColor3());
+    ILight type = light.Cone is { } cone
+      ? new LightSpot { Range = light.Range, AngleInner = cone.Angle * FullyLitShare, AngleOuter = cone.Angle, Color = color, Shadow = { Enabled = false } }
+      : new LightPoint { Radius = light.Range, Color = color, Shadow = { Enabled = false } };
+    var entity = new Entity(name) { new LightComponent { Type = type, Intensity = light.Intensity } };
+    entity.Transform.Position = light.Position;
+    if (light.Cone != null) entity.Transform.Rotation = Orientation.FromTo(LightProcessor.DefaultDirection, light.Cone.Direction);
     return entity;
   }
 
@@ -366,8 +398,8 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   {
     var light = new LightComponent
     {
-      Type = new LightAmbient { Color = new ColorRgbProvider(DebugAssetCatalog.AmbientLightColor.ToColor3()) },
-      Intensity = DebugAssetCatalog.AmbientLightIntensity,
+      Type = new LightAmbient { Color = new ColorRgbProvider(AmbientLightColor.ToColor3()) },
+      Intensity = AmbientLightIntensity,
     };
     var entity = new Entity("Ambient light") { light };
     root.AddChild(entity);

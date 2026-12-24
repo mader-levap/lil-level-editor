@@ -67,15 +67,28 @@ public static class MaterialColors
   }
 
   /// <summary>
+  /// Makes a color brighter or darker.
+  /// </summary>
+  /// <param name="color">The color.</param>
+  /// <param name="factor">Factor of each channel, at least 0; a channel stops at its maximum.</param>
+  /// <returns>The other color; alpha is kept.</returns>
+  public static Color Scaled(Color color, float factor)
+  {
+    return new Color(Channel(color.R), Channel(color.G), Channel(color.B), color.A);
+
+    byte Channel(byte value) => (byte)Math.Min(byte.MaxValue, MathF.Round(value * factor));
+  }
+
+  /// <summary>
   /// Reads a color.
   /// </summary>
   /// <param name="text">Exactly <c>#rrggbb</c>, hex digits in either case.</param>
   /// <param name="color">The opaque color; default when the text is not such a color.</param>
   /// <returns>True for a valid color.</returns>
-  private static bool TryParse(string text, out Color color)
+  internal static bool TryParse(string? text, out Color color)
   {
     color = default;
-    if (text.Length != ColorLength || text[0] != '#') return false;
+    if (text == null || text.Length != ColorLength || text[0] != '#') return false;
     for (int index = 1; index < text.Length; index++)
     {
       if (!char.IsAsciiHexDigit(text[index])) return false;

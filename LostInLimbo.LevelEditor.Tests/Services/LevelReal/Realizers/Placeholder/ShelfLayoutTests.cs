@@ -28,7 +28,7 @@ public sealed class ShelfLayoutTests
   /// The placeholder's bookcase: 0.8 × 0.3 × 1.8 m, pivot at the bottom center, four compartments of
   /// 0.76 × 0.28 × 0.4 m, and its open top.
   /// </summary>
-  private static EntityPieceData Bookcase => new(1, DebugAssetCatalog.BookcaseKey, new NumVector3(-0.4f, -0.15f, 0.0f), new NumVector3(0.4f, 0.15f, 1.8f),
+  private static EntityPieceData Bookcase => new(1, "test.bookcase", new NumVector3(-0.4f, -0.15f, 0.0f), new NumVector3(0.4f, 0.15f, 1.8f),
   [
     .. CompartmentFloors.Select(floor => new LilEntitySurface(new NumVector3(-0.38f, -0.14f, floor), new NumVector3(0.38f, 0.14f, floor + CompartmentHeight))),
     new LilEntitySurface(new NumVector3(-0.4f, -0.15f, 1.8f), new NumVector3(0.4f, 0.15f, 1.8f)),
@@ -66,9 +66,9 @@ public sealed class ShelfLayoutTests
   public void IsShelf_OnlyWithASurfaceBelowTheTop()
   {
     // Arrange: A table with its top as surface, and a vase without surfaces.
-    var table = new EntityPieceData(2, DebugAssetCatalog.TableKey, new NumVector3(-0.8f, -0.4f, 0.0f), new NumVector3(0.8f, 0.4f, 0.75f),
+    var table = new EntityPieceData(2, "test.table", new NumVector3(-0.8f, -0.4f, 0.0f), new NumVector3(0.8f, 0.4f, 0.75f),
       [new LilEntitySurface(new NumVector3(-0.8f, -0.4f, 0.75f), new NumVector3(0.8f, 0.4f, 0.75f))]);
-    var vase = new EntityPieceData(3, DebugAssetCatalog.VaseKey, new NumVector3(-0.075f, -0.075f, 0.0f), new NumVector3(0.075f, 0.075f, 0.45f), []);
+    var vase = new EntityPieceData(3, "test.vase", new NumVector3(-0.075f, -0.075f, 0.0f), new NumVector3(0.075f, 0.075f, 0.45f), []);
 
     // Act + Assert: Only the bookcase is a shelf; laying out the table as one is refused.
     Assert.True(ShelfLayout.IsShelf(Bookcase), "The bookcase is a shelf.");

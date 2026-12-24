@@ -26,6 +26,9 @@ public sealed record LadderParts(IReadOnlyList<LevelBox> Rails, IReadOnlyList<Le
 /// </remarks>
 public static class LadderLayout
 {
+  /// <summary>Key of the only asset drawn as rails and rungs, the ladder of the debug catalog.</summary>
+  public const string Key = "debug.feat.ladder";
+
   /// <summary>Rail cross-section (width and depth), meters.</summary>
   public const float RailSize = 0.05f;
 
@@ -41,9 +44,9 @@ public static class LadderLayout
   /// <summary>
   /// Lays out the rails and rungs.
   /// </summary>
-  /// <param name="position">Piece position (the pivot), library frame.</param>
+  /// <param name="position">The pivot (see the remarks), library frame.</param>
   /// <param name="rotation">Piece rotation, library frame.</param>
-  /// <param name="scale">Piece scale: the ladder's width, depth and height, meters; each positive and finite.</param>
+  /// <param name="scale">Size: the ladder's width, depth and height, meters; each positive and finite.</param>
   /// <returns>The parts, Stride coordinates.</returns>
   /// <exception cref="ArgumentOutOfRangeException">A scale component is not positive and finite.</exception>
   public static LadderParts Layout(NumVector3 position, NumQuaternion rotation, NumVector3 scale)

@@ -1,4 +1,7 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
@@ -43,6 +46,10 @@ public sealed class UnknownPieceLayoutTests
             new NumVector3(bounds.Maximum.X, -bounds.Minimum.Z, bounds.Maximum.Y));
   }
 
+  /// <summary>Lays out the box of a piece at <see cref="Pivot"/> that was made for nothing the map knows.</summary>
+  private static LevelBox Layout(NumQuaternion rotation, NumVector3 scale, EnPieceSource source) =>
+    UnknownPieceLayout.Layout(new LilMap(), new LilPiece { Position = Pivot, Rotation = rotation, Scale = scale, Source = new LilPieceSource(source, null, null, 1) });
+
   /// <summary>Component of a library vector along an axis.</summary>
   private static float Along(NumVector3 vector, EnDimension axis) => axis switch
   {
@@ -71,7 +78,7 @@ public sealed class UnknownPieceLayoutTests
     (EnDimension u, EnDimension v) = InPlaneAxes(axis);
 
     // Act
-    (NumVector3 min, NumVector3 max) = Bounds(UnknownPieceLayout.Layout(Pivot, rotation, scale, EnPieceSource.Opening));
+    (NumVector3 min, NumVector3 max) = Bounds(Layout(rotation, scale, EnPieceSource.Opening));
 
     // Assert: [pivot, pivot + 2] along U, [pivot, pivot + 1] along V, ±0.5 across.
     Assert.Equal(Along(Pivot, u), Along(min, u), Tolerance);
@@ -92,7 +99,7 @@ public sealed class UnknownPieceLayoutTests
     var scale = new NumVector3(0.1f, 0.2f, 3.0f);
 
     // Act
-    (NumVector3 min, NumVector3 max) = Bounds(UnknownPieceLayout.Layout(Pivot, NumQuaternion.Identity, scale, EnPieceSource.Cells));
+    (NumVector3 min, NumVector3 max) = Bounds(Layout(NumQuaternion.Identity, scale, EnPieceSource.Cells));
 
     // Assert: Minimum corner at the pivot, maximum at pivot + scale.
     Assert.Equal(Pivot.X, min.X, Tolerance);
@@ -104,21 +111,52 @@ public sealed class UnknownPieceLayoutTests
   }
 
   /// <summary>
-  /// An entity piece's box stays centered on its pivot.
+  /// The box of an entity's piece is that of its type in the map, turned with the piece.
   /// </summary>
   [Fact]
-  public void Layout_EntitySource_CentredOnPivot()
+  public void Layout_EntitySource_IsTheTypesBox()
   {
-    // Arrange
-    var scale = new NumVector3(1.0f, 2.0f, 4.0f);
+    // Arrange: A thing on the ceiling, whose pivot is at its top, a quarter turn around Z.
+    var editor = new LevelMapEditor(new LilMap(), 1L);
+    int space = editor.AddSpace();
+    ushort type = editor.AddEntityType(new LilEntityTypeSpec { Key = "test.unknown", BoxMin = new NumVector3(-0.1f, -0.2f, -0.6f), BoxMax = new NumVector3(0.1f, 0.4f, 0), Occupancy = EnOccupancy.Body });
+    editor.FillOwners(space, new LilBox(new LilPoint(-1, -1, -1), new LilPoint(2, 2, 2)), editor.AddArea(new LilAreaSpec { SpaceId = space }));
+    NumQuaternion rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathF.PI / 2);
+    int entity = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = type, SpaceId = space, Position = new NumVector3(0.5f), Rotation = rotation, Anchor = default, Mount = EnMount.None });
+    var piece = new LilPiece { SpaceId = space, Position = Pivot, Rotation = rotation, Source = new LilPieceSource(EnPieceSource.Entity, null, null, entity) };
 
     // Act
-    (NumVector3 min, NumVector3 max) = Bounds(UnknownPieceLayout.Layout(Pivot, NumQuaternion.Identity, scale, EnPieceSource.Entity));
+    (NumVector3 min, NumVector3 max) = Bounds(UnknownPieceLayout.Layout(editor.Map, piece));
+
+    // Assert: Local +Y looks along −X.
+    Assert.True(NumVector3.Distance(Pivot + new NumVector3(-0.4f, -0.1f, -0.6f), min) < Tolerance, $"Minimum {min}.");
+    Assert.True(NumVector3.Distance(Pivot + new NumVector3(0.2f, 0.1f, 0), max) < Tolerance, $"Maximum {max}.");
+  }
+
+  /// <summary>
+  /// The box of a feature's piece starts at the middle of its lower edge at −Y.
+  /// </summary>
+  [Fact]
+  public void Layout_FeatureSource_StartsAtItsFoot()
+  {
+    // Act
+    (NumVector3 min, NumVector3 max) = Bounds(Layout(NumQuaternion.Identity, new NumVector3(1, 2, 4), EnPieceSource.Feature));
+
+    // Assert
+    Assert.Equal((Pivot + new NumVector3(-0.5f, 0, 0), Pivot + new NumVector3(0.5f, 2, 4)), (min, max));
+  }
+
+  /// <summary>
+  /// The box of a piece whose entity the map doesn't know is centered on its pivot.
+  /// </summary>
+  [Fact]
+  public void Layout_UnknownEntity_CentredOnPivot()
+  {
+    // Act
+    (NumVector3 min, NumVector3 max) = Bounds(Layout(NumQuaternion.Identity, new NumVector3(1, 2, 4), EnPieceSource.Entity));
 
     // Assert: Half the scale on each side of the pivot.
-    Assert.Equal(Pivot.X - 0.5f, min.X, Tolerance);
-    Assert.Equal(Pivot.Y + 1.0f, max.Y, Tolerance);
-    Assert.Equal(Pivot.Z - 2.0f, min.Z, Tolerance);
+    Assert.Equal((Pivot - new NumVector3(0.5f, 1, 2), Pivot + new NumVector3(0.5f, 1, 2)), (min, max));
   }
 
   /// <summary>
@@ -131,7 +169,7 @@ public sealed class UnknownPieceLayoutTests
     var scale = new NumVector3(0.0f, -2.0f, float.NaN);
 
     // Act
-    (NumVector3 min, NumVector3 max) = Bounds(UnknownPieceLayout.Layout(Pivot, NumQuaternion.Identity, scale, EnPieceSource.Cells));
+    (NumVector3 min, NumVector3 max) = Bounds(Layout(NumQuaternion.Identity, scale, EnPieceSource.Cells));
 
     // Assert: A unit box from the pivot.
     Assert.Equal(Pivot + NumVector3.One, max);

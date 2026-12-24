@@ -20,6 +20,9 @@ public sealed record SpawnMarkerParts(LevelBox Capsule, LevelBox ArrowShaft, Lev
 /// </summary>
 public static class SpawnMarkerLayout
 {
+  /// <summary>Key of the only asset drawn as a spawn marker, the start spawn of the debug catalog.</summary>
+  public const string Key = "debug.ent.spawn.start";
+
   /// <summary>Height of the unit capsule mesh along its axis (two radii plus the length).</summary>
   public const float UnitCapsuleHeight = 2.0f;
 

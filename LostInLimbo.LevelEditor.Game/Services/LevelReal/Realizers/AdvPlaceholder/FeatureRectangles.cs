@@ -34,36 +34,21 @@ public static class FeatureRectangles
   public const float Overlap = 0.01f;
 
   /// <summary>
-  /// Adds a feature.
-  /// </summary>
-  /// <param name="target">Receives the rectangles.</param>
-  /// <param name="piece">The piece, read without a problem (see <see cref="PlaceholderRealizer.TryReadFeature"/>).</param>
-  /// <param name="key">Its key, accepted by <see cref="DebugAssetCatalog.IsFeaturePiece"/>.</param>
-  /// <returns>
-  /// False, with nothing added, when the piece can't be drawn as rectangles (see <see cref="BoxSides.CanConvert"/>), also
-  /// when a component of its scale is not positive and finite.
-  /// </returns>
-  /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public static bool TryAdd(ChunkRectangles target, LilPiece piece, string key)
-  {
-    ArgumentNullException.ThrowIfNull(target);
-    ArgumentNullException.ThrowIfNull(piece);
-    ArgumentNullException.ThrowIfNull(key);
-    return DebugAssetCatalog.IsStairs(key) ? TryAddStairs(target, piece) : TryAddLadder(target, piece);
-  }
-
-  /// <summary>
   /// Adds stairs. The next step is higher, so what reaches into it (see <see cref="Overlap"/>) stays on the outside or inside.
   /// </summary>
   /// <param name="target">Receives the rectangles.</param>
   /// <param name="piece">The piece.</param>
-  /// <returns>Whether the piece can be drawn as rectangles.</returns>
-  private static bool TryAddStairs(ChunkRectangles target, LilPiece piece)
+  /// <param name="feature">Its data.</param>
+  /// <returns>False, with nothing added, when the piece can't be drawn as rectangles (see <see cref="BoxSides.CanConvert"/>).</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static bool TryAddStairs(ChunkRectangles target, LilPiece piece, FeaturePieceData feature)
   {
     // Before the measures: the number of steps follows the height.
-    if (!BoxSides.CanConvert(LocalFrame.ToStrideBox(piece.Position, piece.Rotation, NumVector3.Zero, piece.Scale))) return false;
+    if (!CanConvert(target, piece, feature)) return false;
 
-    StairsMeasures stairs = StairsMeasures.Of(piece.Scale);
+    NumVector3 foot = feature.FootOf(piece);
+    (string material, string edge) = (feature.Material, SurfacePatterns.EdgeOf(feature.Material));
+    StairsMeasures stairs = StairsMeasures.Of(feature.Size);
     int last = stairs.StepCount - 1;
     float edgeDepth = MathF.Min(EdgeDepth, stairs.Run * MaxEdgeShare);
     float overlapAlong = MathF.Min(Overlap, stairs.Run), overlapDown = MathF.Min(Overlap, stairs.Riser);
@@ -72,19 +57,19 @@ public static class FeatureRectangles
       float front = step * stairs.Run, back = (step + 1) * stairs.Run, top = stairs.TopOf(step);
       LevelBox whole = BoxOf(front, back, 0.0f, top);
       LevelBox flank = step == last ? whole : BoxOf(front, back + overlapAlong, 0.0f, top);
-      target.Add(SurfacePatterns.StairsKey, flank, EnPieceSides.MinX);
-      target.Add(SurfacePatterns.StairsKey, flank, EnPieceSides.MaxX);
-      target.Add(SurfacePatterns.StairsKey, whole, EnPieceSides.MinZ);
-      target.Add(SurfacePatterns.StairsKey, step == 0 ? whole : BoxOf(front, back, step * stairs.Riser - overlapDown, top), EnPieceSides.MinY);
-      if (step == last) target.Add(SurfacePatterns.StairsKey, whole, EnPieceSides.MaxY);
-      target.AddStrip(SurfacePatterns.StairsEdgeKey, BoxOf(front, front + edgeDepth, 0.0f, top), EnDimension.X, EnPieceSides.MaxZ);
-      target.Add(SurfacePatterns.StairsKey, BoxOf(front + edgeDepth, back, 0.0f, top), EnPieceSides.MaxZ);
+      target.Add(material, flank, EnPieceSides.MinX);
+      target.Add(material, flank, EnPieceSides.MaxX);
+      target.Add(material, whole, EnPieceSides.MinZ);
+      target.Add(material, step == 0 ? whole : BoxOf(front, back, step * stairs.Riser - overlapDown, top), EnPieceSides.MinY);
+      if (step == last) target.Add(material, whole, EnPieceSides.MaxY);
+      target.AddStrip(edge, BoxOf(front, front + edgeDepth, 0.0f, top), EnDimension.X, EnPieceSides.MaxZ);
+      target.Add(material, BoxOf(front + edgeDepth, back, 0.0f, top), EnPieceSides.MaxZ);
     }
     return true;
 
     // A box over the whole width, in the piece's frame.
     LevelBox BoxOf(float fromY, float toY, float fromZ, float toZ) => LocalFrame.ToStrideBox(
-      piece.Position, piece.Rotation, new NumVector3(-stairs.HalfWidth, fromY, fromZ), new NumVector3(stairs.HalfWidth, toY, toZ));
+      foot, piece.Rotation, new NumVector3(-stairs.HalfWidth, fromY, fromZ), new NumVector3(stairs.HalfWidth, toY, toZ));
   }
 
   /// <summary>
@@ -92,18 +77,31 @@ public static class FeatureRectangles
   /// </summary>
   /// <param name="target">Receives the rectangles.</param>
   /// <param name="piece">The piece.</param>
-  /// <returns>Whether the piece can be drawn as rectangles.</returns>
-  private static bool TryAddLadder(ChunkRectangles target, LilPiece piece)
+  /// <param name="feature">Its data.</param>
+  /// <returns>False, with nothing added, when the piece can't be drawn as rectangles (see <see cref="BoxSides.CanConvert"/>).</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static bool TryAddLadder(ChunkRectangles target, LilPiece piece, FeaturePieceData feature)
   {
     // Before the layout: the number of rungs follows the height.
-    if (!BoxSides.CanConvert(LocalFrame.ToStrideBox(piece.Position, piece.Rotation, NumVector3.Zero, piece.Scale))) return false;
+    if (!CanConvert(target, piece, feature)) return false;
 
-    LadderParts ladder = LadderLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
+    string rungs = SurfacePatterns.RungOf(feature.Material);
+    LadderParts ladder = LadderLayout.Layout(feature.FootOf(piece), piece.Rotation, feature.Size);
     foreach (LevelBox rail in ladder.Rails)
       foreach (EnPieceSides side in (ReadOnlySpan<EnPieceSides>)[EnPieceSides.MinX, EnPieceSides.MaxX, EnPieceSides.MinY, EnPieceSides.MaxY, EnPieceSides.MinZ, EnPieceSides.MaxZ])
-        target.Add(SurfacePatterns.LadderKey, rail, side);
+        target.Add(feature.Material, rail, side);
     foreach (LevelBox rung in ladder.Rungs)
-      target.AddStrip(SurfacePatterns.LadderRungKey, rung, EnDimension.X, EnPieceSides.MinY, EnPieceSides.MaxY, EnPieceSides.MinZ, EnPieceSides.MaxZ);
+      target.AddStrip(rungs, rung, EnDimension.X, EnPieceSides.MinY, EnPieceSides.MaxY, EnPieceSides.MinZ, EnPieceSides.MaxZ);
     return true;
+  }
+
+  /// <summary>Whether the box of a feature can be drawn as rectangles.</summary>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  private static bool CanConvert(ChunkRectangles target, LilPiece piece, FeaturePieceData feature)
+  {
+    ArgumentNullException.ThrowIfNull(target);
+    ArgumentNullException.ThrowIfNull(piece);
+    ArgumentNullException.ThrowIfNull(feature);
+    return BoxSides.CanConvert(LocalFrame.ToStrideBox(piece.Position, piece.Rotation, feature.Box.Min, feature.Box.Max));
   }
 }

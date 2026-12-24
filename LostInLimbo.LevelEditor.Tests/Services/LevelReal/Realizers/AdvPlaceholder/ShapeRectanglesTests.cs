@@ -15,10 +15,10 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Tests for <see cref="OpeningRectangles"/>: what is drawn of the pieces of doors and windows in walls of any thickness.
+/// Tests for <see cref="ShapeRectangles"/>: what is drawn of pieces made of boxes, in walls of any thickness.
 /// Everything is looked at in the piece's own frame.
 /// </summary>
-public sealed class OpeningRectanglesTests
+public sealed class ShapeRectanglesTests
 {
   /// <summary>Lengths that rounding may add, meters.</summary>
   private const float Slack = 1e-4f;
@@ -44,7 +44,7 @@ public sealed class OpeningRectanglesTests
     get
     {
       var data = new TheoryData<string, bool, EnDimension, float>();
-      foreach (string piece in (string[])["frame", "sill", "lining", "leaf", "threshold", "halves"])
+      foreach (string piece in (string[])["frame", "sill", "lining", "leaf", "threshold", "halves", "seam"])
         foreach (float thickness in (float[])[0.005f, 0.15f, 0.95f])
         {
           data.Add(piece, true, EnDimension.Y, thickness);
@@ -56,29 +56,31 @@ public sealed class OpeningRectanglesTests
   }
 
   /// <summary>Lays out one of <see cref="Pieces"/>.</summary>
-  private static OpeningShape ShapeOf(string piece, bool isWooden, float thickness)
+  private static PieceShape ShapeOf(string piece, bool isWooden, float thickness)
   {
     string material = isWooden ? SurfacePatterns.DoorKey : TestCatalogs.Concrete;
     var frame = new OpeningPieceData(1, new ThmClear(0.8f, 1.785f), new LilInset(0.1f, 0, 0.1f, 0.1f), 0, 0.02f, null, EnOpeningEdges.None, null, material, null, false);
-    var gap = new ThresholdPieceData(1, new PieceBox(new NumVector3(0, -0.5f, 0), new NumVector3(1, 0.5f, 1)), material, material);
-    NumVector3 through = new(1, thickness, 1), gapSize = new(1, thickness, 0.115f);
+    string other = isWooden ? SurfacePatterns.ThresholdKey : TestCatalogs.Wood;
+    var gap = new SeamPieceData(new PieceBox(new NumVector3(0, -thickness / 2, 0), new NumVector3(1, thickness / 2, 0.115f)), EnDimension.Y, material, material);
+    NumVector3 through = new(1, thickness, 1);
     return piece switch
     {
       "frame" => OpeningLayout.Layout(frame, NumVector3.One),
       "sill" => OpeningLayout.Layout(frame with { Clear = new ThmClear(0.9f, 0.9f), Frame = new LilInset(0.05f, 0.05f, 0.05f, 0.05f), MinY = -0.035f, MaxY = 0.035f }, NumVector3.One),
       "lining" => OpeningLayout.Layout(frame with { Closes = EnOpeningEdges.MinU | EnOpeningEdges.MaxU | EnOpeningEdges.MaxV, MinY = -0.5f, MaxY = 0.5f }, through),
       "leaf" => OpeningLayout.Layout(frame with { Anchor = NumVector2.Zero, MinY = -0.02f }, NumVector3.One),
-      "threshold" => OpeningLayout.Layout(gap, gapSize),
-      _ => OpeningLayout.Layout(gap with { FrontMaterial = isWooden ? SurfacePatterns.ThresholdKey : TestCatalogs.Wood }, gapSize),
+      "threshold" => BoxLayout.Layout(gap),
+      "halves" => BoxLayout.Layout(gap with { MaxMaterial = other }),
+      _ => BoxLayout.Layout(new SeamPieceData(new PieceBox(new NumVector3(0, 0, -0.03f), new NumVector3(1, 0.01f, 0.03f)), EnDimension.Z, material, other)),
     };
   }
 
   /// <summary>Collects a shape's rectangles in the piece's frame.</summary>
-  private static Drawn[] Draw(OpeningShape shape, EnDimension axis)
+  private static Drawn[] Draw(PieceShape shape, EnDimension axis)
   {
     NumQuaternion rotation = PanelMap.HalfPanelRotation(axis, true), back = NumQuaternion.Conjugate(rotation);
     var rectangles = new ChunkRectangles();
-    Assert.True(OpeningRectangles.TryAdd(rectangles, new LilPiece { Position = Pivot, Rotation = rotation, Scale = NumVector3.One }, shape), "Refused.");
+    Assert.True(ShapeRectangles.TryAdd(rectangles, new LilPiece { Position = Pivot, Rotation = rotation, Scale = NumVector3.One }, shape), "Refused.");
     return rectangles.BySurface.SelectMany(group => group.Value, (group, rectangle) =>
     {
       BoundingBox bounds = rectangle.Bounds;
@@ -103,15 +105,15 @@ public sealed class OpeningRectanglesTests
   }
 
   /// <summary>
-  /// Every spot of a box's surface that doesn't lie against another box is drawn in the box's material, and everything drawn
-  /// lies on the surface of a box, or just below it behind a joint.
+  /// Every spot of a box's surface that doesn't lie against another box is drawn in the box's material, except for the underside
+  /// of a seam, which lies on its surface. Everything drawn lies on the surface of a box, or just below it behind a joint.
   /// </summary>
   [Theory]
   [MemberData(nameof(Pieces))]
   public void TryAdd_DrawsTheSurfaceOfTheBoxes(string piece, bool isWooden, EnDimension axis, float thickness)
   {
     // Arrange
-    OpeningShape shape = ShapeOf(piece, isWooden, thickness);
+    PieceShape shape = ShapeOf(piece, isWooden, thickness);
 
     // Act
     Drawn[] drawn = Draw(shape, axis);
@@ -119,7 +121,7 @@ public sealed class OpeningRectanglesTests
     // Assert: No spot is missing.
     const int steps = 11;
     int looked = 0;
-    foreach (OpeningBox box in shape.Boxes)
+    foreach (ShapeBox box in shape.Boxes)
       foreach (NumVector3 normal in Axes.SelectMany(direction => new[] { direction, -direction }))
         for (int step = 0; step < steps * steps; step++)
         {
@@ -127,17 +129,19 @@ public sealed class OpeningRectanglesTests
           NumVector3 share = normal.X != 0 ? new NumVector3(0, along, across) : normal.Y != 0 ? new NumVector3(along, 0, across) : new NumVector3(along, across, 0);
           NumVector3 spot = box.Min + (box.Max - box.Min) * (share + NumVector3.Max(normal, NumVector3.Zero));
           if (shape.Boxes.Any(other => other != box && IsWithin(spot + normal * 2 * Slack, other.Min, other.Max))) continue;
+          if (piece == "seam" && normal == -NumVector3.UnitY) continue; // It lies on its surface; checked below.
           looked++;
           Assert.True(drawn.Any(rectangle => rectangle.SurfaceKey == box.Material && rectangle.Normal == normal && IsWithin(spot, rectangle.Min, rectangle.Max)), $"Nothing at {spot} toward {normal}.");
         }
     Assert.True(looked > 300, $"Only {looked} spots.");
+    Assert.False(piece == "seam" && drawn.Any(rectangle => rectangle.Normal == -NumVector3.UnitY), "The underside of the seam was drawn.");
 
     // Assert: Nothing lies elsewhere.
     Assert.All(drawn, rectangle => Assert.True(shape.Boxes.Any(box =>
     {
       NumVector3 surface = NumVector3.Dot(rectangle.Normal, NumVector3.One) > 0 ? box.Max : box.Min;
       float below = NumVector3.Dot(surface - rectangle.Min, rectangle.Normal);
-      return IsWithin(rectangle.Min, box.Min, box.Max) && IsWithin(rectangle.Max, box.Min, box.Max) && below > -Slack && below <= OpeningRectangles.JointStep + Slack;
+      return IsWithin(rectangle.Min, box.Min, box.Max) && IsWithin(rectangle.Max, box.Min, box.Max) && below > -Slack && below <= ShapeRectangles.JointStep + Slack;
     }), $"{rectangle} belongs to no box."));
   }
 
@@ -172,12 +176,12 @@ public sealed class OpeningRectanglesTests
   public void TryAdd_GrainRunsAlongTheBoards(string piece, bool isWooden, EnDimension axis, float thickness)
   {
     // Arrange
-    OpeningShape shape = ShapeOf(piece, isWooden, thickness);
+    PieceShape shape = ShapeOf(piece, isWooden, thickness);
     int checkedSides = 0;
 
     foreach (Drawn rectangle in Draw(shape, axis))
     {
-      OpeningBox box = shape.Boxes.First(box => IsWithin(rectangle.Min, box.Min, box.Max) && IsWithin(rectangle.Max, box.Min, box.Max));
+      ShapeBox box = shape.Boxes.First(box => IsWithin(rectangle.Min, box.Min, box.Max) && IsWithin(rectangle.Max, box.Min, box.Max));
       NumVector3 whole = box.Max - box.Min, size = rectangle.Max - rectangle.Min, grain = whole.X > whole.Z ? NumVector3.UnitX : NumVector3.UnitZ;
       if (!isWooden || NumVector3.Dot(rectangle.Normal, grain) != 0) continue;
 
@@ -200,7 +204,7 @@ public sealed class OpeningRectanglesTests
     var piece = new LilPiece { Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, 0.5f), Scale = NumVector3.One };
 
     // Act
-    bool isAdded = OpeningRectangles.TryAdd(rectangles, piece, ShapeOf("frame", true, 0.15f));
+    bool isAdded = ShapeRectangles.TryAdd(rectangles, piece, ShapeOf("frame", true, 0.15f));
 
     // Assert: Refused, with nothing added.
     Assert.False(isAdded, "A turned piece can't be made of rectangles.");

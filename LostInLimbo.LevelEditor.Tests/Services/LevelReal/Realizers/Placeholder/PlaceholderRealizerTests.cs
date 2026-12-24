@@ -1,4 +1,5 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
@@ -7,6 +8,9 @@ using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+using Stride.Rendering.Lights;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
@@ -125,32 +129,152 @@ public sealed class PlaceholderRealizerTests
   }
 
   /// <summary>
-  /// The pieces of doors and windows are drawn at once, which the context refuses. Made for something else, they are broken; a
-  /// seam then isn't known yet.
+  /// A sound piece of any other kind is drawn at once, which the context refuses. Made for something that doesn't suit its kind,
+  /// it is broken.
   /// </summary>
-  /// <param name="key">Key of an asset for openings.</param>
-  /// <param name="elsewhere">Expected outcome of a piece made for a wall.</param>
+  /// <param name="key">Key of the asset.</param>
+  /// <param name="suitable">What such a piece is made for.</param>
+  /// <param name="expected">Expected part of the problem when it is made for a wall.</param>
   [Theory]
-  [InlineData(TestCatalogs.DoorKey, EnPieceOutcome.Broken)]
-  [InlineData(TestCatalogs.LiningKey, EnPieceOutcome.Broken)]
-  [InlineData(TestCatalogs.ThresholdKey, EnPieceOutcome.Unknown)]
-  public void RealizePiece_OpeningPiece_IsDrawnAtAnOpening(string key, EnPieceOutcome elsewhere)
+  [InlineData(TestCatalogs.DoorKey, EnPieceSource.Opening, "not an opening")]
+  [InlineData(TestCatalogs.LiningKey, EnPieceSource.Opening, "not an opening")]
+  [InlineData(TestCatalogs.LockKey, EnPieceSource.Opening, "not an opening")]
+  [InlineData(TestCatalogs.ThresholdKey, EnPieceSource.Opening, "not cells or an opening")]
+  [InlineData(TestCatalogs.SeamKey, EnPieceSource.Cells, "not cells or an opening")]
+  [InlineData(TestCatalogs.RampKey, EnPieceSource.Feature, "not a feature")]
+  [InlineData(TestCatalogs.StairsKey, EnPieceSource.Feature, "not a feature")]
+  [InlineData(TestCatalogs.ChairKey, EnPieceSource.Entity, "not an entity")]
+  public void RealizePiece_AnyKind_IsDrawnWhenItSuitsItsSource(string key, EnPieceSource suitable, string expected)
   {
-    // Arrange: A door with the piece, and the same piece on a wall.
-    var doors = new OpeningMap();
-    int opening = doors.AddBareOpening(new LilPoint(0, 0, 0));
-    if (key != TestCatalogs.DoorKey) doors.AddPiece(opening, TestCatalogs.DoorKey, NumVector3.Zero);
-    int index = doors.AddPiece(opening, key, NumVector3.Zero);
-    (LilMap wall, _) = BuildMap(key);
+    // Arrange: One piece for each source, in the order of the enum. A door's part needs its door.
+    var sources = new OpeningMap();
+    int opening = sources.AddBareOpening(new LilPoint(0, 0, 0));
+    if (key != TestCatalogs.DoorKey) sources.AddPiece(opening, TestCatalogs.DoorKey, NumVector3.Zero);
+    int index = sources.AddPiece(opening, key, NumVector3.Zero);
+    LilPiece piece = sources.Map.Pieces[index];
+    (int feature, int entity) = AddStairsAndChair(sources.Editor, piece.SpaceId);
     var realizer = new PlaceholderRealizer();
 
-    // Act + Assert: Something is asked for.
-    Assert.Throws<InvalidOperationException>(() => realizer.RealizePiece(ThrowingContext(doors.Map), doors.Map, index, doors.Map.Pieces[index], key));
+    foreach (EnPieceSource source in new[] { EnPieceSource.Faces, EnPieceSource.Cells, EnPieceSource.Opening, EnPieceSource.Feature, EnPieceSource.Entity })
+    {
+      piece.Source = source switch
+      {
+        EnPieceSource.Faces => new LilPieceSource(source, null, LilFaceRect.FromFace(Face), 0),
+        EnPieceSource.Cells => new LilPieceSource(source, LilBox.FromCell(default), null, 0),
+        EnPieceSource.Opening => new LilPieceSource(source, null, null, opening),
+        EnPieceSource.Feature => new LilPieceSource(source, null, null, feature),
+        _ => new LilPieceSource(source, null, null, entity),
+      };
+      // A seam suits both edges and doors.
+      bool isSeam = key is TestCatalogs.SeamKey or TestCatalogs.ThresholdKey;
+      if (source == suitable || (isSeam && source is EnPieceSource.Cells or EnPieceSource.Opening))
+      {
+        // Act + Assert: Something is asked for.
+        Assert.Throws<InvalidOperationException>(() => realizer.RealizePiece(ThrowingContext(sources.Map), sources.Map, index, piece, key));
+        continue;
+      }
 
-    // Act + Assert: Not drawn.
-    PieceRealization result = realizer.RealizePiece(ThrowingContext(wall), wall, 0, wall.Pieces[0], key);
-    Assert.Equal(elsewhere, result.Outcome);
-    if (elsewhere == EnPieceOutcome.Broken) Assert.Contains("not an opening", result.Problem);
+      // Act + Assert: Not drawn.
+      PieceRealization result = realizer.RealizePiece(ThrowingContext(sources.Map), sources.Map, index, piece, key);
+      Assert.True(result.Outcome == EnPieceOutcome.Broken, $"{key} for {source}: {result.Outcome}.");
+      Assert.Contains(expected, result.Problem);
+    }
+  }
+
+  /// <summary>Adds a staircase and a chair without pieces, and returns their ids.</summary>
+  private static (int Feature, int Entity) AddStairsAndChair(LevelMapEditor editor, int spaceId)
+  {
+    var room = new LilBox(new LilPoint(4, 0, 0), new LilPoint(6, 7, 4));
+    editor.FillCells(spaceId, room, default);
+    editor.FillOwners(spaceId, room, editor.AddArea(new LilAreaSpec { SpaceId = spaceId }));
+    int feature = editor.AddFeature(new LilFeatureSpec
+    {
+      SpaceId = spaceId, Kind = EnFeatureKind.Stairs, Box = new LilBox(new LilPoint(4, 0, 0), new LilPoint(5, 5, 4)), Direction = EnDir.N, Shape = EnFeatureShape.Straight,
+    });
+    ushort type = editor.AddEntityType(new LilEntityTypeSpec { Key = TestCatalogs.ChairKey, BoxMin = new NumVector3(-0.25f, -0.25f, 0), BoxMax = new NumVector3(0.25f, 0.25f, 0.9f), Occupancy = EnOccupancy.Body });
+    int entity = editor.AddEntity(new LilEntitySpec
+    {
+      Kind = EnEntityKind.Prop, Type = type, SpaceId = spaceId, Position = new NumVector3(5.5f, 0.5f, 0), Rotation = NumQuaternion.Identity, Anchor = new LilPoint(5, 0, 0), Mount = EnMount.None,
+    });
+    return (feature, entity);
+  }
+
+  /// <summary>
+  /// The kinds in the log: one for each kind of asset, and one for thresholds.
+  /// </summary>
+  [Fact]
+  public void KindOf_NamesEveryKind()
+  {
+    // Arrange
+    var assets = TestCatalogs.Surfaces().Assets.Assets;
+    LilPiece piece = new(), atDoor = new() { Source = new LilPieceSource(EnPieceSource.Opening, null, null, 1) };
+    string[] keys = [TestCatalogs.PanelKey, TestCatalogs.HalfPanelKey, TestCatalogs.FillerKey, TestCatalogs.DoorKey, TestCatalogs.LiningKey, TestCatalogs.SeamKey, TestCatalogs.LockKey,
+                     TestCatalogs.RampKey, TestCatalogs.ChairKey];
+
+    // Act + Assert
+    Assert.Equal(["panel", "half panel", "filler", "opening", "opening part", "seam", "dressing", "feature", "entity"], keys.Select(key => PlaceholderRealizer.KindOf(piece, assets[key])));
+    Assert.Equal("threshold", PlaceholderRealizer.KindOf(atDoor, assets[TestCatalogs.SeamKey]));
+  }
+
+  /// <summary>
+  /// A light becomes a point light, or a spot light that shines in its direction and fades over the outer fifth of its cone.
+  /// Neither casts shadows.
+  /// </summary>
+  /// <param name="x">Direction of the cone along X.</param>
+  /// <param name="y">Along Y.</param>
+  /// <param name="z">Along Z; all 0 for a point light.</param>
+  [Theory]
+  [InlineData(0, 0, 0)]
+  [InlineData(1, 0, 0)]
+  [InlineData(0, -1, 0)]
+  [InlineData(0, 0, 1)]
+  [InlineData(0, 0, -1)]
+  public void CreateLight_PointOrSpot_ShinesAsDescribed(float x, float y, float z)
+  {
+    // Arrange
+    var direction = new Vector3(x, y, z);
+    bool isSpot = direction != Vector3.Zero;
+    var data = new LightData(new Vector3(1, 2, 3), new Color(255, 0, 0), 5, 6, isSpot ? new LightCone(direction, 60) : null);
+
+    // Act
+    Entity entity = PlaceholderRealizer.CreateLight("test", data);
+
+    // Assert
+    var light = entity.Get<LightComponent>();
+    Assert.Equal((data.Position, data.Intensity), (entity.Transform.Position, light.Intensity));
+    var direct = Assert.IsAssignableFrom<IDirectLight>(light.Type);
+    Assert.False(direct.Shadow?.Enabled ?? false, "It casts shadows.");
+    if (!isSpot)
+    {
+      Assert.Equal(5.0f, Assert.IsType<LightPoint>(light.Type).Radius);
+      return;
+    }
+    var spot = Assert.IsType<LightSpot>(light.Type);
+    Assert.Equal((5.0f, 60.0f), (spot.Range, spot.AngleOuter));
+    Assert.Equal(48.0f, spot.AngleInner, 1e-3f);
+    Vector3 shines = Vector3.Transform(LightProcessor.DefaultDirection, entity.Transform.Rotation);
+    Assert.True(Vector3.Distance(direction, shines) < 1e-5f, $"It shines toward {shines}.");
+  }
+
+  /// <summary>
+  /// A piece whose light makes no sense is broken, also when everything else is sound.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_SenselessLight_ReturnsBroken()
+  {
+    // Arrange: A sound ramp whose stretched light is infinitely far away.
+    LilMap map = Conversion.FeaturePieceReaderTests.BuildMap().Editor.Map;
+    map.Pieces[0].Position = new NumVector3(float.PositiveInfinity, 0, 0);
+
+    foreach (ILevelRealizer realizer in new ILevelRealizer[] { new PlaceholderRealizer(), new AdvPlaceholderRealizer() })
+    {
+      // Act
+      PieceRealization result = realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], TestCatalogs.RampKey);
+
+      // Assert
+      Assert.Equal(EnPieceOutcome.Broken, result.Outcome);
+      Assert.Contains("light", result.Problem);
+    }
   }
 
   /// <summary>
@@ -172,29 +296,11 @@ public sealed class PlaceholderRealizerTests
     var realizer = new PlaceholderRealizer();
 
     // Act
-    PieceRealization result = realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.StairsStraightKey);
+    PieceRealization result = realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], TestCatalogs.StairsKey);
 
     // Assert: Broken with the reason.
     Assert.Equal(EnPieceOutcome.Broken, result.Outcome);
     Assert.Contains(expected, result.Problem);
-  }
-
-  /// <summary>
-  /// A staircase shape the placeholder never emits stays unknown (its magenta box), even over a sound feature.
-  /// </summary>
-  [Fact]
-  public void RealizePiece_UTurnStairsKey_ReturnsUnknown()
-  {
-    // Arrange: The staircase map.
-    (LevelMapEditor editor, _, _) = Conversion.FeaturePieceReaderTests.BuildMap();
-    LilMap map = editor.Map;
-    var realizer = new PlaceholderRealizer();
-
-    // Act
-    PieceRealization result = realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], "debug.feat.stairs.uturn");
-
-    // Assert: Unknown.
-    Assert.Equal(EnPieceOutcome.Unknown, result.Outcome);
   }
 
   /// <summary>

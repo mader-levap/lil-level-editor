@@ -37,10 +37,6 @@ public sealed class EntityLayoutTests
   private static void AssertNear(NumVector3 expected, NumVector3 actual)
     => Assert.True(NumVector3.Distance(expected, actual) < Tolerance, $"Expected {expected}, got {actual}.");
 
-  /// <summary>Asserts two Stride vectors are equal within <see cref="Tolerance"/>.</summary>
-  private static void AssertNear(Vector3 expected, Vector3 actual)
-    => Assert.True(Vector3.Distance(expected, actual) < Tolerance, $"Expected {expected}, got {actual}.");
-
   /// <summary>A table: 1.6 × 0.8 × 0.75 m, pivot at the bottom center.</summary>
   private static EntityPieceData Table => new(1, "debug.ent.table", new NumVector3(-0.8f, -0.4f, 0.0f), new NumVector3(0.8f, 0.4f, 0.75f), []);
 
@@ -89,64 +85,20 @@ public sealed class EntityLayoutTests
   }
 
   /// <summary>
-  /// The carpet has no tab and no light; furniture has no light.
+  /// Things that lie flat have no tab.
   /// </summary>
-  [Fact]
-  public void Layout_Carpet_NoTabNoLight()
-  {
-    // Arrange
-    var carpet = new EntityPieceData(1, "debug.ent.carpet", new NumVector3(-1, -1, 0), new NumVector3(1, 1, 0.01f), []);
-
-    // Act
-    EntityVisual visual = EntityLayout.Layout(Pivot, NumQuaternion.Identity, carpet);
-
-    // Assert: Body only.
-    Assert.Null(visual.FacingTab);
-    Assert.Null(visual.Light);
-    Assert.Null(EntityLayout.Layout(Pivot, NumQuaternion.Identity, Table).Light);
-  }
-
-  /// <summary>
-  /// A standing lamp's point light sits near the top of its box; a ceiling lamp's just under its box.
-  /// </summary>
-  [Fact]
-  public void Layout_PointLamps_LightPositions()
-  {
-    // Arrange
-    var standing = new EntityPieceData(1, "debug.ent.lamp.standing", new NumVector3(-0.2f, -0.2f, 0.0f), new NumVector3(0.2f, 0.2f, 1.7f), []);
-    var ceiling = new EntityPieceData(2, "debug.ent.lamp.ceiling", new NumVector3(-0.25f, -0.25f, -0.4f), new NumVector3(0.25f, 0.25f, 0.0f), []);
-    var ceilingPivot = new NumVector3(1.0f, 2.0f, 3.0f);
-
-    // Act
-    LightPlacement? standingLight = EntityLayout.Layout(Pivot, NumQuaternion.Identity, standing).Light;
-    LightPlacement? ceilingLight = EntityLayout.Layout(ceilingPivot, NumQuaternion.Identity, ceiling).Light;
-
-    // Assert: Point lights at the expected Stride positions (library (x, y, z) → Stride (x, z, −y)).
-    Assert.NotNull(standingLight);
-    AssertNear(new Vector3(1.0f, 1.7f - EntityLayout.StandingLightDrop, -2.0f), standingLight.Position);
-    Assert.NotNull(ceilingLight);
-    AssertNear(new Vector3(1.0f, 3.0f - 0.4f - EntityLayout.CeilingLightDrop, -2.0f), ceilingLight.Position);
-  }
-
-  /// <summary>
-  /// A wall lamp's point light sits just in front of its +Y face center, on whichever side it faces.
-  /// </summary>
+  /// <param name="height">Height, meters.</param>
+  /// <param name="hasTab">Whether a tab is expected.</param>
   [Theory]
-  [InlineData(90.0f)]
-  [InlineData(180.0f)]
-  [InlineData(0.0f)]
-  public void Layout_WallLamp_PointInFrontOfFacing(float yawDegrees)
+  [InlineData(0.01f, false)]
+  [InlineData(0.019f, false)]
+  [InlineData(0.02f, true)]
+  public void Layout_FlatEntity_HasNoTab(float height, bool hasTab)
   {
-    // Arrange: Pivot at the back center, box toward +Y (as the generator places wall items).
-    var wallLamp = new EntityPieceData(1, "debug.ent.lamp.wall", new NumVector3(-0.15f, 0.0f, -0.15f), new NumVector3(0.15f, 0.2f, 0.15f), []);
-    NumQuaternion rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathUtil.DegreesToRadians(yawDegrees));
+    // Arrange
+    var carpet = new EntityPieceData(1, "test.carpet", new NumVector3(-1, -1, 0), new NumVector3(1, 1, height), []);
 
-    // Act
-    LightPlacement? light = EntityLayout.Layout(Pivot, rotation, wallLamp).Light;
-
-    // Assert: Light 0.2 m (box depth) + offset along the facing from the pivot, in Stride coordinates.
-    Assert.NotNull(light);
-    NumVector3 expected = Pivot + NumVector3.Transform(new NumVector3(0.0f, 0.2f + EntityLayout.WallLightOffset, 0.0f), rotation);
-    AssertNear(new Vector3(expected.X, expected.Z, -expected.Y), light.Position);
+    // Act + Assert
+    Assert.True(EntityLayout.Layout(Pivot, NumQuaternion.Identity, carpet).FacingTab != null == hasTab, $"{height} m high: {(hasTab ? "no tab" : "a tab")}.");
   }
 }

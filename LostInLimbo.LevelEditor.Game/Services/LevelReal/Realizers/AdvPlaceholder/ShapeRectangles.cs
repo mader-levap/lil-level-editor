@@ -9,14 +9,14 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Collects the pieces of doors and windows (<see cref="OpeningShape"/>) as rectangles, without their glass. Engine-free.
+/// Collects the pieces made of boxes (<see cref="PieceShape"/>) as rectangles, without their glass. Engine-free.
 /// </summary>
 /// <remarks>
 /// A box whose material has a pattern with lines along it (<see cref="SurfacePattern.LineSpacing"/>), like wood, is a board: its
-/// grain runs along its longer side in the plane of the wall. As the pattern follows the longer side of a rectangle, a side
-/// deeper than the board is long is made of several boards beside each other.
+/// grain runs along its longer side in the plane of local X and Z, for doors and windows that of the wall. As the pattern follows
+/// the longer side of a rectangle, a side deeper than the board is long is made of several boards beside each other.
 /// </remarks>
-public static class OpeningRectangles
+public static class ShapeRectangles
 {
   /// <summary>How far a board behind a joint lies below the surface, meters.</summary>
   public const float JointStep = 0.001f;
@@ -31,7 +31,7 @@ public static class OpeningRectangles
   private static readonly EnDimension[] Axes = [EnDimension.X, EnDimension.Y, EnDimension.Z];
 
   /// <summary>
-  /// Adds a piece of a door or window: the sides of its boxes that no other of its boxes covers.
+  /// Adds a piece: the sides of its boxes that aren't covered.
   /// </summary>
   /// <param name="target">Receives the rectangles.</param>
   /// <param name="piece">The piece.</param>
@@ -40,15 +40,15 @@ public static class OpeningRectangles
   /// False, with nothing added, when the piece can't be drawn as rectangles (see <see cref="BoxSides.CanConvert"/>).
   /// </returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public static bool TryAdd(ChunkRectangles target, LilPiece piece, OpeningShape shape)
+  public static bool TryAdd(ChunkRectangles target, LilPiece piece, PieceShape shape)
   {
     ArgumentNullException.ThrowIfNull(target);
     ArgumentNullException.ThrowIfNull(piece);
     ArgumentNullException.ThrowIfNull(shape);
-    foreach (OpeningBox box in shape.Boxes)
+    foreach (ShapeBox box in shape.Boxes)
       if (!BoxSides.CanConvert(box.ToStride(piece))) return false;
 
-    foreach (OpeningBox box in shape.Boxes)
+    foreach (ShapeBox box in shape.Boxes)
     {
       EnDimension? grain = SurfacePatterns.Of(box.Material).LineSpacing > 0.0f
         ? box.Max.X - box.Min.X > box.Max.Z - box.Min.Z ? EnDimension.X : EnDimension.Z
@@ -66,7 +66,7 @@ public static class OpeningRectangles
     return true;
 
     // One side of a wooden box, as one or more boards beside each other. Behind each joint lies another board.
-    void AddBoards(OpeningBox box, EnPieceSides side, EnDimension normal, EnDimension grain)
+    void AddBoards(ShapeBox box, EnPieceSides side, EnDimension normal, EnDimension grain)
     {
       EnDimension across = Array.Find(Axes, axis => axis != normal && axis != grain);
       NumVector3 size = box.Max - box.Min;

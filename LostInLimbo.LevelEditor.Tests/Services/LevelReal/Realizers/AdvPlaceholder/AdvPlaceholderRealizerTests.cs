@@ -10,6 +10,9 @@ using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using Stride.Core.Mathematics;
+using Stride.Engine;
+using Stride.Rendering.Lights;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
@@ -91,8 +94,8 @@ public sealed class AdvPlaceholderRealizerTests
       (wall, TestCatalogs.FillerKey, EnPieceOutcome.Broken), (filler, TestCatalogs.FillerKey, EnPieceOutcome.Broken),
       (filler, TestCatalogs.PanelKey, EnPieceOutcome.Broken), (filler, TestCatalogs.HalfPanelKey, EnPieceOutcome.Broken),
       (wall, TestCatalogs.DoorKey, EnPieceOutcome.Broken), (wall, TestCatalogs.LeafKey, EnPieceOutcome.Broken),
-      (wall, TestCatalogs.ThresholdKey, EnPieceOutcome.Unknown), (wall, DebugAssetCatalog.ChairKey, EnPieceOutcome.Broken),
-      (wall, DebugAssetCatalog.LadderKey, EnPieceOutcome.Broken), (wall, "test.unknown", EnPieceOutcome.Unknown),
+      (wall, TestCatalogs.ThresholdKey, EnPieceOutcome.Broken), (wall, TestCatalogs.LockKey, EnPieceOutcome.Broken), (wall, TestCatalogs.ChairKey, EnPieceOutcome.Broken),
+      (wall, TestCatalogs.LadderKey, EnPieceOutcome.Broken), (wall, TestCatalogs.RampKey, EnPieceOutcome.Broken), (wall, "test.unknown", EnPieceOutcome.Unknown),
       (wall, "debug.missing", EnPieceOutcome.Unknown), (wall, "debug.geo.wall", EnPieceOutcome.Unknown),
     ];
     var old = new PlaceholderRealizer();
@@ -128,7 +131,7 @@ public sealed class AdvPlaceholderRealizerTests
     {
       // Act + Assert
       Assert.Equal(PieceRealization.Unknown, Realize(realizer, context, wall));
-      Assert.Equal(PieceRealization.Unknown, realizer.RealizePiece(context, stairs, 0, stairs.Pieces[0], DebugAssetCatalog.StairsStraightKey));
+      Assert.Equal(PieceRealization.Unknown, realizer.RealizePiece(context, stairs, 0, stairs.Pieces[0], TestCatalogs.StairsKey));
       realizer.FinishChunk(context);
     }
     Assert.False(context.HasChunkEntity, "Something was spawned.");
@@ -243,14 +246,14 @@ public sealed class AdvPlaceholderRealizerTests
     RealizerContext context = ThrowingContext();
 
     // Act + Assert: Along the axes.
-    Assert.Equal(PieceRealization.Drawn(PlaceholderRealizer.FeatureKind),
-                 _realizer.RealizePiece(context, map, 0, stairs, DebugAssetCatalog.StairsStraightKey));
+    Assert.Equal(PieceRealization.Drawn("feature"),
+                 _realizer.RealizePiece(context, map, 0, stairs, TestCatalogs.StairsKey));
     AssertSpawns(context);
 
     // Act + Assert: Turned.
     stairs.Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, 0.5f);
     Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(
-      () => _realizer.RealizePiece(ThrowingContext(), map, 0, stairs, DebugAssetCatalog.StairsStraightKey)).Message);
+      () => _realizer.RealizePiece(ThrowingContext(), map, 0, stairs, TestCatalogs.StairsKey)).Message);
   }
 
   /// <summary>
@@ -263,11 +266,57 @@ public sealed class AdvPlaceholderRealizerTests
     LilMap map = Conversion.FeaturePieceReaderTests.BuildMap().Editor.Map;
 
     // Act
-    PieceRealization result = _realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.LadderKey);
+    PieceRealization result = _realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], TestCatalogs.LadderKey);
 
     // Assert: Broken, with the old realizer's result.
     Assert.Equal(EnPieceOutcome.Broken, result.Outcome);
-    Assert.Equal(new PlaceholderRealizer().RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.LadderKey), result);
+    Assert.Equal(new PlaceholderRealizer().RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], TestCatalogs.LadderKey), result);
+  }
+
+  /// <summary>
+  /// A seam and a dressing are reported under their kinds, but spawn nothing until the chunk ends.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_SeamAndDressing_WaitForTheChunksEnd()
+  {
+    // Arrange
+    var map = new OpeningMap();
+    int opening = map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0)).Id;
+    int seam = map.AddPiece(opening, TestCatalogs.SeamKey, NumVector3.Zero), dressing = map.AddPiece(opening, TestCatalogs.CurtainKey, NumVector3.Zero);
+    map.Map.Pieces[seam].Source = new LilPieceSource(EnPieceSource.Cells, LilBox.FromCell(default), null, 0);
+
+    foreach ((int index, string kind) in new[] { (seam, "seam"), (dressing, "dressing") })
+    {
+      // Act + Assert
+      RealizerContext context = ThrowingContext(map: map.Map);
+      Assert.Equal(PieceRealization.Drawn(kind), _realizer.RealizePiece(context, map.Map, index, map.Map.Pieces[index], map.KeyOf(index)));
+      AssertSpawns(context);
+    }
+  }
+
+  /// <summary>
+  /// A piece of any kind gives the light its asset describes, once, and at once; here a ramp, whose sides wait for the chunk's end.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_FeatureWithLight_SpawnsTheLight()
+  {
+    // Arrange
+    LilMap map = Conversion.FeaturePieceReaderTests.BuildMap().Editor.Map;
+    LilPiece piece = map.Pieces[0];
+    (piece.Position, piece.Rotation, piece.Scale) = (NumVector3.Zero, NumQuaternion.Identity, NumVector3.One);
+    var chunk = new Entity("Chunk");
+    var context = new RealizerContext(() => chunk, () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), TestCatalogs.Surfaces(),
+                                      new Lazy<OpeningPieceIndex>(() => new OpeningPieceIndex(map, TestCatalogs.Surfaces())));
+
+    // Act
+    PieceRealization result = _realizer.RealizePiece(context, map, 0, piece, TestCatalogs.RampKey);
+
+    // Assert: At (1, 2, 1) of the library.
+    Assert.Equal(PieceRealization.Drawn("feature"), result);
+    Entity light = Assert.Single(chunk.GetChildren());
+    Assert.IsType<LightPoint>(light.Get<LightComponent>().Type);
+    Assert.Equal(new Vector3(1, 1, -2), light.Transform.Position);
+    AssertSpawns(context);
   }
 
   /// <summary>

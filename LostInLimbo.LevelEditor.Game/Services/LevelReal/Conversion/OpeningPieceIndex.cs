@@ -60,6 +60,13 @@ public sealed class OpeningPieceIndex
   }
 
   /// <summary>
+  /// Finds the asset an opening's own model is drawn with.
+  /// </summary>
+  /// <param name="openingId">Id of the opening.</param>
+  /// <returns>The asset; null when no piece is the opening's own model, as for a plain hole.</returns>
+  public ThmAsset? ModelOf(int openingId) => _models.GetValueOrDefault(openingId);
+
+  /// <summary>
   /// Finds what a part belongs to. When several components have its asset (two equal leaves), the n-th piece is the n-th of them.
   /// </summary>
   /// <param name="map">The map the index was made for.</param>

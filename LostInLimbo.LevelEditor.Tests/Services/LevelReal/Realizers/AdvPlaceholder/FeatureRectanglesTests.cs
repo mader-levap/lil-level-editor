@@ -1,7 +1,9 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
@@ -52,11 +54,28 @@ public sealed class FeatureRectanglesTests
   /// <summary>Makes a piece turned by quarter turns.</summary>
   private static LilPiece Piece(float x, float y, float z, int quarterTurns) => Piece(x, y, z, quarterTurns * MathF.PI / 2.0f);
 
+  /// <summary>Material of the test features, and the surfaces of their edges and rungs.</summary>
+  private const string Material = TestCatalogs.Wood;
+
+  /// <summary>Surface of the edges of steps.</summary>
+  private static readonly string Edge = SurfacePatterns.EdgeOf(Material);
+
+  /// <summary>Surface of rungs.</summary>
+  private static readonly string Rung = SurfacePatterns.RungOf(Material);
+
+  /// <summary>Adds a piece whose size is its scale, with the pivot at its foot.</summary>
+  private static bool TryAdd(ChunkRectangles target, LilPiece piece, bool isStairs)
+  {
+    NumVector3 half = new(piece.Scale.X / 2, 0, 0);
+    var feature = new FeaturePieceData(1, isStairs ? EnFeatureKind.Stairs : EnFeatureKind.Ladder, new PieceBox(-half, piece.Scale - half), Material);
+    return isStairs ? FeatureRectangles.TryAddStairs(target, piece, feature) : FeatureRectangles.TryAddLadder(target, piece, feature);
+  }
+
   /// <summary>Collects the rectangles of a piece, by surface.</summary>
-  private static ChunkRectangles Collect(LilPiece piece, string key)
+  private static ChunkRectangles Collect(LilPiece piece, bool isStairs)
   {
     var target = new ChunkRectangles();
-    Assert.True(FeatureRectangles.TryAdd(target, piece, key), "The piece must be accepted.");
+    Assert.True(TryAdd(target, piece, isStairs), "The piece must be accepted.");
     return target;
   }
 
@@ -132,7 +151,7 @@ public sealed class FeatureRectanglesTests
     LilPiece piece = Piece(width, length, rise, quarterTurns);
 
     // Act
-    ChunkRectangles rectangles = Collect(piece, DebugAssetCatalog.StairsStraightKey);
+    ChunkRectangles rectangles = Collect(piece, isStairs: true);
 
     // Assert: All of the outside, and only it.
     AssertCoversOutside(StairsLayout.Layout(piece.Position, piece.Rotation, piece.Scale).Steps, rectangles);
@@ -150,11 +169,11 @@ public sealed class FeatureRectanglesTests
     LadderParts ladder = LadderLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
 
     // Act
-    ChunkRectangles rectangles = Collect(piece, DebugAssetCatalog.LadderKey);
+    ChunkRectangles rectangles = Collect(piece, isStairs: false);
 
     // Assert: Rails and rungs as surfaces of their own, and all of the outside.
     // A very low ladder has no rungs.
-    Assert.Equal(ladder.Rungs.Count > 0 ? [SurfacePatterns.LadderKey, SurfacePatterns.LadderRungKey] : [SurfacePatterns.LadderKey], rectangles.BySurface.Keys);
+    Assert.Equal(ladder.Rungs.Count > 0 ? [Material, Rung] : [Material], rectangles.BySurface.Keys);
     AssertCoversOutside([.. ladder.Rails, .. ladder.Rungs], rectangles);
   }
 
@@ -171,7 +190,7 @@ public sealed class FeatureRectanglesTests
     StairsMeasures stairs = StairsMeasures.Of(piece.Scale);
 
     // Act
-    List<LevelRectangle> rectangles = Collect(piece, DebugAssetCatalog.StairsStraightKey).BySurface[SurfacePatterns.StairsKey];
+    List<LevelRectangle> rectangles = Collect(piece, isStairs: true).BySurface[Material];
 
     // Assert: At every seam, both flanks and the front reach beyond it.
     Vector3 across = Direction(NumVector3.UnitX), front = Direction(-NumVector3.UnitY);
@@ -216,7 +235,7 @@ public sealed class FeatureRectanglesTests
     float run = length / 17;
 
     // Act
-    List<LevelRectangle> strips = Collect(piece, DebugAssetCatalog.StairsStraightKey).BySurface[SurfacePatterns.StairsEdgeKey];
+    List<LevelRectangle> strips = Collect(piece, isStairs: true).BySurface[Edge];
 
     // Assert: One strip per step, facing up, at the front edge and as deep as expected.
     Assert.Equal(17, strips.Count);
@@ -244,7 +263,7 @@ public sealed class FeatureRectanglesTests
     LilPiece piece = Piece(width, 5.1f, 3, quarterTurns) with { Position = new NumVector3(3.9f, 3.9f, 0) };
 
     // Act
-    List<LevelRectangle> strips = Collect(piece, DebugAssetCatalog.StairsStraightKey).BySurface[SurfacePatterns.StairsEdgeKey];
+    List<LevelRectangle> strips = Collect(piece, isStairs: true).BySurface[Edge];
 
     // Assert: Every part as deep as a strip, and much longer across the climb.
     Assert.All(strips, strip =>
@@ -269,7 +288,7 @@ public sealed class FeatureRectanglesTests
     LilPiece piece = Piece(2.22f + 2 * LadderLayout.RailSize, 0.15f, 3, quarterTurns) with { Position = new NumVector3(3.9f, 3.9f, 0) };
 
     // Act
-    List<LevelRectangle> rungs = Collect(piece, DebugAssetCatalog.LadderKey).BySurface[SurfacePatterns.LadderRungKey];
+    List<LevelRectangle> rungs = Collect(piece, isStairs: false).BySurface[Rung];
 
     // Assert: Every part as thick as a rung, and much longer across.
     Assert.All(rungs, rung =>
@@ -284,22 +303,54 @@ public sealed class FeatureRectanglesTests
   /// <summary>
   /// What can't be made of rectangles is refused, and nothing is added: features not along the axes or too high.
   /// </summary>
-  /// <param name="key">Piece key.</param>
+  /// <param name="isStairs">Stairs or a ladder.</param>
   /// <param name="height">Height, meters.</param>
   /// <param name="angle">Angle around the vertical.</param>
   [Theory]
-  [InlineData(DebugAssetCatalog.StairsStraightKey, 3, 0.5f)]
-  [InlineData(DebugAssetCatalog.LadderKey, 3, 0.5f)]
-  [InlineData(DebugAssetCatalog.StairsStraightKey, 1e9f, 0)]
-  [InlineData(DebugAssetCatalog.LadderKey, 1e9f, 0)]
-  public void TryAdd_NotForRectangles_AddsNothing(string key, float height, float angle)
+  [InlineData(true, 3, 0.5f)]
+  [InlineData(false, 3, 0.5f)]
+  [InlineData(true, 1e9f, 0)]
+  [InlineData(false, 1e9f, 0)]
+  public void TryAdd_NotForRectangles_AddsNothing(bool isStairs, float height, float angle)
   {
     // Arrange
     var target = new ChunkRectangles();
 
     // Act + Assert: Refused, with nothing added.
-    Assert.False(FeatureRectangles.TryAdd(target, Piece(1, 5, height, angle), key));
+    Assert.False(TryAdd(target, Piece(1, 5, height, angle), isStairs));
     Assert.Empty(target.BySurface);
   }
 
+  /// <summary>
+  /// A model with its pivot elsewhere is drawn at the same place: its box decides, not its pivot.
+  /// </summary>
+  /// <param name="isStairs">Stairs or a ladder.</param>
+  /// <param name="quarterTurns">Quarter turns around the vertical.</param>
+  [Theory]
+  [InlineData(true, 0)]
+  [InlineData(true, 1)]
+  [InlineData(false, 0)]
+  [InlineData(false, 3)]
+  public void TryAdd_PivotElsewhere_DrawsTheSame(bool isStairs, int quarterTurns)
+  {
+    // Arrange: The same box with its pivot at the foot, and at the middle of the other end's top.
+    LilPiece piece = Piece(1, 2, 3, quarterTurns);
+    var pivot = new NumVector3(0, 2, 3);
+    LilPiece moved = piece with { Position = piece.Position + NumVector3.Transform(pivot, piece.Rotation) };
+    var feature = new FeaturePieceData(1, isStairs ? EnFeatureKind.Stairs : EnFeatureKind.Ladder, new PieceBox(new NumVector3(-0.5f, 0, 0) - pivot, new NumVector3(0.5f, 2, 3) - pivot), Material);
+    var target = new ChunkRectangles();
+
+    // Act
+    Assert.True(isStairs ? FeatureRectangles.TryAddStairs(target, moved, feature) : FeatureRectangles.TryAddLadder(target, moved, feature), "Refused.");
+
+    // Assert: The same rectangles.
+    ChunkRectangles expected = Collect(piece, isStairs);
+    Assert.Equal(expected.BySurface.Keys, target.BySurface.Keys);
+    foreach ((string surface, List<LevelRectangle> rectangles) in expected.BySurface)
+    {
+      Assert.Equal(rectangles.Count, target.BySurface[surface].Count);
+      Assert.All(rectangles.Zip(target.BySurface[surface]), pair =>
+        Assert.True((pair.First.Center - pair.Second.Center).Length() < Slack && pair.First.Normal == pair.Second.Normal, $"{pair.Second} instead of {pair.First}."));
+    }
+  }
 }
