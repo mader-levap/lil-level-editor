@@ -164,25 +164,28 @@ public sealed class MapFileServiceTests : IDisposable
   }
 
   /// <summary>
-  /// Reading tells whether generation of the map can be continued, and why not.
+  /// Reading tells whether generation of the map can be continued, and why not: it needs a configuration and a catalog.
   /// </summary>
   [Fact]
   public void Read_ReportsWhetherMapCanBeContinued()
   {
-    // Arrange: A complete map, one paused before its first step and one without a configuration.
+    // Arrange: A complete map, one paused before its first step, that one without its catalog, and one without anything.
     string path = Path.Combine(_root, "level.lilmap");
     LilWorld complete = GeneratedWorld.Value;
-    var paused = new LilWorld { Meta = { Props = complete.Meta.Props, Config = complete.Meta.Config } };
+    var paused = new LilWorld { Meta = { Props = complete.Meta.Props, Config = complete.Meta.Config, Catalog = complete.Meta.Catalog } };
+    var withoutCatalog = new LilWorld { Meta = { Props = complete.Meta.Props, Config = complete.Meta.Config } };
     var foreign = new LilWorld();
 
     // Act
     string? completeProblem = ReadBack(complete).ContinueProblem;
     string? pausedProblem = ReadBack(paused).ContinueProblem;
+    string? catalogProblem = ReadBack(withoutCatalog).ContinueProblem;
     string? foreignProblem = ReadBack(foreign).ContinueProblem;
 
     // Assert: The library's reasons, and none for the paused map.
     Assert.Contains("complete", completeProblem);
     Assert.Null(pausedProblem);
+    Assert.Contains("catalog", catalogProblem);
     Assert.Contains("configuration", foreignProblem);
 
     ImportedMap ReadBack(LilWorld world)

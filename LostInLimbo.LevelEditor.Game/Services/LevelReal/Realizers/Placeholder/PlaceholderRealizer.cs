@@ -171,7 +171,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     Material materialX = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyX));
     string name = $"{key} {piece.Position}";
 
-    if (!DebugAssetCatalog.IsThreeFinishFiller(key))
+    if (filler.HasOneFinish)
     {
       context.SpawnBox(context.ChunkEntity, name, box, materialX);
       return;

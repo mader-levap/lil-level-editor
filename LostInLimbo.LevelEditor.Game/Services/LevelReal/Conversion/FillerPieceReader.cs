@@ -11,7 +11,11 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="FinishKeyX">Finish key of the sides perpendicular to local X; empty for no finish.</param>
 /// <param name="FinishKeyY">Finish key of the sides perpendicular to local Y; empty for no finish.</param>
 /// <param name="FinishKeyZ">Finish key of the sides perpendicular to local Z; empty for no finish.</param>
-public sealed record FillerPieceData(string FinishKeyX, string FinishKeyY, string FinishKeyZ);
+public sealed record FillerPieceData(string FinishKeyX, string FinishKeyY, string FinishKeyZ)
+{
+  /// <summary>Whether all sides have the same finish, so one material is enough.</summary>
+  public bool HasOneFinish => FinishKeyX == FinishKeyY && FinishKeyX == FinishKeyZ;
+}
 
 /// <summary>
 /// Reads a notch filler piece's finishes from the map. A notch filler is a box that closes the gap where panels meet:
@@ -46,12 +50,12 @@ public static class FillerPieceReader
       return false;
     }
 
-    LilPieceFinishes finishes = piece.Finishes;
-    if (!FinishKeys.TryResolve(map, finishes.X, out string? keyX)
-        || !FinishKeys.TryResolve(map, finishes.Y, out string? keyY)
-        || !FinishKeys.TryResolve(map, finishes.Z, out string? keyZ))
+    LilPieceMaterials materials = piece.Materials;
+    if (!FinishKeys.TryResolve(map, materials.M0, out string? keyX)
+        || !FinishKeys.TryResolve(map, materials.M1, out string? keyY)
+        || !FinishKeys.TryResolve(map, materials.M2, out string? keyZ))
     {
-      problem = $"filler has a finish index out of range ({finishes.X}, {finishes.Y}, {finishes.Z})";
+      problem = $"filler has a finish index out of range ({materials.M0}, {materials.M1}, {materials.M2})";
       return false;
     }
 

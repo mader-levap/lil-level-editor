@@ -1315,6 +1315,26 @@ public sealed class LevelGenTransportTests
   }
 
   /// <summary>
+  /// The map's catalog is compared with that of new runs: when they differ, the warning comes too.
+  /// </summary>
+  [Fact]
+  public void Import_MapWithOtherCatalog_Warned()
+  {
+    // Arrange
+    ImportedMap map = GeneratedMap("mordor", 5, EnPhase.Completed, "Complete.");
+    map.World.Meta.Catalog = TestCatalogs.WithExtraMaterial();
+
+    // Act
+    Assert.True(_transport.Import(map));
+
+    // Assert: The warning; none once new runs use the same catalog.
+    Assert.Equal(LevelGenStatusMessages.ImportedFormDiffers, LastEntry);
+    _levelGen.Catalog = TestCatalogs.WithExtraMaterial();
+    Assert.True(_transport.Import(map));
+    Assert.NotEqual(LevelGenStatusMessages.ImportedFormDiffers, LastEntry);
+  }
+
+  /// <summary>
   /// The outcome of a continued map without properties shows the numeric seed; no text seed is known.
   /// </summary>
   [Fact]
@@ -1334,17 +1354,17 @@ public sealed class LevelGenTransportTests
   }
 
   /// <summary>
-  /// A map that holds the properties and configuration it was generated from.
+  /// A map that holds the properties, configuration and catalog it was generated from.
   /// </summary>
   /// <param name="seed">Text seed.</param>
   /// <param name="difficulty">Difficulty.</param>
   /// <param name="phase">Phase of the world.</param>
   /// <param name="continueProblem">Why it can't be continued; null when it can.</param>
   /// <returns>Map.</returns>
-  private static ImportedMap GeneratedMap(string seed, int difficulty, EnPhase phase, string? continueProblem)
+  private ImportedMap GeneratedMap(string seed, int difficulty, EnPhase phase, string? continueProblem)
   {
     PropMain props = PropMain.Default with { TextSeed = seed, Difficulty = difficulty };
-    var world = new LilWorld { Phase = phase, Meta = { Props = props, Config = LevelGenConfig.Execute(props) } };
+    var world = new LilWorld { Phase = phase, Meta = { Props = props, Config = LevelGenConfig.Execute(props, _levelGen.Catalog), Catalog = _levelGen.Catalog } };
     return new ImportedMap(@"C:\maps\a.lilmap", world, [], continueProblem);
   }
 

@@ -2,10 +2,12 @@ using System;
 using System.Linq;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelEditor.Services.LevelGen;
 
@@ -14,6 +16,12 @@ namespace LostInLimbo.LevelEditor.Services.LevelGen;
 /// </summary>
 public interface ILevelGenService
 {
+  /// <summary>
+  /// Theme catalog that new runs use; always the same instance. A continued run, also one from an imported map, keeps the
+  /// catalog of its own world (<c>LilWorld.Meta.Catalog</c>), so to draw or check a world, take that one.
+  /// </summary>
+  ThmCatalog Catalog { get; }
+
   /// <summary>
   /// Try to start level generation.
   /// </summary>
@@ -124,6 +132,9 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
 {
   /// <summary>Level generation session.</summary>
   private readonly LevelGenSession _levelGenSession = new();
+
+  /// <inheritdoc />
+  public ThmCatalog Catalog { get; } = DebugThemeCatalog.Create();
 
   /// <summary>
   /// Properties and configuration of the run last started from scratch or of the map last imported; null before the
@@ -304,7 +315,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     {
       // Config generation validates the properties, so it belongs inside the try as well.
       config = GenerateConfig(props, overrides);
-      started = _levelGenSession.Start(runKind, config, props: props);
+      started = _levelGenSession.Start(runKind, config, Catalog, props: props);
     }
     catch (Exception exception)
     {
@@ -377,9 +388,9 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// <param name="props">Properties used in config generation.</param>
   /// <param name="overrides">Configuration fields forced over the generated configuration.</param>
   /// <returns>Config for level generation.</returns>
-  private static CnfLevelGeneration GenerateConfig(PropMain props, LevelGenConfigOverrides overrides)
+  private CnfLevelGeneration GenerateConfig(PropMain props, LevelGenConfigOverrides overrides)
   {
-    CnfLevelGeneration config = LevelGenConfig.Execute(props);
+    CnfLevelGeneration config = LevelGenConfig.Execute(props, Catalog);
     return overrides.Apply(config);
   }
 

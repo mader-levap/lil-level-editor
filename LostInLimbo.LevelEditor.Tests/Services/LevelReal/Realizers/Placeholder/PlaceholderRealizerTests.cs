@@ -56,7 +56,8 @@ public sealed class PlaceholderRealizerTests
   private static RealizerContext ThrowingContext() => new(
     () => throw new InvalidOperationException("chunk entity created"),
     () => throw new InvalidOperationException("meshes requested"),
-    () => throw new InvalidOperationException("materials requested"));
+    () => throw new InvalidOperationException("materials requested"),
+    catalog: null);
 
   /// <summary>
   /// A key the placeholder does not know is reported as unknown, without drawing anything.

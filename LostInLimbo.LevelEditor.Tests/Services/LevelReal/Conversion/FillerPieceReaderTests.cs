@@ -28,13 +28,13 @@ public sealed class FillerPieceReaderTests
     ushort roof = editor.AddFinish("debug.fin.roof");
     editor.AddPiece(new LilPieceSpec
     {
-      Key = DebugAssetCatalog.Filler3Key,
+      Key = DebugAssetCatalog.FillerKey,
       SpaceId = spaceId,
       Position = new NumVector3(1.9f, -0.1f, 2.85f),
       Rotation = NumQuaternion.Identity,
       Scale = new NumVector3(0.1f, 0.1f, 0.15f),
       Source = new LilPieceSource(EnPieceSource.Cells, LilBox.FromCell(new LilPoint(1, 0, 2)), null, 0),
-      Finishes = new LilPieceFinishes(facade, FinishKeys.NoFinish, roof),
+      Materials = new LilPieceMaterials(facade, FinishKeys.NoFinish, roof),
     });
     return map;
   }
@@ -57,6 +57,22 @@ public sealed class FillerPieceReaderTests
   }
 
   /// <summary>
+  /// One material is enough only when all three finishes are the same; "no finish" counts as one.
+  /// </summary>
+  [Theory]
+  [InlineData("a", "a", "a", true)]
+  [InlineData("", "", "", true)]
+  [InlineData("b", "a", "a", false)]
+  [InlineData("a", "b", "a", false)]
+  [InlineData("a", "a", "b", false)]
+  [InlineData("a", "", "a", false)]
+  public void HasOneFinish_OnlyWhenAllAreEqual(string x, string y, string z, bool expected)
+  {
+    // Act + Assert
+    Assert.Equal(expected, new FillerPieceData(x, y, z).HasOneFinish);
+  }
+
+  /// <summary>
   /// A finish index outside the finish table is reported, not guessed.
   /// </summary>
   [Fact]
@@ -65,7 +81,7 @@ public sealed class FillerPieceReaderTests
     // Arrange: Corrupt the Y finish after the piece was placed.
     LilMap map = BuildMap();
     LilPiece piece = map.Pieces[0];
-    piece.Finishes = piece.Finishes with { Y = 99 };
+    piece.Materials = piece.Materials with { M1 = 99 };
 
     // Act
     bool ok = FillerPieceReader.TryRead(map, piece, out FillerPieceData? data, out string? problem);

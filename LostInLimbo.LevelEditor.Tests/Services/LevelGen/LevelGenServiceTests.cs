@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 
@@ -182,6 +183,26 @@ public sealed class LevelGenServiceTests
     Assert.False(started);
     Assert.Equal(0, service.CommandVersion);
     Assert.Null(service.RunInputs());
+  }
+
+  /// <summary>
+  /// The catalog stays the same instance, and the world of a run holds its content.
+  /// </summary>
+  [Fact]
+  public void Catalog_IsThatOfTheRunsWorld()
+  {
+    // Arrange
+    var service = new LevelGenService();
+    ThmCatalog catalog = service.Catalog;
+
+    // Act
+    Assert.True(service.Step(PropMain.Default));
+    WaitWhileRunning(service);
+
+    // Assert
+    Assert.Same(catalog, service.Catalog);
+    Assert.NotNull(service.World()?.Meta.Catalog);
+    Assert.True(CatalogContent.AreEqual(catalog, service.World()!.Meta.Catalog), "The world must hold the service's catalog.");
   }
 
   #region Import
@@ -397,6 +418,30 @@ public sealed class LevelGenServiceTests
 
     // Assert: The same map.
     Assert.Equal(Bytes(original.World()), Bytes(service.World()));
+  }
+
+  /// <summary>
+  /// An imported paused map keeps its own catalog when it is continued; the next new run uses the service's again.
+  /// </summary>
+  [Fact]
+  public void Import_PausedMapWithOtherCatalog_KeptByItsRunOnly()
+  {
+    // Arrange: A paused map whose catalog has one more material.
+    ImportedMap map = ExportAndRead(Stepped(1, PropMain.Default), world => world.Meta.Catalog = TestCatalogs.WithExtraMaterial());
+    var service = new LevelGenService();
+    ThmCatalog catalog = service.Catalog;
+    Assert.True(service.Import(map));
+
+    // Act + Assert: Continued with the map's catalog.
+    Assert.True(service.Start(PropMain.Default));
+    WaitWhileRunning(service);
+    Assert.Equal(EnGenResult.Finished, service.Status().Result);
+    Assert.True(CatalogContent.AreEqual(map.World.Meta.Catalog, service.World()?.Meta.Catalog), "The continued run must keep the map's catalog.");
+
+    // Act + Assert: A new run has the service's.
+    Assert.True(service.Start(PropMain.Default));
+    WaitWhileRunning(service);
+    Assert.True(CatalogContent.AreEqual(catalog, service.World()?.Meta.Catalog), "A new run must use the service's catalog.");
   }
 
   /// <summary>

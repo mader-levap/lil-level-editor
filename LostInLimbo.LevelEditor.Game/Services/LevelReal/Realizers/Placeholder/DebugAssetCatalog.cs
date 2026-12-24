@@ -40,11 +40,8 @@ public static class DebugAssetCatalog
   /// <summary>Piece key of the right part of a wide window: joined to its neighbor at min U.</summary>
   public const string WindowRightKey = "debug.geo.window.right";
 
-  /// <summary>Piece key of a notch filler whose three finishes are equal: a plain single-material box.</summary>
+  /// <summary>Piece key of a notch filler: a box with one finish per axis, often all the same.</summary>
   public const string FillerKey = "debug.geo.filler";
-
-  /// <summary>Piece key of a notch filler whose finishes differ per axis: a box with one material per axis.</summary>
-  public const string Filler3Key = "debug.geo.filler3";
 
   /// <summary>Entity key of the start spawn.</summary>
   public const string SpawnKey = "debug.ent.spawn.start";
@@ -256,12 +253,12 @@ public static class DebugAssetCatalog
   /// Whether a piece key is a notch filler (a box closing the gap where panels meet).
   /// </summary>
   /// <param name="pieceKey">Piece key.</param>
-  /// <returns>True for <see cref="FillerKey"/> and <see cref="Filler3Key"/>.</returns>
+  /// <returns>True for <see cref="FillerKey"/>.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="pieceKey"/> is null.</exception>
   public static bool IsFillerPiece(string pieceKey)
   {
     ArgumentNullException.ThrowIfNull(pieceKey);
-    return pieceKey is FillerKey or Filler3Key;
+    return pieceKey == FillerKey;
   }
 
   /// <summary>
@@ -295,13 +292,6 @@ public static class DebugAssetCatalog
     LadderKey => LadderColor,
     _ => LevelRealColors.Error,
   };
-
-  /// <summary>
-  /// Whether a notch filler key needs one material per axis (its finishes differ).
-  /// </summary>
-  /// <param name="pieceKey">Piece key.</param>
-  /// <returns>True for <see cref="Filler3Key"/>.</returns>
-  public static bool IsThreeFinishFiller(string pieceKey) => pieceKey == Filler3Key;
 
   /// <summary>
   /// Whether a piece key is a window: a lone one or a part of a wide window (joined openings).

@@ -26,7 +26,7 @@ public sealed class AdvPlaceholderRealizerTests
 
   /// <summary>Creates a context that throws when something is spawned.</summary>
   private static RealizerContext ThrowingContext() => new(
-    () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned));
+    () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), catalog: null);
 
   /// <summary>Realizes a piece of the test map under its own key.</summary>
   private PieceRealization Realize(ILevelRealizer realizer, RealizerContext context, int index)
@@ -70,10 +70,10 @@ public sealed class AdvPlaceholderRealizerTests
     int wall = AddPanel(0);
     _map.Editor.SetFace(1, new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.Y), default);
     int filler = _map.AddFiller(NumVector3.Zero, NumVector3.One, (PanelMap.Facade, PanelMap.Facade, PanelMap.Facade));
-    _map.Map.Pieces[filler].Finishes = new LilPieceFinishes(99, 0, 0);
+    _map.Map.Pieces[filler].Materials = new LilPieceMaterials(99, 0, 0);
     (int Index, string Key, EnPieceOutcome Outcome)[] cases =
     [
-      (wall, DebugAssetCatalog.WallKey, EnPieceOutcome.Broken), (filler, DebugAssetCatalog.Filler3Key, EnPieceOutcome.Broken),
+      (wall, DebugAssetCatalog.WallKey, EnPieceOutcome.Broken), (filler, DebugAssetCatalog.FillerKey, EnPieceOutcome.Broken),
       (wall, DebugAssetCatalog.DoorKey, EnPieceOutcome.Broken), (wall, DebugAssetCatalog.ChairKey, EnPieceOutcome.Broken),
       (wall, DebugAssetCatalog.LadderKey, EnPieceOutcome.Broken), (wall, "test.unknown", EnPieceOutcome.Unknown),
     ];

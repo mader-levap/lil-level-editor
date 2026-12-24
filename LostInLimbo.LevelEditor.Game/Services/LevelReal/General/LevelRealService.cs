@@ -533,7 +533,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     var counts = new BuildCounts();
     foreach (PieceGroup group in PieceGrouping.Group(map.Pieces))
     {
-      SpawnGroup(map, group, counts);
+      SpawnGroup(world, map, group, counts);
     }
 
     FinishDraw(world, map, counts, kind, mayFrame);
@@ -561,7 +561,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       foreach (SpaceChunk chunk in plan.Chunks)
       {
         RemoveChunkEntity(chunk);
-        if (groups.TryGetValue(chunk, out PieceGroup? group)) SpawnGroup(map, group, counts);
+        if (groups.TryGetValue(chunk, out PieceGroup? group)) SpawnGroup(world, map, group, counts);
       }
     }
 
@@ -648,13 +648,14 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// broken pieces are reported and skipped, an unknown key is a magenta box, and no entity is made when nothing in
   /// the group can be drawn. The chunk's bounds are kept for framing.
   /// </summary>
-  /// <param name="map">The map.</param>
+  /// <param name="world">The world drawn.</param>
+  /// <param name="map">Its map.</param>
   /// <param name="group">The chunk's pieces.</param>
   /// <param name="counts">Counts; grown by what is drawn.</param>
   /// <exception cref="InvalidOperationException">The realizer returned an unknown outcome.</exception>
-  private void SpawnGroup(LilMap map, PieceGroup group, BuildCounts counts)
+  private void SpawnGroup(LilWorld world, LilMap map, PieceGroup group, BuildCounts counts)
   {
-    var context = new RealizerContext(() => LevelChunkEntity(group), Meshes, Materials);
+    var context = new RealizerContext(() => LevelChunkEntity(group), Meshes, Materials, world.Meta.Catalog);
     foreach (int pieceIndex in group.PieceIndices)
     {
       LilPiece piece = map.Pieces[pieceIndex];

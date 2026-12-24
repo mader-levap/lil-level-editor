@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 
@@ -13,8 +14,8 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 /// </summary>
 /// <param name="Settings">State of both forms.</param>
 /// <param name="GivesOtherMap">
-/// Whether a new run from these forms uses another configuration than the map, although its seed is known: the forms
-/// lack the map's difficulty, or the configuration was not made by this version of the editor and library. False for a
+/// Whether a new run from these forms uses another configuration or theme catalog than the map, although its seed is known:
+/// the forms lack the map's difficulty, or the map was not made by this version of the editor and library. False for a
 /// map with a time-based seed; the empty seed box already says that every run differs.
 /// </param>
 public sealed record ImportedFormSettings(DatLevelGenSettings Settings, bool GivesOtherMap)
@@ -23,8 +24,10 @@ public sealed record ImportedFormSettings(DatLevelGenSettings Settings, bool Giv
   /// Finds the form state for the run inputs of a map.
   /// </summary>
   /// <param name="inputs">Run inputs of the imported map; null when it has none.</param>
+  /// <param name="mapCatalog">Theme catalog of the imported map; null when it has none.</param>
+  /// <param name="catalog">Theme catalog a new run uses (<see cref="ILevelGenService.Catalog"/>).</param>
   /// <returns>Form state, or null when the map has no properties to show.</returns>
-  public static ImportedFormSettings? For(LevelGenRunInputs? inputs)
+  public static ImportedFormSettings? For(LevelGenRunInputs? inputs, ThmCatalog? mapCatalog, ThmCatalog catalog)
   {
     if (inputs?.Props is not { } props) return null;
 
@@ -37,9 +40,9 @@ public sealed record ImportedFormSettings(DatLevelGenSettings Settings, bool Giv
     if (string.IsNullOrWhiteSpace(props.TextSeed)) return new(Settings(forced: false), GivesOtherMap: false);
 
     // The file does not say whether the builder was forced: it was if the properties alone lead to another one.
-    DatLevelGenSettings settings = Settings(LevelGenConfig.Execute(props).Graph.GraphBuilder.Builder != builder);
-    CnfLevelGeneration reproduced = settings.Configuration.ToOverrides().Apply(LevelGenConfig.Execute(shown));
-    return new(settings, GivesOtherMap: reproduced != inputs.Config);
+    DatLevelGenSettings settings = Settings(LevelGenConfig.Execute(props, catalog).Graph.GraphBuilder.Builder != builder);
+    CnfLevelGeneration reproduced = settings.Configuration.ToOverrides().Apply(LevelGenConfig.Execute(shown, catalog));
+    return new(settings, GivesOtherMap: reproduced != inputs.Config || !CatalogContent.AreEqual(mapCatalog, catalog));
 
     DatLevelGenSettings Settings(bool forced) => new()
     {

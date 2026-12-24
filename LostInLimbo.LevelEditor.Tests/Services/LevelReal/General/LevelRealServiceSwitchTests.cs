@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core;
 using Stride.Core.Mathematics;
@@ -42,6 +43,9 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     /// <summary>Whether it still holds on to a light.</summary>
     public bool HasLight => _light != null;
 
+    /// <summary>Catalogs its chunks were drawn with, in order.</summary>
+    public List<ThmCatalog?> Catalogs { get; } = [];
+
     /// <summary>How many draws it finished.</summary>
     public int DrawCount { get; private set; }
 
@@ -63,6 +67,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     /// <inheritdoc />
     public void FinishChunk(RealizerContext context)
     {
+      Catalogs.Add(context.Catalog);
       var instances = new FakeInstances();
       Groups.Add(instances);
       context.ChunkEntity.AddChild(new Entity($"{name} group") { new InstancingComponent { Type = instances } });
@@ -247,6 +252,28 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
       Assert.All(_service.RealizerNames.Where(other => other != name),
                  other => Assert.DoesNotContain(tree, line => line.Contains(other)));
     }
+  }
+
+  /// <summary>
+  /// Realizers get the catalog of the world they draw, not that of new runs, also after a switch; none when it has none.
+  /// </summary>
+  [Fact]
+  public void Draw_GivesCatalogOfTheWorld()
+  {
+    // Arrange: A world with its own catalog, as an imported one has.
+    LilWorld world = World(1, 0);
+    world.Meta.Catalog = TestCatalogs.WithExtraMaterial();
+
+    // Act: Drawn, drawn again by another realizer, then replaced by a world without a catalog.
+    Publish(world);
+    _service.SelectedRealizer = "simple";
+    _service.Rebuild(World(2, 0));
+
+    // Assert
+    Assert.Same(world.Meta.Catalog, Assert.Single(_advanced.Catalogs));
+    Assert.Equal(2, _simple.Catalogs.Count);
+    Assert.Same(world.Meta.Catalog, _simple.Catalogs[0]);
+    Assert.Null(_simple.Catalogs[1]);
   }
 
   /// <summary>

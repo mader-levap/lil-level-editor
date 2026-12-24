@@ -1,11 +1,14 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.LevelGen.Helpers;
 
@@ -14,6 +17,9 @@ namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.LevelGen.Helpers;
 /// </summary>
 public sealed class ImportedFormSettingsTests
 {
+  /// <summary>Catalog of new runs, and of the maps unless a test says otherwise.</summary>
+  private static readonly ThmCatalog Catalog = DebugThemeCatalog.Create();
+
   /// <summary>
   /// Inputs of a run started from the forms.
   /// </summary>
@@ -21,7 +27,7 @@ public sealed class ImportedFormSettingsTests
   /// <param name="forced">Forced graph builder; null for none.</param>
   /// <returns>Run inputs.</returns>
   private static LevelGenRunInputs Inputs(PropMain props, EnGraphBuilder? forced = null) =>
-    new(props, new LevelGenConfigOverrides(forced).Apply(LevelGenConfig.Execute(props)));
+    new(props, new LevelGenConfigOverrides(forced).Apply(LevelGenConfig.Execute(props, Catalog)));
 
   /// <summary>
   /// Form state for run inputs that have one.
@@ -30,7 +36,7 @@ public sealed class ImportedFormSettingsTests
   /// <returns>Form state.</returns>
   private static ImportedFormSettings For(LevelGenRunInputs inputs)
   {
-    ImportedFormSettings? form = ImportedFormSettings.For(inputs);
+    ImportedFormSettings? form = ImportedFormSettings.For(inputs, Catalog, Catalog);
     Assert.NotNull(form);
     return form;
   }
@@ -51,7 +57,7 @@ public sealed class ImportedFormSettingsTests
         {
           // Arrange
           PropMain props = PropMain.Default with { TextSeed = seed, Difficulty = preset.Value, ManyThemes = preset.Value % 2 == 0 };
-          EnGraphBuilder generated = LevelGenConfig.Execute(props).Graph.GraphBuilder.Builder;
+          EnGraphBuilder generated = LevelGenConfig.Execute(props, Catalog).Graph.GraphBuilder.Builder;
           LevelGenRunInputs inputs = Inputs(props, forced);
 
           // Act
@@ -127,13 +133,37 @@ public sealed class ImportedFormSettingsTests
   }
 
   /// <summary>
+  /// A new run uses the editor's catalog, so a map with another one or none is reported; the forms are filled as usual.
+  /// Whether the map's catalog is the same object doesn't matter: one read from a file never is.
+  /// </summary>
+  [Fact]
+  public void For_MapCatalogDiffers_Reported()
+  {
+    // Arrange
+    LevelGenRunInputs inputs = Inputs(PropMain.Default with { TextSeed = "mordor" });
+    (string Name, ThmCatalog? MapCatalog, bool GivesOtherMap)[] cases =
+      [("equal", DebugThemeCatalog.Create(), false), ("other", TestCatalogs.WithExtraMaterial(), true), ("none", null, true)];
+
+    foreach ((string name, ThmCatalog? mapCatalog, bool givesOtherMap) in cases)
+    {
+      // Act
+      ImportedFormSettings? form = ImportedFormSettings.For(inputs, mapCatalog, Catalog);
+
+      // Assert
+      Assert.NotNull(form);
+      Assert.Equal(inputs.Props, form.Settings.Properties);
+      Assert.True(form.GivesOtherMap == givesOtherMap, name);
+    }
+  }
+
+  /// <summary>
   /// Without properties there is nothing to show.
   /// </summary>
   [Fact]
   public void For_NoProps_Null()
   {
     // Act + Assert: Null for no inputs and for inputs without properties.
-    Assert.Null(ImportedFormSettings.For(null));
-    Assert.Null(ImportedFormSettings.For(new LevelGenRunInputs(null, CnfLevelGeneration.Default)));
+    Assert.Null(ImportedFormSettings.For(null, Catalog, Catalog));
+    Assert.Null(ImportedFormSettings.For(new LevelGenRunInputs(null, CnfLevelGeneration.Default), Catalog, Catalog));
   }
 }

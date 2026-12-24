@@ -1,8 +1,10 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 
@@ -13,6 +15,9 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 /// </summary>
 internal sealed class FakeLevelGenService : ILevelGenService
 {
+  /// <inheritdoc />
+  public ThmCatalog Catalog { get; set; } = DebugThemeCatalog.Create();
+
   /// <summary>Status returned by <see cref="Status"/>.</summary>
   public GenerationStatus CurrentStatus { get; set; } = GenerationStatus.Default;
 

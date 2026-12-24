@@ -529,7 +529,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
 
     _levelRealService?.RequestFraming(EnCameraFraming.Always);
     // Filled for a paused map too: its forms are hidden, but show again when the run ends or is discarded.
-    ImportedFormSettings? form = ImportedFormSettings.For(_levelGenService.RunInputs());
+    ImportedFormSettings? form = ImportedFormSettings.For(_levelGenService.RunInputs(), map.World.Meta.Catalog, _levelGenService.Catalog);
     if (form != null) _view.ShowSettings(form.Settings);
 
     GenerationStatus status = _levelGenService.Status();

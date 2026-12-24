@@ -85,9 +85,9 @@ internal sealed class PanelMap
     var cell = new LilPoint((int)MathF.Floor(min.X), (int)MathF.Floor(min.Y), (int)MathF.Floor(min.Z));
     return Editor.AddPiece(new LilPieceSpec
     {
-      Key = DebugAssetCatalog.Filler3Key, SpaceId = _space, Position = min, Scale = size,
+      Key = DebugAssetCatalog.FillerKey, SpaceId = _space, Position = min, Scale = size,
       Source = new LilPieceSource(EnPieceSource.Cells, LilBox.FromCell(cell), null, 0),
-      Finishes = new LilPieceFinishes(Finish(finishes.X), Finish(finishes.Y), Finish(finishes.Z)), HiddenSides = hidden,
+      Materials = new LilPieceMaterials(Finish(finishes.X), Finish(finishes.Y), Finish(finishes.Z)), HiddenSides = hidden,
     });
   }
 

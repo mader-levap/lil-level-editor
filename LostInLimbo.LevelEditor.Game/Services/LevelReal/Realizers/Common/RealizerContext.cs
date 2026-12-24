@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelGen.Data.Theme;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering;
@@ -41,12 +42,14 @@ public sealed class RealizerContext
   /// <param name="createChunkEntity">Creates the chunk entity; called at most once.</param>
   /// <param name="meshes">Gets the shared meshes.</param>
   /// <param name="materials">Gets the material cache.</param>
-  /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public RealizerContext(Func<Entity> createChunkEntity, Func<LevelMeshes> meshes, Func<LevelMaterials> materials)
+  /// <param name="catalog">Theme catalog of the drawn world; null when it has none.</param>
+  /// <exception cref="ArgumentNullException">An argument other than <paramref name="catalog"/> is null.</exception>
+  public RealizerContext(Func<Entity> createChunkEntity, Func<LevelMeshes> meshes, Func<LevelMaterials> materials, ThmCatalog? catalog)
   {
     _createChunkEntity = createChunkEntity ?? throw new ArgumentNullException(nameof(createChunkEntity));
     _meshes = meshes ?? throw new ArgumentNullException(nameof(meshes));
     _materials = materials ?? throw new ArgumentNullException(nameof(materials));
+    Catalog = catalog;
   }
 
   /// <summary>Entity of the chunk; piece entities go under it. Created on first get.</summary>
@@ -54,6 +57,12 @@ public sealed class RealizerContext
 
   /// <summary>Whether <see cref="ChunkEntity"/> was created.</summary>
   public bool HasChunkEntity => _chunkEntity != null;
+
+  /// <summary>
+  /// Theme catalog of the drawn world, which describes the assets its pieces name; null for a world made by hand without one.
+  /// Not the catalog of new runs: a loaded world brings its own.
+  /// </summary>
+  public ThmCatalog? Catalog { get; }
 
   /// <summary>Shared unit meshes.</summary>
   public LevelMeshes Meshes => _meshes();
