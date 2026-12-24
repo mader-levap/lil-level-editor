@@ -27,7 +27,7 @@ public sealed class ChunkRectangles
   /// <summary>
   /// Adds one side of a box.
   /// </summary>
-  /// <param name="surfaceKey">Surface of the side; empty for a wall without a finish.</param>
+  /// <param name="surfaceKey">Surface of the side; empty for a wall without a material.</param>
   /// <param name="box">A box accepted by <see cref="BoxSides.CanConvert"/>.</param>
   /// <param name="side">Exactly one side, along the piece's axes.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>

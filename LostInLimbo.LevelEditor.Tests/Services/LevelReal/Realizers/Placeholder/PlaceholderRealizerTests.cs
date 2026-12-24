@@ -1,5 +1,6 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -57,7 +58,7 @@ public sealed class PlaceholderRealizerTests
     () => throw new InvalidOperationException("chunk entity created"),
     () => throw new InvalidOperationException("meshes requested"),
     () => throw new InvalidOperationException("materials requested"),
-    catalog: null);
+    TestCatalogs.Surfaces());
 
   /// <summary>
   /// A key the placeholder does not know is reported as unknown, without drawing anything.
@@ -80,17 +81,18 @@ public sealed class PlaceholderRealizerTests
   }
 
   /// <summary>
-  /// A wall piece whose face has been opened is reported as broken with the reader's reason, without drawing anything.
+  /// A panel, half panel or filler that can't be read is reported as broken with the reader's reason, without drawing anything.
   /// </summary>
-  /// <param name="key">Face piece key: a thin or a thick wall, both drawn as face pieces.</param>
+  /// <param name="key">Key of an asset made of surfaces.</param>
   [Theory]
-  [InlineData("debug.geo.wall")]
-  [InlineData("debug.geo.wall.thick")]
-  public void RealizePiece_BrokenFacePiece_ReturnsBrokenWithProblem(string key)
+  [InlineData(TestCatalogs.PanelKey)]
+  [InlineData(TestCatalogs.HalfPanelKey)]
+  [InlineData(TestCatalogs.FillerKey)]
+  public void RealizePiece_BrokenSurface_ReturnsBrokenWithProblem(string key)
   {
-    // Arrange: Open the face after the piece was placed.
-    (LilMap map, int spaceId) = BuildMap(key);
-    new LevelMapEditor(map, 1L).SetFace(spaceId, Face, default);
+    // Arrange: Made for an entity.
+    (LilMap map, _) = BuildMap(key);
+    map.Pieces[0].Source = new LilPieceSource(EnPieceSource.Entity, null, null, 1);
     var realizer = new PlaceholderRealizer();
 
     // Act
@@ -98,7 +100,25 @@ public sealed class PlaceholderRealizerTests
 
     // Assert: Broken with the reader's reason.
     Assert.Equal(EnPieceOutcome.Broken, result.Outcome);
-    Assert.Contains("boundary type", result.Problem);
+    Assert.Contains("source Entity", result.Problem);
+  }
+
+  /// <summary>
+  /// Sound panels and half panels are drawn at once, which the context refuses.
+  /// </summary>
+  /// <param name="key">Key of an asset that suits a face.</param>
+  [Theory]
+  [InlineData(TestCatalogs.PanelKey)]
+  [InlineData(TestCatalogs.ConcretePanelKey)]
+  [InlineData(TestCatalogs.HalfPanelKey)]
+  public void RealizePiece_SoundSurface_IsDrawn(string key)
+  {
+    // Arrange
+    (LilMap map, _) = BuildMap(key);
+    var realizer = new PlaceholderRealizer();
+
+    // Act + Assert: Something is asked for.
+    Assert.Throws<InvalidOperationException>(() => realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], key));
   }
 
   /// <summary>

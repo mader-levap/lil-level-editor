@@ -3,14 +3,16 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using Stride.Engine;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Realizer of the placeholder room's <c>debug.*</c> keys that builds walls, slabs and fillers as production will: flat
-/// rectangles instead of boxes, only for the sides that can be seen, all of one surface in one chunk drawn together. Each
-/// surface has a pattern (<see cref="SurfacePatterns"/>). Stairs, ladders, doors and windows are drawn the same way.
+/// Realizer that builds panels, half panels and fillers of any catalog as production will: flat rectangles instead of boxes,
+/// only for the sides that can be seen, all of one surface in one chunk drawn together. Each surface has a pattern
+/// (<see cref="SurfacePatterns"/>). The placeholder room's stairs, ladders, doors and windows (<c>debug.*</c> keys) are drawn the
+/// same way.
 /// </summary>
 /// <remarks>
 /// Everything else (glass, entities, lights) is left to a <see cref="PlaceholderRealizer"/>, and so is whatever isn't
@@ -33,15 +35,11 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   /// <inheritdoc />
   public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
   {
-    if (DebugAssetCatalog.IsFacePiece(key))
+    if (context.Catalog == null) return PieceRealization.Unknown;
+    if (context.TryGetAsset(key, out ThmAsset? asset) && SurfacePieceReader.IsSurface(asset.Kind))
     {
-      if (!FacePieceReader.TryRead(map, piece, out FacePieceData? face, out string? problem)) return PieceRealization.Broken(problem);
-      if (PieceRectangles.TryAddFace(RectanglesOf(context), piece, face)) return PieceRealization.Drawn(PlaceholderRealizer.FaceKind);
-    }
-    else if (DebugAssetCatalog.IsFillerPiece(key))
-    {
-      if (!FillerPieceReader.TryRead(map, piece, out FillerPieceData? filler, out string? problem)) return PieceRealization.Broken(problem);
-      if (PieceRectangles.TryAddFiller(RectanglesOf(context), piece, filler)) return PieceRealization.Drawn(PlaceholderRealizer.FillerKind);
+      if (!SurfacePieceReader.TryRead(map, piece, asset, out SurfacePieceData? surface, out string? problem)) return PieceRealization.Broken(problem);
+      if (PieceRectangles.TryAdd(RectanglesOf(context), piece, surface)) return PieceRealization.Drawn(PlaceholderRealizer.SurfaceKind(asset.Kind));
     }
     else if (DebugAssetCatalog.IsOpeningPiece(key))
     {
@@ -72,7 +70,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       string name = surfaceKey.Length > 0 ? surfaceKey : "(no finish)";
       SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
       context.SpawnRectangles(context.ChunkEntity, name, group,
-                              context.Materials.GetTextured(pattern.File, pattern.SizeMetres, SurfacePatterns.TintOf(surfaceKey), pattern.LineSpacing));
+                              context.Materials.GetTextured(pattern.File, pattern.SizeMetres, SurfacePatterns.TintOf(surfaceKey, context.Catalog), pattern.LineSpacing));
     }
     _placeholder.FinishChunk(context);
   }

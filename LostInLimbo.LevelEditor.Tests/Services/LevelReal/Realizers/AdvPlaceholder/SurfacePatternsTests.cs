@@ -1,6 +1,10 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlaceholder;
@@ -68,7 +72,7 @@ public sealed class SurfacePatternsTests
   {
     // Act + Assert: Wood images, in the old colors.
     Assert.Equal(["DoorWood.png", "DoorWood.png", "PaintedWood.png"], OpeningSurfaces.Select(key => SurfacePatterns.Of(key).File));
-    Assert.Equal([DebugAssetCatalog.DoorFrameColor, DebugAssetCatalog.ThresholdColor, DebugAssetCatalog.WindowFrameColor], OpeningSurfaces.Select(SurfacePatterns.TintOf));
+    Assert.Equal([DebugAssetCatalog.DoorFrameColor, DebugAssetCatalog.ThresholdColor, DebugAssetCatalog.WindowFrameColor], OpeningSurfaces.Select(key => SurfacePatterns.TintOf(key, null)));
   }
 
   /// <summary>
@@ -104,15 +108,26 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// Finishes are tinted with their own color, also those without a pattern, and stairs with that of the old realizer.
+  /// Materials are tinted with their color in the given catalog, with or without a pattern, and stairs with that of the old
+  /// realizer.
   /// </summary>
   [Fact]
   public void TintOf_IsTheSurfacesColor()
   {
-    // Act + Assert: The finish's own color, and the old realizer's for stairs.
+    // Arrange: A catalog that gives the facade of the placeholder room another color.
+    ThmCatalog debug = DebugThemeCatalog.Create();
+    var materials = new Dictionary<string, ThmMaterial>(debug.Assets.Materials)
+    {
+      [DebugAssetCatalog.FacadeFinishKey] = new() { Params = new Dictionary<string, string> { ["color"] = "#010203" } },
+    };
+    ThmCatalog other = ThmCatalog.Create(debug.Assets with { Materials = materials }, debug.Degeneration, debug.Themes.Values);
+
+    // Act + Assert
+    Assert.Equal(new Color(170, 160, 145), SurfacePatterns.TintOf(DebugAssetCatalog.FacadeFinishKey, debug));
+    Assert.Equal(new Color(1, 2, 3), SurfacePatterns.TintOf(DebugAssetCatalog.FacadeFinishKey, other));
     Assert.All([.. RoomFinishes, "", "debug.fin.custom.#c3cad3", "test.unknown"],
-               key => Assert.Equal(DebugAssetCatalog.FinishColor(key), SurfacePatterns.TintOf(key)));
-    Assert.Equal(DebugAssetCatalog.StairsColor, SurfacePatterns.TintOf(SurfacePatterns.StairsKey));
+               key => Assert.Equal(MaterialColors.Of(other, key), SurfacePatterns.TintOf(key, other)));
+    Assert.Equal(DebugAssetCatalog.StairsColor, SurfacePatterns.TintOf(SurfacePatterns.StairsKey, other));
   }
 
   /// <summary>
@@ -126,7 +141,7 @@ public sealed class SurfacePatternsTests
   {
     // Arrange
     SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
-    Color tint = SurfacePatterns.TintOf(surfaceKey);
+    Color tint = SurfacePatterns.TintOf(surfaceKey, null);
     Color[] color = Read(pattern, EnPatternMap.Color).Pixels, metalness = Read(pattern, EnPatternMap.Metalness).Pixels;
 
     // Act

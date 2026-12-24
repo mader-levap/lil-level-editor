@@ -1,12 +1,12 @@
-using System.Diagnostics;
-using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
-using LostInLimbo.LevelGen.Data.Prop;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
-using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlaceholder;
@@ -17,9 +17,6 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlacehol
 /// </summary>
 public sealed class HiddenSidesCoverageTests
 {
-  /// <summary>Longest wait for one generation step.</summary>
-  private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
-
   /// <summary>Lengths the library counts as nothing, with slack for rounding, meters.</summary>
   private const float Slack = 0.0012f;
 
@@ -38,7 +35,7 @@ public sealed class HiddenSidesCoverageTests
   /// <summary>
   /// Every spot of every hidden side lies against a drawn wall, filler or frame, or on another rectangle that is drawn there.
   /// </summary>
-  [Fact(Skip = "Wall fill, rim strips and the pieces of doors and windows aren't drawn yet, and they cover sides too.")]
+  [Fact(Skip = "The pieces of doors and windows aren't drawn yet, and they cover sides too.")]
   public void HiddenSides_AreCoveredByWhatIsDrawn()
   {
     // Arrange: Keys of the openings that some hidden side can't do without.
@@ -47,9 +44,9 @@ public sealed class HiddenSidesCoverageTests
 
     for (int seed = 0; seed < 6; seed++)
     {
-      foreach (LilMap map in Steps($"coverage-{seed}"))
+      foreach (LilWorld world in GeneratedRooms.Steps($"coverage-{seed}"))
       {
-        DrawnGeometry drawn = Draw(map);
+        DrawnGeometry drawn = Draw(world.Map!, world.Meta.Catalog!);
         hidden += drawn.Hidden.Count;
         foreach (LevelRectangle side in drawn.Hidden)
         {
@@ -76,34 +73,12 @@ public sealed class HiddenSidesCoverageTests
   }
 
   /// <summary>
-  /// Generates a room step by step.
-  /// </summary>
-  /// <param name="seed">Seed.</param>
-  /// <returns>The map after every step that has pieces.</returns>
-  private static IEnumerable<LilMap> Steps(string seed)
-  {
-    var service = new LevelGenService();
-    do
-    {
-      Assert.True(service.Step(PropMain.Default with { TextSeed = seed }));
-      var clock = Stopwatch.StartNew();
-      while (service.Status().Result == EnGenResult.Running)
-      {
-        Assert.True(clock.Elapsed < StepTimeout, "The step did not end in time.");
-        Thread.Sleep(1);
-      }
-      if (service.World()?.Map is { Pieces.Count: > 0 } map) yield return map;
-    }
-    while (service.Status().Result == EnGenResult.Paused);
-    Assert.Equal(EnGenResult.Finished, service.Status().Result);
-  }
-
-  /// <summary>
   /// Lays out a map's walls, slabs, fillers and frames with the editor's own code.
   /// </summary>
   /// <param name="map">The map.</param>
+  /// <param name="catalog">Catalog of its world.</param>
   /// <returns>What is drawn, and the rectangles left out.</returns>
-  private static DrawnGeometry Draw(LilMap map)
+  private static DrawnGeometry Draw(LilMap map, ThmCatalog catalog)
   {
     var boxes = new List<(BoundingBox, string)>();
     ChunkRectangles visible = new(), all = new();
@@ -115,19 +90,18 @@ public sealed class HiddenSidesCoverageTests
         AssetKey = piece.AssetKey, SpaceId = piece.SpaceId, Position = piece.Position, Rotation = piece.Rotation, Scale = piece.Scale,
         Source = piece.Source, Materials = piece.Materials, HiddenSides = EnPieceSides.None,
       };
-      if (DebugAssetCatalog.IsFacePiece(key))
+      if (catalog.Assets.Assets.TryGetValue(key, out ThmAsset? asset) && SurfacePieceReader.IsSurface(asset.Kind))
       {
-        Assert.True(FacePieceReader.TryRead(map, piece, out FacePieceData? face, out string? problem), problem);
-        Assert.True(PieceRectangles.TryAddFace(visible, piece, face) && PieceRectangles.TryAddFace(all, whole, face));
-        FaceBoxes halves = FaceBoxLayout.Layout(piece.Position, piece.Rotation, face.Face.Axis, face.Thickness);
-        boxes.Add((BoundsOf(halves.SideA), key));
-        boxes.Add((BoundsOf(halves.SideB), key));
-      }
-      else if (DebugAssetCatalog.IsFillerPiece(key))
-      {
-        Assert.True(FillerPieceReader.TryRead(map, piece, out FillerPieceData? filler, out string? problem), problem);
-        Assert.True(PieceRectangles.TryAddFiller(visible, piece, filler) && PieceRectangles.TryAddFiller(all, whole, filler));
-        boxes.Add((BoundsOf(FillerLayout.Layout(piece.Position, piece.Rotation, piece.Scale)), key));
+        Assert.True(SurfacePieceReader.TryRead(map, piece, asset, out SurfacePieceData? surface, out string? problem), problem);
+        Assert.True(PieceRectangles.TryAdd(visible, piece, surface) && PieceRectangles.TryAdd(all, whole, surface));
+        PanelBoxes halves = PanelLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
+        LevelBox[] solid = surface.Kind switch
+        {
+          EnThmAssetKind.Panel => [halves.Back, halves.Front],
+          EnThmAssetKind.HalfPanel => [HalfPanelLayout.Layout(piece.Position, piece.Rotation, piece.Scale, standOut: 0.0f)],
+          _ => [FillerLayout.Layout(piece.Position, piece.Rotation, piece.Scale)],
+        };
+        boxes.AddRange(solid.Select(box => (BoundsOf(box), key)));
       }
       else if (DebugAssetCatalog.IsOpeningPiece(key))
       {

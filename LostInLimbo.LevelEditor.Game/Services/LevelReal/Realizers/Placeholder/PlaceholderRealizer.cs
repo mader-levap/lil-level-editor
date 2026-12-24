@@ -4,6 +4,8 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering;
@@ -13,25 +15,20 @@ using Stride.Rendering.Lights;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// Realizer of the placeholder room's <c>debug.*</c> keys, as listed in <see cref="DebugAssetCatalog"/>: colored boxes
-/// (and the round parts of the spawn marker) from the shared unit meshes.
+/// Realizer that draws everything as colored boxes (and the round parts of the spawn marker) from the shared unit meshes.
+/// Panels, half panels and fillers of any catalog are drawn by the kind of their asset, everything else by the placeholder
+/// room's <c>debug.*</c> keys, as listed in <see cref="DebugAssetCatalog"/>.
 /// </summary>
 /// <remarks>
-/// Faces are two half-thickness boxes, openings frame members, sill and glass, notch fillers one box, entities a type box
-/// with facing tab and lamp light, the spawn marker, or an open shelf, features a straight staircase's steps or a
-/// ladder's rails and rungs.
+/// Panels are two half-thickness boxes, half panels a thin one behind their surface, fillers one box, openings frame members,
+/// sill and glass, entities a type box with facing tab and lamp light, the spawn marker, or an open shelf, features a straight
+/// staircase's steps or a ladder's rails and rungs. A world without a catalog can't tell what its pieces are, so all are unknown.
 /// A dark ambient light is kept while anything is drawn, so the lamps matter.
 /// </remarks>
 public sealed class PlaceholderRealizer : ILevelRealizer
 {
-  /// <summary>Log kind of face pieces.</summary>
-  public const string FaceKind = "face";
-
   /// <summary>Log kind of opening pieces.</summary>
   public const string OpeningKind = "opening";
-
-  /// <summary>Log kind of notch filler pieces.</summary>
-  public const string FillerKind = "filler";
 
   /// <summary>Log kind of entity pieces.</summary>
   private const string EntityKind = "entity";
@@ -48,11 +45,12 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <inheritdoc />
   public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
   {
-    if (DebugAssetCatalog.IsFacePiece(key))
+    if (context.Catalog == null) return PieceRealization.Unknown;
+    if (context.TryGetAsset(key, out ThmAsset? asset) && SurfacePieceReader.IsSurface(asset.Kind))
     {
-      if (!FacePieceReader.TryRead(map, piece, out FacePieceData? face, out string? problem)) return PieceRealization.Broken(problem);
-      SpawnFacePiece(context, key, piece, face);
-      return PieceRealization.Drawn(FaceKind);
+      if (!SurfacePieceReader.TryRead(map, piece, asset, out SurfacePieceData? surface, out string? problem)) return PieceRealization.Broken(problem);
+      SpawnSurfacePiece(context, key, piece, surface);
+      return PieceRealization.Drawn(SurfaceKind(asset.Kind));
     }
 
     if (DebugAssetCatalog.IsOpeningPiece(key))
@@ -60,13 +58,6 @@ public sealed class PlaceholderRealizer : ILevelRealizer
       if (!OpeningPieceReader.TryRead(map, piece, out OpeningPieceData? opening, out string? problem)) return PieceRealization.Broken(problem);
       SpawnOpeningPiece(context, key, piece, opening);
       return PieceRealization.Drawn(OpeningKind);
-    }
-
-    if (DebugAssetCatalog.IsFillerPiece(key))
-    {
-      if (!FillerPieceReader.TryRead(map, piece, out FillerPieceData? filler, out string? problem)) return PieceRealization.Broken(problem);
-      SpawnFillerPiece(context, key, piece, filler);
-      return PieceRealization.Drawn(FillerKind);
     }
 
     if (DebugAssetCatalog.IsKnownEntity(key))
@@ -118,6 +109,18 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   #region Pieces
 
   /// <summary>
+  /// Log kind of a piece made of surfaces.
+  /// </summary>
+  /// <param name="kind">Kind of its asset, accepted by <see cref="SurfacePieceReader.IsSurface"/>.</param>
+  /// <returns>The kind for the log.</returns>
+  public static string SurfaceKind(EnThmAssetKind kind) => kind switch
+  {
+    EnThmAssetKind.Panel => "panel",
+    EnThmAssetKind.HalfPanel => "half panel",
+    _ => "filler",
+  };
+
+  /// <summary>
   /// Reads the data of a feature piece and checks that the feature is what the key names.
   /// </summary>
   /// <param name="map">The map holding the piece.</param>
@@ -139,39 +142,47 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   }
 
   /// <summary>
-  /// Spawns a face piece as two half-thickness boxes, each with its side's finish color.
+  /// Spawns a panel as two half-thickness boxes, a half panel as a thin box, or a filler.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key (for the entity name).</param>
   /// <param name="piece">The piece.</param>
-  /// <param name="face">Face data read from the map.</param>
-  private static void SpawnFacePiece(RealizerContext context, string key, LilPiece piece, FacePieceData face)
+  /// <param name="surface">Its data.</param>
+  private static void SpawnSurfacePiece(RealizerContext context, string key, LilPiece piece, SurfacePieceData surface)
   {
-    FaceBoxes boxes = FaceBoxLayout.Layout(piece.Position, piece.Rotation, face.Face.Axis, face.Thickness);
-    LevelMaterials materials = context.Materials;
-
-    var entity = new Entity($"{key} {face.Face.Cell}/{face.Face.Axis}");
-    context.SpawnBox(entity, "A", boxes.SideA, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(face.FinishKeyA)));
-    context.SpawnBox(entity, "B", boxes.SideB, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(face.FinishKeyB)));
-    context.ChunkEntity.AddChild(entity);
+    string name = $"{key} {piece.Position}";
+    switch (surface.Kind)
+    {
+      case EnThmAssetKind.Panel:
+        PanelBoxes boxes = PanelLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
+        var entity = new Entity(name);
+        context.SpawnBox(entity, "Back", boxes.Back, MaterialOf(context, surface.Material0));
+        context.SpawnBox(entity, "Front", boxes.Front, MaterialOf(context, surface.Material1));
+        context.ChunkEntity.AddChild(entity);
+        break;
+      case EnThmAssetKind.HalfPanel:
+        LevelBox box = HalfPanelLayout.Layout(piece.Position, piece.Rotation, piece.Scale, HalfPanelLayout.StandOut);
+        context.SpawnBox(context.ChunkEntity, name, box, MaterialOf(context, surface.Material0));
+        break;
+      default:
+        SpawnFiller(context, name, piece, surface);
+        break;
+    }
   }
 
   /// <summary>
-  /// Spawns a notch filler: a plain box in its X finish color when all finishes are equal, otherwise the
-  /// per-axis cube with one finish color per pair of opposite sides.
+  /// Spawns a filler: a plain box when all its materials are equal, otherwise the per-axis cube with one material per pair of
+  /// opposite sides.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
-  /// <param name="key">Piece key.</param>
+  /// <param name="name">Entity name.</param>
   /// <param name="piece">The piece.</param>
-  /// <param name="filler">Filler data read from the map.</param>
-  private static void SpawnFillerPiece(RealizerContext context, string key, LilPiece piece, FillerPieceData filler)
+  /// <param name="filler">Its data.</param>
+  private static void SpawnFiller(RealizerContext context, string name, LilPiece piece, SurfacePieceData filler)
   {
     LevelBox box = FillerLayout.Layout(piece.Position, piece.Rotation, piece.Scale);
-    LevelMaterials materials = context.Materials;
-    Material materialX = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyX));
-    string name = $"{key} {piece.Position}";
-
-    if (filler.HasOneFinish)
+    Material materialX = MaterialOf(context, filler.Material0);
+    if (filler.HasOneMaterial)
     {
       context.SpawnBox(context.ChunkEntity, name, box, materialX);
       return;
@@ -180,9 +191,13 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     // Slot 0 (X) is set by SpawnMesh; slots 1 (Y) and 2 (Z) per component, the shared model stays untouched.
     Entity entity = context.SpawnMesh(context.ChunkEntity, name, context.Meshes.UnitCubeByAxis, LevelEntities.UnitHalfExtent, box, materialX);
     ModelComponent model = entity.Get<ModelComponent>();
-    model.Materials[AxisCubeSplit.SlotY] = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyY));
-    model.Materials[AxisCubeSplit.SlotZ] = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FinishColor(filler.FinishKeyZ));
+    model.Materials[AxisCubeSplit.SlotY] = MaterialOf(context, filler.Material1);
+    model.Materials[AxisCubeSplit.SlotZ] = MaterialOf(context, filler.Material2);
   }
+
+  /// <summary>Stride material in the color the drawn world's catalog gives a material.</summary>
+  private static Material MaterialOf(RealizerContext context, string materialKey) =>
+    context.Materials.Get(EnMaterialKind.Standard, MaterialColors.Of(context.Catalog, materialKey));
 
   /// <summary>
   /// Spawns an opening piece: frame members and sill (a door's threshold), plus a glass pane for windows.

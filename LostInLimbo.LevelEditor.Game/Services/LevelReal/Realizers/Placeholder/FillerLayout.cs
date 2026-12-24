@@ -18,7 +18,7 @@ public static class FillerLayout
   /// </summary>
   /// <param name="position">Piece position (the box's minimum corner), library frame.</param>
   /// <param name="rotation">Piece rotation, library frame.</param>
-  /// <param name="scale">Piece scale (the box's size in meters), library frame; positive (checked by <see cref="FillerPieceReader"/>).</param>
+  /// <param name="scale">Piece scale (the box's size in meters), library frame; positive (checked by <see cref="SurfacePieceReader"/>).</param>
   /// <returns>Stride box.</returns>
   public static LevelBox Layout(NumVector3 position, NumQuaternion rotation, NumVector3 scale)
     => LocalFrame.ToStrideBox(position, rotation, NumVector3.Zero, scale);

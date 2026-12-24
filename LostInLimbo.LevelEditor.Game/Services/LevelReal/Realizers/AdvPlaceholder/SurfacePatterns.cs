@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+using LostInLimbo.LevelGen.Data.Theme;
 using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
@@ -9,7 +11,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// </summary>
 /// <param name="File">File name of its color image; its other images are named after it (see <see cref="Shell.PatternMaps"/>).</param>
 /// <param name="SizeMetres">Edge length of one repeat of the images, meters.</param>
-/// <param name="Tint">Its color (sRGB); null when it is that of the finish.</param>
+/// <param name="Tint">Its color (sRGB); null when it is that of the material.</param>
 /// <param name="LineSpacing">
 /// For strips with lines along them, the distance of the lines, meters; a whole number of them fits into the image. They lie the
 /// same on every strip (see <see cref="Shell.LevelMaterials.GetTextured"/>). 0 for any other surface.
@@ -17,7 +19,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 public sealed record SurfacePattern(string File, float SizeMetres, Color? Tint = null, float LineSpacing = 0.0f);
 
 /// <summary>
-/// Patterns of the surfaces of the placeholder room. A surface is named by its key: a finish of walls, slabs and fillers, or a
+/// Patterns of the surfaces of the placeholder room. A surface is named by its key: a material of walls, slabs and fillers, or a
 /// part of a feature (stairs, ladder) or opening (door, window). Engine-free.
 /// </summary>
 /// <remarks>
@@ -56,7 +58,7 @@ public static class SurfacePatterns
   /// </summary>
   private static readonly Color LadderTint = new(176, 190, 214);
 
-  /// <summary>Faint grid for everything without a pattern of its own: no finish, custom and unknown ones.</summary>
+  /// <summary>Faint grid for everything without a pattern of its own: no material, custom ones and those of other catalogs.</summary>
   public static readonly SurfacePattern Plain = new("Plain.png", 1.0f);
 
   /// <summary>Patterns by surface key.</summary>
@@ -84,14 +86,15 @@ public static class SurfacePatterns
   /// <summary>
   /// Gets the pattern of a surface.
   /// </summary>
-  /// <param name="surfaceKey">Surface key; empty for no finish.</param>
+  /// <param name="surfaceKey">Surface key; empty for no material.</param>
   /// <returns>Its pattern, or <see cref="Plain"/>.</returns>
   public static SurfacePattern Of(string surfaceKey) => ByKey.GetValueOrDefault(surfaceKey, Plain);
 
   /// <summary>
   /// Gets the color a surface's pattern is tinted with.
   /// </summary>
-  /// <param name="surfaceKey">Surface key; empty for no finish.</param>
-  /// <returns>The pattern's own tint, or else the color of the finish (<see cref="DebugAssetCatalog.FinishColor"/>).</returns>
-  public static Color TintOf(string surfaceKey) => Of(surfaceKey).Tint ?? DebugAssetCatalog.FinishColor(surfaceKey);
+  /// <param name="surfaceKey">Surface key; empty for no material.</param>
+  /// <param name="catalog">Catalog of the drawn world; null for one without materials.</param>
+  /// <returns>The pattern's own tint, or else the color of the material (<see cref="MaterialColors"/>).</returns>
+  public static Color TintOf(string surfaceKey, ThmCatalog? catalog) => Of(surfaceKey).Tint ?? MaterialColors.Of(catalog, surfaceKey);
 }

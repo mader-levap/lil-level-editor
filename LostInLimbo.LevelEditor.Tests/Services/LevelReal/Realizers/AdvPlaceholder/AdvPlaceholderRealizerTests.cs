@@ -1,8 +1,14 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
@@ -24,9 +30,9 @@ public sealed class AdvPlaceholderRealizerTests
   /// <summary>Map of the test pieces.</summary>
   private readonly PanelMap _map = new();
 
-  /// <summary>Creates a context that throws when something is spawned.</summary>
-  private static RealizerContext ThrowingContext() => new(
-    () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), catalog: null);
+  /// <summary>Creates a context that throws when something is spawned, by default with the catalog of the test map's pieces.</summary>
+  private static RealizerContext ThrowingContext(ThmCatalog? catalog = null) => new(
+    () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), catalog ?? TestCatalogs.Surfaces());
 
   /// <summary>Realizes a piece of the test map under its own key.</summary>
   private PieceRealization Realize(ILevelRealizer realizer, RealizerContext context, int index)
@@ -44,20 +50,26 @@ public sealed class AdvPlaceholderRealizerTests
     Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(() => _realizer.FinishChunk(context)).Message);
 
   /// <summary>
-  /// Walls and fillers are reported under the same kinds as by the old realizer, but spawn nothing until the chunk ends.
+  /// Panels, half panels and fillers of any catalog are reported under the kind of their asset, but spawn nothing until the
+  /// chunk ends.
   /// </summary>
   [Fact]
-  public void RealizePiece_WallAndFiller_WaitForTheChunksEnd()
+  public void RealizePiece_Surfaces_WaitForTheChunksEnd()
   {
     // Arrange
-    int filler = _map.AddFiller(NumVector3.Zero, new NumVector3(0.1f, 0.1f, 1), (PanelMap.Facade, PanelMap.Facade, PanelMap.Facade));
-    RealizerContext first = ThrowingContext(), second = ThrowingContext();
+    (int Index, string Kind)[] pieces =
+    [
+      (AddPanel(0), "panel"), (_map.AddHalfPanel(NumVector3.Zero, EnDimension.X, true, 0.1f, 1, PanelMap.Facade), "half panel"),
+      (_map.AddFiller(NumVector3.Zero, new NumVector3(0.1f, 0.1f, 1), (PanelMap.Facade, PanelMap.Facade, PanelMap.Facade)), "filler"),
+    ];
 
-    // Act + Assert: One chunk with each.
-    Assert.Equal(PieceRealization.Drawn(PlaceholderRealizer.FaceKind), Realize(_realizer, first, AddPanel(0)));
-    AssertSpawns(first);
-    Assert.Equal(PieceRealization.Drawn(PlaceholderRealizer.FillerKind), Realize(_realizer, second, filler));
-    AssertSpawns(second);
+    foreach ((int index, string kind) in pieces)
+    {
+      // Act + Assert: One chunk with each.
+      RealizerContext context = ThrowingContext();
+      Assert.Equal(PieceRealization.Drawn(kind), Realize(_realizer, context, index));
+      AssertSpawns(context);
+    }
   }
 
   /// <summary>
@@ -66,16 +78,17 @@ public sealed class AdvPlaceholderRealizerTests
   [Fact]
   public void RealizePiece_BrokenOrUnknown_ReportsLikeTheOldRealizer()
   {
-    // Arrange: A wall whose face was opened, a filler with an unknown finish, and keys neither or only the old one knows.
+    // Arrange: A wall, a filler with an unknown material, and keys that don't suit the pieces or that no one knows.
     int wall = AddPanel(0);
-    _map.Editor.SetFace(1, new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.Y), default);
     int filler = _map.AddFiller(NumVector3.Zero, NumVector3.One, (PanelMap.Facade, PanelMap.Facade, PanelMap.Facade));
     _map.Map.Pieces[filler].Materials = new LilPieceMaterials(99, 0, 0);
     (int Index, string Key, EnPieceOutcome Outcome)[] cases =
     [
-      (wall, DebugAssetCatalog.WallKey, EnPieceOutcome.Broken), (filler, DebugAssetCatalog.FillerKey, EnPieceOutcome.Broken),
+      (wall, TestCatalogs.FillerKey, EnPieceOutcome.Broken), (filler, TestCatalogs.FillerKey, EnPieceOutcome.Broken),
+      (filler, TestCatalogs.PanelKey, EnPieceOutcome.Broken), (filler, TestCatalogs.HalfPanelKey, EnPieceOutcome.Broken),
       (wall, DebugAssetCatalog.DoorKey, EnPieceOutcome.Broken), (wall, DebugAssetCatalog.ChairKey, EnPieceOutcome.Broken),
       (wall, DebugAssetCatalog.LadderKey, EnPieceOutcome.Broken), (wall, "test.unknown", EnPieceOutcome.Unknown),
+      (wall, "debug.missing", EnPieceOutcome.Unknown), (wall, "debug.geo.wall", EnPieceOutcome.Unknown),
     ];
     var old = new PlaceholderRealizer();
     RealizerContext context = ThrowingContext();
@@ -92,6 +105,56 @@ public sealed class AdvPlaceholderRealizerTests
     _realizer.FinishChunk(context);
     // Assert: Nothing waits for the chunk's end either.
     Assert.False(context.HasChunkEntity);
+  }
+
+  /// <summary>
+  /// Without a catalog nobody can tell what a piece is, so every piece is unknown, also one whose key has a shape of its own.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_WorldWithoutCatalog_AllUnknown()
+  {
+    // Arrange
+    var context = new RealizerContext(() => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned),
+                                      () => throw new InvalidOperationException(Spawned), catalog: null);
+    LilMap stairs = Conversion.FeaturePieceReaderTests.BuildMap().Editor.Map;
+    int wall = AddPanel(0);
+
+    foreach (ILevelRealizer realizer in new ILevelRealizer[] { _realizer, new PlaceholderRealizer() })
+    {
+      // Act + Assert
+      Assert.Equal(PieceRealization.Unknown, Realize(realizer, context, wall));
+      Assert.Equal(PieceRealization.Unknown, realizer.RealizePiece(context, stairs, 0, stairs.Pieces[0], DebugAssetCatalog.StairsStraightKey));
+      realizer.FinishChunk(context);
+    }
+    Assert.False(context.HasChunkEntity, "Something was spawned.");
+  }
+
+  /// <summary>
+  /// In a generated room, every panel, half panel and filler can be drawn, and each kind occurs.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_GeneratedRoom_DrawsEverySurface()
+  {
+    // Arrange
+    LilWorld world = GeneratedRooms.Steps("surfaces").Last();
+    ThmCatalog catalog = world.Meta.Catalog!;
+    LilMap map = world.Map!;
+    RealizerContext context = ThrowingContext(catalog);
+    var counts = new Dictionary<EnThmAssetKind, int>();
+
+    foreach (LilPiece piece in map.Pieces)
+    {
+      string key = map.Strings[piece.AssetKey];
+      if (!catalog.Assets.Assets.TryGetValue(key, out ThmAsset? asset) || !SurfacePieceReader.IsSurface(asset.Kind)) continue;
+
+      // Act
+      PieceRealization result = _realizer.RealizePiece(context, map, 0, piece, key);
+
+      // Assert: Drawn, not left to boxes (which would throw).
+      Assert.True(result.Outcome == EnPieceOutcome.Drawn, $"{key}: {result.Outcome}, {result.Problem}");
+      counts[asset.Kind] = counts.GetValueOrDefault(asset.Kind) + 1;
+    }
+    Assert.Equal([EnThmAssetKind.Panel, EnThmAssetKind.HalfPanel, EnThmAssetKind.Filler], counts.Keys.Order());
   }
 
   /// <summary>

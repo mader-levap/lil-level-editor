@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering;
@@ -63,6 +65,18 @@ public sealed class RealizerContext
   /// Not the catalog of new runs: a loaded world brings its own.
   /// </summary>
   public ThmCatalog? Catalog { get; }
+
+  /// <summary>
+  /// Looks up the asset of a piece in the drawn world's catalog.
+  /// </summary>
+  /// <param name="key">Piece key.</param>
+  /// <param name="asset">The asset; null when there is none.</param>
+  /// <returns>False when the catalog lacks the key or the world has no catalog.</returns>
+  public bool TryGetAsset(string key, [NotNullWhen(true)] out ThmAsset? asset)
+  {
+    asset = null;
+    return Catalog != null && Catalog.Assets.Assets.TryGetValue(key, out asset);
+  }
 
   /// <summary>Shared unit meshes.</summary>
   public LevelMeshes Meshes => _meshes();

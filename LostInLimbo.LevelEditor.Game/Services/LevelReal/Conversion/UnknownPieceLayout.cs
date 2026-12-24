@@ -12,9 +12,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// The key is no help here, so where the box goes follows the pivot convention of the piece's source:
 /// <list type="bullet">
 ///   <item><see cref="EnPieceSource.Faces"/>, <see cref="EnPieceSource.Opening"/>: panel frame, pivot at the
-///   rect's minimum corner; the box spans the rect along local X (U) and Z (V), centered across the plane (local Y).
-///   A strip filler beside an opening has the source <see cref="EnPieceSource.Opening"/> too, but its pivot at the box's
-///   minimum corner. With an unknown key it cannot be told from a panel, so its box is off by half its Y size.</item>
+///   rect's minimum corner; the box spans the rect along local X (U) and Z (V), centered across the plane (local Y).</item>
 ///   <item><see cref="EnPieceSource.Cells"/>: pivot at the box's minimum corner (notch fillers); the box spans
 ///   from the pivot to pivot + scale.</item>
 ///   <item>Anything else (entities, features): no general corner rule, so the box is centered on the pivot.</item>

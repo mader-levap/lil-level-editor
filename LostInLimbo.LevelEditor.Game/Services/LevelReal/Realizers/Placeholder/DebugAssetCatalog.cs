@@ -5,25 +5,12 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// What the editor draws for the placeholder room's piece and finish keys, for both realizers. Engine-free: only keys and
-/// colors; the shell turns colors into materials.
+/// What the editor draws for the placeholder room's doors, windows, entities and features, for both realizers, and the keys of
+/// the room's materials. Engine-free: only keys and colors; the shell turns colors into materials.
 /// </summary>
-/// <remarks>
-/// Besides the fixed finish keys, <see cref="CustomFinishPrefix"/> followed by a <c>#rrggbb</c> color gives any color
-/// (used by the library's picture tool, so its maps look like its pictures).
-/// </remarks>
 public static class DebugAssetCatalog
 {
   #region Keys
-
-  /// <summary>Piece key of a wall face.</summary>
-  public const string WallKey = "debug.geo.wall";
-
-  /// <summary>Piece key of a thick wall face (the placeholder room's one 0.5 m outer wall).</summary>
-  public const string ThickWallKey = "debug.geo.wall.thick";
-
-  /// <summary>Piece key of a slab face (floor, ceiling, roof).</summary>
-  public const string SlabKey = "debug.geo.slab";
 
   /// <summary>Piece key of a doorway (door frame, no leaf).</summary>
   public const string DoorKey = "debug.geo.door";
@@ -39,9 +26,6 @@ public static class DebugAssetCatalog
 
   /// <summary>Piece key of the right part of a wide window: joined to its neighbor at min U.</summary>
   public const string WindowRightKey = "debug.geo.window.right";
-
-  /// <summary>Piece key of a notch filler: a box with one finish per axis, often all the same.</summary>
-  public const string FillerKey = "debug.geo.filler";
 
   /// <summary>Entity key of the start spawn.</summary>
   public const string SpawnKey = "debug.ent.spawn.start";
@@ -91,60 +75,27 @@ public static class DebugAssetCatalog
   /// <summary>Feature key of a ladder (drawn as rails and rungs, see <see cref="LadderLayout"/>).</summary>
   public const string LadderKey = "debug.feat.ladder";
 
-  /// <summary>Finish key of interior walls.</summary>
+  /// <summary>Material key of interior walls.</summary>
   public const string WallpaperFinishKey = "debug.fin.wallpaper";
 
-  /// <summary>Finish key of ceilings.</summary>
+  /// <summary>Material key of ceilings.</summary>
   public const string CeilingFinishKey = "debug.fin.ceiling";
 
-  /// <summary>Finish key of wooden floors.</summary>
+  /// <summary>Material key of wooden floors.</summary>
   public const string WoodFloorFinishKey = "debug.fin.floor.wood";
 
-  /// <summary>Finish key of roofs.</summary>
+  /// <summary>Material key of roofs.</summary>
   public const string RoofFinishKey = "debug.fin.roof";
 
-  /// <summary>Finish key of exterior walls.</summary>
+  /// <summary>Material key of exterior walls.</summary>
   public const string FacadeFinishKey = "debug.fin.facade";
 
-  /// <summary>Finish key of the fundament: a floor's underside with outside below it.</summary>
+  /// <summary>Material key of the fundament: a floor's underside with outside below it.</summary>
   public const string FundamentFinishKey = "debug.fin.fundament";
-
-  /// <summary>
-  /// Start of a custom finish key: followed by exactly <c>#rrggbb</c> (hex digits in either case), for example
-  /// <c>debug.fin.custom.#c3cad3</c>. Anything else after it is an unknown finish.
-  /// </summary>
-  public const string CustomFinishPrefix = "debug.fin.custom.";
-
-  /// <summary>Length of a custom finish color, <c>#rrggbb</c>.</summary>
-  private const int CustomColorLength = 7;
-
-  /// <summary>Hex digits per color channel.</summary>
-  private const int HexDigitsPerChannel = 2;
 
   #endregion
 
   #region Colors
-
-  /// <summary>Color of a side without a finish (finish 0, theme default).</summary>
-  public static readonly Color NoFinishColor = new(128, 128, 128);
-
-  /// <summary>Color of <see cref="WallpaperFinishKey"/>: beige.</summary>
-  public static readonly Color WallpaperColor = new(205, 190, 150);
-
-  /// <summary>Color of <see cref="CeilingFinishKey"/>: off-white.</summary>
-  public static readonly Color CeilingColor = new(235, 235, 230);
-
-  /// <summary>Color of <see cref="WoodFloorFinishKey"/>: wood brown.</summary>
-  public static readonly Color WoodFloorColor = new(150, 105, 65);
-
-  /// <summary>Color of <see cref="RoofFinishKey"/>: red-brown.</summary>
-  public static readonly Color RoofColor = new(140, 60, 45);
-
-  /// <summary>Color of <see cref="FacadeFinishKey"/>: stone.</summary>
-  public static readonly Color FacadeColor = new(170, 160, 145);
-
-  /// <summary>Color of <see cref="FundamentFinishKey"/>: teal green (#3f8f7f), apart from walls, floors and roofs.</summary>
-  public static readonly Color FundamentColor = new(63, 143, 127);
 
   /// <summary>Color of door frames: dark wood brown.</summary>
   public static readonly Color DoorFrameColor = new(90, 60, 35);
@@ -225,19 +176,6 @@ public static class DebugAssetCatalog
   #endregion
 
   /// <summary>
-  /// Whether a piece key is a face piece (wall or slab). Its thickness comes from the face's boundary type, so a thick
-  /// wall looks like a wall, only deeper.
-  /// </summary>
-  /// <param name="pieceKey">Piece asset key.</param>
-  /// <returns>True for <see cref="WallKey"/>, <see cref="ThickWallKey"/> and <see cref="SlabKey"/>.</returns>
-  /// <exception cref="ArgumentNullException"><paramref name="pieceKey"/> is null.</exception>
-  public static bool IsFacePiece(string pieceKey)
-  {
-    ArgumentNullException.ThrowIfNull(pieceKey);
-    return pieceKey is WallKey or ThickWallKey or SlabKey;
-  }
-
-  /// <summary>
   /// Whether a piece key is an opening piece (door or window), drawn as a frame (plus glass for windows).
   /// </summary>
   /// <param name="pieceKey">Piece asset key.</param>
@@ -247,18 +185,6 @@ public static class DebugAssetCatalog
   {
     ArgumentNullException.ThrowIfNull(pieceKey);
     return pieceKey == DoorKey || IsWindow(pieceKey);
-  }
-
-  /// <summary>
-  /// Whether a piece key is a notch filler (a box closing the gap where panels meet).
-  /// </summary>
-  /// <param name="pieceKey">Piece key.</param>
-  /// <returns>True for <see cref="FillerKey"/>.</returns>
-  /// <exception cref="ArgumentNullException"><paramref name="pieceKey"/> is null.</exception>
-  public static bool IsFillerPiece(string pieceKey)
-  {
-    ArgumentNullException.ThrowIfNull(pieceKey);
-    return pieceKey == FillerKey;
   }
 
   /// <summary>
@@ -425,62 +351,6 @@ public static class DebugAssetCatalog
     PictureKey => PictureColor,
     _ => null,
   };
-
-  /// <summary>
-  /// Color of a face side by its finish key.
-  /// </summary>
-  /// <param name="finishKey">Finish key; null or empty for no finish (finish 0).</param>
-  /// <returns>
-  /// The finish's color, the color of a valid custom key (<see cref="CustomFinishPrefix"/>), <see cref="NoFinishColor"/>
-  /// for none, <see cref="LevelRealColors.Error"/> for an unknown key.
-  /// </returns>
-  public static Color FinishColor(string? finishKey)
-  {
-    if (string.IsNullOrEmpty(finishKey)) return NoFinishColor;
-    if (finishKey.StartsWith(CustomFinishPrefix, StringComparison.Ordinal))
-      return TryParseCustomColor(finishKey.Substring(CustomFinishPrefix.Length), out Color custom) ? custom : LevelRealColors.Error;
-
-    return finishKey switch
-    {
-      WallpaperFinishKey => WallpaperColor,
-      CeilingFinishKey => CeilingColor,
-      WoodFloorFinishKey => WoodFloorColor,
-      RoofFinishKey => RoofColor,
-      FacadeFinishKey => FacadeColor,
-      FundamentFinishKey => FundamentColor,
-      _ => LevelRealColors.Error,
-    };
-  }
-
-  /// <summary>
-  /// Reads the color of a custom finish key.
-  /// </summary>
-  /// <param name="hex">What follows <see cref="CustomFinishPrefix"/>: exactly <c>#rrggbb</c>, hex digits in either case.</param>
-  /// <param name="color">The opaque color; default when the text is not such a color.</param>
-  /// <returns>True for a valid color.</returns>
-  /// <exception cref="ArgumentNullException"><paramref name="hex"/> is null.</exception>
-  public static bool TryParseCustomColor(string hex, out Color color)
-  {
-    ArgumentNullException.ThrowIfNull(hex);
-    color = default;
-    if (hex.Length != CustomColorLength || hex[0] != '#') return false;
-    for (int index = 1; index < hex.Length; index++)
-    {
-      if (!char.IsAsciiHexDigit(hex[index])) return false;
-    }
-
-    color = new Color(Channel(hex, 1), Channel(hex, 1 + HexDigitsPerChannel), Channel(hex, 1 + 2 * HexDigitsPerChannel));
-    return true;
-  }
-
-  /// <summary>
-  /// One color channel of checked <c>#rrggbb</c> text.
-  /// </summary>
-  /// <param name="hex">The text; its digits are known to be hex.</param>
-  /// <param name="start">Index of the channel's first digit.</param>
-  /// <returns>The channel.</returns>
-  private static byte Channel(string hex, int start) =>
-    byte.Parse(hex.AsSpan(start, HexDigitsPerChannel), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture);
 }
 
 /// <summary>

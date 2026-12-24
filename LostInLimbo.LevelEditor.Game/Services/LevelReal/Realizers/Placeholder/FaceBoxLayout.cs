@@ -1,63 +1,19 @@
 using System;
-using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
-using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// The two half-thickness boxes of one face piece: side A (facing minus) and side B (facing plus).
-/// </summary>
-/// <param name="SideA">Half on the minus side of the face plane.</param>
-/// <param name="SideB">Half on the plus side of the face plane.</param>
-public sealed record FaceBoxes(LevelBox SideA, LevelBox SideB);
-
-/// <summary>
-/// Lays out a face piece as two half-thickness boxes, so each side can show its own finish.
-/// Engine-free.
+/// Tells which side of a wall is which on a piece of the panel frame. Engine-free.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Panel frame: the piece pivot is the face's minimum corner; local X = U, local Z = V, local Y = across the face; the
-/// thickness is centered on local Y = 0.
-/// A 1 × 1 face therefore spans local X and Z from 0 to 1.
-/// </para>
-/// <para>
 /// The library's panel rotation points local +Y along +axis on Y faces but along −axis on X and Z
-/// faces, so the side of each half is decided from the rotated local Y, never assumed.
-/// </para>
+/// faces, so the side is decided from the rotated local Y, never assumed.
 /// </remarks>
 public static class FaceBoxLayout
 {
-  /// <summary>Face edge length along local X and Z, in meters.</summary>
-  private const float FaceSize = 1.0f;
-
-  /// <summary>
-  /// Lays out the two halves of a face piece.
-  /// </summary>
-  /// <param name="position">Piece position (pivot), library space frame.</param>
-  /// <param name="rotation">Piece rotation, library frame.</param>
-  /// <param name="axis">Face axis (plane normal).</param>
-  /// <param name="thickness">Boundary thickness in meters, &gt; 0.</param>
-  /// <returns>The two halves in Stride coordinates.</returns>
-  /// <exception cref="ArgumentOutOfRangeException">The thickness is not positive and finite, or the axis is undefined.</exception>
-  public static FaceBoxes Layout(NumVector3 position, NumQuaternion rotation, EnDimension axis, float thickness)
-  {
-    if (!float.IsFinite(thickness) || thickness <= 0.0f)
-    {
-      throw new ArgumentOutOfRangeException(nameof(thickness), thickness, "Thickness must be positive and finite.");
-    }
-
-    float sideBSign = IsSideBAtMaxY(rotation, axis) ? 1.0f : -1.0f;
-
-    float quarter = thickness / 4.0f;
-    LevelBox sideB = Half(position, rotation, sideBSign * quarter, thickness / 2.0f);
-    LevelBox sideA = Half(position, rotation, -sideBSign * quarter, thickness / 2.0f);
-    return new FaceBoxes(sideA, sideB);
-  }
-
   /// <summary>
   /// Whether side B (facing plus) is the piece's local +Y side: local +Y then points along +axis.
   /// </summary>
@@ -67,22 +23,6 @@ public static class FaceBoxLayout
   /// <exception cref="ArgumentOutOfRangeException">The axis is undefined.</exception>
   public static bool IsSideBAtMaxY(NumQuaternion rotation, EnDimension axis)
     => NumVector3.Dot(NumVector3.Transform(NumVector3.UnitY, rotation), AxisUnit(axis)) >= 0.0f;
-
-  /// <summary>
-  /// Lays out one half in the panel frame and converts it to a Stride box.
-  /// </summary>
-  /// <param name="position">Piece pivot, library frame.</param>
-  /// <param name="rotation">Piece rotation, library frame.</param>
-  /// <param name="centerY">Center of the half across the face (local Y).</param>
-  /// <param name="depth">Size of the half across the face.</param>
-  /// <returns>Stride box.</returns>
-  private static LevelBox Half(NumVector3 position, NumQuaternion rotation, float centerY, float depth)
-  {
-    // Local X and Z span the whole face, [0, 1].
-    var localMin = new NumVector3(0.0f, centerY - depth / 2.0f, 0.0f);
-    var localMax = new NumVector3(FaceSize, centerY + depth / 2.0f, FaceSize);
-    return LocalFrame.ToStrideBox(position, rotation, localMin, localMax);
-  }
 
   /// <summary>
   /// Unit vector of a library axis.

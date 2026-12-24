@@ -10,85 +10,6 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder
 public sealed class DebugAssetCatalogTests
 {
   /// <summary>
-  /// Walls (thin and thick) and slabs are face pieces; other keys are not.
-  /// </summary>
-  [Theory]
-  [InlineData("debug.geo.wall", true)]
-  [InlineData("debug.geo.wall.thick", true)]
-  [InlineData("debug.geo.slab", true)]
-  [InlineData("debug.geo.door", false)]
-  [InlineData("", false)]
-  public void IsFacePiece_KnowsWallsAndSlabs(string key, bool expected)
-  {
-    // Act + Assert: Classification matches.
-    Assert.Equal(expected, DebugAssetCatalog.IsFacePiece(key));
-  }
-
-  /// <summary>
-  /// Every known finish has its own color.
-  /// </summary>
-  [Fact]
-  public void FinishColor_KnownKeys_HaveTheirColours()
-  {
-    // Act + Assert: Each finish maps to its color.
-    Assert.Equal(DebugAssetCatalog.WallpaperColor, DebugAssetCatalog.FinishColor("debug.fin.wallpaper"));
-    Assert.Equal(DebugAssetCatalog.CeilingColor, DebugAssetCatalog.FinishColor("debug.fin.ceiling"));
-    Assert.Equal(DebugAssetCatalog.WoodFloorColor, DebugAssetCatalog.FinishColor("debug.fin.floor.wood"));
-    Assert.Equal(DebugAssetCatalog.RoofColor, DebugAssetCatalog.FinishColor("debug.fin.roof"));
-    Assert.Equal(DebugAssetCatalog.FacadeColor, DebugAssetCatalog.FinishColor("debug.fin.facade"));
-    Assert.Equal(DebugAssetCatalog.FundamentColor, DebugAssetCatalog.FinishColor("debug.fin.fundament"));
-  }
-
-  /// <summary>
-  /// No finish is gray; an unknown finish is the error color.
-  /// </summary>
-  [Fact]
-  public void FinishColor_NoneAndUnknown_GreyAndMagenta()
-  {
-    // Act + Assert: Missing finish is gray, unknown is magenta.
-    Assert.Equal(DebugAssetCatalog.NoFinishColor, DebugAssetCatalog.FinishColor(null));
-    Assert.Equal(DebugAssetCatalog.NoFinishColor, DebugAssetCatalog.FinishColor(string.Empty));
-    Assert.Equal(new Color(255, 0, 255), DebugAssetCatalog.FinishColor("debug.fin.unknown"));
-  }
-
-  /// <summary>
-  /// A custom finish with a <c>#rrggbb</c> color is drawn in that color, in either letter case.
-  /// </summary>
-  [Theory]
-  [InlineData("#c3cad3", 195, 202, 211)]
-  [InlineData("#C3CAD3", 195, 202, 211)]
-  [InlineData("#000000", 0, 0, 0)]
-  [InlineData("#ffffff", 255, 255, 255)]
-  public void FinishColor_CustomHexColour_IsThatColour(string hex, int red, int green, int blue)
-  {
-    // Act + Assert: The custom key's color, opaque.
-    Assert.Equal(new Color((byte)red, (byte)green, (byte)blue), DebugAssetCatalog.FinishColor(DebugAssetCatalog.CustomFinishPrefix + hex));
-  }
-
-  /// <summary>
-  /// A custom finish without exactly <c>#rrggbb</c> after the prefix is the error color.
-  /// </summary>
-  [Theory]
-  [InlineData("debug.fin.custom.")]
-  [InlineData("debug.fin.custom.#abc")]
-  [InlineData("debug.fin.custom.#c3cad3ff")]
-  [InlineData("debug.fin.custom.c3cad3")]
-  [InlineData("debug.fin.custom.0c3cad3")]
-  [InlineData("debug.fin.custom.#c3cad")]
-  [InlineData("debug.fin.custom.#g3cad3")]
-  [InlineData("debug.fin.custom. #c3cad3")]
-  [InlineData("debug.fin.custom.#c3cad3 ")]
-  [InlineData("debug.fin.custom.#+3cad3")]
-  [InlineData("debug.fin.custom.#c3-ad3")]
-  [InlineData("debug.fin.customx#c3cad3")]
-  [InlineData("debug.fin.custom#c3cad3")]
-  public void FinishColor_CustomWithoutHexColour_IsMagenta(string key)
-  {
-    // Act + Assert: Anything but a valid color is an error.
-    Assert.Equal(LevelRealColors.Error, DebugAssetCatalog.FinishColor(key));
-  }
-
-  /// <summary>
   /// Doors and windows are opening pieces with their frame colors; only windows have glass.
   /// </summary>
   [Fact]
@@ -107,19 +28,6 @@ public sealed class DebugAssetCatalogTests
     Assert.Equal(DebugAssetCatalog.ThresholdColor, DebugAssetCatalog.SillColor("debug.geo.door"));
     Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.SillColor("debug.geo.window"));
     Assert.Equal(LevelRealColors.Error, DebugAssetCatalog.SillColor("debug.geo.wall"));
-  }
-
-  /// <summary>
-  /// The filler key is a filler and nothing else; other keys are no fillers.
-  /// </summary>
-  [Fact]
-  public void FillerPieces_Classification()
-  {
-    // Act + Assert: Classification.
-    Assert.True(DebugAssetCatalog.IsFillerPiece("debug.geo.filler"));
-    Assert.False(DebugAssetCatalog.IsFillerPiece("debug.geo.wall"));
-    Assert.False(DebugAssetCatalog.IsOpeningPiece("debug.geo.filler"));
-    Assert.False(DebugAssetCatalog.IsFacePiece("debug.geo.filler"));
   }
 
   /// <summary>
@@ -222,16 +130,6 @@ public sealed class DebugAssetCatalogTests
     Assert.True(DebugAssetCatalog.IsKnownEntity("debug.ent.picture"), "The picture key is unknown.");
     Assert.Equal(DebugAssetCatalog.PictureColor, DebugAssetCatalog.EntityColor("debug.ent.picture"));
     Assert.True(DebugAssetCatalog.HasFacingTab("debug.ent.picture"));
-  }
-
-  /// <summary>
-  /// The thick wall key matches the library's placeholder boundary type key.
-  /// </summary>
-  [Fact]
-  public void ThickWallKey_MatchesLibrary()
-  {
-    // Act + Assert: Same text as the library's PlaceholderRoom.ThickWallKey.
-    Assert.Equal("debug.geo.wall.thick", DebugAssetCatalog.ThickWallKey);
   }
 
   /// <summary>
