@@ -7,8 +7,8 @@ using static LostInLimbo.LevelEditor.Mcp.Inspect.ToolRequests;
 namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 
 /// <summary>
-/// MCP tools that look at the generated world, the status and the camera, and export the world to a file: one tool per route,
-/// answering with the editor's JSON.
+/// MCP tools that look at the generated world, its theme catalog, the status and the camera, and export the world to a file:
+/// one tool per route, answering with the editor's JSON.
 /// </summary>
 /// <remarks>
 /// Lists are paged (<c>offset</c>, <c>limit</c>; answers carry <c>total</c>). Geometry in answers: points are
@@ -53,7 +53,8 @@ public sealed class WorldInspectTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "summary", ReadOnly = true), Description(
-    "Overview of the generated world (LilWorld): phase, steps, revisions, object counts by list, live spaces with bounds.")]
+    "Overview of the generated world (LilWorld): phase, steps, revisions, degeneration of areas that neither set nor inherit one, " +
+    "object counts by list, live spaces with bounds.")]
   public Task<string> Summary(CancellationToken cancellationToken) => _client.Get("summary", cancellationToken);
 
   /// <summary>Validation issues.</summary>
@@ -64,7 +65,7 @@ public sealed class WorldInspectTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "issues", ReadOnly = true), Description(
     "Validation issues of the last run or the imported map (paged), each with code, message and subjects (graph ids, map ids, " +
-    "cell boxes, face rects).")]
+    "cell boxes, face rects, or the key of a catalog entry, which catalog_entry takes as it is). The catalog is checked only when a map is imported.")]
   public Task<string> Issues(
     [Description("Only 'error' or 'warning'; omit for both.")] string? severity = null,
     [Description("First item (default 0).")] int? offset = null,
@@ -137,9 +138,11 @@ public sealed class WorldInspectTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "map_objects", ReadOnly = true), Description(
-    "Objects of one map list (paged). Areas come with theme/subtheme/zone/builder/tag strings resolved, pieces with their asset " +
-    "key and the sides others cover (hiddenSides, along the piece's own axes), table entries with their key. Removed objects " +
-    "(tombstones) are skipped unless asked.")]
+    "Objects of one map list (paged). Areas come with theme/subtheme/zone/builder/tag strings resolved and the degeneration that counts " +
+    "for them (effectiveDegeneration; the area's own only when it sets one), openings with the keys of their asset and dressings (no assetName: " +
+    "the theme's default), entities with the key of their type (also that of their asset, except for reservations), pieces with their asset key, the keys of their materials 0 to 2 " +
+    "(materialNames) and the sides others cover (hiddenSides, along the piece's own axes), table entries with their key. Look up keys of " +
+    "assets, entity types and materials with catalog_entry. Removed objects (tombstones) are skipped unless asked.")]
   public Task<string> MapObjects(
     [Description("spaces, areas, openings, features, passages, portals, entities, objectLinks, pieces, strings, boundaryTypes, " +
                  "finishes or entityTypes.")] string kind,
@@ -182,7 +185,8 @@ public sealed class WorldInspectTools
     [Description("Space id (see summary).")] int space,
     [Description("Box as 'x,y,z,sizeX,sizeY,sizeZ' in cells.")] string box,
     [Description("Also return empty cells.")] bool? includeEmpty = null,
-    [Description("Also return each cell's own non-empty -X, -Y, -Z faces (boundary type, finishes, opening).")] bool? faces = null,
+    [Description("Also return each cell's own non-empty -X, -Y, -Z faces (boundary type, finishes, opening; dominant: the side whose theme " +
+                 "decides the look, only when set).")] bool? faces = null,
     [Description("Matching cells to skip (default 0).")] int? offset = null,
     [Description("Most cells returned (default 500, max 5000).")] int? limit = null,
     CancellationToken cancellationToken = default) =>
@@ -195,7 +199,7 @@ public sealed class WorldInspectTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "map_cell", ReadOnly = true), Description(
-    "One cell with those of its six faces that are not empty, its owning area (strings resolved) and its feature.")]
+    "One cell with those of its six faces that are not empty (see 'faces' of map_cells), its owning area as in map_objects, and its feature.")]
   public Task<string> MapCell(
     [Description("Space id.")] int space,
     [Description("Cell as 'x,y,z'.")] string cell,
@@ -216,6 +220,35 @@ public sealed class WorldInspectTools
     [Description("Page size (default 100, max 1000).")] int? limit = null,
     CancellationToken cancellationToken = default) =>
     _client.Get("map/chunks", cancellationToken, ("space", Text(space)), ("offset", Text(offset)), ("limit", Text(limit)));
+
+  /// <summary>Entries of the theme catalog.</summary>
+  /// <param name="kind">Kind of entries.</param>
+  /// <param name="offset">First item.</param>
+  /// <param name="limit">Page size.</param>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "catalog_entries", ReadOnly = true), Description(
+    "Entries of the theme catalog the world was generated with and is drawn by (paged, in key order), short form: key (a path, as " +
+    "catalog_entry takes it), kind of an asset or boundary type, tags, name of a theme. An imported map brings its own catalog; a world made by hand may have none.")]
+  public Task<string> CatalogEntries(
+    [Description("assets, materials, boundaryTypes or themes.")] string kind,
+    [Description("First item (default 0).")] int? offset = null,
+    [Description("Page size (default 100, max 1000).")] int? limit = null,
+    CancellationToken cancellationToken = default) =>
+    _client.Get("catalog/entries", cancellationToken, ("kind", kind), ("offset", Text(offset)), ("limit", Text(limit)));
+
+  /// <summary>One entry of the theme catalog.</summary>
+  /// <param name="key">Path of the entry.</param>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "catalog_entry", ReadOnly = true), Description(
+    "One entry of the world's theme catalog in full, in the canonical LevelGen JSON format; empty lists and unset fields are left out.")]
+  public Task<string> CatalogEntry(
+    [Description("Path of the entry: 'assets/<key>', 'materials/<key>', 'boundaryTypes/<key>', 'degeneration', '<theme>', or a part of one " +
+                 "such as '<theme>/zones/<key>', '<theme>/subthemes/<key>', '<theme>/knobs/<knob>/<value>' or '<theme>/assets/0' (first include). " +
+                 "The key of an issue's subject is such a path.")] string key,
+    CancellationToken cancellationToken = default) =>
+    _client.Get("catalog/entry", cancellationToken, ("key", key));
 
   /// <summary>Exports the world.</summary>
   /// <param name="path">Target file.</param>

@@ -109,6 +109,18 @@ public sealed class WorldInspectToolsTests : IDisposable
   }
 
   /// <summary>
+  /// The tools for the theme catalog pass kind, page and key; the slashes of a key are escaped.
+  /// </summary>
+  [Fact]
+  public async Task CatalogTools_PassKindPageAndKey()
+  {
+    // Act + Assert: Missing page values left out, given ones by the editor's names.
+    Assert.Equal("catalog/entries?kind=themes", await Requested(tools => tools.CatalogEntries("themes")));
+    Assert.Equal("catalog/entries?kind=assets&offset=5&limit=2", await Requested(tools => tools.CatalogEntries("assets", 5, 2)));
+    Assert.Equal("catalog/entry?key=home%2Fzones%2Fbath_room", await Requested(tools => tools.CatalogEntry("home/zones/bath_room")));
+  }
+
+  /// <summary>
   /// The export passes its path, and replaces a file only when asked to.
   /// </summary>
   [Fact]

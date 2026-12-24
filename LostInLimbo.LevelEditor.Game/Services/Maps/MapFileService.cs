@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Graph;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result;
@@ -138,11 +139,12 @@ public sealed class MapFileService : GameServiceBase, IMapFileService
   public void Write(string path, LilWorld world) => WorldFileWriter.Write(path, world);
 
   /// <summary>
-  /// Validates the parts of a world that generation has finished: a map exported from a paused run has no complete
-  /// graph or map yet, and checking those would only report that.
+  /// Validates the catalog of a world and the parts that generation has finished: a map exported from a paused run has no
+  /// complete graph or map yet, and checking those would only report that. The catalog is always complete, but nobody has checked
+  /// the one in a file.
   /// </summary>
   /// <param name="world">World.</param>
-  /// <returns>Issues, graph first.</returns>
+  /// <returns>Issues: graph, map, catalog.</returns>
   private static IReadOnlyList<LilIssue> Validate(LilWorld world)
   {
     var issues = new List<LilIssue>();
@@ -151,6 +153,8 @@ public sealed class MapFileService : GameServiceBase, IMapFileService
       issues.AddRange(LevelGraphValidation.Validate(world, CnfValidGraphOpt.DefEnabled).Issues);
     if (world.Phase >= EnPhase.Finalization)
       issues.AddRange(LevelMapValidation.Validate(world, CnfValidMapOpt.DefEnabled).Issues);
+    if (world.Meta.Catalog is { } catalog)
+      issues.AddRange(ThemeCatalogValidation.Validate(catalog).Issues);
     return issues;
   }
 

@@ -189,8 +189,8 @@ public sealed class WorldInspectorTests
   [Fact]
   public void WorldRoutes_WithoutWorld_AreConflict()
   {
-    // Act + Assert: Summary, graph, objects and cells all refuse.
-    foreach (string route in new[] { "summary", "graph/nodes", "map/objects", "map/cells" })
+    // Act + Assert: Summary, graph, objects, cells and catalog all refuse.
+    foreach (string route in new[] { "summary", "graph/nodes", "map/objects", "map/cells", "catalog/entries", "catalog/entry" })
       Fails(Ask(EmptySnapshot, route), InspectResponse.Conflict);
   }
 
@@ -599,8 +599,8 @@ public sealed class WorldInspectorTests
     JsonElement types = Ok(Ask(snapshot, "map/objects", ("kind", "entityTypes"))).GetProperty("items");
 
     // Assert: The keys name their support; the table type lists its surface, the keys type its rest faces by name.
-    Assert.Equal(0, entities[0].GetProperty("support").GetInt32());
-    Assert.Equal(table, entities[1].GetProperty("support").GetInt32());
+    Assert.Equal(0, entities[0].GetProperty("entity").GetProperty("support").GetInt32());
+    Assert.Equal(table, entities[1].GetProperty("entity").GetProperty("support").GetInt32());
     JsonElement tableEntry = types[tableType].GetProperty("entry");
     Assert.Equal(1, tableEntry.GetProperty("surfaces").GetArrayLength());
     Assert.Equal("[-0.4,-0.3,0.75]", tableEntry.GetProperty("surfaces")[0].GetProperty("min").GetRawText());
@@ -653,7 +653,7 @@ public sealed class WorldInspectorTests
       Assert.True(shown.GetProperty("outerMin").GetRawText() == "[0.25,0,0]" && shown.GetProperty("outerMax").GetRawText() == "[1,5,4]",
         $"Outer box: {shown.GetRawText()}");
     }
-    JsonElement opening = openings[0];
+    JsonElement opening = openings[0].GetProperty("opening");
     Assert.True(opening.GetProperty("id").GetInt32() == hole && opening.GetProperty("kind").GetString() == "Hole", $"Opening: {opening.GetRawText()}");
     Assert.True(opening.GetProperty("frameProtrusion").GetSingle() == 0.25f, $"Opening frame: {opening.GetRawText()}");
     Assert.True(cell.GetProperty("feature").GetProperty("shape").GetString() == "Straight", $"Cell: {cell.GetRawText()}");
@@ -833,6 +833,146 @@ public sealed class WorldInspectorTests
     JsonElement chunk = page.GetProperty("items")[0];
     Assert.Equal("[0,0,0]", chunk.GetProperty("key").GetRawText());
     Assert.Equal(1, chunk.GetProperty("revision").GetInt64());
+  }
+
+  #endregion
+
+  #region Theme data
+
+  /// <summary>
+  /// An issue about the theme catalog names the entry; other subjects have no such field.
+  /// </summary>
+  [Fact]
+  public void Issues_CatalogSubject_HasKey()
+  {
+    // Arrange: One issue about an asset and a cell.
+    var status = new GenerationStatus
+    {
+      ValidationIssues =
+      [
+        new LilIssue(EnIssueSeverity.Error, EnIssueCode.CatalogAssetKindMissing, "e", [LilIssueSubject.Catalog("assets/a.b_c"), LilIssueSubject.Cell(1, OwnedCell)]),
+      ],
+    };
+
+    // Act
+    JsonElement subjects = Ok(Ask(Snapshot(status: status), "issues")).GetProperty("items")[0].GetProperty("subjects");
+
+    // Assert: The path as it is, only for the asset.
+    Assert.Equal("Catalog", subjects[0].GetProperty("kind").GetString());
+    Assert.Equal("assets/a.b_c", subjects[0].GetProperty("key").GetString());
+    Assert.False(subjects[1].TryGetProperty("key", out _), $"Subject: {subjects[1].GetRawText()}");
+  }
+
+  /// <summary>
+  /// A face tells its dominant side when it has one.
+  /// </summary>
+  [Fact]
+  public void Faces_TellDominantSideOnlyWhenSet()
+  {
+    // Arrange: Three walls around a cell: side A dominates one, side B another, none the third.
+    var editor = new LevelMapEditor(new LilMap(), worldSeed: 1);
+    int space = editor.AddSpace();
+    ushort wall = editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = "wall", Kind = EnBoundaryKind.Wall, Thickness = 0.1f });
+    editor.SetFace(space, new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.X), new LilFace(wall, 0, 0, 0) { Dominant = EnFaceSide.A });
+    editor.SetFace(space, new LilFaceRef(new LilPoint(0, 0, 0), EnDimension.Y), new LilFace(wall, 0, 0, 0) { Dominant = EnFaceSide.B });
+    editor.SetFace(space, new LilFaceRef(new LilPoint(1, 0, 0), EnDimension.X), new LilFace(wall, 0, 0, 0));
+    InspectSnapshot snapshot = Snapshot(new LilWorld { Map = editor.Map, RunId = 1 });
+
+    // Act: The cell, alone and in a box.
+    JsonElement single = Ok(Ask(snapshot, "map/cell", ("space", $"{space}"), ("cell", "0,0,0"))).GetProperty("cell");
+    JsonElement boxed = Ok(Ask(snapshot, "map/cells", ("space", $"{space}"), ("box", "0,0,0,1,1,1"), ("faces", "true"))).GetProperty("cells")[0];
+
+    // Assert: The sides by name; the field is missing without one.
+    Assert.Equal("-X:A, -Y:B, +X:none", Dominants(single));
+    Assert.Equal("-X:A, -Y:B", Dominants(boxed));
+
+    static string Dominants(JsonElement cell) => string.Join(", ", cell.GetProperty("faces").EnumerateArray().Select(face =>
+      $"{face.GetProperty("side").GetString()}:{(face.TryGetProperty("dominant", out JsonElement side) ? side.GetString() : "none")}"));
+  }
+
+  /// <summary>
+  /// The summary has the map's degeneration, and each area shows the one that counts for it beside its own.
+  /// </summary>
+  [Fact]
+  public void Degeneration_ShownForMapAndAreas()
+  {
+    // Arrange: An area without a value, one with 0.75, one below that, and one with 0, which is a value, too.
+    var editor = new LevelMapEditor(new LilMap { Degeneration = 0.25f }, worldSeed: 1);
+    int space = editor.AddSpace();
+    int plain = editor.AddArea(new LilAreaSpec { SpaceId = space });
+    int own = editor.AddArea(new LilAreaSpec { SpaceId = space, ParentId = plain, Degeneration = 0.75f });
+    editor.AddArea(new LilAreaSpec { SpaceId = space, ParentId = own });
+    editor.AddArea(new LilAreaSpec { SpaceId = space, ParentId = own, Degeneration = 0.0f });
+    InspectSnapshot snapshot = Snapshot(new LilWorld { Map = editor.Map, RunId = 1 });
+
+    // Act
+    JsonElement summary = Ok(Ask(snapshot, "summary"));
+    JsonElement areas = Ok(Ask(snapshot, "map/objects", ("kind", "areas"))).GetProperty("items");
+
+    // Assert: The map's value, then per area its own and the effective one.
+    Assert.Equal(0.25f, summary.GetProperty("degeneration").GetSingle());
+    Assert.Equal(["-/0.25", "0.75/0.75", "-/0.75", "0/0"], areas.EnumerateArray().Select(area =>
+      $"{(area.GetProperty("area").TryGetProperty("degeneration", out JsonElement value) ? value.GetRawText() : "-")}/{area.GetProperty("effectiveDegeneration").GetRawText()}"));
+  }
+
+  /// <summary>
+  /// Areas of a broken map, whose parents form a circle or whose id is wrong, are still answered, without an effective degeneration.
+  /// </summary>
+  [Fact]
+  public void Degeneration_BrokenParents_LeftOut()
+  {
+    // Arrange: Two areas that are each other's parent, and one whose id is no index of the list.
+    LilWorld world = BuildWorld();
+    world.Map.Areas.Clear();
+    world.Map.Areas.Add(new LilMapArea { Id = 1, ParentId = 2, SpaceId = 1 });
+    world.Map.Areas.Add(new LilMapArea { Id = 2, ParentId = 1, SpaceId = 1 });
+    world.Map.Areas.Add(new LilMapArea { Id = 99, SpaceId = 1 });
+
+    // Act
+    JsonElement page = Ok(Ask(Snapshot(world), "map/objects", ("kind", "areas")));
+
+    // Assert: All three are listed, none with the field.
+    Assert.Equal(3, page.GetProperty("total").GetInt32());
+    Assert.All(page.GetProperty("items").EnumerateArray(), area => Assert.False(
+      area.TryGetProperty("effectiveDegeneration", out _), $"Area: {area.GetRawText()}"));
+  }
+
+  /// <summary>
+  /// Openings name their asset and dressings, entities their type and pieces their materials; what is not there has no name.
+  /// </summary>
+  [Fact]
+  public void MapObjects_NameTheirAssetsAndMaterials()
+  {
+    // Arrange: A map without grid data: an opening with everything, a plain one, one with a number outside the table; entities
+    // with a type and with a missing one; pieces with three different materials, with one, with none and with a missing one.
+    var map = new LilMap { Strings = ["", "door", "curtain", "lock", "chair", "wood", "stone"] };
+    map.EntityTypes.Add(new LilEntityType { Id = 1, Key = 4 });
+    map.Finishes.Add(new LilFinish { Id = 1, Key = 5 });
+    map.Finishes.Add(new LilFinish { Id = 2, Key = 6 });
+    map.Openings.Add(new LilOpening { Id = 1, SpaceId = 1, Asset = 1, DressingFront = 2, DressingBack = 3 });
+    map.Openings.Add(new LilOpening { Id = 2, SpaceId = 1 });
+    map.Openings.Add(new LilOpening { Id = 3, SpaceId = 1, Asset = 77 });
+    map.Entities.Add(new LilEntity { Id = 1, SpaceId = 1, Type = 1 });
+    map.Entities.Add(new LilEntity { Id = 2, SpaceId = 1, Type = 9 });
+    foreach (LilPieceMaterials materials in new LilPieceMaterials[] { new(2, 1, 0), new(0, 1, 2), new(1, 0, 0), default, new(9, 1, 0) })
+      map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1, Materials = materials });
+    InspectSnapshot snapshot = Snapshot(new LilWorld { Map = map, RunId = 1 });
+
+    // Act
+    JsonElement openings = Ok(Ask(snapshot, "map/objects", ("kind", "openings"))).GetProperty("items");
+    JsonElement entities = Ok(Ask(snapshot, "map/objects", ("kind", "entities"))).GetProperty("items");
+    JsonElement pieces = Ok(Ask(snapshot, "map/objects", ("kind", "pieces"))).GetProperty("items");
+
+    // Assert: Each name at its place, and the stored object with its numbers beside it.
+    Assert.Equal(["door/curtain/lock", "-/-/-", "-/-/-"], openings.EnumerateArray().Select(opening =>
+      $"{Text(opening, "assetName")}/{Text(opening, "dressingFrontName")}/{Text(opening, "dressingBackName")}"));
+    Assert.Equal(77, openings[2].GetProperty("opening").GetProperty("asset").GetInt32());
+    Assert.Equal(["chair", "-"], entities.EnumerateArray().Select(entity => Text(entity, "typeName")));
+    Assert.Equal(9, entities[1].GetProperty("entity").GetProperty("type").GetInt32());
+    Assert.Equal(["""["stone","wood",null]""", """[null,"wood","stone"]""", """["wood",null,null]""", "-", """[null,"wood",null]"""],
+      pieces.EnumerateArray().Select(piece => piece.TryGetProperty("materialNames", out JsonElement names) ? names.GetRawText() : "-"));
+
+    static string? Text(JsonElement item, string name) => item.TryGetProperty(name, out JsonElement value) ? value.GetString() : "-";
   }
 
   #endregion

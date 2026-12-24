@@ -2,6 +2,7 @@ using System.Diagnostics;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
@@ -192,6 +193,36 @@ public sealed class MapFileServiceTests : IDisposable
     {
       _service.Write(path, world);
       return _service.Read(path);
+    }
+  }
+
+  /// <summary>
+  /// The catalog a file brings is validated, whatever the phase of its map, and errors name the entry; a map without one has no
+  /// such issues.
+  /// </summary>
+  [Fact]
+  public void Read_ValidatesCatalog()
+  {
+    // Arrange: A map paused before its first step, once with a sound catalog, once with a faulty tag in an asset, once with none.
+    string path = Path.Combine(_root, "level.lilmap");
+    var changed = ($"\"tags\":[\"{TestCatalogs.EveryTag}\"],\"boxMin\"", $"\"tags\":[\"{TestCatalogs.EveryTag.Replace('.', '-')}\"],\"boxMin\"");
+    var sound = new LilWorld { Meta = { Catalog = GeneratedWorld.Value.Meta.Catalog } };
+    var faulty = new LilWorld { Meta = { Catalog = TestCatalogs.Broken(TestCatalogs.Themed(), changed) } };
+
+    // Act
+    IReadOnlyList<LilIssue> soundIssues = Issues(sound), faultyIssues = Issues(faulty), noIssues = Issues(new LilWorld());
+
+    // Assert: Only the faulty one has an error, about the asset.
+    Assert.DoesNotContain(soundIssues, issue => issue.Subjects.Any(subject => subject.Kind == EnIssueSubjectKind.Catalog));
+    LilIssue error = Assert.Single(faultyIssues, issue => issue.IsError);
+    Assert.Equal(EnIssueCode.CatalogTagInvalid, error.Code);
+    Assert.Equal([LilIssueSubject.Catalog($"assets/{TestCatalogs.ChairKey}")], error.Subjects);
+    Assert.Empty(noIssues);
+
+    IReadOnlyList<LilIssue> Issues(LilWorld world)
+    {
+      _service.Write(path, world);
+      return _service.Read(path).Issues;
     }
   }
 

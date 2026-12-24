@@ -1,11 +1,15 @@
 using System.Numerics;
+using System.Text;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
@@ -163,6 +167,76 @@ internal static class TestCatalogs
         [SpotLampKey] = Entity() with { Light = new ThmLight { Kind = EnThmLightKind.Spot, Range = 5.0f, Intensity = 2.0f, Direction = new Vector3(0.0f, 2.0f, 0.0f), Angle = 60.0f } },
       },
     }, new ThmDegeneration(), []);
+  }
+
+  /// <summary>Key of the theme of <see cref="Themed"/>.</summary>
+  public const string ThemeKey = "cottage";
+
+  /// <summary>A tag that occurs everywhere in <see cref="Themed"/> where tags are possible.</summary>
+  public const string EveryTag = "t.every";
+
+  /// <summary>Boundary type of <see cref="Themed"/>.</summary>
+  public const string WallKey = "test.wall";
+
+  /// <summary>
+  /// <see cref="Surfaces"/> with a boundary type, a theme and degeneration data, each with entries of every sort.
+  /// </summary>
+  /// <returns>A new catalog.</returns>
+  public static ThmCatalog Themed()
+  {
+    ThmAssets assets = Surfaces().Assets;
+    ThmContext every = new() { Prefer = new Dictionary<string, float> { [EveryTag] = 2.0f } };
+    return ThmCatalog.Create(assets with
+    {
+      BoundaryTypes = new Dictionary<string, ThmBoundaryType>
+      {
+        [WallKey] = new() { Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.25f },
+      },
+      Materials = new Dictionary<string, ThmMaterial>(assets.Materials) { [Wood] = assets.Materials[Wood] with { Tags = [EveryTag] } },
+      Assets = new Dictionary<string, ThmAsset>(assets.Assets) { [ChairKey] = Entity() with { Tags = [EveryTag] } },
+    }, new ThmDegeneration
+    {
+      Context = every,
+      Assets = [new ThmDegenerationInclude { Keys = [ChairKey], MinDegeneration = 0.5f }, new ThmDegenerationInclude { Tags = [EveryTag], MinDegeneration = 0.75f }],
+      Materials = [new ThmDegenerationInclude { Tags = [EveryTag], MinDegeneration = 0.5f }],
+    },
+    [
+      new ThmTheme
+      {
+        Key = ThemeKey, Name = "Cottage", Builder = "test.builder", Context = every,
+        Defaults = new ThmDefaults { Finishes = new Dictionary<EnSurfaceRole, string> { [EnSurfaceRole.Floor] = Concrete } },
+        Assets = [new ThmInclude { Keys = [LampKey] }, new ThmInclude { Tags = [EveryTag] }],
+        Materials = [new ThmInclude { Tags = [EveryTag] }],
+        Subthemes = new Dictionary<string, ThmSubtheme> { ["old_mill"] = new() { Name = "Old mill", Context = every, Zones = ["bath_room"] } },
+        Zones = new Dictionary<string, ThmZone> { ["bath_room"] = new() { Name = "Bathroom", Context = every } },
+        Knobs = new Dictionary<string, ThmKnob>
+        {
+          ["kitchen"] = new() { Default = "new", Values = new Dictionary<string, ThmKnobValue> { ["new"] = new(), ["old"] = new() { Weight = 3.0f, Context = every } } },
+        },
+      },
+      new ThmTheme { Key = "attic", Name = "Attic", Builder = "test.builder" },
+    ]);
+  }
+
+  /// <summary>
+  /// Makes a catalog faulty, which the library allows only for one read from a file. Its JSON is changed in a saved world.
+  /// </summary>
+  /// <param name="catalog">Sound catalog.</param>
+  /// <param name="changes">Text to replace everywhere in the JSON, and what replaces it: ASCII of the same length.</param>
+  /// <returns>Faulty catalog.</returns>
+  public static ThmCatalog Broken(ThmCatalog catalog, params (string Old, string New)[] changes)
+  {
+    using var written = new MemoryStream();
+    LevelGenWorldSerializer.Write(new LilWorld { Meta = { Catalog = catalog } }, written);
+    string content = Encoding.Latin1.GetString(written.ToArray()); // one character per byte
+    foreach ((string old, string changed) in changes)
+    {
+      Assert.True(old.Length == changed.Length, $"'{old}' and '{changed}' differ in length.");
+      Assert.True(content.Contains(old), $"'{old}' is not in the catalog.");
+      content = content.Replace(old, changed);
+    }
+    using var read = new MemoryStream(Encoding.Latin1.GetBytes(content));
+    return LevelGenWorldSerializer.Read(read).Meta.Catalog ?? throw new InvalidOperationException("The catalog got lost.");
   }
 
   /// <summary>Fits one kind of opening in walls.</summary>

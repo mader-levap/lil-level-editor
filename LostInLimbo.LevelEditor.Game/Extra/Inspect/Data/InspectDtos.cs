@@ -67,11 +67,12 @@ public sealed record DatInspectStatus(
 /// <param name="RunId">Run id.</param>
 /// <param name="Revision">Map revision.</param>
 /// <param name="RealizedRevision">Realized map revision.</param>
+/// <param name="Degeneration">Degeneration of every area that neither sets nor inherits one.</param>
 /// <param name="Counts">Number of objects by list (removed ones excluded, tables and strings included).</param>
 /// <param name="Spaces">Live spaces.</param>
 public sealed record DatInspectSummary(
-  string Phase, long Steps, long RunId, long Revision, long RealizedRevision, IReadOnlyDictionary<string, int> Counts,
-  IReadOnlyList<DatInspectSpace> Spaces);
+  string Phase, long Steps, long RunId, long Revision, long RealizedRevision, float Degeneration,
+  IReadOnlyDictionary<string, int> Counts, IReadOnlyList<DatInspectSpace> Spaces);
 
 /// <summary>A space.</summary>
 /// <param name="Id">Space id.</param>
@@ -119,8 +120,9 @@ public sealed record DatInspectIssue(
 /// <param name="SpaceId">Space of cells or faces.</param>
 /// <param name="Box">Cells.</param>
 /// <param name="Rect">Faces.</param>
+/// <param name="Key">Path of a catalog entry, as <c>catalog/entry</c> takes it.</param>
 public sealed record DatInspectIssueSubject(
-  string Kind, Guid? GraphId, int? MapId, int? SpaceId, LilBox? Box, LilFaceRect? Rect);
+  string Kind, Guid? GraphId, int? MapId, int? SpaceId, LilBox? Box, LilFaceRect? Rect, string? Key);
 
 /// <summary>A map area, with its string ids resolved.</summary>
 /// <param name="Area">Area as stored.</param>
@@ -129,21 +131,53 @@ public sealed record DatInspectIssueSubject(
 /// <param name="ZoneName">Zone string; null when inherited.</param>
 /// <param name="BuilderName">Builder string; null when none.</param>
 /// <param name="TagNames">Tag strings.</param>
+/// <param name="EffectiveDegeneration">
+/// Degeneration that counts for the area: its own, or else the nearest one above it, or else the map's. Null when a broken map
+/// does not tell what is above it.
+/// </param>
 public sealed record DatInspectArea(
   LilMapArea Area, string? ThemeName, string? SubthemeName, string? ZoneName, string? BuilderName,
-  IReadOnlyList<string> TagNames);
+  IReadOnlyList<string> TagNames, float? EffectiveDegeneration);
 
-/// <summary>A piece, with its id (list index + 1) and asset key resolved.</summary>
+/// <summary>An opening, with its assets resolved.</summary>
+/// <param name="AssetName">Key of its asset; null for the theme's default.</param>
+/// <param name="DressingFrontName">Key of the dressing on its front side; null when none.</param>
+/// <param name="DressingBackName">Key of the dressing on its back side; null when none.</param>
+/// <param name="Opening">Opening as stored.</param>
+public sealed record DatInspectOpening(
+  string? AssetName, string? DressingFrontName, string? DressingBackName, LilOpening Opening);
+
+/// <summary>An entity, with its type resolved.</summary>
+/// <param name="TypeName">Key of its entity type, which is also the key of its asset, except for a reservation, which has none.</param>
+/// <param name="Entity">Entity as stored.</param>
+public sealed record DatInspectEntity(string? TypeName, LilEntity Entity);
+
+/// <summary>A piece, with its id (list index + 1), and its asset key and materials resolved.</summary>
 /// <param name="Id">List index + 1.</param>
 /// <param name="AssetKeyName">Asset key string.</param>
+/// <param name="MaterialNames">
+/// Keys of its materials 0 to 2, which its asset's slots refer to by number; null for one it lacks. Null when it has none at all.
+/// </param>
 /// <param name="Piece">Piece as stored.</param>
-public sealed record DatInspectPiece(int Id, string? AssetKeyName, LilPiece Piece);
+public sealed record DatInspectPiece(int Id, string? AssetKeyName, IReadOnlyList<string?>? MaterialNames, LilPiece Piece);
 
 /// <summary>An entry of a map table (boundary types, finishes, entity types), with its key resolved.</summary>
 /// <param name="Id">Table index.</param>
 /// <param name="KeyName">Key string.</param>
 /// <param name="Entry">Entry as stored.</param>
 public sealed record DatInspectTableEntry(int Id, string? KeyName, object Entry);
+
+/// <summary>An entry of the theme catalog, short form.</summary>
+/// <param name="Key">Path of the entry, as <c>catalog/entry</c> takes it.</param>
+/// <param name="Name">Name of a theme; null for other entries.</param>
+/// <param name="Kind">Kind of an asset or boundary type; null for other entries.</param>
+/// <param name="Tags">Tags of an asset or material; null when it has none.</param>
+public sealed record DatInspectCatalogItem(string Key, string? Name, string? Kind, IReadOnlyList<string>? Tags);
+
+/// <summary>An entry of the theme catalog, or a part of one.</summary>
+/// <param name="Key">Path it was found by.</param>
+/// <param name="Entry">Entry in the library's catalog JSON format.</param>
+public sealed record DatInspectCatalogEntry(string Key, JsonNode Entry);
 
 /// <summary>An entry of the map's string table.</summary>
 /// <param name="Id">String id (index).</param>
@@ -177,8 +211,10 @@ public sealed record DatInspectCellDetail(int SpaceId, DatInspectCell Cell, DatI
 /// <param name="FinishA">Finish on side A (the minus neighbor).</param>
 /// <param name="FinishB">Finish on side B (the owning cell).</param>
 /// <param name="Opening">Opening id; 0 for none.</param>
+/// <param name="Dominant">Side whose theme decides the look, when a builder has set it; null when the general rule decides.</param>
 public sealed record DatInspectFace(
-  string Side, LilPoint Cell, EnDimension Axis, int BoundaryType, int FinishA, int FinishB, int Opening);
+  string Side, LilPoint Cell, EnDimension Axis, int BoundaryType, int FinishA, int FinishB, int Opening,
+  EnFaceSide? Dominant);
 
 /// <summary>Cells of a box.</summary>
 /// <param name="SpaceId">Space.</param>

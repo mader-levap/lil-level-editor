@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelEditor.Services.Maps.Data;
 /// </remarks>
 /// <param name="FilePath">Full path of the file.</param>
 /// <param name="World">World read from the file; shared, so treat it as read-only.</param>
-/// <param name="Issues">Validation issues, graph first; empty when there are none.</param>
+/// <param name="Issues">Validation issues of graph, map and theme catalog, in this order; empty when there are none.</param>
 /// <param name="ContinueProblem">
 /// Why generation of the world can't be continued, as a sentence from the library (also for a complete map); null when
 /// it can.

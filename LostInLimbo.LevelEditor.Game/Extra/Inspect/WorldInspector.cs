@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -17,8 +18,8 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
 /// <summary>
-/// Answers inspection requests about the generated world: status, camera, issues, run inputs, graph, map objects, cells and
-/// chunks. Engine- and transport-free (see <see cref="WorldInspectServer"/> for the HTTP shell).
+/// Answers inspection requests about the generated world: status, camera, issues, run inputs, graph, map objects, cells,
+/// chunks and theme catalog (<see cref="CatalogInspector"/>). Engine- and transport-free (see <see cref="WorldInspectServer"/> for the HTTP shell).
 /// Requests that operate the editor are carried out by <see cref="InspectActions"/>.
 /// </summary>
 /// <remarks>
@@ -62,7 +63,7 @@ public sealed class WorldInspector
     InspectRoute.Read("status", "Generation status: result, seed, completion, error, issue counts, run id, file an imported map came from, loop, " +
                   "whether everything has settled, commands possible now."),
     InspectRoute.Read("camera", "Main camera pose: Stride frame (machinima waypoints) and LevelGen frame (map data), plus a waypoint line."),
-    InspectRoute.Read("summary", "World overview: phase, steps, revisions, object counts, spaces."),
+    InspectRoute.Read("summary", "World overview: phase, steps, revisions, degeneration, object counts, spaces."),
     InspectRoute.Read("issues", "Validation issues of the run (paged). 'severity' is error or warning.", "severity", "offset", "limit"),
     InspectRoute.Read("run-inputs", "Properties and generated configuration of the run, in the canonical LevelGen JSON format (an imported " +
                                     "map brings its own, if its file holds them)."),
@@ -79,6 +80,10 @@ public sealed class WorldInspector
                       "space", "box", "includeEmpty", "faces", "offset", "limit"),
     InspectRoute.Read("map/cell", "One 'cell' x,y,z with its six faces, owning area and feature.", "space", "cell"),
     InspectRoute.Read("map/chunks", "Chunks of a space with their revisions (paged).", "space", "offset", "limit"),
+    InspectRoute.Read("catalog/entries", "Entries of one kind in the world's theme catalog, short form (paged). " +
+                                         $"Kinds: {string.Join(", ", CatalogInspector.Kinds)}.", "kind", "offset", "limit"),
+    InspectRoute.Read("catalog/entry", "One entry of the world's theme catalog, or a part of one. 'key' is its path, as catalog/entries and " +
+                                       "the subjects of issues give it (assets/<key>, <theme>/zones/<key>, degeneration, ...).", "key"),
   ];
 
   /// <summary>Routes of the endpoint, for the help answer; those of the areas included (see <see cref="InspectActions"/>).</summary>
@@ -128,6 +133,8 @@ public sealed class WorldInspector
         "map/cells" => Cells(request, RequireWorld(snapshot).Map),
         "map/cell" => Cell(request, RequireWorld(snapshot).Map),
         "map/chunks" => Chunks(request, RequireWorld(snapshot).Map),
+        "catalog/entries" => CatalogInspector.Entries(request, RequireWorld(snapshot)),
+        "catalog/entry" => CatalogInspector.Entry(request, RequireWorld(snapshot)),
         _ => throw new InspectException($"Unknown route '{request.Route}'. See 'help'.", InspectResponse.NotFound),
       };
       return InspectResponse.Success(result);
@@ -219,7 +226,7 @@ public sealed class WorldInspector
     };
     List<DatInspectSpace> spaces = map.Spaces.Where(space => !space.Removed).Select(SpaceDto).ToList();
     return new DatInspectSummary(world.Phase.ToString(), world.Stats.Steps, world.RunId, map.Revision,
-                                 map.RealizedRevision, counts, spaces);
+                                 map.RealizedRevision, map.Degeneration, counts, spaces);
   }
 
   /// <summary>
@@ -420,14 +427,14 @@ public sealed class WorldInspector
     {
       "spaces" => map.Spaces.Select(space => new MapItem(space.Id, space.Removed, null, SpaceDto(space))).ToList(),
       "areas" => map.Areas.Select(area => new MapItem(area.Id, area.Removed, area.SpaceId, AreaDto(map, area))).ToList(),
-      "openings" => map.Openings.Select(opening => new MapItem(opening.Id, opening.Removed, opening.SpaceId, opening)).ToList(),
+      "openings" => map.Openings.Select(opening => new MapItem(opening.Id, opening.Removed, opening.SpaceId, OpeningDto(map, opening))).ToList(),
       "features" => map.Features.Select(feature => new MapItem(feature.Id, feature.Removed, feature.SpaceId, feature)).ToList(),
       "passages" => map.Passages.Select(passage => new MapItem(passage.Id, passage.Removed, null, passage)).ToList(),
       "portals" => map.Portals.Select(portal => new MapItem(portal.Id, portal.Removed, null, portal)).ToList(),
-      "entities" => map.Entities.Select(entity => new MapItem(entity.Id, entity.Removed, entity.SpaceId, entity)).ToList(),
+      "entities" => map.Entities.Select(entity => new MapItem(entity.Id, entity.Removed, entity.SpaceId, EntityDto(map, entity))).ToList(),
       "objectlinks" => map.ObjectLinks.Select(link => new MapItem(link.Id, link.Removed, null, link)).ToList(),
       "pieces" => map.Pieces.Select((piece, index) => new MapItem(
-        index + 1, false, piece.SpaceId, new DatInspectPiece(index + 1, StringOf(map, piece.AssetKey), piece))).ToList(),
+        index + 1, false, piece.SpaceId, new DatInspectPiece(index + 1, StringOf(map, piece.AssetKey), MaterialNames(map, piece.Materials), piece))).ToList(),
       "strings" => map.Strings.Select((value, index) => new MapItem(index, false, null, new DatInspectString(index, value))).ToList(),
       "boundarytypes" => map.BoundaryTypes.Select((entry, index) => new MapItem(
         index, false, null, new DatInspectTableEntry(index, StringOf(map, entry.Key), entry))).ToList(),
@@ -569,7 +576,8 @@ public sealed class WorldInspector
   {
     LilFace value = space.GetFace(face);
     if (value.IsEmpty) return;
-    faces.Add(new DatInspectFace(side, face.Cell, face.Axis, value.BoundaryType, value.FinishA, value.FinishB, value.Opening));
+    faces.Add(new DatInspectFace(side, face.Cell, face.Axis, value.BoundaryType, value.FinishA, value.FinishB, value.Opening,
+                                 value.Dominant));
   }
 
   /// <summary>
@@ -699,7 +707,56 @@ public sealed class WorldInspector
   /// <returns>Area.</returns>
   private static DatInspectArea AreaDto(LilMap map, LilMapArea area) =>
     new(area, StringOf(map, area.Theme), StringOf(map, area.Subtheme), StringOf(map, area.Zone),
-        StringOf(map, area.Builder), area.Tags.Select(tag => StringOf(map, tag) ?? $"#{tag}").ToList());
+        StringOf(map, area.Builder), area.Tags.Select(tag => StringOf(map, tag) ?? $"#{tag}").ToList(), DegenerationOf(map, area));
+
+  /// <summary>
+  /// Finds the degeneration that counts for an area.
+  /// </summary>
+  /// <param name="map">Map; may be broken, since such a map is worth inspecting most.</param>
+  /// <param name="area">Area.</param>
+  /// <returns>Degeneration; null when the area's id or parents are broken.</returns>
+  private static float? DegenerationOf(LilMap map, LilMapArea area)
+  {
+    try
+    {
+      return LevelMapQueries.ResolveDegeneration(map, area.Id);
+    }
+    catch (Exception exception) when (exception is InvalidOperationException or ArgumentOutOfRangeException)
+    {
+      return null; // The validation issues tell what is broken.
+    }
+  }
+
+  /// <summary>
+  /// Builds an opening with its assets resolved.
+  /// </summary>
+  /// <param name="map">Map.</param>
+  /// <param name="opening">Opening.</param>
+  /// <returns>Opening.</returns>
+  private static DatInspectOpening OpeningDto(LilMap map, LilOpening opening) =>
+    new(StringOf(map, opening.Asset), StringOf(map, opening.DressingFront), StringOf(map, opening.DressingBack), opening);
+
+  /// <summary>
+  /// Builds an entity with its type resolved.
+  /// </summary>
+  /// <param name="map">Map.</param>
+  /// <param name="entity">Entity.</param>
+  /// <returns>Entity.</returns>
+  private static DatInspectEntity EntityDto(LilMap map, LilEntity entity) =>
+    new(entity.Type < map.EntityTypes.Count ? StringOf(map, map.EntityTypes[entity.Type].Key) : null, entity);
+
+  /// <summary>
+  /// Resolves the materials of a piece.
+  /// </summary>
+  /// <param name="map">Map.</param>
+  /// <param name="materials">Materials.</param>
+  /// <returns>Keys of the three materials, null for none or an index outside the table; null when all are none.</returns>
+  private static IReadOnlyList<string?>? MaterialNames(LilMap map, LilPieceMaterials materials)
+  {
+    return materials == default ? null : [Name(materials.M0), Name(materials.M1), Name(materials.M2)];
+
+    string? Name(ushort finish) => finish < map.Finishes.Count ? StringOf(map, map.Finishes[finish].Key) : null;
+  }
 
   /// <summary>
   /// Builds an issue.
@@ -721,7 +778,8 @@ public sealed class WorldInspector
     subject.MapId == 0 ? null : subject.MapId,
     subject.SpaceId == 0 ? null : subject.SpaceId,
     subject.Box,
-    subject.Rect);
+    subject.Rect,
+    subject.Key);
 
   #endregion
 }

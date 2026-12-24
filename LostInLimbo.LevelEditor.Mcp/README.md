@@ -46,23 +46,38 @@ General hints for the client are in `Inspect/ServerGuide.cs`; the server sends t
 
 ### Map object kinds
 
-| Kind            | Id                | Notes                                                    |
-|-----------------|-------------------|----------------------------------------------------------|
-| `spaces`        | Space id          | Bounds and chunk count.                                  |
-| `areas`         | Area id           | Theme, subtheme, zone, builder and tag strings resolved. |
-| `openings`      | Opening id        |                                                          |
-| `features`      | Feature id        |                                                          |
-| `passages`      | Passage id        |                                                          |
-| `portals`       | Portal id         |                                                          |
-| `entities`      | Entity id         |                                                          |
-| `objectLinks`   | Link id           |                                                          |
-| `pieces`        | List index + 1    | Asset key resolved.                                      |
-| `strings`       | String id (index) | The map's string table.                                  |
-| `boundaryTypes` | Table index       | Key resolved.                                            |
-| `finishes`      | Table index       | Key resolved.                                            |
-| `entityTypes`   | Table index       | Key resolved.                                            |
+| Kind            | Id                | Notes                                                                                                      |
+|-----------------|-------------------|------------------------------------------------------------------------------------------------------------|
+| `spaces`        | Space id          | Bounds and chunk count.                                                                                    |
+| `areas`         | Area id           | Theme, subtheme, zone, builder and tag strings resolved. `effectiveDegeneration`: its own or the inherited. |
+| `openings`      | Opening id        | Keys of the asset and dressings resolved; no `assetName` = the theme's default.                            |
+| `features`      | Feature id        |                                                                                                            |
+| `passages`      | Passage id        |                                                                                                            |
+| `portals`       | Portal id         |                                                                                                            |
+| `entities`      | Entity id         | Key of the entity type resolved, which is also the asset's (a reservation has none).                       |
+| `objectLinks`   | Link id           |                                                                                                            |
+| `pieces`        | List index + 1    | Asset key and materials 0 to 2 resolved.                                                                   |
+| `strings`       | String id (index) | The map's string table.                                                                                    |
+| `boundaryTypes` | Table index       | Key resolved.                                                                                              |
+| `finishes`      | Table index       | Key resolved, which is the material's.                                                                     |
+| `entityTypes`   | Table index       | Key resolved.                                                                                              |
 
 Kinds may also be written with hyphens or underscores, case ignored (`boundary-types`).
+
+### Theme catalog
+
+`catalog_entries` lists the catalog of the world shown, `catalog_entry` gives one entry. An imported map brings its own catalog, which may differ from the editor's. Entries are named by paths, the same ones as in validation issues:
+
+| Path                                                        | Entry                                       |
+|-------------------------------------------------------------|---------------------------------------------|
+| `assets/<key>`, `materials/<key>`, `boundaryTypes/<key>`    | Entry of a shared table.                    |
+| `<theme>`                                                   | Whole theme.                                |
+| `<theme>/zones/<key>`, `<theme>/subthemes/<key>`            | Part of a theme.                            |
+| `<theme>/knobs/<knob>/<value>`                              | Value of a knob.                            |
+| `<theme>/assets/<number>`, `<theme>/materials/<number>`     | Include of a theme, counted from 0.         |
+| `degeneration`, `degeneration/assets/<number>`              | What degeneration does, or one include.     |
+
+Paths may go further into an entry (`assets/<key>/light/color`). Entries come in the library's catalog format, where unset fields and empty lists are left out.
 
 ### Formats
 
@@ -83,9 +98,9 @@ Failures come back as MCP tool errors:
 - Editor error answers, with the editor's message:
   - 400: bad argument, a map file that cannot be read or written, or a folder that cannot be listed.
   - 403: refused. The request came from a web page, or a request that writes or changes something came without the header `X-Lil-Inspect: 1`.
-  - 404: unknown route or object.
+  - 404: unknown route, object or catalog entry.
   - 405: wrong HTTP method. If a tool fails with it, this server is older than the editor: restart it (`/mcp`).
-  - 409: no generated world, no run started, an export file that already exists, or a command that is not possible now (the message says why).
+  - 409: no generated world, a world without a theme catalog, no run started, an export file that already exists, or a command that is not possible now (the message says why).
   - 500: unexpected error in the editor; the message holds the exception with its stack trace.
   - 503: the editor is still loading, is closing, or did not answer in time. A command that was not answered in time because the editor hangs is not carried out later, unless the message says that it was accepted.
 
