@@ -9,14 +9,18 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Collects the parts of doors and windows (<see cref="OpeningParts"/>) as rectangles. Engine-free.
+/// Collects the pieces of doors and windows (<see cref="OpeningShape"/>) as rectangles, without their glass. Engine-free.
 /// </summary>
 /// <remarks>
-/// The grain of a rectangle runs along its longer side. In a wall deeper than a board is long that would be across the board, so
-/// there several boards lie side by side.
+/// A box whose material has a pattern with lines along it (<see cref="SurfacePattern.LineSpacing"/>), like wood, is a board: its
+/// grain runs along its longer side in the plane of the wall. As the pattern follows the longer side of a rectangle, a side
+/// deeper than the board is long is made of several boards beside each other.
 /// </remarks>
 public static class OpeningRectangles
 {
+  /// <summary>How far a board behind a joint lies below the surface, meters.</summary>
+  public const float JointStep = 0.001f;
+
   /// <summary>Greatest width of a board, as a part of its length: clearly below 1, or rounding could turn the grain.</summary>
   private const float MaxBoardWidthShare = 0.9f;
 
@@ -27,62 +31,60 @@ public static class OpeningRectangles
   private static readonly EnDimension[] Axes = [EnDimension.X, EnDimension.Y, EnDimension.Z];
 
   /// <summary>
-  /// Adds a door or window, without its glass.
+  /// Adds a piece of a door or window: the sides of its boxes that no other of its boxes covers.
   /// </summary>
   /// <param name="target">Receives the rectangles.</param>
   /// <param name="piece">The piece.</param>
-  /// <param name="key">Its key, accepted by <see cref="DebugAssetCatalog.IsOpeningPiece"/>.</param>
-  /// <param name="data">Its data, read from the map.</param>
+  /// <param name="shape">Its shape.</param>
   /// <returns>
   /// False, with nothing added, when the piece can't be drawn as rectangles (see <see cref="BoxSides.CanConvert"/>).
   /// </returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public static bool TryAdd(ChunkRectangles target, LilPiece piece, string key, OpeningPieceData data)
+  public static bool TryAdd(ChunkRectangles target, LilPiece piece, OpeningShape shape)
   {
     ArgumentNullException.ThrowIfNull(target);
     ArgumentNullException.ThrowIfNull(piece);
-    ArgumentNullException.ThrowIfNull(key);
-    ArgumentNullException.ThrowIfNull(data);
-    float outerDepth = data.Depth / 2.0f + data.FrameProtrusion;
-    var min = new NumVector3(0.0f, -outerDepth, 0.0f);
-    if (!BoxSides.CanConvert(ToBox(min, new NumVector3(data.Width, outerDepth, data.Height)))) return false;
+    ArgumentNullException.ThrowIfNull(shape);
+    foreach (OpeningBox box in shape.Boxes)
+      if (!BoxSides.CanConvert(box.ToStride(piece))) return false;
 
-    foreach (OpeningPart part in OpeningParts.Layout(key, data, FaceBoxLayout.IsSideBAtMaxY(piece.Rotation, data.Finishes.Axis)))
+    foreach (OpeningBox box in shape.Boxes)
     {
+      EnDimension? grain = SurfacePatterns.Of(box.Material).LineSpacing > 0.0f
+        ? box.Max.X - box.Min.X > box.Max.Z - box.Min.Z ? EnDimension.X : EnDimension.Z
+        : null;
       foreach (EnDimension normal in Axes)
       {
         foreach (EnPieceSides side in (ReadOnlySpan<EnPieceSides>)[MinSideOf(normal), MaxSideOf(normal)])
         {
-          if ((part.Sides & side) == 0) continue;
-          if (part.Grain is { } grain && grain != normal) AddBoards(part, side, normal, grain);
-          else target.Add(part.SurfaceKey, ToBox(part.Min, part.Max), side);
+          if ((box.Covered & side) != 0) continue;
+          if (grain is { } along && along != normal) AddBoards(box, side, normal, along);
+          else target.Add(box.Material, box.ToStride(piece), side);
         }
       }
     }
     return true;
 
-    LevelBox ToBox(NumVector3 from, NumVector3 to) => LocalFrame.ToStrideBox(piece.Position, piece.Rotation, from, to);
-
-    // One side of a wooden part, as one or more boards beside each other. Behind each joint lies another board.
-    void AddBoards(OpeningPart part, EnPieceSides side, EnDimension normal, EnDimension grain)
+    // One side of a wooden box, as one or more boards beside each other. Behind each joint lies another board.
+    void AddBoards(OpeningBox box, EnPieceSides side, EnDimension normal, EnDimension grain)
     {
       EnDimension across = Array.Find(Axes, axis => axis != normal && axis != grain);
-      NumVector3 size = part.Max - part.Min;
+      NumVector3 size = box.Max - box.Min;
       float width = Along(size, across), length = ChunkRectangles.StripPartLengthOf(Along(size, grain));
       int count = (int)Math.Clamp(MathF.Ceiling(width / (length * MaxBoardWidthShare)), 1, MaxBoards);
-      float boardWidth = width / count, start = Along(part.Min, across);
+      float boardWidth = width / count, start = Along(box.Min, across);
       for (int board = 0; board < count; board++)
         AddBoard(start + board * boardWidth, 0.0f);
-      float behind = MathF.Min(OpeningParts.JointStep, Along(size, normal) / 4.0f);
+      float behind = MathF.Min(JointStep, Along(size, normal) / 4.0f);
       for (int joint = 1; joint < count; joint++)
         AddBoard(start + (joint - 0.5f) * boardWidth, behind);
 
       void AddBoard(float from, float below)
       {
-        NumVector3 boardMin = With(part.Min, across, from), boardMax = With(part.Max, across, from + boardWidth);
+        NumVector3 boardMin = With(box.Min, across, from), boardMax = With(box.Max, across, from + boardWidth);
         if (side == MinSideOf(normal)) boardMin = With(boardMin, normal, Along(boardMin, normal) + below);
         else boardMax = With(boardMax, normal, Along(boardMax, normal) - below);
-        target.AddStrip(part.SurfaceKey, ToBox(boardMin, boardMax), grain, side);
+        target.AddStrip(box.Material, (box with { Min = boardMin, Max = boardMax }).ToStride(piece), grain, side);
       }
     }
   }

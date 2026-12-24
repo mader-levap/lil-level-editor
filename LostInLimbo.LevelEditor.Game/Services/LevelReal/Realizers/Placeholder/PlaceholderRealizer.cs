@@ -16,20 +16,17 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
 /// Realizer that draws everything as colored boxes (and the round parts of the spawn marker) from the shared unit meshes.
-/// Panels, half panels and fillers of any catalog are drawn by the kind of their asset, everything else by the placeholder
-/// room's <c>debug.*</c> keys, as listed in <see cref="DebugAssetCatalog"/>.
+/// Panels, half panels, fillers, doors and windows of any catalog are drawn by the kind of their asset, everything else by the
+/// placeholder room's <c>debug.*</c> keys, as listed in <see cref="DebugAssetCatalog"/>.
 /// </summary>
 /// <remarks>
-/// Panels are two half-thickness boxes, half panels a thin one behind their surface, fillers one box, openings frame members,
-/// sill and glass, entities a type box with facing tab and lamp light, the spawn marker, or an open shelf, features a straight
+/// Panels are two half-thickness boxes, half panels a thin one behind their surface, fillers one box, doors and windows
+/// the boxes of their parts and glass, entities a type box with facing tab and lamp light, the spawn marker, or an open shelf, features a straight
 /// staircase's steps or a ladder's rails and rungs. A world without a catalog can't tell what its pieces are, so all are unknown.
 /// A dark ambient light is kept while anything is drawn, so the lamps matter.
 /// </remarks>
 public sealed class PlaceholderRealizer : ILevelRealizer
 {
-  /// <summary>Log kind of opening pieces.</summary>
-  public const string OpeningKind = "opening";
-
   /// <summary>Log kind of entity pieces.</summary>
   private const string EntityKind = "entity";
 
@@ -53,11 +50,11 @@ public sealed class PlaceholderRealizer : ILevelRealizer
       return PieceRealization.Drawn(SurfaceKind(asset.Kind));
     }
 
-    if (DebugAssetCatalog.IsOpeningPiece(key))
+    if (asset != null && OpeningLayout.IsOpeningPiece(piece, asset))
     {
-      if (!OpeningPieceReader.TryRead(map, piece, out OpeningPieceData? opening, out string? problem)) return PieceRealization.Broken(problem);
-      SpawnOpeningPiece(context, key, piece, opening);
-      return PieceRealization.Drawn(OpeningKind);
+      if (!OpeningLayout.TryLayout(map, context.Openings, pieceIndex, asset, out OpeningShape? shape, out string? problem)) return PieceRealization.Broken(problem);
+      SpawnOpeningPiece(context, key, piece, shape);
+      return PieceRealization.Drawn(OpeningKind(asset.Kind));
     }
 
     if (DebugAssetCatalog.IsKnownEntity(key))
@@ -118,6 +115,18 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     EnThmAssetKind.Panel => "panel",
     EnThmAssetKind.HalfPanel => "half panel",
     _ => "filler",
+  };
+
+  /// <summary>
+  /// Log kind of a piece of a door or window.
+  /// </summary>
+  /// <param name="kind">Kind of its asset; the piece is accepted by <see cref="OpeningLayout.IsOpeningPiece"/>.</param>
+  /// <returns>The kind for the log.</returns>
+  public static string OpeningKind(EnThmAssetKind kind) => kind switch
+  {
+    EnThmAssetKind.Opening => "opening",
+    EnThmAssetKind.OpeningPart => "opening part",
+    _ => "threshold",
   };
 
   /// <summary>
@@ -200,61 +209,38 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     context.Materials.Get(EnMaterialKind.Standard, MaterialColors.Of(context.Catalog, materialKey));
 
   /// <summary>
-  /// Spawns an opening piece: frame members and sill (a door's threshold), plus a glass pane for windows.
+  /// Spawns a piece of a door or window: its boxes, and the glass if it has some.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key.</param>
   /// <param name="piece">The piece.</param>
-  /// <param name="opening">Opening data read from the map.</param>
-  private static void SpawnOpeningPiece(RealizerContext context, string key, LilPiece piece, OpeningPieceData opening)
+  /// <param name="shape">Its shape.</param>
+  private static void SpawnOpeningPiece(RealizerContext context, string key, LilPiece piece, OpeningShape shape)
   {
-    OpeningBoxes boxes = OpeningLayout.Layout(piece.Position, piece.Rotation, opening, DebugAssetCatalog.HasGlass(key),
-                                              DebugAssetCatalog.JoinedSides(key));
-    LevelMaterials materials = context.Materials;
-    Material frameMaterial = materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.FrameColor(key));
-
-    var entity = new Entity($"{key} #{opening.OpeningId}");
-    for (int index = 0; index < boxes.Frame.Count; index++)
+    var entity = new Entity($"{key} #{shape.OpeningId}");
+    for (int index = 0; index < shape.Boxes.Count; index++)
     {
-      context.SpawnBox(entity, $"Frame {index}", boxes.Frame[index], frameMaterial);
+      context.SpawnBox(entity, $"Box {index}", shape.Boxes[index].ToStride(piece), MaterialOf(context, shape.Boxes[index].Material));
     }
-    if (boxes.Glass != null) SpawnGlass(context, entity, "Glass", boxes.Glass);
-    if (boxes.Sill != null)
-    {
-      context.SpawnBox(entity, "Sill", boxes.Sill, materials.Get(EnMaterialKind.Standard, DebugAssetCatalog.SillColor(key)));
-    }
+    if (shape.Glass != null) SpawnGlass(context, entity, "Glass", piece, shape.Glass);
     context.ChunkEntity.AddChild(entity);
   }
 
   /// <summary>
-  /// Spawns the glass of a window alone.
+  /// Spawns a pane of glass, in the color of its material.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="parent">Receives the glass.</param>
   /// <param name="name">Name of its entity.</param>
-  /// <param name="key">Piece key, accepted by <see cref="DebugAssetCatalog.HasGlass"/>.</param>
-  /// <param name="piece">The piece.</param>
-  /// <param name="opening">Its data, read from the map.</param>
-  internal static void SpawnGlass(RealizerContext context, Entity parent, string name, string key, LilPiece piece, OpeningPieceData opening)
-  {
-    OpeningBoxes boxes = OpeningLayout.Layout(piece.Position, piece.Rotation, opening, true, DebugAssetCatalog.JoinedSides(key));
-    SpawnGlass(context, parent, name, boxes.Glass!); // asked for above
-  }
-
-  /// <summary>
-  /// Spawns a pane of glass.
-  /// </summary>
-  /// <param name="context">The chunk's context.</param>
-  /// <param name="parent">Receives the glass.</param>
-  /// <param name="name">Name of its entity.</param>
-  /// <param name="box">Its box.</param>
-  private static void SpawnGlass(RealizerContext context, Entity parent, string name, LevelBox box)
+  /// <param name="piece">The piece it belongs to.</param>
+  /// <param name="glass">Its box.</param>
+  internal static void SpawnGlass(RealizerContext context, Entity parent, string name, LilPiece piece, OpeningBox glass)
   {
     // A flat two-sided pane (not a cube): no end faces, so the panes of a wide window meet without a seam.
     // The glass box's across-plane axis is Stride local Z, the pane's normal.
-    Entity glass = context.SpawnMesh(parent, name, context.Meshes.UnitPane, LevelEntities.UnitHalfExtent, box,
-                                     context.Materials.Get(EnMaterialKind.Glass, DebugAssetCatalog.GlassColor));
-    glass.Get<ModelComponent>().IsShadowCaster = false;
+    Entity entity = context.SpawnMesh(parent, name, context.Meshes.UnitPane, LevelEntities.UnitHalfExtent, glass.ToStride(piece),
+                                      context.Materials.Get(EnMaterialKind.Glass, MaterialColors.Of(context.Catalog, glass.Material)));
+    entity.Get<ModelComponent>().IsShadowCaster = false;
   }
 
   /// <summary>

@@ -9,9 +9,9 @@ using Stride.Engine;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Realizer that builds panels, half panels and fillers of any catalog as production will: flat rectangles instead of boxes,
+/// Realizer that builds panels, half panels, fillers, doors and windows of any catalog as production will: flat rectangles instead of boxes,
 /// only for the sides that can be seen, all of one surface in one chunk drawn together. Each surface has a pattern
-/// (<see cref="SurfacePatterns"/>). The placeholder room's stairs, ladders, doors and windows (<c>debug.*</c> keys) are drawn the
+/// (<see cref="SurfacePatterns"/>). The placeholder room's stairs and ladders (<c>debug.*</c> keys) are drawn the
 /// same way.
 /// </summary>
 /// <remarks>
@@ -41,13 +41,13 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       if (!SurfacePieceReader.TryRead(map, piece, asset, out SurfacePieceData? surface, out string? problem)) return PieceRealization.Broken(problem);
       if (PieceRectangles.TryAdd(RectanglesOf(context), piece, surface)) return PieceRealization.Drawn(PlaceholderRealizer.SurfaceKind(asset.Kind));
     }
-    else if (DebugAssetCatalog.IsOpeningPiece(key))
+    else if (asset != null && OpeningLayout.IsOpeningPiece(piece, asset))
     {
-      if (!OpeningPieceReader.TryRead(map, piece, out OpeningPieceData? opening, out string? problem)) return PieceRealization.Broken(problem);
-      if (OpeningRectangles.TryAdd(RectanglesOf(context), piece, key, opening))
+      if (!OpeningLayout.TryLayout(map, context.Openings, pieceIndex, asset, out OpeningShape? shape, out string? problem)) return PieceRealization.Broken(problem);
+      if (OpeningRectangles.TryAdd(RectanglesOf(context), piece, shape))
       {
-        if (DebugAssetCatalog.HasGlass(key)) PlaceholderRealizer.SpawnGlass(context, context.ChunkEntity, $"{key} #{opening.OpeningId}", key, piece, opening);
-        return PieceRealization.Drawn(PlaceholderRealizer.OpeningKind);
+        if (shape.Glass != null) PlaceholderRealizer.SpawnGlass(context, context.ChunkEntity, $"{key} #{shape.OpeningId}", piece, shape.Glass);
+        return PieceRealization.Drawn(PlaceholderRealizer.OpeningKind(asset.Kind));
       }
     }
     else if (DebugAssetCatalog.IsFeaturePiece(key))

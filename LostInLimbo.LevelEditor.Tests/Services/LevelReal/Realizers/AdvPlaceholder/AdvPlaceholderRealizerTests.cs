@@ -30,9 +30,13 @@ public sealed class AdvPlaceholderRealizerTests
   /// <summary>Map of the test pieces.</summary>
   private readonly PanelMap _map = new();
 
-  /// <summary>Creates a context that throws when something is spawned, by default with the catalog of the test map's pieces.</summary>
-  private static RealizerContext ThrowingContext(ThmCatalog? catalog = null) => new(
-    () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), catalog ?? TestCatalogs.Surfaces());
+  /// <summary>
+  /// Creates a context that throws when something is spawned, by default with the catalog of the test map's pieces and without
+  /// openings.
+  /// </summary>
+  private static RealizerContext ThrowingContext(ThmCatalog? catalog = null, LilMap? map = null) => new(
+    () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), catalog ?? TestCatalogs.Surfaces(),
+    new Lazy<OpeningPieceIndex>(() => new OpeningPieceIndex(map ?? new LilMap(), catalog ?? TestCatalogs.Surfaces())));
 
   /// <summary>Realizes a piece of the test map under its own key.</summary>
   private PieceRealization Realize(ILevelRealizer realizer, RealizerContext context, int index)
@@ -86,7 +90,8 @@ public sealed class AdvPlaceholderRealizerTests
     [
       (wall, TestCatalogs.FillerKey, EnPieceOutcome.Broken), (filler, TestCatalogs.FillerKey, EnPieceOutcome.Broken),
       (filler, TestCatalogs.PanelKey, EnPieceOutcome.Broken), (filler, TestCatalogs.HalfPanelKey, EnPieceOutcome.Broken),
-      (wall, DebugAssetCatalog.DoorKey, EnPieceOutcome.Broken), (wall, DebugAssetCatalog.ChairKey, EnPieceOutcome.Broken),
+      (wall, TestCatalogs.DoorKey, EnPieceOutcome.Broken), (wall, TestCatalogs.LeafKey, EnPieceOutcome.Broken),
+      (wall, TestCatalogs.ThresholdKey, EnPieceOutcome.Unknown), (wall, DebugAssetCatalog.ChairKey, EnPieceOutcome.Broken),
       (wall, DebugAssetCatalog.LadderKey, EnPieceOutcome.Broken), (wall, "test.unknown", EnPieceOutcome.Unknown),
       (wall, "debug.missing", EnPieceOutcome.Unknown), (wall, "debug.geo.wall", EnPieceOutcome.Unknown),
     ];
@@ -115,7 +120,7 @@ public sealed class AdvPlaceholderRealizerTests
   {
     // Arrange
     var context = new RealizerContext(() => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned),
-                                      () => throw new InvalidOperationException(Spawned), catalog: null);
+                                      () => throw new InvalidOperationException(Spawned), catalog: null, new Lazy<OpeningPieceIndex>(() => throw new InvalidOperationException("indexed")));
     LilMap stairs = Conversion.FeaturePieceReaderTests.BuildMap().Editor.Map;
     int wall = AddPanel(0);
 
@@ -130,31 +135,42 @@ public sealed class AdvPlaceholderRealizerTests
   }
 
   /// <summary>
-  /// In a generated room, every panel, half panel and filler can be drawn, and each kind occurs.
+  /// In a generated room both realizers know every piece and can draw it, and every kind the room is made of occurs.
   /// </summary>
   [Fact]
-  public void RealizePiece_GeneratedRoom_DrawsEverySurface()
+  public void RealizePiece_GeneratedRoom_DrawsEveryPiece()
   {
     // Arrange
     LilWorld world = GeneratedRooms.Steps("surfaces").Last();
     ThmCatalog catalog = world.Meta.Catalog!;
     LilMap map = world.Map!;
-    RealizerContext context = ThrowingContext(catalog);
-    var counts = new Dictionary<EnThmAssetKind, int>();
+    RealizerContext context = ThrowingContext(catalog, map);
+    var kinds = new HashSet<string>();
 
-    foreach (LilPiece piece in map.Pieces)
+    for (int index = 0; index < map.Pieces.Count; index++)
     {
+      LilPiece piece = map.Pieces[index];
       string key = map.Strings[piece.AssetKey];
-      if (!catalog.Assets.Assets.TryGetValue(key, out ThmAsset? asset) || !SurfacePieceReader.IsSurface(asset.Kind)) continue;
+      foreach (ILevelRealizer realizer in new ILevelRealizer[] { _realizer, new PlaceholderRealizer() })
+      {
+        try
+        {
+          // Act
+          PieceRealization result = realizer.RealizePiece(context, map, index, piece, key);
 
-      // Act
-      PieceRealization result = _realizer.RealizePiece(context, map, 0, piece, key);
-
-      // Assert: Drawn, not left to boxes (which would throw).
-      Assert.True(result.Outcome == EnPieceOutcome.Drawn, $"{key}: {result.Outcome}, {result.Problem}");
-      counts[asset.Kind] = counts.GetValueOrDefault(asset.Kind) + 1;
+          // Assert: Drawn as rectangles.
+          Assert.True(result.Outcome == EnPieceOutcome.Drawn, $"{key}: {result.Outcome}, {result.Problem}");
+          kinds.Add(result.Kind!);
+        }
+        catch (InvalidOperationException exception) when (exception.Message == Spawned)
+        {
+          // Drawn at once. The new realizer does this only for glass and what isn't part of the building.
+          EnThmAssetKind kind = catalog.Assets.Assets[key].Kind;
+          Assert.True(realizer != _realizer || kind == EnThmAssetKind.Entity || key.StartsWith("debug.geo.window", StringComparison.Ordinal), $"{key} isn't made of rectangles.");
+        }
+      }
     }
-    Assert.Equal([EnThmAssetKind.Panel, EnThmAssetKind.HalfPanel, EnThmAssetKind.Filler], counts.Keys.Order());
+    Assert.Superset(new HashSet<string> { "panel", "half panel", "filler", "opening", "opening part", "threshold" }, kinds);
   }
 
   /// <summary>
@@ -172,25 +188,31 @@ public sealed class AdvPlaceholderRealizerTests
   }
 
   /// <summary>
-  /// A door is reported under the same kind as by the old realizer, but spawns nothing until the chunk ends. Turned a little, it
-  /// can't be made of rectangles, so the old realizer draws it at once.
+  /// The pieces of a door are reported under their kinds, but spawn nothing until the chunk ends. Turned a little, they can't be
+  /// made of rectangles, so the old realizer draws them at once.
   /// </summary>
   [Fact]
   public void RealizePiece_Door_WaitsForTheChunksEndUnlessTurned()
   {
     // Arrange
-    LilMap map = Conversion.OpeningPieceReaderTests.BuildMap().Map;
-    LilPiece door = map.Pieces[0];
-    RealizerContext context = ThrowingContext();
+    var doors = new OpeningMap();
+    (int opening, int[] pieces) = doors.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0));
+    int threshold = doors.AddPiece(opening, TestCatalogs.ThresholdKey, NumVector3.Zero);
 
-    // Act + Assert: Along the axes.
-    Assert.Equal(PieceRealization.Drawn(PlaceholderRealizer.OpeningKind), _realizer.RealizePiece(context, map, 0, door, DebugAssetCatalog.DoorKey));
-    AssertSpawns(context);
+    foreach ((int index, string kind) in new[] { (pieces[0], "opening"), (pieces[1], "opening part"), (pieces[3], "opening part"), (threshold, "threshold") })
+    {
+      LilPiece piece = doors.Map.Pieces[index];
+      RealizerContext context = ThrowingContext(map: doors.Map);
 
-    // Act + Assert: Turned.
-    door.Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, 0.5f);
-    Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(
-      () => _realizer.RealizePiece(ThrowingContext(), map, 0, door, DebugAssetCatalog.DoorKey)).Message);
+      // Act + Assert: Along the axes.
+      Assert.Equal(PieceRealization.Drawn(kind), _realizer.RealizePiece(context, doors.Map, index, piece, doors.KeyOf(index)));
+      AssertSpawns(context);
+
+      // Act + Assert: Turned.
+      piece.Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, 0.5f);
+      Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(
+        () => _realizer.RealizePiece(ThrowingContext(map: doors.Map), doors.Map, index, piece, doors.KeyOf(index))).Message);
+    }
   }
 
   /// <summary>
@@ -200,11 +222,12 @@ public sealed class AdvPlaceholderRealizerTests
   public void RealizePiece_Window_SpawnsItsGlass()
   {
     // Arrange
-    LilMap map = Conversion.OpeningPieceReaderTests.BuildMap().Map;
+    var windows = new OpeningMap();
+    int index = windows.AddOpening(TestCatalogs.WindowKey, new LilPoint(0, 0, 0)).Pieces[0];
 
     // Act + Assert: Asked to spawn at once.
     Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(
-      () => _realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], DebugAssetCatalog.WindowKey)).Message);
+      () => _realizer.RealizePiece(ThrowingContext(map: windows.Map), windows.Map, index, windows.Map.Pieces[index], TestCatalogs.WindowKey)).Message);
   }
 
   /// <summary>

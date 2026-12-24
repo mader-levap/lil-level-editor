@@ -5,27 +5,12 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// What the editor draws for the placeholder room's doors, windows, entities and features, for both realizers, and the keys of
+/// What the editor draws for the placeholder room's entities and features, for both realizers, and the keys of
 /// the room's materials. Engine-free: only keys and colors; the shell turns colors into materials.
 /// </summary>
 public static class DebugAssetCatalog
 {
   #region Keys
-
-  /// <summary>Piece key of a doorway (door frame, no leaf).</summary>
-  public const string DoorKey = "debug.geo.door";
-
-  /// <summary>Piece key of a window (frame plus glass).</summary>
-  public const string WindowKey = "debug.geo.window";
-
-  /// <summary>Piece key of the left part of a wide window: joined to its neighbor at max U.</summary>
-  public const string WindowLeftKey = "debug.geo.window.left";
-
-  /// <summary>Piece key of a middle part of a wide window: joined to its neighbors at min and max U.</summary>
-  public const string WindowMiddleKey = "debug.geo.window.middle";
-
-  /// <summary>Piece key of the right part of a wide window: joined to its neighbor at min U.</summary>
-  public const string WindowRightKey = "debug.geo.window.right";
 
   /// <summary>Entity key of the start spawn.</summary>
   public const string SpawnKey = "debug.ent.spawn.start";
@@ -97,18 +82,6 @@ public static class DebugAssetCatalog
 
   #region Colors
 
-  /// <summary>Color of door frames: dark wood brown.</summary>
-  public static readonly Color DoorFrameColor = new(90, 60, 35);
-
-  /// <summary>Color of door thresholds: slightly lighter than <see cref="DoorFrameColor"/>.</summary>
-  public static readonly Color ThresholdColor = new(125, 90, 58);
-
-  /// <summary>Color of window frames: light gray.</summary>
-  public static readonly Color WindowFrameColor = new(200, 200, 200);
-
-  /// <summary>Color of window glass: light blue (drawn translucent).</summary>
-  public static readonly Color GlassColor = new(160, 200, 235);
-
   /// <summary>Color of the spawn marker: bright green.</summary>
   public static readonly Color SpawnColor = new(60, 220, 60);
 
@@ -176,18 +149,6 @@ public static class DebugAssetCatalog
   #endregion
 
   /// <summary>
-  /// Whether a piece key is an opening piece (door or window), drawn as a frame (plus glass for windows).
-  /// </summary>
-  /// <param name="pieceKey">Piece asset key.</param>
-  /// <returns>True for <see cref="DoorKey"/> and every window key (a lone window or a part of a wide one).</returns>
-  /// <exception cref="ArgumentNullException"><paramref name="pieceKey"/> is null.</exception>
-  public static bool IsOpeningPiece(string pieceKey)
-  {
-    ArgumentNullException.ThrowIfNull(pieceKey);
-    return pieceKey == DoorKey || IsWindow(pieceKey);
-  }
-
-  /// <summary>
   /// Whether a piece key is a feature the realizers draw: a straight staircase or a ladder. Other stair shapes
   /// (<c>debug.feat.stairs.uturn</c>, <c>.spiral</c>) are not emitted for the placeholder room and stay unknown.
   /// </summary>
@@ -218,60 +179,6 @@ public static class DebugAssetCatalog
     LadderKey => LadderColor,
     _ => LevelRealColors.Error,
   };
-
-  /// <summary>
-  /// Whether a piece key is a window: a lone one or a part of a wide window (joined openings).
-  /// </summary>
-  /// <param name="pieceKey">Piece key.</param>
-  /// <returns>True for <see cref="WindowKey"/>, <see cref="WindowLeftKey"/>, <see cref="WindowMiddleKey"/> and <see cref="WindowRightKey"/>.</returns>
-  private static bool IsWindow(string pieceKey) =>
-    pieceKey is WindowKey or WindowLeftKey or WindowMiddleKey or WindowRightKey;
-
-  /// <summary>
-  /// Sides at which an opening piece is joined to a neighboring part of the same wide opening. The library
-  /// resolves the joins (object links) into the piece key; the editor only reads the key.
-  /// </summary>
-  /// <param name="pieceKey">Opening piece key.</param>
-  /// <returns>The joined sides; <see cref="EnJoinedSides.None"/> for a lone window, a door or any other key.</returns>
-  public static EnJoinedSides JoinedSides(string pieceKey) => pieceKey switch
-  {
-    WindowLeftKey => EnJoinedSides.MaxU,
-    WindowMiddleKey => EnJoinedSides.MinU | EnJoinedSides.MaxU,
-    WindowRightKey => EnJoinedSides.MinU,
-    _ => EnJoinedSides.None,
-  };
-
-  /// <summary>
-  /// Color of an opening piece's frame.
-  /// </summary>
-  /// <param name="pieceKey">Opening piece key.</param>
-  /// <returns><see cref="DoorFrameColor"/> or <see cref="WindowFrameColor"/>; <see cref="LevelRealColors.Error"/> for any other key.</returns>
-  public static Color FrameColor(string pieceKey) => pieceKey switch
-  {
-    DoorKey => DoorFrameColor,
-    _ when IsWindow(pieceKey) => WindowFrameColor,
-    _ => LevelRealColors.Error,
-  };
-
-  /// <summary>
-  /// Color of an opening piece's bottom member: a door's threshold is lighter than its frame, a window's
-  /// sill matches its frame.
-  /// </summary>
-  /// <param name="pieceKey">Opening piece key.</param>
-  /// <returns><see cref="ThresholdColor"/> or <see cref="WindowFrameColor"/>; <see cref="LevelRealColors.Error"/> for any other key.</returns>
-  public static Color SillColor(string pieceKey) => pieceKey switch
-  {
-    DoorKey => ThresholdColor,
-    _ when IsWindow(pieceKey) => WindowFrameColor,
-    _ => LevelRealColors.Error,
-  };
-
-  /// <summary>
-  /// Whether an opening piece has a glass pane.
-  /// </summary>
-  /// <param name="pieceKey">Opening piece key.</param>
-  /// <returns>True for every window key.</returns>
-  public static bool HasGlass(string pieceKey) => IsWindow(pieceKey);
 
   /// <summary>
   /// Whether a piece key is the start spawn, drawn as a capsule plus an arrow.
@@ -351,22 +258,6 @@ public static class DebugAssetCatalog
     PictureKey => PictureColor,
     _ => null,
   };
-}
-
-/// <summary>
-/// Sides of an opening piece at which it is joined to a neighboring part of the same wide opening (along U).
-/// </summary>
-[Flags]
-public enum EnJoinedSides
-{
-  /// <summary>Not joined: a lone opening.</summary>
-  None = 0,
-
-  /// <summary>Joined at min U (the panel's local −X edge).</summary>
-  MinU = 1,
-
-  /// <summary>Joined at max U (the panel's local +X edge).</summary>
-  MaxU = 2,
 }
 
 /// <summary>

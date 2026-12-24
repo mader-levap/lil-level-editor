@@ -1,3 +1,4 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
@@ -54,11 +55,13 @@ public sealed class PlaceholderRealizerTests
   /// A context that fails the test as soon as anything is created through it.
   /// </summary>
   /// <returns>The context.</returns>
-  private static RealizerContext ThrowingContext() => new(
+  /// <param name="map">Map whose openings it knows; null for none.</param>
+  private static RealizerContext ThrowingContext(LilMap? map = null) => new(
     () => throw new InvalidOperationException("chunk entity created"),
     () => throw new InvalidOperationException("meshes requested"),
     () => throw new InvalidOperationException("materials requested"),
-    TestCatalogs.Surfaces());
+    TestCatalogs.Surfaces(),
+    new Lazy<OpeningPieceIndex>(() => new OpeningPieceIndex(map ?? new LilMap(), TestCatalogs.Surfaces())));
 
   /// <summary>
   /// A key the placeholder does not know is reported as unknown, without drawing anything.
@@ -119,6 +122,35 @@ public sealed class PlaceholderRealizerTests
 
     // Act + Assert: Something is asked for.
     Assert.Throws<InvalidOperationException>(() => realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], key));
+  }
+
+  /// <summary>
+  /// The pieces of doors and windows are drawn at once, which the context refuses. Made for something else, they are broken; a
+  /// seam then isn't known yet.
+  /// </summary>
+  /// <param name="key">Key of an asset for openings.</param>
+  /// <param name="elsewhere">Expected outcome of a piece made for a wall.</param>
+  [Theory]
+  [InlineData(TestCatalogs.DoorKey, EnPieceOutcome.Broken)]
+  [InlineData(TestCatalogs.LiningKey, EnPieceOutcome.Broken)]
+  [InlineData(TestCatalogs.ThresholdKey, EnPieceOutcome.Unknown)]
+  public void RealizePiece_OpeningPiece_IsDrawnAtAnOpening(string key, EnPieceOutcome elsewhere)
+  {
+    // Arrange: A door with the piece, and the same piece on a wall.
+    var doors = new OpeningMap();
+    int opening = doors.AddBareOpening(new LilPoint(0, 0, 0));
+    if (key != TestCatalogs.DoorKey) doors.AddPiece(opening, TestCatalogs.DoorKey, NumVector3.Zero);
+    int index = doors.AddPiece(opening, key, NumVector3.Zero);
+    (LilMap wall, _) = BuildMap(key);
+    var realizer = new PlaceholderRealizer();
+
+    // Act + Assert: Something is asked for.
+    Assert.Throws<InvalidOperationException>(() => realizer.RealizePiece(ThrowingContext(doors.Map), doors.Map, index, doors.Map.Pieces[index], key));
+
+    // Act + Assert: Not drawn.
+    PieceRealization result = realizer.RealizePiece(ThrowingContext(wall), wall, 0, wall.Pieces[0], key);
+    Assert.Equal(elsewhere, result.Outcome);
+    if (elsewhere == EnPieceOutcome.Broken) Assert.Contains("not an opening", result.Problem);
   }
 
   /// <summary>

@@ -19,8 +19,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 public sealed record SurfacePattern(string File, float SizeMetres, Color? Tint = null, float LineSpacing = 0.0f);
 
 /// <summary>
-/// Patterns of the surfaces of the placeholder room. A surface is named by its key: a material of walls, slabs and fillers, or a
-/// part of a feature (stairs, ladder) or opening (door, window). Engine-free.
+/// Patterns of the surfaces of the placeholder room. A surface is named by its key: a material, or a part of a feature (stairs,
+/// ladder). Engine-free.
 /// </summary>
 /// <remarks>
 /// Images follow the world position. The parts of features and openings have any size and place, so their patterns have
@@ -40,14 +40,14 @@ public static class SurfacePatterns
   /// <summary>Surface of a ladder's rungs.</summary>
   public const string LadderRungKey = "debug.feat.ladder.rung";
 
-  /// <summary>Surface of doors, but for <see cref="ThresholdKey"/>.</summary>
-  public const string DoorKey = DebugAssetCatalog.DoorKey;
+  /// <summary>Material of doors.</summary>
+  public const string DoorKey = "debug.mat.door";
 
-  /// <summary>Surface of door thresholds.</summary>
-  public const string ThresholdKey = "debug.geo.door.threshold";
+  /// <summary>Material of door thresholds.</summary>
+  public const string ThresholdKey = "debug.mat.threshold";
 
-  /// <summary>Surface of window frames and sills.</summary>
-  public const string WindowKey = DebugAssetCatalog.WindowKey;
+  /// <summary>Material of window frames.</summary>
+  public const string WindowKey = "debug.mat.window";
 
   /// <summary>Color of <see cref="StairsEdgeKey"/>: darker than the stairs, so single steps can be told apart from above.</summary>
   private static readonly Color StairsEdgeTint = new(104, 104, 108);
@@ -75,9 +75,9 @@ public static class SurfacePatterns
     [LadderKey] = new SurfacePattern("PaintedSteel.png", 0.5f, LadderTint),
     [LadderRungKey] = new SurfacePattern("PaintedRung.png", 0.25f, LadderTint, 0.25f / 26),
     // Wood has no lines that must be whole; a small distance only lets the grain run along the boards.
-    [DoorKey] = new SurfacePattern("DoorWood.png", 1.0f, DebugAssetCatalog.DoorFrameColor, 1.0f / 128),
-    [ThresholdKey] = new SurfacePattern("DoorWood.png", 1.0f, DebugAssetCatalog.ThresholdColor, 1.0f / 128),
-    [WindowKey] = new SurfacePattern("PaintedWood.png", 0.5f, DebugAssetCatalog.WindowFrameColor, 0.5f / 64),
+    [DoorKey] = new SurfacePattern("DoorWood.png", 1.0f, LineSpacing: 1.0f / 128),
+    [ThresholdKey] = new SurfacePattern("DoorWood.png", 1.0f, LineSpacing: 1.0f / 128),
+    [WindowKey] = new SurfacePattern("PaintedWood.png", 0.5f, LineSpacing: 0.5f / 64),
   };
 
   /// <summary>All patterns.</summary>

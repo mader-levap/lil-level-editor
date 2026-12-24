@@ -1,321 +1,321 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
+using NumVector2 = System.Numerics.Vector2;
 using NumVector3 = System.Numerics.Vector3;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// Headless tests for <see cref="OpeningLayout"/>, using the library's panel rotations
-/// (identity for Y faces, +90° about Z for X faces, −90° about X for Z faces).
+/// Headless tests for <see cref="OpeningLayout"/>: whole doors on hand-made maps, looked at from the front, and single pieces
+/// in their own frame.
 /// </summary>
 public sealed class OpeningLayoutTests
 {
-  /// <summary>Tolerance for float comparisons.</summary>
-  private const float Tolerance = 1e-5f;
+  /// <summary>Slack for rounding, meters.</summary>
+  private const float Tolerance = 1e-4f;
 
-  /// <summary>Wall thickness used by the tests.</summary>
-  private const float Depth = 0.2f;
+  /// <summary>Cell of the test doors.</summary>
+  private static readonly LilPoint Cell = new(2, 3, 1);
 
-  /// <summary>Finishes of the test walls: none. The layout doesn't need them.</summary>
-  private static readonly OpeningFinishes Bare = OpeningFinishes.OfFace(EnDimension.Y, "", "");
+  /// <summary>A frame of 0.1, 0.2, 0.3 and 0.4 m (left, bottom, right, top) around a clear area of 1 × 2 m, 5 cm deep.</summary>
+  private static readonly OpeningPieceData Frame =
+    new(1, new ThmClear(1, 2), new LilInset(0.1f, 0.2f, 0.3f, 0.4f), -0.02f, 0.03f, null, EnOpeningEdges.None, null, TestCatalogs.Wood, null, false);
 
-  /// <summary>How far the frame stands out of each wall surface in the tests, meters.</summary>
-  private const float Protrusion = 0.03f;
-
-  /// <summary>
-  /// Panel frames on each axis: axis, pivot (rect's minimum corner), panel rotation.
-  /// </summary>
-  public static TheoryData<EnDimension, NumVector3, NumQuaternion> Panels => new()
+  /// <summary>Asserts the corners of some boxes, in order.</summary>
+  private static void AssertBoxes((NumVector3 Min, NumVector3 Max)[] expected, IEnumerable<OpeningBox> actual)
   {
-    { EnDimension.X, new NumVector3(2, 3, 4), NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathF.PI / 2.0f) },
-    { EnDimension.Y, new NumVector3(2, 3, 4), NumQuaternion.Identity },
-    { EnDimension.Z, new NumVector3(2, 3, 4), NumQuaternion.CreateFromAxisAngle(NumVector3.UnitX, -MathF.PI / 2.0f) },
-  };
-
-  /// <summary>
-  /// A library-frame box: minimum and maximum corner.
-  /// </summary>
-  private readonly record struct LibraryBox(NumVector3 Min, NumVector3 Max);
-
-  /// <summary>
-  /// World bounds of a Stride box, in the library frame.
-  /// </summary>
-  private static LibraryBox Bounds(LevelBox box)
-  {
-    Matrix world = Matrix.Scaling(box.Scale) * Matrix.RotationQuaternion(box.Rotation) * Matrix.Translation(box.Center);
-    var unit = new BoundingBox(new Vector3(-0.5f), new Vector3(0.5f));
-    BoundingBox.Transform(ref unit, ref world, out BoundingBox bounds);
-    // Library (x, y, z) = Stride (x, −z, y), so the Stride z extremes swap.
-    return new LibraryBox(
-      new NumVector3(bounds.Minimum.X, -bounds.Maximum.Z, bounds.Minimum.Y),
-      new NumVector3(bounds.Maximum.X, -bounds.Minimum.Z, bounds.Maximum.Y));
+    OpeningBox[] boxes = actual.ToArray();
+    Assert.True(expected.Length == boxes.Length, $"Expected {expected.Length} boxes, got {string.Join(", ", boxes.Select(box => box.ToString()))}");
+    for (int index = 0; index < expected.Length; index++)
+      Assert.True((expected[index].Min - boxes[index].Min).Length() < Tolerance && (expected[index].Max - boxes[index].Max).Length() < Tolerance,
+                  $"Box {index} is {boxes[index].Min} to {boxes[index].Max}, not {expected[index].Min} to {expected[index].Max}.");
   }
 
-  /// <summary>Component of a library vector along an axis.</summary>
-  private static float Along(NumVector3 vector, EnDimension axis) => axis switch
-  {
-    EnDimension.X => vector.X,
-    EnDimension.Y => vector.Y,
-    _ => vector.Z,
-  };
+  #region Whole doors
 
   /// <summary>
-  /// In-plane axes of a panel: U and V, matching the library's panel frame (local X = U, local Z = V).
-  /// </summary>
-  private static (EnDimension U, EnDimension V) InPlaneAxes(EnDimension axis) => axis switch
-  {
-    EnDimension.X => (EnDimension.Y, EnDimension.Z),
-    EnDimension.Y => (EnDimension.X, EnDimension.Z),
-    _ => (EnDimension.X, EnDimension.Y),
-  };
-
-  /// <summary>
-  /// Asserts a box spans the given panel-frame range along U, V and across the plane.
-  /// </summary>
-  private static void AssertSpan(LibraryBox box, EnDimension axis, NumVector3 pivot,
-                                 (float Min, float Max) u, (float Min, float Max) v, float halfDepth)
-  {
-    (EnDimension uAxis, EnDimension vAxis) = InPlaneAxes(axis);
-    Assert.Equal(Along(pivot, uAxis) + u.Min, Along(box.Min, uAxis), Tolerance);
-    Assert.Equal(Along(pivot, uAxis) + u.Max, Along(box.Max, uAxis), Tolerance);
-    Assert.Equal(Along(pivot, vAxis) + v.Min, Along(box.Min, vAxis), Tolerance);
-    Assert.Equal(Along(pivot, vAxis) + v.Max, Along(box.Max, vAxis), Tolerance);
-    Assert.Equal(Along(pivot, axis) - halfDepth, Along(box.Min, axis), Tolerance);
-    Assert.Equal(Along(pivot, axis) + halfDepth, Along(box.Max, axis), Tolerance);
-  }
-
-  /// <summary>
-  /// A door gets two full-height jambs and a lintel between them in the frame, its bottom band as the
-  /// sill (threshold) between the jambs, and no glass.
+  /// All pieces of a door lie where they belong, in walls along every axis, facing either way, thin and thick. Measured as seen
+  /// from the door's front: X to the right from the frame's left edge, Y out of the middle of the wall, Z up.
   /// </summary>
   [Theory]
-  [MemberData(nameof(Panels))]
-  public void Layout_Door_JambsLintelAndThreshold(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
-  {
-    // Arrange: 1 × 2 m door, 0.1 m jambs and lintel, 0.05 m threshold.
-    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, new LilInset(0.1f, 0.05f, 0.1f, 0.1f), Protrusion, Bare);
-
-    // Act
-    OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: false);
-
-    // Assert: Jambs and lintel in the frame, threshold as sill; frame stands proud of both wall surfaces.
-    float halfDepth = Depth / 2.0f + Protrusion;
-    Assert.Equal(3, boxes.Frame.Count);
-    AssertSpan(Bounds(boxes.Frame[0]), axis, pivot, (0.0f, 0.1f), (0.0f, 2.0f), halfDepth);
-    AssertSpan(Bounds(boxes.Frame[1]), axis, pivot, (0.9f, 1.0f), (0.0f, 2.0f), halfDepth);
-    AssertSpan(Bounds(boxes.Frame[2]), axis, pivot, (0.1f, 0.9f), (1.9f, 2.0f), halfDepth);
-    Assert.NotNull(boxes.Sill);
-    AssertSpan(Bounds(boxes.Sill), axis, pivot, (0.1f, 0.9f), (0.0f, 0.05f), halfDepth);
-    Assert.Null(boxes.Glass);
-  }
-
-  /// <summary>
-  /// A trimmed piece (narrower than a cell, as at a corner by a thick wall) keeps every member within its width.
-  /// </summary>
-  [Theory]
-  [MemberData(nameof(Panels))]
-  public void Layout_TrimmedWindow_StaysWithinItsWidth(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
-  {
-    // Arrange: 0.75 × 1 m window, 0.05 m frame all round.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 0.75f, 1.0f, Depth, new LilInset(0.05f, 0.05f, 0.05f, 0.05f), Protrusion, Bare);
-
-    // Act
-    OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true);
-
-    // Assert: The max-U jamb ends at the piece's width; the glass spans 0.05..0.7.
-    float halfDepth = Depth / 2.0f + Protrusion;
-    AssertSpan(Bounds(boxes.Frame[1]), axis, pivot, (0.7f, 0.75f), (0.0f, 1.0f), halfDepth);
-    (EnDimension uAxis, _) = InPlaneAxes(axis);
-    LibraryBox glass = Bounds(boxes.Glass!);
-    Assert.Equal(Along(pivot, uAxis) + 0.05f, Along(glass.Min, uAxis), Tolerance);
-    Assert.Equal(Along(pivot, uAxis) + 0.7f, Along(glass.Max, uAxis), Tolerance);
-  }
-
-  /// <summary>
-  /// A zero bottom margin gives no sill.
-  /// </summary>
-  [Fact]
-  public void Layout_NoBottomMargin_NoSill()
+  [InlineData(EnDimension.X, true, 0.2f)]
+  [InlineData(EnDimension.X, false, 0.2f)]
+  [InlineData(EnDimension.Y, true, 0.2f)]
+  [InlineData(EnDimension.Y, false, 0.2f)]
+  [InlineData(EnDimension.Z, true, 0.2f)]
+  [InlineData(EnDimension.Z, false, 0.2f)]
+  [InlineData(EnDimension.Y, false, 0.06f)]
+  [InlineData(EnDimension.X, true, 0.9f)]
+  public void TryLayout_Door_PiecesFitTogether(EnDimension axis, bool isTowardPlus, float thickness)
   {
     // Arrange
-    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, new LilInset(0.1f, 0.0f, 0.1f, 0.1f), Protrusion, Bare);
-
-    // Act + Assert: Jambs and lintel only.
-    OpeningBoxes boxes = OpeningLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, data, withGlass: false);
-    Assert.Equal(3, boxes.Frame.Count);
-    Assert.Null(boxes.Sill);
-  }
-
-  /// <summary>
-  /// A window gets jambs, lintel and sill, and a glass pane covering exactly the clear area, centered on the plane.
-  /// </summary>
-  [Theory]
-  [MemberData(nameof(Panels))]
-  public void Layout_Window_FourMembersAndGlass(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
-  {
-    // Arrange: 2 × 1 m window with distinct margins.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 2.0f, 1.0f, Depth, new LilInset(0.1f, 0.2f, 0.15f, 0.25f), Protrusion, Bare);
+    var map = new OpeningMap();
+    int[] pieces = map.AddOpening(TestCatalogs.DoorKey, Cell, axis, isTowardPlus, thickness).Pieces;
+    NumQuaternion front = OpeningMap.RotationOf(axis, isTowardPlus, EnOpeningPlace.Front);
+    NumVector3 right = NumVector3.Transform(NumVector3.UnitX, front), outward = NumVector3.Transform(NumVector3.UnitY, front), up = NumVector3.Transform(NumVector3.UnitZ, front);
+    NumVector3 origin = new NumVector3(Cell.X, Cell.Y, Cell.Z) + (right.X + right.Y + right.Z > 0 ? NumVector3.Zero : -right);
+    float half = thickness / 2;
 
     // Act
-    OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true);
-
-    // Assert: Jambs and lintel in the frame, sill on its own, glass.
-    float halfDepth = Depth / 2.0f + Protrusion;
-    Assert.Equal(3, boxes.Frame.Count);
-    AssertSpan(Bounds(boxes.Frame[0]), axis, pivot, (0.0f, 0.1f), (0.0f, 1.0f), halfDepth);
-    AssertSpan(Bounds(boxes.Frame[1]), axis, pivot, (1.85f, 2.0f), (0.0f, 1.0f), halfDepth);
-    AssertSpan(Bounds(boxes.Frame[2]), axis, pivot, (0.1f, 1.85f), (0.75f, 1.0f), halfDepth);
-    Assert.NotNull(boxes.Sill);
-    AssertSpan(Bounds(boxes.Sill), axis, pivot, (0.1f, 1.85f), (0.0f, 0.2f), halfDepth);
-    Assert.NotNull(boxes.Glass);
-    AssertSpan(Bounds(boxes.Glass), axis, pivot, (0.1f, 1.85f), (0.2f, 0.75f), OpeningLayout.GlassThickness / 2.0f);
-  }
-
-  /// <summary>Inset of the wide-window part tests: 0.1 at min U, 0.2 at bottom, 0.15 at max U, 0.25 at top.</summary>
-  private static readonly LilInset PartInset = new(0.1f, 0.2f, 0.15f, 0.25f);
-
-  /// <summary>
-  /// The left part of a wide window has a jamb at min U only; sill, lintel and glass reach its max-U edge.
-  /// </summary>
-  [Theory]
-  [MemberData(nameof(Panels))]
-  public void Layout_WindowLeftPart_NoJambAtMaxU(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
-  {
-    // Arrange: 1 × 1 m window part.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset, Protrusion, Bare);
-
-    // Act
-    OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true, EnJoinedSides.MaxU);
-
-    // Assert: Min-U jamb and lintel; sill, lintel and glass run from the jamb to U = 1.
-    float halfDepth = Depth / 2.0f + Protrusion;
-    Assert.Equal(2, boxes.Frame.Count);
-    AssertSpan(Bounds(boxes.Frame[0]), axis, pivot, (0.0f, 0.1f), (0.0f, 1.0f), halfDepth);
-    AssertSpan(Bounds(boxes.Frame[1]), axis, pivot, (0.1f, 1.0f), (0.75f, 1.0f), halfDepth);
-    Assert.NotNull(boxes.Sill);
-    AssertSpan(Bounds(boxes.Sill), axis, pivot, (0.1f, 1.0f), (0.0f, 0.2f), halfDepth);
-    Assert.NotNull(boxes.Glass);
-    AssertSpan(Bounds(boxes.Glass), axis, pivot, (0.1f, 1.0f), (0.2f, 0.75f), OpeningLayout.GlassThickness / 2.0f);
-  }
-
-  /// <summary>
-  /// The right part of a wide window has a jamb at max U only; sill, lintel and glass reach its min-U edge.
-  /// </summary>
-  [Theory]
-  [MemberData(nameof(Panels))]
-  public void Layout_WindowRightPart_NoJambAtMinU(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
-  {
-    // Arrange: 1 × 1 m window part.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset, Protrusion, Bare);
-
-    // Act
-    OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true, EnJoinedSides.MinU);
-
-    // Assert: Max-U jamb and lintel; sill, lintel and glass run from U = 0 to the jamb.
-    float halfDepth = Depth / 2.0f + Protrusion;
-    Assert.Equal(2, boxes.Frame.Count);
-    AssertSpan(Bounds(boxes.Frame[0]), axis, pivot, (0.85f, 1.0f), (0.0f, 1.0f), halfDepth);
-    AssertSpan(Bounds(boxes.Frame[1]), axis, pivot, (0.0f, 0.85f), (0.75f, 1.0f), halfDepth);
-    Assert.NotNull(boxes.Sill);
-    AssertSpan(Bounds(boxes.Sill), axis, pivot, (0.0f, 0.85f), (0.0f, 0.2f), halfDepth);
-    Assert.NotNull(boxes.Glass);
-    AssertSpan(Bounds(boxes.Glass), axis, pivot, (0.0f, 0.85f), (0.2f, 0.75f), OpeningLayout.GlassThickness / 2.0f);
-  }
-
-  /// <summary>
-  /// A middle part of a wide window has no jambs; sill, lintel and glass span its full width.
-  /// </summary>
-  [Theory]
-  [MemberData(nameof(Panels))]
-  public void Layout_WindowMiddlePart_NoJambs(EnDimension axis, NumVector3 pivot, NumQuaternion rotation)
-  {
-    // Arrange: 1 × 1 m window part.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, PartInset, Protrusion, Bare);
-
-    // Act
-    OpeningBoxes boxes = OpeningLayout.Layout(pivot, rotation, data, withGlass: true, EnJoinedSides.MinU | EnJoinedSides.MaxU);
-
-    // Assert: Lintel only in the frame; sill, lintel and glass run edge to edge.
-    float halfDepth = Depth / 2.0f + Protrusion;
-    Assert.Single(boxes.Frame);
-    AssertSpan(Bounds(boxes.Frame[0]), axis, pivot, (0.0f, 1.0f), (0.75f, 1.0f), halfDepth);
-    Assert.NotNull(boxes.Sill);
-    AssertSpan(Bounds(boxes.Sill), axis, pivot, (0.0f, 1.0f), (0.0f, 0.2f), halfDepth);
-    Assert.NotNull(boxes.Glass);
-    AssertSpan(Bounds(boxes.Glass), axis, pivot, (0.0f, 1.0f), (0.2f, 0.75f), OpeningLayout.GlassThickness / 2.0f);
-  }
-
-  /// <summary>
-  /// No inset gives no frame members at all.
-  /// </summary>
-  [Fact]
-  public void Layout_NoInset_NoFrame()
-  {
-    // Arrange
-    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, default, Protrusion, Bare);
-
-    // Act + Assert: Nothing to frame.
-    Assert.Empty(OpeningLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, data, withGlass: false).Frame);
-  }
-
-  /// <summary>
-  /// The map's value decides how far every frame member stands out of the wall, down to a flush frame; the glass stays.
-  /// </summary>
-  /// <param name="protrusion">The opening's frame protrusion.</param>
-  [Theory]
-  [InlineData(0.0f)]
-  [InlineData(0.02f)]
-  [InlineData(0.3f)]
-  public void Layout_FrameProtrusion_SetsTheDepthOfEveryMember(float protrusion)
-  {
-    // Arrange: 1 × 1 m window, 0.1 m frame all round.
-    var data = new OpeningPieceData(1, EnOpeningKind.Window, 1.0f, 1.0f, Depth, new LilInset(0.1f, 0.1f, 0.1f, 0.1f), protrusion, Bare);
-
-    // Act
-    OpeningBoxes boxes = OpeningLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, data, withGlass: true);
-
-    // Assert: Jambs, lintel and sill reach that far out of both surfaces (Y = across the wall); the glass does not.
-    Assert.Equal(3, boxes.Frame.Count);
-    foreach (LevelBox member in boxes.Frame.Append(boxes.Sill!))
+    (NumVector3 Min, NumVector3 Max)[][] boxes = pieces.Select(index =>
     {
-      LibraryBox box = Bounds(member);
-      Assert.Equal(-Depth / 2.0f - protrusion, box.Min.Y, Tolerance);
-      Assert.Equal(Depth / 2.0f + protrusion, box.Max.Y, Tolerance);
+      Assert.True(OpeningLayout.TryLayout(map.Map, map.Index(), index, map.AssetOf(index), out OpeningShape? shape, out string? problem), problem);
+      return shape.Boxes.Select(box => FromFront(box.ToStride(map.Map.Pieces[index]))).ToArray();
+    }).ToArray();
+
+    // Assert: Front and back face are the same frame seen from the front, and the lining joins them.
+    AssertFrame(boxes[0], half - 0.02f, half + 0.03f);
+    AssertFrame(boxes[1], -half - 0.03f, -half + 0.02f);
+    AssertFrame(boxes[2], -half, half);
+    // Assert: The leaves fill the clear area at both surfaces, the bar lies across its middle.
+    AssertOne(boxes[3], new NumVector3(0.1f, half - 0.01f, 0), new NumVector3(0.8f, half + 0.03f, 1.8f));
+    AssertOne(boxes[4], new NumVector3(0.1f, -half - 0.03f, 0), new NumVector3(0.8f, -half + 0.01f, 1.8f));
+    AssertOne(boxes[5], new NumVector3(0.1f, -0.02f, 0.85f), new NumVector3(0.8f, 0.02f, 0.95f));
+
+    void AssertFrame((NumVector3 Min, NumVector3 Max)[] actual, float from, float to)
+    {
+      Assert.Equal(3, actual.Length);
+      AssertHas(actual, new NumVector3(0, from, 0), new NumVector3(0.1f, to, 1.9f));
+      AssertHas(actual, new NumVector3(0.8f, from, 0), new NumVector3(1, to, 1.9f));
+      AssertHas(actual, new NumVector3(0.1f, from, 1.8f), new NumVector3(0.8f, to, 1.9f));
     }
-    Assert.Equal(OpeningLayout.GlassThickness / 2.0f, Bounds(boxes.Glass!).Max.Y, Tolerance);
+
+    static void AssertOne((NumVector3 Min, NumVector3 Max)[] actual, NumVector3 min, NumVector3 max) => AssertHas([Assert.Single(actual)], min, max);
+
+    static void AssertHas((NumVector3 Min, NumVector3 Max)[] actual, NumVector3 min, NumVector3 max) =>
+      Assert.True(actual.Any(box => (box.Min - min).Length() < Tolerance && (box.Max - max).Length() < Tolerance), $"No box {min} to {max}, but {string.Join(", ", actual)}.");
+
+    (NumVector3 Min, NumVector3 Max) FromFront(LevelBox box)
+    {
+      Vector3 reach = Vector3.Transform(box.Scale / 2.0f, box.Rotation);
+      NumVector3 one = Turn(box.Center - reach), other = Turn(box.Center + reach);
+      return (NumVector3.Min(one, other), NumVector3.Max(one, other));
+    }
+
+    // Stride (x, y, z) = library (x, z, -y).
+    NumVector3 Turn(Vector3 point)
+    {
+      NumVector3 at = new NumVector3(point.X, -point.Z, point.Y) - origin;
+      return new NumVector3(NumVector3.Dot(at, right), NumVector3.Dot(at, outward), NumVector3.Dot(at, up));
+    }
   }
 
   /// <summary>
-  /// A negative or non-finite frame protrusion is rejected.
-  /// </summary>
-  /// <param name="protrusion">Invalid protrusion.</param>
-  [Theory]
-  [InlineData(-0.01f)]
-  [InlineData(float.NaN)]
-  [InlineData(float.PositiveInfinity)]
-  public void Layout_BadFrameProtrusion_Throws(float protrusion)
-  {
-    // Arrange
-    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, Depth, default, protrusion, Bare);
-
-    // Act + Assert: Rejected.
-    Assert.Throws<ArgumentOutOfRangeException>(() => OpeningLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, data, withGlass: false));
-  }
-
-  /// <summary>
-  /// A non-positive depth is rejected.
+  /// Models and parts belong to openings whatever they were made for; a seam only when it was made for an opening.
   /// </summary>
   [Fact]
-  public void Layout_ZeroDepth_Throws()
+  public void IsOpeningPiece_KindsAndSources()
   {
     // Arrange
-    var data = new OpeningPieceData(1, EnOpeningKind.Doorway, 1.0f, 2.0f, 0.0f, default, Protrusion, Bare);
+    LilPiece atOpening = new() { Source = new LilPieceSource(EnPieceSource.Opening, null, null, 1) }, elsewhere = new() { Source = new LilPieceSource(EnPieceSource.Cells, null, null, 0) };
 
-    // Act + Assert: Rejected.
-    Assert.Throws<ArgumentOutOfRangeException>(() => OpeningLayout.Layout(NumVector3.Zero, NumQuaternion.Identity, data, withGlass: false));
+    // Act + Assert
+    foreach ((EnThmAssetKind kind, bool isAtOpening, bool isElsewhere) in new[]
+             {
+               (EnThmAssetKind.Opening, true, true), (EnThmAssetKind.OpeningPart, true, true), (EnThmAssetKind.Seam, true, false), (EnThmAssetKind.Dressing, false, false),
+             })
+    {
+      var asset = new ThmAsset { Kind = kind };
+      Assert.True(isAtOpening == OpeningLayout.IsOpeningPiece(atOpening, asset), $"{kind} at an opening.");
+      Assert.True(isElsewhere == OpeningLayout.IsOpeningPiece(elsewhere, asset), $"{kind} elsewhere.");
+    }
   }
+
+  #endregion
+
+  #region Single pieces
+
+  /// <summary>
+  /// A frame has jambs over its full height and sill and lintel between them, whose ends the jambs cover.
+  /// </summary>
+  [Fact]
+  public void Layout_Frame_FourBoxesAroundTheClearArea()
+  {
+    // Act
+    OpeningShape shape = OpeningLayout.Layout(Frame, NumVector3.One);
+
+    // Assert
+    AssertBoxes(
+    [
+      (new NumVector3(0, -0.02f, 0), new NumVector3(0.1f, 0.03f, 2.6f)), (new NumVector3(1.1f, -0.02f, 0), new NumVector3(1.4f, 0.03f, 2.6f)),
+      (new NumVector3(0.1f, -0.02f, 0), new NumVector3(1.1f, 0.03f, 0.2f)), (new NumVector3(0.1f, -0.02f, 2.2f), new NumVector3(1.1f, 0.03f, 2.6f)),
+    ], shape.Boxes);
+    const EnPieceSides ends = EnPieceSides.MinX | EnPieceSides.MaxX;
+    Assert.Equal([EnPieceSides.None, EnPieceSides.None, ends, ends], shape.Boxes.Select(box => box.Covered));
+    Assert.All(shape.Boxes, box => Assert.Equal(TestCatalogs.Wood, box.Material));
+    Assert.Null(shape.Glass);
+  }
+
+  /// <summary>
+  /// An edge without a frame has no box, and the boxes beside it reach the edge with an open end.
+  /// </summary>
+  [Fact]
+  public void Layout_PartialFrame_LeavesOutEdges()
+  {
+    // Act
+    OpeningShape onlyTop = OpeningLayout.Layout(Frame with { Frame = new LilInset(0, 0, 0, 0.4f) }, NumVector3.One);
+    OpeningShape leftAndTop = OpeningLayout.Layout(Frame with { Frame = new LilInset(0.1f, 0, 0, 0.4f) }, NumVector3.One);
+    OpeningShape none = OpeningLayout.Layout(Frame with { Frame = default }, NumVector3.One);
+
+    // Assert
+    AssertBoxes([(new NumVector3(0, -0.02f, 2), new NumVector3(1, 0.03f, 2.4f))], onlyTop.Boxes);
+    Assert.Equal(EnPieceSides.None, onlyTop.Boxes[0].Covered);
+    AssertBoxes([(new NumVector3(0, -0.02f, 0), new NumVector3(0.1f, 0.03f, 2.4f)), (new NumVector3(0.1f, -0.02f, 2), new NumVector3(1.1f, 0.03f, 2.4f))], leftAndTop.Boxes);
+    Assert.Equal(EnPieceSides.MinX, leftAndTop.Boxes[1].Covered);
+    Assert.Empty(none.Boxes);
+  }
+
+  /// <summary>
+  /// A part through the wall only has strips along the edges it closes, as wide as the frame there, or 1 cm where the frame has
+  /// no width. Its depth is that of the wall, which is its scale.
+  /// </summary>
+  /// <param name="edge">The closed edge.</param>
+  /// <param name="hasFrame">Whether the frame has a width.</param>
+  /// <param name="fromX">Expected start in the plane of the wall.</param>
+  /// <param name="fromZ">See <paramref name="fromX"/>.</param>
+  /// <param name="toX">Expected end in the plane of the wall.</param>
+  /// <param name="toZ">See <paramref name="toX"/>.</param>
+  [Theory]
+  [InlineData(EnOpeningEdges.MinU, true, 0, 0, 0.1f, 2.6f)]
+  [InlineData(EnOpeningEdges.MaxU, true, 1.1f, 0, 1.4f, 2.6f)]
+  [InlineData(EnOpeningEdges.MinV, true, 0, 0, 1.4f, 0.2f)]
+  [InlineData(EnOpeningEdges.MaxV, true, 0, 2.2f, 1.4f, 2.6f)]
+  [InlineData(EnOpeningEdges.MinU, false, 0, 0, 0.01f, 2)]
+  [InlineData(EnOpeningEdges.MaxU, false, 0.99f, 0, 1, 2)]
+  [InlineData(EnOpeningEdges.MinV, false, 0, 0, 1, 0.01f)]
+  [InlineData(EnOpeningEdges.MaxV, false, 0, 1.99f, 1, 2)]
+  public void Layout_ClosedEdge_IsAStripThroughTheWall(EnOpeningEdges edge, bool hasFrame, float fromX, float fromZ, float toX, float toZ)
+  {
+    // Arrange
+    OpeningPieceData data = Frame with { Closes = edge, MinY = -0.5f, MaxY = 0.5f, Frame = hasFrame ? Frame.Frame : default };
+
+    // Act
+    OpeningShape shape = OpeningLayout.Layout(data, new NumVector3(1, 0.3f, 1));
+
+    // Assert
+    AssertBoxes([(new NumVector3(fromX, -0.15f, fromZ), new NumVector3(toX, 0.15f, toZ))], shape.Boxes);
+  }
+
+  /// <summary>
+  /// A part through the wall that closes no edge is the whole frame.
+  /// </summary>
+  [Fact]
+  public void Layout_ThroughWithoutEdges_IsTheFrame()
+  {
+    // Act
+    OpeningShape shape = OpeningLayout.Layout(Frame with { MinY = -0.5f, MaxY = 0.5f }, new NumVector3(1, 0.3f, 1));
+
+    // Assert
+    Assert.Equal(4, shape.Boxes.Count);
+    Assert.All(shape.Boxes, box => Assert.Equal((-0.15f, 0.15f), (box.Min.Y, box.Max.Y)));
+  }
+
+  /// <summary>
+  /// A part with an anchor fills the clear area, with its pivot at that point of it.
+  /// </summary>
+  /// <param name="x">Anchor along the width.</param>
+  /// <param name="z">Anchor along the height.</param>
+  [Theory]
+  [InlineData(0, 0)]
+  [InlineData(1, 0)]
+  [InlineData(0.5f, 0.5f)]
+  [InlineData(0.25f, 1)]
+  public void Layout_Anchor_ClearAreaAroundThePivot(float x, float z)
+  {
+    // Act
+    OpeningShape shape = OpeningLayout.Layout(Frame with { Anchor = new NumVector2(x, z) }, NumVector3.One);
+
+    // Assert
+    AssertBoxes([(new NumVector3(-x, -0.02f, -2 * z), new NumVector3(1 - x, 0.03f, 2 - 2 * z))], shape.Boxes);
+  }
+
+  /// <summary>
+  /// The asset's own box comes before everything else, and the piece's scale applies to it.
+  /// </summary>
+  [Fact]
+  public void Layout_OwnBox_ComesFirst()
+  {
+    // Arrange
+    var box = new PieceBox(new NumVector3(-0.1f, -0.5f, 0.2f), new NumVector3(0.3f, 0.5f, 0.4f));
+
+    // Act
+    OpeningShape shape = OpeningLayout.Layout(Frame with { Box = box, Anchor = NumVector2.Zero, Closes = EnOpeningEdges.MinU }, new NumVector3(1, 0.3f, 1));
+
+    // Assert
+    AssertBoxes([(new NumVector3(-0.1f, -0.15f, 0.2f), new NumVector3(0.3f, 0.15f, 0.4f))], shape.Boxes);
+  }
+
+  /// <summary>
+  /// Glass fills the clear area in the middle of the frame's depth, also beside a box of the asset's own.
+  /// </summary>
+  /// <param name="hasBox">Whether the asset has a box.</param>
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void Layout_Glass_FillsTheClearArea(bool hasBox)
+  {
+    // Act
+    OpeningPieceData data = Frame with { Glass = TestCatalogs.Wallpaper, Box = hasBox ? new PieceBox(NumVector3.Zero, NumVector3.One) : null };
+    OpeningShape shape = OpeningLayout.Layout(data, NumVector3.One);
+
+    // Assert
+    Assert.NotNull(shape.Glass);
+    const float half = OpeningLayout.GlassThickness / 2;
+    AssertBoxes([(new NumVector3(0.1f, 0.005f - half, 0.2f), new NumVector3(1.1f, 0.005f + half, 2.2f))], [shape.Glass]);
+    Assert.Equal(TestCatalogs.Wallpaper, shape.Glass.Material);
+    Assert.Equal(hasBox ? 1 : 4, shape.Boxes.Count);
+  }
+
+  #endregion
+
+  #region Thresholds
+
+  /// <summary>
+  /// A threshold with two materials is split in the middle of the wall: the floor behind the door toward −Y, the one before it
+  /// toward +Y. The halves cover each other there.
+  /// </summary>
+  [Fact]
+  public void Layout_ThresholdBetweenFloors_IsSplit()
+  {
+    // Arrange
+    var data = new ThresholdPieceData(1, new PieceBox(new NumVector3(0, -0.5f, 0), new NumVector3(1, 0.5f, 1)), TestCatalogs.Wood, TestCatalogs.Concrete);
+
+    // Act
+    OpeningShape shape = OpeningLayout.Layout(data, new NumVector3(0.9f, 0.4f, 0.1f));
+
+    // Assert
+    AssertBoxes([(new NumVector3(0, -0.2f, 0), new NumVector3(0.9f, 0, 0.1f)), (NumVector3.Zero, new NumVector3(0.9f, 0.2f, 0.1f))], shape.Boxes);
+    Assert.Equal([(TestCatalogs.Wood, EnPieceSides.MaxY), (TestCatalogs.Concrete, EnPieceSides.MinY)], shape.Boxes.Select(box => (box.Material, box.Covered)));
+  }
+
+  /// <summary>
+  /// A threshold is one box when both its materials are the same or its own box lies on one side of the middle.
+  /// </summary>
+  /// <param name="fromY">Start of its box across the wall.</param>
+  /// <param name="toY">End of its box across the wall.</param>
+  /// <param name="back">Its material behind the door; the other is concrete.</param>
+  /// <param name="expected">Expected material.</param>
+  [Theory]
+  [InlineData(-0.5f, 0.5f, TestCatalogs.Concrete, TestCatalogs.Concrete)]
+  [InlineData(-0.5f, 0.0f, TestCatalogs.Wood, TestCatalogs.Wood)]
+  [InlineData(0.1f, 0.5f, TestCatalogs.Wood, TestCatalogs.Concrete)]
+  public void Layout_ThresholdOfOneMaterial_IsOneBox(float fromY, float toY, string back, string expected)
+  {
+    // Act
+    OpeningShape shape = OpeningLayout.Layout(new ThresholdPieceData(1, new PieceBox(new NumVector3(0, fromY, 0), new NumVector3(1, toY, 1)), back, TestCatalogs.Concrete), NumVector3.One);
+
+    // Assert
+    AssertBoxes([(new NumVector3(0, fromY, 0), new NumVector3(1, toY, 1))], shape.Boxes);
+    Assert.Equal((expected, EnPieceSides.None), (shape.Boxes[0].Material, shape.Boxes[0].Covered));
+  }
+
+  #endregion
 }

@@ -531,9 +531,10 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   private void DrawAll(LilWorld world, LilMap map, string kind, bool mayFrame)
   {
     var counts = new BuildCounts();
+    Lazy<OpeningPieceIndex> openings = IndexOpenings(world, map);
     foreach (PieceGroup group in PieceGrouping.Group(map.Pieces))
     {
-      SpawnGroup(world, map, group, counts);
+      SpawnGroup(world, map, openings, group, counts);
     }
 
     FinishDraw(world, map, counts, kind, mayFrame);
@@ -558,10 +559,11 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     {
       Dictionary<SpaceChunk, PieceGroup> groups = PieceGrouping.Group(map.Pieces)
         .ToDictionary(group => new SpaceChunk(group.SpaceId, group.ChunkKey));
+      Lazy<OpeningPieceIndex> openings = IndexOpenings(world, map);
       foreach (SpaceChunk chunk in plan.Chunks)
       {
         RemoveChunkEntity(chunk);
-        if (groups.TryGetValue(chunk, out PieceGroup? group)) SpawnGroup(world, map, group, counts);
+        if (groups.TryGetValue(chunk, out PieceGroup? group)) SpawnGroup(world, map, openings, group, counts);
       }
     }
 
@@ -644,18 +646,28 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
+  /// Prepares the index of a map's doors and windows, made when the first one is drawn. One draw needs one for all its chunks:
+  /// the pieces of a door may lie in several.
+  /// </summary>
+  /// <param name="world">The world drawn.</param>
+  /// <param name="map">Its map.</param>
+  /// <returns>The index.</returns>
+  private static Lazy<OpeningPieceIndex> IndexOpenings(LilWorld world, LilMap map) => new(() => new OpeningPieceIndex(map, world.Meta.Catalog));
+
+  /// <summary>
   /// Spawns the pieces of one chunk group under a new chunk entity (registered for redrawing), through the realizer;
   /// broken pieces are reported and skipped, an unknown key is a magenta box, and no entity is made when nothing in
   /// the group can be drawn. The chunk's bounds are kept for framing.
   /// </summary>
   /// <param name="world">The world drawn.</param>
   /// <param name="map">Its map.</param>
+  /// <param name="openings">Index of the map's doors and windows.</param>
   /// <param name="group">The chunk's pieces.</param>
   /// <param name="counts">Counts; grown by what is drawn.</param>
   /// <exception cref="InvalidOperationException">The realizer returned an unknown outcome.</exception>
-  private void SpawnGroup(LilWorld world, LilMap map, PieceGroup group, BuildCounts counts)
+  private void SpawnGroup(LilWorld world, LilMap map, Lazy<OpeningPieceIndex> openings, PieceGroup group, BuildCounts counts)
   {
-    var context = new RealizerContext(() => LevelChunkEntity(group), Meshes, Materials, world.Meta.Catalog);
+    var context = new RealizerContext(() => LevelChunkEntity(group), Meshes, Materials, world.Meta.Catalog, openings);
     foreach (int pieceIndex in group.PieceIndices)
     {
       LilPiece piece = map.Pieces[pieceIndex];

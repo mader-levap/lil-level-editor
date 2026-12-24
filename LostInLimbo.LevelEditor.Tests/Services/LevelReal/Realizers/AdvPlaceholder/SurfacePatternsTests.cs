@@ -64,15 +64,16 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// Doors and windows are wood in the colors of the old realizer. The threshold is the same wood as the frame in its own
-  /// color.
+  /// Doors and windows are wood, in the colors the catalog gives their materials. The threshold is the same wood as the door in
+  /// its own color.
   /// </summary>
   [Fact]
-  public void Of_OpeningSurfaces_AreWoodInTheOldColors()
+  public void Of_OpeningSurfaces_AreWoodInTheirColors()
   {
-    // Act + Assert: Wood images, in the old colors.
+    // Act + Assert: Wood images, in the colors of the debug catalog.
     Assert.Equal(["DoorWood.png", "DoorWood.png", "PaintedWood.png"], OpeningSurfaces.Select(key => SurfacePatterns.Of(key).File));
-    Assert.Equal([DebugAssetCatalog.DoorFrameColor, DebugAssetCatalog.ThresholdColor, DebugAssetCatalog.WindowFrameColor], OpeningSurfaces.Select(key => SurfacePatterns.TintOf(key, null)));
+    ThmCatalog catalog = DebugThemeCatalog.Create();
+    Assert.Equal([new Color(90, 60, 35), new Color(125, 90, 58), new Color(200, 200, 200)], OpeningSurfaces.Select(key => SurfacePatterns.TintOf(key, catalog)));
   }
 
   /// <summary>
@@ -125,7 +126,7 @@ public sealed class SurfacePatternsTests
     // Act + Assert
     Assert.Equal(new Color(170, 160, 145), SurfacePatterns.TintOf(DebugAssetCatalog.FacadeFinishKey, debug));
     Assert.Equal(new Color(1, 2, 3), SurfacePatterns.TintOf(DebugAssetCatalog.FacadeFinishKey, other));
-    Assert.All([.. RoomFinishes, "", "debug.fin.custom.#c3cad3", "test.unknown"],
+    Assert.All([.. RoomFinishes, .. OpeningSurfaces, "", "debug.fin.custom.#c3cad3", "test.unknown"],
                key => Assert.Equal(MaterialColors.Of(other, key), SurfacePatterns.TintOf(key, other)));
     Assert.Equal(DebugAssetCatalog.StairsColor, SurfacePatterns.TintOf(SurfacePatterns.StairsKey, other));
   }

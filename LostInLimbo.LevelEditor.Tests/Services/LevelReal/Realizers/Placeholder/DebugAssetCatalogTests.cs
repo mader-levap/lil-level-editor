@@ -10,59 +10,6 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder
 public sealed class DebugAssetCatalogTests
 {
   /// <summary>
-  /// Doors and windows are opening pieces with their frame colors; only windows have glass.
-  /// </summary>
-  [Fact]
-  public void OpeningPieces_KeysColoursAndGlass()
-  {
-    // Act + Assert: Classification, frame colors, glass.
-    Assert.True(DebugAssetCatalog.IsOpeningPiece("debug.geo.door"));
-    Assert.True(DebugAssetCatalog.IsOpeningPiece("debug.geo.window"));
-    Assert.False(DebugAssetCatalog.IsOpeningPiece("debug.geo.wall"));
-    Assert.Equal(DebugAssetCatalog.DoorFrameColor, DebugAssetCatalog.FrameColor("debug.geo.door"));
-    Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.FrameColor("debug.geo.window"));
-    Assert.Equal(LevelRealColors.Error, DebugAssetCatalog.FrameColor("debug.geo.wall"));
-    Assert.True(DebugAssetCatalog.HasGlass("debug.geo.window"));
-    Assert.False(DebugAssetCatalog.HasGlass("debug.geo.door"));
-    Assert.NotEqual(DebugAssetCatalog.DoorFrameColor, DebugAssetCatalog.ThresholdColor);
-    Assert.Equal(DebugAssetCatalog.ThresholdColor, DebugAssetCatalog.SillColor("debug.geo.door"));
-    Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.SillColor("debug.geo.window"));
-    Assert.Equal(LevelRealColors.Error, DebugAssetCatalog.SillColor("debug.geo.wall"));
-  }
-
-  /// <summary>
-  /// Parts of a wide window are windows like a lone one: opening pieces with glass and the window frame color.
-  /// </summary>
-  [Theory]
-  [InlineData("debug.geo.window.left")]
-  [InlineData("debug.geo.window.middle")]
-  [InlineData("debug.geo.window.right")]
-  public void OpeningPieces_WindowParts_AreWindows(string key)
-  {
-    // Act + Assert: Classified, glazed and colored as a window.
-    Assert.True(DebugAssetCatalog.IsOpeningPiece(key));
-    Assert.True(DebugAssetCatalog.HasGlass(key));
-    Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.FrameColor(key));
-    Assert.Equal(DebugAssetCatalog.WindowFrameColor, DebugAssetCatalog.SillColor(key));
-  }
-
-  /// <summary>
-  /// Joined sides follow the key: left part at max U, right part at min U, middle part at both; others none.
-  /// </summary>
-  [Theory]
-  [InlineData("debug.geo.window.left", EnJoinedSides.MaxU)]
-  [InlineData("debug.geo.window.middle", EnJoinedSides.MinU | EnJoinedSides.MaxU)]
-  [InlineData("debug.geo.window.right", EnJoinedSides.MinU)]
-  [InlineData("debug.geo.window", EnJoinedSides.None)]
-  [InlineData("debug.geo.door", EnJoinedSides.None)]
-  [InlineData("debug.geo.wall", EnJoinedSides.None)]
-  public void JoinedSides_PerKey(string key, EnJoinedSides expected)
-  {
-    // Act + Assert: Sides decoded from the key.
-    Assert.Equal(expected, DebugAssetCatalog.JoinedSides(key));
-  }
-
-  /// <summary>
   /// Entity colors: every distinct kind of entity has its own color; lamps share one; unknown is magenta.
   /// </summary>
   [Fact]

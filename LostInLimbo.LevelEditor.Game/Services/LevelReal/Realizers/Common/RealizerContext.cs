@@ -32,6 +32,9 @@ public sealed class RealizerContext
   /// <summary>Gets the material cache.</summary>
   private readonly Func<LevelMaterials> _materials;
 
+  /// <summary>Index of the doors and windows of the map, shared by all chunks of a draw.</summary>
+  private readonly Lazy<OpeningPieceIndex> _openings;
+
   /// <summary>Chunk entity; null until first requested.</summary>
   private Entity? _chunkEntity;
 
@@ -45,13 +48,16 @@ public sealed class RealizerContext
   /// <param name="meshes">Gets the shared meshes.</param>
   /// <param name="materials">Gets the material cache.</param>
   /// <param name="catalog">Theme catalog of the drawn world; null when it has none.</param>
+  /// <param name="openings">Index of the doors and windows of the drawn map; made on first use.</param>
   /// <exception cref="ArgumentNullException">An argument other than <paramref name="catalog"/> is null.</exception>
-  public RealizerContext(Func<Entity> createChunkEntity, Func<LevelMeshes> meshes, Func<LevelMaterials> materials, ThmCatalog? catalog)
+  public RealizerContext(Func<Entity> createChunkEntity, Func<LevelMeshes> meshes, Func<LevelMaterials> materials, ThmCatalog? catalog,
+                         Lazy<OpeningPieceIndex> openings)
   {
     _createChunkEntity = createChunkEntity ?? throw new ArgumentNullException(nameof(createChunkEntity));
     _meshes = meshes ?? throw new ArgumentNullException(nameof(meshes));
     _materials = materials ?? throw new ArgumentNullException(nameof(materials));
     Catalog = catalog;
+    _openings = openings ?? throw new ArgumentNullException(nameof(openings));
   }
 
   /// <summary>Entity of the chunk; piece entities go under it. Created on first get.</summary>
@@ -65,6 +71,9 @@ public sealed class RealizerContext
   /// Not the catalog of new runs: a loaded world brings its own.
   /// </summary>
   public ThmCatalog? Catalog { get; }
+
+  /// <summary>Tells what the parts of doors and windows belong to, whichever chunk their other pieces lie in.</summary>
+  public OpeningPieceIndex Openings => _openings.Value;
 
   /// <summary>
   /// Looks up the asset of a piece in the drawn world's catalog.
