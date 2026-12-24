@@ -46,7 +46,7 @@ public static class BoxLayout
     {
       case EnThmAssetKind.Opening or EnThmAssetKind.OpeningPart:
         if (!OpeningPieceReader.TryRead(map, openings, pieceIndex, asset, out OpeningPieceData? opening, out problem)) return false;
-        shape = OpeningLayout.Layout(opening, piece.Scale);
+        shape = OpeningLayout.Layout(opening, piece.Scale) with { IsDoorLeaf = IsDoorLeaf(map, opening) };
         return true;
       case EnThmAssetKind.Seam:
         if (!SeamPieceReader.TryRead(map, piece, asset, out SeamPieceData? seam, out problem)) return false;
@@ -87,6 +87,13 @@ public static class BoxLayout
     (EnPieceSides minSide, EnPieceSides maxSide) = isThreshold ? (EnPieceSides.MinY, EnPieceSides.MaxY) : (EnPieceSides.MinZ, EnPieceSides.MaxZ);
     return new PieceShape([new ShapeBox(data.MinMaterial, min, middleMax, below | maxSide), new ShapeBox(data.MaxMaterial, middleMin, max, below | minSide)], Glass: null);
   }
+
+  /// <summary>
+  /// Whether a piece is a leaf of a door: a part of a doorway that the game may move. It fills a box, its own or the clear area;
+  /// a frame or strips along the edges are no leaf.
+  /// </summary>
+  private static bool IsDoorLeaf(LilMap map, OpeningPieceData data) =>
+    data.Moves && (data.Box != null || data.Anchor != null) && map.Openings[data.OpeningId - 1].Kind == EnOpeningKind.Doorway;
 
   /// <summary>A shape of one box.</summary>
   private static PieceShape Layout(PieceBox box, string material) => new([new ShapeBox(material, box.Min, box.Max)], Glass: null);

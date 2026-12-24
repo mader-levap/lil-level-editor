@@ -96,7 +96,7 @@ parent.AddChild(entity);                       // or scene.Entities.Add(entity)
 ```
 
 - **Cleanup:** removing an entity from the scene (`entity.Scene = null`, or removing its parent) removes its children too. GPU buffers of models generated at runtime are ours: keep a list and `Dispose()` them when the service shuts down (the spike does this). The shared unit cube lives as long as the service.
-- Glass and overlay geometry: set `ModelComponent.IsShadowCaster = false`.
+- Glass, overlay geometry and the bodies of lamps: set `ModelComponent.IsShadowCaster = false`.
 - Notch fillers whose finishes differ use `LevelMeshes.UnitCubeByAxis`: Stride's cube data regrouped into three meshes (`MaterialIndex` 0–2) sharing one vertex and index buffer; each entity overrides `Materials[0..2]`. Slots follow **library** axes: 0 = X (Stride X), 1 = Y (Stride Z), 2 = Z (Stride Y).
 - Window glass is a flat two-sided pane (`PlaneProceduralModel { Normal = UpZ, GenerateBackFace = true }`), not a cube: a cube's end faces add a translucent layer where the panes of a wide window (joined openings) meet, which shows as a seam.
 
@@ -110,7 +110,13 @@ new LightComponent { Type = new LightAmbient { Color = new ColorRgbProvider(Colo
 
 - A spot light shines along its entity's **local −Z**. For "along local +Y" (wall lamp in library frame → Stride frame), rotate the light child so that −Z maps onto the lamp's forward axis. Pointing down is `Quaternion.RotationX(-MathUtil.PiOverTwo)`.
 - Angles are in degrees. `Radius` / `Range` limit the light, which matters for the clustered renderer.
-- Shadows are **off** by default (`Shadow.Enabled = false`). Keep them off for the debug room (cheaper; cube shadows of many small lights cost a lot).
+- **Lamps cast shadows** (`PlaceholderRealizer.CreateLight`; both placeholder realizers use it). In Stride they are off by default. What was found out:
+  - Point lights need `LightPointShadowMapType.CubeMap`. The other type, `DualParaboloid`, bends straight edges, which shows on large walls with few vertices.
+  - **`NormalOffsetScale` 40** instead of 10. The unit is 2 / 4096 m, so the default moves a surface by 5 mm at most, while a texel of the map covers about 12 mm at 3 m: walls that a lamp shines along get stripes. From about 60 on, thin dark lines appear where two sides of the cube meet. The wider filters (5×5, 7×7) need more offset, so the filter is 3×3.
+  - **`DepthBias` has another unit for each kind of light.** For a cube map it is in meters (0.03 is used). For a spot light it is subtracted from the projected depth, whose near plane is fixed at 1 cm: a bias `b` makes a surface at distance `d` lit unless something is closer to the light than `d · 0.01 / (0.01 + b)`. The default of 0.01 thus loses all shadows of things past half the way. 0.0001 is used, which is 1 % of the distance.
+  - **All shadow maps share one texture of 4096².** At `Medium`, a side has at most 512², less when the light covers little of the screen. Besides the sun's cascades, about 8 point lights in view fit at full size. Lights that find no room shine without shadows. Lights out of view take none.
+  - A lamp's body casts no shadows, as its bulb often lies inside it. Pieces that aren't entities keep casting them; a light inside the box of such an asset casts none (`LightReader`).
+  - Cost, measured at 1920 × 1080 in one room: 0.4 to 0.8 ms per frame for each lamp. Size, filter and bias make no difference.
 - The compositor already has `LightClusteredPointSpotGroupRenderer` and the point, spot and ambient renderers. A room-sized number of lamps needs no change.
 - **Scene lighting:** the scene's sky light and sun are on in daylight and off in the dark void, where only the level's lamps and its weak ambient light are left. `SceneLightingService` (`Services/Lighting/`) switches them, together with the background and the exposure.
 - **Switching a background:** Stride draws the first enabled `BackgroundComponent` it finds, so of several in a scene only one may be enabled.
@@ -309,6 +315,7 @@ All of it is real code since P7: `LevelMaterials.GetTextured` builds the materia
   ```
 
 - The same lengths give a shader the size of each instance, without data of its own: `1 / length(streams.tangentToWorld[0])` is the width. `WorldTiling` finds the middle of strips with it, to move their pattern to the nearest line.
+- An image can also be fitted to each instance instead of following the world position: `streams.TexCoord` runs from 0 to 1 over the rectangle. `WorldTiling` returns it when `TextureSize` is 0, for the panels of doors. Being a parameter of the material, this needs no shader of its own.
 - **Don't inherit `Texturing` to get `TexCoord` next to `DynamicSampler`.** Its own `Sampler` replaces the wrapping one, and every tiled texture is stretched beyond its first repeat, without an error. `DynamicTextureStream<TEXCOORD0>` gives only the coordinates.
 - Averaged normals in mipmaps needn't be normalized again: the images are equal, since the shader normalizes the result.
 

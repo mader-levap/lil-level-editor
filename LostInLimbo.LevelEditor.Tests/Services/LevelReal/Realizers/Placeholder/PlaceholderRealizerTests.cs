@@ -2,6 +2,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
@@ -218,7 +219,6 @@ public sealed class PlaceholderRealizerTests
 
   /// <summary>
   /// A light becomes a point light, or a spot light that shines in its direction and fades over the outer fifth of its cone.
-  /// Neither casts shadows.
   /// </summary>
   /// <param name="x">Direction of the cone along X.</param>
   /// <param name="y">Along Y.</param>
@@ -234,7 +234,7 @@ public sealed class PlaceholderRealizerTests
     // Arrange
     var direction = new Vector3(x, y, z);
     bool isSpot = direction != Vector3.Zero;
-    var data = new LightData(new Vector3(1, 2, 3), new Color(255, 0, 0), 5, 6, isSpot ? new LightCone(direction, 60) : null);
+    var data = new LightData(new Vector3(1, 2, 3), new Color(255, 0, 0), 5, 6, isSpot ? new LightCone(direction, 60) : null, true);
 
     // Act
     Entity entity = PlaceholderRealizer.CreateLight("test", data);
@@ -243,7 +243,7 @@ public sealed class PlaceholderRealizerTests
     var light = entity.Get<LightComponent>();
     Assert.Equal((data.Position, data.Intensity), (entity.Transform.Position, light.Intensity));
     var direct = Assert.IsAssignableFrom<IDirectLight>(light.Type);
-    Assert.False(direct.Shadow?.Enabled ?? false, "It casts shadows.");
+    Assert.True(direct.Shadow is { Enabled: true }, "It casts no shadows.");
     if (!isSpot)
     {
       Assert.Equal(5.0f, Assert.IsType<LightPoint>(light.Type).Radius);
@@ -254,6 +254,53 @@ public sealed class PlaceholderRealizerTests
     Assert.Equal(48.0f, spot.AngleInner, 1e-3f);
     Vector3 shines = Vector3.Transform(LightProcessor.DefaultDirection, entity.Transform.Rotation);
     Assert.True(Vector3.Distance(direction, shines) < 1e-5f, $"It shines toward {shines}.");
+  }
+
+  /// <summary>
+  /// A light casts shadows only when it says so. A point light uses a cube map, as the other kind bends the shadows of large
+  /// walls. A spot light needs a far smaller depth bias, as Stride counts it in another unit.
+  /// </summary>
+  /// <param name="isSpot">Spot light (true) or point light (false).</param>
+  /// <param name="castsShadows">Whether the light says it casts shadows.</param>
+  [Theory]
+  [InlineData(false, true)]
+  [InlineData(false, false)]
+  [InlineData(true, true)]
+  [InlineData(true, false)]
+  public void CreateLight_CastsShadows_AsTheLightSays(bool isSpot, bool castsShadows)
+  {
+    // Arrange
+    var data = new LightData(Vector3.Zero, Color.White, 5, 6, isSpot ? new LightCone(Vector3.UnitX, 60) : null, castsShadows);
+
+    // Act
+    Entity entity = PlaceholderRealizer.CreateLight("test", data);
+
+    // Assert
+    LightShadowMap shadow = Assert.IsAssignableFrom<IDirectLight>(entity.Get<LightComponent>().Type).Shadow;
+    Assert.True(castsShadows == shadow.Enabled, $"Shadows are enabled: {shadow.Enabled}.");
+    if (!isSpot) Assert.Equal(LightPointShadowMapType.CubeMap, Assert.IsType<LightPointShadowMap>(shadow).Type);
+    float bias = shadow.BiasParameters.DepthBias;
+    Assert.True(isSpot ? bias is > 0.0f and < 0.001f : bias is >= 0.01f and < 0.1f, $"The depth bias is {bias}.");
+  }
+
+  /// <summary>
+  /// No part of an entity that gives light casts shadows, as they would swallow its light; those of any other entity do.
+  /// </summary>
+  /// <param name="givesLight">Whether the entity gives light.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void LetLightOut_EntityWithTwoParts_CastsShadowsUnlessItGivesLight(bool givesLight)
+  {
+    // Arrange
+    var entity = new Entity("test");
+    for (int index = 0; index < 2; index++) entity.AddChild(new Entity($"Part {index}") { new ModelComponent() });
+
+    // Act
+    PlaceholderRealizer.LetLightOut(entity, new EntityLook(givesLight ? EnMaterialKind.Emissive : EnMaterialKind.Standard, Color.White, Color.Gray));
+
+    // Assert
+    Assert.All(entity.GetChildren(), part => Assert.True(part.Get<ModelComponent>().IsShadowCaster != givesLight, $"{part.Name} is wrong."));
   }
 
   /// <summary>

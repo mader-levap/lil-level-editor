@@ -31,7 +31,7 @@ public static class ShapeRectangles
   private static readonly EnDimension[] Axes = [EnDimension.X, EnDimension.Y, EnDimension.Z];
 
   /// <summary>
-  /// Adds a piece: the sides of its boxes that aren't covered.
+  /// Adds a piece: the sides of its boxes that aren't covered, or a door's leaf as <see cref="DoorLeafRectangles"/> draws it.
   /// </summary>
   /// <param name="target">Receives the rectangles.</param>
   /// <param name="piece">The piece.</param>
@@ -45,6 +45,7 @@ public static class ShapeRectangles
     ArgumentNullException.ThrowIfNull(target);
     ArgumentNullException.ThrowIfNull(piece);
     ArgumentNullException.ThrowIfNull(shape);
+    if (shape.IsDoorLeaf) return DoorLeafRectangles.TryAdd(target, piece, shape);
     foreach (ShapeBox box in shape.Boxes)
       if (!BoxSides.CanConvert(box.ToStride(piece))) return false;
 

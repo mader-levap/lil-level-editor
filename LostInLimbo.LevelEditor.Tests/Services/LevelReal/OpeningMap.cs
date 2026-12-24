@@ -62,12 +62,13 @@ internal sealed class OpeningMap
   /// <param name="thickness">Thickness of its wall, meters.</param>
   /// <param name="variant">Look of all its pieces.</param>
   /// <param name="named">Asset the opening itself names; null for the theme's default.</param>
+  /// <param name="kind">What the opening is.</param>
   /// <returns>Id of the opening and the indices of its pieces.</returns>
   public (int Id, int[] Pieces) AddOpening(string key, LilPoint cell, EnDimension axis = EnDimension.Y, bool isTowardPlus = false, float thickness = 0.2f,
-                                           int variant = 0, string? named = null)
+                                           int variant = 0, string? named = null, EnOpeningKind kind = EnOpeningKind.Hole)
   {
     ThmAsset model = Catalog.Assets.Assets[key];
-    int id = AddBareOpening(cell, axis, isTowardPlus, thickness, named);
+    int id = AddBareOpening(cell, axis, isTowardPlus, thickness, named, kind);
     var pieces = new List<int> { AddPiece(id, key, PivotOf(model, cell, axis, isTowardPlus, thickness, model.Place, null), RotationOf(axis, isTowardPlus, model.Place), variant: variant) };
     foreach (ThmOpeningComponent component in model.Components)
     {
@@ -86,8 +87,10 @@ internal sealed class OpeningMap
   /// <param name="isTowardPlus">Whether its front looks toward plus.</param>
   /// <param name="thickness">Thickness of its wall, meters.</param>
   /// <param name="named">Asset it names; null for the theme's default.</param>
+  /// <param name="kind">What it is.</param>
   /// <returns>Its id.</returns>
-  public int AddBareOpening(LilPoint cell, EnDimension axis = EnDimension.Y, bool isTowardPlus = false, float thickness = 0.2f, string? named = null)
+  public int AddBareOpening(LilPoint cell, EnDimension axis = EnDimension.Y, bool isTowardPlus = false, float thickness = 0.2f, string? named = null,
+                            EnOpeningKind kind = EnOpeningKind.Hole)
   {
     string typeKey = $"test.wall{(int)MathF.Round(thickness * 1000)}";
     if (!Editor.TryGetBoundaryType(typeKey, out ushort wall))
@@ -108,7 +111,7 @@ internal sealed class OpeningMap
     Editor.FillFaces(_space, rect, new LilFace(wall, 0, 0, 0));
     return Editor.AddOpening(new LilOpeningSpec
     {
-      SpaceId = _space, Rect = rect, Kind = EnOpeningKind.Hole, Front = isTowardPlus ? EnFaceSide.B : EnFaceSide.A, Asset = named,
+      SpaceId = _space, Rect = rect, Kind = kind, Front = isTowardPlus ? EnFaceSide.B : EnFaceSide.A, Asset = named,
     });
   }
 

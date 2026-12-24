@@ -106,6 +106,39 @@ public sealed class LightReaderTests
   }
 
   /// <summary>
+  /// A light casts shadows, except one inside the box of an asset that isn't an entity: that body blocks light, and would
+  /// block all of it. A light on the box's side counts as inside.
+  /// </summary>
+  /// <param name="key">Asset with a light.</param>
+  /// <param name="hasBox">Whether the asset has a box, from (−1, −1, −1) to (1, 1, 1).</param>
+  /// <param name="height">Height of the light above the box's middle, meters.</param>
+  /// <param name="expected">Whether it casts shadows.</param>
+  [Theory]
+  [InlineData(TestCatalogs.RampKey, true, 0.0f, false)]
+  [InlineData(TestCatalogs.RampKey, true, 1.0f, false)]
+  [InlineData(TestCatalogs.RampKey, true, 1.1f, true)]
+  [InlineData(TestCatalogs.RampKey, false, 0.0f, true)]
+  [InlineData(TestCatalogs.LampKey, true, 0.0f, true)]
+  [InlineData(TestCatalogs.SpotLampKey, true, 0.0f, true)]
+  [InlineData(TestCatalogs.LampKey, true, 1.1f, true)]
+  public void TryRead_LightInsideOrOutsideItsBody_CastsShadowsWhenItGetsOut(string key, bool hasBox, float height, bool expected)
+  {
+    // Arrange
+    ThmAsset asset = Asset(key);
+    asset = asset with
+    {
+      BoxMin = hasBox ? new NumVector3(-1, -1, -1) : null, BoxMax = hasBox ? new NumVector3(1, 1, 1) : null, Light = asset.Light! with { Offset = new NumVector3(0, 0, height) },
+    };
+
+    // Act: The piece is moved, turned and stretched, which must not matter.
+    Assert.True(LightReader.TryRead(Turned, asset, out LightData? light, out string? problem), problem);
+
+    // Assert
+    Assert.NotNull(light);
+    Assert.True(expected == light.CastsShadows, $"It casts shadows: {light.CastsShadows}.");
+  }
+
+  /// <summary>
   /// The lamps of the debug catalog shine from their bulbs: near the top of a standing lamp, just below one on the ceiling and
   /// just before one on a wall.
   /// </summary>
@@ -134,5 +167,6 @@ public sealed class LightReaderTests
     Assert.NotNull(light);
     AssertNear(LevelCoordinates.ToStridePosition(expected), light.Position);
     Assert.Equal((new Color(255, 214, 170), 4.0f, 3.0f), (light.Color, light.Range, light.Intensity));
+    Assert.True(light.CastsShadows, "It casts no shadows.");
   }
 }

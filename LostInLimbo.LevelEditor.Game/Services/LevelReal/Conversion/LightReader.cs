@@ -16,7 +16,10 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="Range">How far it reaches, meters.</param>
 /// <param name="Intensity">Its brightness, in Stride's unit.</param>
 /// <param name="Cone">Its cone; null when it shines in all directions.</param>
-public sealed record LightData(Vector3 Position, Color Color, float Range, float Intensity, LightCone? Cone);
+/// <param name="CastsShadows">
+/// Whether things block it. False when it lies inside a body that casts shadows and would swallow it all.
+/// </param>
+public sealed record LightData(Vector3 Position, Color Color, float Range, float Intensity, LightCone? Cone, bool CastsShadows);
 
 /// <summary>
 /// Cone of a spot light.
@@ -29,6 +32,10 @@ public sealed record LightCone(Vector3 Direction, float Angle);
 /// Reads the light that the asset of a piece describes. Engine-free: the shell makes the light. One that makes no sense is
 /// reported with a reason, as the catalog of a loaded world may never have been checked.
 /// </summary>
+/// <remarks>
+/// A bulb often lies inside its lamp's box. The body of an entity that gives light therefore casts no shadows. Anything else
+/// does also with a light, as walls must stay tight around it; there, a light inside the asset's box casts none.
+/// </remarks>
 public static class LightReader
 {
   /// <summary>Stride's intensity for a light of the catalog's brightness 1, a household bulb.</summary>
@@ -85,9 +92,13 @@ public static class LightReader
     }
 
     if (source.Range > 0.0f && source.Intensity > 0.0f)
-      light = new LightData(LevelCoordinates.ToStridePosition(position), color, source.Range, source.Intensity * IntensityOfBulb, cone);
+      light = new LightData(LevelCoordinates.ToStridePosition(position), color, source.Range, source.Intensity * IntensityOfBulb, cone, asset.Kind == EnThmAssetKind.Entity || !IsInBox(asset, source.Offset));
     return true;
   }
+
+  /// <summary>Whether a point lies in or on the box of an asset that has one.</summary>
+  private static bool IsInBox(ThmAsset asset, NumVector3 point) =>
+    asset is { BoxMin: { } min, BoxMax: { } max } && NumVector3.Clamp(point, min, max) == point;
 
   /// <summary>Whether a value is finite and not below 0.</summary>
   private static bool IsAmount(float value) => float.IsFinite(value) && value >= 0.0f;

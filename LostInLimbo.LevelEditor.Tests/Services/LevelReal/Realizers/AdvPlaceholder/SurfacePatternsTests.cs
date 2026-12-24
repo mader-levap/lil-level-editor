@@ -25,6 +25,9 @@ public sealed class SurfacePatternsTests
   /// <summary>Surface keys of step edges and rungs in the debug catalog's materials, as the realizer makes them.</summary>
   private const string Edge = SurfacePatterns.StairsKey + "|edge", Rung = SurfacePatterns.LadderKey + "|rung";
 
+  /// <summary>Surface key of the faces of a leaf in the material of the debug catalog's door.</summary>
+  private const string Panel = SurfacePatterns.DoorKey + "|panel";
+
   /// <summary>Surfaces of features.</summary>
   private static readonly string[] FeatureSurfaces = [SurfacePatterns.StairsKey, Edge, SurfacePatterns.LadderKey, Rung];
 
@@ -158,6 +161,48 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
+  /// The faces of a leaf are panelled in any material, once on each rectangle, and a little lighter than the material itself, so
+  /// that the leaf stands out from its frame.
+  /// </summary>
+  [Fact]
+  public void PanelOf_FollowsTheMaterial()
+  {
+    // Arrange
+    ThmCatalog debug = DebugThemeCatalog.Create();
+
+    // Act + Assert: One pattern for any material, also for none, fitted to its rectangles.
+    Assert.Equal(Panel, SurfacePatterns.PanelOf(SurfacePatterns.DoorKey));
+    Assert.All([SurfacePatterns.DoorKey, TestCatalogs.Concrete, ""], key => Assert.Equal(("DoorPanel.png", 0.0f), (SurfacePatterns.Of(SurfacePatterns.PanelOf(key)).File, SurfacePatterns.Of(SurfacePatterns.PanelOf(key)).SizeMetres)));
+
+    // Assert: A quarter lighter than the frame, and than (100, 110, 120).
+    Assert.Equal(new Color(90, 60, 35), SurfacePatterns.TintOf(SurfacePatterns.DoorKey, debug));
+    Assert.Equal(new Color(112, 75, 44), SurfacePatterns.TintOf(Panel, debug));
+    Assert.Equal(new Color(125, 138, 150), SurfacePatterns.TintOf(SurfacePatterns.PanelOf(TestCatalogs.Concrete), TestCatalogs.Surfaces()));
+  }
+
+  /// <summary>
+  /// Parts of a leaf lie above and beside one another, so the panel's image goes on where it ends: rows and columns at opposite
+  /// ends are as alike as neighbors.
+  /// </summary>
+  [Fact]
+  public void Panel_ContinuesAcrossItsEdges()
+  {
+    // Arrange
+    MipmapLevel image = Read(SurfacePatterns.Of(Panel), EnPatternMap.Color);
+    int last = image.Width - 1;
+    int Grey(int x, int y) => image.Pixels[y * image.Width + x].R;
+
+    // Act: Average difference between two rows or columns.
+    double Rows(int one, int other) => Enumerable.Range(0, image.Width).Average(x => Math.Abs(Grey(x, one) - Grey(x, other)));
+    double Columns(int one, int other) => Enumerable.Range(0, image.Width).Average(y => Math.Abs(Grey(one, y) - Grey(other, y)));
+
+    // Assert: Hardly more at the edges than beside them.
+    const double allowed = 3.0;
+    Assert.True(Rows(0, last) <= Rows(0, 1) + allowed, $"Rows at the edges differ by {Rows(0, last):0.0}, neighbours by {Rows(0, 1):0.0}.");
+    Assert.True(Columns(0, last) <= Columns(0, 1) + allowed, $"Columns at the edges differ by {Columns(0, last):0.0}, neighbours by {Columns(0, 1):0.0}.");
+  }
+
+  /// <summary>
   /// The ladder is mostly paint, on average in the ladder's color, with some spots of brighter, bare metal.
   /// </summary>
   /// <param name="surfaceKey">Surface of the ladder.</param>
@@ -241,14 +286,15 @@ public sealed class SurfacePatternsTests
   public void Of_OtherFinishes_ArePlain(string finishKey) => Assert.Same(SurfacePatterns.Plain, SurfacePatterns.Of(finishKey));
 
   /// <summary>
-  /// Every size fits into a chunk a whole number of times.
+  /// Every size fits into a chunk a whole number of times. Only the panels of doors have none, as they are fitted.
   /// </summary>
   [Fact]
   public void All_SizesDivideAChunk()
   {
     // Assert: All patterns are there, and each size divides a chunk.
-    Assert.Equal(RoomFinishes.Length + FeatureSurfaces.Length + OpeningSurfaces.Length + 1, SurfacePatterns.All.Count);
-    Assert.All(SurfacePatterns.All, pattern =>
+    Assert.Equal(RoomFinishes.Length + FeatureSurfaces.Length + OpeningSurfaces.Length + 2, SurfacePatterns.All.Count);
+    Assert.Equal([SurfacePatterns.Of(Panel)], SurfacePatterns.All.Where(pattern => pattern.SizeMetres == 0));
+    Assert.All(SurfacePatterns.All.Where(pattern => pattern != SurfacePatterns.Of(Panel)), pattern =>
     {
       Assert.True(pattern.SizeMetres > 0, $"{pattern.File}: size {pattern.SizeMetres}.");
       Assert.True(ChunkSize % pattern.SizeMetres == 0, $"{pattern.File}: size {pattern.SizeMetres} doesn't divide {ChunkSize}.");

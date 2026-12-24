@@ -2,10 +2,12 @@ using System.Collections.Generic;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using Stride.Engine;
+using Stride.Rendering;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
@@ -80,11 +82,17 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     foreach ((string surfaceKey, List<LevelRectangle> group) in rectangles.BySurface)
     {
       string name = surfaceKey.Length > 0 ? surfaceKey : "(no finish)";
-      SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
-      context.SpawnRectangles(context.ChunkEntity, name, group,
-                              context.Materials.GetTextured(pattern.File, pattern.SizeMetres, SurfacePatterns.TintOf(surfaceKey, context.Catalog), pattern.LineSpacing));
+      context.SpawnRectangles(context.ChunkEntity, name, group, MaterialOf(context, surfaceKey));
     }
     _placeholder.FinishChunk(context);
+  }
+
+  /// <summary>Gets the engine material of a surface: flat for the handles of doors, a tinted pattern for everything else.</summary>
+  private static Material MaterialOf(RealizerContext context, string surfaceKey)
+  {
+    if (surfaceKey == SurfacePatterns.HandleKey) return context.Materials.Get(EnMaterialKind.Standard, SurfacePatterns.HandleColor);
+    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
+    return context.Materials.GetTextured(pattern.File, pattern.SizeMetres, SurfacePatterns.TintOf(surfaceKey, context.Catalog), pattern.LineSpacing);
   }
 
   /// <inheritdoc />

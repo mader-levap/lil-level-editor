@@ -199,7 +199,7 @@ public sealed class AdvPlaceholderRealizerTests
   {
     // Arrange
     var doors = new OpeningMap();
-    (int opening, int[] pieces) = doors.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0));
+    (int opening, int[] pieces) = doors.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0), kind: EnOpeningKind.Doorway);
     int threshold = doors.AddPiece(opening, TestCatalogs.ThresholdKey, NumVector3.Zero);
 
     foreach ((int index, string kind) in new[] { (pieces[0], "opening"), (pieces[1], "opening part"), (pieces[3], "opening part"), (threshold, "threshold") })

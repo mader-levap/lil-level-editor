@@ -7,7 +7,6 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
-using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector2 = System.Numerics.Vector2;
 using NumVector3 = System.Numerics.Vector3;
@@ -21,20 +20,10 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlacehol
 public sealed class ShapeRectanglesTests
 {
   /// <summary>Lengths that rounding may add, meters.</summary>
-  private const float Slack = 1e-4f;
-
-  /// <summary>Pivot of the test pieces.</summary>
-  private static readonly NumVector3 Pivot = new(2, 3, 4);
+  private const float Slack = DrawnRectangle.Slack;
 
   /// <summary>The three axes.</summary>
   private static readonly NumVector3[] Axes = [NumVector3.UnitX, NumVector3.UnitY, NumVector3.UnitZ];
-
-  /// <summary>A drawn rectangle in the piece's frame.</summary>
-  /// <param name="SurfaceKey">Its surface.</param>
-  /// <param name="Min">Minimum corner.</param>
-  /// <param name="Max">Maximum corner.</param>
-  /// <param name="Normal">Direction it faces.</param>
-  private sealed record Drawn(string SurfaceKey, NumVector3 Min, NumVector3 Max, NumVector3 Normal);
 
   /// <summary>
   /// The kinds of pieces in walls of every thickness, wooden (with grain) or plain: name, whether wooden, axis, thickness.
@@ -75,35 +64,6 @@ public sealed class ShapeRectanglesTests
     };
   }
 
-  /// <summary>Collects a shape's rectangles in the piece's frame.</summary>
-  private static Drawn[] Draw(PieceShape shape, EnDimension axis)
-  {
-    NumQuaternion rotation = PanelMap.HalfPanelRotation(axis, true), back = NumQuaternion.Conjugate(rotation);
-    var rectangles = new ChunkRectangles();
-    Assert.True(ShapeRectangles.TryAdd(rectangles, new LilPiece { Position = Pivot, Rotation = rotation, Scale = NumVector3.One }, shape), "Refused.");
-    return rectangles.BySurface.SelectMany(group => group.Value, (group, rectangle) =>
-    {
-      BoundingBox bounds = rectangle.Bounds;
-      NumVector3 one = NumVector3.Transform(ToLibrary(bounds.Minimum) - Pivot, back), other = NumVector3.Transform(ToLibrary(bounds.Maximum) - Pivot, back);
-      NumVector3 normal = NumVector3.Transform(ToLibrary(rectangle.Normal), back);
-      return new Drawn(group.Key, NumVector3.Min(one, other), NumVector3.Max(one, other), new NumVector3(MathF.Round(normal.X), MathF.Round(normal.Y), MathF.Round(normal.Z)));
-    }).ToArray();
-
-    // Stride (x, y, z) = library (x, z, -y).
-    static NumVector3 ToLibrary(Vector3 point) => new(point.X, -point.Z, point.Y);
-  }
-
-  /// <summary>Whether a point lies in or on a box.</summary>
-  private static bool IsWithin(NumVector3 point, NumVector3 min, NumVector3 max) => Enumerable.Range(0, 3).All(axis => point[axis] >= min[axis] - Slack && point[axis] <= max[axis] + Slack);
-
-  /// <summary>Whether two rectangles face the same way on one plane and overlap in more than an edge.</summary>
-  private static bool IsOver(Drawn one, Drawn other)
-  {
-    if (one.Normal != other.Normal || MathF.Abs(NumVector3.Dot(one.Min - other.Min, one.Normal)) > Slack) return false;
-    NumVector3 overlap = NumVector3.Min(one.Max, other.Max) - NumVector3.Max(one.Min, other.Min);
-    return Enumerable.Range(0, 3).All(axis => one.Normal[axis] != 0 || overlap[axis] > Slack);
-  }
-
   /// <summary>
   /// Every spot of a box's surface that doesn't lie against another box is drawn in the box's material, except for the underside
   /// of a seam, which lies on its surface. Everything drawn lies on the surface of a box, or just below it behind a joint.
@@ -116,7 +76,7 @@ public sealed class ShapeRectanglesTests
     PieceShape shape = ShapeOf(piece, isWooden, thickness);
 
     // Act
-    Drawn[] drawn = Draw(shape, axis);
+    DrawnRectangle[] drawn = DrawnRectangle.Of(shape, axis);
 
     // Assert: No spot is missing.
     const int steps = 11;
@@ -128,10 +88,10 @@ public sealed class ShapeRectanglesTests
           float along = (step % steps + 0.5f) / steps, across = (step / steps + 0.5f) / steps;
           NumVector3 share = normal.X != 0 ? new NumVector3(0, along, across) : normal.Y != 0 ? new NumVector3(along, 0, across) : new NumVector3(along, across, 0);
           NumVector3 spot = box.Min + (box.Max - box.Min) * (share + NumVector3.Max(normal, NumVector3.Zero));
-          if (shape.Boxes.Any(other => other != box && IsWithin(spot + normal * 2 * Slack, other.Min, other.Max))) continue;
+          if (shape.Boxes.Any(other => other != box && DrawnRectangle.IsWithin(spot + normal * 2 * Slack, other.Min, other.Max))) continue;
           if (piece == "seam" && normal == -NumVector3.UnitY) continue; // It lies on its surface; checked below.
           looked++;
-          Assert.True(drawn.Any(rectangle => rectangle.SurfaceKey == box.Material && rectangle.Normal == normal && IsWithin(spot, rectangle.Min, rectangle.Max)), $"Nothing at {spot} toward {normal}.");
+          Assert.True(drawn.Any(rectangle => rectangle.SurfaceKey == box.Material && rectangle.Normal == normal && DrawnRectangle.IsWithin(spot, rectangle.Min, rectangle.Max)), $"Nothing at {spot} toward {normal}.");
         }
     Assert.True(looked > 300, $"Only {looked} spots.");
     Assert.False(piece == "seam" && drawn.Any(rectangle => rectangle.Normal == -NumVector3.UnitY), "The underside of the seam was drawn.");
@@ -141,7 +101,7 @@ public sealed class ShapeRectanglesTests
     {
       NumVector3 surface = NumVector3.Dot(rectangle.Normal, NumVector3.One) > 0 ? box.Max : box.Min;
       float below = NumVector3.Dot(surface - rectangle.Min, rectangle.Normal);
-      return IsWithin(rectangle.Min, box.Min, box.Max) && IsWithin(rectangle.Max, box.Min, box.Max) && below > -Slack && below <= ShapeRectangles.JointStep + Slack;
+      return DrawnRectangle.IsWithin(rectangle.Min, box.Min, box.Max) && DrawnRectangle.IsWithin(rectangle.Max, box.Min, box.Max) && below > -Slack && below <= ShapeRectangles.JointStep + Slack;
     }), $"{rectangle} belongs to no box."));
   }
 
@@ -154,13 +114,13 @@ public sealed class ShapeRectanglesTests
   public void TryAdd_NothingFlickers(string piece, bool isWooden, EnDimension axis, float thickness)
   {
     // Act
-    Drawn[] drawn = Draw(ShapeOf(piece, isWooden, thickness), axis);
+    DrawnRectangle[] drawn = DrawnRectangle.Of(ShapeOf(piece, isWooden, thickness), axis);
 
     // Assert: No two that overlap look different.
     for (int one = 0; one < drawn.Length; one++)
       for (int other = 0; other < one; other++)
       {
-        if (!IsOver(drawn[one], drawn[other])) continue;
+        if (!drawn[one].IsOver(drawn[other])) continue;
         NumVector3 from = drawn[one].Min - drawn[other].Min, to = drawn[one].Max - drawn[other].Max;
         int moved = Enumerable.Range(0, 3).Count(at => MathF.Abs(from[at]) > Slack || MathF.Abs(to[at]) > Slack);
         Assert.True(isWooden && drawn[one].SurfaceKey == drawn[other].SurfaceKey && moved <= 1, $"{drawn[one]} and {drawn[other]} flicker.");
@@ -179,9 +139,9 @@ public sealed class ShapeRectanglesTests
     PieceShape shape = ShapeOf(piece, isWooden, thickness);
     int checkedSides = 0;
 
-    foreach (Drawn rectangle in Draw(shape, axis))
+    foreach (DrawnRectangle rectangle in DrawnRectangle.Of(shape, axis))
     {
-      ShapeBox box = shape.Boxes.First(box => IsWithin(rectangle.Min, box.Min, box.Max) && IsWithin(rectangle.Max, box.Min, box.Max));
+      ShapeBox box = shape.Boxes.First(box => DrawnRectangle.IsWithin(rectangle.Min, box.Min, box.Max) && DrawnRectangle.IsWithin(rectangle.Max, box.Min, box.Max));
       NumVector3 whole = box.Max - box.Min, size = rectangle.Max - rectangle.Min, grain = whole.X > whole.Z ? NumVector3.UnitX : NumVector3.UnitZ;
       if (!isWooden || NumVector3.Dot(rectangle.Normal, grain) != 0) continue;
 

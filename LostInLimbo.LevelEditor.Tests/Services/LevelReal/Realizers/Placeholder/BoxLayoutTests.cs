@@ -4,6 +4,8 @@ using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
@@ -13,7 +15,7 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// Headless tests for <see cref="BoxLayout"/>: seams, dressings and features. Doors and windows are covered by
+/// Headless tests for <see cref="BoxLayout"/>: which parts are leaves of doors, seams, dressings and features. Doors and windows are otherwise covered by
 /// <see cref="OpeningLayoutTests"/>.
 /// </summary>
 public sealed class BoxLayoutTests
@@ -27,6 +29,72 @@ public sealed class BoxLayoutTests
     Assert.True(BoxLayout.TryLayout(map.Map, map.Index(), index, map.AssetOf(index), out PieceShape? shape, out string? problem), problem);
     return shape;
   }
+
+  #region Door leaves
+
+  /// <summary>
+  /// The leaves of a door are its movable parts, on the front as on the back. Its frame, its lining and a fixed part aren't.
+  /// </summary>
+  [Fact]
+  public void TryLayout_Doorway_MovablePartsAreLeaves()
+  {
+    // Arrange: A door with two leaves and a fixed bar.
+    var map = new OpeningMap();
+    int[] pieces = map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0), kind: EnOpeningKind.Doorway).Pieces;
+
+    // Act
+    var leaves = pieces.Where(index => Layout(map, index).IsDoorLeaf).ToArray();
+
+    // Assert: The two leaves only.
+    Assert.Equal(new[] { TestCatalogs.LeafKey, TestCatalogs.LeafKey }, leaves.Select(map.KeyOf));
+    Assert.Equal([pieces[3], pieces[4]], leaves);
+  }
+
+  /// <summary>
+  /// What moves in any other opening isn't a door's leaf.
+  /// </summary>
+  [Theory]
+  [InlineData(EnOpeningKind.Hole)]
+  [InlineData(EnOpeningKind.Window)]
+  [InlineData(EnOpeningKind.Hatch)]
+  public void TryLayout_OtherOpening_HasNoLeaves(EnOpeningKind kind)
+  {
+    // Arrange
+    var map = new OpeningMap();
+    EnDimension axis = kind == EnOpeningKind.Hatch ? EnDimension.Z : EnDimension.Y;
+    int[] pieces = map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0), axis, kind: kind).Pieces;
+
+    // Act + Assert
+    Assert.All(pieces, index => Assert.False(Layout(map, index).IsDoorLeaf, $"{map.KeyOf(index)} is a leaf."));
+  }
+
+  /// <summary>
+  /// A movable part with a box of its own is a leaf where that box is. A movable frame is none.
+  /// </summary>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void TryLayout_MovablePart_IsALeafWhenItFillsABox(bool hasBox)
+  {
+    // Arrange: The first leaf loses its anchor, for which it must stand where no other frame is, and may get a box.
+    var map = new OpeningMap();
+    int[] pieces = map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0), kind: EnOpeningKind.Doorway).Pieces;
+    (NumVector3 min, NumVector3 max) = (new(0, -0.035f, 0), new(0.7f, 0.005f, 1.8f));
+    ThmAsset door = map.Catalog.Assets.Assets[TestCatalogs.DoorKey], leaf = map.Catalog.Assets.Assets[TestCatalogs.LeafKey];
+    door = door with { Components = door.Components.Select((component, index) => index == 2 ? component with { Place = EnOpeningPlace.Middle, Anchor = null } : component).ToArray() };
+    if (hasBox) leaf = leaf with { BoxMin = min, BoxMax = max };
+    var assets = new Dictionary<string, ThmAsset>(map.Catalog.Assets.Assets) { [TestCatalogs.DoorKey] = door, [TestCatalogs.LeafKey] = leaf };
+    ThmCatalog catalog = ThmCatalog.Create(map.Catalog.Assets with { Assets = assets }, map.Catalog.Degeneration, []);
+
+    // Act
+    Assert.True(BoxLayout.TryLayout(map.Map, new OpeningPieceIndex(map.Map, catalog), pieces[3], leaf, out PieceShape? shape, out string? problem), problem);
+
+    // Assert
+    Assert.Equal(hasBox, shape.IsDoorLeaf);
+    if (hasBox) Assert.Equal((min, max), (Assert.Single(shape.Boxes).Min, shape.Boxes[0].Max));
+  }
+
+  #endregion
 
   #region Seams
 

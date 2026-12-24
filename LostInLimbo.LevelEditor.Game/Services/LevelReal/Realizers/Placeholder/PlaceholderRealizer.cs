@@ -37,6 +37,27 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <summary>Part of a spot light's cone, from its middle, that is fully lit; the light fades toward the edge.</summary>
   private const float FullyLitShare = 0.8f;
 
+  /// <summary>
+  /// Largest size of a lamp's shadow map. Stride makes it smaller when the light covers little of the screen.
+  /// </summary>
+  private const LightShadowMapSize ShadowSize = LightShadowMapSize.Medium;
+
+  /// <summary>
+  /// How far a surface is moved along its normal before it is compared with a lamp's shadow map, in units of about 0.5 mm and
+  /// less the straighter the light falls on it. Stride's default of 10 leaves stripes on walls a lamp shines along; much more
+  /// draws thin lines where two sides of a cube map meet.
+  /// </summary>
+  private const float ShadowNormalOffset = 40.0f;
+
+  /// <summary>How far a surface is moved toward a point light before it is compared with its shadow map, meters.</summary>
+  private const float PointShadowBias = 0.03f;
+
+  /// <summary>
+  /// The same for a spot light, where Stride takes it from the projected depth: in units of its near plane, 1 cm. So this
+  /// moves a surface by 1 % of its distance; Stride's default of 0.01 loses the shadows of things past half the way.
+  /// </summary>
+  private const float SpotShadowBias = 0.0001f;
+
   /// <summary>The level's ambient light under the root; null while nothing is drawn.</summary>
   private Entity? _ambientLight;
 
@@ -302,6 +323,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
       context.SpawnMesh(entity, "Capsule", meshes.UnitCapsule, LevelEntities.UnitCapsuleHalfExtent, marker.Capsule, material);
       context.SpawnMesh(entity, "Arrow shaft", meshes.UnitCylinder, LevelEntities.UnitHalfExtent, marker.ArrowShaft, material);
       context.SpawnMesh(entity, "Arrow head", meshes.UnitCone, LevelEntities.UnitHalfExtent, marker.ArrowHead, material);
+      LetLightOut(entity, look);
       context.ChunkEntity.AddChild(entity);
       return;
     }
@@ -314,6 +336,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
       {
         context.SpawnBox(entity, $"Panel {index}", shelf.Panels[index], material);
       }
+      LetLightOut(entity, look);
       context.ChunkEntity.AddChild(entity);
       return;
     }
@@ -321,7 +344,20 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     EntityVisual visual = EntityLayout.Layout(piece.Position, piece.Rotation, data);
     context.SpawnBox(entity, "Body", visual.Body, material);
     if (visual.FacingTab != null) context.SpawnBox(entity, "Tab", visual.FacingTab, context.Materials.Get(EnMaterialKind.Standard, look.Tab));
+    LetLightOut(entity, look);
     context.ChunkEntity.AddChild(entity);
+  }
+
+  /// <summary>
+  /// Makes the parts of an entity that gives light cast no shadows: its light may lie inside or close to them, and glowing
+  /// parts are the lamp itself.
+  /// </summary>
+  /// <param name="entity">Entity with the parts as children.</param>
+  /// <param name="look">Its look.</param>
+  public static void LetLightOut(Entity entity, EntityLook look)
+  {
+    if (look.Kind != EnMaterialKind.Emissive) return;
+    foreach (Entity part in entity.GetChildren()) part.Get<ModelComponent>().IsShadowCaster = false;
   }
 
   /// <summary>
@@ -372,7 +408,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   internal static void SpawnLight(RealizerContext context, string key, LightData light) => context.ChunkEntity.AddChild(CreateLight($"{key} light", light));
 
   /// <summary>
-  /// Creates the entity of a light (shadows off).
+  /// Creates the entity of a light.
   /// </summary>
   /// <param name="name">Its name.</param>
   /// <param name="light">The light.</param>
@@ -381,8 +417,14 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   {
     var color = new ColorRgbProvider(light.Color.ToColor3());
     ILight type = light.Cone is { } cone
-      ? new LightSpot { Range = light.Range, AngleInner = cone.Angle * FullyLitShare, AngleOuter = cone.Angle, Color = color, Shadow = { Enabled = false } }
-      : new LightPoint { Radius = light.Range, Color = color, Shadow = { Enabled = false } };
+      ? new LightSpot { Range = light.Range, AngleInner = cone.Angle * FullyLitShare, AngleOuter = cone.Angle, Color = color, Shadow = new LightStandardShadowMap() }
+      : new LightPoint { Radius = light.Range, Color = color, Shadow = new LightPointShadowMap { Type = LightPointShadowMapType.CubeMap } };
+    LightShadowMap shadow = ((IDirectLight)type).Shadow;
+    shadow.Enabled = light.CastsShadows;
+    shadow.Size = ShadowSize;
+    shadow.Filter = new LightShadowMapFilterTypePcf { FilterSize = LightShadowMapFilterTypePcfSize.Filter3x3 };
+    shadow.BiasParameters.DepthBias = light.Cone == null ? PointShadowBias : SpotShadowBias;
+    shadow.BiasParameters.NormalOffsetScale = ShadowNormalOffset;
     var entity = new Entity(name) { new LightComponent { Type = type, Intensity = light.Intensity } };
     entity.Transform.Position = light.Position;
     if (light.Cone != null) entity.Transform.Rotation = Orientation.FromTo(LightProcessor.DefaultDirection, light.Cone.Direction);
