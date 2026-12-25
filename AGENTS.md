@@ -22,11 +22,15 @@ lil-level-editor/
 ├ AGENTS.md                               - This file.
 ├ .mcp.json                               - Registers the lil-editor MCP server (world inspection) for Claude Code.
 ├ README.md, TODO.md                      - Project notes and current tasks.
-├ Directory.Build.props                   - Settings shared by all projects (Stride graphics API).
+├ Directory.Build.props                   - Settings shared by all projects (Stride graphics API, version of LevelGen).
 ├ Bin/                                    - Build output (gitignored).
+├ Art/                                    - Blender files, mirroring Resources/Game/ (gitignored, so a clone doesn't have them).
 ├ Docs/                                   - Project documentation and research notes.
 │  ├ Stride                               - Stride docs: research, lessons learned, tips and other data related to programming with Stride engine.
 │  └ Extra/                               - Extra docs.
+├ LostInLimbo.LevelEditor.AssetGen/       - Command line tool: Blender files with guides, export, Stride assets and checks (see its README.md).
+│  └ Blender/                             - Python scripts that run in Blender.
+├ LostInLimbo.LevelEditor.AssetGen.Tests/ - xUnit tests of the asset tool; one checks the real assets of this repository.
 ├ LostInLimbo.LevelEditor.Game/           - Stride game package: all code, scripts and assets.
 │  ├ LostInLimbo.LevelEditor.Game.sdpkg   - Stride package manifest (asset/resource handling).
 │  ├ Assets/                              - Stride assets, YAML-serialized (.sdscene, .sdmat, .sdtex, ...).
@@ -62,6 +66,7 @@ lil-level-editor/
 - **LostInLimbo.LevelEditor.Game** holds everything game-related. New features (scripts, components, scenes, UI) go here.
 - **LostInLimbo.LevelEditor.Tests** holds xUnit tests for editor code.
 - **LostInLimbo.LevelEditor.Windows** is only the launcher. Do not touch it.
+- **LostInLimbo.LevelEditor.AssetGen** makes assets from the theme catalog. It must not reference the Game project: Stride's asset compiler would run for it, and its checks have to work while assets are wrong.
 - **LostInLimbo.LevelEditor.Mcp** is a plain `net10.0` console app; it references neither Stride nor LevelGen, only HTTP.
 - Game output goes to `Bin/Windows/<Configuration>/`.
 - Do not add generated or machine-specific files (`Bin/`, `obj/`, `*.user`, `.vs/`) to the repository.
@@ -78,7 +83,7 @@ dotnet build LostInLimbo.LevelEditor.slnx
 
 Building the Game project also runs the **Stride asset compiler**; asset errors surface here, not only at runtime.
 
-After changing the graphics API (`StrideGraphicsApi`) or the Stride version, build from scratch: delete the `obj/` folders of all three projects and `Bin/Windows/<Configuration>/` first, so output of the old API is not mixed in.
+After changing the graphics API (`StrideGraphicsApi`) or the Stride version, build from scratch: delete the `obj/` folders of all projects and `Bin/Windows/<Configuration>/` first, so output of the old API is not mixed in.
 
 Start application:
 
@@ -90,6 +95,12 @@ Open **Stride Game Studio** (the asset/scene editor):
 
 ```bash
 stride studio
+```
+
+Make and check assets (commands are in `LostInLimbo.LevelEditor.AssetGen/README.md`):
+
+```bash
+dotnet run --project LostInLimbo.LevelEditor.AssetGen -- check
 ```
 
 Run tests:
@@ -124,7 +135,7 @@ The editor consumes `LostInLimbo.LevelGen` as a **local NuGet package**, not as 
   dotnet pack ../lil-level-gen/LostInLimbo.LevelGen/LostInLimbo.LevelGen.csproj -c Release -o artifacts/packages
   ```
 
-- Reference it from `LostInLimbo.LevelEditor.Game.csproj` via `PackageReference` resolving from a local feed configured in `nuget.config`.
+- Reference it from `LostInLimbo.LevelEditor.Game.csproj` and `LostInLimbo.LevelEditor.AssetGen.csproj` via `PackageReference` resolving from a local feed configured in `nuget.config`. Both take the version from `LilLevelGenVersion` in the root `Directory.Build.props`, so they always read the catalog in the same way.
 - Do **not** add a `ProjectReference` into `../lil-level-gen`; the repositories must stay independently buildable.
 - After changing the library, re-pack (and bump its version when appropriate) before building the editor; NuGet caches aggressively.
 - **Ask before** bumping the `LostInLimbo.LevelGen` version or changing how it is consumed.
@@ -189,6 +200,7 @@ Reference implementation: `LostInLimbo.LevelEditor.Game/Input/BasicCameraControl
 - Never change an asset's `Id` GUID or a `SerializedVersion`. References between assets are GUID+name based; rewriting IDs silently breaks scenes and prefabs.
 - Hand-editing is acceptable for small, reviewable changes (names, positions, numbers) when Game Studio is impractical — preserve indentation and the exact serialization style, and re-open the asset in Game Studio afterwards to confirm it loads.
 - Asset renames/moves should be done in Game Studio so it rewrites references; if done by hand, search the whole `Assets/` tree for old GUIDs/names first.
+- **Models, their textures and shared materials** (`Assets/Game/<theme>/Models/`, `Materials/`) are written by the asset tool (`LostInLimbo.LevelEditor.AssetGen`), never by hand. It may create `.sdm3d`, `.sdmat` and `.sdtex` files there, change the slots of a model, and add lines to `RootAssets` of the `.sdpkg`, without asking. Existing materials are changed in Game Studio.
 - New assets live in `Assets/`; raw source files (textures, models to import) in `Resources/`. Both folders are declared in the `.sdpkg` — do not change `AssetFolders`/`ResourceFolders` without reason.
 
 ## Gum
@@ -217,7 +229,7 @@ Reference implementation: `Ui/Gum/Components/GraphVisualizer/`.
 
 ## Tests
 
-Tests reference the Game project directly (`ProjectReference`); Stride packages flow transitively. The MCP server has its own test project, `LostInLimbo.LevelEditor.Mcp.Tests`, which talks to a fake HTTP handler, never to a real editor. The Stride asset compiler does not run for test builds (it is gated on executable projects), so tests only need the compiled assemblies.
+Tests reference the Game project directly (`ProjectReference`); Stride packages flow transitively. The asset tool has its own test project, `LostInLimbo.LevelEditor.AssetGen.Tests`, which needs no Blender. The MCP server has its own test project, `LostInLimbo.LevelEditor.Mcp.Tests`, which talks to a fake HTTP handler, never to a real editor. The Stride asset compiler does not run for test builds (it is gated on executable projects), so tests only need the compiled assemblies.
 
 Rules:
 - Tests must not initialize the engine, load scenes or require graphics — keep them fast and headless. Engine-independent editor logic (adapters, serializers, conversion helpers) should be written as plain, injectable classes so it *can* be tested.

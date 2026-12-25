@@ -19,6 +19,9 @@ Blender runs scripts without a window. This doesn't touch a Blender that is open
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_apply=True, export_materials='EXPORT')
 ```
 
+This is done by `export.py` of the asset tool (`LostInLimbo.LevelEditor.AssetGen`). `export_image_format='NONE'` leaves images out and keeps
+the names of the materials.
+
 `export_apply` applies modifiers in the file only. `use_selection` leaves out everything that isn't selected.
 
 ## From `.glb` to a Stride model asset
@@ -34,6 +37,14 @@ these assets in Game Studio.
 - **A changed `.glb` needs no change of the asset:** the next build takes it over.
 - **A model that nothing refers to isn't compiled.** It has to be in `RootAssets` of the `.sdpkg` (or used by a scene, for
   example). Its materials and textures come along by themselves.
+
+- **A slot may have no material** (`Material: null`). It compiles, and the model still has the slot.
+- **Changing assets during a build is a trap.** Stride may note the new files as already compiled, and all later builds skip them:
+  "could not be found" at runtime, although file and `RootAssets` are right. Saving one of the assets again helps.
+- **Stride's serializer reads leniently.** What it can't read it leaves out with only a warning, an unreadable `Id` becomes an empty
+  one, and unknown lines vanish without a word. Whoever saves such a file loses something, so the asset tool refuses the first two.
+- **Stride generates C# constants from asset URLs** (`StrideGenerateAssetConstants`). A folder and an asset with the same name, as all
+  our models have, give the warning `STRDIAG012`. It is switched off in the Game project, because nothing uses the constants.
 
 What happens with mistakes:
 

@@ -1,0 +1,123 @@
+using System.Numerics;
+using System.Text.Json;
+using LostInLimbo.LevelEditor.AssetGen.Catalog;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+
+namespace LostInLimbo.LevelEditor.AssetGen.Tests.Catalog;
+
+/// <summary>
+/// Tests of <see cref="AssetCatalog"/> and of the briefs it makes.
+/// </summary>
+public class AssetCatalogTests
+{
+  /// <summary>The brief has everything about an asset, found in any case.</summary>
+  [Fact]
+  public void Brief_HasEverything()
+  {
+    // Arrange
+    ThmAsset chair = TestCatalogs.ChairAsset("seat", "legs") with
+    {
+      Description = "Four legs.",
+      Surfaces = [new ThmSurface { Min = new(-0.2f, -0.2f, 0.5f), Max = new(0.2f, 0.2f, 0.5f) }],
+    };
+    var catalog = new AssetCatalog(TestCatalogs.Theme, TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, chair)));
+
+    // Act
+    AssetBrief brief = catalog.Brief("TEST.Chair");
+
+    // Assert
+    Assert.Equal(TestCatalogs.Chair, brief.Key);
+    Assert.Equal(TestCatalogs.ChairModel, brief.Model);
+    Assert.Equal("Four legs.", brief.Description);
+    Assert.Equal("Everything is simple.", brief.General);
+    Assert.Equal(new ModelBounds(new(-0.25f, -0.25f, 0f), new(0.25f, 0.25f, 1f)), brief.Bounds);
+    Assert.Equal(new BriefSlot("seat", "test.wood", "Plain wood.", "#5A3C23", TestCatalogs.Wood), brief.Slots[0]);
+    Assert.Equal(["seat", "legs"], brief.Slots.Select(slot => slot.Name));
+    Assert.Equal(new BriefBox("surface 1", new Vector3(-0.2f, -0.2f, 0.5f), new Vector3(0.2f, 0.2f, 0.5f)), Assert.Single(brief.Boxes));
+    Assert.Contains(BriefText.Lines(brief), line => line.Contains("[-0.25, -0.25, 0] to [0.25, 0.25, 1]"));
+  }
+
+  /// <summary>The JSON has the names that the Blender scripts read.</summary>
+  [Fact]
+  public void BriefJson_HasNamesOfScripts()
+  {
+    // Arrange
+    AssetBrief brief = TestCatalogs.Of((TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).Brief(TestCatalogs.Chair);
+
+    // Act
+    using JsonDocument json = JsonDocument.Parse(BriefJson.Write(brief));
+
+    // Assert
+    Assert.Equal(1f, json.RootElement.GetProperty("box").GetProperty("max")[2].GetSingle());
+    Assert.Equal(0, json.RootElement.GetProperty("boxes").GetArrayLength());
+    JsonElement slot = json.RootElement.GetProperty("slots")[0];
+    Assert.Equal("body", slot.GetProperty("name").GetString());
+    Assert.Equal("#5A3C23", slot.GetProperty("color").GetString());
+  }
+
+  /// <summary>An unknown asset is refused, with keys that look alike.</summary>
+  [Fact]
+  public void Brief_UnknownAsset_IsRefused()
+  {
+    // Arrange
+    AssetCatalog catalog = TestCatalogs.Of((TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+
+    // Act
+    AssetGenException exception = Assert.Throws<AssetGenException>(() => catalog.Brief("chair"));
+
+    // Assert
+    Assert.Contains($"Similar: {TestCatalogs.Chair}.", exception.Message);
+  }
+
+  /// <summary>Assets may share a model if they have the same box and slots.</summary>
+  [Fact]
+  public void Models_AreGrouped()
+  {
+    // Arrange, Act
+    AssetCatalog catalog = TestCatalogs.Of(
+      ("b", TestCatalogs.ChairAsset("body")), ("a", TestCatalogs.ChairAsset("body")), ("none", TestCatalogs.ChairAsset("body") with { Model = null }));
+
+    // Assert
+    CatalogModel model = Assert.Single(catalog.Models);
+    Assert.Equal(["a", "b"], model.Assets.Select(asset => asset.Key));
+    Assert.Empty(model.Problems);
+  }
+
+  /// <summary>Another box and other slots are told.</summary>
+  [Fact]
+  public void Models_WithDifferences_AreTold()
+  {
+    // Arrange, Act
+    AssetCatalog catalog = TestCatalogs.Of(
+      ("a", TestCatalogs.ChairAsset("body")), ("b", TestCatalogs.ChairAsset("seat") with { BoxMax = new Vector3(0.25f, 0.25f, 2f) }));
+
+    // Assert
+    Assert.Equal(2, Assert.Single(catalog.Models).Problems.Count);
+  }
+
+  /// <summary>Models and materials that aren't written like ids are told and left out.</summary>
+  [Fact]
+  public void WrongIds_AreTold()
+  {
+    // Arrange, Act
+    var catalog = new AssetCatalog(TestCatalogs.Theme, TestCatalogs.Data("../wood", (TestCatalogs.Chair, TestCatalogs.ChairAsset("body") with { Model = "Chair" })));
+
+    // Assert
+    Assert.Equal(2, catalog.Problems.Count);
+    Assert.Empty(catalog.Models);
+    Assert.Empty(catalog.SharedMaterials);
+  }
+
+  /// <summary>A missing or broken file is refused with its path.</summary>
+  [Fact]
+  public void Read_WrongFile_IsRefused()
+  {
+    // Arrange
+    using var repo = new TestRepo();
+    File.WriteAllText(repo.Paths.CatalogFile(TestCatalogs.Theme), "{ nonsense");
+
+    // Act, Assert
+    Assert.Contains("_assets.json", Assert.Throws<AssetGenException>(repo.Catalog).Message);
+    Assert.Throws<AssetGenException>(() => AssetCatalog.Read(repo.Paths, "Missing"));
+  }
+}

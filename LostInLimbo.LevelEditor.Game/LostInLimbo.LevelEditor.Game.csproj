@@ -15,12 +15,15 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RootNamespace>LostInLimbo.LevelEditor</RootNamespace>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- Stride would generate a class with the URLs of all assets. Nothing uses it, and it warns about each model, because
+         a model has the same name as its folder. -->
+    <StrideGenerateAssetConstants>false</StrideGenerateAssetConstants>
   </PropertyGroup>
 
   <ItemGroup>
     <AssemblyMetadata Include="BuildType" Value="$(Configuration)" />
 
-    <PackageReference Include="LostInLimbo.LevelGen" Version="0.0.47" />
+    <PackageReference Include="LostInLimbo.LevelGen" Version="$(LilLevelGenVersion)" />
     <PackageReference Include="Stride.Engine" Version="4.4.4" />
     <PackageReference Include="Stride.Video" Version="4.4.4" />
     <PackageReference Include="Stride.Physics" Version="4.4.4" />
@@ -44,9 +47,10 @@
     <None Remove="Resources\Fonts\**" />
     <None Include="Resources\Fonts\**\*.*" Link="GumContent\Fonts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 
-    <!-- Patterns of level surfaces, loaded by Services/LevelReal/Shell/PatternImages.cs. Same pattern as icons. -->
+    <!-- Patterns of level surfaces, loaded by Services/LevelReal/Shell/PatternImages.cs. Same pattern as icons.
+         Images of models and shared materials (Models/, Materials/) are Stride assets, so they aren't copied. -->
     <None Remove="Resources\Game\AdvPlaceholder\**" />
-    <None Include="Resources\Game\AdvPlaceholder\**\*.png" Link="LevelContent\AdvPlaceholder\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Resources\Game\AdvPlaceholder\Geometry\**\*.png" Link="LevelContent\AdvPlaceholder\Geometry\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- Theme catalogs of new levels, listed in Services/LevelGen/ThemeCatalogs.cs. -->
     <None Remove="Resources\Game\**\Catalog\*.json" />

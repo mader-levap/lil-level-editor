@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="LostInLimbo.LevelEditor.AssetGen.Tests/LostInLimbo.LevelEditor.AssetGen.Tests.csproj" />
+  <Project Path="LostInLimbo.LevelEditor.AssetGen/LostInLimbo.LevelEditor.AssetGen.csproj" />
   <Project Path="LostInLimbo.LevelEditor.Game/LostInLimbo.LevelEditor.Game.csproj" />
   <Project Path="LostInLimbo.LevelEditor.Mcp.Tests/LostInLimbo.LevelEditor.Mcp.Tests.csproj" />
   <Project Path="LostInLimbo.LevelEditor.Mcp/LostInLimbo.LevelEditor.Mcp.csproj" />

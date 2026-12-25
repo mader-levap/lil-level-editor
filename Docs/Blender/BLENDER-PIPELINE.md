@@ -1,7 +1,7 @@
 # Pipeline: Blender + Claude -> Stride
 
-**Status: draft of 2026-12-25, for discussion. Nothing of it is built yet.** What still needs a decision is under
-[Open questions](#open-questions); the design choices are proposals until then.
+**Status of 2026-12-25:** the tool for guides, export, Stride assets and checks is built (`LostInLimbo.LevelEditor.AssetGen`, commands in
+its `README.md`). The editor doesn't draw models yet, and there are none; see [What the editor needs](#what-the-editor-needs).
 
 Goal: models made in Blender, by Claude and by hand, take the place of the cubes that the level editor draws now.
 Axes, units and the export format are settled and described in `Docs/Stride/STRIDE-BLENDER.md`.
@@ -37,6 +37,7 @@ sizes), and for each asset and material. References are links or paths from the 
 - **A field for the model.** `model` of an asset is a logical id, for example `props/home/tv_crt`, not a path. No asset
   sets it yet, and no realizer reads it.
 - **Named material slots.** `materialSlots` of an asset says which material each slot of the model gets.
+- **The asset tool** `LostInLimbo.LevelEditor.AssetGen`, for everything between catalog and Stride except modelling itself.
 - **Claude's tools.** The Blender MCP server runs Python and takes pictures in Blender. The `lil-editor` MCP server reads
   the catalog, generates levels, moves the camera and takes screenshots.
 
@@ -44,32 +45,40 @@ sizes), and for each asset and material. References are links or paths from the 
 
 | # | Step | Who | What happens |
 |---|------|-----|--------------|
-| 1 | Brief | Claude | Reads the asset from the catalog: numbers and descriptions (see [Descriptions](#descriptions)). Asks when they aren't enough. |
-| 2 | Guides | script | Draws the box, pivot, front arrow, shelves and openings in Blender. Guides are never exported. |
+| 1 | Brief | Claude | `brief <asset key>` shows numbers and descriptions (see [Descriptions](#descriptions)). Claude asks when they aren't enough, and sets `model` in the catalog. |
+| 2 | Guides | tool | `new <asset key>` creates the `.blend` with box, pivot, front arrow, shelves and openings, and the materials of the slots. Guides are never exported. |
 | 3 | Model | Claude, user | Claude builds the model and checks pictures from several angles. The user corrects by hand. |
-| 4 | Export | script | Always the same script and settings, one `.glb` per model, into its folder (see [Files](#files)). |
-| 5 | Assets | tool | Creates the Stride assets of a new model (see choice 1). Nothing to do for a changed one. |
-| 6 | Check | editor | Compares the model with the catalog (see [Checks](#checks)). |
+| 4 | Export | tool | `export <model id>` writes one `.glb` per model into its folder (see [Files](#files)), if it has no errors. |
+| 5 | Assets | tool | Part of `export`: creates the Stride assets of a new model (see choice 1). Nothing to do for a changed one. |
+| 6 | Check | tool | Part of `export`, and a command of its own: compares the model with the catalog (see [Checks](#checks)). |
 | 7 | Look | Claude, user | A screenshot of the model in a level. Back to step 3 if needed. |
 
 ## Files
 
 | What | Where |
 |------|-------|
-| Blender files, the source | to be decided (open question 3) |
+| Blender files, the source | `Art/AdvPlaceholder/Models/<model id>/`, not in Git |
 | Exported models and their textures | `LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Models/<model id>/` |
 | Their Stride assets | `LostInLimbo.LevelEditor.Game/Assets/Game/AdvPlaceholder/Models/<model id>/` |
 
 **Assets mirror resources** *(user's decision, 2026-12-25)*: a file in `Resources/<path>/` has its Stride asset in `Assets/<path>/`.
 Each model has a folder of its own, because it may consist of several files.
 
+**`Art/` mirrors `Resources/Game/`** *(user's decision, 2026-12-25)*: what is exported to `Resources/Game/<path>/` has its Blender file
+in `Art/<path>/`, at the root of the repository. So each model has its own `.blend`.
+
+- **`Art/` is gitignored.** Git has only the exported files and the Stride assets. They are enough to build the editor, but not to
+  change a model.
+- So nothing that others need may be only in `Art/`. The scripts for guides and export are in the asset tool.
+- An export replaces only the files of its own model, and nothing in `Resources/` is deleted because its `.blend` is missing.
+
 A model id is the path of that folder, and the files are named after its last part. For `props/home/tv_crt`:
 
-| `Resources/Game/AdvPlaceholder/Models/props/home/tv_crt/` | `Assets/Game/AdvPlaceholder/Models/props/home/tv_crt/` |
-|---|---|
-| `tv_crt.glb` | `tv_crt.sdm3d` |
-| `tv_crt_screen_color.png` | `tv_crt_screen_color.sdtex` |
-| | `tv_crt_screen.sdmat`, only for a material that no other model uses |
+| `Art/AdvPlaceholder/Models/props/home/tv_crt/` | `Resources/Game/AdvPlaceholder/Models/props/home/tv_crt/` | `Assets/Game/AdvPlaceholder/Models/props/home/tv_crt/` |
+|---|---|---|
+| `tv_crt.blend` | `tv_crt.glb` | `tv_crt.sdm3d` |
+| | `tv_crt_screen_color.png` | `tv_crt_screen_color.sdtex` |
+| | | `tv_crt_screen.sdmat`, only for a material that no other model uses |
 
 - The URL of the model follows from its id, so no table is needed: `Game/AdvPlaceholder/Models/props/home/tv_crt/tv_crt`.
 - **No two assets of a folder may have the same name,** also when their kinds differ: URLs have no extension. Stride then renames
@@ -92,16 +101,17 @@ with textures such as `door_color.sdtex`.
 ### 1. Models, materials and textures are Stride assets *(user's decision, 2026-12-25)*
 
 The concern: Claude may have difficulties to create and update them. A trial showed that it works, but not every mistake is
-reported (`BLENDER-NOTES.md`). So Claude shouldn't write these files by hand; a small tool does it:
+reported (`BLENDER-NOTES.md`). So Claude doesn't write these files by hand; the asset tool does it:
 
 - **It creates** the `.sdm3d` of a new model, with the slots in the order of the catalog, and its line in `RootAssets` of the
-  `.sdpkg`. Without that line a model isn't compiled, and nobody says so.
+  `.sdpkg`. Without that line a model isn't compiled, and nobody says so. Shared materials get one too, because the editor will load
+  them by their URL.
 - **It updates as little as possible:** a changed shape needs no change of the asset. Only added, removed or renamed slots do.
   Ids never change, and settings made in Game Studio stay.
-- **It writes with Stride's own serializer** (`Stride.Core.Assets`), so files look as if Game Studio had saved them.
+- **It writes with Stride's own serializer** (package `Stride.Assets.Models`), so files look as if Game Studio had saved them.
 - **It can check only,** for tests: missing assets, assets without a source, slots that differ, models missing in `RootAssets`.
 
-Materials are few and need an eye. Claude or the tool makes a first version, the user refines it in Game Studio, and from then
+Materials are few and need an eye. The tool makes a first version (`material <material id>`), the user refines it in Game Studio, and from then
 on the tool leaves it alone.
 
 Price: each correction needs a build, and the editor must be closed for it. In the trial, a build took about 6 seconds.
@@ -121,7 +131,8 @@ such as window frames.
 
 ### 4. Checks live in one place
 
-In the editor, for tests and as an MCP tool. Blender scripts don't repeat them, so Claude and the build can't disagree.
+In the asset tool: as the command `check`, before each export, and as a test of its test project. Blender scripts don't repeat them, so
+Claude and `dotnet test` can't disagree.
 
 ### 5. A model that is missing or wrong is replaced by today's drawing
 
@@ -154,33 +165,31 @@ All in the asset's own frame: Z up, front at +Y. The details are in `UNDERTAKING
 | The Stride material that a material of the catalog names exists | error |
 | It can be tinted: its diffuse color is texture times color, or a plain color | error |
 | Slots of catalog, `.sdm3d` and `.glb` are the same (Stride only warns) | error |
-| The model's bounds are the catalog's box, within a tolerance (to be decided, about 5 mm) | error outside the box, warning when clearly smaller |
+| The model's bounds are the catalog's box, within 5 mm. Frames without a lower edge may reach further down | error outside the box, warning when smaller |
 | Textured surfaces have texture coordinates | error |
 | Normals are there and of length 1; no triangles without area | error |
-| Number of triangles within the budget of the general description | warning |
+| At most 300 triangles, 1000 for features. The budget of 100 for small things is only in the general description | warning |
 | The file holds nothing else: guides, cameras, lights, animations | warning |
 
-Also useful: models that no asset uses, and assets that name a model without a file.
+It also warns about models and materials that nothing uses, assets that name a model without a file, and files with the wrong name. Assets
+that share a model must have the same box and slots.
 
 ## What the editor needs
 
-1. **Asset tool** (choice 1), which also checks, with tests. The size of a model is read from the `.glb`.
-2. **Materials:** load the Stride material that a material of the catalog names (parameter `material`), and tint a copy
+1. **Materials:** load the Stride material that a material of the catalog names (parameter `material`), and tint a copy
    of it, one copy for each material of the catalog.
-3. **Drawing:** the realizer "Advanced placeholder" draws an asset's model with the catalog's materials, otherwise what it draws today.
-4. **Gallery:** all assets side by side in one scene, each model next to its box. For the user and Claude alike.
-5. **MCP tool** for the gallery. The rules for tools in `AGENTS.md` apply.
-6. **Project file:** it copies every PNG below `Resources/Game/AdvPlaceholder/` next to the `.exe`. Textures of models are Stride
-   assets and don't belong there, so this has to be limited to `Geometry/`.
-
-`AGENTS.md` says to prefer Game Studio and to ask before editing `.sd*` and `.sdpkg` files by hand. The tool needs a rule of its own.
+2. **Drawing:** the realizer "Advanced placeholder" draws an asset's model with the catalog's materials, otherwise what it draws today.
+3. **Gallery:** all assets side by side in one scene, each model next to its box. For the user and Claude alike.
+4. **MCP tool** for the gallery. The rules for tools in `AGENTS.md` apply.
 
 ## Working together in Blender
 
-- One `.blend` per small family, for example the seats of the home theme. One collection per model, named after its model id.
+- One `.blend` per model, in the model's folder in `Art/` (see [Files](#files)).
 - Claude looks at the scene first and asks before changing or saving a file with unsaved work in it.
 - Claude doesn't delete or replace objects made by the user without asking.
-- Transforms are applied before the export; modifiers are applied by the export and stay in the `.blend`.
+- Modifiers and transforms are applied by the export and stay in the `.blend`.
+- What belongs to the model is in the collection `Model`. Helpers in it, such as cutters, are disabled for rendering.
+- Only what is saved is exported.
 - Lessons learned go to `BLENDER-NOTES.md`.
 
 ## Order
@@ -196,8 +205,8 @@ Also useful: models that no asset uses, and assets that name a model without a f
   The general description helps, best with two or three reference pictures.
 - **Not tested yet:** generated models in Game Studio, normal maps and rigged models.
 - **Game Studio open at the same time:** it may write the same files, above all the `.sdpkg`. To be tried.
-- **Size of the repository:** `.blend` files are binary, and compressed ones are stored whole with each change. Low-poly files are
-  small, so this matters only if large textures are packed into them.
+- **Lost Blender files:** `Art/` isn't in Git, so it has no history and no copy elsewhere unless the user backs it up. From the `.glb`
+  a model can be imported again, but without its modifiers.
 
 ## Open questions
 
@@ -205,8 +214,8 @@ Also useful: models that no asset uses, and assets that name a model without a f
    [Files](#files).
 2. **Will the final game use the same Stride assets?** *Answered 2026-12-25:* no, it gets new ones. So these stay in the editor's
    package.
-3. **Where do the `.blend` files live?** Proposal: a folder `Art/` at the root of the repository, saved with Blender's
-   option "Compress", without Git LFS. A nearly empty file takes about 0.1 MB that way (0.6 MB without), so LFS isn't worth its setup.
+3. **Where do the `.blend` files live?** *Answered 2026-12-25:* in `Art/` at the root of the repository, mirroring `Resources/Game/`
+   and gitignored, see [Files](#files).
 4. **Which style?** *Answered 2026-12-25:* the general description in `_assets.json` says it. For the placeholders: minimalistic,
    generic, low poly, low-res textures.
 5. **Where in `Assets/`** do models, materials and textures go? *Answered 2026-12-25:* they mirror `Resources/`, see [Files](#files).

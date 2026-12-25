@@ -13,9 +13,9 @@ This is a level generator front-end, editor and viewer for a future game codenam
 
 First download new version in Stride Launcher.
 
-In `LostInLimbo.LevelEditor.Game.csproj` updat all `<PackageReference>` that have `Include="'Stride.*"` to new version. Then rebuild from scratch, run tests, run application.
+In `LostInLimbo.LevelEditor.Game.csproj` and `LostInLimbo.LevelEditor.AssetGen.csproj` update all `<PackageReference>` that have `Include="Stride.*"` to new version. Then rebuild from scratch, run tests, run application.
 
-"From scratch" means: delete the `obj/` folders of all three projects and `Bin/Windows/<Configuration>/`, then build. Do the same after changing the graphics API.
+"From scratch" means: delete the `obj/` folders of all projects and `Bin/Windows/<Configuration>/`, then build. Do the same after changing the graphics API.
 
 ### Graphics API
 
@@ -39,6 +39,12 @@ Run tests:
 
 ```bash
 dotnet test LostInLimbo.LevelEditor.slnx
+```
+
+Make and check models and other assets (see `LostInLimbo.LevelEditor.AssetGen/README.md`):
+
+```bash
+dotnet run --project LostInLimbo.LevelEditor.AssetGen -- help
 ```
 
 Start application:
@@ -108,8 +114,8 @@ To record crashes, you need to set these environment variables:
 ### Our libraries
 
 The editor uses the **LevelGen** library. See `README.md` in that project for information on how to release it.
-To update library on this side, after release change its version in `LostInLimbo.LevelEditor.Game.csproj`, for example:
-```<PackageReference Include="LostInLimbo.LevelGen" Version="0.0.5" />```
+To update library on this side, after release change its version in `Directory.Build.props`, for example:
+```<LilLevelGenVersion>0.0.47</LilLevelGenVersion>```
 Build and run.
 
 ### Other libraries

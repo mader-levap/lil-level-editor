@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using LostInLimbo.LevelEditor.AssetGen.Repo;
+using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+
+namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
+
+/// <summary>
+/// The part of a theme catalog that says what models and materials have to be. The editor and its tests check the catalog as a
+/// whole; here only what models need is looked at.
+/// </summary>
+public sealed class AssetCatalog
+{
+  /// <summary>Parameter of a material that names its shared Stride material.</summary>
+  public const string SharedMaterialParameter = "material";
+
+  /// <summary>All assets; upper and lower case make no difference.</summary>
+  private readonly Dictionary<string, ThmAsset> _assets;
+
+  /// <summary>All materials; upper and lower case make no difference.</summary>
+  private readonly Dictionary<string, ThmMaterial> _materials;
+
+  /// <summary>What holds for all assets; null when nobody wrote it.</summary>
+  private readonly string? _general;
+
+  /// <summary>
+  /// Uses the data of a catalog.
+  /// </summary>
+  /// <param name="theme">Folder of the theme.</param>
+  /// <param name="data">Materials and assets.</param>
+  /// <exception cref="AssetGenException">Two keys differ only in case.</exception>
+  public AssetCatalog(string theme, ThmAssets data)
+  {
+    ArgumentException.ThrowIfNullOrWhiteSpace(theme);
+    ArgumentNullException.ThrowIfNull(data);
+    Theme = theme;
+    _general = Text(data.Description);
+    try
+    {
+      _assets = new Dictionary<string, ThmAsset>(data.Assets, StringComparer.OrdinalIgnoreCase);
+      _materials = new Dictionary<string, ThmMaterial>(data.Materials, StringComparer.OrdinalIgnoreCase);
+    }
+    catch (ArgumentException exception)
+    {
+      throw new AssetGenException($"The catalog of {theme} has two keys that differ only in case.", exception);
+    }
+    (Models, Problems) = FindModels();
+    SharedMaterials = FindSharedMaterials();
+  }
+
+  /// <summary>Folder of the theme.</summary>
+  public string Theme { get; }
+
+  /// <summary>Models that assets name, sorted by id.</summary>
+  public IReadOnlyList<CatalogModel> Models { get; }
+
+  /// <summary>Shared materials that materials of the catalog name, sorted by id, with the keys of those materials.</summary>
+  public IReadOnlyList<(AssetLocation Location, IReadOnlyList<string> Keys)> SharedMaterials { get; }
+
+  /// <summary>Models and materials that aren't written like ids.</summary>
+  public IReadOnlyList<string> Problems { get; }
+
+  /// <summary>
+  /// Reads the catalog of a theme.
+  /// </summary>
+  /// <param name="paths">Repository.</param>
+  /// <param name="theme">Folder of the theme.</param>
+  /// <returns>Catalog.</returns>
+  /// <exception cref="AssetGenException">The file is missing or wrong.</exception>
+  public static AssetCatalog Read(RepoPaths paths, string theme)
+  {
+    ArgumentNullException.ThrowIfNull(paths);
+    string file = paths.CatalogFile(theme);
+    if (!File.Exists(file)) throw new AssetGenException($"There is no catalog \"{theme}\": {paths.Show(file)} is missing.");
+    try
+    {
+      return new AssetCatalog(theme, LevelGenSerializer.DeserializeAssets(File.ReadAllText(file)));
+    }
+    catch (ArgumentException exception)
+    {
+      throw new AssetGenException($"{paths.Show(file)}: {exception.InnerException?.Message ?? exception.Message}", exception);
+    }
+  }
+
+  /// <summary>
+  /// Tells everything about the model of an asset.
+  /// </summary>
+  /// <param name="key">Key of the asset, in any case.</param>
+  /// <returns>Brief.</returns>
+  /// <exception cref="AssetGenException">There is no such asset.</exception>
+  public AssetBrief Brief(string key)
+  {
+    ArgumentNullException.ThrowIfNull(key);
+    // The key as written in the catalog.
+    string? known = _assets.Keys.FirstOrDefault(candidate => string.Equals(candidate, key, StringComparison.OrdinalIgnoreCase));
+    if (known == null) throw new AssetGenException($"The catalog of {Theme} has no asset \"{key}\".{Similar(key)}");
+    return BriefBuilder.Build(known, _assets, _materials, _general);
+  }
+
+  /// <summary>
+  /// Finds a model that assets name.
+  /// </summary>
+  /// <param name="id">Id of the model.</param>
+  /// <returns>Model.</returns>
+  /// <exception cref="AssetGenException">No asset names it.</exception>
+  public CatalogModel Model(string id)
+  {
+    ArgumentNullException.ThrowIfNull(id);
+    return Models.FirstOrDefault(model => model.Location.Id == id)
+      ?? throw new AssetGenException($"No asset in the catalog of {Theme} has the model \"{id}\".");
+  }
+
+  /// <summary>
+  /// Groups the assets by their model.
+  /// </summary>
+  /// <returns>Models, and the ones that aren't written like ids.</returns>
+  private (IReadOnlyList<CatalogModel> Models, IReadOnlyList<string> Problems) FindModels()
+  {
+    var models = new SortedDictionary<string, List<AssetBrief>>(StringComparer.Ordinal);
+    var problems = new List<string>();
+    foreach (string key in _assets.Keys.Order(StringComparer.Ordinal))
+    {
+      if (Text(_assets[key].Model) is not { } id) continue;
+      if (!AssetLocation.IsId(id))
+      {
+        problems.Add($"assets/{key}: the model \"{id}\" is not written like an id (small letters, digits, \"_\" and \"/\").");
+        continue;
+      }
+      if (!models.TryGetValue(id, out List<AssetBrief>? users)) models[id] = users = [];
+      users.Add(Brief(key));
+    }
+    foreach (string key in _materials.Keys.Order(StringComparer.Ordinal))
+      if (Shared(_materials[key]) is { } id && !AssetLocation.IsId(id))
+        problems.Add($"materials/{key}: the material \"{id}\" is not written like an id (small letters, digits, \"_\" and \"/\").");
+
+    return ([.. models.Select(entry => new CatalogModel(new AssetLocation(Theme, EnAssetGroup.Models, entry.Key), entry.Value, Differences(entry.Value)))], problems);
+  }
+
+  /// <summary>
+  /// Groups the materials by their shared Stride material.
+  /// </summary>
+  /// <returns>Shared materials and the keys that name them; without those not written like ids.</returns>
+  private IReadOnlyList<(AssetLocation Location, IReadOnlyList<string> Keys)> FindSharedMaterials() =>
+  [
+    .. _materials
+      .Select(entry => (entry.Key, Id: Shared(entry.Value)))
+      .Where(entry => AssetLocation.IsId(entry.Id))
+      .GroupBy(entry => entry.Id!, entry => entry.Key)
+      .OrderBy(group => group.Key, StringComparer.Ordinal)
+      .Select(group => (new AssetLocation(Theme, EnAssetGroup.Materials, group.Key), (IReadOnlyList<string>)[.. group.Order(StringComparer.Ordinal)])),
+  ];
+
+  /// <summary>
+  /// Tells why assets can't share a model.
+  /// </summary>
+  /// <param name="users">Assets that name the same model.</param>
+  /// <returns>Differences to the first asset.</returns>
+  private static IReadOnlyList<string> Differences(IReadOnlyList<AssetBrief> users)
+  {
+    var problems = new List<string>();
+    AssetBrief main = users[0];
+    foreach (AssetBrief other in users.Skip(1))
+    {
+      if (!BoundsRules.IsSame(main.Bounds, other.Bounds))
+        problems.Add($"{main.Key} and {other.Key} name the same model, but need different sizes.");
+      if (!main.Slots.Select(slot => slot.Name).SequenceEqual(other.Slots.Select(slot => slot.Name), StringComparer.Ordinal))
+        problems.Add($"{main.Key} and {other.Key} name the same model, but have different slots.");
+    }
+    return problems;
+  }
+
+  /// <summary>
+  /// Id of the shared Stride material that a material names.
+  /// </summary>
+  /// <param name="material">Material of the catalog.</param>
+  /// <returns>Id as written; null for none.</returns>
+  internal static string? Shared(ThmMaterial material) => Text(material.Params.GetValueOrDefault(SharedMaterialParameter));
+
+  /// <summary>
+  /// Text without the difference between empty and missing.
+  /// </summary>
+  /// <param name="text">Text.</param>
+  /// <returns>Text; null when it is empty.</returns>
+  internal static string? Text(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
+
+  /// <summary>
+  /// Suggests keys for a misspelled or shortened one.
+  /// </summary>
+  /// <param name="key">Unknown key.</param>
+  /// <returns>Sentence with a space before it; empty when nothing is similar.</returns>
+  private string Similar(string key)
+  {
+    const int maxSuggestions = 5;
+    string last = key[(key.LastIndexOf('.') + 1)..];
+    if (last.Length == 0) return string.Empty;
+    string[] similar = _assets.Keys.Where(candidate => candidate.Contains(last, StringComparison.OrdinalIgnoreCase))
+      .Order(StringComparer.Ordinal).Take(maxSuggestions).ToArray();
+    return similar.Length == 0 ? string.Empty : $" Similar: {string.Join(", ", similar)}.";
+  }
+}
