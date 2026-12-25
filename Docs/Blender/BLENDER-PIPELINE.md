@@ -1,7 +1,8 @@
 # Pipeline: Blender + Claude -> Stride
 
 **Status of 2026-12-25:** the tool for guides, export, Stride assets and checks is built (`LostInLimbo.LevelEditor.AssetGen`, commands in
-its `README.md`). The editor doesn't draw models yet. The first one is there, `props/debug/chair`; see [What the editor needs](#what-the-editor-needs).
+its `README.md`), and the editor draws the models in the realizer "Advanced placeholder". The first one is there, `props/debug/chair`. The gallery is
+still missing; see [What the editor needs](#what-the-editor-needs).
 
 Goal: models made in Blender, by Claude and by hand, take the place of the cubes that the level editor draws now.
 Axes, units and the export format are settled and described in `Docs/Stride/STRIDE-BLENDER.md`.
@@ -57,7 +58,7 @@ or similar. Then all of these are expected, unless the description says otherwis
 - **The same axes.** Catalog and Blender both use meters, Z up and the front at +Y. Numbers can be copied 1:1: the box of
   `debug.ent.chair`, `[-0.25, -0.25, 0]` to `[0.25, 0.25, 0.9]`, is the box in Blender.
 - **A field for the model.** `model` of an asset is a logical id, for example `props/home/tv_crt`, not a path. Only
-  the chair sets it so far, and no realizer reads it.
+  the chair sets it so far.
 - **Named material slots.** `materialSlots` of an asset says which material each slot of the model gets.
 - **The asset tool** `LostInLimbo.LevelEditor.AssetGen`, for everything between catalog and Stride except modelling itself.
 - **Claude's tools.** The Blender MCP server runs Python and takes pictures in Blender. The `lil-editor` MCP server reads
@@ -73,7 +74,7 @@ or similar. Then all of these are expected, unless the description says otherwis
 | 4 | Export | tool | `export <model id>` writes one `.glb` per model into its folder (see [Files](#files)), if it has no errors. |
 | 5 | Assets | tool | Part of `export`: creates the Stride assets of a new model (see choice 1). Nothing to do for a changed one. |
 | 6 | Check | tool | Part of `export`, and a command of its own: compares the model with the catalog (see [Checks](#checks)). |
-| 7 | Look | Claude, user | `look <model id>` makes a picture of the exported model. Once the editor draws models, also a screenshot in a level. Back to step 3 if needed. |
+| 7 | Look | Claude, user | `look <model id>` makes a picture of the exported model. Then build and start the editor, and take a screenshot in a level, from the same place with both realizers: "Placeholder" shows the box. Back to step 3 if needed. |
 
 ## Files
 
@@ -166,7 +167,7 @@ Claude and `dotnet test` can't disagree.
 
 ### 5. A model that is missing or wrong is replaced by today's drawing
 
-With a warning in the log. Levels work with 1 finished model out of 40, and models can be made in any order.
+With a warning in the log, once each time the level is drawn. Levels work with 1 finished model out of 40, and models can be made in any order.
 
 ### 6. Walls, floors and ceilings stay drawn in code
 
@@ -209,10 +210,18 @@ that share a model must have the same box and slots.
 
 ## What the editor needs
 
-1. **Materials:** load the Stride material that a material of the catalog names (parameter `material`), and tint a copy
-   of it, one copy for each material of the catalog. If it names none but the model has a material in that slot, that is the
-   model's own: draw it as it is.
-2. **Drawing:** the realizer "Advanced placeholder" draws an asset's model with the catalog's materials, otherwise what it draws today.
+1. **Materials:** *done 2026-12-25.* Each slot gets the first of these that is there:
+   1. The shared Stride material that the catalog's material names (parameter `material`): a copy tinted with `color`, one for each color.
+   2. The model's own material, as it is. Not when a variant replaces the material of that slot.
+   3. A flat `color`. It glows for things that give light.
+2. **Drawing:** *done 2026-12-25.* "Advanced placeholder" draws the models of entities, door frames, parts of doors, curtains and locks.
+   - A model isn't used when it is missing in the compiled assets, has another number of slots than the asset, or sticks out of the
+     asset's box by more than 5 mm. A frame or part without a box in the catalog isn't measured in the editor, only by `check`.
+   - **Windows** are still drawn in code, also when they name a model; the log says so then. Walls, floors, stairs and ladders too.
+   - **`pattern` isn't used on models,** because it works only on the rectangles of walls and floors. For wood and the like, a model
+     needs a shared material or one of its own.
+   - The models of lamps cast no shadow, or they would block their own light.
+   - A changed model needs a build and a restart of the editor.
 3. **Gallery:** all assets side by side in one scene, each model next to its box. For the user and Claude alike.
 4. **MCP tool** for the gallery. The rules for tools in `AGENTS.md` apply.
 

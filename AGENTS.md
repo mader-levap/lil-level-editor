@@ -50,7 +50,7 @@ lil-level-editor/
 │     │  ├ General/                       - The service: syncing, partial redraws, debug overlay, camera framing, choice of realizer.
 │     │  ├ Conversion/                    - Level data to Stride coordinates and layouts; no graphics device needed.
 │     │  ├ Realizers/                     - What each piece looks like, one folder per realizer; LevelRealizers lists them (the first that draws the level's catalog is the default).
-│     │  └ Shell/                         - Shared meshes, materials, textures and instance buffers.
+│     │  └ Shell/                         - Shared meshes, materials, textures and instance buffers, and models that are Stride assets.
 │     └ Maps/                             - Map files (`.lilmap`, the library's binary world format): import and export.
 │  └ Ui/                                  - All scripts related to user interface.
 ├ LostInLimbo.LevelEditor.Mcp/            - MCP server (stdio) forwarding tool calls to the editor's inspection endpoint.

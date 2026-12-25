@@ -1,0 +1,168 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using Stride.Core.Mathematics;
+using NumVector3 = System.Numerics.Vector3;
+
+namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlaceholder;
+
+/// <summary>
+/// Tests for <see cref="ModelLook"/>.
+/// </summary>
+public sealed class ModelLookTests
+{
+  /// <summary>Id of the test model.</summary>
+  private const string ModelId = "props/chair";
+
+  /// <summary>The test chair with a model. Its slots are "body" of wood and "metal" of the facade's material.</summary>
+  private static ThmAsset Chair(ThmCatalog catalog) => catalog.Assets.Assets[TestCatalogs.ChairKey] with { Model = ModelId };
+
+  /// <summary>Reads the look of a piece.</summary>
+  private static ModelLook Read(ThmCatalog catalog, ThmAsset asset, LilPiece? piece = null, bool givesLight = false)
+  {
+    Assert.True(ModelLook.TryRead(new LilMap(), catalog, piece ?? new LilPiece(), asset, givesLight, out ModelLook? look, out string? problem), problem);
+    return look;
+  }
+
+  /// <summary>
+  /// Things, dressings, and doors with their parts are drawn as models; windows and what is drawn in code are not.
+  /// </summary>
+  /// <param name="key">Key of the asset.</param>
+  /// <param name="expected">Whether its model is used.</param>
+  [Theory]
+  [InlineData(TestCatalogs.ChairKey, true)]
+  [InlineData(TestCatalogs.LampKey, true)]
+  [InlineData(TestCatalogs.DoorKey, true)]
+  [InlineData(TestCatalogs.LeafKey, true)]
+  [InlineData(TestCatalogs.LiningKey, true)]
+  [InlineData(TestCatalogs.CurtainKey, true)]
+  [InlineData(TestCatalogs.LockKey, true)]
+  [InlineData(TestCatalogs.WindowKey, false)]
+  [InlineData(TestCatalogs.PanelKey, false)]
+  [InlineData(TestCatalogs.HalfPanelKey, false)]
+  [InlineData(TestCatalogs.FillerKey, false)]
+  [InlineData(TestCatalogs.SeamKey, false)]
+  [InlineData(TestCatalogs.StairsKey, false)]
+  [InlineData(TestCatalogs.LadderKey, false)]
+  public void IsUsedFor_Kinds(string key, bool expected)
+  {
+    // Act + Assert
+    Assert.Equal(expected, ModelLook.IsUsedFor(TestCatalogs.Surfaces().Assets.Assets[key]));
+  }
+
+  /// <summary>
+  /// Without a shared material the model's own may be used; should it have none, the flat color of the catalog is there.
+  /// </summary>
+  [Fact]
+  public void TryRead_NoSharedMaterial_OwnOrFlat()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.Surfaces();
+
+    // Act
+    ModelLook look = Read(catalog, Chair(catalog));
+
+    // Assert: In the order of the asset's slots.
+    Assert.Equal("Game/AdvPlaceholder/Models/props/chair/chair", look.Url);
+    Assert.Equal(new[]
+    {
+      new ModelSlotLook(null, true, EnMaterialKind.Standard, new Color(0x46, 0x50, 0x5A)), new ModelSlotLook(null, true, EnMaterialKind.Standard, new Color(0x0A, 0x14, 0x1E)),
+    }, look.Slots);
+    Assert.Equal(new PieceBox(new NumVector3(-0.25f, -0.25f, 0.0f), new NumVector3(0.25f, 0.25f, 0.9f)), look.Box);
+  }
+
+  /// <summary>
+  /// Flat colors of what gives light glow.
+  /// </summary>
+  [Fact]
+  public void TryRead_GivesLight_FlatColorsGlow()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.Surfaces();
+
+    // Act + Assert
+    Assert.All(Read(catalog, Chair(catalog), givesLight: true).Slots, slot => Assert.Equal(EnMaterialKind.Emissive, slot.FlatKind));
+  }
+
+  /// <summary>
+  /// A material that names a shared one gets it in its own color. Other slots don't.
+  /// </summary>
+  [Fact]
+  public void TryRead_SharedMaterial_WithColor()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Wood, ("color", "#102030"), (ModelLook.MaterialParameter, "wood/door"));
+
+    // Act
+    ModelLook look = Read(catalog, Chair(catalog));
+
+    // Assert
+    Assert.Equal(("Game/AdvPlaceholder/Materials/wood/door/door", new Color(0x10, 0x20, 0x30)), (look.Slots[0].SharedUrl, look.Slots[0].Color));
+    Assert.Null(look.Slots[1].SharedUrl);
+  }
+
+  /// <summary>
+  /// A variant replaces the material of one slot, so the model's own no longer fits there. The other slot keeps it.
+  /// </summary>
+  [Fact]
+  public void TryRead_Variant_ReplacesOwnMaterial()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.Surfaces();
+
+    // Act
+    ModelLook look = Read(catalog, Chair(catalog), new LilPiece { Variant = 1 });
+
+    // Assert
+    Assert.Equal((false, new Color(0x64, 0x6E, 0x78)), (look.Slots[0].MayBeOwn, look.Slots[0].Color));
+    Assert.True(look.Slots[1].MayBeOwn);
+  }
+
+  /// <summary>
+  /// A model or shared material that isn't written like an id is told.
+  /// </summary>
+  [Fact]
+  public void TryRead_WrongIds_AreTold()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.Surfaces(), wrongMaterial = TestCatalogs.WithParams(TestCatalogs.Wood, (ModelLook.MaterialParameter, "../wood"));
+
+    // Act + Assert
+    Assert.False(ModelLook.TryRead(new LilMap(), catalog, new LilPiece(), Chair(catalog) with { Model = "../chair" }, false, out _, out string? problem));
+    Assert.Contains("id", problem);
+    Assert.False(ModelLook.TryRead(new LilMap(), wrongMaterial, new LilPiece(), Chair(wrongMaterial), false, out _, out problem));
+    Assert.Contains("../wood", problem);
+  }
+
+  /// <summary>
+  /// A model may be smaller than its box, or stick out of it by a little on any side, but not by more.
+  /// </summary>
+  /// <param name="grow">How far it sticks out, meters.</param>
+  /// <param name="expected">Whether it fits.</param>
+  [Theory]
+  [InlineData(-0.1f, true)]
+  [InlineData(0.0f, true)]
+  [InlineData(0.004f, true)]
+  [InlineData(0.006f, false)]
+  public void Fits_EverySide(float grow, bool expected)
+  {
+    // Arrange: The box of a leaf, which lies on different sides of its pivot, in library and Stride axes.
+    var look = new ModelLook("url", [], new PieceBox(new NumVector3(0.0f, -0.035f, 0.1f), new NumVector3(0.8f, 0.505f, 1.785f)));
+    Vector3 min = new(0.0f, 0.1f, -0.505f), max = new(0.8f, 1.785f, 0.035f);
+
+    for (int axis = 0; axis < 3; axis++)
+    {
+      Vector3 moved = Vector3.Zero;
+      moved[axis] = grow;
+
+      // Act + Assert
+      Assert.Equal(expected, look.Fits(new BoundingBox(min - moved, max)));
+      Assert.Equal(expected, look.Fits(new BoundingBox(min, max + moved)));
+      Assert.True((look with { Box = null }).Fits(new BoundingBox(min - moved, max)), "Nothing says its size.");
+    }
+  }
+}

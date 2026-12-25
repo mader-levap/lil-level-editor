@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
+using Stride.Core.Mathematics;
+
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
+
+/// <summary>
+/// What one material slot of a model gets: the shared material if there is one, otherwise the model's own if that is allowed and
+/// there, otherwise a flat color.
+/// </summary>
+/// <param name="SharedUrl">URL of the shared Stride material, to be tinted with <paramref name="Color"/>; null for none.</param>
+/// <param name="MayBeOwn">Whether the model's own material may be used. It isn't tinted.</param>
+/// <param name="FlatKind">Kind of the flat material.</param>
+/// <param name="Color">Color (sRGB) of the catalog's material.</param>
+public sealed record ModelSlotLook(string? SharedUrl, bool MayBeOwn, EnMaterialKind FlatKind, Color Color);
+
+/// <summary>
+/// How the model of a piece is drawn. Engine-free: the model itself isn't looked at.
+/// </summary>
+/// <param name="Url">URL of the model.</param>
+/// <param name="Slots">Its slots, in the order of the asset, which is that of the model.</param>
+/// <param name="Box">Box the model has to keep to, before the piece's scale, library axes; null when the catalog doesn't say it, as for a door's frame. Only the asset tool checks the size then.</param>
+public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, PieceBox? Box)
+{
+  /// <summary>Parameter of a catalog's material that names a shared Stride material.</summary>
+  public const string MaterialParameter = "material";
+
+  /// <summary>How far a model may stick out of its box, meters. The asset tool allows the same.</summary>
+  public const float Tolerance = 0.005f;
+
+  /// <summary>
+  /// Whether models are used for an asset. Walls, seams, stairs and ladders are drawn in code, and windows too as long as
+  /// there is no model with glass.
+  /// </summary>
+  /// <param name="asset">The asset.</param>
+  /// <returns>True for entities, dressings, and doors with their parts.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="asset"/> is null.</exception>
+  public static bool IsUsedFor(ThmAsset asset)
+  {
+    ArgumentNullException.ThrowIfNull(asset);
+    return asset.Kind is EnThmAssetKind.Entity or EnThmAssetKind.OpeningPart or EnThmAssetKind.Dressing
+      || (asset.Kind == EnThmAssetKind.Opening && asset.MaterialSlots.All(slot => slot.Slot != OpeningPieceReader.GlassSlot));
+  }
+
+  /// <summary>
+  /// Reads how the model of a piece is drawn.
+  /// </summary>
+  /// <param name="map">The map holding the piece.</param>
+  /// <param name="catalog">Catalog of its world.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="asset">Its asset, with a model and of a kind accepted by <see cref="IsUsedFor"/>.</param>
+  /// <param name="givesLight">Whether the piece gives light. Flat colors glow then.</param>
+  /// <param name="look">The look when readable; otherwise null.</param>
+  /// <param name="problem">Why it can't be read; otherwise null.</param>
+  /// <returns>True when the look was read.</returns>
+  /// <exception cref="ArgumentNullException">A reference argument is null.</exception>
+  public static bool TryRead(LilMap map, ThmCatalog catalog, LilPiece piece, ThmAsset asset, bool givesLight, [NotNullWhen(true)] out ModelLook? look,
+                             [NotNullWhen(false)] out string? problem)
+  {
+    ArgumentNullException.ThrowIfNull(map);
+    ArgumentNullException.ThrowIfNull(catalog);
+    ArgumentNullException.ThrowIfNull(asset);
+    look = null;
+    if (!ModelUrls.TryGetModel(asset.Model, out string? url))
+    {
+      problem = "its id is not written like one";
+      return false;
+    }
+    if (!PieceBoxReader.TryReadBox(asset, out PieceBox? box, out problem)) return false;
+
+    var slots = new List<ModelSlotLook>();
+    foreach (ThmMaterialSlot slot in asset.MaterialSlots)
+    {
+      if (!SlotMaterials.TryResolveSlot(map, piece, asset, slot, out string? key, out problem)) return false;
+      string? sharedUrl = null;
+      if (catalog.Assets.Materials.TryGetValue(key, out ThmMaterial? material) && material.Params.TryGetValue(MaterialParameter, out string? id)
+          && !ModelUrls.TryGetMaterial(id, out sharedUrl))
+      {
+        problem = $"the shared material \"{id}\" of {key} is not written like an id";
+        return false;
+      }
+      // The model's own material was made for the material that the asset itself names, not for that of a variant or the piece.
+      bool mayBeOwn = slot.From == EnThmMaterialSource.Fixed && slot.Material == key;
+      slots.Add(new ModelSlotLook(sharedUrl, mayBeOwn, givesLight ? EnMaterialKind.Emissive : EnMaterialKind.Standard, MaterialColors.Of(catalog, key)));
+    }
+
+    look = new ModelLook(url, slots, box);
+    problem = null;
+    return true;
+  }
+
+  /// <summary>
+  /// Whether a model keeps to its box. A smaller one does.
+  /// </summary>
+  /// <param name="bounds">Bounds of the model, Stride axes.</param>
+  /// <returns>False when it sticks out by more than <see cref="Tolerance"/>.</returns>
+  public bool Fits(BoundingBox bounds)
+  {
+    if (Box is not { } box) return true;
+    Vector3 first = LevelCoordinates.ToStridePosition(box.Min), second = LevelCoordinates.ToStridePosition(box.Max);
+    Vector3 min = Vector3.Min(first, second) - new Vector3(Tolerance), max = Vector3.Max(first, second) + new Vector3(Tolerance);
+    return bounds.Minimum.X >= min.X && bounds.Minimum.Y >= min.Y && bounds.Minimum.Z >= min.Z
+      && bounds.Maximum.X <= max.X && bounds.Maximum.Y <= max.Y && bounds.Maximum.Z <= max.Z;
+  }
+}

@@ -8,7 +8,7 @@ using Stride.Rendering;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 
 /// <summary>
-/// Spawns entities from the shared unit meshes of <see cref="LevelMeshes"/>, for the level and the debug overlay.
+/// Spawns entities from the shared unit meshes of <see cref="LevelMeshes"/> and from models, for the level and the debug overlay.
 /// </summary>
 public static class LevelEntities
 {
@@ -54,6 +54,48 @@ public static class LevelEntities
     var unit = new BoundingBox(-halfExtent, halfExtent);
     BoundingBox.Transform(ref unit, ref world, out BoundingBox boxBounds);
     bounds = BoundingBox.Merge(bounds, boxBounds);
+    return entity;
+  }
+
+  /// <summary>
+  /// Spawns a model that is an asset, under a parent.
+  /// </summary>
+  /// <param name="parent">Parent entity.</param>
+  /// <param name="name">Entity name.</param>
+  /// <param name="mesh">Shared model.</param>
+  /// <param name="position">Where its pivot goes, Stride coordinates.</param>
+  /// <param name="rotation">Its rotation, Stride coordinates.</param>
+  /// <param name="scale">Its scale along its own axes, Stride coordinates.</param>
+  /// <param name="materials">Materials of its slots for this entity; null for a slot that keeps the model's own.</param>
+  /// <param name="castsShadow">Whether it casts shadows.</param>
+  /// <param name="bounds">Bounds of everything spawned so far; grown by this model.</param>
+  /// <returns>The spawned entity.</returns>
+  /// <exception cref="ArgumentNullException">A reference argument is null.</exception>
+  public static Entity SpawnModel(Entity parent, string name, Model mesh, Vector3 position, Quaternion rotation, Vector3 scale,
+                                  IReadOnlyList<Material?> materials, bool castsShadow, ref BoundingBox bounds)
+  {
+    ArgumentNullException.ThrowIfNull(parent);
+    ArgumentNullException.ThrowIfNull(name);
+    ArgumentNullException.ThrowIfNull(mesh);
+    ArgumentNullException.ThrowIfNull(materials);
+
+    var model = new ModelComponent(mesh) { IsShadowCaster = castsShadow };
+    for (int slot = 0; slot < materials.Count; slot++)
+    {
+      // Overridden for this component only; the shared model stays untouched.
+      if (materials[slot] is { } material) model.Materials[slot] = material;
+    }
+
+    var entity = new Entity(name) { model };
+    entity.Transform.Position = position;
+    entity.Transform.Rotation = rotation;
+    entity.Transform.Scale = scale;
+    parent.AddChild(entity);
+
+    Matrix world = Matrix.Scaling(scale) * Matrix.RotationQuaternion(rotation) * Matrix.Translation(position);
+    BoundingBox local = mesh.BoundingBox;
+    BoundingBox.Transform(ref local, ref world, out BoundingBox modelBounds);
+    bounds = BoundingBox.Merge(bounds, modelBounds);
     return entity;
   }
 

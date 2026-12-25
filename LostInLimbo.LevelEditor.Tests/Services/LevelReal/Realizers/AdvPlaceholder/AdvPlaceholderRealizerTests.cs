@@ -39,7 +39,8 @@ public sealed class AdvPlaceholderRealizerTests
   /// openings.
   /// </summary>
   private static RealizerContext ThrowingContext(ThmCatalog? catalog = null, LilMap? map = null) => new(
-    () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), catalog ?? TestCatalogs.Surfaces(),
+    () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned),
+    () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), catalog ?? TestCatalogs.Surfaces(),
     new Lazy<OpeningPieceIndex>(() => new OpeningPieceIndex(map ?? new LilMap(), catalog ?? TestCatalogs.Surfaces())));
 
   /// <summary>Realizes a piece of the test map under its own key.</summary>
@@ -124,7 +125,7 @@ public sealed class AdvPlaceholderRealizerTests
   {
     // Arrange
     var context = new RealizerContext(() => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned),
-                                      () => throw new InvalidOperationException(Spawned), catalog: null, new Lazy<OpeningPieceIndex>(() => throw new InvalidOperationException("indexed")));
+                                      () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), catalog: null, new Lazy<OpeningPieceIndex>(() => throw new InvalidOperationException("indexed")));
     LilMap stairs = Conversion.FeaturePieceReaderTests.BuildMap().Editor.Map;
     int wall = AddPanel(0);
 
@@ -307,8 +308,8 @@ public sealed class AdvPlaceholderRealizerTests
 
     void DrawChunk()
     {
-      var context = new RealizerContext(() => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned),
-                                        catalog, new Lazy<OpeningPieceIndex>(() => new OpeningPieceIndex(_map.Map, catalog)), warnings.Add);
+      var context = new RealizerContext(() => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned),
+                                        () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), catalog, new Lazy<OpeningPieceIndex>(() => new OpeningPieceIndex(_map.Map, catalog)), warnings.Add);
       Assert.Equal(PieceRealization.Drawn("panel"), Realize(_realizer, context, panel));
       AssertSpawns(context);
     }
@@ -356,7 +357,8 @@ public sealed class AdvPlaceholderRealizerTests
     LilPiece piece = map.Pieces[0];
     (piece.Position, piece.Rotation, piece.Scale) = (NumVector3.Zero, NumQuaternion.Identity, NumVector3.One);
     var chunk = new Entity("Chunk");
-    var context = new RealizerContext(() => chunk, () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), TestCatalogs.Surfaces(),
+    var context = new RealizerContext(() => chunk, () => throw new InvalidOperationException(Spawned),
+                                      () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), TestCatalogs.Surfaces(),
                                       new Lazy<OpeningPieceIndex>(() => new OpeningPieceIndex(map, TestCatalogs.Surfaces())));
 
     // Act

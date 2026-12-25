@@ -9,6 +9,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
+using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering;
 
@@ -17,9 +18,11 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <summary>
 /// Realizer that builds everything made of flat sides as production will: rectangles instead of boxes, only for the sides that
 /// can be seen, all of one surface in one chunk drawn together. Each surface has a pattern (<see cref="SurfacePatterns"/>).
+/// Entities, doors and dressings are drawn as the model that their asset names (<see cref="ModelLook"/>).
 /// </summary>
 /// <remarks>
-/// Draws levels of the placeholder catalog, whose materials name the patterns. Entities and glass are left to a
+/// Draws levels of the placeholder catalog, whose materials name the patterns. What has no model, or one that can't be used, is drawn
+/// without it: entities and glass are left to a
 /// <see cref="PlaceholderRealizer"/>, and so is whatever isn't aligned with the world's axes, since rectangles only face along them.
 /// </remarks>
 public sealed class AdvPlaceholderRealizer : ILevelRealizer
@@ -33,7 +36,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   /// <summary>Rectangles of the chunk being drawn; null when nothing is collected.</summary>
   private ChunkRectangles? _rectangles;
 
-  /// <summary>Problems with patterns already reported for the level shown, so each is logged once and not for every chunk.</summary>
+  /// <summary>Problems with patterns and models already reported for the level shown, so each is logged once and not for every chunk.</summary>
   private readonly HashSet<string> _reportedProblems = [];
 
   /// <summary>Surface keys (see <see cref="SurfacePatterns"/>) collected for the chunk being drawn; none once it is finished.</summary>
@@ -50,11 +53,83 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   {
     if (context.Catalog == null || !context.TryGetAsset(key, out ThmAsset? asset)) return PieceRealization.Unknown;
     if (!LightReader.TryRead(piece, asset, out LightData? light, out string? problem)) return PieceRealization.Broken(problem);
+    if (asset.Model != null && TrySpawnModel(context, map, pieceIndex, piece, key, asset, light != null))
+    {
+      if (light != null) PlaceholderRealizer.SpawnLight(context, key, light);
+      return PieceRealization.Drawn($"{PlaceholderRealizer.KindOf(piece, asset)} (model)");
+    }
     if (!TryCollect(context, map, pieceIndex, piece, key, asset, out problem))
       return problem != null ? PieceRealization.Broken(problem) : _placeholder.RealizePiece(context, map, pieceIndex, piece, key);
     if (light != null) PlaceholderRealizer.SpawnLight(context, key, light);
     return PieceRealization.Drawn(PlaceholderRealizer.KindOf(piece, asset));
   }
+
+  #region Models
+
+  /// <summary>
+  /// Spawns the model of a piece. When it can't be used, that is reported once per level.
+  /// </summary>
+  /// <param name="context">The chunk's context; its world has a catalog.</param>
+  /// <param name="map">The map holding the piece.</param>
+  /// <param name="pieceIndex">Index of the piece.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="asset">Its asset, which names a model.</param>
+  /// <param name="givesLight">Whether the piece gives light.</param>
+  /// <returns>False, with nothing spawned, when the piece has to be drawn without its model, or is broken.</returns>
+  private bool TrySpawnModel(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key, ThmAsset asset, bool givesLight)
+  {
+    if (!ModelLook.IsUsedFor(asset)) return Refuse(asset.Kind == EnThmAssetKind.Opening ? "windows are not drawn as models yet" : "such pieces are drawn in code");
+    // A broken piece is reported by the code that draws it without a model.
+    bool isSound = asset.Kind == EnThmAssetKind.Entity
+      ? EntityPieceReader.TryRead(map, piece, out _, out _)
+      : BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out _, out _);
+    if (!isSound) return false;
+
+    if (!ModelLook.TryRead(map, context.Catalog!, piece, asset, givesLight, out ModelLook? look, out string? problem)) return Refuse(problem); // drawn worlds have a catalog, see RealizePiece
+    if (context.Models.GetModel(look.Url) is not { } model) return Refuse($"there is no Stride asset {look.Url}");
+    if (model.Materials.Count != look.Slots.Count) return Refuse($"it has {model.Materials.Count} material slot(s), but the asset {look.Slots.Count}");
+    if (!look.Fits(model.BoundingBox)) return Refuse("it sticks out of the asset's box");
+
+    var materials = new Material?[look.Slots.Count];
+    for (int slot = 0; slot < materials.Length; slot++) materials[slot] = MaterialOf(look.Slots[slot], model.Materials[slot].Material);
+    // The size of an entity is fixed, whatever its piece says.
+    Vector3 scale = asset.Kind == EnThmAssetKind.Entity ? Vector3.One : LevelCoordinates.ToStrideScale(piece.Scale);
+    // The light of a lamp lies inside or close to it.
+    context.SpawnModel(context.ChunkEntity, PlaceholderRealizer.NameOf(key, piece), model, LevelCoordinates.ToStridePosition(piece.Position),
+                       LevelCoordinates.ToStrideRotation(piece.Rotation), scale, materials, castsShadow: !givesLight);
+    return true;
+
+    bool Refuse(string reason)
+    {
+      Report(context, $"the model {asset.Model} of {key} is not used: {reason}.");
+      return false;
+    }
+
+    // Null keeps the model's own material.
+    Material? MaterialOf(ModelSlotLook slot, Material? own)
+    {
+      if (slot.SharedUrl != null)
+      {
+        if (context.Models.GetMaterial(slot.SharedUrl, slot.Color) is { } shared) return shared;
+        Report(context, $"there is no Stride asset {slot.SharedUrl}, a material of {key}.");
+      }
+      else if (slot.MayBeOwn && own != null) return null;
+      return context.Materials.Get(slot.FlatKind, slot.Color);
+    }
+  }
+
+  /// <summary>
+  /// Logs a problem, once for the level shown.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="problem">The problem.</param>
+  private void Report(RealizerContext context, string problem)
+  {
+    if (_reportedProblems.Add(problem)) context.Warn(problem);
+  }
+
+  #endregion
 
   /// <summary>
   /// Reads a piece and collects its rectangles. Only its glass is spawned at once.
@@ -95,7 +170,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     Forget(); // First, so they are gone also when spawning fails.
     foreach ((string surfaceKey, List<LevelRectangle> group) in rectangles.BySurface)
     {
-      if (SurfacePatterns.ProblemOf(surfaceKey, context.Catalog) is { } problem && _reportedProblems.Add(problem)) context.Warn(problem);
+      if (SurfacePatterns.ProblemOf(surfaceKey, context.Catalog) is { } problem) Report(context, problem);
       string name = surfaceKey.Length > 0 ? surfaceKey : "(no finish)";
       context.SpawnRectangles(context.ChunkEntity, name, group, MaterialOf(context, surfaceKey));
     }

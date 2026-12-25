@@ -13,7 +13,7 @@ using Stride.Rendering;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 
 /// <summary>
-/// What a realizer gets to draw the pieces of one chunk: the chunk entity, the shared meshes and materials, and
+/// What a realizer gets to draw the pieces of one chunk: the chunk entity, the shared meshes, models and materials, and
 /// spawn helpers that keep the chunk's bounds for camera framing. Made by <see cref="LevelRealService"/> for each
 /// chunk it draws.
 /// </summary>
@@ -31,6 +31,9 @@ public sealed class RealizerContext
 
   /// <summary>Gets the material cache.</summary>
   private readonly Func<LevelMaterials> _materials;
+
+  /// <summary>Gets the models and materials that are assets.</summary>
+  private readonly Func<ILevelModels> _models;
 
   /// <summary>Index of the doors and windows of the map, shared by all chunks of a draw.</summary>
   private readonly Lazy<OpeningPieceIndex> _openings;
@@ -50,16 +53,18 @@ public sealed class RealizerContext
   /// <param name="createChunkEntity">Creates the chunk entity; called at most once.</param>
   /// <param name="meshes">Gets the shared meshes.</param>
   /// <param name="materials">Gets the material cache.</param>
+  /// <param name="models">Gets the models and materials that are assets.</param>
   /// <param name="catalog">Theme catalog of the drawn world; null when it has none.</param>
   /// <param name="openings">Index of the doors and windows of the drawn map; made on first use.</param>
   /// <param name="warn">Logs a warning of the realizer; null to drop them.</param>
   /// <exception cref="ArgumentNullException">An argument other than <paramref name="catalog"/> and <paramref name="warn"/> is null.</exception>
-  public RealizerContext(Func<Entity> createChunkEntity, Func<LevelMeshes> meshes, Func<LevelMaterials> materials, ThmCatalog? catalog,
-                         Lazy<OpeningPieceIndex> openings, Action<string>? warn = null)
+  public RealizerContext(Func<Entity> createChunkEntity, Func<LevelMeshes> meshes, Func<LevelMaterials> materials, Func<ILevelModels> models,
+                         ThmCatalog? catalog, Lazy<OpeningPieceIndex> openings, Action<string>? warn = null)
   {
     _createChunkEntity = createChunkEntity ?? throw new ArgumentNullException(nameof(createChunkEntity));
     _meshes = meshes ?? throw new ArgumentNullException(nameof(meshes));
     _materials = materials ?? throw new ArgumentNullException(nameof(materials));
+    _models = models ?? throw new ArgumentNullException(nameof(models));
     Catalog = catalog;
     _openings = openings ?? throw new ArgumentNullException(nameof(openings));
     _warn = warn;
@@ -105,6 +110,9 @@ public sealed class RealizerContext
   /// <summary>Material cache.</summary>
   public LevelMaterials Materials => _materials();
 
+  /// <summary>Models and materials that are assets.</summary>
+  public ILevelModels Models => _models();
+
   /// <summary>Bounds of everything spawned through this context, Stride coordinates.</summary>
   public BoundingBox Bounds => _bounds;
 
@@ -131,6 +139,21 @@ public sealed class RealizerContext
   /// <returns>The spawned entity.</returns>
   public Entity SpawnBox(Entity parent, string name, LevelBox box, Material material)
     => SpawnMesh(parent, name, Meshes.UnitCube, LevelEntities.UnitHalfExtent, box, material);
+
+  /// <summary>
+  /// Spawns a model that is an asset, and grows <see cref="Bounds"/>.
+  /// </summary>
+  /// <param name="parent">Parent entity.</param>
+  /// <param name="name">Entity name.</param>
+  /// <param name="mesh">Shared model.</param>
+  /// <param name="position">Where its pivot goes, Stride coordinates.</param>
+  /// <param name="rotation">Its rotation, Stride coordinates.</param>
+  /// <param name="scale">Its scale along its own axes, Stride coordinates.</param>
+  /// <param name="materials">Materials of its slots for this entity; null for a slot that keeps the model's own.</param>
+  /// <param name="castsShadow">Whether it casts shadows.</param>
+  /// <returns>The spawned entity.</returns>
+  public Entity SpawnModel(Entity parent, string name, Model mesh, Vector3 position, Quaternion rotation, Vector3 scale, IReadOnlyList<Material?> materials, bool castsShadow)
+    => LevelEntities.SpawnModel(parent, name, mesh, position, rotation, scale, materials, castsShadow, ref _bounds);
 
   /// <summary>
   /// Spawns one entity drawing many rectangles of one material in one draw call, and grows <see cref="Bounds"/>.

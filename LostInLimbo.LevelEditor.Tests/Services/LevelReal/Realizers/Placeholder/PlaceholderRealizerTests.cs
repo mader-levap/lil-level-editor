@@ -65,6 +65,7 @@ public sealed class PlaceholderRealizerTests
     () => throw new InvalidOperationException("chunk entity created"),
     () => throw new InvalidOperationException("meshes requested"),
     () => throw new InvalidOperationException("materials requested"),
+    () => throw new InvalidOperationException("models requested"),
     TestCatalogs.Surfaces(),
     new Lazy<OpeningPieceIndex>(() => new OpeningPieceIndex(map ?? new LilMap(), TestCatalogs.Surfaces())));
 

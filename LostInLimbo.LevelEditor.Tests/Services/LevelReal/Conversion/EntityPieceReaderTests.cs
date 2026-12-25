@@ -25,7 +25,7 @@ public sealed class EntityPieceReaderTests
   /// </summary>
   /// <param name="surfaces">Surfaces of the chair type; null for none.</param>
   /// <returns>The map and the entity id.</returns>
-  private static (LilMap Map, int EntityId) BuildMap(IReadOnlyList<LilEntitySurface>? surfaces = null)
+  internal static (LilMap Map, int EntityId) BuildMap(IReadOnlyList<LilEntitySurface>? surfaces = null)
   {
     var map = new LilMap();
     var editor = new LevelMapEditor(map, 1L);

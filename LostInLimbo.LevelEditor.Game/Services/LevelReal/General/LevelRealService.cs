@@ -267,6 +267,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Material cache; null until first needed.</summary>
   private LevelMaterials? _materials;
 
+  /// <summary>Models and materials that are assets; null until first used.</summary>
+  private LevelModels? _models;
+
   /// <summary>Pending camera framing (see <see cref="RequestFraming"/>); null when none.</summary>
   private FramingRequest? _framingRequest;
 
@@ -584,7 +587,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Removes everything, takes the root entity out of the scene and disposes the shared meshes and materials.
+  /// Removes everything, takes the root entity out of the scene and disposes the shared meshes, models and materials.
   /// </summary>
   public void Dispose()
   {
@@ -598,6 +601,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _meshes = null;
     _materials?.Dispose();
     _materials = null;
+    _models?.Dispose();
+    _models = null;
   }
 
   #endregion
@@ -811,7 +816,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <exception cref="InvalidOperationException">The realizer returned an unknown outcome.</exception>
   private void SpawnGroup(LilWorld world, LilMap map, Lazy<OpeningPieceIndex> openings, PieceGroup group, BuildCounts counts)
   {
-    var context = new RealizerContext(() => LevelChunkEntity(group), Meshes, Materials, world.Meta.Catalog, openings, LogProblem);
+    var context = new RealizerContext(() => LevelChunkEntity(group), Meshes, Materials, Models, world.Meta.Catalog, openings, LogProblem);
     foreach (int pieceIndex in group.PieceIndices)
     {
       LilPiece piece = map.Pieces[pieceIndex];
@@ -1260,6 +1265,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _materials = new LevelMaterials(graphicsDevice, Require<ContentManager>(), LogProblem);
     return _materials;
   }
+
+  /// <summary>
+  /// Gets the models and materials that are assets, creating their cache on first use.
+  /// </summary>
+  /// <returns>Models and materials.</returns>
+  private LevelModels Models() => _models ??= new LevelModels(Require<ContentManager>());
 
   /// <summary>Logs a problem that doesn't keep the level from being drawn.</summary>
   /// <param name="problem">What is wrong.</param>
