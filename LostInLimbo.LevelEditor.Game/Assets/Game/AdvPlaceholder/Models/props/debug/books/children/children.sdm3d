@@ -1,0 +1,13 @@
+!Model
+Id: e3ffdc39-954c-4ec0-9dfb-678886601071
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/children/children.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    fd69ed49f01b058b0da2c164d2496086:
+        Name: body
+        MaterialInstance:
+            Material: 7ba45d2e-0561-4135-a810-ceac93c1530e:Game/AdvPlaceholder/Models/props/debug/books/children/children_body
+Modifiers: {}

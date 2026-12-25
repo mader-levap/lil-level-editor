@@ -1,0 +1,6 @@
+!Texture
+Id: 0d352771-1ead-407d-a97a-e6178c09a13c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/ceiling/ceiling_body_roughness.png
+Type: !GrayscaleTextureType {}

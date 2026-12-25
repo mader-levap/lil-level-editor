@@ -1,0 +1,7 @@
+!Texture
+Id: fa1d23dc-0a1a-413b-bbe4-a24a6f098a34
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/paperback/paperback_body_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

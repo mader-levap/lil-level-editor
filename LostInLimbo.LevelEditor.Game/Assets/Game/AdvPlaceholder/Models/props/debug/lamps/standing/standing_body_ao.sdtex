@@ -1,0 +1,6 @@
+!Texture
+Id: 37bc0c00-c2bd-4ad4-b6bc-fe0b631ff534
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing_body_ao.png
+Type: !GrayscaleTextureType {}

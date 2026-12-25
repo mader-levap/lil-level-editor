@@ -1,0 +1,7 @@
+!Texture
+Id: 43d0309e-538b-4df5-90aa-e40144df5440
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/ceiling/ceiling_body_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

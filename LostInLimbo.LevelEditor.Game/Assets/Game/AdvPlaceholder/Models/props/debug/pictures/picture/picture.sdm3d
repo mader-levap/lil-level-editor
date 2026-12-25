@@ -1,0 +1,13 @@
+!Model
+Id: 23e1c9f4-64ae-4f17-8da4-83e1b11e4475
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/pictures/picture/picture.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    9f25da0d762c2392d31baf30d822c83f:
+        Name: body
+        MaterialInstance:
+            Material: 78d4cba7-dfb3-4b34-9734-1b21ea421403:Game/AdvPlaceholder/Models/props/debug/pictures/picture/picture_body
+Modifiers: {}

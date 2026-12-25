@@ -1,0 +1,13 @@
+!Model
+Id: b621d6c0-5969-4f0f-8f76-b000018b5199
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/vase/vase.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    b7ce363b1a4f1593810cbc7b40a2e096:
+        Name: body
+        MaterialInstance:
+            Material: 54394b4a-6177-4988-9dfe-b2b9b43691ad:Game/AdvPlaceholder/Models/props/debug/vase/vase_body
+Modifiers: {}

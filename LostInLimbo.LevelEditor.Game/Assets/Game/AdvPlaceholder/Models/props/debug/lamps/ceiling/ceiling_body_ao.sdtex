@@ -1,0 +1,6 @@
+!Texture
+Id: aeea63c9-3373-48bd-ad38-af1e91911fda
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/ceiling/ceiling_body_ao.png
+Type: !GrayscaleTextureType {}

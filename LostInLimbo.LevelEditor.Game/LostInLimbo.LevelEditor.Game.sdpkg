@@ -11,9 +11,24 @@ AssetFolders:
 ResourceFolders:
     - !dir Resources
 RootAssets:
+    - 0c7483e7-d8f9-45c6-a6dd-025ed959dc69:Game/AdvPlaceholder/Models/props/debug/books/paperback/paperback
+    - 14d9fd66-9e58-4a9c-9523-55b1f52087b0:Game/AdvPlaceholder/Models/props/debug/wardrobe/wardrobe
+    - 1bb56dfb-8a0f-4bd6-a498-1843d4c90c89:Game/AdvPlaceholder/Materials/wood/plain/plain
+    - 1bccb3ae-f658-426a-9e93-920c87ec8171:Game/AdvPlaceholder/Models/props/debug/wallclock/wallclock
+    - 23e1c9f4-64ae-4f17-8da4-83e1b11e4475:Game/AdvPlaceholder/Models/props/debug/pictures/picture/picture
+    - 30dfc3d6-2638-4b0a-9194-e83590d73361:Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia
     - 44fa3be7-8ed4-4669-8550-ee42d0067f28:Game/AdvPlaceholder/Models/doors/debug/leaf/leaf
+    - 5ef66e3c-8a9b-4b46-aa3c-8788bc367c1c:Game/AdvPlaceholder/Models/props/debug/table/table
+    - 7393fda2-95b2-40df-8dfb-a5702d77e862:Game/AdvPlaceholder/Materials/metal/plain/plain
+    - 7d791816-5cb3-4f0d-b75c-0b2b1f9f4f13:Game/AdvPlaceholder/Models/props/debug/lamps/ceiling/ceiling
     - 81217826-8263-4901-8134-9da5ced5da77:Game/AdvPlaceholder/Materials/wood/painted/painted
+    - 838ee9da-49a8-4e9d-83f7-07b5418620e5:Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing
+    - b621d6c0-5969-4f0f-8f76-b000018b5199:Game/AdvPlaceholder/Models/props/debug/vase/vase
+    - bca90d99-dd4e-469d-8d68-eefc46f98f19:Game/AdvPlaceholder/Models/props/debug/books/novel/novel
+    - be7b91aa-36ff-40bf-8787-1b3e049d84ab:Game/AdvPlaceholder/Models/props/debug/pictures/painting/painting
     - c9cb18a2-2548-48f9-ae24-411de15f82bf:Game/AdvPlaceholder/Models/doors/debug/handle/handle
     - cfb9fe92-53ee-4662-bdd8-8a164126c8b8:Game/AdvPlaceholder/Materials/wood/door_panel/door_panel
+    - d1abcf7d-4777-45c2-9b2f-407e8cd3a850:Game/AdvPlaceholder/Models/props/debug/lamps/wall/wall
     - d7d3cf1f-8460-448d-ab57-7414fa17af3f:Game/AdvPlaceholder/Models/props/debug/chair/chair
+    - e3ffdc39-954c-4ec0-9dfb-678886601071:Game/AdvPlaceholder/Models/props/debug/books/children/children
     - e7b25a95-67ff-48d2-ab51-b6c7d93dbf24:Game/AdvPlaceholder/Models/props/debug/bookcase/bookcase

@@ -311,12 +311,16 @@ public sealed class CatalogFilesTests : IDisposable
     else Assert.Contains(problem, Assert.Single(loaded.Problems));
   }
 
+  /// <summary>Start of the keys of finishes in the library's debug catalog.</summary>
+  private const string FinishPrefix = "debug.fin.";
+
   /// <summary>Ids of the editor's own catalogs.</summary>
   public static TheoryData<string> OwnCatalogs => [.. ThemeCatalogs.All.Select(source => source.Id)];
 
   /// <summary>
   /// The editor's own files are copied to the output and have neither errors nor warnings. They may have more than the library's
-  /// debug catalog and other values, but nothing of it may be missing: code of the library may ask for it by key.
+  /// debug catalog and other values, but nothing of it may be missing that code of the library may ask for by key. Of the materials
+  /// those are only the finishes of walls, floors and ceilings; all others are named by the assets of the same file.
   /// </summary>
   /// <param name="id">Id of the catalog.</param>
   [Theory]
@@ -333,7 +337,7 @@ public sealed class CatalogFilesTests : IDisposable
     Assert.Empty(loaded.Problems);
     Assert.Empty(loaded.Warnings);
     Assert.All(debug.Assets.BoundaryTypes.Keys, key => Assert.Contains(key, loaded.Catalog!.Assets.BoundaryTypes));
-    Assert.All(debug.Assets.Materials.Keys, key => Assert.Contains(key, loaded.Catalog!.Assets.Materials));
+    Assert.All(debug.Assets.Materials.Keys.Where(key => key.StartsWith(FinishPrefix, StringComparison.Ordinal)), key => Assert.Contains(key, loaded.Catalog!.Assets.Materials));
     Assert.All(debug.Assets.Assets.Keys, key => Assert.Contains(key, loaded.Catalog!.Assets.Assets));
     Assert.All(debug.Themes.Keys, key => Assert.Contains(key, loaded.Catalog!.Themes));
   }

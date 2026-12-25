@@ -1,0 +1,7 @@
+!Texture
+Id: 3583e36e-7281-43c4-a8be-6b21a6b0a6a4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing_body_emissive.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

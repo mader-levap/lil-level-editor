@@ -41,8 +41,11 @@ public sealed class RepoPaths
   /// <summary>End of the name of an ambient occlusion map, without extension.</summary>
   public const string OcclusionEnding = "_ao";
 
+  /// <summary>End of the name of an image of what glows, without extension.</summary>
+  public const string EmissiveEnding = "_emissive";
+
   /// <summary>Ends of the names of all images a material can have, without extension.</summary>
-  public static IReadOnlyList<string> ImageEndings { get; } = [ColorEnding, NormalEnding, SpecularEnding, MetalEnding, RoughnessEnding, OcclusionEnding];
+  public static IReadOnlyList<string> ImageEndings { get; } = [ColorEnding, NormalEnding, SpecularEnding, MetalEnding, RoughnessEnding, OcclusionEnding, EmissiveEnding];
 
   /// <summary>Extension of images.</summary>
   public const string ImageExtension = ".png";
@@ -240,7 +243,7 @@ public sealed class RepoPaths
     return new MaterialPlace(
       name, folder.UrlOf(name), Path.Combine(AssetFolder(folder), name + MaterialExtension),
       Image(name + ColorEnding), Image(name + NormalEnding), Image(name + SpecularEnding), Image(name + MetalEnding),
-      Image(name + RoughnessEnding), Image(name + OcclusionEnding), isShared);
+      Image(name + RoughnessEnding), Image(name + OcclusionEnding), Image(name + EmissiveEnding), isShared);
 
     ImagePlace Image(string image) =>
       new(Path.Combine(ResourceFolder(folder), image + ImageExtension), folder.UrlOf(image), Path.Combine(AssetFolder(folder), image + TextureExtension));

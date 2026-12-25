@@ -1,0 +1,6 @@
+!Texture
+Id: 6a98c43d-c3ea-43f4-acf5-a5512ebc7330
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/wall/wall_body_metal.png
+Type: !GrayscaleTextureType {}

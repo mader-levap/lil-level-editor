@@ -1,0 +1,7 @@
+!Texture
+Id: e3ef8022-a9e9-4b57-85d0-e4b11e4caaa8
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/pictures/painting/painting_body_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

@@ -1,0 +1,7 @@
+!Texture
+Id: e631ae3d-993d-4adc-9fd0-ad8421385440
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/novel/novel_body_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

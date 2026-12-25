@@ -1,0 +1,7 @@
+!Texture
+Id: 82833011-3d6d-4394-9d32-807f58ff6832
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/plain/plain_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

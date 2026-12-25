@@ -1,0 +1,6 @@
+!Texture
+Id: 4a8882b7-bfed-46e4-a186-d0b0019d13d0
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia_body_ao.png
+Type: !GrayscaleTextureType {}

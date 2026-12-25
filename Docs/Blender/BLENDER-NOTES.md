@@ -111,6 +111,15 @@ Measured 2026-12-25 with Stride 4.4.4: the chair in materials made by the asset 
   otherwise it is an empty texture.
 - In the `.blend`, the specular map goes into "Specular IOR Level" and the roughness map into "Roughness". For AO there is no input: its image is only in the file, not connected.
 
+## Glow
+
+Measured 2026-12-25 with Stride 4.4.4: the three lamps, in daylight and in Darkbox.
+
+- An emissive image is a color texture in `MaterialEmissiveMapFeature`, and its `Intensity` a number. The image can only make the glow weaker.
+- **The intensity has to be higher than it seems.** Tone mapping presses bright values together: in Darkbox, white glass with an intensity of
+  2 looks gray where no lamp shines on it. With 5 it is at 238 of 255. Colors also get paler the stronger they glow.
+- The glow lights nothing around it. A model that gives light casts no shadow, or its shade would keep the light inside.
+
 ## One material in several colors
 
 Tried 2026-12-25 with Stride 4.4.4: three chairs with one model and one wood material, each in another color.

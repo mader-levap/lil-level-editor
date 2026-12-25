@@ -1,0 +1,6 @@
+!Texture
+Id: b27a973f-5d9d-4346-9bdf-59ccdba43438
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/pictures/painting/painting_body_roughness.png
+Type: !GrayscaleTextureType {}

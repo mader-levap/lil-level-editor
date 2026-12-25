@@ -1,0 +1,6 @@
+!Texture
+Id: efa8c706-44cf-4ae0-8022-c6a84cdeb41e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/plain/plain_roughness.png
+Type: !GrayscaleTextureType {}

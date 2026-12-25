@@ -35,7 +35,7 @@ public class RepoPathsTests
     // Assert
     Assert.Equal("LostInLimbo.LevelEditor.Game/Assets/Game/Test/Models/props/chair/chair_body.sdmat", repo.Paths.Show(own.AssetFile));
     Assert.Equal("LostInLimbo.LevelEditor.Game/Resources/Game/Test/Models/props/chair/chair_body_color.png", repo.Paths.Show(own.Color.File));
-    Assert.Equal(["chair_body_color.png", "chair_body_normal.png", "chair_body_specular.png", "chair_body_metal.png", "chair_body_roughness.png", "chair_body_ao.png"],
+    Assert.Equal(["chair_body_color.png", "chair_body_normal.png", "chair_body_specular.png", "chair_body_metal.png", "chair_body_roughness.png", "chair_body_ao.png", "chair_body_emissive.png"],
       own.Images.Select(image => Path.GetFileName(image.File)));
     Assert.Equal(own.Images.Count, RepoPaths.ImageEndings.Count);
     Assert.False(own.IsShared);

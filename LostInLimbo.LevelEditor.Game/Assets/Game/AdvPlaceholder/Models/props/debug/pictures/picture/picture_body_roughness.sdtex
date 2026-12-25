@@ -1,0 +1,6 @@
+!Texture
+Id: c9f2de4e-2b8c-49e0-9e15-f36d62b9d860
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/pictures/picture/picture_body_roughness.png
+Type: !GrayscaleTextureType {}

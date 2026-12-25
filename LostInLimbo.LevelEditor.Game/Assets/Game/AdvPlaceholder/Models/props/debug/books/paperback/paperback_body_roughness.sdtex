@@ -1,0 +1,6 @@
+!Texture
+Id: fc28dc74-bee1-4e09-9cb6-b96f0423d391
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/paperback/paperback_body_roughness.png
+Type: !GrayscaleTextureType {}

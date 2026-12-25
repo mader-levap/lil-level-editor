@@ -1,0 +1,6 @@
+!Texture
+Id: 3169eb05-9ed5-4b90-a23c-0d22974d7277
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia_body_specular.png
+Type: !GrayscaleTextureType {}

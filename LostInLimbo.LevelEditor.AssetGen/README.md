@@ -49,6 +49,7 @@ The other images have the same name with another ending. Which ones are expected
 | `_metal` | Metalness, 0 to 1; not together with `_specular`, since Stride takes only one of them | the number 0, not metal |
 | `_roughness` | Roughness, 0 (mirror) to 1 (matt) | the number 0.7, in Game Studio a gloss of 0.3 |
 | `_ao` | Ambient occlusion, 1 for no shadow | none |
+| `_emissive` | The color it glows in, black where it doesn't. Only for what glows, such as lamps | no glow |
 
 They get into the material too, also when that exists already without them; what was set there in Game Studio stays. Shared materials take `<name>_normal.png` and so on in the same way.
 

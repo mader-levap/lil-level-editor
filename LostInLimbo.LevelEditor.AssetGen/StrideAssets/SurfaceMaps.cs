@@ -7,7 +7,7 @@ using Stride.Rendering.Materials.ComputeColors;
 namespace LostInLimbo.LevelEditor.AssetGen.StrideAssets;
 
 /// <summary>
-/// How Stride's materials get reflection, metalness, roughness and ambient occlusion from images or numbers.
+/// How Stride's materials get reflection, metalness, roughness, ambient occlusion and glow from images or numbers.
 /// </summary>
 /// <remarks>
 /// The numbers and the scale of the images are those of the patterns that the editor draws on walls and floors.
@@ -28,8 +28,11 @@ public static class SurfaceMaps
   /// <summary>How much occlusion also dims lamps and the sun. The normal map shades what faces away from them.</summary>
   private const float DirectOcclusion = 0f;
 
+  /// <summary>How strongly a white pixel of an emissive map glows. More than the editor's flat glowing colors, because an image can only make it weaker.</summary>
+  private const float EmissiveIntensity = 5f;
+
   /// <summary>
-  /// Makes the import settings of these maps: one channel of plain numbers.
+  /// Makes the import settings of all these maps except the emissive one, which is a color image: one channel of plain numbers.
   /// </summary>
   /// <returns>Settings.</returns>
   public static ITextureType CreateType() => new GrayscaleTextureType();
@@ -82,6 +85,14 @@ public static class SurfaceMaps
   };
 
   /// <summary>
+  /// Makes the glow of a material. It only looks bright and lights nothing else; that is what the light of an asset is for.
+  /// </summary>
+  /// <param name="emissive">Emissive map, a color image.</param>
+  /// <returns>Feature.</returns>
+  public static IMaterialEmissiveFeature CreateGlow(Texture emissive) =>
+    new MaterialEmissiveMapFeature(new ComputeTextureColor(emissive)) { Intensity = new ComputeFloat(EmissiveIntensity) };
+
+  /// <summary>
   /// Whether a material has a specular map.
   /// </summary>
   /// <param name="feature">Its reflection.</param>
@@ -110,6 +121,14 @@ public static class SurfaceMaps
   /// <param name="feature">Its occlusion.</param>
   /// <returns>True when it has.</returns>
   public static bool HasOcclusionMap(IMaterialOcclusionFeature? feature) => feature is MaterialOcclusionMapFeature occlusion && IsMap(occlusion.AmbientOcclusionMap);
+
+  /// <summary>
+  /// Whether a material has an emissive map.
+  /// </summary>
+  /// <param name="feature">Its glow.</param>
+  /// <returns>True when it has.</returns>
+  public static bool HasEmissiveMap(IMaterialEmissiveFeature? feature) =>
+    feature is MaterialEmissiveMapFeature { EmissiveMap: not (null or ComputeColor) };
 
   /// <summary>
   /// Whether a value comes from more than a number.

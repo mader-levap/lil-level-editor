@@ -1,0 +1,7 @@
+!Texture
+Id: f914c65e-e83b-4514-b605-877adfd1b7b4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/paperback/paperback_body_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

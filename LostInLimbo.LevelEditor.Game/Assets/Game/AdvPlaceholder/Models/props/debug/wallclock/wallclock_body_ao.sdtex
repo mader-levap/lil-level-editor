@@ -1,0 +1,6 @@
+!Texture
+Id: af084312-2812-4058-95b4-66c0c426965d
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/wallclock/wallclock_body_ao.png
+Type: !GrayscaleTextureType {}

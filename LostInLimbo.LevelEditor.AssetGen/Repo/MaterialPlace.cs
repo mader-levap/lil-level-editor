@@ -14,13 +14,15 @@ namespace LostInLimbo.LevelEditor.AssetGen.Repo;
 /// <param name="Metal">Where it is metal; only for surfaces with metal, instead of <paramref name="Specular"/>.</param>
 /// <param name="Roughness">How rough it is, so how blurred its reflection.</param>
 /// <param name="Occlusion">How much ambient light reaches it.</param>
+/// <param name="Emissive">The color it glows in, black where it doesn't; only for what glows.</param>
 /// <param name="IsShared">Whether it is shared. The editor tints shared materials; those of one model have their real colors.</param>
 public sealed record MaterialPlace(
   string Name, string Url, string AssetFile,
-  ImagePlace Color, ImagePlace Normal, ImagePlace Specular, ImagePlace Metal, ImagePlace Roughness, ImagePlace Occlusion, bool IsShared)
+  ImagePlace Color, ImagePlace Normal, ImagePlace Specular, ImagePlace Metal, ImagePlace Roughness, ImagePlace Occlusion,
+  ImagePlace Emissive, bool IsShared)
 {
   /// <summary>All images it can have.</summary>
-  public IReadOnlyList<ImagePlace> Images => [Color, Normal, Specular, Metal, Roughness, Occlusion];
+  public IReadOnlyList<ImagePlace> Images => [Color, Normal, Specular, Metal, Roughness, Occlusion, Emissive];
 }
 
 /// <summary>

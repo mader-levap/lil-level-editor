@@ -1,0 +1,6 @@
+!Texture
+Id: 6be3587b-6b23-4c32-b236-b9f9e610361b
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/vase/vase_body_ao.png
+Type: !GrayscaleTextureType {}

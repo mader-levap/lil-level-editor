@@ -1,0 +1,6 @@
+!Texture
+Id: 530f56a5-d681-4857-b603-983e9c913835
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/paperback/paperback_body_specular.png
+Type: !GrayscaleTextureType {}

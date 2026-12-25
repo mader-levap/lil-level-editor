@@ -1,0 +1,6 @@
+!Texture
+Id: dea5316d-8464-4569-9fa4-88bdded69853
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/wall/wall_body_roughness.png
+Type: !GrayscaleTextureType {}

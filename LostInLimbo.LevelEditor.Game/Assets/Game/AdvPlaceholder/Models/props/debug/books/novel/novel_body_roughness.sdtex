@@ -1,0 +1,6 @@
+!Texture
+Id: 432abca0-6dde-4e2b-bb4e-99965ab6bcf8
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/novel/novel_body_roughness.png
+Type: !GrayscaleTextureType {}

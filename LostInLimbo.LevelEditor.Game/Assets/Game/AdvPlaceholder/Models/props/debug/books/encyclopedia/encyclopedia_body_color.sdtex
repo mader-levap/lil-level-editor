@@ -1,0 +1,7 @@
+!Texture
+Id: f492b7bb-131b-4740-a4cf-d15f2ea03222
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia_body_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

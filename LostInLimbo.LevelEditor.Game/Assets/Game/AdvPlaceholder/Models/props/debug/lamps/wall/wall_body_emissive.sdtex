@@ -1,0 +1,7 @@
+!Texture
+Id: 7184e9c9-b433-42d2-8558-4f4c87b5c7d9
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/wall/wall_body_emissive.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

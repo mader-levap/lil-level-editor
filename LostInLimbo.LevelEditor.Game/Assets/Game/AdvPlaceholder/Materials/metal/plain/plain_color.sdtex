@@ -1,0 +1,7 @@
+!Texture
+Id: eb818574-44ef-4b76-a37b-42ae320664a3
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/metal/plain/plain_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

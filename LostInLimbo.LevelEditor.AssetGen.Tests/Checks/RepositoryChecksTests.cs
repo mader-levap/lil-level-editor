@@ -258,6 +258,27 @@ public class RepositoryChecksTests
     }
   }
 
+  /// <summary>An emissive map that isn't used, or imported in a wrong way.</summary>
+  [Fact]
+  public void EmissiveMap_IsChecked()
+  {
+    // Arrange
+    (TestRepo repo, MaterialPlace own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      // Act, Assert: Not in the material yet.
+      TestRepo.Write(own.Emissive.File, [0]);
+      AssertFound(repo, true, "chair_body.sdmat", "It has no emissive map");
+      AssertFound(repo, true, "chair_body_emissive.sdtex", "no Stride asset");
+      repo.UpdateAssets();
+      Assert.Empty(Check(repo));
+
+      // Act, Assert: Imported as plain numbers.
+      TestRepo.Replace(own.Emissive.TextureFile, "!ColorTextureType\r\n    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}", "!GrayscaleTextureType {}");
+      AssertFound(repo, true, "chair_body_emissive.sdtex", "type Color");
+    }
+  }
+
   /// <summary>Images that are expected but missing are told, but are no finding: the description may say that they aren't needed.</summary>
   [Fact]
   public void MissingImages_AreTold()

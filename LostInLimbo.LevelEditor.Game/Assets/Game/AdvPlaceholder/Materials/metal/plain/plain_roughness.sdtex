@@ -1,0 +1,6 @@
+!Texture
+Id: 58cb155d-9800-4f35-9028-0aa8735431ca
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/metal/plain/plain_roughness.png
+Type: !GrayscaleTextureType {}

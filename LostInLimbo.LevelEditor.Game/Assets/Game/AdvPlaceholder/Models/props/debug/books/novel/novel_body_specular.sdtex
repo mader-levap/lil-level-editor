@@ -1,0 +1,6 @@
+!Texture
+Id: 142375e4-9574-4213-9043-27c1763d303d
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/novel/novel_body_specular.png
+Type: !GrayscaleTextureType {}

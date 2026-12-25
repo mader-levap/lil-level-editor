@@ -1,0 +1,6 @@
+!Texture
+Id: 0a38d2f5-78ab-4bbc-a72f-a05696c21434
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/novel/novel_body_ao.png
+Type: !GrayscaleTextureType {}

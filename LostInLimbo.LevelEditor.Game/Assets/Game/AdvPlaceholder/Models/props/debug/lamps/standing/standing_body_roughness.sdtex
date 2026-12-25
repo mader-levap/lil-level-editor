@@ -1,0 +1,6 @@
+!Texture
+Id: 9fe9c8cf-5684-41a0-bd29-e76108c60bd5
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing_body_roughness.png
+Type: !GrayscaleTextureType {}

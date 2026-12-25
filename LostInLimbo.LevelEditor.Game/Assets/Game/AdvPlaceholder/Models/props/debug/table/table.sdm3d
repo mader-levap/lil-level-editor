@@ -1,0 +1,13 @@
+!Model
+Id: 5ef66e3c-8a9b-4b46-aa3c-8788bc367c1c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/table/table.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    0e9598f15ffe89c4402bc53df5b48223:
+        Name: body
+        MaterialInstance:
+            Material: 1bb56dfb-8a0f-4bd6-a498-1843d4c90c89:Game/AdvPlaceholder/Materials/wood/plain/plain
+Modifiers: {}

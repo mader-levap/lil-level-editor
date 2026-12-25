@@ -1,0 +1,7 @@
+!Texture
+Id: c7448830-09a5-4d76-ba6f-a84aff70d76e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/plain/plain_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

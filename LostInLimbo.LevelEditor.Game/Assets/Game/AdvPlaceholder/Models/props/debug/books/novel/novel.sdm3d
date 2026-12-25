@@ -1,0 +1,13 @@
+!Model
+Id: bca90d99-dd4e-469d-8d68-eefc46f98f19
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/novel/novel.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    b9cfb85eade322faf1ece390e69f22eb:
+        Name: body
+        MaterialInstance:
+            Material: 8402f45f-20c2-4347-8668-8a941cf148f9:Game/AdvPlaceholder/Models/props/debug/books/novel/novel_body
+Modifiers: {}

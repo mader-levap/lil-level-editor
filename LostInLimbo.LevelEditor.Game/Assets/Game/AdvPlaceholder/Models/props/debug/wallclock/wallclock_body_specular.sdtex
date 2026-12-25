@@ -1,0 +1,6 @@
+!Texture
+Id: f0b111cf-b190-4067-baa7-2ba7afe4dbc9
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/wallclock/wallclock_body_specular.png
+Type: !GrayscaleTextureType {}

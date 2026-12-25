@@ -1,0 +1,6 @@
+!Texture
+Id: 18c3a91e-9aa1-43ac-8972-4a877ed83ea1
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/children/children_body_roughness.png
+Type: !GrayscaleTextureType {}

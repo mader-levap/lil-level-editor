@@ -1,0 +1,6 @@
+!Texture
+Id: bda70194-a0e5-4a9c-b255-b5bb00ef02c1
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/vase/vase_body_specular.png
+Type: !GrayscaleTextureType {}

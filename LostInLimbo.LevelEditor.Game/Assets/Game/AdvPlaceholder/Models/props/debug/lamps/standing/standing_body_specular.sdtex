@@ -1,0 +1,6 @@
+!Texture
+Id: 668abb43-b52d-4a78-b3eb-ea10a76404e8
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing_body_specular.png
+Type: !GrayscaleTextureType {}

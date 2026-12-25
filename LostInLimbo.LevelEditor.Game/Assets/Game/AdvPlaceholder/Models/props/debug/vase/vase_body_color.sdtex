@@ -1,0 +1,7 @@
+!Texture
+Id: 487a8b7a-c807-4f03-a1c8-5ea4efec3a15
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/vase/vase_body_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

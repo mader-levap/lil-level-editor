@@ -1,0 +1,13 @@
+!Model
+Id: 30dfc3d6-2638-4b0a-9194-e83590d73361
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    a4d69800bf68d1d4a6b4a3dc0e551df5:
+        Name: body
+        MaterialInstance:
+            Material: 433bb8b3-bc53-4e0e-97bf-2f69cf7a6e77:Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia_body
+Modifiers: {}

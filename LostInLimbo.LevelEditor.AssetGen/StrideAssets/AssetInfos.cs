@@ -23,9 +23,10 @@ public sealed record ModelAssetInfo(string Id, string? Source, IReadOnlyList<str
 /// <param name="HasMetalMap">Whether it has a metalness map.</param>
 /// <param name="HasRoughnessMap">Whether it has a roughness map.</param>
 /// <param name="HasOcclusionMap">Whether it has an ambient occlusion map.</param>
+/// <param name="HasEmissiveMap">Whether it glows with the colors of an image.</param>
 public sealed record MaterialAssetInfo(
   string Id, bool IsTintable, bool IsTextured, bool HasNormalMap, bool HasSpecularMap, bool HasMetalMap, bool HasRoughnessMap,
-  bool HasOcclusionMap);
+  bool HasOcclusionMap, bool HasEmissiveMap);
 
 /// <summary>
 /// What the checks need to know about a Stride texture asset.

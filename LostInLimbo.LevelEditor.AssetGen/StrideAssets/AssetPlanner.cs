@@ -205,6 +205,7 @@ public sealed class AssetPlanner(RepoPaths paths)
         Specular = ReflectionOf(place, changes),
         SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
         Occlusion = OcclusionOf(place, changes),
+        Emissive = GlowOf(place, changes),
       },
     };
     changes.Add(new AssetChange(place.AssetFile, "created", StrideFiles.Write(place.AssetFile, asset, null)));
@@ -254,6 +255,11 @@ public sealed class AssetPlanner(RepoPaths paths)
       attributes.Occlusion = occlusion;
       added.Add(place.Occlusion.Url);
     }
+    if (GlowOf(place, changes) is { } glow && attributes.Emissive == null)
+    {
+      attributes.Emissive = glow;
+      added.Add(place.Emissive.Url);
+    }
     if (added.Count > 0)
       changes.Add(new AssetChange(place.AssetFile, $"gets {string.Join(", ", added)}", StrideFiles.Write(place.AssetFile, loaded.Asset, loaded.YamlMetadata)));
     return loaded.Asset.Id;
@@ -294,6 +300,15 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// <returns>Part; null when there is no occlusion map.</returns>
   private IMaterialOcclusionFeature? OcclusionOf(MaterialPlace place, List<AssetChange> changes) =>
     TextureOf(place.Occlusion, SurfaceMaps.CreateType(), changes) is { } texture ? SurfaceMaps.CreateOcclusion(texture) : null;
+
+  /// <summary>
+  /// Makes the part of a material that lets it glow.
+  /// </summary>
+  /// <param name="place">Files of the material.</param>
+  /// <param name="changes">Gets the change if the texture has to be created.</param>
+  /// <returns>Part; null when there is no emissive map.</returns>
+  private IMaterialEmissiveFeature? GlowOf(MaterialPlace place, List<AssetChange> changes) =>
+    TextureOf(place.Emissive, new ColorTextureType(), changes) is { } texture ? SurfaceMaps.CreateGlow(texture) : null;
 
   #endregion
 

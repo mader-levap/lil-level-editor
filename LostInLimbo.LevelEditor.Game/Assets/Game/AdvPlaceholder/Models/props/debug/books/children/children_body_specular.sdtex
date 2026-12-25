@@ -1,0 +1,6 @@
+!Texture
+Id: 343f4e2c-9b1a-4a79-9685-47080c18b61c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/children/children_body_specular.png
+Type: !GrayscaleTextureType {}

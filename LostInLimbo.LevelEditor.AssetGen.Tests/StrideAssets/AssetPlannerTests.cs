@@ -220,6 +220,61 @@ public class AssetPlannerTests
     Assert.Empty(repo.PlanAssets());
   }
 
+  /// <summary>An emissive map gets into the material as a color image, also when the material exists already. Without one nothing glows.</summary>
+  /// <param name="isNewMaterial">Whether the map is there before the material.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Plan_EmissiveMap_GetsIntoMaterial(bool isNewMaterial)
+  {
+    // Arrange
+    using var repo = new TestRepo();
+    MaterialPlace own = repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    repo.ExportChair("body");
+    TestRepo.Write(own.Color.File, [0]);
+    if (!isNewMaterial)
+    {
+      repo.UpdateAssets();
+      Assert.False(AssetReader.ReadMaterial(own.AssetFile).HasEmissiveMap);
+    }
+
+    // Act
+    TestRepo.Write(own.Emissive.File, [0]);
+    repo.UpdateAssets();
+
+    // Assert
+    Assert.True(AssetReader.ReadMaterial(own.AssetFile).HasEmissiveMap);
+    TextureAssetInfo texture = AssetReader.ReadTexture(own.Emissive.TextureFile);
+    Assert.False(texture.HasPlainNumbers);
+    string text = File.ReadAllText(own.AssetFile).ReplaceLineEndings("\n");
+    Assert.Contains($"{texture.Id}:{own.Emissive.Url}", text);
+    Assert.Contains("Intensity: !ComputeFloat\n            Value: 5.0", text);
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>A glow that was set in Game Studio stays.</summary>
+  [Fact]
+  public void Plan_GlowSetInGameStudio_Stays()
+  {
+    // Arrange: A finished glowing material, made weaker by hand.
+    using var repo = new TestRepo();
+    MaterialPlace own = repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    repo.ExportChair("body");
+    foreach (ImagePlace image in new[] { own.Color, own.Emissive }) TestRepo.Write(image.File, [0]);
+    repo.UpdateAssets();
+    TestRepo.Replace(own.AssetFile, "Value: 5.0", "Value: 1.25");
+
+    // Act: The material is written again.
+    TestRepo.Write(own.Normal.File, [0]);
+    repo.UpdateAssets();
+
+    // Assert
+    MaterialAssetInfo material = AssetReader.ReadMaterial(own.AssetFile);
+    Assert.True(material.HasNormalMap);
+    Assert.True(material.HasEmissiveMap);
+    Assert.Contains("Value: 1.25", File.ReadAllText(own.AssetFile));
+  }
+
   /// <summary>Without maps, metalness and roughness are numbers: not metal and rather rough.</summary>
   [Fact]
   public void PlanMaterial_WithoutMaps_HasNumbers()

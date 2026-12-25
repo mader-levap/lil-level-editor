@@ -1,0 +1,6 @@
+!Texture
+Id: e8a908dc-29aa-46e1-9265-9fd5f076a3b7
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/pictures/picture/picture_body_specular.png
+Type: !GrayscaleTextureType {}

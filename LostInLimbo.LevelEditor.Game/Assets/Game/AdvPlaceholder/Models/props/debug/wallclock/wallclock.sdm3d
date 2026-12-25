@@ -1,0 +1,13 @@
+!Model
+Id: 1bccb3ae-f658-426a-9e93-920c87ec8171
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/wallclock/wallclock.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    c5bd502f74549e32e59fa70b422de224:
+        Name: body
+        MaterialInstance:
+            Material: a875f6d7-5e4d-4fb3-ae32-55c2574bc83f:Game/AdvPlaceholder/Models/props/debug/wallclock/wallclock_body
+Modifiers: {}

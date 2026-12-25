@@ -43,6 +43,10 @@ or similar. Then all of these are expected, unless the description says otherwis
 | Roughness map | `_roughness` | How blurred the reflection is: black a mirror, white completely matt. Wood is at 0.6 to 0.7, its joints at 0.9 |
 | Ambient occlusion (AO) | `_ao` | How much ambient light gets there: white all, darker in grooves and where parts meet |
 
+What glows, such as the shade of a lamp, gets one more image: `_emissive`, with the color it glows in and black everywhere else. It
+isn't tinted, and it lights nothing: that is what `light` of the asset is for. The tool sets its intensity to 5; the flat
+glowing colors of the editor have 2, which looks gray beside a lamp's own light. It can be changed in Game Studio. In the `.blend` it goes into "Emission Color" (strength 1).
+
 - **Metalness can be a single number** when nothing is metal. The tool sets it to 0, so a wooden chair has a specular map and no metal map.
 - **Specular or metal, never both:** a material of Stride takes only one of them. On a metal map, whatever isn't metal reflects 2 %.
 - **Round metal needs `TintedEnvironment`,** or it gets a pale outline from the sky. In Game Studio it is "Environment (DFG)" in the specular model of the material. By hand it is the line `Environment: !TintedEnvironment {}` in the `.sdmat`. The tool leaves it alone, but doesn't set it.

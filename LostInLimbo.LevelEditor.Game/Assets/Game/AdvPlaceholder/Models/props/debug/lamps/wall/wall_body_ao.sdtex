@@ -1,0 +1,6 @@
+!Texture
+Id: 982565b8-9cd3-40a5-a214-e240946d86a9
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/wall/wall_body_ao.png
+Type: !GrayscaleTextureType {}

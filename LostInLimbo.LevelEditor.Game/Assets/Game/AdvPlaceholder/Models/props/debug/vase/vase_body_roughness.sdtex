@@ -1,0 +1,6 @@
+!Texture
+Id: 05b832b1-5088-4069-b7e1-ca9d2b379d1e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/vase/vase_body_roughness.png
+Type: !GrayscaleTextureType {}

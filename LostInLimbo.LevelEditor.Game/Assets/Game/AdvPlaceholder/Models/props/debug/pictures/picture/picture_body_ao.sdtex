@@ -1,0 +1,6 @@
+!Texture
+Id: dc6bc668-0c7a-490b-ae1d-9f29f398a937
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/pictures/picture/picture_body_ao.png
+Type: !GrayscaleTextureType {}

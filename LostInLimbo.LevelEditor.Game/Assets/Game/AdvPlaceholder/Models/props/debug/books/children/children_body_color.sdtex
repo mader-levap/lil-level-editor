@@ -1,0 +1,7 @@
+!Texture
+Id: ddcad6ee-2ea1-4dbb-a634-c279e44a973c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/children/children_body_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

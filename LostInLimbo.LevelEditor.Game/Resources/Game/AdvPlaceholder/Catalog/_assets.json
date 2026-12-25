@@ -104,12 +104,39 @@
       }
     },
     "debug.mat.book": {
-      "description": "Cover of a book: plain matte cloth, no title or picture. Also used for the pages.",
+      "description": "An ordinary novel: matte teal cloth on covers and spine. The covers are plain, with a shallow groove along the spine. Across the spine, near its top, runs one cream band about 3 cm wide, where the title would be. No letters. The pages are plain cream. The decoration is there, unlike on other assets, to tell the books apart, and is made of few big shapes: at 128 pixels per meter a pixel is about 8 mm. Its texture is made only for this book and has the real colors, so it isn't tinted. The color here is only for the plain shape drawn without the model.",
       "tags": [
         "o.debug"
       ],
       "params": {
         "color": "#00968C"
+      }
+    },
+    "debug.mat.book.children": {
+      "description": "A picture book for small children: smooth, slightly shiny, in bright, pure colors. The front cover is a simple picture: a sky blue ground, a green meadow along the lowest quarter and a big, round yellow sun, about 10 cm wide, above it. The back cover is plain sky blue. The spine is divided along its height into four equal blocks, from the top: red, yellow, green, blue. No letters. The pages are white. Completely flat and without inner corners, so there is no normal and no ambient occlusion image. The decoration is there, unlike on other assets, to tell the books apart, and is made of few big shapes: at 128 pixels per meter a pixel is about 8 mm. Its texture is made only for this book and has the real colors, so it isn't tinted. The color here is only for the plain shape drawn without the model.",
+      "tags": [
+        "o.debug"
+      ],
+      "params": {
+        "color": "#46AAE6"
+      }
+    },
+    "debug.mat.book.encyclopedia": {
+      "description": "A volume of an encyclopedia, old and valuable: dark burgundy leather, slightly satin. Each cover has a thin gold frame, one pixel wide and about 2 cm inside its edges, and a shallow groove along the spine. The spine has a gold band, about 2 cm wide, near its top and near its bottom, and between them in the upper half a nearly black field with one short gold line, where title and number of the volume would be. The bands are slightly raised. No letters. The edges of the pages are dull gold. All gold is only a color, not metal. The decoration is there, unlike on other assets, to tell the books apart, and is made of few big shapes: at 128 pixels per meter a pixel is about 8 mm. Its texture is made only for this book and has the real colors, so it isn't tinted. The color here is only for the plain shape drawn without the model.",
+      "tags": [
+        "o.debug"
+      ],
+      "params": {
+        "color": "#5A1E1E"
+      }
+    },
+    "debug.mat.book.paperback": {
+      "description": "A cheap paperback: smooth, matte card in warm orange. One broad cream band runs across the upper third of front cover, spine and back cover at the same height, where the title would be. A faint crease runs along the spine on both covers. No letters. The pages are grayish cream, like cheap paper. Without inner corners, so there is no ambient occlusion image. The decoration is there, unlike on other assets, to tell the books apart, and is made of few big shapes: at 128 pixels per meter a pixel is about 8 mm. Its texture is made only for this book and has the real colors, so it isn't tinted. The color here is only for the plain shape drawn without the model.",
+      "tags": [
+        "o.debug"
+      ],
+      "params": {
+        "color": "#E07832"
       }
     },
     "debug.mat.bookcase": {
@@ -198,13 +225,31 @@
         "pattern": "steel.painted"
       }
     },
-    "debug.mat.lamp": {
-      "description": "Every part of a lamp, foot and shade alike: smooth, warm and bright, as if lit from inside. The light itself comes from the asset.",
+    "debug.mat.lamp.ceiling": {
+      "description": "Painted sheet metal, smooth and slightly shiny. Disc, rod and the outside of the shade are plain green and don't glow. The inside of the shade is warm white and glows, most of all near its top; its lower edge is warm white too, but doesn't glow. The bulb is the brightest part, nearly white. Perfectly even, so there is no normal image. The light itself comes from the asset. Its texture is made only for this lamp and has the real colors, so it isn't tinted. The color here is that of the glow, and only for the plain shape drawn without the model.",
       "tags": [
         "o.debug"
       ],
       "params": {
-        "color": "#FFD278"
+        "color": "#FFE6B4"
+      }
+    },
+    "debug.mat.lamp.standing": {
+      "description": "The shade is cream-colored cloth, matte and very slightly uneven, and glows all over in warm orange-yellow, as if lit from inside: brightest at the height of the light, darker towards both ends, and brighter inside than outside. Foot and pole are metal painted nearly black, slightly satin and even, and don't glow. The light itself comes from the asset. Its texture is made only for this lamp and has the real colors, so it isn't tinted. The color here is that of the glow, and only for the plain shape drawn without the model.",
+      "tags": [
+        "o.debug"
+      ],
+      "params": {
+        "color": "#FFD296"
+      }
+    },
+    "debug.mat.lamp.wall": {
+      "description": "The shade is milk glass: smooth, shiny, nearly white, and glows evenly in a warm white, a little weaker towards both ends. Plate, arm and the holder below the shade are smooth brass, slightly shiny, the same as door handles, and don't glow. All of it is even, so there is no normal image. The light itself comes from the asset. Its texture is made only for this lamp and has the real colors, so it isn't tinted. The color here is that of the glow, and only for the plain shape drawn without the model.",
+      "tags": [
+        "o.debug"
+      ],
+      "params": {
+        "color": "#FFF0D2"
       }
     },
     "debug.mat.lock": {
@@ -217,7 +262,7 @@
       }
     },
     "debug.mat.painting": {
-      "description": "The painting, frame and canvas alike: one flat matte color instead of a motif.",
+      "description": "A still life in oil, painted with visible brush strokes that also show as faint relief: a cream jug with a blue band, a turquoise bowl with oranges, a pear, an apple, a lemon and grapes on a white cloth, and two apples and a lemon beside it, on a brown wooden table in front of a deep blue wall. The light comes from the upper left. Slightly satin. The frame is plain, medium brown wood with faint grain along each board, slightly satin. No signature. One image of 512x512 pixels has motif and frame, so it is finer than the general 128 pixels per meter; its texture is made only for this asset and has the real colors, so it isn't tinted. The color here, that of the background, is only for the plain shape drawn without the model.",
       "tags": [
         "o.debug"
       ],
@@ -226,7 +271,7 @@
       }
     },
     "debug.mat.picture": {
-      "description": "The small picture, frame and image alike: one flat matte color instead of a motif.",
+      "description": "A drawing in the style of anime, with flat colors and dark outlines: only the head of a girl, seen from the front, with long turquoise hair, a jagged fringe, large violet eyes, a friendly smile and a red bow in the hair, on a purple background with a few pale circles. A smooth, slightly shiny print. The frame is plain and nearly black, slightly satin. Perfectly even, so there is no normal image. No text. One image of 512x512 pixels has motif and frame, so it is finer than the general 128 pixels per meter; its texture is made only for this asset and has the real colors, so it isn't tinted. The color here, that of the background, is only for the plain shape drawn without the model.",
       "tags": [
         "o.debug"
       ],
@@ -254,12 +299,13 @@
       }
     },
     "debug.mat.table": {
-      "description": "Medium brown, plain wood, slightly satin. No visible grain needed.",
+      "description": "Medium brown, plain wood, slightly satin, with only very faint, straight grain along each part. No ambient occlusion image, because the texture is shared and seamless.",
       "tags": [
         "o.debug"
       ],
       "params": {
-        "color": "#966437"
+        "color": "#966437",
+        "material": "wood/plain"
       }
     },
     "debug.mat.threshold": {
@@ -273,7 +319,7 @@
       }
     },
     "debug.mat.vase": {
-      "description": "Glazed ceramic: smooth and shiny, one color, no pattern.",
+      "description": "Glazed ceramic: smooth and shiny, pale violet all over, no pattern. Darker inside the hollow only in the ambient occlusion image. Perfectly even, so there is no normal image. Its texture is made only for this vase and has the real colors, so it isn't tinted. The color here is only for the plain shape drawn without the model.",
       "tags": [
         "o.debug"
       ],
@@ -282,7 +328,7 @@
       }
     },
     "debug.mat.wallclock": {
-      "description": "The clock, rim, face and hands alike: smooth matte plastic.",
+      "description": "Smooth, matte plastic. The face is white; rim, sides and hands are nearly black, so that the time can be read. Perfectly even, so there is no normal image. Its texture is made only for this clock and has the real colors, so it isn't tinted. The color here is only for the plain shape drawn without the model.",
       "tags": [
         "o.debug"
       ],
@@ -291,12 +337,23 @@
       }
     },
     "debug.mat.wardrobe": {
-      "description": "Very dark, plain wood, slightly satin. No visible grain needed.",
+      "description": "Dark brown, plain wood, slightly satin, with only very faint, straight grain along each part. No ambient occlusion image, because the texture is shared and seamless.",
       "tags": [
         "o.debug"
       ],
       "params": {
-        "color": "#50321C"
+        "color": "#784C2A",
+        "material": "wood/plain"
+      }
+    },
+    "debug.mat.wardrobe.knob": {
+      "description": "Smooth brass, slightly shiny, with very faint brush marks, like door handles. No ambient occlusion image, because the texture is shared and seamless.",
+      "tags": [
+        "o.debug"
+      ],
+      "params": {
+        "color": "#C8A03C",
+        "material": "metal/plain"
       }
     },
     "debug.mat.window": {
@@ -392,9 +449,10 @@
     },
     "debug.ent.book": {
       "kind": "Entity",
-      "description": "Closed hardcover book, lying: two covers and a spine, with the block of pages set back a little between them on the other three sides. X is its height, and it stands on its -X side in shelves. The spine is at +Y, so that it faces the room then.",
+      "description": "Closed novel with a hard cover, lying: two covers and a spine, with the block of pages set back a little between them on the other three sides. The covers are 6 mm thick, the pages are set back 8 mm. X is its height, with the top at +X, and it stands on its -X side in shelves. The spine is at +Y, so that it faces the room then. The front cover is at the top (+Z).",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.tabletop"
       ],
       "boxMin": [
         -0.125,
@@ -416,6 +474,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/books/novel",
       "occupancy": "Body",
       "surfaces": [
         {
@@ -428,6 +487,156 @@
             0.125,
             0.09,
             0.05
+          ],
+          "face": "Bottom"
+        }
+      ],
+      "restFaces": "Bottom, XMinus",
+      "mount": "None",
+      "relief": 0,
+      "frameProtrusion": 0,
+      "place": "Middle"
+    },
+    "debug.ent.book.children": {
+      "kind": "Entity",
+      "description": "Closed picture book for small children, lying: large, square and thin. One plain block without setbacks, because its pages are of thick card and as big as the covers. X is its height, with the top at +X, and it stands on its -X side in shelves. The spine is at +Y, so that it faces the room then. The front cover is at the top (+Z).",
+      "tags": [
+        "o.debug",
+        "t.tabletop"
+      ],
+      "boxMin": [
+        -0.12,
+        -0.12,
+        0
+      ],
+      "boxMax": [
+        0.12,
+        0.12,
+        0.02
+      ],
+      "stretch": "None",
+      "materialSlots": [
+        {
+          "slot": "body",
+          "from": "Fixed",
+          "material": "debug.mat.book.children",
+          "index": 0
+        }
+      ],
+      "variantScope": "Area",
+      "model": "props/debug/books/children",
+      "occupancy": "Body",
+      "surfaces": [
+        {
+          "min": [
+            -0.12,
+            -0.12,
+            0.02
+          ],
+          "max": [
+            0.12,
+            0.12,
+            0.02
+          ],
+          "face": "Bottom"
+        }
+      ],
+      "restFaces": "Bottom, XMinus",
+      "mount": "None",
+      "relief": 0,
+      "frameProtrusion": 0,
+      "place": "Middle"
+    },
+    "debug.ent.book.encyclopedia": {
+      "kind": "Entity",
+      "description": "Closed volume of an encyclopedia, lying: big, thick and heavy. Two covers 1 cm thick and a flat spine, with the block of pages set back 1 cm between them on the other three sides. X is its height, with the top at +X, and it stands on its -X side in shelves. The spine is at +Y, so that it faces the room then. The front cover is at the top (+Z).",
+      "tags": [
+        "o.debug",
+        "t.tabletop"
+      ],
+      "boxMin": [
+        -0.15,
+        -0.11,
+        0
+      ],
+      "boxMax": [
+        0.15,
+        0.11,
+        0.08
+      ],
+      "stretch": "None",
+      "materialSlots": [
+        {
+          "slot": "body",
+          "from": "Fixed",
+          "material": "debug.mat.book.encyclopedia",
+          "index": 0
+        }
+      ],
+      "variantScope": "Area",
+      "model": "props/debug/books/encyclopedia",
+      "occupancy": "Body",
+      "surfaces": [
+        {
+          "min": [
+            -0.15,
+            -0.11,
+            0.08
+          ],
+          "max": [
+            0.15,
+            0.11,
+            0.08
+          ],
+          "face": "Bottom"
+        }
+      ],
+      "restFaces": "Bottom, XMinus",
+      "mount": "None",
+      "relief": 0,
+      "frameProtrusion": 0,
+      "place": "Middle"
+    },
+    "debug.ent.book.paperback": {
+      "kind": "Entity",
+      "description": "Closed paperback, lying: small and handy. One plain block without setbacks, because its soft cover is as big as the pages. X is its height, with the top at +X, and it stands on its -X side in shelves. The spine is at +Y, so that it faces the room then. The front cover is at the top (+Z).",
+      "tags": [
+        "o.debug",
+        "t.tabletop"
+      ],
+      "boxMin": [
+        -0.09,
+        -0.06,
+        0
+      ],
+      "boxMax": [
+        0.09,
+        0.06,
+        0.03
+      ],
+      "stretch": "None",
+      "materialSlots": [
+        {
+          "slot": "body",
+          "from": "Fixed",
+          "material": "debug.mat.book.paperback",
+          "index": 0
+        }
+      ],
+      "variantScope": "Area",
+      "model": "props/debug/books/paperback",
+      "occupancy": "Body",
+      "surfaces": [
+        {
+          "min": [
+            -0.09,
+            -0.06,
+            0.03
+          ],
+          "max": [
+            0.09,
+            0.06,
+            0.03
           ],
           "face": "Bottom"
         }
@@ -630,7 +839,7 @@
     },
     "debug.ent.lamp.ceiling": {
       "kind": "Entity",
-      "description": "Hanging lamp: a small flat disc at the ceiling, a short thin rod and a wide, plain cone-shaped shade, open at the bottom.",
+      "description": "Hanging lamp: a small flat disc at the ceiling (12 cm wide, 2 cm thick), a short thin rod (2 cm) and a wide, plain cone-shaped shade, open at the bottom: 20 cm high, 10 cm wide at its closed top and 50 cm at the bottom, 1 cm thick. A bulb, 9 cm wide, hangs inside at the top and doesn't reach below the shade.",
       "tags": [
         "o.debug"
       ],
@@ -649,11 +858,12 @@
         {
           "slot": "body",
           "from": "Fixed",
-          "material": "debug.mat.lamp",
+          "material": "debug.mat.lamp.ceiling",
           "index": 0
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/lamps/ceiling",
       "light": {
         "kind": "Point",
         "color": "#FFD6AA",
@@ -673,7 +883,7 @@
     },
     "debug.ent.lamp.standing": {
       "kind": "Entity",
-      "description": "Floor lamp: a flat round foot, a thin straight pole and a plain shade shaped like a slightly tapered cylinder at the top. The light is inside the shade.",
+      "description": "Floor lamp: a flat round foot (30 cm wide, 2.5 cm thick), a thin straight pole (2.5 cm) and a plain shade shaped like a slightly tapered cylinder at the top: 35 cm high, 40 cm wide at the bottom and 32 cm at the top, 1 cm thick, closed at the top, where the pole holds it, and open at the bottom. The light is inside the shade; there is no bulb.",
       "tags": [
         "o.debug"
       ],
@@ -692,11 +902,12 @@
         {
           "slot": "body",
           "from": "Fixed",
-          "material": "debug.mat.lamp",
+          "material": "debug.mat.lamp.standing",
           "index": 0
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/lamps/standing",
       "light": {
         "kind": "Point",
         "color": "#FFD6AA",
@@ -716,17 +927,17 @@
     },
     "debug.ent.lamp.wall": {
       "kind": "Entity",
-      "description": "Wall lamp: a small flat plate at the wall, a short arm and a plain shade like a short upright cylinder.",
+      "description": "Wall lamp: a small flat round plate at the wall (10 cm wide, 1.5 cm thick), a short arm (2 cm) from it straight into the room, and on its end a flat round holder (8 cm wide, 4 cm high) with a plain shade like a short upright cylinder, closed at both ends: 15 cm wide and 23 cm high. Plate and arm are at the lower end of the lamp, the shade stands above the arm.",
       "tags": [
         "o.debug"
       ],
       "boxMin": [
-        -0.15,
+        -0.075,
         0,
         -0.15
       ],
       "boxMax": [
-        0.15,
+        0.075,
         0.2,
         0.15
       ],
@@ -735,11 +946,12 @@
         {
           "slot": "body",
           "from": "Fixed",
-          "material": "debug.mat.lamp",
+          "material": "debug.mat.lamp.wall",
           "index": 0
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/lamps/wall",
       "light": {
         "kind": "Point",
         "color": "#FFD6AA",
@@ -759,7 +971,7 @@
     },
     "debug.ent.painting": {
       "kind": "Entity",
-      "description": "Wide painting in a plain flat frame. The canvas is a flat area set back a little behind the frame.",
+      "description": "Wide painting, a still life, in a plain flat frame. The frame is 6 cm wide with mitred corners and as deep as the box; the canvas is a flat area set back 1 cm behind its front.",
       "tags": [
         "o.debug"
       ],
@@ -783,6 +995,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/pictures/painting",
       "occupancy": "Surface",
       "mount": "Wall",
       "relief": 0,
@@ -791,7 +1004,7 @@
     },
     "debug.ent.picture": {
       "kind": "Entity",
-      "description": "Small upright picture in a thin, plain frame, like a framed photo. The image is a flat area set back a little behind the frame.",
+      "description": "Small upright picture in a thin, plain frame, like a framed photo: a drawn portrait of a girl in the style of anime. The frame is 2 cm wide with mitred corners and as deep as the box; the image is a flat area set back 6 mm behind its front.",
       "tags": [
         "o.debug"
       ],
@@ -815,6 +1028,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/pictures/picture",
       "occupancy": "Surface",
       "mount": "Wall",
       "relief": 0,
@@ -855,7 +1069,7 @@
     },
     "debug.ent.table": {
       "kind": "Entity",
-      "description": "Plain rectangular dining table: a flat top about 4 cm thick and four straight square legs at the corners. The whole top carries things, so it is flat and as large as the box.",
+      "description": "Plain rectangular dining table: a flat top about 4 cm thick and four straight square legs at the corners, 6 cm thick and set back 2 cm from its edges. The whole top carries things, so it is flat and as large as the box.",
       "tags": [
         "o.debug"
       ],
@@ -879,6 +1093,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/table",
       "occupancy": "Body",
       "surfaces": [
         {
@@ -902,7 +1117,7 @@
     },
     "debug.ent.vase": {
       "kind": "Entity",
-      "description": "Tall, slim, round vase: a narrow foot, a belly in the lower half, a narrow neck and a slightly wider rim. Open at the top, with a shallow hollow. No flowers or handles.",
+      "description": "Tall, slim, round vase: a narrow foot, a belly in the lower half, a narrow neck and a slightly wider rim. Open at the top, with a shallow hollow. No flowers or handles. Twelve sides and a smoothly curved outline, so up to 200 triangles instead of the usual 100 for small things. The belly is as wide as the box a little above a quarter of the height, the foot and the rim are 8 cm wide and the neck 5 cm; the hollow is 8 cm deep and starts right at the edge of the rim.",
       "tags": [
         "o.debug",
         "t.tabletop"
@@ -927,6 +1142,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/vase",
       "occupancy": "Body",
       "mount": "None",
       "relief": 0,
@@ -935,7 +1151,7 @@
     },
     "debug.ent.wallclock": {
       "kind": "Entity",
-      "description": "Round wall clock: a flat disc with a raised rim and two raised hands that show ten past ten. No numbers.",
+      "description": "Round wall clock: a flat disc with a raised rim and two raised hands that show ten past ten. No numbers. 24 sides instead of the usual 12 at most, with a corner at the top, so that it looks round, and up to 200 triangles instead of the usual 100 for small things. The rim is 2.5 cm wide and slopes from the front of the box down to the face, 2 cm behind it. The minute hand is longer and narrower than the hour hand, and a small round cap sits where they meet.",
       "tags": [
         "o.debug"
       ],
@@ -959,6 +1175,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/wallclock",
       "occupancy": "Surface",
       "mount": "Wall",
       "relief": 0,
@@ -967,7 +1184,7 @@
     },
     "debug.ent.wardrobe": {
       "kind": "Entity",
-      "description": "Closed wardrobe: a plain box on a low base set back a little, with two equal doors at +Y, a narrow gap between them and one small knob on each. The doors do not open and are part of the box.",
+      "description": "Closed wardrobe: a plain box on a low base set back a little, with two equal doors at +Y, a narrow gap between them and one small knob on each. The doors do not open and are part of the box. The base is 8 cm high. The doors are boards, 2.5 cm thick, that lie on the front of the body and end 1 cm inside its edges; the gap between them is 1 cm wide. The knobs are round, 4 cm wide and a little narrower at the door, beside the gap and about 1 m above the floor. Only they reach to the front of the box, the doors end 3 cm behind it.",
       "tags": [
         "o.debug"
       ],
@@ -988,9 +1205,16 @@
           "from": "Fixed",
           "material": "debug.mat.wardrobe",
           "index": 0
+        },
+        {
+          "slot": "knobs",
+          "from": "Fixed",
+          "material": "debug.mat.wardrobe.knob",
+          "index": 0
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/wardrobe",
       "occupancy": "Body",
       "mount": "Floor",
       "clearance": [

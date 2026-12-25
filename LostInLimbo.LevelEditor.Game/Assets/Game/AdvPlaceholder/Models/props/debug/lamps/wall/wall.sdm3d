@@ -1,0 +1,13 @@
+!Model
+Id: d1abcf7d-4777-45c2-9b2f-407e8cd3a850
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/wall/wall.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    c75b27653846a7f3ea70a87a7b833375:
+        Name: body
+        MaterialInstance:
+            Material: add3acb6-266d-4eb2-9931-0ea4093f9084:Game/AdvPlaceholder/Models/props/debug/lamps/wall/wall_body
+Modifiers: {}

@@ -245,6 +245,7 @@ public sealed class RepositoryChecks
     CheckHasMap(place, place.Normal, material.HasNormalMap, "normal map");
     CheckHasMap(place, place.Roughness, material.HasRoughnessMap, "roughness map");
     CheckHasMap(place, place.Occlusion, material.HasOcclusionMap, "ambient occlusion map");
+    CheckHasMap(place, place.Emissive, material.HasEmissiveMap, "emissive map");
     if (File.Exists(place.Specular.File) && File.Exists(place.Metal.File))
     {
       Error(place.Specular.File, $"There is {_paths.Show(place.Metal.File)} too, but Stride takes only one of them. Surfaces with metal need the metal map, all others the specular map.");
@@ -279,6 +280,8 @@ public sealed class RepositoryChecks
     foreach (ImagePlace image in new[] { place.Specular, place.Metal, place.Roughness, place.Occlusion })
       if (CheckTexture(image) is { HasPlainNumbers: false })
         Error(image.TextureFile, "It has to be of the type Grayscale. As a color, Stride would change its numbers.");
+    if (CheckTexture(place.Emissive) is { HasPlainNumbers: true })
+      Error(place.Emissive.TextureFile, "It has to be of the type Color. Otherwise it would glow in wrong colors.");
   }
 
   /// <summary>

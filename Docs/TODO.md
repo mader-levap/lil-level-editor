@@ -1,10 +1,5 @@
 # Current
 
-Asset generation:
-1. **Chair** (`debug.ent.chair`): proves the whole path. One slot, and nothing stands on it.
-2. **Bookcase** (`debug.ent.bookcase`): shelves have to match the catalog's surfaces.
-3. **Door leaf** (`debug.geo.door.leaf`): pivot at the hinge, fitting into an opening.
-4. **The home theme:** once the first three went smoothly.
 
 # Later
 

@@ -1,0 +1,13 @@
+!Model
+Id: 7d791816-5cb3-4f0d-b75c-0b2b1f9f4f13
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/ceiling/ceiling.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    443a5d7f00b270f1e5203b09ab3d91cb:
+        Name: body
+        MaterialInstance:
+            Material: 45e91d83-7a61-4323-b34b-826f7f882cbe:Game/AdvPlaceholder/Models/props/debug/lamps/ceiling/ceiling_body
+Modifiers: {}

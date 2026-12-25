@@ -1,0 +1,7 @@
+!Texture
+Id: 8eb5cfd4-8389-4c4d-9026-3174bbe8736f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing_body_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

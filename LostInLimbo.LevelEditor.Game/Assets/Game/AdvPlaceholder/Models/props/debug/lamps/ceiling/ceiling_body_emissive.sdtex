@@ -1,0 +1,7 @@
+!Texture
+Id: 6e2fe609-3a4a-4a8b-94e5-51855ad806c9
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/ceiling/ceiling_body_emissive.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

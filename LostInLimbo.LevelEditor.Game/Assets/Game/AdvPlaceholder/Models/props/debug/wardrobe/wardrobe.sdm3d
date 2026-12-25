@@ -1,0 +1,17 @@
+!Model
+Id: 14d9fd66-9e58-4a9c-9523-55b1f52087b0
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/wardrobe/wardrobe.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    5258828b0309d2a1951f8e5d0a3f4d25:
+        Name: body
+        MaterialInstance:
+            Material: 1bb56dfb-8a0f-4bd6-a498-1843d4c90c89:Game/AdvPlaceholder/Materials/wood/plain/plain
+    d01ea722b1166751c4e7b74cb152447c:
+        Name: knobs
+        MaterialInstance:
+            Material: 7393fda2-95b2-40df-8dfb-a5702d77e862:Game/AdvPlaceholder/Materials/metal/plain/plain
+Modifiers: {}

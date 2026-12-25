@@ -1,0 +1,7 @@
+!Texture
+Id: 62fcb9e7-296f-4724-b067-d3243674eb57
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia_body_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

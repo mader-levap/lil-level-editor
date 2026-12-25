@@ -1,0 +1,7 @@
+!Texture
+Id: a7af047e-c42b-49d3-a50c-eaf65f79449f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing_body_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

@@ -1,0 +1,6 @@
+!Texture
+Id: d8b1f5d5-f78f-439a-9216-9306ac40d31a
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/metal/plain/plain_metal.png
+Type: !GrayscaleTextureType {}

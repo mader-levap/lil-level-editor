@@ -1,0 +1,6 @@
+!Texture
+Id: 790e001a-67ad-4103-9cd0-406b2b161f69
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/wallclock/wallclock_body_roughness.png
+Type: !GrayscaleTextureType {}

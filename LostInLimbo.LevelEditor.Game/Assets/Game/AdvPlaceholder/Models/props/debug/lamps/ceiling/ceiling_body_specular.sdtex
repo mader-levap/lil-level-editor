@@ -1,0 +1,6 @@
+!Texture
+Id: 6c6e9a2a-96f5-44f3-a7a7-8bbf86807601
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/lamps/ceiling/ceiling_body_specular.png
+Type: !GrayscaleTextureType {}
