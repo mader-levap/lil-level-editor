@@ -46,6 +46,13 @@ public static class BoxLayout
     {
       case EnThmAssetKind.Opening or EnThmAssetKind.OpeningPart:
         if (!OpeningPieceReader.TryRead(map, openings, pieceIndex, asset, out OpeningPieceData? opening, out problem)) return false;
+        if (HandleLayout.IsHandle(asset))
+        {
+          // Its size can't be guessed: without a box, a part at an anchor fills the clear area.
+          problem = opening.Box == null ? "a handle needs a box" : null;
+          if (opening.Box is { } handle) shape = HandleLayout.Layout(handle.Scaled(piece.Scale), opening.Material);
+          return problem == null;
+        }
         shape = OpeningLayout.Layout(opening, piece.Scale) with { IsDoorLeaf = IsDoorLeaf(map, opening) };
         return true;
       case EnThmAssetKind.Seam:
@@ -89,8 +96,8 @@ public static class BoxLayout
   }
 
   /// <summary>
-  /// Whether a piece is a leaf of a door: a part of a doorway that the game may move. It fills a box, its own or the clear area;
-  /// a frame or strips along the edges are no leaf.
+  /// Whether a piece is a leaf of a door: a part of a doorway that the game may move, and no handle. It fills a box, its own or the
+  /// clear area; a frame or strips along the edges are no leaf.
   /// </summary>
   private static bool IsDoorLeaf(LilMap map, OpeningPieceData data) =>
     data.Moves && (data.Box != null || data.Anchor != null) && map.Openings[data.OpeningId - 1].Kind == EnOpeningKind.Doorway;

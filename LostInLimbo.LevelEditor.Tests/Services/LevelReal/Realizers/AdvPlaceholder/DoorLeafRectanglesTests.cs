@@ -11,7 +11,7 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Tests for <see cref="DoorLeafRectangles"/>: panels and handles of doors' leaves of any size and place, reached through
+/// Tests for <see cref="DoorLeafRectangles"/>: panels of doors' leaves of any size and place, reached through
 /// <see cref="ShapeRectangles"/> as in the realizer. Everything is looked at in the piece's own frame.
 /// </summary>
 public sealed class DoorLeafRectanglesTests
@@ -40,14 +40,6 @@ public sealed class DoorLeafRectanglesTests
 
   /// <summary>A leaf's shape.</summary>
   private static PieceShape Leaf(NumVector3 min, NumVector3 max) => new([new ShapeBox(Material, min, max)], Glass: null, IsDoorLeaf: true);
-
-  /// <summary>The handles' rectangles of a leaf: on the front, and on the back.</summary>
-  private static (DrawnRectangle[] Front, DrawnRectangle[] Back) HandlesOf(NumVector3 min, NumVector3 max)
-  {
-    DrawnRectangle[] handles = DrawnRectangle.Of(Leaf(min, max), EnDimension.Y).Where(rectangle => rectangle.SurfaceKey == SurfacePatterns.HandleKey).ToArray();
-    float middle = (min.Y + max.Y) / 2;
-    return (handles.Where(rectangle => rectangle.Max.Y > middle).ToArray(), handles.Where(rectangle => rectangle.Max.Y < middle).ToArray());
-  }
 
   /// <summary>Asserts that rectangles span a box.</summary>
   private static void AssertSpan(NumVector3 min, NumVector3 max, IEnumerable<DrawnRectangle> actual, string what)
@@ -115,75 +107,6 @@ public sealed class DoorLeafRectanglesTests
         Assert.True(panels.Any(panel => panel.Normal.Y == -inward && (panel.Min.Y - face) * inward is > Slack and <= ShapeRectangles.JointStep + Slack
                                         && panel.Holds(new NumVector3(x, panel.Min.Y, z))), $"Nothing behind the joint at {x}, {z}.");
     }
-  }
-
-  /// <summary>
-  /// An ordinary leaf has a handle on each face, 1 m above its lower edge and near the edge opposite the hinges, wherever these
-  /// are. The lever points to the hinges.
-  /// </summary>
-  /// <param name="hinge">Position of the hinges; the pivot is at 0.</param>
-  /// <param name="toHinge">Direction from the handle to the hinges.</param>
-  [Theory]
-  [InlineData(0.0f, -1.0f)]
-  [InlineData(0.0f, 1.0f)]
-  [InlineData(0.02f, -1.0f)]
-  [InlineData(-0.02f, 1.0f)]
-  public void Handles_AreOppositeTheHinges(float hinge, float toHinge)
-  {
-    // Arrange
-    const float width = 0.8f, bottom = 0.05f;
-    float free = hinge - toHinge * width;
-    NumVector3 min = new(MathF.Min(hinge, free), -0.035f, bottom), max = new(MathF.Max(hinge, free), 0.005f, bottom + 1.785f);
-
-    // Act
-    (DrawnRectangle[] front, DrawnRectangle[] back) = HandlesOf(min, max);
-
-    // Assert: The whole handle; its outermost side is the lever.
-    float outer = free + toHinge * 0.055f, inner = free + toHinge * 0.175f, middle = bottom + 1.0f;
-    (float from, float to) = (MathF.Min(outer, inner), MathF.Max(outer, inner));
-    AssertSpan(new(from, 0.005f, middle - 0.015f), new(to, 0.065f, middle + 0.015f), front, "The front handle");
-    AssertSpan(new(from, -0.095f, middle - 0.015f), new(to, -0.035f, middle + 0.015f), back, "The back handle");
-    AssertSpan(new(from, 0.045f, middle - 0.0125f), new(to, 0.065f, middle + 0.0125f), front.Where(rectangle => rectangle.Max.Y > 0.045f + Slack), "The front lever");
-    // Assert: The neck is at the edge, not at the end of the lever near the hinges.
-    (float neckFrom, float neckTo) = (MathF.Min(outer, outer + toHinge * 0.03f), MathF.Max(outer, outer + toHinge * 0.03f));
-    AssertSpan(new(neckFrom, 0.005f, middle - 0.015f), new(neckTo, 0.045f, middle + 0.015f), front.Where(rectangle => rectangle.Min.Y < 0.045f - Slack), "The front neck");
-    // Assert: Closed on all sides but the neck's end in the leaf, on both faces.
-    Assert.Equal((11, 11), (front.Length, back.Length));
-    Assert.DoesNotContain(front, rectangle => rectangle.Normal == -NumVector3.UnitY && rectangle.Min.Y < 0.005f + Slack);
-    Assert.DoesNotContain(back, rectangle => rectangle.Normal == NumVector3.UnitY && rectangle.Max.Y > -0.035f - Slack);
-  }
-
-  /// <summary>
-  /// A leaf too low for a handle 1 m up has it in the middle of its height.
-  /// </summary>
-  [Theory]
-  [InlineData(1.2f, 1.0f)]
-  [InlineData(1.05f, 0.525f)]
-  [InlineData(0.6f, 0.3f)]
-  public void Handles_OfLowLeaves_AreInTheMiddle(float height, float expected)
-  {
-    // Act
-    (DrawnRectangle[] front, _) = HandlesOf(NumVector3.Zero, new NumVector3(0.8f, 0.04f, height));
-
-    // Assert
-    Assert.Equal(expected, (front.Min(rectangle => rectangle.Min.Z) + front.Max(rectangle => rectangle.Max.Z)) / 2, Slack);
-  }
-
-  /// <summary>
-  /// A leaf too narrow or too low for a handle gets none.
-  /// </summary>
-  [Theory]
-  [InlineData(0.2f, 1.785f, false)]
-  [InlineData(0.24f, 1.785f, true)]
-  [InlineData(0.8f, 0.2f, false)]
-  [InlineData(0.8f, 0.25f, true)]
-  public void Handles_OnlyWhereTheyFit(float width, float height, bool isExpected)
-  {
-    // Act
-    (DrawnRectangle[] front, DrawnRectangle[] back) = HandlesOf(NumVector3.Zero, new NumVector3(width, 0.04f, height));
-
-    // Assert: Both or none.
-    Assert.Equal((isExpected, isExpected), (front.Length > 0, back.Length > 0));
   }
 
   /// <summary>

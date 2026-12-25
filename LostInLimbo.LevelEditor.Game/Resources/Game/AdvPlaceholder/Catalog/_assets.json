@@ -1,5 +1,6 @@
 {
   "catalogVersion": 1,
+  "description": "Placeholder assets: minimalistic, generic and simple. Each thing is recognized by its outline and color, nothing more: no brand, era, wear, dirt or decoration. Low poly: plain boxes, and round parts with 8 to 12 sides. Flat shading, hard edges, no bevels. Details smaller than 1 cm are left out. At most 100 triangles for small things, 300 for furniture, lamps, doors and windows, 1000 for stairs and ladders. Low-res textures: 128 x 128 pixels per meter, seamless, color only, without baked light or shadow. Most materials need no texture: their color is enough. The other fields say size, pivot, front and material slots. If a description contradicts them, they are right. Everything stays inside the box, also handles and knobs. Colors are in the parameters of the materials. Paths of references start at the root of the lil-level-editor repository.",
   "boundaryTypes": {
     "debug.geo.railing": {
       "kind": "Railing",
@@ -24,6 +25,7 @@
   },
   "materials": {
     "debug.fin.ceiling": {
+      "description": "Plain painted ceiling, matte, with a very faint plaster grain.",
       "tags": [
         "o.debug"
       ],
@@ -33,6 +35,7 @@
       }
     },
     "debug.fin.facade": {
+      "description": "Outside walls of buildings: plain matte plaster with a faint coarse grain.",
       "tags": [
         "o.debug"
       ],
@@ -42,6 +45,7 @@
       }
     },
     "debug.fin.floor.wood": {
+      "description": "Floor of straight, plain wooden boards with thin dark joints. Slightly satin.",
       "tags": [
         "o.debug"
       ],
@@ -51,6 +55,7 @@
       }
     },
     "debug.fin.fundament": {
+      "description": "Base of a building and other faces below ground: rough, matte concrete. The unusual color is on purpose, so that such faces stand out.",
       "tags": [
         "o.debug"
       ],
@@ -60,6 +65,7 @@
       }
     },
     "debug.fin.mass": {
+      "description": "Faces of solid cells that belong to no room. Neutral and matte, without any texture.",
       "tags": [
         "o.debug"
       ],
@@ -68,6 +74,7 @@
       }
     },
     "debug.fin.railing": {
+      "description": "Railings: smooth painted metal, slightly satin, without any texture.",
       "tags": [
         "o.debug"
       ],
@@ -76,6 +83,7 @@
       }
     },
     "debug.fin.roof": {
+      "description": "Roof: plain rows of flat tiles, matte.",
       "tags": [
         "o.debug"
       ],
@@ -85,6 +93,7 @@
       }
     },
     "debug.fin.wallpaper": {
+      "description": "Walls of rooms: plain matte wallpaper with faint vertical stripes. No flowers or other motifs.",
       "tags": [
         "o.debug"
       ],
@@ -94,6 +103,7 @@
       }
     },
     "debug.mat.book": {
+      "description": "Cover of a book: plain matte cloth, no title or picture. Also used for the pages.",
       "tags": [
         "o.debug"
       ],
@@ -102,6 +112,7 @@
       }
     },
     "debug.mat.bookcase": {
+      "description": "Pale, plain wood of the bookcase, matte. No visible grain needed.",
       "tags": [
         "o.debug"
       ],
@@ -110,6 +121,7 @@
       }
     },
     "debug.mat.carpet": {
+      "description": "Short, dense carpet, completely matte. One color, no pattern or border.",
       "tags": [
         "o.debug"
       ],
@@ -118,6 +130,7 @@
       }
     },
     "debug.mat.chair": {
+      "description": "Smooth painted wood or plastic in a signal color, slightly satin. No texture.",
       "tags": [
         "o.debug"
       ],
@@ -126,6 +139,7 @@
       }
     },
     "debug.mat.curtain": {
+      "description": "Plain, heavy, opaque cloth, completely matte. No pattern; the folds are part of the model.",
       "tags": [
         "o.debug"
       ],
@@ -134,6 +148,7 @@
       }
     },
     "debug.mat.door": {
+      "description": "Dark, plain wood of door frames, linings and leaves, slightly satin. Faint straight grain along the boards.",
       "tags": [
         "o.debug"
       ],
@@ -142,7 +157,17 @@
         "pattern": "wood"
       }
     },
+    "debug.mat.door.handle": {
+      "description": "Smooth brass, slightly shiny. No texture.",
+      "tags": [
+        "o.debug"
+      ],
+      "params": {
+        "color": "#C8A03C"
+      }
+    },
     "debug.mat.glass": {
+      "description": "Clear, smooth window glass with a light tint, mostly transparent. No dirt or scratches.",
       "tags": [
         "o.debug"
       ],
@@ -151,6 +176,7 @@
       }
     },
     "debug.mat.ladder": {
+      "description": "Smooth painted steel, slightly satin.",
       "tags": [
         "o.debug"
       ],
@@ -160,6 +186,7 @@
       }
     },
     "debug.mat.lamp": {
+      "description": "Every part of a lamp, foot and shade alike: smooth, warm and bright, as if lit from inside. The light itself comes from the asset.",
       "tags": [
         "o.debug"
       ],
@@ -168,6 +195,7 @@
       }
     },
     "debug.mat.lock": {
+      "description": "The lock: shiny yellow metal, smooth, so that a locked door is noticed at once.",
       "tags": [
         "o.debug"
       ],
@@ -176,6 +204,7 @@
       }
     },
     "debug.mat.painting": {
+      "description": "The painting, frame and canvas alike: one flat matte color instead of a motif.",
       "tags": [
         "o.debug"
       ],
@@ -184,6 +213,7 @@
       }
     },
     "debug.mat.picture": {
+      "description": "The small picture, frame and image alike: one flat matte color instead of a motif.",
       "tags": [
         "o.debug"
       ],
@@ -192,6 +222,7 @@
       }
     },
     "debug.mat.spawn": {
+      "description": "Marker color of the player spawn. Flat signal color, not a real material.",
       "tags": [
         "o.debug"
       ],
@@ -200,6 +231,7 @@
       }
     },
     "debug.mat.stairs": {
+      "description": "Smooth, plain concrete, matte.",
       "tags": [
         "o.debug"
       ],
@@ -209,6 +241,7 @@
       }
     },
     "debug.mat.table": {
+      "description": "Medium brown, plain wood, slightly satin. No visible grain needed.",
       "tags": [
         "o.debug"
       ],
@@ -217,6 +250,7 @@
       }
     },
     "debug.mat.threshold": {
+      "description": "Plain wood of thresholds, a little lighter than the door. Faint straight grain.",
       "tags": [
         "o.debug"
       ],
@@ -226,6 +260,7 @@
       }
     },
     "debug.mat.vase": {
+      "description": "Glazed ceramic: smooth and shiny, one color, no pattern.",
       "tags": [
         "o.debug"
       ],
@@ -234,6 +269,7 @@
       }
     },
     "debug.mat.wallclock": {
+      "description": "The clock, rim, face and hands alike: smooth matte plastic.",
       "tags": [
         "o.debug"
       ],
@@ -242,6 +278,7 @@
       }
     },
     "debug.mat.wardrobe": {
+      "description": "Very dark, plain wood, slightly satin. No visible grain needed.",
       "tags": [
         "o.debug"
       ],
@@ -250,6 +287,7 @@
       }
     },
     "debug.mat.window": {
+      "description": "Painted wood of window frames, slightly satin.",
       "tags": [
         "o.debug"
       ],
@@ -262,8 +300,19 @@
   "assets": {
     "debug.dress.curtain": {
       "kind": "Dressing",
+      "description": "Closed curtain in front of a window: one piece of cloth over the whole clear area, with a few wide vertical folds and straight edges. No rod or rings. It reaches out farther than the window frame, which stays visible around it. It is stretched in width and height, so nothing on it may look wrong when stretched.",
       "tags": [
         "o.debug"
+      ],
+      "boxMin": [
+        0,
+        0,
+        0
+      ],
+      "boxMax": [
+        1,
+        0.04,
+        1
       ],
       "stretch": "X, Z",
       "materialSlots": [
@@ -288,8 +337,19 @@
     },
     "debug.dress.lock": {
       "kind": "Dressing",
+      "description": "Padlock that marks a locked door or hatch: a plain box with a simple U-shaped shackle above, no keyhole. It hangs with its back on the wall, in the middle of the door.",
       "tags": [
         "o.debug"
+      ],
+      "boxMin": [
+        -0.05,
+        0,
+        -0.05
+      ],
+      "boxMax": [
+        0.05,
+        0.04,
+        0.05
       ],
       "stretch": "None",
       "materialSlots": [
@@ -319,6 +379,7 @@
     },
     "debug.ent.book": {
       "kind": "Entity",
+      "description": "Closed hardcover book, lying: two covers and a spine, with the block of pages set back a little between them on the other three sides. X is its height, and it stands on its -X side in shelves. The spine is at +Y, so that it faces the room then.",
       "tags": [
         "o.debug"
       ],
@@ -366,6 +427,7 @@
     },
     "debug.ent.bookcase": {
       "kind": "Entity",
+      "description": "Open bookcase without doors: two sides, a thin back, a low closed base and a thick top. Three boards divide it into four equal compartments, open at +Y; the surfaces say exactly where they are. Empty, books are assets of their own.",
       "tags": [
         "o.debug"
       ],
@@ -479,6 +541,7 @@
     },
     "debug.ent.carpet": {
       "kind": "Entity",
+      "description": "Square carpet: a single flat slab with straight edges. No fringes.",
       "tags": [
         "o.debug"
       ],
@@ -520,6 +583,7 @@
     },
     "debug.ent.chair": {
       "kind": "Entity",
+      "description": "Simple kitchen chair: four straight square legs, a flat seat about 45 cm above the floor and a plain upright board as backrest. No armrests or cushion. One sits facing +Y, so the backrest is at -Y.",
       "tags": [
         "o.debug"
       ],
@@ -551,6 +615,7 @@
     },
     "debug.ent.lamp.ceiling": {
       "kind": "Entity",
+      "description": "Hanging lamp: a small flat disc at the ceiling, a short thin rod and a wide, plain cone-shaped shade, open at the bottom.",
       "tags": [
         "o.debug"
       ],
@@ -593,6 +658,7 @@
     },
     "debug.ent.lamp.standing": {
       "kind": "Entity",
+      "description": "Floor lamp: a flat round foot, a thin straight pole and a plain shade shaped like a slightly tapered cylinder at the top. The light is inside the shade.",
       "tags": [
         "o.debug"
       ],
@@ -635,6 +701,7 @@
     },
     "debug.ent.lamp.wall": {
       "kind": "Entity",
+      "description": "Wall lamp: a small flat plate at the wall, a short arm and a plain shade like a short upright cylinder.",
       "tags": [
         "o.debug"
       ],
@@ -677,6 +744,7 @@
     },
     "debug.ent.painting": {
       "kind": "Entity",
+      "description": "Wide painting in a plain flat frame. The canvas is a flat area set back a little behind the frame.",
       "tags": [
         "o.debug"
       ],
@@ -708,6 +776,7 @@
     },
     "debug.ent.picture": {
       "kind": "Entity",
+      "description": "Small upright picture in a thin, plain frame, like a framed photo. The image is a flat area set back a little behind the frame.",
       "tags": [
         "o.debug"
       ],
@@ -739,6 +808,7 @@
     },
     "debug.ent.spawn.start": {
       "kind": "Entity",
+      "description": "Where the player starts. Only a marker, not a thing in the level: a capsule of the size of a person, with an arrow to its front. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -770,6 +840,7 @@
     },
     "debug.ent.table": {
       "kind": "Entity",
+      "description": "Plain rectangular dining table: a flat top about 4 cm thick and four straight square legs at the corners. The whole top carries things, so it is flat and as large as the box.",
       "tags": [
         "o.debug"
       ],
@@ -816,6 +887,7 @@
     },
     "debug.ent.vase": {
       "kind": "Entity",
+      "description": "Tall, slim, round vase: a narrow foot, a belly in the lower half, a narrow neck and a slightly wider rim. Open at the top, with a shallow hollow. No flowers or handles.",
       "tags": [
         "o.debug",
         "t.tabletop"
@@ -848,6 +920,7 @@
     },
     "debug.ent.wallclock": {
       "kind": "Entity",
+      "description": "Round wall clock: a flat disc with a raised rim and two raised hands that show ten past ten. No numbers.",
       "tags": [
         "o.debug"
       ],
@@ -879,6 +952,7 @@
     },
     "debug.ent.wardrobe": {
       "kind": "Entity",
+      "description": "Closed wardrobe: a plain box on a low base set back a little, with two equal doors at +Y, a narrow gap between them and one small knob on each. The doors do not open and are part of the box.",
       "tags": [
         "o.debug"
       ],
@@ -925,6 +999,7 @@
     },
     "debug.feat.ladder": {
       "kind": "Feature",
+      "description": "Fixed ladder: two straight square rails with plain rungs between them. It hangs a little off the wall at its back (Y = 0); one climbs it facing the wall. The number of rungs follows the height, 30 cm apart, so one stretched model would look wrong. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -961,6 +1036,7 @@
     },
     "debug.feat.stairs.spiral": {
       "kind": "Feature",
+      "description": "Spiral stairs: plain wedge-shaped steps around a round pole in the middle, no railing. The number of steps follows the height, so one stretched model would look wrong. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1000,6 +1076,7 @@
     },
     "debug.feat.stairs.straight": {
       "kind": "Feature",
+      "description": "Straight stairs: plain block steps, solid down to the floor, no railing. They climb from Y = 0 toward +Y. The number of steps follows the height, so one stretched model would look wrong. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1039,6 +1116,7 @@
     },
     "debug.feat.stairs.uturn": {
       "kind": "Feature",
+      "description": "Stairs with a turn: two parallel flights of plain, solid block steps with a flat landing at the turn, no railing. The number of steps follows the height, so one stretched model would look wrong. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1078,6 +1156,7 @@
     },
     "debug.geo.door": {
       "kind": "Opening",
+      "description": "Door frame on the front side of the wall: one flat board on each side and one across the top, none at the bottom. No ornaments. The boards at the sides reach below the outline, down to the floor. The leaf, the handle, the back side and the lining are assets of their own.",
       "tags": [
         "o.debug"
       ],
@@ -1136,6 +1215,16 @@
             0
           ],
           "moves": true
+        },
+        {
+          "asset": "debug.geo.door.handle",
+          "place": "Front",
+          "closes": "None",
+          "anchor": [
+            0,
+            0
+          ],
+          "moves": true
         }
       ],
       "openingClearance": {
@@ -1145,6 +1234,7 @@
     },
     "debug.geo.door.back": {
       "kind": "OpeningPart",
+      "description": "Door frame on the back side of the wall. Looks like the front side: a flat board on each side and one across the top.",
       "tags": [
         "o.debug"
       ],
@@ -1165,8 +1255,43 @@
       "depth": 0.02,
       "place": "Middle"
     },
+    "debug.geo.door.handle": {
+      "kind": "OpeningPart",
+      "description": "Door handle for both sides of the leaf, in one model: a square bar goes through the leaf, and at each end of it a straight, plain lever points to the hinges. No plate or keyhole. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "tags": [
+        "o.debug",
+        "t.handle"
+      ],
+      "boxMin": [
+        0.625,
+        -0.095,
+        0.985
+      ],
+      "boxMax": [
+        0.745,
+        0.065,
+        1.015
+      ],
+      "stretch": "None",
+      "materialSlots": [
+        {
+          "slot": "body",
+          "from": "Fixed",
+          "material": "debug.mat.door.handle",
+          "index": 0
+        }
+      ],
+      "variantScope": "Area",
+      "occupancy": "None",
+      "mount": "None",
+      "relief": 0,
+      "frameProtrusion": 0,
+      "depth": 0.16,
+      "place": "Middle"
+    },
     "debug.geo.door.leaf": {
       "kind": "OpeningPart",
+      "description": "Door leaf: a flat board with two plain panels, one above the other, slightly recessed on both faces. The hinges are at X = 0 and not visible. The handle is an asset of its own.",
       "tags": [
         "o.debug"
       ],
@@ -1199,6 +1324,7 @@
     },
     "debug.geo.door.lining": {
       "kind": "OpeningPart",
+      "description": "Inside of the doorway between both sides of the frame: three thin flat boards, left, right and top. It is stretched to the thickness of the wall, so it is completely plain.",
       "tags": [
         "o.debug"
       ],
@@ -1220,6 +1346,7 @@
     },
     "debug.geo.fill": {
       "kind": "HalfPanel",
+      "description": "Flat piece of wall or slab that closes what is left around an opening. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1246,6 +1373,7 @@
     },
     "debug.geo.filler": {
       "kind": "Filler",
+      "description": "Plain box that closes gaps and notches where walls and slabs meet. Should not be noticed. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1276,6 +1404,7 @@
     },
     "debug.geo.half": {
       "kind": "HalfPanel",
+      "description": "One flat face of a wall or slab, one cell large. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1302,6 +1431,7 @@
     },
     "debug.geo.mass": {
       "kind": "HalfPanel",
+      "description": "One flat face of a solid cell that belongs to no room. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1322,6 +1452,7 @@
     },
     "debug.geo.railing": {
       "kind": "Panel",
+      "description": "Railing along an edge: a plain, low, closed panel. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1352,6 +1483,7 @@
     },
     "debug.geo.seam.ceiling": {
       "kind": "Seam",
+      "description": "Flat, narrow strip on the ceiling that hides the joint between two finishes. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1387,6 +1519,7 @@
     },
     "debug.geo.seam.floor": {
       "kind": "Seam",
+      "description": "Flat, narrow strip on the floor that hides the joint between two finishes. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1422,6 +1555,7 @@
     },
     "debug.geo.seam.threshold": {
       "kind": "Seam",
+      "description": "Threshold of a door: a flat, plain board that fills the gap between the floors under the door. Stretched to width, depth and height. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1453,6 +1587,7 @@
     },
     "debug.geo.seam.wall": {
       "kind": "Seam",
+      "description": "Flat, narrow strip on a wall that hides the joint between two finishes. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1488,6 +1623,7 @@
     },
     "debug.geo.slab": {
       "kind": "Panel",
+      "description": "Floor and ceiling in one: a plain flat slab, one cell large. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1518,6 +1654,7 @@
     },
     "debug.geo.wall": {
       "kind": "Panel",
+      "description": "Ordinary wall: plain and flat, one cell large. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1548,6 +1685,7 @@
     },
     "debug.geo.wall.thick": {
       "kind": "Panel",
+      "description": "Thick wall: like the ordinary one, only thicker. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1578,6 +1716,7 @@
     },
     "debug.geo.window": {
       "kind": "Opening",
+      "description": "Window that does not open: a plain square frame with one undivided pane in its middle. No sill, handle or bars.",
       "tags": [
         "o.debug"
       ],
@@ -1628,6 +1767,7 @@
     },
     "debug.geo.window.left": {
       "kind": "Opening",
+      "description": "Left end of a row of joined windows. Like the single window, but without a frame on the right side, where the pane reaches the edge, so that the row looks like one wide window.",
       "tags": [
         "o.debug"
       ],
@@ -1673,6 +1813,7 @@
     },
     "debug.geo.window.middle": {
       "kind": "Opening",
+      "description": "Middle of a row of joined windows. Like the single window, but only with the upper and lower part of the frame, so that the row looks like one wide window.",
       "tags": [
         "o.debug"
       ],
@@ -1718,6 +1859,7 @@
     },
     "debug.geo.window.narrow": {
       "kind": "Opening",
+      "description": "Like the single window, only narrower.",
       "tags": [
         "o.debug"
       ],
@@ -1763,6 +1905,7 @@
     },
     "debug.geo.window.right": {
       "kind": "Opening",
+      "description": "Right end of a row of joined windows. Mirror image of the left end: no frame on the left side, where the pane reaches the edge.",
       "tags": [
         "o.debug"
       ],

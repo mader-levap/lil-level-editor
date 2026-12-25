@@ -10,7 +10,7 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Collects the leaves of doors as rectangles: panels on both faces, and a handle on each. Engine-free.
+/// Collects the leaves of doors as rectangles, with panels on both faces. Engine-free.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -18,39 +18,12 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// leaf of an ordinary height has two panels. The other sides are drawn like those of any box.
 /// </para>
 /// <para>
-/// The hinges are at the end nearer to the piece's pivot, as the game turns a leaf around its pivot. The handles are at the other
-/// end. All of this is only looks: where the leaf is and how large, its box says.
+/// All of this is only looks: where the leaf is and how large, its box says. Its handle is a piece of its own
+/// (<see cref="HandleLayout"/>).
 /// </para>
 /// </remarks>
 public static class DoorLeafRectangles
 {
-  /// <summary>Height of the middle of the handles above the lower edge of the leaf, meters.</summary>
-  public const float HandleHeight = 1.0f;
-
-  /// <summary>Distance of the middle of a handle's neck from the edge opposite the hinges, meters.</summary>
-  public const float HandleInset = 0.07f;
-
-  /// <summary>Width and height of the neck, the part sticking out of the leaf, meters.</summary>
-  public const float NeckSize = 0.03f;
-
-  /// <summary>How far the neck sticks out of the leaf, meters.</summary>
-  public const float NeckLength = 0.04f;
-
-  /// <summary>Length of the lever at the end of the neck, from the neck toward the hinges, meters.</summary>
-  public const float LeverLength = 0.12f;
-
-  /// <summary>Height of the lever, meters.</summary>
-  public const float LeverHeight = 0.025f;
-
-  /// <summary>Thickness of the lever, meters.</summary>
-  public const float LeverDepth = 0.02f;
-
-  /// <summary>Least free space above and below a handle, meters. A leaf without it has the handle in the middle of its height.</summary>
-  private const float HandleMargin = 0.1f;
-
-  /// <summary>Narrowest leaf with handles, meters: the lever stays as far from the hinges as the neck from the other edge.</summary>
-  private const float MinWidthForHandle = 2.0f * (HandleInset - NeckSize / 2.0f) + LeverLength;
-
   /// <summary>Width of the strip behind the joint between two parts, meters. No pixels shine through there.</summary>
   private const float JointWidth = 0.02f;
 
@@ -80,7 +53,6 @@ public static class DoorLeafRectangles
     var parts = new List<ShapeBox>();
     AddFace(EnPieceSides.MinY);
     AddFace(EnPieceSides.MaxY);
-    AddHandles();
     foreach (ShapeBox part in parts)
       if (!BoxSides.CanConvert(part.ToStride(piece))) return false;
 
@@ -113,32 +85,6 @@ public static class DoorLeafRectangles
       {
         float minY = side == EnPieceSides.MinY ? min.Y + below : min.Y, maxY = side == EnPieceSides.MaxY ? max.Y - below : max.Y;
         parts.Add(new ShapeBox(SurfacePatterns.PanelOf(leaf.Material), new NumVector3(fromX, minY, fromZ), new NumVector3(toX, maxY, toZ), EnPieceSides.All & ~side));
-      }
-    }
-
-    // A neck and a lever on each face, unless the leaf is too small for them.
-    void AddHandles()
-    {
-      (NumVector3 min, NumVector3 max) = (leaf.Min, leaf.Max);
-      float height = max.Z - min.Z;
-      if (max.X - min.X < MinWidthForHandle || height < NeckSize + 2.0f * HandleMargin) return;
-      float z = min.Z + (height < HandleHeight + NeckSize / 2.0f + HandleMargin ? height / 2.0f : HandleHeight);
-      bool isHingedAtMin = MathF.Abs(min.X) <= MathF.Abs(max.X);
-      float toHinges = isHingedAtMin ? -1.0f : 1.0f;
-      float neck = (isHingedAtMin ? max.X : min.X) + toHinges * HandleInset;
-      float leverStart = neck - toHinges * NeckSize / 2.0f, leverEnd = leverStart + toHinges * LeverLength;
-
-      foreach ((float face, float outward, EnPieceSides inner) in (ReadOnlySpan<(float, float, EnPieceSides)>)[(min.Y, -1.0f, EnPieceSides.MaxY), (max.Y, 1.0f, EnPieceSides.MinY)])
-      {
-        float neckEnd = face + outward * NeckLength;
-        AddHandlePart(neck - NeckSize / 2.0f, neck + NeckSize / 2.0f, face, neckEnd, NeckSize, inner);
-        AddHandlePart(leverStart, leverEnd, neckEnd, neckEnd + outward * LeverDepth, LeverHeight, EnPieceSides.None);
-      }
-
-      void AddHandlePart(float x, float otherX, float y, float otherY, float size, EnPieceSides covered)
-      {
-        NumVector3 one = new(x, y, z - size / 2.0f), other = new(otherX, otherY, z + size / 2.0f);
-        parts.Add(new ShapeBox(SurfacePatterns.HandleKey, NumVector3.Min(one, other), NumVector3.Max(one, other), covered));
       }
     }
   }

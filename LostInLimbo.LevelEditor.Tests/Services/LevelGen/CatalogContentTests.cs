@@ -1,6 +1,7 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 
@@ -22,6 +23,26 @@ public sealed class CatalogContentTests
     Assert.True(CatalogContent.AreEqual(catalog, catalog), "Same instance.");
     Assert.True(CatalogContent.AreEqual(catalog, DebugThemeCatalog.Create()), "Equal content.");
     Assert.True(CatalogContent.AreEqual(null, null), "Both missing.");
+  }
+
+  /// <summary>
+  /// Descriptions are for people, so catalogs that differ only in them give the same levels.
+  /// </summary>
+  [Fact]
+  public void AreEqual_OnlyDescriptionsDiffer_True()
+  {
+    // Arrange: Another description in every place that has one.
+    ThmCatalog catalog = DebugThemeCatalog.Create();
+    ThmAssets described = catalog.Assets with
+    {
+      Description = "Low poly.",
+      Materials = catalog.Assets.Materials.ToDictionary(pair => pair.Key, pair => pair.Value with { Description = "Oak." }),
+      Assets = catalog.Assets.Assets.ToDictionary(pair => pair.Key, pair => pair.Value with { Description = "A chair." }),
+    };
+    ThmCatalog other = ThmCatalog.Create(described, catalog.Degeneration, catalog.Themes.Values.Select(theme => theme with { Description = "Other." }));
+
+    // Act + Assert
+    Assert.True(CatalogContent.AreEqual(catalog, other));
   }
 
   /// <summary>

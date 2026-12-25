@@ -35,6 +35,9 @@ internal static class CatalogInspector
   /// <summary>Path of the degeneration data.</summary>
   private const string DegenerationPath = "degeneration";
 
+  /// <summary>Path of the description of all assets and materials.</summary>
+  private const string DescriptionPath = "description";
+
   /// <summary>Path of a theme without a key, which only a faulty catalog has.</summary>
   private const string NoKeyPath = "(no key)";
 
@@ -73,10 +76,15 @@ internal static class CatalogInspector
   public static DatInspectCatalogEntry Entry(InspectRequest request, LilWorld world)
   {
     string key = request.Text("key") ?? throw new InspectException(
-      $"Parameter 'key' is required: the path of an entry, for example '{AssetsPath}/<key>', '<theme>/zones/<key>' or '{DegenerationPath}'.");
+      $"Parameter 'key' is required: the path of an entry, for example '{AssetsPath}/<key>', '<theme>/zones/<key>', '{DegenerationPath}' or '{DescriptionPath}'.");
     ThmCatalog catalog = RequireCatalog(world);
     if (key is AssetsPath or MaterialsPath or BoundaryTypesPath)
       throw new InspectException($"'{key}' is a whole table. List it with catalog/entries, or name an entry: '{key}/<key>'.");
+
+    if (key == DescriptionPath)
+      return new DatInspectCatalogEntry(key, catalog.Assets.Description is { Length: > 0 } description
+        ? JsonValue.Create(description)
+        : throw new InspectException("The catalog has no general description.", InspectResponse.NotFound));
 
     string[] parts = key.Split('/');
     if (parts[0] is AssetsPath or MaterialsPath or BoundaryTypesPath)

@@ -1,8 +1,10 @@
+using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using NumVector3 = System.Numerics.Vector3;
 
@@ -67,6 +69,34 @@ public sealed class DressingPieceReaderTests
 
     // Assert
     Assert.Equal(new DressingPieceData(new PieceBox(new NumVector3(-0.2f, 0, -0.05f), new NumVector3(0.2f, 0.01f, 0.05f)), TestCatalogs.Concrete), data);
+  }
+
+  /// <summary>
+  /// Every dressing in the editor's own catalog has a box, so its size isn't left to the editor. It stands on the wall's surface,
+  /// farther out than the frames of the openings it dresses, and is 1 m long where it is stretched.
+  /// </summary>
+  [Fact]
+  public void OwnCatalog_DressingsHaveSoundBoxes()
+  {
+    // Arrange
+    IReadOnlyDictionary<string, ThmAsset> assets = CatalogFiles.Load(CatalogFiles.ResolveFolder()).Catalog!.Assets.Assets;
+
+    // Act
+    var dressings = assets.Where(pair => pair.Value.Kind == EnThmAssetKind.Dressing).ToArray();
+
+    // Assert
+    Assert.NotEmpty(dressings);
+    Assert.All(dressings, pair =>
+    {
+      ThmAsset asset = pair.Value;
+      Assert.True(asset is { BoxMin: not null, BoxMax: not null }, $"{pair.Key} has no box.");
+      (NumVector3 min, NumVector3 max) = (asset.BoxMin.Value, asset.BoxMax.Value);
+      float frames = assets.Values.Where(other => other.Kind == EnThmAssetKind.Opening && other.Fits!.Openings.Keys.Intersect(asset.Fits!.Dresses).Any())
+        .Max(other => other.FrameProtrusion);
+      Assert.True(min.Y == 0 && max.Y > frames, $"{pair.Key} reaches from {min.Y} to {max.Y}, the frames to {frames}.");
+      if ((asset.Stretch & EnThmAxes.X) != 0) Assert.Equal((0, 1), (min.X, max.X));
+      if ((asset.Stretch & EnThmAxes.Z) != 0) Assert.Equal((0, 1), (min.Z, max.Z));
+    });
   }
 
   /// <summary>

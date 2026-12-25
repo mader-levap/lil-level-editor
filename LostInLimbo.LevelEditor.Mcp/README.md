@@ -76,6 +76,7 @@ Kinds may also be written with hyphens or underscores, case ignored (`boundary-t
 | `<theme>/knobs/<knob>/<value>`                              | Value of a knob.                            |
 | `<theme>/assets/<number>`, `<theme>/materials/<number>`     | Include of a theme, counted from 0.         |
 | `degeneration`, `degeneration/assets/<number>`              | What degeneration does, or one include.     |
+| `description`                                               | Style of all assets and materials, a text.  |
 
 Paths may go further into an entry (`assets/<key>/light/color`). Entries come in the library's catalog format, where unset fields and empty lists are left out.
 

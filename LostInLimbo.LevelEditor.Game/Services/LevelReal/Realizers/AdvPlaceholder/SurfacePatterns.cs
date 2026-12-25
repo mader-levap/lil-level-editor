@@ -27,9 +27,9 @@ public sealed record SurfacePattern(string File, float SizeMetres, float Brightn
 
 /// <summary>
 /// Patterns of surfaces. A surface is named by its key: a material, or a material on a part of a
-/// feature or door that has a pattern of its own (step edges, rungs, the panels of a door's leaf). Handles of doors have a fixed
-/// color instead. A material says by name which pattern it has (<see cref="PatternParameter"/>); which image that is, and how
-/// it is drawn, is decided here. Engine-free.
+/// feature or door that has a pattern of its own (step edges, rungs, the panels of a door's leaf). A material says
+/// by name which pattern it has (<see cref="PatternParameter"/>); which image that is, and how it is drawn, is decided here.
+/// Engine-free.
 /// </summary>
 /// <remarks>
 /// Images follow the world position. The parts of features and openings have any size and place, so their patterns have
@@ -60,12 +60,6 @@ public static class SurfacePatterns
 
   /// <summary>End of the surface key of the faces of a door's leaf, after the material.</summary>
   private const string PanelSuffix = "|panel";
-
-  /// <summary>Surface key of the handles of doors, whatever the door is made of. It has no pattern (see <see cref="HandleColor"/>).</summary>
-  public const string HandleKey = "|handle";
-
-  /// <summary>Color of the handles of doors: brass.</summary>
-  public static readonly Color HandleColor = new(200, 160, 60);
 
   /// <summary>
   /// Brightness of painted steel: that of its bare metal, as images only darken a tint. The paint's gray in the image makes it

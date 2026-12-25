@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 
 namespace LostInLimbo.LevelEditor.Tests.Extra.Inspect;
 
@@ -197,6 +198,31 @@ public sealed class CatalogInspectorTests
       node.ValueKind == JsonValueKind.Array ? node[int.Parse(part)] : node.GetProperty(part));
     Assert.Equal(expected, value.GetRawText());
     Assert.Equal(expected, inside.GetRawText());
+  }
+
+  /// <summary>
+  /// The general description has a path of its own; those of assets and materials are in their entries.
+  /// </summary>
+  [Fact]
+  public void Entry_Descriptions_AreFound()
+  {
+    // Arrange: A general description and one of a material.
+    ThmCatalog plain = TestCatalogs.Themed();
+    ThmAssets described = plain.Assets with
+    {
+      Description = "Low poly.",
+      Materials = new Dictionary<string, ThmMaterial>(plain.Assets.Materials) { [TestCatalogs.Wood] = plain.Assets.Materials[TestCatalogs.Wood] with { Description = "Oak." } },
+    };
+    ThmCatalog catalog = ThmCatalog.Create(described, plain.Degeneration, plain.Themes.Values);
+
+    // Act
+    JsonElement general = Ok(Ask(catalog, "catalog/entry", ("key", "description")));
+    JsonElement material = Ok(Ask(catalog, "catalog/entry", ("key", $"materials/{TestCatalogs.Wood}")));
+
+    // Assert: Both are there. A catalog without a general one says so.
+    Assert.Equal("Low poly.", general.GetProperty("entry").GetString());
+    Assert.Equal("Oak.", material.GetProperty("entry").GetProperty("description").GetString());
+    Assert.Contains("no general description", Fails(Ask(plain, "catalog/entry", ("key", "description")), InspectResponse.NotFound));
   }
 
   /// <summary>

@@ -15,7 +15,7 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// Headless tests for <see cref="BoxLayout"/>: which parts are leaves of doors, seams, dressings and features. Doors and windows are otherwise covered by
+/// Headless tests for <see cref="BoxLayout"/>: which parts are leaves and handles of doors, seams, dressings and features. Doors and windows are otherwise covered by
 /// <see cref="OpeningLayoutTests"/>.
 /// </summary>
 public sealed class BoxLayoutTests
@@ -92,6 +92,34 @@ public sealed class BoxLayoutTests
     // Assert
     Assert.Equal(hasBox, shape.IsDoorLeaf);
     if (hasBox) Assert.Equal((min, max), (Assert.Single(shape.Boxes).Min, shape.Boxes[0].Max));
+  }
+
+  /// <summary>
+  /// A movable part with the tag of handles is laid out as one, at its box, and is no leaf. Without a box it can't be drawn.
+  /// </summary>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void TryLayout_TaggedPart_IsAHandle(bool hasBox)
+  {
+    // Arrange: The first leaf becomes a handle.
+    var map = new OpeningMap();
+    int[] pieces = map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0), kind: EnOpeningKind.Doorway).Pieces;
+    var box = new PieceBox(new NumVector3(0.6f, -0.1f, 1), new NumVector3(0.7f, 0.1f, 1.03f));
+    ThmAsset handle = map.Catalog.Assets.Assets[TestCatalogs.LeafKey] with { Tags = [HandleLayout.Tag], BoxMin = hasBox ? box.Min : null, BoxMax = hasBox ? box.Max : null };
+
+    // Act
+    bool isDrawn = BoxLayout.TryLayout(map.Map, map.Index(), pieces[3], handle, out PieceShape? shape, out string? problem);
+
+    // Assert
+    Assert.Equal(hasBox, isDrawn);
+    if (!hasBox)
+    {
+      Assert.Contains("needs a box", problem);
+      return;
+    }
+    Assert.False(shape!.IsDoorLeaf, "A handle is no leaf.");
+    Assert.Equal(HandleLayout.Layout(box, shape.Boxes[0].Material).Boxes, shape.Boxes);
   }
 
   #endregion

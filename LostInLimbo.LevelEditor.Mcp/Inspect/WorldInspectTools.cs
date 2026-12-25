@@ -244,9 +244,10 @@ public sealed class WorldInspectTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "catalog_entry", ReadOnly = true), Description(
-    "One entry of the world's theme catalog in full, in the canonical LevelGen JSON format; empty lists and unset fields are left out.")]
+    "One entry of the world's theme catalog in full, in the canonical LevelGen JSON format; empty lists and unset fields are left out. " +
+    "Assets and materials may have a description of how they look, for whoever makes them.")]
   public Task<string> CatalogEntry(
-    [Description("Path of the entry: 'assets/<key>', 'materials/<key>', 'boundaryTypes/<key>', 'degeneration', '<theme>', or a part of one " +
+    [Description("Path of the entry: 'assets/<key>', 'materials/<key>', 'boundaryTypes/<key>', 'degeneration', '<theme>', 'description' (style of all assets and materials), or a part of one " +
                  "such as '<theme>/zones/<key>', '<theme>/subthemes/<key>', '<theme>/knobs/<knob>/<value>' or '<theme>/assets/0' (first include). " +
                  "The key of an issue's subject is such a path. Upper and lower case make no difference in keys.")] string key,
     CancellationToken cancellationToken = default) =>

@@ -97,10 +97,9 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     _placeholder.FinishChunk(context);
   }
 
-  /// <summary>Gets the engine material of a surface: flat for the handles of doors, a tinted pattern for everything else.</summary>
+  /// <summary>Gets the engine material of a surface: a tinted pattern.</summary>
   private static Material MaterialOf(RealizerContext context, string surfaceKey)
   {
-    if (surfaceKey == SurfacePatterns.HandleKey) return context.Materials.Get(EnMaterialKind.Standard, SurfacePatterns.HandleColor);
     SurfacePattern pattern = SurfacePatterns.Of(surfaceKey, context.Catalog);
     return context.Materials.GetTextured(pattern.File, pattern.SizeMetres, SurfacePatterns.TintOf(surfaceKey, context.Catalog), pattern.LineSpacing);
   }
