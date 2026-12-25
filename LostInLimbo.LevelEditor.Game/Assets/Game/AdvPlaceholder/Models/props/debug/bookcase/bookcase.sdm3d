@@ -1,0 +1,15 @@
+!Model
+Id: e7b25a95-67ff-48d2-ab51-b6c7d93dbf24
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/bookcase/bookcase.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    2585a6ceccb39b4c3454e1f918eef9f7:
+        Name: body
+        MaterialInstance:
+            Material: 81217826-8263-4901-8134-9da5ced5da77:Game/AdvPlaceholder/Materials/wood/painted/painted
+Modifiers: {}
+~SourceHashes:
+    cdc1e741b7f1f7d7af4aa002bf9e105d~../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/bookcase/bookcase.glb: 223c4969dfeec20756017e887970e92a

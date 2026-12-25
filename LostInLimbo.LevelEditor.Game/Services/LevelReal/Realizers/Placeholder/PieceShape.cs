@@ -38,5 +38,4 @@ public sealed record ShapeBox(string Material, NumVector3 Min, NumVector3 Max, E
 /// Its glass; null when it has none. Drawn as a flat two-sided pane, so only its center, rotation and size in the plane of the
 /// wall matter.
 /// </param>
-/// <param name="IsDoorLeaf">Whether it is a leaf of a door: a single box that the game may move.</param>
-public sealed record PieceShape(IReadOnlyList<ShapeBox> Boxes, ShapeBox? Glass, bool IsDoorLeaf = false);
+public sealed record PieceShape(IReadOnlyList<ShapeBox> Boxes, ShapeBox? Glass);

@@ -1,0 +1,6 @@
+!Texture
+Id: af6be2a2-d6e6-402b-ab6f-51c242c652f1
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/doors/debug/handle/handle_body_ao.png
+Type: !GrayscaleTextureType {}

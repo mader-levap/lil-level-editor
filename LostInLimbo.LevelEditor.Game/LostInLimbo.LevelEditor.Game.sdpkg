@@ -11,4 +11,9 @@ AssetFolders:
 ResourceFolders:
     - !dir Resources
 RootAssets:
+    - 44fa3be7-8ed4-4669-8550-ee42d0067f28:Game/AdvPlaceholder/Models/doors/debug/leaf/leaf
+    - 81217826-8263-4901-8134-9da5ced5da77:Game/AdvPlaceholder/Materials/wood/painted/painted
+    - c9cb18a2-2548-48f9-ae24-411de15f82bf:Game/AdvPlaceholder/Models/doors/debug/handle/handle
+    - cfb9fe92-53ee-4662-bdd8-8a164126c8b8:Game/AdvPlaceholder/Materials/wood/door_panel/door_panel
     - d7d3cf1f-8460-448d-ab57-7414fa17af3f:Game/AdvPlaceholder/Models/props/debug/chair/chair
+    - e7b25a95-67ff-48d2-ab51-b6c7d93dbf24:Game/AdvPlaceholder/Models/props/debug/bookcase/bookcase

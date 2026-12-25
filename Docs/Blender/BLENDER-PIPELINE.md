@@ -1,25 +1,23 @@
 # Pipeline: Blender + Claude -> Stride
 
-**Status of 2026-12-25:** the tool for guides, export, Stride assets and checks is built (`LostInLimbo.LevelEditor.AssetGen`, commands in
-its `README.md`), and the editor draws the models in the realizer "Advanced placeholder". The first one is there, `props/debug/chair`. The gallery is
-still missing; see [What the editor needs](#what-the-editor-needs).
+General instruction on how to bring assets from Blender to Stride project.
 
-Goal: models made in Blender, by Claude and by hand, take the place of the cubes that the level editor draws now.
 Axes, units and the export format are settled and described in `Docs/Stride/STRIDE-BLENDER.md`.
 
-**These are placeholders** for testing and debugging *(user, 2026-12-25)*. The final game gets new assets. So a model is good enough
-when it is recognizable, fits the catalog and is cheap to make; polish isn't worth the time.
 
 ## Main idea
 
 **The theme catalog is the contract; Blender is where something is built to fit it.**
 
-Levels are generated from the catalog (`Resources/Game/AdvPlaceholder/Catalog/`), so it already says what a model has to
-be: its box, material slots, shelves, clear opening and so on. Nobody has to guess sizes. When model and catalog differ,
-the catalog is right and the model is wrong. To change a size, change the catalog first.
+Levels are generated from the catalog, so it already says what a model has to be: its box, material slots, shelves, clear opening and so on. Nobody has to guess sizes. When model and catalog differ, the catalog is right and the model is wrong. To change a size, change the catalog first.
 
-This is about the catalog `placeholder`. The final game gets a catalog and a realizer of its own; the editor can have several
-catalogs (see "Theme catalog" in `README.md`).
+The editor can have several catalogs (see "Theme catalog" in `README.md`).
+
+We will make two kinds of assets:
+- **Placeholders** for testing and debugging (catalog `placeholder`). So a model is good enough when it is recognizable, fits the catalog and is cheap to make; polish isn't worth the time.
+- **Actual assets**. The final game gets a catalog and a realizer of its own.
+
+`_assets.json` contains `description` fields that describe both general style and details about particular assets.
 
 ## Descriptions
 
@@ -33,7 +31,7 @@ sizes), and for each asset and material. References are links or paths from the 
 
 ## Textures
 
-**Textures are expected** *(user's decision, 2026-12-25)*: every material gets them, unless its description in the catalog says "no texture"
+**Textures are expected**: every material gets them, unless its description in the catalog says "no texture"
 or similar. Then all of these are expected, unless the description says otherwise:
 
 | Image | Ending | What it says |
@@ -47,6 +45,7 @@ or similar. Then all of these are expected, unless the description says otherwis
 
 - **Metalness can be a single number** when nothing is metal. The tool sets it to 0, so a wooden chair has a specular map and no metal map.
 - **Specular or metal, never both:** a material of Stride takes only one of them. On a metal map, whatever isn't metal reflects 2 %.
+- **Round metal needs `TintedEnvironment`,** or it gets a pale outline from the sky. In Game Studio it is "Environment (DFG)" in the specular model of the material. By hand it is the line `Environment: !TintedEnvironment {}` in the `.sdmat`. The tool leaves it alone, but doesn't set it.
 - **Roughness can be a single number** for an even surface, such as glass or a smooth lacquer *(user's decision, 2026-12-25)*. Without an
   image the tool sets it to 0.7, to be changed in Game Studio. There it is called gloss and is the opposite, so 0.3.
 - `brief` reminds of the images, and `check` and `export` list those that are missing. That is no error, because only a reader
@@ -57,8 +56,7 @@ or similar. Then all of these are expected, unless the description says otherwis
 
 - **The same axes.** Catalog and Blender both use meters, Z up and the front at +Y. Numbers can be copied 1:1: the box of
   `debug.ent.chair`, `[-0.25, -0.25, 0]` to `[0.25, 0.25, 0.9]`, is the box in Blender.
-- **A field for the model.** `model` of an asset is a logical id, for example `props/home/tv_crt`, not a path. Only
-  the chair sets it so far.
+- **A field for the model.** `model` of an asset is a logical id, for example `props/home/tv_crt`, not a path.
 - **Named material slots.** `materialSlots` of an asset says which material each slot of the model gets.
 - **The asset tool** `LostInLimbo.LevelEditor.AssetGen`, for everything between catalog and Stride except modelling itself.
 - **Claude's tools.** The Blender MCP server runs Python and takes pictures in Blender. The `lil-editor` MCP server reads
@@ -105,7 +103,7 @@ A model id is the path of that folder, and the files are named after its last pa
 
 **A model's own material** is named after model and slot, like `tv_crt_screen` above. The asset tool makes it from the image and puts it into
 the slot. Its texture has the real colors, so it isn't tinted; the `color` in the catalog is then only for the box that is drawn
-without the model. The first one is the wood of `props/debug/chair` *(user's decision, 2026-12-25)*.
+without the model.
 
 **The other images** of a material are named like the color image, with another ending instead of `_color`, for shared materials too:
 see [Textures](#textures).
@@ -114,21 +112,21 @@ see [Textures](#textures).
 - **No two assets of a folder may have the same name,** also when their kinds differ: URLs have no extension. Stride then renames
   one of them without a word (`BLENDER-NOTES.md`). So only the model has the plain name, and everything else gets an ending.
 
-**Shared materials** *(user's decision, 2026-12-25)*: identical materials are never duplicated. What more than one model uses is in
+**Shared materials**: identical materials are never duplicated. What more than one model uses is in
 `Game/AdvPlaceholder/Materials/<material id>/`, mirrored and named in the same way: `wood/door` is `Materials/wood/door/door.sdmat`
 with textures such as `door_color.sdtex`.
 
 - A material of the catalog names its Stride material in the parameter `material`, for example `"material": "wood/door"`. Several
   may name the same one. Without the parameter, a material keeps `color` and `pattern` as today.
 - The `.sdm3d` of a model refers to the shared materials too, so it looks right in Game Studio.
-- **Near-duplicates are avoided too** *(user's decision, 2026-12-25)*: `color` tints the Stride material, so materials that differ
-  only in color, such as door and threshold, share one. Tried, and it works (`BLENDER-NOTES.md`).
+- **Near-duplicates are avoided too**: `color` tints the Stride material, so materials that differ
+  only in color, such as door and threshold, share one.
 - The tint multiplies the texture. So shared textures are drawn in light grays, and `color` gives the hue. A brown texture tinted
   blue isn't blue but dark brown.
 
 ## Design choices
 
-### 1. Models, materials and textures are Stride assets *(user's decision, 2026-12-25)*
+### 1. Models, materials and textures are Stride assets
 
 The concern: Claude may have difficulties to create and update them. A trial showed that it works, but not every mistake is
 reported (`BLENDER-NOTES.md`). So Claude doesn't write these files by hand; the asset tool does it:
@@ -237,23 +235,9 @@ that share a model must have the same box and slots.
 
 ## Risks
 
-- **Claude's modelling** is good for furniture, frames and other hard shapes, weak for organic ones and in judging style.
-  The general description helps, best with two or three reference pictures.
+- **Claude's modelling** is good for furniture, frames and other hard shapes, weak for organic ones and in judging style. The general description helps, best with two or three reference pictures.
 - **Not tested yet:** rigged models.
 - **Normal maps depend on a bug of Stride 4.4.4:** after an update they have to be measured again ("Normal maps" in `BLENDER-NOTES.md`).
 - **Game Studio open at the same time:** it may write the same files, above all the `.sdpkg`. To be tried.
 - **Lost Blender files:** `Art/` isn't in Git, so it has no history and no copy elsewhere unless the user backs it up. From the `.glb`
   a model can be imported again, but without its modifiers.
-
-## Open questions
-
-1. **How does a material of the catalog find its Stride material?** *Answered 2026-12-25:* by a parameter in the catalog, see
-   [Files](#files).
-2. **Will the final game use the same Stride assets?** *Answered 2026-12-25:* no, it gets new ones. So these stay in the editor's
-   package.
-3. **Where do the `.blend` files live?** *Answered 2026-12-25:* in `Art/` at the root of the repository, mirroring `Resources/Game/`
-   and gitignored, see [Files](#files).
-4. **Which style?** *Answered 2026-12-25:* the general description in `_assets.json` says it. For the placeholders: minimalistic,
-   generic, low poly, low-res textures.
-5. **Where in `Assets/`** do models, materials and textures go? *Answered 2026-12-25:* they mirror `Resources/`, see [Files](#files).
-6. **Which realizer draws models?** *Answered 2026-12-25:* "Advanced placeholder".

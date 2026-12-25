@@ -12,9 +12,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// Pattern of a surface: a gray image, tinted with a color.
 /// </summary>
 /// <param name="File">File name of its color image; its other images are named after it (see <see cref="Shell.PatternMaps"/>).</param>
-/// <param name="SizeMetres">
-/// Edge length of one repeat of the images, meters; 0 for images that aren't repeated but fitted to every rectangle.
-/// </param>
+/// <param name="SizeMetres">Edge length of one repeat of the images, meters.</param>
 /// <param name="Brightness">
 /// Brightness of its tint relative to the color of the material: above 1 when the image is so dark that the surface would be
 /// darker than its material, below 1 for a surface that should be.
@@ -27,13 +25,13 @@ public sealed record SurfacePattern(string File, float SizeMetres, float Brightn
 
 /// <summary>
 /// Patterns of surfaces. A surface is named by its key: a material, or a material on a part of a
-/// feature or door that has a pattern of its own (step edges, rungs, the panels of a door's leaf). A material says
+/// feature that has a pattern of its own (step edges, rungs). A material says
 /// by name which pattern it has (<see cref="PatternParameter"/>); which image that is, and how it is drawn, is decided here.
 /// Engine-free.
 /// </summary>
 /// <remarks>
 /// Images follow the world position. The parts of features and openings have any size and place, so their patterns have
-/// neither joints nor a direction, except for strips and boards. Only the panels of a door's leaf are fitted to it.
+/// neither joints nor a direction, except for strips and boards.
 /// </remarks>
 public static class SurfacePatterns
 {
@@ -58,9 +56,6 @@ public static class SurfacePatterns
   /// <summary>End of the surface key of a ladder's rungs, after the material.</summary>
   private const string RungSuffix = "|rung";
 
-  /// <summary>End of the surface key of the faces of a door's leaf, after the material.</summary>
-  private const string PanelSuffix = "|panel";
-
   /// <summary>
   /// Brightness of painted steel: that of its bare metal, as images only darken a tint. The paint's gray in the image makes it
   /// the color of the material.
@@ -72,9 +67,6 @@ public static class SurfacePatterns
 
   /// <summary>Rungs of a ladder.</summary>
   private static readonly SurfacePattern LadderRung = new("PaintedRung.png", 0.25f, SteelBrightness, 0.25f / 26);
-
-  /// <summary>Faces of a door's leaf: panelled wood, a little lighter than the frame, so the leaf stands out from it.</summary>
-  private static readonly SurfacePattern DoorPanel = new("DoorPanel.png", 0.0f, 1.25f);
 
   /// <summary>Faint grid for everything without a pattern of its own: no material and those that name none.</summary>
   public static readonly SurfacePattern Plain = new("Plain.png", 1.0f);
@@ -100,7 +92,7 @@ public static class SurfacePatterns
   public static IReadOnlyCollection<string> Names => ByName.Keys;
 
   /// <summary>All patterns: those with a name and those of parts.</summary>
-  public static IReadOnlyCollection<SurfacePattern> All { get; } = [.. ByName.Values, StairsEdge, LadderRung, DoorPanel];
+  public static IReadOnlyCollection<SurfacePattern> All { get; } = [.. ByName.Values, StairsEdge, LadderRung];
 
   /// <summary>
   /// Gets the surface of the strip along the front edge of every step.
@@ -115,13 +107,6 @@ public static class SurfacePatterns
   /// <param name="materialKey">Material of the ladder; empty for none.</param>
   /// <returns>Its surface key.</returns>
   public static string RungOf(string materialKey) => materialKey + RungSuffix;
-
-  /// <summary>
-  /// Gets the surface of the faces of a door's leaf.
-  /// </summary>
-  /// <param name="materialKey">Material of the leaf; empty for none.</param>
-  /// <returns>Its surface key.</returns>
-  public static string PanelOf(string materialKey) => materialKey + PanelSuffix;
 
   /// <summary>
   /// Gets the pattern of a surface. That of a part, like a step's edge, is always the same. That of a material is the one the
@@ -157,7 +142,6 @@ public static class SurfacePatterns
   {
     if (surfaceKey.EndsWith(EdgeSuffix, StringComparison.Ordinal)) return (StairsEdge, surfaceKey[..^EdgeSuffix.Length], null);
     if (surfaceKey.EndsWith(RungSuffix, StringComparison.Ordinal)) return (LadderRung, surfaceKey[..^RungSuffix.Length], null);
-    if (surfaceKey.EndsWith(PanelSuffix, StringComparison.Ordinal)) return (DoorPanel, surfaceKey[..^PanelSuffix.Length], null);
 
     SurfacePattern pattern = Plain;
     if (catalog == null || !catalog.Assets.Materials.TryGetValue(surfaceKey, out ThmMaterial? material)) return (pattern, surfaceKey, null);

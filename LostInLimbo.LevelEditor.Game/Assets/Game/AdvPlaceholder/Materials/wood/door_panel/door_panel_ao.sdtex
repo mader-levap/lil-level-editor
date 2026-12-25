@@ -1,0 +1,6 @@
+!Texture
+Id: 8dff4628-3a11-4316-ba14-a6484d27b186
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/door_panel/door_panel_ao.png
+Type: !GrayscaleTextureType {}

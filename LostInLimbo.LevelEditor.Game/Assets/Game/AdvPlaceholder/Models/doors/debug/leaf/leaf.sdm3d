@@ -1,0 +1,15 @@
+!Model
+Id: 44fa3be7-8ed4-4669-8550-ee42d0067f28
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/doors/debug/leaf/leaf.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    64787b9c44329d0be6ab7fcfa215ea15:
+        Name: body
+        MaterialInstance:
+            Material: cfb9fe92-53ee-4662-bdd8-8a164126c8b8:Game/AdvPlaceholder/Materials/wood/door_panel/door_panel
+Modifiers: {}
+~SourceHashes:
+    6bf317cd565ff5d996bf4749ba6ea48c~../../../../../../../Resources/Game/AdvPlaceholder/Models/doors/debug/leaf/leaf.glb: 52b7a7e7f6ccdf92990740c00179cdea

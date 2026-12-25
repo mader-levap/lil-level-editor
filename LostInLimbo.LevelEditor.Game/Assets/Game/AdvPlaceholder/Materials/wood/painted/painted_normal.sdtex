@@ -1,0 +1,7 @@
+!Texture
+Id: 1a06a914-47d7-44bd-a3f0-41c0a57cd64f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/painted/painted_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

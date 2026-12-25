@@ -1,0 +1,6 @@
+!Texture
+Id: b3d60ad0-0004-47ac-bba9-645ad941d6b2
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/painted/painted_specular.png
+Type: !GrayscaleTextureType {}

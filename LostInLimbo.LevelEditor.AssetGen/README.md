@@ -79,4 +79,4 @@ No surface with a normal map may be mirrored on the image, because Stride would 
 | `Checks/` | Checks of a model file and of the whole repository |
 | `Blender/` | The scripts, and how Blender is started |
 
-The project has no reference to the Game project, so it also works while that has wrong assets.
+The project has no reference to the Game project, so it also works while that has wrong assets. Materials can hold settings that are classes of the editor, so far `TintedEnvironment`. The tool has to know them to read such a material: their files are linked in the `.csproj`. Without that, `check` says "Could not deserialize object of type …".

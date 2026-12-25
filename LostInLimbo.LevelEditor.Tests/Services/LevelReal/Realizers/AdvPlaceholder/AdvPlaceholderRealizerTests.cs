@@ -169,9 +169,9 @@ public sealed class AdvPlaceholderRealizerTests
         }
         catch (InvalidOperationException exception) when (exception.Message == Spawned)
         {
-          // Drawn at once. The new realizer does this only for glass and what isn't part of the building.
-          EnThmAssetKind kind = catalog.Assets.Assets[key].Kind;
-          Assert.True(realizer != _realizer || kind == EnThmAssetKind.Entity || key.StartsWith("debug.geo.window", StringComparison.Ordinal), $"{key} isn't made of rectangles.");
+          // Drawn at once. The new realizer does this only for glass, for models and for what isn't part of the building.
+          ThmAsset asset = catalog.Assets.Assets[key];
+          Assert.True(realizer != _realizer || asset.Kind == EnThmAssetKind.Entity || asset.Model != null || key.StartsWith("debug.geo.window", StringComparison.Ordinal), $"{key} isn't made of rectangles.");
         }
       }
     }

@@ -19,13 +19,13 @@ public sealed class SurfacePatternsTests
   private const string Material = "test.material";
 
   /// <summary>Surface keys of its step edges, rungs and leaves, as the realizer makes them.</summary>
-  private const string Edge = Material + "|edge", Rung = Material + "|rung", Panel = Material + "|panel";
+  private const string Edge = Material + "|edge", Rung = Material + "|rung";
 
   /// <summary>Names of the patterns that change the brightness of a color, and of boards.</summary>
   private const string Steel = "steel.painted", Wood = "wood", PaintedWood = "wood.painted";
 
   /// <summary>Patterns of parts, which no material can name.</summary>
-  private static readonly SurfacePattern[] PartPatterns = [.. new[] { Edge, Rung, Panel }.Select(key => SurfacePatterns.Of(key, null))];
+  private static readonly SurfacePattern[] PartPatterns = [.. new[] { Edge, Rung }.Select(key => SurfacePatterns.Of(key, null))];
 
   /// <summary>
   /// A catalog whose material <see cref="Material"/> names a pattern.
@@ -77,11 +77,11 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// The parts of stairs, ladders and doors have patterns of their own.
+  /// The parts of stairs and ladders have patterns of their own.
   /// </summary>
   [Fact]
   public void Of_Parts_HaveTheirOwnPatterns() =>
-    Assert.Equal(["StairsEdge.png", "PaintedRung.png", "DoorPanel.png"], PartPatterns.Select(pattern => pattern.File));
+    Assert.Equal(["StairsEdge.png", "PaintedRung.png"], PartPatterns.Select(pattern => pattern.File));
 
   /// <summary>
   /// The materials of the editor's own catalog ask for nothing that doesn't exist.
@@ -163,48 +163,6 @@ public sealed class SurfacePatternsTests
     Assert.Equal(SurfacePatterns.TintOf(Material, ladder), SurfacePatterns.TintOf(Rung, ladder));
     Assert.Equal(new Color(160, 176, 192), SurfacePatterns.TintOf(SurfacePatterns.RungOf(TestCatalogs.Concrete), test));
     Assert.Equal(Color.White, SurfacePatterns.TintOf(SurfacePatterns.RungOf("test.white"), TestCatalogs.WithParams("test.white", ("color", "#ffffff"))));
-  }
-
-  /// <summary>
-  /// The faces of a leaf are panelled in any material, once on each rectangle, and a little lighter than the material itself, so
-  /// that the leaf stands out from its frame.
-  /// </summary>
-  [Fact]
-  public void PanelOf_FollowsTheMaterial()
-  {
-    // Arrange
-    ThmCatalog door = Naming(Wood, "#5A3C23");
-
-    // Act + Assert: One pattern for any material, also for none, fitted to its rectangles.
-    Assert.Equal(Panel, SurfacePatterns.PanelOf(Material));
-    Assert.All([Material, TestCatalogs.Concrete, ""], key => Assert.Equal(("DoorPanel.png", 0.0f), (SurfacePatterns.Of(SurfacePatterns.PanelOf(key), null).File, SurfacePatterns.Of(SurfacePatterns.PanelOf(key), null).SizeMetres)));
-
-    // Assert: A quarter lighter than the frame, and than (100, 110, 120).
-    Assert.Equal(new Color(90, 60, 35), SurfacePatterns.TintOf(Material, door));
-    Assert.Equal(new Color(112, 75, 44), SurfacePatterns.TintOf(Panel, door));
-    Assert.Equal(new Color(125, 138, 150), SurfacePatterns.TintOf(SurfacePatterns.PanelOf(TestCatalogs.Concrete), TestCatalogs.Surfaces()));
-  }
-
-  /// <summary>
-  /// Parts of a leaf lie above and beside one another, so the panel's image goes on where it ends: rows and columns at opposite
-  /// ends are as alike as neighbors.
-  /// </summary>
-  [Fact]
-  public void Panel_ContinuesAcrossItsEdges()
-  {
-    // Arrange
-    MipmapLevel image = Read(SurfacePatterns.Of(Panel, null), EnPatternMap.Color);
-    int last = image.Width - 1;
-    int Grey(int x, int y) => image.Pixels[y * image.Width + x].R;
-
-    // Act: Average difference between two rows or columns.
-    double Rows(int one, int other) => Enumerable.Range(0, image.Width).Average(x => Math.Abs(Grey(x, one) - Grey(x, other)));
-    double Columns(int one, int other) => Enumerable.Range(0, image.Width).Average(y => Math.Abs(Grey(one, y) - Grey(other, y)));
-
-    // Assert: Hardly more at the edges than beside them.
-    const double allowed = 3.0;
-    Assert.True(Rows(0, last) <= Rows(0, 1) + allowed, $"Rows at the edges differ by {Rows(0, last):0.0}, neighbours by {Rows(0, 1):0.0}.");
-    Assert.True(Columns(0, last) <= Columns(0, 1) + allowed, $"Columns at the edges differ by {Columns(0, last):0.0}, neighbours by {Columns(0, 1):0.0}.");
   }
 
   /// <summary>
@@ -377,7 +335,7 @@ public sealed class SurfacePatternsTests
     ThmCatalog catalog = TestCatalogs.WithParams("home.oak", (SurfacePatterns.PatternParameter, "marble"), ("color", "#646464"));
 
     // Act + Assert
-    foreach ((string part, string known) in new[] { (SurfacePatterns.EdgeOf("home.oak"), Edge), (SurfacePatterns.RungOf("home.oak"), Rung), (SurfacePatterns.PanelOf("home.oak"), Panel) })
+    foreach ((string part, string known) in new[] { (SurfacePatterns.EdgeOf("home.oak"), Edge), (SurfacePatterns.RungOf("home.oak"), Rung) })
     {
       Assert.Same(SurfacePatterns.Of(known, null), SurfacePatterns.Of(part, catalog));
       Assert.Null(SurfacePatterns.ProblemOf(part, catalog));
@@ -386,15 +344,14 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// Every size fits into a chunk a whole number of times. Only the panels of doors have none, as they are fitted.
+  /// Every size fits into a chunk a whole number of times.
   /// </summary>
   [Fact]
   public void All_SizesDivideAChunk()
   {
     // Assert: All patterns are there, those with a name and those of parts, and each size divides a chunk.
     Assert.Equal(SurfacePatterns.Names.Count + PartPatterns.Length, SurfacePatterns.All.Count);
-    Assert.Equal([SurfacePatterns.Of(Panel, null)], SurfacePatterns.All.Where(pattern => pattern.SizeMetres == 0));
-    Assert.All(SurfacePatterns.All.Where(pattern => pattern != SurfacePatterns.Of(Panel, null)), pattern =>
+    Assert.All(SurfacePatterns.All, pattern =>
     {
       Assert.True(pattern.SizeMetres > 0, $"{pattern.File}: size {pattern.SizeMetres}.");
       Assert.True(ChunkSize % pattern.SizeMetres == 0, $"{pattern.File}: size {pattern.SizeMetres} doesn't divide {ChunkSize}.");

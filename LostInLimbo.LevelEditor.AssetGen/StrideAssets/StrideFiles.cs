@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using Stride.Assets.Materials;
 using Stride.Assets.Models;
 using Stride.Core.Assets;
@@ -19,11 +20,11 @@ namespace LostInLimbo.LevelEditor.AssetGen.StrideAssets;
 internal static class StrideFiles
 {
   /// <summary>
-  /// Makes the kinds of assets known to Stride. Without it, the serializer doesn't know their files.
+  /// Makes the kinds of assets known to Stride, and the editor's own settings of materials. Without it, the serializer doesn't know their files.
   /// </summary>
   static StrideFiles()
   {
-    foreach (System.Reflection.Assembly assembly in new[] { typeof(ModelAsset).Assembly, typeof(MaterialAsset).Assembly })
+    foreach (System.Reflection.Assembly assembly in new[] { typeof(ModelAsset).Assembly, typeof(MaterialAsset).Assembly, typeof(TintedEnvironment).Assembly })
     {
       AssemblyRegistry.Register(assembly, AssemblyCommonCategories.Assets);
       RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);

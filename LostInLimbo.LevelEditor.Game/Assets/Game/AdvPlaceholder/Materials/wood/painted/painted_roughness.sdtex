@@ -1,0 +1,6 @@
+!Texture
+Id: 674feec6-f69d-42f5-88a4-250af8a98660
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/painted/painted_roughness.png
+Type: !GrayscaleTextureType {}

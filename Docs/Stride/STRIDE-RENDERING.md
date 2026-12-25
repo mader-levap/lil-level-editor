@@ -315,7 +315,7 @@ All of it is real code since P7: `LevelMaterials.GetTextured` builds the materia
   ```
 
 - The same lengths give a shader the size of each instance, without data of its own: `1 / length(streams.tangentToWorld[0])` is the width. `WorldTiling` finds the middle of strips with it, to move their pattern to the nearest line.
-- An image can also be fitted to each instance instead of following the world position: `streams.TexCoord` runs from 0 to 1 over the rectangle. `WorldTiling` returns it when `TextureSize` is 0, for the panels of doors. Being a parameter of the material, this needs no shader of its own.
+- An image can also be fitted to each instance instead of following the world position: `streams.TexCoord` runs from 0 to 1 over the rectangle. `WorldTiling` did so for the panels of doors when a parameter of the material was 0, which needed no second shader. Door leaves are models now, so that option is gone.
 - **Don't inherit `Texturing` to get `TexCoord` next to `DynamicSampler`.** Its own `Sampler` replaces the wrapping one, and every tiled texture is stretched beyond its first repeat, without an error. `DynamicTextureStream<TEXCOORD0>` gives only the coordinates.
 - Averaged normals in mipmaps needn't be normalized again: the images are equal, since the shader normalizes the result.
 
@@ -329,6 +329,10 @@ All of it is real code since P7: `LevelMaterials.GetTextured` builds the materia
   - it equals Stride's metalness feature at a strength of 0.25 (2 %), at most 1/255 apart. A constant `ComputeFloat` works in place of either map;
   - **metal takes its reflection from the colour image times the tint,** so it can't be brighter than the tint. For bare metal in darker paint, the tint must be that of the metal and the image must darken the paint (`PaintedSteel.png` and `PaintedRung.png`, the ladder).
 - **The skybox is reflected indoors too,** since nothing blocks it. The smoother a floor, the more grey-blue it gets at a flat angle. Our wooden floor needs a roughness of 0.6 or more to stay brown.
+- **Round metal gets a pale outline** (2026-12-25, the handle of doors). At a flat angle every surface reflects like a white mirror, and a round, smoothly shaded one has such an angle all along its outline. What it reflects there is the skybox behind the door. The line vanishes when the sky light is off; screen-space AO has nothing to do with it.
+  - A roughness of 0.6 instead of 0.35 only weakens it, and flat shading makes whole sides pale.
+  - `TintedEnvironment` (class and shader) removes it: the reflection keeps the colour of the metal at every angle. It implements `IMaterialSpecularMicrofacetEnvironmentFunction` and is set as `Environment` of the material's specular model. For something that isn't metal it takes away nearly all reflection at flat angles.
+  - A class that a material asset names needs `[DataContract]` with an alias, and every program that reads the asset must know it (`StrideFiles` in the asset tool).
 - **Steep relief catches light on walls that face away from the lamp or the sun.** Limit slopes to about 45° when making normal maps.
 
 ### Ambient occlusion

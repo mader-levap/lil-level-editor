@@ -113,12 +113,13 @@
       }
     },
     "debug.mat.bookcase": {
-      "description": "Pale, plain wood of the bookcase, matte. No visible grain needed.",
+      "description": "Plain wood painted white, slightly satin. No visible grain, only very faint brush marks. No ambient occlusion image, because the texture is shared and seamless.",
       "tags": [
         "o.debug"
       ],
       "params": {
-        "color": "#DCC8A0"
+        "color": "#F0EEE8",
+        "material": "wood/painted"
       }
     },
     "debug.mat.carpet": {
@@ -149,7 +150,7 @@
       }
     },
     "debug.mat.door": {
-      "description": "Dark, plain wood of door frames, linings and leaves, slightly satin. Faint straight grain along the boards.",
+      "description": "Dark, plain wood of door frames and linings, slightly satin. Faint straight grain along the boards.",
       "tags": [
         "o.debug"
       ],
@@ -159,12 +160,23 @@
       }
     },
     "debug.mat.door.handle": {
-      "description": "Smooth brass, slightly shiny.",
+      "description": "Smooth brass, slightly shiny, with very faint brush marks along each part. Its texture is made only for the handle (128x128) and has the real color of the metal, so it isn't tinted. The color here is only for the plain shape drawn without the model.",
       "tags": [
         "o.debug"
       ],
       "params": {
         "color": "#C8A03C"
+      }
+    },
+    "debug.mat.door.leaf": {
+      "description": "Wood of door leaves, a little lighter than the frame, slightly satin. The texture is one panel in its frame of boards, with the grain along each board, and with its relief and shadows. Uses existing textures as is (512x512).",
+      "tags": [
+        "o.debug"
+      ],
+      "params": {
+        "color": "#704B2C",
+        "pattern": "wood",
+        "material": "wood/door_panel"
       }
     },
     "debug.mat.glass": {
@@ -428,7 +440,7 @@
     },
     "debug.ent.bookcase": {
       "kind": "Entity",
-      "description": "Open bookcase without doors: two sides, a thin back, a low closed base and a thick top. Three boards divide it into four equal compartments, open at +Y; the surfaces say exactly where they are. Empty, books are assets of their own.",
+      "description": "Open bookcase without doors: two sides, a thin back, a low closed base and a thick top. Three boards divide it into four equal compartments, open at +Y; the surfaces say exactly where they are. The top lies on the sides and covers the full width and depth. Base and boards lie between the sides and end 1 cm behind their front edges. Empty, books are assets of their own.",
       "tags": [
         "o.debug"
       ],
@@ -452,6 +464,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/bookcase",
       "occupancy": "Body",
       "surfaces": [
         {
@@ -1259,7 +1272,7 @@
     },
     "debug.geo.door.handle": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of the leaf, in one model: a square bar goes through the leaf, and at each end of it a straight, plain lever points to the hinges. No plate or keyhole. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, and at each end of it a straight, plain lever points to the hinges. The bar is 3 cm thick and at the end away from the hinges; the edges of its ends are slightly rounded. The levers are oval, 2.2 cm high and 1.8 cm deep, with a rounded tip; the bar ends 1 mm in front of them. Smooth shading, unlike other assets, so that bar and levers look round. No plate or keyhole. The origin is at the hinges, as for the leaf, so that both swing together.",
       "tags": [
         "o.debug",
         "t.handle"
@@ -1284,6 +1297,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "doors/debug/handle",
       "occupancy": "None",
       "mount": "None",
       "relief": 0,
@@ -1293,7 +1307,7 @@
     },
     "debug.geo.door.leaf": {
       "kind": "OpeningPart",
-      "description": "Door leaf: a flat board with two plain panels, one above the other, slightly recessed on both faces. The hinges are at X = 0 and not visible. The handle is an asset of its own.",
+      "description": "Door leaf: one completely flat board. Its two panels, one above the other, are only in the texture, which is shown once on each half of both faces. The narrow sides show the plain boards at the edges of the texture. The hinges are at X = 0 and not visible. The handle is an asset of its own.",
       "tags": [
         "o.debug"
       ],
@@ -1312,11 +1326,12 @@
         {
           "slot": "body",
           "from": "Fixed",
-          "material": "debug.mat.door",
+          "material": "debug.mat.door.leaf",
           "index": 0
         }
       ],
       "variantScope": "Area",
+      "model": "doors/debug/leaf",
       "occupancy": "None",
       "mount": "None",
       "relief": 0,

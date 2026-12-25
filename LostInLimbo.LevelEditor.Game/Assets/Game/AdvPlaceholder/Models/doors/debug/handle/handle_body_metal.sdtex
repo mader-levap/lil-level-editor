@@ -1,0 +1,6 @@
+!Texture
+Id: 27e69aa8-b52a-442b-b265-65d5d0ea80ad
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/doors/debug/handle/handle_body_metal.png
+Type: !GrayscaleTextureType {}

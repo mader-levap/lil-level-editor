@@ -1,0 +1,15 @@
+!Model
+Id: c9cb18a2-2548-48f9-ae24-411de15f82bf
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/doors/debug/handle/handle.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    0e534dd44557a63d18caa2dfdbffe639:
+        Name: body
+        MaterialInstance:
+            Material: b8f22639-3ef0-4a78-95fb-1eb1a106cc06:Game/AdvPlaceholder/Models/doors/debug/handle/handle_body
+Modifiers: {}
+~SourceHashes:
+    106d535e263a82f6042d7a05a48b2add~../../../../../../../Resources/Game/AdvPlaceholder/Models/doors/debug/handle/handle.glb: ff4b5b21badaa57117dfd125de808feb

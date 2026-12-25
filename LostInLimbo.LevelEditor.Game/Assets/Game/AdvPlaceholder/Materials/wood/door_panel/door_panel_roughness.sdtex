@@ -1,0 +1,6 @@
+!Texture
+Id: 09b5c971-d811-4437-b747-a1e207d3020d
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/door_panel/door_panel_roughness.png
+Type: !GrayscaleTextureType {}

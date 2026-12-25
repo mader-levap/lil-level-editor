@@ -1,0 +1,6 @@
+!Texture
+Id: 5efc4a95-7d17-42fe-9422-45a9e9eba4df
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/door_panel/door_panel_specular.png
+Type: !GrayscaleTextureType {}

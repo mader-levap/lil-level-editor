@@ -1,0 +1,7 @@
+!Texture
+Id: 96d9172e-b6a6-4600-935b-0adfc84781a7
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/door_panel/door_panel_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

@@ -1,0 +1,7 @@
+!Texture
+Id: c6eb1edc-e097-437f-97ac-8981ff10968c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/door_panel/door_panel_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

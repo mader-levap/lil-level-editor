@@ -1,0 +1,7 @@
+!Texture
+Id: 01197bba-e46a-457c-b41f-913f29bae043
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/AdvPlaceholder/Materials/wood/painted/painted_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

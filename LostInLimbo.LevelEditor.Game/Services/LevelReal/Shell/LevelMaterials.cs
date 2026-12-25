@@ -98,11 +98,11 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>
   /// Gets a lit material like <see cref="EnMaterialKind.Standard"/> with a tinted pattern, creating it on first request.
   /// The pattern has relief, roughness, ambient occlusion and strength of reflection from images of its own, and metalness if
-  /// there is one (<see cref="PatternMaps"/>). It follows the world position, so it runs on across surfaces of any size, or is
-  /// fitted to each of them. They must be aligned with the world's axes and drawn as instances of <see cref="LevelMeshes.UnitRectangle"/>.
+  /// there is one (<see cref="PatternMaps"/>). It follows the world position, so it runs on across surfaces of any size.
+  /// They must be aligned with the world's axes and drawn as instances of <see cref="LevelMeshes.UnitRectangle"/>.
   /// </summary>
   /// <param name="file">File name of the pattern's color image (see <see cref="PatternImages"/>).</param>
-  /// <param name="sizeMetres">Edge length of one repeat, meters; 0 to show the images once on every rectangle.</param>
+  /// <param name="sizeMetres">Edge length of one repeat, meters.</param>
   /// <param name="tint">Color (sRGB) the pattern is multiplied by.</param>
   /// <param name="lineSpacing">
   /// For strips with lines along them, the distance of the lines, meters: the pattern is moved so that one lies in the middle of

@@ -30,72 +30,10 @@ public sealed class BoxLayoutTests
     return shape;
   }
 
-  #region Door leaves
+  #region Handles
 
   /// <summary>
-  /// The leaves of a door are its movable parts, on the front as on the back. Its frame, its lining and a fixed part aren't.
-  /// </summary>
-  [Fact]
-  public void TryLayout_Doorway_MovablePartsAreLeaves()
-  {
-    // Arrange: A door with two leaves and a fixed bar.
-    var map = new OpeningMap();
-    int[] pieces = map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0), kind: EnOpeningKind.Doorway).Pieces;
-
-    // Act
-    var leaves = pieces.Where(index => Layout(map, index).IsDoorLeaf).ToArray();
-
-    // Assert: The two leaves only.
-    Assert.Equal(new[] { TestCatalogs.LeafKey, TestCatalogs.LeafKey }, leaves.Select(map.KeyOf));
-    Assert.Equal([pieces[3], pieces[4]], leaves);
-  }
-
-  /// <summary>
-  /// What moves in any other opening isn't a door's leaf.
-  /// </summary>
-  [Theory]
-  [InlineData(EnOpeningKind.Hole)]
-  [InlineData(EnOpeningKind.Window)]
-  [InlineData(EnOpeningKind.Hatch)]
-  public void TryLayout_OtherOpening_HasNoLeaves(EnOpeningKind kind)
-  {
-    // Arrange
-    var map = new OpeningMap();
-    EnDimension axis = kind == EnOpeningKind.Hatch ? EnDimension.Z : EnDimension.Y;
-    int[] pieces = map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0), axis, kind: kind).Pieces;
-
-    // Act + Assert
-    Assert.All(pieces, index => Assert.False(Layout(map, index).IsDoorLeaf, $"{map.KeyOf(index)} is a leaf."));
-  }
-
-  /// <summary>
-  /// A movable part with a box of its own is a leaf where that box is. A movable frame is none.
-  /// </summary>
-  [Theory]
-  [InlineData(true)]
-  [InlineData(false)]
-  public void TryLayout_MovablePart_IsALeafWhenItFillsABox(bool hasBox)
-  {
-    // Arrange: The first leaf loses its anchor, for which it must stand where no other frame is, and may get a box.
-    var map = new OpeningMap();
-    int[] pieces = map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0), kind: EnOpeningKind.Doorway).Pieces;
-    (NumVector3 min, NumVector3 max) = (new(0, -0.035f, 0), new(0.7f, 0.005f, 1.8f));
-    ThmAsset door = map.Catalog.Assets.Assets[TestCatalogs.DoorKey], leaf = map.Catalog.Assets.Assets[TestCatalogs.LeafKey];
-    door = door with { Components = door.Components.Select((component, index) => index == 2 ? component with { Place = EnOpeningPlace.Middle, Anchor = null } : component).ToArray() };
-    if (hasBox) leaf = leaf with { BoxMin = min, BoxMax = max };
-    var assets = new Dictionary<string, ThmAsset>(map.Catalog.Assets.Assets) { [TestCatalogs.DoorKey] = door, [TestCatalogs.LeafKey] = leaf };
-    ThmCatalog catalog = ThmCatalog.Create(map.Catalog.Assets with { Assets = assets }, map.Catalog.Degeneration, []);
-
-    // Act
-    Assert.True(BoxLayout.TryLayout(map.Map, new OpeningPieceIndex(map.Map, catalog), pieces[3], leaf, out PieceShape? shape, out string? problem), problem);
-
-    // Assert
-    Assert.Equal(hasBox, shape.IsDoorLeaf);
-    if (hasBox) Assert.Equal((min, max), (Assert.Single(shape.Boxes).Min, shape.Boxes[0].Max));
-  }
-
-  /// <summary>
-  /// A movable part with the tag of handles is laid out as one, at its box, and is no leaf. Without a box it can't be drawn.
+  /// A movable part with the tag of handles is laid out as one, at its box. Without a box it can't be drawn.
   /// </summary>
   [Theory]
   [InlineData(true)]
@@ -118,8 +56,7 @@ public sealed class BoxLayoutTests
       Assert.Contains("needs a box", problem);
       return;
     }
-    Assert.False(shape!.IsDoorLeaf, "A handle is no leaf.");
-    Assert.Equal(HandleLayout.Layout(box, shape.Boxes[0].Material).Boxes, shape.Boxes);
+    Assert.Equal(HandleLayout.Layout(box, shape!.Boxes[0].Material).Boxes, shape.Boxes);
   }
 
   #endregion

@@ -21,4 +21,9 @@
     <PackageReference Include="Stride.Assets.Models" Version="4.4.4" />
   </ItemGroup>
 
+  <!-- The editor's own settings of materials. Without them, Stride can't read materials that have them. -->
+  <ItemGroup>
+    <Compile Include="..\LostInLimbo.LevelEditor.Game\Services\LevelReal\Shell\TintedEnvironment.cs" Link="StrideAssets\Shared\TintedEnvironment.cs" />
+  </ItemGroup>
+
 </Project>

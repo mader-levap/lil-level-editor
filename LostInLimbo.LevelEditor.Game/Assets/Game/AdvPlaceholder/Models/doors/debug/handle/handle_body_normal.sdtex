@@ -1,0 +1,7 @@
+!Texture
+Id: 6823d7b2-fd59-43e0-9272-eb3bb97f7c0f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/doors/debug/handle/handle_body_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

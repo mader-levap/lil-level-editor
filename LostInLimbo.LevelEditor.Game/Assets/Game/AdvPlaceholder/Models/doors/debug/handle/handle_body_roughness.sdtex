@@ -1,0 +1,6 @@
+!Texture
+Id: 28bc8c95-3c9d-4809-a21f-b9080435be9c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/doors/debug/handle/handle_body_roughness.png
+Type: !GrayscaleTextureType {}

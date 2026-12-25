@@ -297,6 +297,32 @@ public class AssetPlannerTests
     Assert.EndsWith(before[specular..], after);
   }
 
+  /// <summary>The editor's own reflection for round metal (<c>TintedEnvironment</c>) is known, and stays when the material is saved again.</summary>
+  [Fact]
+  public void Plan_TintedEnvironment_Stays()
+  {
+    // Arrange: A metal material with the editor's own reflection instead of Stride's.
+    using var repo = new TestRepo();
+    MaterialPlace own = repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    repo.ExportChair("body");
+    foreach (ImagePlace image in new[] { own.Color, own.Metal }) TestRepo.Write(image.File, [0]);
+    repo.UpdateAssets();
+    TestRepo.Replace(own.AssetFile, "Environment: !MaterialSpecularMicrofacetEnvironmentGGXLUT {}", "Environment: !TintedEnvironment {}");
+    Assert.Empty(repo.PlanAssets());
+    string before = File.ReadAllText(own.AssetFile);
+
+    // Act: The tool has to save it.
+    TestRepo.Write(own.Normal.File, [0]);
+    repo.UpdateAssets();
+
+    // Assert: Only the normal map is new.
+    string after = File.ReadAllText(own.AssetFile);
+    Assert.NotEqual(before, after);
+    int specular = before.IndexOf("    Specular:", StringComparison.Ordinal);
+    Assert.Contains("Environment: !TintedEnvironment {}", before[specular..]);
+    Assert.EndsWith(before[specular..], after);
+  }
+
   /// <summary>A slot that has a material keeps it, because it may have been set in Game Studio.</summary>
   [Fact]
   public void Plan_SlotWithMaterial_KeepsIt()
