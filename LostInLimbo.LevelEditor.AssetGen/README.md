@@ -13,9 +13,10 @@ dotnet run --project LostInLimbo.LevelEditor.AssetGen -- <command>
 | `brief <asset key> [--json <file>]` | Shows all the catalog says about the model of an asset: box, pivot, slots, surfaces, clear area, descriptions. `--json` writes it for the Blender scripts. |
 | `new <asset key>` | Creates the `.blend` in `Art/`, with guides and one material for each slot. The asset has to name its `model` in the catalog. An existing file is never overwritten. |
 | `export <model id>` or `export --all` | Exports the saved `.blend` to a `.glb`, then runs `assets` and `check` for it. A model with errors isn't exported, and the old `.glb` stays. |
-| `material <material id>` | Creates the first version of a shared material, with the texture `<name>_color.png` if that is in its folder in `Resources/`. From then on it belongs to Game Studio. |
-| `assets [--dry-run]` | Creates missing Stride assets, adjusts the slots of models and adds lines to `RootAssets` of the `.sdpkg`. `--dry-run` only lists the changes. |
-| `check` | Checks whether catalog, exported models and Stride assets fit together. Changes nothing. A test runs it too. |
+| `look <model id> [--out <file.png>]` | Renders the exported `.glb` from four sides into one picture, with its textures, or the colors of the catalog where it has none: `<name>_look.png` next to the `.blend`, or where `--out` says. Flipped faces show as holes, as in Stride. Only the color images are shown, no relief, reflection or occlusion. |
+| `material <material id>` | Creates the first version of a shared material, with the images that are in its folder in `Resources/`: `<name>_color.png` and those of the table below. From then on it belongs to Game Studio. |
+| `assets [--dry-run]` | Creates missing Stride assets, adjusts the slots of models, gives empty slots their material and adds lines to `RootAssets` of the `.sdpkg`. `--dry-run` only lists the changes. |
+| `check` | Checks whether catalog, exported models and Stride assets fit together, and lists the images that materials lack. Changes nothing. A test runs it too. |
 
 All commands have the options `--root <root of the repository>` and `--catalog <folder>`, for example `AdvPlaceholder`. The second is needed once there are several catalogs, except for `assets` and `check`, which then take all.
 
@@ -27,6 +28,31 @@ The exit code is 0 without errors, 1 with errors and 2 for a wrong call.
 2. `new debug.ent.chair`
 3. Model it in the collection `Model`, inside the box of the guides, and save.
 4. `export props/debug/chair`
+5. `look props/debug/chair`, and open the picture.
+
+## A texture for one model
+
+A material that only one model uses belongs to the model and is made from an image:
+
+1. Save the image as `<model>_<slot>_color.png` next to the `.glb`, for example `chair_body_color.png`.
+2. Lay the model out on it in Blender, and let the material there show the image. The export leaves the image out.
+3. `export` (or `assets`) creates `chair_body_color.sdtex` and `chair_body.sdmat`, and puts the material into the slot `body`.
+
+The catalog may not name a shared material (`material`) for that slot. The image has the real colors: the editor won't tint it.
+
+The other images have the same name with another ending. Which ones are expected is in "Textures" in `BLENDER-PIPELINE.md`.
+
+| Ending | Image | Without it |
+|---|---|---|
+| `_normal` | Normal map, with green up as Blender makes it | flat |
+| `_specular` | Reflection of what isn't metal, 0 to 1 for 0 to 8 % | 2 % |
+| `_metal` | Metalness, 0 to 1; not together with `_specular`, since Stride takes only one of them | the number 0, not metal |
+| `_roughness` | Roughness, 0 (mirror) to 1 (matt) | the number 0.7, in Game Studio a gloss of 0.3 |
+| `_ao` | Ambient occlusion, 1 for no shadow | none |
+
+They get into the material too, also when that exists already without them; what was set there in Game Studio stays. Shared materials take `<name>_normal.png` and so on in the same way.
+
+No surface with a normal map may be mirrored on the image, because Stride would turn its relief around; `check` finds such surfaces.
 
 ## Blender
 
@@ -37,7 +63,7 @@ The exit code is 0 without errors, 1 with errors and 2 for a wrong call.
 
 ## Rules
 
-- Ids of assets never change, and neither does anything set in Game Studio, except the slots of a model.
+- Ids of assets never change, and neither does anything set in Game Studio, except the slots of a model. A slot that has a material keeps it; only an empty one is filled.
 - Files that Stride can't read completely are refused, because saving them would lose something.
 - Don't run it while the editor is being built: Stride may take the new files for already compiled ones (`BLENDER-NOTES.md`).
 

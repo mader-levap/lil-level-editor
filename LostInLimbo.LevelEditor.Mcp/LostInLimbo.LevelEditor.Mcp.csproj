@@ -8,9 +8,11 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RootNamespace>LostInLimbo.LevelEditor.Mcp</RootNamespace>
+
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>false</IsPackable>
+    <StridePlatform>Shared</StridePlatform> <!-- Keeps Game Studio from making this its current project. -->
   </PropertyGroup>
 
   <ItemGroup>

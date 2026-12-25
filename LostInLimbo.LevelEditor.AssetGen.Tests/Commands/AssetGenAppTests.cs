@@ -51,6 +51,7 @@ public sealed class AssetGenAppTests : IDisposable
   [InlineData("assets --dry-run --dry-run")]
   [InlineData("export")]
   [InlineData("export props/chair --all")]
+  [InlineData("look")]
   [InlineData("check --root")]
   public void WrongCalls_AreRefused(string command)
   {
@@ -82,6 +83,8 @@ public sealed class AssetGenAppTests : IDisposable
   [InlineData("new unknown")]
   [InlineData("export unknown")]
   [InlineData("export ../chair")]
+  [InlineData("look unknown")]
+  [InlineData("look props/chair")]
   [InlineData("material ../wood")]
   [InlineData("check --catalog Missing")]
   [InlineData("check --root missing")]
@@ -174,6 +177,55 @@ public sealed class AssetGenAppTests : IDisposable
   [InlineData(TestCatalogs.ChairModel)]
   [InlineData("--all")]
   public void Export_WithoutBlendFile_IsRefused(string which) => Assert.Equal(AssetGenApp.Failure, Run("export", which));
+
+  /// <summary>The picture goes next to the Blender file, or where the user says; the repository's own files stay as they are.</summary>
+  [Fact]
+  public void Look_WritesPicture()
+  {
+    // Arrange
+    _repo.ExportChair("body");
+    var blender = new FakeBlender(call =>
+    {
+      Assert.Contains("\"color\": \"#5A3C23\"", File.ReadAllText(call.Arguments[1]));
+      File.WriteAllText(call.Arguments[2], "picture");
+    });
+    string other = Path.Combine(_repo.Paths.Root, "other", "chair.png");
+
+    // Act, Assert
+    Assert.Equal(AssetGenApp.Success, Run(blender, "look", TestCatalogs.ChairModel));
+    Assert.Equal("picture", File.ReadAllText(_repo.Paths.LookPicture(TestRepo.Chair)));
+    Assert.Equal(_repo.Paths.GlbFile(TestRepo.Chair), blender.Calls[0].Arguments[0]);
+    Assert.Equal(AssetGenApp.Success, Run(blender, "look", TestCatalogs.ChairModel, "--out", other));
+    Assert.Equal("picture", File.ReadAllText(other));
+    Assert.Equal(AssetGenApp.WrongUsage, Run("look", TestCatalogs.ChairModel, "--out", "chair.jpg"));
+  }
+
+  /// <summary>The script gets the images of the slots: the model's own as it is, a shared one to be tinted.</summary>
+  [Fact]
+  public void Look_ShowsTextures()
+  {
+    // Arrange
+    _repo.ExportChair("body");
+    TestRepo.Write(_repo.Paths.OwnMaterial(TestRepo.Chair, "body")!.Color.File, [0]);
+    TestRepo.Write(_repo.Paths.SharedMaterial(TestRepo.Wood).Color.File, [0]);
+    string brief = "";
+    var blender = new FakeBlender(call =>
+    {
+      brief = File.ReadAllText(call.Arguments[1]);
+      File.WriteAllText(call.Arguments[2], "picture");
+    });
+
+    // Act, Assert: Its own.
+    Assert.Equal(AssetGenApp.Success, Run(blender, "look", TestCatalogs.ChairModel));
+    Assert.Contains("chair_body_color.png", brief);
+    Assert.Contains("\"isTinted\": false", brief);
+
+    // Act, Assert: Shared.
+    _repo.SetCatalog(TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))));
+    Assert.Equal(AssetGenApp.Success, Run(blender, "look", TestCatalogs.ChairModel));
+    Assert.Contains("plain_color.png", brief);
+    Assert.Contains("\"isTinted\": true", brief);
+  }
 
   /// <summary>A dry run lists the changes and writes nothing.</summary>
   [Fact]

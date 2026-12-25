@@ -83,23 +83,26 @@ public sealed class RepositoryChecks
   }
 
   /// <summary>
-  /// Finds the slots of a model whose shared material has a texture, for any of the assets that use it.
+  /// Finds the slots of a model whose material has images, for any of the assets that use it.
   /// </summary>
   /// <param name="paths">Repository.</param>
   /// <param name="model">Model.</param>
   /// <returns>Names of slots. Materials that are missing or can't be read are reported elsewhere.</returns>
-  public static IReadOnlySet<string> TexturedSlots(RepoPaths paths, CatalogModel model)
+  public static MappedSlots FindMappedSlots(RepoPaths paths, CatalogModel model)
   {
     ArgumentNullException.ThrowIfNull(paths);
     ArgumentNullException.ThrowIfNull(model);
     var textured = new HashSet<string>(StringComparer.Ordinal);
+    var normalMapped = new HashSet<string>(StringComparer.Ordinal);
     foreach (BriefSlot slot in model.Assets.SelectMany(asset => asset.Slots))
     {
-      if (!AssetLocation.IsId(slot.Shared)) continue;
-      string file = paths.AssetFile(new AssetLocation(model.Location.Theme, EnAssetGroup.Materials, slot.Shared!));
-      if (Try(() => AssetReader.ReadMaterial(file), out _) is { IsTextured: true }) textured.Add(slot.Name);
+      if (paths.MaterialOf(model.Location, slot.Name, slot.Shared) is not { } place) continue;
+      // Materials are made from their images after the export, so at first there are only the images.
+      MaterialAssetInfo? material = Try(() => AssetReader.ReadMaterial(place.AssetFile), out _);
+      if (material is { HasNormalMap: true } || File.Exists(place.Normal.File)) normalMapped.Add(slot.Name);
+      if (material is { IsTextured: true } || place.Images.Any(image => File.Exists(image.File))) textured.Add(slot.Name);
     }
-    return textured;
+    return new MappedSlots(textured, normalMapped);
   }
 
   #region Models and materials
@@ -119,8 +122,9 @@ public sealed class RepositoryChecks
     }
     if (Try(() => GlbReader.Read(file), out string? problemOfFile) is { } content)
     {
-      _findings.AddRange(ModelFileChecks.Check(_paths.Show(file), content, model.Main, TexturedSlots(_paths, model)));
+      _findings.AddRange(ModelFileChecks.Check(_paths.Show(file), content, model.Main, FindMappedSlots(_paths, model)));
       _models.Add($"{model.Location.Id}: {content.Surfaces.Sum(surface => surface.TriangleCount)} triangles, slots {string.Join(", ", model.Main.Slots.Select(slot => slot.Name))}");
+      _models.AddRange(model.Main.Slots.Select(slot => DescribeMissingImages(model.Location, slot)).OfType<string>());
     }
     else Error(file, problemOfFile!);
 
@@ -141,6 +145,73 @@ public sealed class RepositoryChecks
       Error(assetFile, $"Its slots are {string.Join(", ", asset.Slots)}, those of the catalog {string.Join(", ", slots)}. The command \"assets\" corrects it.");
     if (!asset.KeepsSize) Warning(assetFile, "It scales or moves the model, so its size isn't that of the exported file.");
     CheckIsRoot(assetFile, asset.Id, model.Location);
+    CheckMaterialsOf(model, asset);
+  }
+
+  /// <summary>
+  /// Tells which images the material of a slot lacks. That is no finding: whether it needs them is said by its description in the
+  /// catalog, which only a reader understands.
+  /// </summary>
+  /// <param name="model">Model.</param>
+  /// <param name="slot">Slot.</param>
+  /// <returns>Line; null when nothing is missing, or the place in the level decides about the material.</returns>
+  private string? DescribeMissingImages(AssetLocation model, BriefSlot slot)
+  {
+    if (slot.Material == null || _paths.MaterialOf(model, slot.Name, slot.Shared) is not { } place) return null;
+    var missing = new List<string>();
+    if (!File.Exists(place.Color.File)) missing.Add("color");
+    if (!File.Exists(place.Normal.File)) missing.Add("normal");
+    if (!File.Exists(place.Specular.File) && !File.Exists(place.Metal.File)) missing.Add("specular or metal");
+    if (!File.Exists(place.Roughness.File)) missing.Add("roughness");
+    if (!File.Exists(place.Occlusion.File)) missing.Add("ao");
+    return missing.Count == 0 ? null : $"  {slot.Name}: no image for {string.Join(", ", missing)}. Right only if the description of {slot.Material} says so; an even surface needs none for roughness.";
+  }
+
+  /// <summary>
+  /// Checks the materials that belong to a model, and that its slots have one.
+  /// </summary>
+  /// <param name="model">Model.</param>
+  /// <param name="asset">Its Stride asset.</param>
+  private void CheckMaterialsOf(CatalogModel model, ModelAssetInfo asset)
+  {
+    var images = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    var materials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (BriefSlot slot in model.Main.Slots)
+    {
+      if (_paths.MaterialOf(model.Location, slot.Name, slot.Shared) is not { } place) continue;
+      if (!place.IsShared)
+      {
+        images.UnionWith(place.Images.Select(image => image.File));
+        materials.Add(place.AssetFile);
+        if (File.Exists(place.AssetFile))
+        {
+          if (Try(() => AssetReader.ReadMaterial(place.AssetFile), out string? problem) is { } material) CheckHasMaps(place, material);
+          else Error(place.AssetFile, problem!);
+        }
+        else if (place.Images.Any(image => File.Exists(image.File)))
+          Error(place.AssetFile, "The image has no material. The command \"assets\" creates it.");
+        CheckTextures(place);
+      }
+      if (File.Exists(place.AssetFile) && asset.EmptySlots.Contains(slot.Name, StringComparer.Ordinal))
+        Error(_paths.AssetFile(model.Location), $"Its slot \"{slot.Name}\" is empty, but there is {place.Url} for it. The command \"assets\" corrects it.");
+    }
+
+    foreach (string ending in RepoPaths.ImageEndings)
+      WarnUnused(_paths.ResourceFolder(model.Location), ending + RepoPaths.ImageExtension, images);
+    WarnUnused(_paths.AssetFolder(model.Location), RepoPaths.MaterialExtension, materials);
+  }
+
+  /// <summary>
+  /// Finds files of materials in the folder of a model that no slot uses.
+  /// </summary>
+  /// <param name="folder">Folder.</param>
+  /// <param name="ending">End of the files' names.</param>
+  /// <param name="used">Files that slots use.</param>
+  private void WarnUnused(string folder, string ending, HashSet<string> used)
+  {
+    if (!Directory.Exists(folder)) return;
+    foreach (string file in Directory.EnumerateFiles(folder, "*" + ending).Order(StringComparer.Ordinal))
+      if (!used.Contains(file)) Warning(file, "No slot of the model uses it. It has to be named after model and slot, and the catalog may not name a shared material for that slot.");
   }
 
   /// <summary>
@@ -150,20 +221,79 @@ public sealed class RepositoryChecks
   /// <param name="keys">Materials of the catalog that name it.</param>
   private void CheckMaterial(AssetLocation material, IReadOnlyList<string> keys)
   {
-    string file = _paths.AssetFile(material), image = _paths.ColorImage(material), texture = _paths.ColorTextureFile(material);
+    string file = _paths.AssetFile(material);
     if (!File.Exists(file))
       Error(file, $"The material is missing, but {string.Join(", ", keys)} name(s) it. The command \"material {material.Id}\" creates it.");
     else if (Try(() => AssetReader.ReadMaterial(file), out string? problem) is not { } asset) Error(file, problem!);
     else
     {
       if (!asset.IsTintable) Error(file, "It can't be tinted. Its diffuse color has to be a plain color, or a texture times a plain color.");
+      CheckHasMaps(_paths.SharedMaterial(material), asset);
       CheckIsRoot(file, asset.Id, material);
     }
 
-    if (File.Exists(image) && !File.Exists(texture)) Error(texture, "The image has no Stride asset. The command \"assets\" creates it.");
-    if (!File.Exists(texture)) return;
-    if (Try(() => AssetReader.ReadTexture(texture), out string? problemOfTexture) is { } color) CheckSource(texture, color.Source, image);
-    else Error(texture, problemOfTexture!);
+    CheckTextures(_paths.SharedMaterial(material));
+  }
+
+  /// <summary>
+  /// Checks that a material has the maps that are there for it.
+  /// </summary>
+  /// <param name="place">Files of the material.</param>
+  /// <param name="material">Material.</param>
+  private void CheckHasMaps(MaterialPlace place, MaterialAssetInfo material)
+  {
+    CheckHasMap(place, place.Normal, material.HasNormalMap, "normal map");
+    CheckHasMap(place, place.Roughness, material.HasRoughnessMap, "roughness map");
+    CheckHasMap(place, place.Occlusion, material.HasOcclusionMap, "ambient occlusion map");
+    if (File.Exists(place.Specular.File) && File.Exists(place.Metal.File))
+    {
+      Error(place.Specular.File, $"There is {_paths.Show(place.Metal.File)} too, but Stride takes only one of them. Surfaces with metal need the metal map, all others the specular map.");
+      return;
+    }
+    CheckHasMap(place, place.Specular, material.HasSpecularMap, "specular map");
+    CheckHasMap(place, place.Metal, material.HasMetalMap, "metal map");
+  }
+
+  /// <summary>
+  /// Checks that a material has a map if there is an image for it.
+  /// </summary>
+  /// <param name="place">Files of the material.</param>
+  /// <param name="image">Image.</param>
+  /// <param name="hasMap">Whether the material has such a map.</param>
+  /// <param name="name">What the map is called.</param>
+  private void CheckHasMap(MaterialPlace place, ImagePlace image, bool hasMap, string name)
+  {
+    if (File.Exists(image.File) && !hasMap)
+      Error(place.AssetFile, $"It has no {name}, but there is {_paths.Show(image.File)}. The command \"assets\" adds it, unless something else was set in Game Studio.");
+  }
+
+  /// <summary>
+  /// Checks the textures of a material.
+  /// </summary>
+  /// <param name="place">Files of the material.</param>
+  private void CheckTextures(MaterialPlace place)
+  {
+    CheckTexture(place.Color);
+    if (CheckTexture(place.Normal) is { IsRightNormalMap: false })
+      Error(place.Normal.TextureFile, "It has to be of the type Normal Map, with InvertY off. Otherwise Stride would show the relief the wrong way round.");
+    foreach (ImagePlace image in new[] { place.Specular, place.Metal, place.Roughness, place.Occlusion })
+      if (CheckTexture(image) is { HasPlainNumbers: false })
+        Error(image.TextureFile, "It has to be of the type Grayscale. As a color, Stride would change its numbers.");
+  }
+
+  /// <summary>
+  /// Checks the texture of an image, if there is any of them.
+  /// </summary>
+  /// <param name="image">Image and texture.</param>
+  /// <returns>Texture; null when it is missing or can't be read.</returns>
+  private TextureAssetInfo? CheckTexture(ImagePlace image)
+  {
+    if (File.Exists(image.File) && !File.Exists(image.TextureFile)) Error(image.TextureFile, "The image has no Stride asset. The command \"assets\" creates it.");
+    if (!File.Exists(image.TextureFile)) return null;
+    TextureAssetInfo? texture = Try(() => AssetReader.ReadTexture(image.TextureFile), out string? problem);
+    if (texture != null) CheckSource(image.TextureFile, texture.Source, image.File);
+    else Error(image.TextureFile, problem!);
+    return texture;
   }
 
   /// <summary>

@@ -1,3 +1,4 @@
+using LostInLimbo.LevelEditor.AssetGen.Repo;
 using LostInLimbo.LevelEditor.AssetGen.StrideAssets;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Tests.StrideAssets;
@@ -81,15 +82,16 @@ public class AssetPlannerTests
     Assert.Empty(repo.PlanAssets());
   }
 
-  /// <summary>Slots with a material that doesn't exist yet have none; those with one refer to it.</summary>
+  /// <summary>Slots refer to their shared material as soon as it exists, new ones and empty ones alike.</summary>
   [Fact]
-  public void Plan_NewSlot_RefersToSharedMaterial()
+  public void Plan_NewAndEmptySlots_ReferToSharedMaterial()
   {
     // Arrange
     using var repo = new TestRepo();
     SetSlots(repo, "seat");
     repo.ExportChair("seat");
     repo.UpdateAssets();
+    Assert.EndsWith("Material: null", SlotTexts(repo)["seat"]);
     CreateWood(repo);
     SetSlots(repo, "seat", "legs");
 
@@ -98,10 +100,220 @@ public class AssetPlannerTests
 
     // Assert
     Dictionary<string, string> slots = SlotTexts(repo);
-    Assert.EndsWith("Material: null", slots["seat"]);
     string id = AssetReader.ReadMaterial(repo.Paths.AssetFile(TestRepo.Wood)).Id;
+    Assert.EndsWith($"Material: {id}:{TestRepo.Wood.Url}", slots["seat"]);
     Assert.EndsWith($"Material: {id}:{TestRepo.Wood.Url}", slots["legs"]);
     Assert.Contains(new RootAssetInfo(id, TestRepo.Wood.Url), AssetReader.ReadRootAssets(repo.Paths.PackageFile));
+  }
+
+  /// <summary>
+  /// An image named after model and slot becomes a material that belongs to the model, also when the model is there already.
+  /// Only the model is in RootAssets, because the rest is compiled along with it.
+  /// </summary>
+  /// <param name="isNewModel">Whether the image is there before the model's asset.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Plan_ImageOfModel_CreatesItsOwnMaterial(bool isNewModel)
+  {
+    // Arrange
+    using var repo = new TestRepo();
+    MaterialPlace own = repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    repo.ExportChair("body");
+    if (!isNewModel) repo.UpdateAssets();
+    TestRepo.Write(own.Color.File, [0]);
+
+    // Act
+    repo.UpdateAssets();
+
+    // Assert
+    MaterialAssetInfo material = AssetReader.ReadMaterial(own.AssetFile);
+    Assert.True(material.IsTextured);
+    Assert.EndsWith($"Material: {material.Id}:{TestRepo.Chair.UrlOf("chair_body")}", SlotTexts(repo)["body"]);
+    TextureAssetInfo texture = AssetReader.ReadTexture(own.Color.TextureFile);
+    Assert.Equal(own.Color.File, texture.Source);
+    Assert.Contains($"{texture.Id}:{TestRepo.Chair.UrlOf("chair_body_color")}", File.ReadAllText(own.AssetFile));
+    Assert.DoesNotContain(AssetReader.ReadRootAssets(repo.Paths.PackageFile), root => root.Id == material.Id);
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>
+  /// A normal map gets into the material, also when that exists already, whether it is the model's own or shared. It is imported in the
+  /// way that <see cref="NormalMaps"/> explains.
+  /// </summary>
+  /// <param name="isShared">Whether the material is shared.</param>
+  /// <param name="isNewMaterial">Whether the normal map is there before the material.</param>
+  [Theory]
+  [InlineData(false, true)]
+  [InlineData(false, false)]
+  [InlineData(true, true)]
+  [InlineData(true, false)]
+  public void Plan_NormalMap_GetsIntoMaterial(bool isShared, bool isNewMaterial)
+  {
+    // Arrange
+    using var repo = new TestRepo();
+    if (isShared) SetSlots(repo, "body");
+    MaterialPlace place = isShared ? repo.Paths.SharedMaterial(TestRepo.Wood) : repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    repo.ExportChair("body");
+    TestRepo.Write(place.Color.File, [0]);
+    if (isNewMaterial) TestRepo.Write(place.Normal.File, [0]);
+    if (isShared) CreateWood(repo);
+    repo.UpdateAssets();
+    string id = AssetReader.ReadMaterial(place.AssetFile).Id;
+
+    // Act
+    TestRepo.Write(place.Normal.File, [0]);
+    repo.UpdateAssets();
+
+    // Assert
+    MaterialAssetInfo material = AssetReader.ReadMaterial(place.AssetFile);
+    Assert.Equal(id, material.Id);
+    Assert.True(material.HasNormalMap);
+    Assert.True(material.IsTintable);
+    TextureAssetInfo texture = AssetReader.ReadTexture(place.Normal.TextureFile);
+    Assert.True(texture.IsRightNormalMap);
+    Assert.False(AssetReader.ReadTexture(place.Color.TextureFile).IsRightNormalMap);
+    Assert.Contains($"{texture.Id}:{place.Normal.Url}", File.ReadAllText(place.AssetFile));
+    Assert.Contains("InvertY: false", File.ReadAllText(place.Normal.TextureFile));
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>
+  /// Specular, metal, roughness and occlusion maps get into the material as plain numbers, also when it exists already.
+  /// </summary>
+  /// <param name="isMetal">Whether the reflection comes from a metal map instead of a specular map.</param>
+  /// <param name="isNewMaterial">Whether the maps are there before the material.</param>
+  [Theory]
+  [InlineData(false, true)]
+  [InlineData(false, false)]
+  [InlineData(true, true)]
+  [InlineData(true, false)]
+  public void Plan_SurfaceMaps_GetIntoMaterial(bool isMetal, bool isNewMaterial)
+  {
+    // Arrange
+    using var repo = new TestRepo();
+    MaterialPlace own = repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    ImagePlace reflection = isMetal ? own.Metal : own.Specular;
+    repo.ExportChair("body");
+    TestRepo.Write(own.Color.File, [0]);
+    if (!isNewMaterial) repo.UpdateAssets();
+    string? id = isNewMaterial ? null : AssetReader.ReadMaterial(own.AssetFile).Id;
+
+    // Act
+    ImagePlace[] images = [reflection, own.Roughness, own.Occlusion];
+    foreach (ImagePlace image in images) TestRepo.Write(image.File, [0]);
+    repo.UpdateAssets();
+
+    // Assert
+    MaterialAssetInfo material = AssetReader.ReadMaterial(own.AssetFile);
+    if (id != null) Assert.Equal(id, material.Id);
+    Assert.Equal((!isMetal, isMetal, true, true), (material.HasSpecularMap, material.HasMetalMap, material.HasRoughnessMap, material.HasOcclusionMap));
+    Assert.True(material.IsTintable);
+    string text = File.ReadAllText(own.AssetFile);
+    foreach (ImagePlace image in images)
+    {
+      TextureAssetInfo texture = AssetReader.ReadTexture(image.TextureFile);
+      Assert.True(texture.HasPlainNumbers);
+      Assert.Contains($"{texture.Id}:{image.Url}", text);
+    }
+    Assert.False(AssetReader.ReadTexture(own.Color.TextureFile).HasPlainNumbers);
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>Without maps, metalness and roughness are numbers: not metal and rather rough.</summary>
+  [Fact]
+  public void PlanMaterial_WithoutMaps_HasNumbers()
+  {
+    // Arrange
+    using var repo = new TestRepo();
+
+    // Act
+    CreateWood(repo);
+
+    // Assert
+    string text = File.ReadAllText(repo.Paths.AssetFile(TestRepo.Wood)).ReplaceLineEndings("\n");
+    Assert.Contains("MetalnessMap: !ComputeFloat\n            Value: 0.0", text);
+    Assert.Contains("GlossinessMap: !ComputeFloat\n            Value: 0.3", text);
+    MaterialAssetInfo material = AssetReader.ReadMaterial(repo.Paths.AssetFile(TestRepo.Wood));
+    Assert.Equal((false, false, false, false), (material.HasSpecularMap, material.HasMetalMap, material.HasRoughnessMap, material.HasOcclusionMap));
+    Assert.False(material.IsTextured);
+  }
+
+  /// <summary>A material without any reflection, as earlier versions of the tool made it, gets all that a specular or roughness map needs.</summary>
+  /// <param name="isRoughness">Whether the roughness map is added, otherwise the specular map.</param>
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void Plan_MapForMattMaterial_AddsWhatItNeeds(bool isRoughness)
+  {
+    // Arrange: Everything from the roughness to the end of the reflection removed.
+    using var repo = new TestRepo();
+    MaterialPlace own = repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    repo.ExportChair("body");
+    TestRepo.Write(own.Color.File, [0]);
+    repo.UpdateAssets();
+    string text = File.ReadAllText(own.AssetFile);
+    int start = text.IndexOf("    MicroSurface:", StringComparison.Ordinal), diffuse = text.IndexOf("    Diffuse:", StringComparison.Ordinal);
+    int specular = text.IndexOf("    Specular:", StringComparison.Ordinal), end = text.IndexOf("    Overrides:", StringComparison.Ordinal);
+    Assert.True(start < diffuse && diffuse < specular && specular < end);
+    File.WriteAllText(own.AssetFile, text[..start] + text[diffuse..specular] + text[end..]);
+    Assert.DoesNotContain("Specular", File.ReadAllText(own.AssetFile));
+
+    // Act
+    TestRepo.Write((isRoughness ? own.Roughness : own.Specular).File, [0]);
+    repo.UpdateAssets();
+
+    // Assert
+    string completed = File.ReadAllText(own.AssetFile);
+    Assert.Contains("MicroSurface: !MaterialGlossinessMapFeature", completed);
+    Assert.Contains("SpecularModel: !MaterialSpecularMicrofacetModelFeature", completed);
+    Assert.Contains(isRoughness ? "Specular: !MaterialMetalnessMapFeature" : "Specular: !MaterialSpecularMapFeature", completed);
+    MaterialAssetInfo material = AssetReader.ReadMaterial(own.AssetFile);
+    Assert.Equal((!isRoughness, isRoughness), (material.HasSpecularMap, material.HasRoughnessMap));
+  }
+
+  /// <summary>Reflection and occlusion that were set in Game Studio stay.</summary>
+  [Fact]
+  public void Plan_MapsSetInGameStudio_Stay()
+  {
+    // Arrange: Settings of a finished material, changed by hand.
+    using var repo = new TestRepo();
+    MaterialPlace own = repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    repo.ExportChair("body");
+    foreach (ImagePlace image in new[] { own.Color, own.Specular, own.Occlusion }) TestRepo.Write(image.File, [0]);
+    repo.UpdateAssets();
+    TestRepo.Replace(own.AssetFile, "CavityMap: null", "CavityMap: !ComputeFloat\r\n            Value: 0.5");
+    TestRepo.Replace(own.AssetFile, "R: 0.31330416, G: 0.31330416, B: 0.31330416", "R: 0.5, G: 0.5, B: 0.5");
+    string before = File.ReadAllText(own.AssetFile);
+
+    // Act
+    TestRepo.Write(own.Normal.File, [0]);
+    repo.UpdateAssets();
+
+    // Assert: Only the normal map is new.
+    string after = File.ReadAllText(own.AssetFile);
+    Assert.NotEqual(before, after);
+    int specular = before.IndexOf("    Specular:", StringComparison.Ordinal);
+    Assert.EndsWith(before[specular..], after);
+  }
+
+  /// <summary>A slot that has a material keeps it, because it may have been set in Game Studio.</summary>
+  [Fact]
+  public void Plan_SlotWithMaterial_KeepsIt()
+  {
+    // Arrange
+    using var repo = new TestRepo();
+    repo.ExportChair("body");
+    repo.UpdateAssets();
+    const string other = "Material: 3bf069a5-538f-5198-b003-f0b50e3cbc16:Other/thing";
+    TestRepo.Replace(repo.Paths.AssetFile(TestRepo.Chair), "Material: null", other);
+    TestRepo.Write(repo.Paths.OwnMaterial(TestRepo.Chair, "body")!.Color.File, [0]);
+
+    // Act
+    repo.UpdateAssets();
+
+    // Assert
+    Assert.EndsWith(other, SlotTexts(repo)["body"]);
   }
 
   /// <summary>Changed slots leave the ids and everything set in Game Studio alone, and the line endings too.</summary>
@@ -153,7 +365,7 @@ public class AssetPlannerTests
   {
     // Arrange
     using var repo = new TestRepo();
-    if (hasImage) TestRepo.Write(repo.Paths.ColorImage(TestRepo.Wood), [0]);
+    if (hasImage) TestRepo.Write(repo.Paths.SharedMaterial(TestRepo.Wood).Color.File, [0]);
 
     // Act
     CreateWood(repo);
@@ -162,10 +374,10 @@ public class AssetPlannerTests
     MaterialAssetInfo material = AssetReader.ReadMaterial(repo.Paths.AssetFile(TestRepo.Wood));
     Assert.True(material.IsTintable);
     Assert.Equal(hasImage, material.IsTextured);
-    Assert.Equal(hasImage, File.Exists(repo.Paths.ColorTextureFile(TestRepo.Wood)));
+    Assert.Equal(hasImage, File.Exists(repo.Paths.SharedMaterial(TestRepo.Wood).Color.TextureFile));
     if (!hasImage) return;
-    TextureAssetInfo texture = AssetReader.ReadTexture(repo.Paths.ColorTextureFile(TestRepo.Wood));
-    Assert.Equal(repo.Paths.ColorImage(TestRepo.Wood), texture.Source);
+    TextureAssetInfo texture = AssetReader.ReadTexture(repo.Paths.SharedMaterial(TestRepo.Wood).Color.TextureFile);
+    Assert.Equal(repo.Paths.SharedMaterial(TestRepo.Wood).Color.File, texture.Source);
     Assert.Contains($"{texture.Id}:{TestRepo.Wood.UrlOf("plain_color")}", File.ReadAllText(repo.Paths.AssetFile(TestRepo.Wood)));
   }
 

@@ -77,7 +77,7 @@ public sealed class ExportCommand : ICommand
       if (!File.Exists(file)) throw new AssetGenException($"Blender didn't export {context.Paths.Show(blend)}.");
 
       IReadOnlyList<Finding> findings = ModelFileChecks.Check(
-        context.Paths.Show(target), GlbReader.Read(file), model.Main, RepositoryChecks.TexturedSlots(context.Paths, model));
+        context.Paths.Show(target), GlbReader.Read(file), model.Main, RepositoryChecks.FindMappedSlots(context.Paths, model));
       if (findings.Any(finding => finding.IsError))
       {
         context.Output.WriteLine($"not exported: {model.Location.Id}");

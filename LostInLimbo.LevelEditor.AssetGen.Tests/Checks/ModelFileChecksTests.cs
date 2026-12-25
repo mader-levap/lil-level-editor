@@ -34,7 +34,7 @@ public class ModelFileChecksTests
   /// <param name="texturedSlots">Slots whose material has a texture.</param>
   /// <returns>Findings.</returns>
   private static IReadOnlyList<Finding> Check(TestGlb glb, AssetBrief brief, params string[] texturedSlots) =>
-    ModelFileChecks.Check("chair.glb", GlbReader.Parse(glb.ToBytes()), brief, texturedSlots.ToHashSet());
+    ModelFileChecks.Check("chair.glb", GlbReader.Parse(glb.ToBytes()), brief, new MappedSlots(texturedSlots.ToHashSet(), new HashSet<string>()));
 
   /// <summary>
   /// Checks that there is one finding.
@@ -113,6 +113,29 @@ public class ModelFileChecksTests
     AssertSingle(true, "no texture coordinates", Check(glb, "body"));
   }
 
+  /// <summary>With a normal map, surfaces may not be mirrored on the image, and have to cover some of it.</summary>
+  [Fact]
+  public void Layout_WrongForNormalMap_IsError()
+  {
+    // Arrange
+    AssetBrief brief = TestCatalogs.Of((TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).Brief(TestCatalogs.Chair);
+    HashSet<string> body = ["body"];
+    var good = TestGlb.Box(Min, Max, "body");
+    var mirrored = new TestGlb();
+    mirrored.AddBox(Min, Max, "body", isMirrored: true);
+    var empty = new TestGlb();
+    empty.Add([Min, new(Max.X, Max.Y, Min.Z), Max], [Vector3.UnitX, Vector3.UnitX, Vector3.UnitX], [Vector2.One, Vector2.One, Vector2.One], [0, 1, 2], "body");
+
+    // Act, Assert: Only a normal map cares.
+    Assert.Empty(CheckWith(good, body));
+    Assert.Empty(CheckWith(mirrored, []));
+    AssertSingle(true, "12 triangle(s) that are mirrored", CheckWith(mirrored, body));
+    Assert.Contains(CheckWith(empty, body), finding => finding.IsError && finding.Message.Contains("cover nothing of the image"));
+
+    IReadOnlyList<Finding> CheckWith(TestGlb glb, HashSet<string> normalMapped) =>
+      ModelFileChecks.Check("chair.glb", GlbReader.Parse(glb.ToBytes()), brief, new MappedSlots(body, normalMapped));
+  }
+
   /// <summary>Normals that are missing or have another length.</summary>
   [Fact]
   public void Normals_Wrong_AreErrors()
@@ -120,9 +143,9 @@ public class ModelFileChecksTests
     // Arrange: One triangle over the whole box, so only the normals are wrong.
     Vector3[] points = [Min, new(Max.X, Max.Y, Min.Z), Max];
     var missing = new TestGlb();
-    missing.Add(points, null, true, [0, 1, 2], "body");
+    missing.Add(points, null, null, [0, 1, 2], "body");
     var wrong = new TestGlb();
-    wrong.Add(points, [Vector3.UnitX, Vector3.UnitX, Vector3.Zero], true, [0, 1, 2], "body");
+    wrong.Add(points, [Vector3.UnitX, Vector3.UnitX, Vector3.Zero], null, [0, 1, 2], "body");
 
     // Act, Assert
     AssertSingle(true, "has no normals", Check(missing));
@@ -136,7 +159,7 @@ public class ModelFileChecksTests
     // Arrange
     Vector3[] points = [Min, new(Max.X, Max.Y, Min.Z), Max];
     var glb = new TestGlb();
-    glb.Add(points, [Vector3.UnitX, Vector3.UnitX, Vector3.UnitX], true, [0, 1, 2, 0, 1, 1], "body");
+    glb.Add(points, [Vector3.UnitX, Vector3.UnitX, Vector3.UnitX], null, [0, 1, 2, 0, 1, 1], "body");
 
     // Act, Assert
     AssertSingle(true, "1 triangle(s) without area", Check(glb));

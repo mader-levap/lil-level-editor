@@ -8,11 +8,12 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows7.0</TargetFramework>
     <Nullable>enable</Nullable>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RootNamespace>LostInLimbo.LevelEditor.AssetGen</RootNamespace>
+
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsPackable>false</IsPackable>
-    <!-- This program has no Stride assets of its own. -->
-    <StrideCompilerSkipBuild>true</StrideCompilerSkipBuild>
+    <StridePlatform>Shared</StridePlatform> <!-- Keeps Game Studio from making this its current project. -->
+    <StrideCompilerSkipBuild>true</StrideCompilerSkipBuild> <!-- This program has no Stride assets of its own. -->
   </PropertyGroup>
 
   <ItemGroup>

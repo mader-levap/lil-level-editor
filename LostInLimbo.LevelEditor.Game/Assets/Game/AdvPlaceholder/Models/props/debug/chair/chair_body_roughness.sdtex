@@ -1,0 +1,6 @@
+!Texture
+Id: 4f8548e1-37c5-4506-bf0d-d83bc2e2a085
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/chair/chair_body_roughness.png
+Type: !GrayscaleTextureType {}

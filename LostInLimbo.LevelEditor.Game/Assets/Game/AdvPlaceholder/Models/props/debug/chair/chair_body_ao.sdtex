@@ -1,0 +1,6 @@
+!Texture
+Id: 220d2bd3-8298-436a-a51f-0502a0c2f724
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/chair/chair_body_ao.png
+Type: !GrayscaleTextureType {}

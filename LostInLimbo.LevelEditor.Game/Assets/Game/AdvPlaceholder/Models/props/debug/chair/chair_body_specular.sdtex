@@ -1,0 +1,6 @@
+!Texture
+Id: c8806da3-c400-4c87-bb0a-297f6795b048
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/chair/chair_body_specular.png
+Type: !GrayscaleTextureType {}

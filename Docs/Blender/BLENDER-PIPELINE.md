@@ -1,7 +1,7 @@
 # Pipeline: Blender + Claude -> Stride
 
 **Status of 2026-12-25:** the tool for guides, export, Stride assets and checks is built (`LostInLimbo.LevelEditor.AssetGen`, commands in
-its `README.md`). The editor doesn't draw models yet, and there are none; see [What the editor needs](#what-the-editor-needs).
+its `README.md`). The editor doesn't draw models yet. The first one is there, `props/debug/chair`; see [What the editor needs](#what-the-editor-needs).
 
 Goal: models made in Blender, by Claude and by hand, take the place of the cubes that the level editor draws now.
 Axes, units and the export format are settled and described in `Docs/Stride/STRIDE-BLENDER.md`.
@@ -30,12 +30,34 @@ sizes), and for each asset and material. References are links or paths from the 
   description can be filled in. Nothing is modelled for that asset until then.
 - Claude tells what it made up, so that it can be added to the description.
 
+## Textures
+
+**Textures are expected** *(user's decision, 2026-12-25)*: every material gets them, unless its description in the catalog says "no texture"
+or similar. Then all of these are expected, unless the description says otherwise:
+
+| Image | Ending | What it says |
+|---|---|---|
+| Color | `_color` | The color alone, without baked light or shadow. Light grays for shared materials, real colors for those of one model |
+| Normal map | `_normal` | The relief, with green up as Blender makes it |
+| Specular map | `_specular` | How strongly the surface reflects: black 0 %, white 8 %. For everything that isn't metal; most of it is at 0.2 to 0.5, wood at 0.2 to 0.25 |
+| Metal map | `_metal` | Where the surface is metal: black no, white yes. Instead of the specular map, for surfaces with metal |
+| Roughness map | `_roughness` | How blurred the reflection is: black a mirror, white completely matt. Wood is at 0.6 to 0.7, its joints at 0.9 |
+| Ambient occlusion (AO) | `_ao` | How much ambient light gets there: white all, darker in grooves and where parts meet |
+
+- **Metalness can be a single number** when nothing is metal. The tool sets it to 0, so a wooden chair has a specular map and no metal map.
+- **Specular or metal, never both:** a material of Stride takes only one of them. On a metal map, whatever isn't metal reflects 2 %.
+- **Roughness can be a single number** for an even surface, such as glass or a smooth lacquer *(user's decision, 2026-12-25)*. Without an
+  image the tool sets it to 0.7, to be changed in Game Studio. There it is called gloss and is the opposite, so 0.3.
+- `brief` reminds of the images, and `check` and `export` list those that are missing. That is no error, because only a reader
+  understands the description. Claude compares the two, and tells which images it left out and why.
+- What lies on the same place of an image also shares its shadows. In the chair, top and bottom of the seat do.
+
 ## What is there already
 
 - **The same axes.** Catalog and Blender both use meters, Z up and the front at +Y. Numbers can be copied 1:1: the box of
   `debug.ent.chair`, `[-0.25, -0.25, 0]` to `[0.25, 0.25, 0.9]`, is the box in Blender.
-- **A field for the model.** `model` of an asset is a logical id, for example `props/home/tv_crt`, not a path. No asset
-  sets it yet, and no realizer reads it.
+- **A field for the model.** `model` of an asset is a logical id, for example `props/home/tv_crt`, not a path. Only
+  the chair sets it so far, and no realizer reads it.
 - **Named material slots.** `materialSlots` of an asset says which material each slot of the model gets.
 - **The asset tool** `LostInLimbo.LevelEditor.AssetGen`, for everything between catalog and Stride except modelling itself.
 - **Claude's tools.** The Blender MCP server runs Python and takes pictures in Blender. The `lil-editor` MCP server reads
@@ -51,7 +73,7 @@ sizes), and for each asset and material. References are links or paths from the 
 | 4 | Export | tool | `export <model id>` writes one `.glb` per model into its folder (see [Files](#files)), if it has no errors. |
 | 5 | Assets | tool | Part of `export`: creates the Stride assets of a new model (see choice 1). Nothing to do for a changed one. |
 | 6 | Check | tool | Part of `export`, and a command of its own: compares the model with the catalog (see [Checks](#checks)). |
-| 7 | Look | Claude, user | A screenshot of the model in a level. Back to step 3 if needed. |
+| 7 | Look | Claude, user | `look <model id>` makes a picture of the exported model. Once the editor draws models, also a screenshot in a level. Back to step 3 if needed. |
 
 ## Files
 
@@ -79,6 +101,13 @@ A model id is the path of that folder, and the files are named after its last pa
 | `tv_crt.blend` | `tv_crt.glb` | `tv_crt.sdm3d` |
 | | `tv_crt_screen_color.png` | `tv_crt_screen_color.sdtex` |
 | | | `tv_crt_screen.sdmat`, only for a material that no other model uses |
+
+**A model's own material** is named after model and slot, like `tv_crt_screen` above. The asset tool makes it from the image and puts it into
+the slot. Its texture has the real colors, so it isn't tinted; the `color` in the catalog is then only for the box that is drawn
+without the model. The first one is the wood of `props/debug/chair` *(user's decision, 2026-12-25)*.
+
+**The other images** of a material are named like the color image, with another ending instead of `_color`, for shared materials too:
+see [Textures](#textures).
 
 - The URL of the model follows from its id, so no table is needed: `Game/AdvPlaceholder/Models/props/home/tv_crt/tv_crt`.
 - **No two assets of a folder may have the same name,** also when their kinds differ: URLs have no extension. Stride then renames
@@ -124,10 +153,11 @@ such as window frames.
 
 ### 3. A model brings only its shape and slots
 
-- Which material a slot gets comes from the catalog, so variants and themes keep working without new models. The materials in
+- Which material a slot gets comes from the catalog, so variants and themes keep working without new models. Shared materials in
   the `.sdm3d` are only what Game Studio shows.
 - Texture coordinates are in meters (1 unit = 1 m), so repeated textures have the right scale.
-- Textures made for one model, such as a TV screen, are Stride textures too, and come later.
+- An exception are textures made for one model, such as a TV screen or the wood of a chair: those surfaces are laid out on the
+  whole image, from 0 to 1. The materials are in the `.sdm3d`, and the editor takes them from there.
 
 ### 4. Checks live in one place
 
@@ -167,17 +197,21 @@ All in the asset's own frame: Z up, front at +Y. The details are in `UNDERTAKING
 | Slots of catalog, `.sdm3d` and `.glb` are the same (Stride only warns) | error |
 | The model's bounds are the catalog's box, within 5 mm. Frames without a lower edge may reach further down | error outside the box, warning when smaller |
 | Textured surfaces have texture coordinates | error |
+| A material uses all images that are there for it, not both a specular and a metal map; all but the color are imported as plain numbers | error |
+| With a normal map, no surface is mirrored on the image, and the texture is imported with `InvertY` off | error |
 | Normals are there and of length 1; no triangles without area | error |
+| No flipped faces and no pieces that are inside out: Stride doesn't draw backs, so there would be holes | error; warning for a piece with open edges, which may be meant so |
 | At most 300 triangles, 1000 for features. The budget of 100 for small things is only in the general description | warning |
 | The file holds nothing else: guides, cameras, lights, animations | warning |
 
-It also warns about models and materials that nothing uses, assets that name a model without a file, and files with the wrong name. Assets
+It also lists the images that a material lacks (see [Textures](#textures)), and warns about models and materials that nothing uses, assets that name a model without a file, and files with the wrong name. Assets
 that share a model must have the same box and slots.
 
 ## What the editor needs
 
 1. **Materials:** load the Stride material that a material of the catalog names (parameter `material`), and tint a copy
-   of it, one copy for each material of the catalog.
+   of it, one copy for each material of the catalog. If it names none but the model has a material in that slot, that is the
+   model's own: draw it as it is.
 2. **Drawing:** the realizer "Advanced placeholder" draws an asset's model with the catalog's materials, otherwise what it draws today.
 3. **Gallery:** all assets side by side in one scene, each model next to its box. For the user and Claude alike.
 4. **MCP tool** for the gallery. The rules for tools in `AGENTS.md` apply.
@@ -192,18 +226,12 @@ that share a model must have the same box and slots.
 - Only what is saved is exported.
 - Lessons learned go to `BLENDER-NOTES.md`.
 
-## Order
-
-1. **Chair** (`debug.ent.chair`): proves the whole path. One slot, and nothing stands on it.
-2. **Bookcase** (`debug.ent.bookcase`): shelves have to match the catalog's surfaces.
-3. **Door leaf** (`debug.geo.door.leaf`): pivot at the hinge, fitting into an opening.
-4. **The home theme:** once the first three went smoothly.
-
 ## Risks
 
 - **Claude's modelling** is good for furniture, frames and other hard shapes, weak for organic ones and in judging style.
   The general description helps, best with two or three reference pictures.
-- **Not tested yet:** generated models in Game Studio, normal maps and rigged models.
+- **Not tested yet:** rigged models.
+- **Normal maps depend on a bug of Stride 4.4.4:** after an update they have to be measured again ("Normal maps" in `BLENDER-NOTES.md`).
 - **Game Studio open at the same time:** it may write the same files, above all the `.sdpkg`. To be tried.
 - **Lost Blender files:** `Art/` isn't in Git, so it has no history and no copy elsewhere unless the user backs it up. From the `.glb`
   a model can be imported again, but without its modifiers.

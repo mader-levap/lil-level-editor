@@ -1,0 +1,127 @@
+using Stride.Assets.Textures;
+using Stride.Core.Mathematics;
+using Stride.Graphics;
+using Stride.Rendering.Materials;
+using Stride.Rendering.Materials.ComputeColors;
+
+namespace LostInLimbo.LevelEditor.AssetGen.StrideAssets;
+
+/// <summary>
+/// How Stride's materials get reflection, metalness, roughness and ambient occlusion from images or numbers.
+/// </summary>
+/// <remarks>
+/// The numbers and the scale of the images are those of the patterns that the editor draws on walls and floors.
+/// A material of Stride takes either a specular map or metalness. Without metalness nothing is metal, so a specular map is enough for
+/// everything else; and what isn't metal on a metalness map reflects 2 %.
+/// </remarks>
+public static class SurfaceMaps
+{
+  /// <summary>Reflection of a white pixel of a specular map. Blender's "Specular IOR Level" has the same scale.</summary>
+  private const float MaxReflection = 0.08f;
+
+  /// <summary>Metalness without a map.</summary>
+  private const float Metalness = 0f;
+
+  /// <summary>Glossiness without a roughness map, 0 (rough) to 1 (mirror).</summary>
+  private const float Glossiness = 0.3f;
+
+  /// <summary>How much occlusion also dims lamps and the sun. The normal map shades what faces away from them.</summary>
+  private const float DirectOcclusion = 0f;
+
+  /// <summary>
+  /// Makes the import settings of these maps: one channel of plain numbers.
+  /// </summary>
+  /// <returns>Settings.</returns>
+  public static ITextureType CreateType() => new GrayscaleTextureType();
+
+  /// <summary>
+  /// Whether a texture is imported as plain numbers. As a color, 0.5 would become 0.21.
+  /// </summary>
+  /// <param name="type">Settings of a texture.</param>
+  /// <returns>True when it is.</returns>
+  public static bool IsRight(ITextureType? type) => type != null && !type.IsSRgb(ColorSpace.Linear);
+
+  /// <summary>
+  /// Makes the reflection of a material.
+  /// </summary>
+  /// <param name="specular">Specular map; null for none.</param>
+  /// <param name="metal">Metalness map, which is used instead of a specular map; null for none.</param>
+  /// <returns>Feature; without any map it has the number for metalness.</returns>
+  public static IMaterialSpecularFeature CreateReflection(Texture? specular, Texture? metal)
+  {
+    if (metal != null) return new MaterialMetalnessMapFeature(Values(metal));
+    if (specular == null) return new MaterialMetalnessMapFeature(new ComputeFloat(Metalness));
+    return new MaterialSpecularMapFeature
+    {
+      // The map is the intensity: as the color it would be red, since its texture has only that channel.
+      SpecularMap = new ComputeColor(new Color4(MaxReflection, MaxReflection, MaxReflection, 1f).ToSRgb()),
+      Intensity = Values(specular),
+    };
+  }
+
+  /// <summary>
+  /// Makes the roughness of a material.
+  /// </summary>
+  /// <param name="roughness">Roughness map; null for none.</param>
+  /// <returns>Feature; without a map it has a number, as glossiness.</returns>
+  public static IMaterialMicroSurfaceFeature CreateMicroSurface(Texture? roughness) => roughness == null
+    ? new MaterialGlossinessMapFeature(new ComputeFloat(Glossiness))
+    // Stride wants glossiness, the opposite of roughness.
+    : new MaterialGlossinessMapFeature(Values(roughness)) { Invert = true };
+
+  /// <summary>
+  /// Makes the ambient occlusion of a material.
+  /// </summary>
+  /// <param name="occlusion">Map.</param>
+  /// <returns>Feature.</returns>
+  public static IMaterialOcclusionFeature CreateOcclusion(Texture occlusion) => new MaterialOcclusionMapFeature
+  {
+    AmbientOcclusionMap = Values(occlusion),
+    DirectLightingFactor = new ComputeFloat(DirectOcclusion),
+    CavityMap = null,
+  };
+
+  /// <summary>
+  /// Whether a material has a specular map.
+  /// </summary>
+  /// <param name="feature">Its reflection.</param>
+  /// <returns>True when it has.</returns>
+  public static bool HasSpecularMap(IMaterialSpecularFeature? feature) =>
+    feature is MaterialSpecularMapFeature specular && (specular.SpecularMap is not (null or ComputeColor) || IsMap(specular.Intensity));
+
+  /// <summary>
+  /// Whether a material has a metalness map.
+  /// </summary>
+  /// <param name="feature">Its reflection.</param>
+  /// <returns>True when it has.</returns>
+  public static bool HasMetalMap(IMaterialSpecularFeature? feature) => feature is MaterialMetalnessMapFeature metalness && IsMap(metalness.MetalnessMap);
+
+  /// <summary>
+  /// Whether a material has a roughness map. A map used as glossiness doesn't count: rough and smooth would be swapped.
+  /// </summary>
+  /// <param name="feature">Its micro surface.</param>
+  /// <returns>True when it has.</returns>
+  public static bool HasRoughnessMap(IMaterialMicroSurfaceFeature? feature) =>
+    feature is MaterialGlossinessMapFeature { Invert: true } gloss && IsMap(gloss.GlossinessMap);
+
+  /// <summary>
+  /// Whether a material has an occlusion map.
+  /// </summary>
+  /// <param name="feature">Its occlusion.</param>
+  /// <returns>True when it has.</returns>
+  public static bool HasOcclusionMap(IMaterialOcclusionFeature? feature) => feature is MaterialOcclusionMapFeature occlusion && IsMap(occlusion.AmbientOcclusionMap);
+
+  /// <summary>
+  /// Whether a value comes from more than a number.
+  /// </summary>
+  /// <param name="value">Value.</param>
+  /// <returns>True when it does.</returns>
+  private static bool IsMap(IComputeScalar? value) => value is not (null or ComputeFloat);
+
+  /// <summary>
+  /// Reads numbers from a texture.
+  /// </summary>
+  /// <param name="texture">Texture.</param>
+  /// <returns>Numbers.</returns>
+  private static ComputeTextureScalar Values(Texture texture) => new(texture, TextureCoordinate.Texcoord0, Vector2.One, Vector2.Zero);
+}

@@ -44,22 +44,20 @@ public sealed class AssetPlanner(RepoPaths paths)
     var roots = new List<AssetReference>();
     foreach (AssetLocation material in materials)
     {
-      if (PlanTexture(material) is { } texture) changes.Add(texture.Change);
-      if (File.Exists(paths.AssetFile(material))) roots.Add(new AssetReference(Read<MaterialAsset>(paths.AssetFile(material)).Asset.Id, material.Url));
+      if (File.Exists(paths.AssetFile(material))) roots.Add(new AssetReference(CompleteMaterial(paths.SharedMaterial(material), changes), material.Url));
     }
     foreach (CatalogModel model in models)
     {
       if (!File.Exists(paths.GlbFile(model.Location))) continue;
-      (AssetId id, AssetChange? change) = PlanModel(model);
-      if (change != null) changes.Add(change);
-      roots.Add(new AssetReference(id, model.Location.Url));
+      // Its own materials are compiled along with it, because it refers to them.
+      roots.Add(new AssetReference(PlanModel(model, changes), model.Location.Url));
     }
     if (PlanRootAssets(roots) is { } package) changes.Add(package);
     return changes;
   }
 
   /// <summary>
-  /// Makes the first version of a shared material: matt, in the color of its texture if it has one, and tintable.
+  /// Makes the first version of a shared material: rather matt, not metal, with the images that are there for it, and tintable.
   /// </summary>
   /// <param name="material">Material.</param>
   /// <returns>Changes.</returns>
@@ -67,26 +65,11 @@ public sealed class AssetPlanner(RepoPaths paths)
   public IReadOnlyList<AssetChange> PlanMaterial(AssetLocation material)
   {
     ArgumentNullException.ThrowIfNull(material);
-    string file = paths.AssetFile(material);
-    if (File.Exists(file)) throw new AssetGenException($"{paths.Show(file)} exists already. Change it in Game Studio.");
+    MaterialPlace place = paths.SharedMaterial(material);
+    if (File.Exists(place.AssetFile)) throw new AssetGenException($"{paths.Show(place.AssetFile)} exists already. Change it in Game Studio.");
 
     var changes = new List<AssetChange>();
-    IComputeColor color = new ComputeColor(Color4.White);
-    if (ColorTexture(material, changes) is { } texture)
-    {
-      var map = new ComputeTextureColor(texture);
-      // The tint is on the right side; the editor finds it by the key of the color (see BLENDER-NOTES.md).
-      color = new ComputeBinaryColor(map, color, BinaryOperator.Multiply);
-    }
-    var asset = new MaterialAsset
-    {
-      Attributes = new MaterialAttributes
-      {
-        Diffuse = new MaterialDiffuseMapFeature(color),
-        DiffuseModel = new MaterialDiffuseLambertModelFeature(),
-      },
-    };
-    changes.Add(new AssetChange(file, "created", StrideFiles.Write(file, asset, null)));
+    CreateMaterial(place, changes);
     return changes;
   }
 
@@ -114,22 +97,34 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// Works out what one model needs.
   /// </summary>
   /// <param name="model">Model with an exported file.</param>
-  /// <returns>Id of its asset, and the change; null when nothing changes.</returns>
-  private (AssetId Id, AssetChange? Change) PlanModel(CatalogModel model)
+  /// <param name="changes">Gets the changes, if there are any.</param>
+  /// <returns>Id of its asset.</returns>
+  private AssetId PlanModel(CatalogModel model, List<AssetChange> changes)
   {
     string file = paths.AssetFile(model.Location);
+    (string Name, Material? Material)[] wanted = [.. model.Main.Slots.Select(slot => (slot.Name, MaterialOf(model.Location, slot, changes)))];
     if (!File.Exists(file))
     {
       var created = new ModelAsset { Source = StrideFiles.RelativeSource(file, paths.GlbFile(model.Location)) };
-      foreach (BriefSlot slot in model.Main.Slots) created.Materials.Add(NewSlot(model.Location, slot));
-      return (created.Id, new AssetChange(file, "created", StrideFiles.Write(file, created, null)));
+      foreach ((string name, Material? material) in wanted) created.Materials.Add(NewSlot(name, material));
+      changes.Add(new AssetChange(file, "created", StrideFiles.Write(file, created, null)));
+      return created.Id;
     }
 
     AssetLoadResult<ModelAsset> loaded = Read<ModelAsset>(file);
     List<ModelMaterial> slots = loaded.Asset.Materials;
     string[] existing = [.. slots.Select(slot => slot.Name)];
     IReadOnlyList<PlannedSlot> planned = SlotPlan.Arrange(existing, [.. model.Main.Slots.Select(slot => slot.Name)]);
-    if (SlotPlan.Describe(existing, planned) is not { } what) return (loaded.Asset.Id, null);
+    var what = new List<string>();
+    if (SlotPlan.Describe(existing, planned) is { } arranged) what.Add(arranged);
+    // A slot without a material would only be white. One that has a material keeps it: it may have been set in Game Studio.
+    for (int i = 0; i < planned.Count; i++)
+      if (planned[i].Existing is { } index && slots[index].MaterialInstance?.Material == null && wanted[i].Material is { } material)
+      {
+        (slots[index].MaterialInstance ??= new MaterialInstance()).Material = material;
+        what.Add($"slot \"{planned[i].Name}\" gets {AttachedReferenceManager.GetUrl(material)}");
+      }
+    if (what.Count == 0) return loaded.Asset.Id;
 
     // Stride gives each slot an id of its own, which belongs to its place in the list and has to move along.
     CollectionItemIdentifiers ids = CollectionItemIdHelper.GetCollectionItemIds(slots);
@@ -140,62 +135,201 @@ public sealed class AssetPlanner(RepoPaths paths)
     for (int i = 0; i < planned.Count; i++)
     {
       PlannedSlot slot = planned[i];
-      ModelMaterial material = slot.Existing is { } index ? existingSlots[index] : NewSlot(model.Location, model.Main.Slots[i]);
-      material.Name = slot.Name;
-      slots.Add(material);
+      ModelMaterial entry = slot.Existing is { } index ? existingSlots[index] : NewSlot(slot.Name, wanted[i].Material);
+      entry.Name = slot.Name;
+      slots.Add(entry);
       ids[i] = slot.Existing is { } old ? existingIds[old] : ItemId.New();
     }
-    return (loaded.Asset.Id, new AssetChange(file, what, StrideFiles.Write(file, loaded.Asset, loaded.YamlMetadata)));
+    changes.Add(new AssetChange(file, string.Join(", ", what), StrideFiles.Write(file, loaded.Asset, loaded.YamlMetadata)));
+    return loaded.Asset.Id;
   }
 
   /// <summary>
-  /// Makes a slot with the shared material that the catalog names.
+  /// Makes a slot.
+  /// </summary>
+  /// <param name="name">Name.</param>
+  /// <param name="material">Its material; null for none.</param>
+  /// <returns>Slot.</returns>
+  private static ModelMaterial NewSlot(string name, Material? material) =>
+    new() { Name = name, MaterialInstance = new MaterialInstance { Material = material } };
+
+  #endregion
+
+  #region Materials
+
+  /// <summary>
+  /// Refers to the material that a slot gets: the shared one that the catalog names, otherwise the model's own. The model's own is
+  /// created if there is an image for it.
   /// </summary>
   /// <param name="model">Model.</param>
   /// <param name="slot">Slot of the catalog.</param>
-  /// <returns>Slot; without material when the catalog names none or it doesn't exist yet.</returns>
-  private ModelMaterial NewSlot(AssetLocation model, BriefSlot slot)
+  /// <param name="changes">Gets the changes, if there are any.</param>
+  /// <returns>Material; null when there is none.</returns>
+  private Material? MaterialOf(AssetLocation model, BriefSlot slot, List<AssetChange> changes)
   {
-    var instance = new MaterialInstance();
-    if (AssetLocation.IsId(slot.Shared) && new AssetLocation(model.Theme, EnAssetGroup.Materials, slot.Shared!) is { } shared && File.Exists(paths.AssetFile(shared)))
-      instance.Material = AttachedReferenceManager.CreateProxyObject<Material>(Read<MaterialAsset>(paths.AssetFile(shared)).Asset.Id, shared.Url);
-    return new ModelMaterial { Name = slot.Name, MaterialInstance = instance };
+    if (paths.MaterialOf(model, slot.Name, slot.Shared) is not { } place) return null;
+    AssetId id;
+    if (File.Exists(place.AssetFile))
+    {
+      // Shared materials are completed on their own, and only once.
+      id = place.IsShared ? Read<MaterialAsset>(place.AssetFile).Asset.Id : CompleteMaterial(place, changes);
+    }
+    else if (!place.IsShared && place.Images.Any(image => File.Exists(image.File))) id = CreateMaterial(place, changes);
+    else return null;
+    return AttachedReferenceManager.CreateProxyObject<Material>(id, place.Url);
   }
+
+  /// <summary>
+  /// Makes the first version of a material.
+  /// </summary>
+  /// <param name="place">Its files.</param>
+  /// <param name="changes">Gets the changes.</param>
+  /// <returns>Id of the material.</returns>
+  private AssetId CreateMaterial(MaterialPlace place, List<AssetChange> changes)
+  {
+    IComputeColor color = new ComputeColor(Color4.White);
+    if (TextureOf(place.Color, new ColorTextureType(), changes) is { } texture)
+    {
+      var map = new ComputeTextureColor(texture);
+      // The tint is on the right side; the editor finds it by the key of the color (see BLENDER-NOTES.md).
+      color = new ComputeBinaryColor(map, color, BinaryOperator.Multiply);
+    }
+    var asset = new MaterialAsset
+    {
+      Attributes = new MaterialAttributes
+      {
+        Surface = NormalMapOf(place, changes),
+        Diffuse = new MaterialDiffuseMapFeature(color),
+        DiffuseModel = new MaterialDiffuseLambertModelFeature(),
+        MicroSurface = MicroSurfaceOf(place, changes),
+        Specular = ReflectionOf(place, changes),
+        SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
+        Occlusion = OcclusionOf(place, changes),
+      },
+    };
+    changes.Add(new AssetChange(place.AssetFile, "created", StrideFiles.Write(place.AssetFile, asset, null)));
+    return asset.Id;
+  }
+
+  /// <summary>
+  /// Adds what an existing material lacks: textures of its images, and its maps. What was set in Game Studio stays; only numbers for
+  /// metalness and roughness give way to a map.
+  /// </summary>
+  /// <param name="place">Its files.</param>
+  /// <param name="changes">Gets the changes, if there are any.</param>
+  /// <returns>Id of the material.</returns>
+  private AssetId CompleteMaterial(MaterialPlace place, List<AssetChange> changes)
+  {
+    AssetLoadResult<MaterialAsset> loaded = Read<MaterialAsset>(place.AssetFile);
+    if (PlanTexture(place.Color, new ColorTextureType()) is { } color) changes.Add(color.Change);
+    MaterialAttributes attributes = loaded.Asset.Attributes;
+    var added = new List<string>();
+    if (NormalMapOf(place, changes) is { } normalMap && attributes.Surface == null)
+    {
+      attributes.Surface = normalMap;
+      added.Add(place.Normal.Url);
+    }
+    IMaterialSpecularFeature reflection = ReflectionOf(place, changes);
+    bool hasMetalMap = SurfaceMaps.HasMetalMap(reflection);
+    if ((hasMetalMap || SurfaceMaps.HasSpecularMap(reflection)) && attributes.Specular is null or MaterialMetalnessMapFeature { MetalnessMap: null or ComputeFloat })
+    {
+      attributes.Specular = reflection;
+      added.Add(hasMetalMap ? place.Metal.Url : place.Specular.Url);
+    }
+    IMaterialMicroSurfaceFeature microSurface = MicroSurfaceOf(place, changes);
+    if (SurfaceMaps.HasRoughnessMap(microSurface) && attributes.MicroSurface is null or MaterialGlossinessMapFeature { GlossinessMap: null or ComputeFloat })
+    {
+      attributes.MicroSurface = microSurface;
+      added.Add(place.Roughness.Url);
+    }
+    if (added.Contains(place.Metal.Url) || added.Contains(place.Specular.Url) || added.Contains(place.Roughness.Url))
+    {
+      // Nothing reflects without all three.
+      attributes.Specular ??= reflection;
+      attributes.SpecularModel ??= new MaterialSpecularMicrofacetModelFeature();
+      attributes.MicroSurface ??= microSurface;
+    }
+    if (OcclusionOf(place, changes) is { } occlusion && attributes.Occlusion == null)
+    {
+      attributes.Occlusion = occlusion;
+      added.Add(place.Occlusion.Url);
+    }
+    if (added.Count > 0)
+      changes.Add(new AssetChange(place.AssetFile, $"gets {string.Join(", ", added)}", StrideFiles.Write(place.AssetFile, loaded.Asset, loaded.YamlMetadata)));
+    return loaded.Asset.Id;
+  }
+
+  /// <summary>
+  /// Makes the part of a material that has the normal map.
+  /// </summary>
+  /// <param name="place">Files of the material.</param>
+  /// <param name="changes">Gets the change if the texture has to be created.</param>
+  /// <returns>Part; null when there is no normal map.</returns>
+  private MaterialNormalMapFeature? NormalMapOf(MaterialPlace place, List<AssetChange> changes) =>
+    TextureOf(place.Normal, NormalMaps.CreateType(), changes) is { } texture ? new MaterialNormalMapFeature(new ComputeTextureColor(texture)) : null;
+
+  /// <summary>
+  /// Makes the part of a material that says how it reflects.
+  /// </summary>
+  /// <param name="place">Files of the material.</param>
+  /// <param name="changes">Gets the changes if textures have to be created.</param>
+  /// <returns>Part.</returns>
+  private IMaterialSpecularFeature ReflectionOf(MaterialPlace place, List<AssetChange> changes) =>
+    SurfaceMaps.CreateReflection(TextureOf(place.Specular, SurfaceMaps.CreateType(), changes), TextureOf(place.Metal, SurfaceMaps.CreateType(), changes));
+
+  /// <summary>
+  /// Makes the part of a material that says how rough it is.
+  /// </summary>
+  /// <param name="place">Files of the material.</param>
+  /// <param name="changes">Gets the change if the texture has to be created.</param>
+  /// <returns>Part.</returns>
+  private IMaterialMicroSurfaceFeature MicroSurfaceOf(MaterialPlace place, List<AssetChange> changes) =>
+    SurfaceMaps.CreateMicroSurface(TextureOf(place.Roughness, SurfaceMaps.CreateType(), changes));
+
+  /// <summary>
+  /// Makes the part of a material that has the occlusion map.
+  /// </summary>
+  /// <param name="place">Files of the material.</param>
+  /// <param name="changes">Gets the change if the texture has to be created.</param>
+  /// <returns>Part; null when there is no occlusion map.</returns>
+  private IMaterialOcclusionFeature? OcclusionOf(MaterialPlace place, List<AssetChange> changes) =>
+    TextureOf(place.Occlusion, SurfaceMaps.CreateType(), changes) is { } texture ? SurfaceMaps.CreateOcclusion(texture) : null;
 
   #endregion
 
   #region Textures
 
   /// <summary>
-  /// Makes the asset of a material's color image, if there is an image without one.
+  /// Makes the asset of an image, if there is an image without one.
   /// </summary>
-  /// <param name="material">Material.</param>
+  /// <param name="image">Image.</param>
+  /// <param name="type">What it is for.</param>
   /// <returns>Id of the texture and the change; null when there is nothing to do.</returns>
-  private (AssetId Id, AssetChange Change)? PlanTexture(AssetLocation material)
+  private static (AssetId Id, AssetChange Change)? PlanTexture(ImagePlace image, ITextureType type)
   {
-    string image = paths.ColorImage(material), file = paths.ColorTextureFile(material);
-    if (!File.Exists(image) || File.Exists(file)) return null;
-    var asset = new TextureAsset { Source = StrideFiles.RelativeSource(file, image), Type = new ColorTextureType() };
-    return (asset.Id, new AssetChange(file, "created", StrideFiles.Write(file, asset, null)));
+    if (!File.Exists(image.File) || File.Exists(image.TextureFile)) return null;
+    var asset = new TextureAsset { Source = StrideFiles.RelativeSource(image.TextureFile, image.File), Type = type };
+    return (asset.Id, new AssetChange(image.TextureFile, "created", StrideFiles.Write(image.TextureFile, asset, null)));
   }
 
   /// <summary>
-  /// Refers to the color texture of a material, and creates its asset if needed.
+  /// Refers to the texture of an image, and creates its asset if needed.
   /// </summary>
-  /// <param name="material">Material.</param>
+  /// <param name="image">Image.</param>
+  /// <param name="type">What it is for.</param>
   /// <param name="changes">Gets the change if there is one.</param>
-  /// <returns>Texture; null when the material has none.</returns>
-  private Texture? ColorTexture(AssetLocation material, List<AssetChange> changes)
+  /// <returns>Texture; null when there is none.</returns>
+  private Texture? TextureOf(ImagePlace image, ITextureType type, List<AssetChange> changes)
   {
     AssetId id;
-    if (PlanTexture(material) is { } planned)
+    if (PlanTexture(image, type) is { } planned)
     {
       changes.Add(planned.Change);
       id = planned.Id;
     }
-    else if (File.Exists(paths.ColorTextureFile(material))) id = Read<TextureAsset>(paths.ColorTextureFile(material)).Asset.Id;
+    else if (File.Exists(image.TextureFile)) id = Read<TextureAsset>(image.TextureFile).Asset.Id;
     else return null;
-    return AttachedReferenceManager.CreateProxyObject<Texture>(id, material.UrlOf(material.Name + RepoPaths.ColorEnding));
+    return AttachedReferenceManager.CreateProxyObject<Texture>(id, image.Url);
   }
 
   #endregion

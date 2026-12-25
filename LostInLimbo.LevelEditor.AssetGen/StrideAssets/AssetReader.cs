@@ -28,6 +28,7 @@ public static class AssetReader
       asset.Id.ToString(),
       StrideFiles.FullSource(path, asset.Source),
       [.. asset.Materials.Select(slot => slot.Name)],
+      [.. asset.Materials.Where(slot => slot.MaterialInstance?.Material == null).Select(slot => slot.Name)],
       asset.ScaleImport == 1f && asset.PivotPosition == Vector3.Zero);
   }
 
@@ -50,7 +51,13 @@ public static class AssetReader
       // Anything may be in there, so rather ask for texture coordinates than draw smeared textures.
       _ => (false, true),
     };
-    return new MaterialAssetInfo(asset.Id.ToString(), isTintable, isTextured);
+    MaterialAttributes attributes = asset.Attributes;
+    bool hasNormalMap = attributes.Surface is MaterialNormalMapFeature, hasOcclusionMap = SurfaceMaps.HasOcclusionMap(attributes.Occlusion);
+    bool hasSpecularMap = SurfaceMaps.HasSpecularMap(attributes.Specular), hasMetalMap = SurfaceMaps.HasMetalMap(attributes.Specular);
+    bool hasRoughnessMap = SurfaceMaps.HasRoughnessMap(attributes.MicroSurface);
+    return new MaterialAssetInfo(
+      asset.Id.ToString(), isTintable, isTextured || hasNormalMap || hasSpecularMap || hasMetalMap || hasRoughnessMap || hasOcclusionMap,
+      hasNormalMap, hasSpecularMap, hasMetalMap, hasRoughnessMap, hasOcclusionMap);
   }
 
   /// <summary>
@@ -62,7 +69,7 @@ public static class AssetReader
   public static TextureAssetInfo ReadTexture(string path)
   {
     TextureAsset asset = StrideFiles.Load<TextureAsset>(path).Asset;
-    return new TextureAssetInfo(asset.Id.ToString(), StrideFiles.FullSource(path, asset.Source));
+    return new TextureAssetInfo(asset.Id.ToString(), StrideFiles.FullSource(path, asset.Source), NormalMaps.IsRight(asset.Type), SurfaceMaps.IsRight(asset.Type));
   }
 
   /// <summary>

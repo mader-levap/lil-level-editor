@@ -1,7 +1,7 @@
 {
   "catalogVersion": 1,
   "id": "placeholder",
-  "description": "Placeholder assets: minimalistic, generic and simple. Each thing is recognized by its outline and color, nothing more: no brand, era, wear, dirt or decoration. Low poly: plain boxes, and round parts with 8 to 12 sides. Flat shading, hard edges, no bevels. Details smaller than 1 cm are left out. At most 100 triangles for small things, 300 for furniture, lamps, doors and windows, 1000 for stairs and ladders. Low-res textures: 128 x 128 pixels per meter, seamless, color only, without baked light or shadow. Most materials need no texture: their color is enough. The other fields say size, pivot, front and material slots. If a description contradicts them, they are right. Everything stays inside the box, also handles and knobs. Colors are in the parameters of the materials. Paths of references start at the root of the lil-level-editor repository.",
+  "description": "Placeholder assets: minimalistic, generic and simple. Each thing is recognized by its outline and color, nothing more: no brand, era, wear, dirt or decoration. Low poly: plain boxes, and round parts with 8 to 12 sides. Flat shading, hard edges, no bevels. Details smaller than 1 cm are left out. At most 100 triangles for small things, 300 for furniture, lamps, doors and windows, 1000 for stairs and ladders. Low-res textures: 128 x 128 pixels per meter, seamless, without baked light or shadow in the color. Every material has them unless its description says otherwise: color, normal, specular (or metal), roughness and ambient occlusion. The other fields say size, pivot, front and material slots. If a description contradicts them, they are right. Everything stays inside the box, also handles and knobs. Colors are in the parameters of the materials. Paths of references start at the root of the lil-level-editor repository.",
   "boundaryTypes": {
     "debug.geo.railing": {
       "kind": "Railing",
@@ -66,7 +66,7 @@
       }
     },
     "debug.fin.mass": {
-      "description": "Faces of solid cells that belong to no room. Neutral and matte, without any texture.",
+      "description": "Faces of solid cells that belong to no room. Neutral and matte.",
       "tags": [
         "o.debug"
       ],
@@ -75,7 +75,7 @@
       }
     },
     "debug.fin.railing": {
-      "description": "Railings: smooth painted metal, slightly satin, without any texture.",
+      "description": "Railings: smooth painted metal, slightly satin.",
       "tags": [
         "o.debug"
       ],
@@ -131,7 +131,7 @@
       }
     },
     "debug.mat.chair": {
-      "description": "Smooth painted wood or plastic in a signal color, slightly satin. No texture.",
+      "description": "Real, unpainted wood, honey-brown and matte, with clearly visible grain along each part. The seat is made of four boards from back to front with narrow grooves between them, the backrest of one upright board; cut ends show rings. Its texture is made only for this chair and has the wood's real colors, so it isn't seamless and isn't tinted. The color here is only for the plain box drawn without the model.",
       "tags": [
         "o.debug"
       ],
@@ -159,7 +159,7 @@
       }
     },
     "debug.mat.door.handle": {
-      "description": "Smooth brass, slightly shiny. No texture.",
+      "description": "Smooth brass, slightly shiny.",
       "tags": [
         "o.debug"
       ],
@@ -608,6 +608,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/chair",
       "occupancy": "Body",
       "mount": "Floor",
       "relief": 0,

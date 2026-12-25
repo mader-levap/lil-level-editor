@@ -8,6 +8,7 @@
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <StridePlatform>Shared</StridePlatform> <!-- Keeps Game Studio from making this its current project. -->
   </PropertyGroup>
 
   <ItemGroup>

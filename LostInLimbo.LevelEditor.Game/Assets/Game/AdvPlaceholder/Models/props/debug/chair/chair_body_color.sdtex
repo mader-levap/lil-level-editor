@@ -1,0 +1,7 @@
+!Texture
+Id: 32888cc2-1506-4c27-ab23-5200b10df78a
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/chair/chair_body_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

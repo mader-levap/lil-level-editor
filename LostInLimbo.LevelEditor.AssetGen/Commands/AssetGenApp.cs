@@ -30,7 +30,7 @@ public sealed class AssetGenApp(IBlender blender, TextWriter output, string fold
 
   /// <summary>All commands, in the order of use.</summary>
   public static IReadOnlyList<ICommand> Commands { get; } =
-    [new BriefCommand(), new NewCommand(), new ExportCommand(), new MaterialCommand(), new AssetsCommand(), new CheckCommand()];
+    [new BriefCommand(), new NewCommand(), new ExportCommand(), new LookCommand(), new MaterialCommand(), new AssetsCommand(), new CheckCommand()];
 
   /// <summary>
   /// Runs the program.

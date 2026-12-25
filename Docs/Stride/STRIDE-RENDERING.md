@@ -305,7 +305,7 @@ All of it is real code since P7: `LevelMaterials.GetTextured` builds the materia
 ### Normal map
 
 - `MaterialNormalMapFeature` goes into `MaterialAttributes.Surface`. Set `ScaleAndBias` and `IsXYNormal` to false if the shader decodes the normal itself.
-- **The mesh needs a tangent** (`float4`, w = handedness; the bitangent is w × cross(normal, tangent)). With (1, 0, 0, +1) our rectangle takes maps whose **green points up** (OpenGL, Blender). **All normal map files in this project have green up**, which is also what Stride's asset import expects (`InvertY` is on by default). Maps marked DirectX or DX, and those made for Unreal, have green down: invert their green channel first (255 − green).
+- **The mesh needs a tangent** (`float4`, w = handedness; the bitangent is w × cross(normal, tangent)). With (1, 0, 0, +1) our rectangle takes maps whose **green points up** (OpenGL, Blender). **All normal map files in this project have green up.** We load them ourselves. As Stride assets on imported models they need `InvertY` off, against the default ("Normal maps" in `Docs/Blender/BLENDER-NOTES.md`). Maps marked DirectX or DX, and those made for Unreal, have green down: invert their green channel first (255 − green).
 - **Scaled instances distort the relief.** Stride builds the tangent frame of an instance from its inverse matrix and doesn't normalize it, so the relief is multiplied by 1/width and 1/height. Divide that out in the shader that samples the map:
 
   ```hlsl

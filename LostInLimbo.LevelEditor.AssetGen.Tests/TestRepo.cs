@@ -11,7 +11,8 @@ namespace LostInLimbo.LevelEditor.AssetGen.Tests;
 /// </summary>
 internal sealed class TestRepo : IDisposable
 {
-  /// <summary>Package file as Game Studio writes it, with a setting that has to survive.</summary>
+  /// <summary>Package file as Game Studio writes it, with a setting that has to survive. Stride sorts the
+  /// root assets by id, so the one here has a very low id to stay the first.</summary>
   public const string Package = """
     !Package
     SerializedVersion: {Assets: 3.1.0.0}
@@ -27,7 +28,7 @@ internal sealed class TestRepo : IDisposable
         - !dir Resources
         - !dir More
     RootAssets:
-        - 3bf069a5-538f-5198-b003-f0b50e3cbc16:Other/thing
+        - 00000000-0000-4000-8000-000000000001:Other/thing
 
     """;
 

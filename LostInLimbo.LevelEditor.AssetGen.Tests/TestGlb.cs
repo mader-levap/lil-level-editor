@@ -36,12 +36,14 @@ internal sealed class TestGlb
   /// <param name="min">Minimum corner in the axes of the catalog.</param>
   /// <param name="max">Maximum corner in the axes of the catalog.</param>
   /// <param name="material">Material; null for none.</param>
-  /// <param name="hasTexCoords">Whether it has texture coordinates.</param>
+  /// <param name="hasTexCoords">Whether it has texture coordinates. Each side covers the whole image.</param>
+  /// <param name="isMirrored">Whether the sides are mirrored on the image.</param>
   /// <returns>The object, to be changed.</returns>
-  public JsonObject AddBox(Vector3 min, Vector3 max, string? material, bool hasTexCoords = true)
+  public JsonObject AddBox(Vector3 min, Vector3 max, string? material, bool hasTexCoords = true, bool isMirrored = false)
   {
     var points = new List<Vector3>();
     var normals = new List<Vector3>();
+    var texCoords = new List<Vector2>();
     var indices = new List<int>();
     foreach (Vector3 normal in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ })
     {
@@ -54,10 +56,11 @@ internal sealed class TestGlb
         Vector3 corner = (normal + first * u + second * v + Vector3.One) / 2f;
         points.Add(min + corner * (max - min));
         normals.Add(normal);
+        texCoords.Add((new Vector2(isMirrored ? -u : u, v) + Vector2.One) / 2f);
       }
       indices.AddRange([start, start + 1, start + 2, start, start + 2, start + 3]);
     }
-    return Add(points, normals, hasTexCoords, indices, material);
+    return Add(points, normals, hasTexCoords ? texCoords : null, indices, material);
   }
 
   /// <summary>
@@ -65,16 +68,16 @@ internal sealed class TestGlb
   /// </summary>
   /// <param name="points">Corners in the axes of the catalog.</param>
   /// <param name="normals">Normals in the axes of the catalog; null for none.</param>
-  /// <param name="hasTexCoords">Whether it has texture coordinates.</param>
+  /// <param name="texCoords">Texture coordinates as in Blender, with V up; null for none.</param>
   /// <param name="indices">Corners of the triangles.</param>
   /// <param name="material">Material; null for none.</param>
   /// <returns>The object, to be changed.</returns>
-  public JsonObject Add(IReadOnlyList<Vector3> points, IReadOnlyList<Vector3>? normals, bool hasTexCoords, IReadOnlyList<int> indices, string? material)
+  public JsonObject Add(IReadOnlyList<Vector3> points, IReadOnlyList<Vector3>? normals, IReadOnlyList<Vector2>? texCoords, IReadOnlyList<int> indices, string? material)
   {
     const int unsignedShort = 5123, single = 5126;
     var attributes = new JsonObject { ["POSITION"] = AddAccessor(points.SelectMany(Gltf).SelectMany(BitConverter.GetBytes), single, points.Count, "VEC3") };
     if (normals != null) attributes["NORMAL"] = AddAccessor(normals.SelectMany(Gltf).SelectMany(BitConverter.GetBytes), single, normals.Count, "VEC3");
-    if (hasTexCoords) attributes["TEXCOORD_0"] = AddAccessor(points.SelectMany(point => new[] { point.X, point.Y }).SelectMany(BitConverter.GetBytes), single, points.Count, "VEC2");
+    if (texCoords != null) attributes["TEXCOORD_0"] = AddAccessor(texCoords.SelectMany(point => new[] { point.X, 1f - point.Y }).SelectMany(BitConverter.GetBytes), single, texCoords.Count, "VEC2");
     var primitive = new JsonObject
     {
       ["attributes"] = attributes,

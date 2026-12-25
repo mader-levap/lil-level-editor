@@ -222,7 +222,13 @@ public static class GlbReader
           ? Indices(corners.GetInt32())
           : Enumerable.Range(0, positions.Length).ToArray();
         if (indices.Any(corner => corner >= positions.Length)) throw new AssetGenException("The file is damaged: a triangle has a corner that doesn't exist.");
-        _surfaces.Add(new GlbSurface(name, MaterialOf(primitive), positions, normals, attributes.TryGetProperty("TEXCOORD_0", out _), indices));
+        // A mirrored object would show the backs of its triangles; glTF says that their corners then go the other way round.
+        if (world.GetDeterminant() < 0f) indices = [.. indices.Chunk(GlbSurface.CornersPerTriangle).SelectMany(triangle => triangle.Reverse())];
+        // glTF counts V from the top of the image, Blender from the bottom.
+        Vector2[] texCoords = !attributes.TryGetProperty("TEXCOORD_0", out JsonElement texCoord) ? [] : TexCoords(texCoord.GetInt32())
+          .Select(point => new Vector2(point.X, 1f - point.Y)).ToArray();
+        if (texCoords.Length > 0 && texCoords.Length != positions.Length) throw new AssetGenException("The file is damaged: some corners have no texture coordinates.");
+        _surfaces.Add(new GlbSurface(name, MaterialOf(primitive), positions, normals, texCoords, indices));
       }
     }
 
@@ -301,6 +307,25 @@ public static class GlbReader
           BinaryPrimitives.ReadSingleLittleEndian(bytes),
           BinaryPrimitives.ReadSingleLittleEndian(bytes[sizeof(float)..]),
           BinaryPrimitives.ReadSingleLittleEndian(bytes[(2 * sizeof(float))..]));
+      }
+      return result;
+    }
+
+    /// <summary>
+    /// Reads texture coordinates.
+    /// </summary>
+    /// <param name="accessor">Index of the accessor.</param>
+    /// <returns>Coordinates.</returns>
+    private Vector2[] TexCoords(int accessor)
+    {
+      const int size = 2 * sizeof(float);
+      (JsonElement description, int start, int count, int stride) = Accessor(accessor, "VEC2", size);
+      if (description.GetProperty("componentType").GetInt32() != Float) throw new AssetGenException("The file has compressed texture coordinates, which can't be read.");
+      var result = new Vector2[count];
+      for (int i = 0; i < count; i++)
+      {
+        ReadOnlySpan<byte> bytes = binary.AsSpan(start + i * stride, size);
+        result[i] = new Vector2(BinaryPrimitives.ReadSingleLittleEndian(bytes), BinaryPrimitives.ReadSingleLittleEndian(bytes[sizeof(float)..]));
       }
       return result;
     }

@@ -24,11 +24,20 @@ the names of the materials.
 
 `export_apply` applies modifiers in the file only. `use_selection` leaves out everything that isn't selected.
 
+## Pictures from a script
+
+The engine `BLENDER_WORKBENCH` also works without a window and needs no lights. Two traps when judging a model by its picture:
+
+- Its shadows can look like a fault of the model: on the chair's seat, the edge of a shadow ran exactly along the diagonal. The
+  `look` command of the asset tool has them switched off.
+- It draws the backs of faces unless `shading.show_backface_culling` is set, so flipped faces go unnoticed.
+
+A flipped face takes its normal along. So comparing normals with faces doesn't find it, only comparing it with its neighbours does.
+
 ## From `.glb` to a Stride model asset
 
 Tried 2026-12-25 with Blender 5.3.1 and Stride 4.4.4, in a throwaway project: a chair with two materials, and assets
-(`.sdm3d`, `.sdmat`, `.sdtex`) written by a script, without Game Studio. Not tried: rigs, animation, normal maps, and opening
-these assets in Game Studio.
+(`.sdm3d`, `.sdmat`, `.sdtex`) written by a script, without Game Studio. Not tried: rigs and animation. Normal maps have a section of their own below.
 
 - **Generated assets compile and load.** Size and axes are right, and Stride makes the tangents itself.
 - **A slot is the name of a Blender material.** Stride matches slots by name, not by order.
@@ -46,6 +55,14 @@ these assets in Game Studio.
 - **Stride generates C# constants from asset URLs** (`StrideGenerateAssetConstants`). A folder and an asset with the same name, as all
   our models have, give the warning `STRDIAG012`. It is switched off in the Game project, because nothing uses the constants.
 
+- **"Excluded from build" in Game Studio is about its current project.** Game Studio takes the
+  first Windows program by name, whatever the solution says, and Stride's packages make every program with them a Windows program.
+  Once that was the asset tool, which doesn't use the assets, so all of them were shown as excluded although `dotnet build`
+  compiled them. A project with Stride packages but without the Game project needs `<StridePlatform>Shared</StridePlatform>`; a test
+  checks that.
+- **A slot without a material is white in Game Studio,** and the `color` of the catalog isn't shown there either: the editor will apply
+  it at runtime.
+
 What happens with mistakes:
 
 | Mistake | Build |
@@ -55,6 +72,44 @@ What happens with mistakes:
 | Slot name that differs between `.glb` and `.sdm3d` | **only a warning**, and the wrong material is drawn |
 | Model missing in `RootAssets` | **nothing**; loading it fails |
 | Two assets with the same name in one folder, such as `chair.sdm3d` and `chair.sdtex` | **nothing**; one gets another URL, `chair (2)`. In the trial it was the model |
+
+## Normal maps
+
+Measured 2026-12-25 with Stride 4.4.4 on the exported chair: maps that tilt every surface by 30 degrees to one side, and the brightness
+of all its sides compared with the calculated one.
+
+| Green up, as Blender makes it, imported with | Ordinary surfaces | Surfaces mirrored on the image |
+|---|---|---|
+| `InvertY: true`, Stride's default | **grooves become ridges** | right |
+| `InvertY: false` | right | **grooves become ridges** |
+
+- **Why:** the shader needs the tangent's fourth number, which says whether a surface is mirrored on the image. The model import writes only
+  three, so all surfaces count as not mirrored. That is a bug of Stride, also in 4.4.5; its development version has a fix.
+- **So for now:** `InvertY: false`, and no mirrored surfaces where there is a normal map. The asset tool sets the first and checks both.
+- **After an update of Stride, measure again.** With the fix, `InvertY` probably has to be on, and mirrored surfaces are allowed. The place in the
+  code is `NormalMaps` in the asset tool; existing `.sdtex` files have to be changed as well.
+- **Not mirrored** means: seen from the front, the surface lies on the image as it is, at most turned. For opposite sides of a box
+  U has to run in opposite directions. Several surfaces may share a place on the image if none is mirrored.
+- **Slopes of at most 45 degrees**, as in `Docs/Stride/STRIDE-RENDERING.md`. With 128 pixels per meter a pixel is 8 mm wide, so a groove one
+  pixel wide shows as about 2 cm.
+- **Textures come in gradually** (streaming): in the first frames after loading they are blurred. Wait before taking a picture.
+- In the `.blend`, the image goes through a Normal Map node and has the color space Non-Color.
+
+## Specular, metal, roughness and ambient occlusion maps
+
+Measured 2026-12-25 with Stride 4.4.4: the chair in materials made by the asset tool, compared pixel by pixel.
+
+- **Import as `!GrayscaleTextureType`.** That gives plain numbers. As a color, 0.5 would become 0.21.
+- **Such a texture has only a red channel.** So the specular map is the `Intensity` of `MaterialSpecularMapFeature`, and its `SpecularMap` is a
+  constant gray of 8 % (0.313 in the file, because colors there are sRGB). As the `SpecularMap` itself the reflection would be red.
+- **The scale fits:** a map of 0.25 looks the same as metalness 0, which reflects 2 %. The patterns on walls and floors have the same scale,
+  and so has "Specular IOR Level" in Blender.
+- **Nothing reflects without** `SpecularModel` (microfacet) and `MicroSurface` (glossiness). The tool adds them along with the map.
+- **A roughness map** goes into the gloss map with `Invert` on, since Stride wants the opposite. A map of 0.7 looks the same as a gloss of 0.3.
+- **A metal map** colors the reflection with the color image, as it should.
+- **AO** of 0.5 halves the ambient light and leaves the sun alone (`DirectLightingFactor` 0, as for the patterns). `CavityMap` has to be null,
+  otherwise it is an empty texture.
+- In the `.blend`, the specular map goes into "Specular IOR Level" and the roughness map into "Roughness". For AO there is no input: its image is only in the file, not connected.
 
 ## One material in several colors
 

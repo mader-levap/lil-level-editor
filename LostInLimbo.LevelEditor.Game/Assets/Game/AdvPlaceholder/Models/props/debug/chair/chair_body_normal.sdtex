@@ -1,0 +1,7 @@
+!Texture
+Id: bd0c9cb8-ee2c-4382-8866-a4c3a0f7c928
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/chair/chair_body_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

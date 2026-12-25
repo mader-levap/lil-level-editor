@@ -26,6 +26,33 @@ public sealed class RepoPaths
   /// <summary>End of the name of a color texture, without extension.</summary>
   public const string ColorEnding = "_color";
 
+  /// <summary>End of the name of a normal map, without extension.</summary>
+  public const string NormalEnding = "_normal";
+
+  /// <summary>End of the name of a specular map, without extension.</summary>
+  public const string SpecularEnding = "_specular";
+
+  /// <summary>End of the name of a metalness map, without extension.</summary>
+  public const string MetalEnding = "_metal";
+
+  /// <summary>End of the name of a roughness map, without extension.</summary>
+  public const string RoughnessEnding = "_roughness";
+
+  /// <summary>End of the name of an ambient occlusion map, without extension.</summary>
+  public const string OcclusionEnding = "_ao";
+
+  /// <summary>Ends of the names of all images a material can have, without extension.</summary>
+  public static IReadOnlyList<string> ImageEndings { get; } = [ColorEnding, NormalEnding, SpecularEnding, MetalEnding, RoughnessEnding, OcclusionEnding];
+
+  /// <summary>Extension of images.</summary>
+  public const string ImageExtension = ".png";
+
+  /// <summary>Extension of Stride's materials.</summary>
+  public const string MaterialExtension = ".sdmat";
+
+  /// <summary>Extension of Stride's textures.</summary>
+  public const string TextureExtension = ".sdtex";
+
   /// <summary>
   /// Uses a folder as the root.
   /// </summary>
@@ -105,15 +132,15 @@ public sealed class RepoPaths
   /// <returns>Path.</returns>
   public string BlendFile(AssetLocation location) => Path.Combine(FolderIn(ArtRoot, location), location.Name + ".blend");
 
+  /// <summary>The picture of an exported model; next to the Blender file, because it isn't for Git either.</summary>
+  /// <param name="location">Model.</param>
+  /// <returns>Path.</returns>
+  public string LookPicture(AssetLocation location) => Path.Combine(FolderIn(ArtRoot, location), location.Name + "_look.png");
+
   /// <summary>The exported model.</summary>
   /// <param name="location">Model.</param>
   /// <returns>Path.</returns>
   public string GlbFile(AssetLocation location) => Path.Combine(ResourceFolder(location), location.Name + ".glb");
-
-  /// <summary>The color image of a shared material.</summary>
-  /// <param name="location">Material.</param>
-  /// <returns>Path.</returns>
-  public string ColorImage(AssetLocation location) => Path.Combine(ResourceFolder(location), location.Name + ColorEnding + ".png");
 
   /// <summary>Folder of the exported files of a model or material.</summary>
   /// <param name="location">Model or material.</param>
@@ -131,12 +158,45 @@ public sealed class RepoPaths
   /// <param name="location">Model or material.</param>
   /// <returns>Path.</returns>
   public string AssetFile(AssetLocation location) =>
-    Path.Combine(AssetFolder(location), location.Name + (location.Group == EnAssetGroup.Models ? ".sdm3d" : ".sdmat"));
+    Path.Combine(AssetFolder(location), location.Name + (location.Group == EnAssetGroup.Models ? ".sdm3d" : MaterialExtension));
 
-  /// <summary>The Stride asset of a shared material's color texture.</summary>
-  /// <param name="location">Material.</param>
-  /// <returns>Path.</returns>
-  public string ColorTextureFile(AssetLocation location) => Path.Combine(AssetFolder(location), location.Name + ColorEnding + ".sdtex");
+  /// <summary>
+  /// Files of a shared material.
+  /// </summary>
+  /// <param name="material">Material.</param>
+  /// <returns>Files.</returns>
+  public MaterialPlace SharedMaterial(AssetLocation material)
+  {
+    ArgumentNullException.ThrowIfNull(material);
+    return Place(material, material.Name, isShared: true);
+  }
+
+  /// <summary>
+  /// Files of a material that only one model uses. They are in the model's folder and named after model and slot:
+  /// <c>tv_crt_screen.sdmat</c> with <c>tv_crt_screen_color.png</c>.
+  /// </summary>
+  /// <param name="model">Model.</param>
+  /// <param name="slot">Slot that gets the material.</param>
+  /// <returns>Files; null when the slot's name can't be part of a file name.</returns>
+  public MaterialPlace? OwnMaterial(AssetLocation model, string slot)
+  {
+    ArgumentNullException.ThrowIfNull(model);
+    return AssetLocation.IsId(slot) && !slot.Contains(AssetLocation.Separator) ? Place(model, $"{model.Name}_{slot}", isShared: false) : null;
+  }
+
+  /// <summary>
+  /// Files of the material that a slot gets: the shared one if the catalog names one, otherwise the model's own.
+  /// </summary>
+  /// <param name="model">Model.</param>
+  /// <param name="slot">Slot that gets the material.</param>
+  /// <param name="shared">Id of the shared material; null when the catalog names none.</param>
+  /// <returns>Files, which may not exist; null when there can't be any.</returns>
+  public MaterialPlace? MaterialOf(AssetLocation model, string slot, string? shared)
+  {
+    ArgumentNullException.ThrowIfNull(model);
+    if (shared == null) return OwnMaterial(model, slot);
+    return AssetLocation.IsId(shared) ? SharedMaterial(new AssetLocation(model.Theme, EnAssetGroup.Materials, shared)) : null;
+  }
 
   /// <summary>
   /// Finds the models or materials that have a file of their own name.
@@ -169,6 +229,22 @@ public sealed class RepoPaths
   /// <param name="path">Path.</param>
   /// <returns>Path relative to the root with "/".</returns>
   public string Show(string path) => Path.GetRelativePath(Root, path).Replace('\\', AssetLocation.Separator);
+
+  /// <summary>Files of a material in the folder of a model or material.</summary>
+  /// <param name="folder">Model or material.</param>
+  /// <param name="name">Name of the material.</param>
+  /// <param name="isShared">Whether it is shared.</param>
+  /// <returns>Files.</returns>
+  private MaterialPlace Place(AssetLocation folder, string name, bool isShared)
+  {
+    return new MaterialPlace(
+      name, folder.UrlOf(name), Path.Combine(AssetFolder(folder), name + MaterialExtension),
+      Image(name + ColorEnding), Image(name + NormalEnding), Image(name + SpecularEnding), Image(name + MetalEnding),
+      Image(name + RoughnessEnding), Image(name + OcclusionEnding), isShared);
+
+    ImagePlace Image(string image) =>
+      new(Path.Combine(ResourceFolder(folder), image + ImageExtension), folder.UrlOf(image), Path.Combine(AssetFolder(folder), image + TextureExtension));
+  }
 
   /// <summary>Folder of a model or material below one of the mirrored folders.</summary>
   /// <param name="root">Mirrored folder.</param>

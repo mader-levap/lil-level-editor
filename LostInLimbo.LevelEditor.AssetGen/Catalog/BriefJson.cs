@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text.Encodings.Web;
@@ -7,7 +8,7 @@ using System.Text.Json;
 namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
 
 /// <summary>
-/// Writes a brief as JSON for the Blender scripts (<c>Blender/guides.py</c>), which read these names.
+/// Writes a brief as JSON for the Blender scripts (<c>guides.py</c> and <c>look.py</c>), which read these names.
 /// </summary>
 public static class BriefJson
 {
@@ -23,8 +24,9 @@ public static class BriefJson
   /// Writes a brief.
   /// </summary>
   /// <param name="brief">Brief.</param>
+  /// <param name="images">Color images of the slots, for scripts that show them.</param>
   /// <returns>JSON.</returns>
-  public static string Write(AssetBrief brief)
+  public static string Write(AssetBrief brief, params IEnumerable<SlotImage> images)
   {
     ArgumentNullException.ThrowIfNull(brief);
     return JsonSerializer.Serialize(new
@@ -41,6 +43,7 @@ public static class BriefJson
       brief.Slots,
       Boxes = brief.Boxes.Select(box => new { box.Name, Min = Numbers(box.Min), Max = Numbers(box.Max) }),
       brief.Notes,
+      Images = images,
     }, Options);
   }
 

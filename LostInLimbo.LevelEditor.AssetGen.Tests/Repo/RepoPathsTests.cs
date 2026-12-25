@@ -19,7 +19,29 @@ public class RepoPathsTests
     Assert.Equal("LostInLimbo.LevelEditor.Game/Resources/Game/Test/Models/props/chair/chair.glb", repo.Paths.Show(repo.Paths.GlbFile(TestRepo.Chair)));
     Assert.Equal("LostInLimbo.LevelEditor.Game/Assets/Game/Test/Models/props/chair/chair.sdm3d", repo.Paths.Show(repo.Paths.AssetFile(TestRepo.Chair)));
     Assert.Equal("LostInLimbo.LevelEditor.Game/Assets/Game/Test/Materials/wood/plain/plain.sdmat", repo.Paths.Show(repo.Paths.AssetFile(TestRepo.Wood)));
-    Assert.Equal("LostInLimbo.LevelEditor.Game/Assets/Game/Test/Materials/wood/plain/plain_color.sdtex", repo.Paths.Show(repo.Paths.ColorTextureFile(TestRepo.Wood)));
+    Assert.Equal("LostInLimbo.LevelEditor.Game/Assets/Game/Test/Materials/wood/plain/plain_color.sdtex", repo.Paths.Show(repo.Paths.SharedMaterial(TestRepo.Wood).Color.TextureFile));
+  }
+
+  /// <summary>A material that belongs to a model is in its folder; a slot with the name of a shared material gets that one.</summary>
+  [Fact]
+  public void MaterialOf_IsSharedOrOwn()
+  {
+    // Arrange
+    using var repo = new TestRepo();
+
+    // Act
+    MaterialPlace own = repo.Paths.MaterialOf(TestRepo.Chair, "body", null)!;
+
+    // Assert
+    Assert.Equal("LostInLimbo.LevelEditor.Game/Assets/Game/Test/Models/props/chair/chair_body.sdmat", repo.Paths.Show(own.AssetFile));
+    Assert.Equal("LostInLimbo.LevelEditor.Game/Resources/Game/Test/Models/props/chair/chair_body_color.png", repo.Paths.Show(own.Color.File));
+    Assert.Equal(["chair_body_color.png", "chair_body_normal.png", "chair_body_specular.png", "chair_body_metal.png", "chair_body_roughness.png", "chair_body_ao.png"],
+      own.Images.Select(image => Path.GetFileName(image.File)));
+    Assert.Equal(own.Images.Count, RepoPaths.ImageEndings.Count);
+    Assert.False(own.IsShared);
+    Assert.Equal(repo.Paths.SharedMaterial(TestRepo.Wood), repo.Paths.MaterialOf(TestRepo.Chair, "body", TestCatalogs.Wood));
+    Assert.Null(repo.Paths.MaterialOf(TestRepo.Chair, "../body", null));
+    Assert.Null(repo.Paths.MaterialOf(TestRepo.Chair, "body", "Wrong Id"));
   }
 
   /// <summary>The root is found from any folder in it, and not from outside.</summary>

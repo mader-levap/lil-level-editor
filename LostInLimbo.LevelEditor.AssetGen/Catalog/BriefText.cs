@@ -33,6 +33,7 @@ public static class BriefText
     };
     lines.AddRange(brief.Slots.Select(Slot));
     if (brief.Slots.Count == 0) lines.Add("    none");
+    else lines.Add("    Each gets images for color, normal, specular (or metal), roughness and ao, unless its description says otherwise.");
     if (brief.Boxes.Count > 0) lines.Add("  boxes to respect:");
     lines.AddRange(brief.Boxes.Select(box => $"    {box.Name}: {Point(box.Min)} to {Point(box.Max)}"));
     if (brief.Notes.Count > 0) lines.Add("  notes:");

@@ -17,7 +17,7 @@ public class RepositoryChecksTests
   private static TestRepo Good()
   {
     var repo = new TestRepo(TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))));
-    TestRepo.Write(repo.Paths.ColorImage(TestRepo.Wood), [0]);
+    TestRepo.Write(repo.Paths.SharedMaterial(TestRepo.Wood).Color.File, [0]);
     AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood));
     repo.ExportChair("body");
     repo.UpdateAssets();
@@ -76,7 +76,7 @@ public class RepositoryChecksTests
 
     // Assert
     Assert.Empty(report.Findings);
-    Assert.Equal(["props/chair: 12 triangles, slots body"], report.Models);
+    Assert.Equal("props/chair: 12 triangles, slots body", report.Models[0]);
     Assert.Equal(before, repo.Snapshot());
     Assert.Empty(RepositoryChecks.CheckModels(repo.Paths, repo.Catalog(), repo.Catalog().Models).Findings);
   }
@@ -108,14 +108,174 @@ public class RepositoryChecksTests
     // Texture asset
     using (TestRepo repo = Good())
     {
-      File.Delete(repo.Paths.ColorTextureFile(TestRepo.Wood));
+      File.Delete(repo.Paths.SharedMaterial(TestRepo.Wood).Color.TextureFile);
       AssertFound(repo, true, "plain_color.sdtex", "no Stride asset");
     }
     // Image
     using (TestRepo repo = Good())
     {
-      File.Delete(repo.Paths.ColorImage(TestRepo.Wood));
+      File.Delete(repo.Paths.SharedMaterial(TestRepo.Wood).Color.File);
       AssertFound(repo, true, "plain_color.sdtex", "is missing");
+    }
+  }
+
+  /// <summary>
+  /// A repository in which all is well: the chair with a material of its own.
+  /// </summary>
+  /// <returns>Repository, and the files of the material.</returns>
+  private static (TestRepo Repo, MaterialPlace Own) GoodWithOwnMaterial()
+  {
+    var repo = new TestRepo();
+    MaterialPlace own = repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    TestRepo.Write(own.Color.File, [0]);
+    repo.ExportChair("body");
+    repo.UpdateAssets();
+    return (repo, own);
+  }
+
+  /// <summary>The material of a single model is checked like a shared one, and has to be in its slot.</summary>
+  [Fact]
+  public void OwnMaterial_IsChecked()
+  {
+    // Nothing wrong
+    (TestRepo repo, MaterialPlace own) = GoodWithOwnMaterial();
+    using (repo) Assert.Empty(Check(repo));
+    // Material
+    (repo, own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      File.Delete(own.AssetFile);
+      AssertFound(repo, true, "chair_body.sdmat", "The image has no material");
+    }
+    // Texture asset
+    (repo, own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      File.Delete(own.Color.TextureFile);
+      AssertFound(repo, true, "chair_body_color.sdtex", "no Stride asset");
+    }
+    // Slot
+    (repo, own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      TestRepo.Replace(repo.Paths.AssetFile(TestRepo.Chair), $"Material: {AssetReader.ReadMaterial(own.AssetFile).Id}:{own.Url}", "Material: null");
+      AssertFound(repo, true, "chair.sdm3d", "Its slot \"body\" is empty");
+    }
+    // Texture coordinates
+    (repo, own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      var file = new TestGlb();
+      file.AddBox(new(-0.25f, -0.25f, 0f), new(0.25f, 0.25f, 1f), "body", hasTexCoords: false);
+      TestRepo.Write(repo.Paths.GlbFile(TestRepo.Chair), file.ToBytes());
+      AssertFound(repo, true, "chair.glb", "no texture coordinates");
+    }
+    // Normal map that isn't in the material yet
+    (repo, own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      TestRepo.Write(own.Normal.File, [0]);
+      AssertFound(repo, true, "chair_body.sdmat", "It has no normal map");
+      AssertFound(repo, true, "chair_body_normal.sdtex", "no Stride asset");
+      repo.UpdateAssets();
+      Assert.Empty(Check(repo));
+      // Stride's default setting
+      TestRepo.Replace(own.Normal.TextureFile, "InvertY: false", "InvertY: true");
+      AssertFound(repo, true, "chair_body_normal.sdtex", "InvertY off");
+    }
+    // Mirrored below a normal map
+    (repo, own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      TestRepo.Write(own.Normal.File, [0]);
+      var file = new TestGlb();
+      file.AddBox(new(-0.25f, -0.25f, 0f), new(0.25f, 0.25f, 1f), "body", isMirrored: true);
+      TestRepo.Write(repo.Paths.GlbFile(TestRepo.Chair), file.ToBytes());
+      AssertFound(repo, true, "chair.glb", "mirrored on the image");
+    }
+    // Names that fit no slot
+    (repo, own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      TestRepo.Write(own.Color.File.Replace("body", "leg"), [0]);
+      AssertFound(repo, false, "chair_leg_color.png", "No slot of the model uses it");
+    }
+    // The catalog names a shared material instead
+    (repo, own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      repo.SetCatalog(TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))));
+      AssertFound(repo, false, "chair_body_color.png", "No slot of the model uses it");
+      AssertFound(repo, false, "chair_body.sdmat", "No slot of the model uses it");
+    }
+  }
+
+  /// <summary>Specular, metal, roughness and occlusion maps that aren't used, or in a wrong way.</summary>
+  [Fact]
+  public void SurfaceMaps_AreChecked()
+  {
+    // Not in the material yet
+    (TestRepo repo, MaterialPlace own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      TestRepo.Write(own.Specular.File, [0]);
+      TestRepo.Write(own.Roughness.File, [0]);
+      TestRepo.Write(own.Occlusion.File, [0]);
+      AssertFound(repo, true, "chair_body.sdmat", "It has no specular map");
+      AssertFound(repo, true, "chair_body.sdmat", "It has no roughness map");
+      AssertFound(repo, true, "chair_body.sdmat", "It has no ambient occlusion map");
+      AssertFound(repo, true, "chair_body_ao.sdtex", "no Stride asset");
+      repo.UpdateAssets();
+      Assert.Empty(Check(repo));
+      // Roughness used as glossiness
+      TestRepo.Replace(own.AssetFile, "Invert: true", "Invert: false");
+      AssertFound(repo, true, "chair_body.sdmat", "It has no roughness map");
+      TestRepo.Replace(own.AssetFile, "Invert: false", "Invert: true");
+      // Imported as a color
+      TestRepo.Replace(own.Occlusion.TextureFile, "!GrayscaleTextureType {}", "!ColorTextureType {}");
+      AssertFound(repo, true, "chair_body_ao.sdtex", "type Grayscale");
+    }
+    // Specular and metal
+    (repo, own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      TestRepo.Write(own.Metal.File, [0]);
+      AssertFound(repo, true, "chair_body.sdmat", "It has no metal map");
+      TestRepo.Write(own.Specular.File, [0]);
+      AssertFound(repo, true, "chair_body_specular.png", "Stride takes only one of them");
+    }
+    // Texture coordinates, also without a color image
+    (repo, own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      File.Delete(own.Color.File);
+      File.Delete(own.AssetFile);
+      TestRepo.Write(own.Occlusion.File, [0]);
+      var file = new TestGlb();
+      file.AddBox(new(-0.25f, -0.25f, 0f), new(0.25f, 0.25f, 1f), "body", hasTexCoords: false);
+      TestRepo.Write(repo.Paths.GlbFile(TestRepo.Chair), file.ToBytes());
+      AssertFound(repo, true, "chair.glb", "no texture coordinates");
+    }
+  }
+
+  /// <summary>Images that are expected but missing are told, but are no finding: the description may say that they aren't needed.</summary>
+  [Fact]
+  public void MissingImages_AreTold()
+  {
+    // Arrange
+    (TestRepo repo, MaterialPlace own) = GoodWithOwnMaterial();
+    using (repo)
+    {
+      // Act, Assert: Only the color is there.
+      string line = RepositoryChecks.CheckAll(repo.Paths, repo.Catalog()).Models[1];
+      Assert.Contains("body: no image for normal, specular or metal, roughness, ao.", line);
+
+      // Act, Assert: All are there; metal stands in for specular.
+      foreach (ImagePlace image in new[] { own.Normal, own.Metal, own.Roughness, own.Occlusion }) TestRepo.Write(image.File, [0]);
+      repo.UpdateAssets();
+      CheckReport report = RepositoryChecks.CheckAll(repo.Paths, repo.Catalog());
+      Assert.Empty(report.Findings);
+      Assert.Single(report.Models);
     }
   }
 

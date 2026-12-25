@@ -1,0 +1,15 @@
+!Model
+Id: d7d3cf1f-8460-448d-ab57-7414fa17af3f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/chair/chair.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    a53b745c99db9613de831e07f8ddbfef:
+        Name: body
+        MaterialInstance:
+            Material: 404d7227-6b2e-4006-bc0b-3dedd4921ee8:Game/AdvPlaceholder/Models/props/debug/chair/chair_body
+Modifiers: {}
+~SourceHashes:
+    f0df6ad79262198837a110db202b2a37~../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/chair/chair.glb: 4c5ce3f65143a1c8545ea9a610c6faa6
