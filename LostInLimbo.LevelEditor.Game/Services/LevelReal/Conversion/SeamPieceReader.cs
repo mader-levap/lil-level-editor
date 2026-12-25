@@ -35,7 +35,7 @@ public static class SeamPieceReader
   /// <summary>
   /// Box of a threshold whose asset has none: exactly the gap, from the pivot at its lower −X corner, in the middle of the wall.
   /// </summary>
-  private static readonly PieceBox Gap = new(new NumVector3(0.0f, -0.5f, 0.0f), new NumVector3(1.0f, 0.5f, 1.0f));
+  internal static readonly PieceBox Gap = new(new NumVector3(0.0f, -0.5f, 0.0f), new NumVector3(1.0f, 0.5f, 1.0f));
 
   /// <summary>
   /// Reads the data of a seam.

@@ -10,7 +10,7 @@ using LostInLimbo.LevelGen.Data.Theme.En;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Tells which opening asset and which of its components a part of a door or window was made from. A part's piece only has the
+/// Tells which opening asset and which of its components a part of a door or window was made from, and on which threshold a door stands. A part's piece only has the
 /// key of its own asset; its place, anchor and size are with the asset of the opening's own model. Engine-free, immutable.
 /// </summary>
 /// <remarks>
@@ -26,6 +26,9 @@ public sealed class OpeningPieceIndex
 {
   /// <summary>Assets of the openings' own models, by opening id.</summary>
   private readonly Dictionary<int, ThmAsset> _models = [];
+
+  /// <summary>Thresholds of the openings that have one, by opening id: see <see cref="ThresholdOf"/>.</summary>
+  private readonly Dictionary<int, (float Bottom, float MaxY)> _thresholds = [];
 
   /// <summary>Number of each part among those with the same asset and opening, from 0, by index of its piece.</summary>
   private readonly Dictionary<int, int> _numbers = [];
@@ -52,6 +55,7 @@ public sealed class OpeningPieceIndex
       if (piece.Source.Kind != EnPieceSource.Opening || piece.AssetKey < 0 || piece.AssetKey >= assets.Length) continue;
       if (assets[piece.AssetKey] is not { } asset) continue;
       if (asset.Kind == EnThmAssetKind.Opening) _models.TryAdd(piece.Source.Id, asset);
+      if (asset.Kind == EnThmAssetKind.Seam) AddThreshold(piece, asset);
       if (asset.Kind != EnThmAssetKind.OpeningPart) continue;
       (int, int) part = (piece.Source.Id, piece.AssetKey);
       _numbers[index] = counts.GetValueOrDefault(part);
@@ -65,6 +69,25 @@ public sealed class OpeningPieceIndex
   /// <param name="openingId">Id of the opening.</param>
   /// <returns>The asset; null when no piece is the opening's own model, as for a plain hole.</returns>
   public ThmAsset? ModelOf(int openingId) => _models.GetValueOrDefault(openingId);
+
+  /// <summary>
+  /// Finds the threshold a door stands on.
+  /// </summary>
+  /// <param name="openingId">Id of the opening.</param>
+  /// <returns>
+  /// Level height of its lower edge, which is the lowest floor beside the door, and how far it reaches from the middle of the wall
+  /// toward its front, both in meters; null when the opening has none or it makes no sense.
+  /// </returns>
+  public (float Bottom, float MaxY)? ThresholdOf(int openingId) => _thresholds.TryGetValue(openingId, out (float, float) threshold) ? threshold : null;
+
+  /// <summary>Notes a threshold; a broken one is left out, since it is reported when it is drawn itself.</summary>
+  private void AddThreshold(LilPiece piece, ThmAsset asset)
+  {
+    if (!PieceBoxReader.TryCheckScale(piece, out _) || !PieceBoxReader.TryReadBox(asset, out PieceBox? own, out _)) return;
+    PieceBox box = (own ?? SeamPieceReader.Gap).Scaled(piece.Scale);
+    float bottom = piece.Position.Z + box.Min.Z;
+    if (float.IsFinite(bottom) && float.IsFinite(box.Max.Y)) _thresholds.TryAdd(piece.Source.Id, (bottom, box.Max.Y));
+  }
 
   /// <summary>
   /// Finds what a part belongs to. When several components have its asset (two equal leaves), the n-th piece is the n-th of them.

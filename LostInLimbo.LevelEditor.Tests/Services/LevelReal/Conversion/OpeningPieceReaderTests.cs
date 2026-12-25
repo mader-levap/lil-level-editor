@@ -2,6 +2,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -70,6 +71,119 @@ public sealed class OpeningPieceReaderTests
     Assert.Equal([false, false, false, true, true, false], read.Select(data => data.Moves));
     Assert.Equal([TestCatalogs.Wood, TestCatalogs.Wood, TestCatalogs.Wood, TestCatalogs.Facade, TestCatalogs.Facade, TestCatalogs.Concrete], read.Select(data => data.Material));
   }
+
+  /// <summary>
+  /// In front of the wall a threshold carries nothing, so there the sides of a door's frame reach down to its lower edge, which is
+  /// the floor. What stays within the wall stands on the threshold, and leaves and other parts keep their place.
+  /// </summary>
+  /// <param name="threshold">Asset of the threshold.</param>
+  /// <param name="comesFirst">Whether the threshold's piece comes before the door's.</param>
+  [Theory]
+  [InlineData(TestCatalogs.ThresholdKey, false)]
+  [InlineData(TestCatalogs.ConcreteThresholdKey, false)]
+  [InlineData(TestCatalogs.ThresholdKey, true)]
+  public void TryRead_DoorOnAThreshold_FrameReachesTheFloor(string threshold, bool comesFirst)
+  {
+    // Arrange: A second door has none.
+    (int opening, int[] pieces) = _map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0));
+    int[] other = _map.AddOpening(TestCatalogs.DoorKey, new LilPoint(3, 0, 0)).Pieces;
+    int added = AddThreshold(opening, threshold);
+    if (comesFirst)
+    {
+      (_map.Map.Pieces[pieces[0]], _map.Map.Pieces[added]) = (_map.Map.Pieces[added], _map.Map.Pieces[pieces[0]]);
+      pieces[0] = added;
+    }
+
+    // Act
+    float[] drops = pieces.Select(piece => Read(piece).Drop).ToArray();
+
+    // Assert: Front and back face; not the lining, the two leaves and the bar.
+    float[] expected = [0.04f, 0.04f, 0, 0, 0, 0];
+    Assert.All(expected.Zip(drops), drop => Assert.Equal(drop.First, drop.Second, Tolerance));
+    Assert.All(other, piece => Assert.Equal(0.0f, Read(piece).Drop));
+  }
+
+  /// <summary>
+  /// A threshold's own box says where its lower edge is, and a scaled frame still ends there.
+  /// </summary>
+  [Fact]
+  public void TryRead_ThresholdWithOwnBox_FrameReachesItsLowerEdge()
+  {
+    // Arrange: The box starts half its scale above the pivot.
+    (int opening, int[] pieces) = _map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0));
+    AddThreshold(opening, TestCatalogs.ThresholdKey);
+    ThmAssets assets = _map.Catalog.Assets;
+    ThmAsset raised = assets.Assets[TestCatalogs.ThresholdKey] with { BoxMin = new NumVector3(0, -0.5f, 0.5f) };
+    ThmCatalog catalog = ThmCatalog.Create(assets with { Assets = new Dictionary<string, ThmAsset>(assets.Assets) { [TestCatalogs.ThresholdKey] = raised } },
+                                           _map.Catalog.Degeneration, []);
+    _map.Map.Pieces[pieces[0]].Scale = new NumVector3(1, 1, 2);
+
+    // Act
+    Assert.True(OpeningPieceReader.TryRead(_map.Map, new OpeningPieceIndex(_map.Map, catalog), pieces[0], _map.AssetOf(pieces[0]), out OpeningPieceData? data, out string? problem), problem);
+
+    // Assert: 2 cm, before the scale of the frame.
+    Assert.Equal(0.01f, data.Drop, Tolerance);
+  }
+
+  /// <summary>
+  /// A frame ends at its outline when it doesn't stand out of the wall, when it has a lower edge of its own and when its asset
+  /// has a box. One in the middle of the wall stands out when it is deeper than the threshold.
+  /// </summary>
+  [Fact]
+  public void TryRead_OtherFramesOnAThreshold_ReachTheFloorOnlyInFrontOfTheWall()
+  {
+    // Arrange: The wall is 0.2 m thick.
+    (Func<ThmAsset, ThmAsset> Change, float Drop, string What)[] cases =
+    [
+      (asset => asset with { FrameProtrusion = 0 }, 0, "flush with the wall"),
+      (asset => asset with { FrameProtrusion = 0.01f }, 0.04f, "standing out a little"),
+      (asset => asset with { Frame = new LilInset(0.1f, 0.05f, 0.1f, 0.1f) }, 0, "with a lower edge"),
+      (asset => asset with { BoxMin = NumVector3.Zero, BoxMax = NumVector3.One }, 0, "with a box"),
+      (asset => asset with { BoxMin = NumVector3.Zero, BoxMax = NumVector3.One, MaterialSlots = [TestCatalogs.Fixed("glass", TestCatalogs.Wood)] }, 0, "with a box and glass"),
+      (asset => asset with { Place = EnOpeningPlace.Middle, Depth = 0.2f }, 0, "in the middle, as deep as the wall"),
+      (asset => asset with { Place = EnOpeningPlace.Middle, Depth = 0.24f }, 0.04f, "in the middle, deeper than the wall"),
+    ];
+    (int opening, int[] pieces) = _map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0));
+    AddThreshold(opening, TestCatalogs.ThresholdKey);
+
+    foreach ((Func<ThmAsset, ThmAsset> change, float drop, string what) in cases)
+    {
+      // Act
+      Assert.True(OpeningPieceReader.TryRead(_map.Map, _map.Index(), pieces[0], change(_map.AssetOf(pieces[0])), out OpeningPieceData? data, out string? problem), problem);
+
+      // Assert
+      Assert.True(MathF.Abs(drop - data.Drop) < Tolerance, $"A frame {what} reaches {data.Drop} m down, not {drop} m.");
+    }
+  }
+
+  /// <summary>
+  /// A threshold that makes no sense, or doesn't lie below the frame, moves nothing: it is reported with its own piece.
+  /// </summary>
+  /// <param name="height">Its height.</param>
+  /// <param name="z">Its lower edge.</param>
+  [Theory]
+  [InlineData(0, -0.04f)]
+  [InlineData(float.NaN, -0.04f)]
+  [InlineData(0.04f, float.NaN)]
+  [InlineData(0.04f, float.NegativeInfinity)]
+  [InlineData(0.04f, 0)]
+  [InlineData(0.04f, 0.1f)]
+  public void TryRead_OddThreshold_FrameEndsAtItsOutline(float height, float z)
+  {
+    // Arrange
+    (int opening, int[] pieces) = _map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0));
+    int threshold = AddThreshold(opening, TestCatalogs.ThresholdKey);
+    _map.Map.Pieces[threshold].Scale = new NumVector3(1, 0.2f, height);
+    _map.Map.Pieces[threshold].Position = new NumVector3(0, 0, z);
+
+    // Act + Assert
+    Assert.Equal(0.0f, Read(pieces[0]).Drop);
+  }
+
+  /// <summary>Adds a threshold to a door at the origin, in a wall 0.2 m thick: from 4 cm below its outline up to it.</summary>
+  /// <returns>Index of its piece.</returns>
+  private int AddThreshold(int opening, string key) =>
+    _map.AddPiece(opening, key, new NumVector3(0, 0, -0.04f), scale: new NumVector3(1, 0.2f, 0.04f), materials: (TestCatalogs.Wood, TestCatalogs.Wood));
 
   /// <summary>
   /// A window has glass besides its frame, whichever slot comes first. Its frame lies in the middle of the wall, whatever the

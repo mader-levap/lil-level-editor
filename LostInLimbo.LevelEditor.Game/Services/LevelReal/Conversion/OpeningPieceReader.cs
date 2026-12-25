@@ -26,8 +26,9 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="Material">Key of its material; empty for none.</param>
 /// <param name="Glass">Key of the material of its glass; null when it has no glass.</param>
 /// <param name="Moves">Whether the game may move it.</param>
+/// <param name="Drop">How far the sides of its frame reach below the outline, down to the floor; 0 when they end at the outline.</param>
 public sealed record OpeningPieceData(int OpeningId, ThmClear Clear, LilInset Frame, float MinY, float MaxY, NumVector2? Anchor, EnOpeningEdges Closes,
-                                      PieceBox? Box, string Material, string? Glass, bool Moves);
+                                      PieceBox? Box, string Material, string? Glass, bool Moves, float Drop = 0.0f);
 
 /// <summary>
 /// Reads the pieces of doors and windows. Engine-free; a broken piece is reported with a reason, never guessed.
@@ -117,7 +118,7 @@ public static class OpeningPieceReader
     // The frame is given as seen from the opening's front, and the back is seen from the other side.
     if (place == EnOpeningPlace.Back) frame = frame with { MinU = frame.MaxU, MaxU = frame.MinU };
     data = new OpeningPieceData(piece.Source.Id, clear, frame, minY, maxY, component?.Anchor, component?.Closes ?? EnOpeningEdges.None, box, material, glassMaterial,
-                                component?.Moves ?? false);
+                                component?.Moves ?? false, box == null && component?.Anchor == null ? DropOf(piece, openings, place, frame, maxY) : 0.0f);
     problem = null;
     return true;
   }
@@ -137,6 +138,21 @@ public static class OpeningPieceReader
     else if (map.Openings[id - 1].SpaceId != piece.SpaceId) problem = $"opening {id} lies in space {map.Openings[id - 1].SpaceId}, the piece in space {piece.SpaceId}";
     else return PieceBoxReader.TryCheckScale(piece, out problem);
     return false;
+  }
+
+  /// <summary>
+  /// How far the sides of a frame reach below its outline, before the piece's scale. A frame without a lower edge ends at the top
+  /// of the threshold, which only fills the wall itself, so the part in front of the wall would hang above the floor. There the
+  /// sides go down to the threshold's lower edge; what they share with a higher floor or the threshold can't be seen.
+  /// </summary>
+  private static float DropOf(LilPiece piece, OpeningPieceIndex openings, EnOpeningPlace place, LilInset frame, float maxY)
+  {
+    if (frame.MinV > 0.0f || place == EnOpeningPlace.Through || openings.ThresholdOf(piece.Source.Id) is not { } threshold) return 0.0f;
+    // At the front and back, local Y starts at the wall's surface, otherwise in its middle.
+    float surface = place == EnOpeningPlace.Middle ? threshold.MaxY : 0.0f;
+    if (!(maxY * piece.Scale.Y > surface)) return 0.0f;
+    float drop = (piece.Position.Z - threshold.Bottom) / piece.Scale.Z;
+    return PieceBoxReader.IsPositive(drop) ? drop : 0.0f;
   }
 
   /// <summary>Whether a frame may have this width: 0 for none.</summary>

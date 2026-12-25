@@ -134,6 +134,23 @@ public sealed class OpeningLayoutTests
   }
 
   /// <summary>
+  /// The sides of a frame that reaches the floor go on below the outline; its top stays, and it still has no box at the bottom.
+  /// </summary>
+  [Fact]
+  public void Layout_FrameWithDrop_OnlyItsSidesGoOnBelow()
+  {
+    // Act
+    PieceShape shape = OpeningLayout.Layout(Frame with { Frame = new LilInset(0.1f, 0, 0.3f, 0.4f), Drop = 0.05f }, new NumVector3(1, 1, 2));
+
+    // Assert
+    AssertBoxes(
+    [
+      (new NumVector3(0, -0.02f, -0.1f), new NumVector3(0.1f, 0.03f, 4.8f)), (new NumVector3(1.1f, -0.02f, -0.1f), new NumVector3(1.4f, 0.03f, 4.8f)),
+      (new NumVector3(0.1f, -0.02f, 4), new NumVector3(1.1f, 0.03f, 4.8f)),
+    ], shape.Boxes);
+  }
+
+  /// <summary>
   /// An edge without a frame has no box, and the boxes beside it reach the edge with an open end.
   /// </summary>
   [Fact]

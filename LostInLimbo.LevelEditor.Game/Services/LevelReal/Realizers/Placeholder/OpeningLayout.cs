@@ -13,7 +13,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 /// </summary>
 /// <remarks>
 /// An asset's own box is its shape. Without one, a part at an anchor fills the clear area, a part that closes edges is a strip
-/// along each of them, and everything else is the frame: jambs over the full height, sill and lintel between them.
+/// along each of them, and everything else is the frame: jambs over the full height, and down to the floor in front of a wall with
+/// a threshold, sill and lintel between them.
 /// </remarks>
 public static class OpeningLayout
 {
@@ -53,11 +54,11 @@ public static class OpeningLayout
     }
     else if (data.Closes != EnOpeningEdges.None)
     {
-      AddRing(Closed(EnOpeningEdges.MinU, frame.MinU), Closed(EnOpeningEdges.MinV, frame.MinV), Closed(EnOpeningEdges.MaxU, frame.MaxU), Closed(EnOpeningEdges.MaxV, frame.MaxV));
+      AddRing(Closed(EnOpeningEdges.MinU, frame.MinU), Closed(EnOpeningEdges.MinV, frame.MinV), Closed(EnOpeningEdges.MaxU, frame.MaxU), Closed(EnOpeningEdges.MaxV, frame.MaxV), 0.0f);
     }
     else
     {
-      AddRing(frame.MinU, frame.MinV, frame.MaxU, frame.MaxV);
+      AddRing(frame.MinU, frame.MinV, frame.MaxU, frame.MaxV, data.Drop);
     }
 
     ShapeBox? glass = null;
@@ -71,11 +72,11 @@ public static class OpeningLayout
     // Width of the strip along an edge; 0 for an edge that isn't closed.
     float Closed(EnOpeningEdges edge, float frameWidth) => (data.Closes & edge) != 0 ? MathF.Max(frameWidth, MinClosedWidth) : 0.0f;
 
-    // Strips along the edges of the outline, those at the sides over the full height and the others between them.
-    void AddRing(float minU, float minV, float maxU, float maxV)
+    // Strips along the edges of the outline, those at the sides over the full height and further down by a drop, the others between them.
+    void AddRing(float minU, float minV, float maxU, float maxV, float drop)
     {
-      if (minU > 0.0f) Add(new NumVector3(0.0f, data.MinY, 0.0f), new NumVector3(minU, data.MaxY, height));
-      if (maxU > 0.0f) Add(new NumVector3(width - maxU, data.MinY, 0.0f), new NumVector3(width, data.MaxY, height));
+      if (minU > 0.0f) Add(new NumVector3(0.0f, data.MinY, -drop), new NumVector3(minU, data.MaxY, height));
+      if (maxU > 0.0f) Add(new NumVector3(width - maxU, data.MinY, -drop), new NumVector3(width, data.MaxY, height));
       EnPieceSides ends = (minU > 0.0f ? EnPieceSides.MinX : EnPieceSides.None) | (maxU > 0.0f ? EnPieceSides.MaxX : EnPieceSides.None);
       if (!(minU < width - maxU)) return;
       if (minV > 0.0f) Add(new NumVector3(minU, data.MinY, 0.0f), new NumVector3(width - maxU, data.MaxY, minV), ends);
