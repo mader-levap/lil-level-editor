@@ -197,7 +197,7 @@ public sealed class DoorLeafRectanglesTests
     var piece = new LilPiece { Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, 0.5f), Scale = NumVector3.One };
 
     // Act
-    bool isAdded = DoorLeafRectangles.TryAdd(rectangles, piece, Leaf(NumVector3.Zero, new NumVector3(0.8f, 0.04f, 1.8f)));
+    bool isAdded = DoorLeafRectangles.TryAdd(rectangles, piece, Leaf(NumVector3.Zero, new NumVector3(0.8f, 0.04f, 1.8f)), null);
 
     // Assert: Refused, with nothing added.
     Assert.False(isAdded, "A turned leaf can't be made of rectangles.");
@@ -215,6 +215,6 @@ public sealed class DoorLeafRectanglesTests
 
     // Act + Assert: Not marked as a leaf, and more than one box.
     foreach (PieceShape other in new[] { leaf with { IsDoorLeaf = false }, leaf with { Boxes = [leaf.Boxes[0], leaf.Boxes[0]] } })
-      Assert.Throws<ArgumentException>(() => DoorLeafRectangles.TryAdd(new ChunkRectangles(), new LilPiece { Scale = NumVector3.One }, other));
+      Assert.Throws<ArgumentException>(() => DoorLeafRectangles.TryAdd(new ChunkRectangles(), new LilPiece { Scale = NumVector3.One }, other, null));
   }
 }

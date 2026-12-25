@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
@@ -29,6 +30,12 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
 
   /// <summary>Rectangles of the chunk being drawn; null when nothing is collected.</summary>
   private ChunkRectangles? _rectangles;
+
+  /// <summary>Problems with patterns already reported for the level shown, so each is logged once and not for every chunk.</summary>
+  private readonly HashSet<string> _reportedProblems = [];
+
+  /// <summary>Surface keys (see <see cref="SurfacePatterns"/>) collected for the chunk being drawn; none once it is finished.</summary>
+  public IEnumerable<string> CollectedSurfaces => _rectangles?.BySurface.Select(group => group.Key) ?? [];
 
   /// <inheritdoc />
   public string Name => "Advanced placeholder";
@@ -61,14 +68,16 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     if (SurfacePieceReader.IsSurface(asset.Kind))
       return SurfacePieceReader.TryRead(map, piece, asset, out SurfacePieceData? surface, out problem) && PieceRectangles.TryAdd(RectanglesOf(context), piece, surface);
 
-    if (asset.Kind == EnThmAssetKind.Feature && PlaceholderRealizer.HasOwnShape(key))
+    if (asset.Kind == EnThmAssetKind.Feature)
     {
-      if (!PlaceholderRealizer.TryReadFeature(map, piece, asset, key, out FeaturePieceData? feature, out problem)) return false;
-      return key == StairsLayout.Key ? FeatureRectangles.TryAddStairs(RectanglesOf(context), piece, feature) : FeatureRectangles.TryAddLadder(RectanglesOf(context), piece, feature);
+      if (!FeaturePieceReader.TryRead(map, piece, asset, out FeaturePieceData? feature, out problem)) return false;
+      if (feature.IsStraightStairs) return FeatureRectangles.TryAddStairs(RectanglesOf(context), piece, feature);
+      if (feature.IsLadder) return FeatureRectangles.TryAddLadder(RectanglesOf(context), piece, feature);
+      // Any other feature is a box, see below.
     }
 
     if (!BoxLayout.IsMadeOfBoxes(asset.Kind) || !BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out PieceShape? shape, out problem)
-        || !ShapeRectangles.TryAdd(RectanglesOf(context), piece, shape)) return false;
+        || !ShapeRectangles.TryAdd(RectanglesOf(context), piece, shape, context.Catalog)) return false;
     if (shape.Glass != null) PlaceholderRealizer.SpawnGlass(context, context.ChunkEntity, PlaceholderRealizer.NameOf(key, piece), piece, shape.Glass);
     return true;
   }
@@ -81,6 +90,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     Forget(); // First, so they are gone also when spawning fails.
     foreach ((string surfaceKey, List<LevelRectangle> group) in rectangles.BySurface)
     {
+      if (SurfacePatterns.ProblemOf(surfaceKey, context.Catalog) is { } problem && _reportedProblems.Add(problem)) context.Warn(problem);
       string name = surfaceKey.Length > 0 ? surfaceKey : "(no finish)";
       context.SpawnRectangles(context.ChunkEntity, name, group, MaterialOf(context, surfaceKey));
     }
@@ -91,7 +101,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   private static Material MaterialOf(RealizerContext context, string surfaceKey)
   {
     if (surfaceKey == SurfacePatterns.HandleKey) return context.Materials.Get(EnMaterialKind.Standard, SurfacePatterns.HandleColor);
-    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
+    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey, context.Catalog);
     return context.Materials.GetTextured(pattern.File, pattern.SizeMetres, SurfacePatterns.TintOf(surfaceKey, context.Catalog), pattern.LineSpacing);
   }
 
@@ -102,6 +112,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   public void Clear()
   {
     Forget();
+    _reportedProblems.Clear();
     _placeholder.Clear();
   }
 

@@ -2,6 +2,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
@@ -30,12 +31,13 @@ internal sealed record DrawnRectangle(string SurfaceKey, NumVector3 Min, NumVect
   /// <param name="shape">The shape.</param>
   /// <param name="axis">Normal of the wall.</param>
   /// <param name="isTowardPlus">Whether the piece's front looks toward plus.</param>
+  /// <param name="catalog">Catalog with the shape's materials; null for none.</param>
   /// <returns>The rectangles in the order of their surfaces.</returns>
-  public static DrawnRectangle[] Of(PieceShape shape, EnDimension axis, bool isTowardPlus = true)
+  public static DrawnRectangle[] Of(PieceShape shape, EnDimension axis, bool isTowardPlus = true, ThmCatalog? catalog = null)
   {
     NumQuaternion rotation = PanelMap.HalfPanelRotation(axis, isTowardPlus), back = NumQuaternion.Conjugate(rotation);
     var rectangles = new ChunkRectangles();
-    Assert.True(ShapeRectangles.TryAdd(rectangles, new LilPiece { Position = Pivot, Rotation = rotation, Scale = NumVector3.One }, shape), "Refused.");
+    Assert.True(ShapeRectangles.TryAdd(rectangles, new LilPiece { Position = Pivot, Rotation = rotation, Scale = NumVector3.One }, shape, catalog), "Refused.");
     return rectangles.BySurface.SelectMany(group => group.Value, (group, rectangle) =>
     {
       BoundingBox bounds = rectangle.Bounds;

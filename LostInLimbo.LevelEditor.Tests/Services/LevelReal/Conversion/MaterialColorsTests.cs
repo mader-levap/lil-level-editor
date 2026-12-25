@@ -63,41 +63,50 @@ public sealed class MaterialColorsTests
   }
 
   /// <summary>
-  /// A custom key with a <c>#rrggbb</c> color is that color, in either letter case, whatever the catalog.
+  /// A color is exactly <c>#rrggbb</c>, in either letter case.
   /// </summary>
   [Theory]
   [InlineData("#c3cad3", 195, 202, 211)]
   [InlineData("#C3CAD3", 195, 202, 211)]
   [InlineData("#000000", 0, 0, 0)]
   [InlineData("#ffffff", 255, 255, 255)]
-  public void Of_CustomColor_IsThatColor(string hex, int red, int green, int blue)
+  public void Of_ValidColor_IsThatColor(string color, int red, int green, int blue)
   {
     // Act + Assert
-    var expected = new Color((byte)red, (byte)green, (byte)blue);
-    Assert.Equal(expected, MaterialColors.Of(null, MaterialColors.CustomPrefix + hex));
-    Assert.Equal(expected, MaterialColors.Of(TestCatalogs.Surfaces(), MaterialColors.CustomPrefix + hex));
+    ThmCatalog catalog = TestCatalogs.WithParams("test.mat", (MaterialColors.ColorParameter, color));
+    Assert.Equal(new Color((byte)red, (byte)green, (byte)blue), MaterialColors.Of(catalog, "test.mat"));
   }
 
   /// <summary>
-  /// A custom key without exactly <c>#rrggbb</c> after the prefix has the error color.
+  /// A material whose color isn't exactly <c>#rrggbb</c> has the error color.
   /// </summary>
   [Theory]
-  [InlineData("debug.fin.custom.")]
-  [InlineData("debug.fin.custom.#abc")]
-  [InlineData("debug.fin.custom.#c3cad3ff")]
-  [InlineData("debug.fin.custom.c3cad3")]
-  [InlineData("debug.fin.custom.0c3cad3")]
-  [InlineData("debug.fin.custom.#c3cad")]
-  [InlineData("debug.fin.custom.#g3cad3")]
-  [InlineData("debug.fin.custom. #c3cad3")]
-  [InlineData("debug.fin.custom.#c3cad3 ")]
-  [InlineData("debug.fin.custom.#+3cad3")]
-  [InlineData("debug.fin.custom.#c3-ad3")]
-  [InlineData("debug.fin.customx#c3cad3")]
-  [InlineData("debug.fin.custom#c3cad3")]
-  public void Of_CustomWithoutColor_IsError(string key)
+  [InlineData("")]
+  [InlineData("#abc")]
+  [InlineData("#c3cad3ff")]
+  [InlineData("c3cad3")]
+  [InlineData("0c3cad3")]
+  [InlineData("#c3cad")]
+  [InlineData("#g3cad3")]
+  [InlineData(" #c3cad3")]
+  [InlineData("#c3cad3 ")]
+  [InlineData("#+3cad3")]
+  [InlineData("#c3-ad3")]
+  public void Of_InvalidColor_IsError(string color)
   {
     // Act + Assert
-    Assert.Equal(Error, MaterialColors.Of(null, key));
+    ThmCatalog catalog = TestCatalogs.WithParams("test.mat", (MaterialColors.ColorParameter, color));
+    Assert.Equal(Error, MaterialColors.Of(catalog, "test.mat"));
+  }
+
+  /// <summary>
+  /// A color in a key means nothing: only the catalog tells colors.
+  /// </summary>
+  [Fact]
+  public void Of_KeyWithAColor_IsError()
+  {
+    // Act + Assert
+    Assert.Equal(Error, MaterialColors.Of(null, "debug.fin.custom.#c3cad3"));
+    Assert.Equal(Error, MaterialColors.Of(TestCatalogs.Surfaces(), "debug.fin.custom.#c3cad3"));
   }
 }

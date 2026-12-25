@@ -35,6 +35,9 @@ public sealed class RealizerContext
   /// <summary>Index of the doors and windows of the map, shared by all chunks of a draw.</summary>
   private readonly Lazy<OpeningPieceIndex> _openings;
 
+  /// <summary>Logs a warning; null to drop them.</summary>
+  private readonly Action<string>? _warn;
+
   /// <summary>Chunk entity; null until first requested.</summary>
   private Entity? _chunkEntity;
 
@@ -49,15 +52,17 @@ public sealed class RealizerContext
   /// <param name="materials">Gets the material cache.</param>
   /// <param name="catalog">Theme catalog of the drawn world; null when it has none.</param>
   /// <param name="openings">Index of the doors and windows of the drawn map; made on first use.</param>
-  /// <exception cref="ArgumentNullException">An argument other than <paramref name="catalog"/> is null.</exception>
+  /// <param name="warn">Logs a warning of the realizer; null to drop them.</param>
+  /// <exception cref="ArgumentNullException">An argument other than <paramref name="catalog"/> and <paramref name="warn"/> is null.</exception>
   public RealizerContext(Func<Entity> createChunkEntity, Func<LevelMeshes> meshes, Func<LevelMaterials> materials, ThmCatalog? catalog,
-                         Lazy<OpeningPieceIndex> openings)
+                         Lazy<OpeningPieceIndex> openings, Action<string>? warn = null)
   {
     _createChunkEntity = createChunkEntity ?? throw new ArgumentNullException(nameof(createChunkEntity));
     _meshes = meshes ?? throw new ArgumentNullException(nameof(meshes));
     _materials = materials ?? throw new ArgumentNullException(nameof(materials));
     Catalog = catalog;
     _openings = openings ?? throw new ArgumentNullException(nameof(openings));
+    _warn = warn;
   }
 
   /// <summary>Entity of the chunk; piece entities go under it. Created on first get.</summary>
@@ -86,6 +91,13 @@ public sealed class RealizerContext
     asset = null;
     return Catalog != null && Catalog.Assets.Assets.TryGetValue(key, out asset);
   }
+
+  /// <summary>
+  /// Logs something that is wrong with the world but doesn't keep a piece from being drawn. A broken piece is reported by its
+  /// <see cref="PieceRealization"/> instead.
+  /// </summary>
+  /// <param name="problem">What is wrong. The caller avoids repeating it for every chunk.</param>
+  public void Warn(string problem) => _warn?.Invoke(problem);
 
   /// <summary>Shared unit meshes.</summary>
   public LevelMeshes Meshes => _meshes();

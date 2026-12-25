@@ -8,6 +8,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
@@ -257,20 +258,70 @@ public sealed class AdvPlaceholderRealizerTests
   }
 
   /// <summary>
-  /// A staircase key over a sound feature of another kind is reported as by the old realizer.
+  /// Stairs and ladders are known by the feature in the map: with any asset they give the same rectangles as with that of the
+  /// debug catalog. Other stairs are plain boxes.
+  /// </summary>
+  /// <param name="kind">Kind of the feature.</param>
+  /// <param name="shape">Its shape.</param>
+  /// <param name="hasOwnShape">Whether it is drawn as more than a box.</param>
+  [Theory]
+  [InlineData(EnFeatureKind.Stairs, EnFeatureShape.Straight, true)]
+  [InlineData(EnFeatureKind.Ladder, EnFeatureShape.None, true)]
+  [InlineData(EnFeatureKind.Stairs, EnFeatureShape.UTurn, false)]
+  [InlineData(EnFeatureKind.Stairs, EnFeatureShape.Spiral, false)]
+  public void RealizePiece_Feature_IsDrawnByItsKindNotItsKey(EnFeatureKind kind, EnFeatureShape shape, bool hasOwnShape)
+  {
+    // Arrange: The assets of stairs, ladder and one with a key nobody knows, all with the same box and material.
+    const string otherKey = "home.stairs.oak";
+    ThmCatalog catalog = TestCatalogs.Surfaces();
+    var assets = new Dictionary<string, ThmAsset>(catalog.Assets.Assets) { [otherKey] = catalog.Assets.Assets[TestCatalogs.StairsKey] };
+    catalog = ThmCatalog.Create(catalog.Assets with { Assets = assets }, new ThmDegeneration(), []);
+    LilMap map = Conversion.FeaturePieceReaderTests.BuildMap().Editor.Map;
+    (map.Features[0].Kind, map.Features[0].Shape) = (kind, shape);
+
+    foreach (string key in new[] { TestCatalogs.StairsKey, TestCatalogs.LadderKey, otherKey })
+    {
+      // Act
+      RealizerContext context = ThrowingContext(catalog, map);
+      PieceRealization result = _realizer.RealizePiece(context, map, 0, map.Pieces[0], key);
+
+      // Assert: Collected; steps have edges and ladders rungs, a box has neither.
+      Assert.Equal(PieceRealization.Drawn("feature"), result);
+      string[] surfaces = [.. _realizer.CollectedSurfaces];
+      string expected = kind == EnFeatureKind.Ladder ? SurfacePatterns.RungOf(TestCatalogs.Wood) : SurfacePatterns.EdgeOf(TestCatalogs.Wood);
+      Assert.True(surfaces.Contains(expected) == hasOwnShape, $"{key}: {string.Join(", ", surfaces)}");
+      _realizer.Clear();
+    }
+  }
+
+  /// <summary>
+  /// An unknown pattern name is logged once for the level shown, not for every chunk, and again for the next level.
   /// </summary>
   [Fact]
-  public void RealizePiece_KeyOfAnotherFeature_ReportsLikeTheOldRealizer()
+  public void FinishChunk_UnknownPattern_WarnsOncePerLevel()
   {
-    // Arrange: Stairs under a ladder's key.
-    LilMap map = Conversion.FeaturePieceReaderTests.BuildMap().Editor.Map;
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.WithParams(PanelMap.Facade, (SurfacePatterns.PatternParameter, "marble"));
+    var warnings = new List<string>();
+    int panel = AddPanel(0);
 
-    // Act
-    PieceRealization result = _realizer.RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], TestCatalogs.LadderKey);
+    void DrawChunk()
+    {
+      var context = new RealizerContext(() => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned),
+                                        catalog, new Lazy<OpeningPieceIndex>(() => new OpeningPieceIndex(_map.Map, catalog)), warnings.Add);
+      Assert.Equal(PieceRealization.Drawn("panel"), Realize(_realizer, context, panel));
+      AssertSpawns(context);
+    }
 
-    // Assert: Broken, with the old realizer's result.
-    Assert.Equal(EnPieceOutcome.Broken, result.Outcome);
-    Assert.Equal(new PlaceholderRealizer().RealizePiece(ThrowingContext(), map, 0, map.Pieces[0], TestCatalogs.LadderKey), result);
+    // Act + Assert: Two chunks of one level.
+    DrawChunk();
+    DrawChunk();
+    Assert.Contains("'marble'", Assert.Single(warnings));
+
+    // Act + Assert: The next level.
+    _realizer.Clear();
+    DrawChunk();
+    Assert.Equal(2, warnings.Count);
   }
 
   /// <summary>

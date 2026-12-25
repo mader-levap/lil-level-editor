@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
@@ -24,9 +26,10 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 public sealed record SurfacePattern(string File, float SizeMetres, float Brightness = 1.0f, float LineSpacing = 0.0f);
 
 /// <summary>
-/// Patterns of the surfaces of the placeholder room. A surface is named by its key: a material, or a material on a part of a
+/// Patterns of surfaces. A surface is named by its key: a material, or a material on a part of a
 /// feature or door that has a pattern of its own (step edges, rungs, the panels of a door's leaf). Handles of doors have a fixed
-/// color instead. Engine-free.
+/// color instead. A material says by name which pattern it has (<see cref="PatternParameter"/>); which image that is, and how
+/// it is drawn, is decided here. Engine-free.
 /// </summary>
 /// <remarks>
 /// Images follow the world position. The parts of features and openings have any size and place, so their patterns have
@@ -34,6 +37,21 @@ public sealed record SurfacePattern(string File, float SizeMetres, float Brightn
 /// </remarks>
 public static class SurfacePatterns
 {
+  /// <summary>Parameter of a catalog's material that holds the name of its pattern, one of <see cref="Names"/>.</summary>
+  public const string PatternParameter = "pattern";
+
+  /// <summary>
+  /// Parameter of a catalog's material that holds the edge length of one repeat of its pattern, meters; without it the pattern
+  /// has its own size.
+  /// </summary>
+  public const string SizeParameter = "patternSize";
+
+  /// <summary>Smallest size a material can give its pattern, meters.</summary>
+  public const float MinSizeMetres = 0.05f;
+
+  /// <summary>Largest size a material can give its pattern, meters: that of a chunk.</summary>
+  public const float MaxSizeMetres = 16.0f;
+
   /// <summary>Material of interior walls.</summary>
   public const string WallpaperKey = "debug.fin.wallpaper";
 
@@ -97,28 +115,50 @@ public static class SurfacePatterns
   /// <summary>Faces of a door's leaf: panelled wood, a little lighter than the frame, so the leaf stands out from it.</summary>
   private static readonly SurfacePattern DoorPanel = new("DoorPanel.png", 0.0f, 1.25f);
 
-  /// <summary>Faint grid for everything without a pattern of its own: no material, custom ones and those of other catalogs.</summary>
+  /// <summary>Faint grid for everything without a pattern of its own: no material and those that name none.</summary>
   public static readonly SurfacePattern Plain = new("Plain.png", 1.0f);
 
-  /// <summary>Patterns by surface key.</summary>
-  private static readonly Dictionary<string, SurfacePattern> ByKey = new()
+  /// <summary>Patterns by the name a catalog's material gives (see <see cref="PatternParameter"/>).</summary>
+  private static readonly Dictionary<string, SurfacePattern> ByName = new(StringComparer.Ordinal)
   {
-    [WallpaperKey] = new SurfacePattern("Wallpaper.png", 1.0f),
-    [CeilingKey] = new SurfacePattern("Ceiling.png", 2.0f),
-    [WoodFloorKey] = new SurfacePattern("FloorWood.png", 2.0f),
-    [RoofKey] = new SurfacePattern("Roof.png", 1.0f),
-    [FacadeKey] = new SurfacePattern("Facade.png", 1.0f),
-    [FundamentKey] = new SurfacePattern("Fundament.png", 2.0f),
-    [StairsKey] = new SurfacePattern("Concrete.png", 1.0f),
-    [LadderKey] = new SurfacePattern("PaintedSteel.png", 0.5f, SteelBrightness),
-    // Wood has no lines that must be whole; a small distance only lets the grain run along the boards.
-    [DoorKey] = new SurfacePattern("DoorWood.png", 1.0f, LineSpacing: 1.0f / 128),
-    [ThresholdKey] = new SurfacePattern("DoorWood.png", 1.0f, LineSpacing: 1.0f / 128),
-    [WindowKey] = new SurfacePattern("PaintedWood.png", 0.5f, LineSpacing: 0.5f / 64),
+    ["plain"] = Plain,
+    ["wallpaper"] = new SurfacePattern("Wallpaper.png", 1.0f),
+    ["ceiling"] = new SurfacePattern("Ceiling.png", 2.0f),
+    ["roof"] = new SurfacePattern("Roof.png", 1.0f),
+    ["facade"] = new SurfacePattern("Facade.png", 1.0f),
+    ["fundament"] = new SurfacePattern("Fundament.png", 2.0f),
+    ["concrete"] = new SurfacePattern("Concrete.png", 1.0f),
+    ["steel.painted"] = new SurfacePattern("PaintedSteel.png", 0.5f, SteelBrightness),
+    ["wood.floor"] = new SurfacePattern("FloorWood.png", 2.0f),
+    // Boards have no lines that must be whole; a small distance only lets the grain run along them.
+    ["wood"] = new SurfacePattern("DoorWood.png", 1.0f, LineSpacing: 1.0f / 128),
+    ["wood.painted"] = new SurfacePattern("PaintedWood.png", 0.5f, LineSpacing: 0.5f / 64),
   };
 
-  /// <summary>All patterns.</summary>
-  public static IReadOnlyCollection<SurfacePattern> All { get; } = [.. ByKey.Values, StairsEdge, LadderRung, DoorPanel, Plain];
+  /// <summary>
+  /// Names of the patterns of materials that don't name one: the debug catalog's, also in maps saved before materials could.
+  /// Upper and lower case make no difference in keys, as in the library.
+  /// </summary>
+  private static readonly Dictionary<string, string> NameByKey = new(StringComparer.OrdinalIgnoreCase)
+  {
+    [WallpaperKey] = "wallpaper",
+    [CeilingKey] = "ceiling",
+    [WoodFloorKey] = "wood.floor",
+    [RoofKey] = "roof",
+    [FacadeKey] = "facade",
+    [FundamentKey] = "fundament",
+    [StairsKey] = "concrete",
+    [LadderKey] = "steel.painted",
+    [DoorKey] = "wood",
+    [ThresholdKey] = "wood",
+    [WindowKey] = "wood.painted",
+  };
+
+  /// <summary>Names a material can give as its pattern.</summary>
+  public static IReadOnlyCollection<string> Names => ByName.Keys;
+
+  /// <summary>All patterns: those with a name and those of parts.</summary>
+  public static IReadOnlyCollection<SurfacePattern> All { get; } = [.. ByName.Values, StairsEdge, LadderRung, DoorPanel];
 
   /// <summary>
   /// Gets the surface of the strip along the front edge of every step.
@@ -142,11 +182,13 @@ public static class SurfacePatterns
   public static string PanelOf(string materialKey) => materialKey + PanelSuffix;
 
   /// <summary>
-  /// Gets the pattern of a surface.
+  /// Gets the pattern of a surface. That of a part, like a step's edge, is always the same. That of a material is the one the
+  /// material names, otherwise the one known for its key, otherwise <see cref="Plain"/>.
   /// </summary>
   /// <param name="surfaceKey">Surface key; empty for no material.</param>
-  /// <returns>Its pattern, or <see cref="Plain"/>.</returns>
-  public static SurfacePattern Of(string surfaceKey) => Resolve(surfaceKey).Pattern;
+  /// <param name="catalog">Catalog of the drawn world; null for one without materials.</param>
+  /// <returns>Its pattern, in the size the material gives, if any.</returns>
+  public static SurfacePattern Of(string surfaceKey, ThmCatalog? catalog) => Resolve(surfaceKey, catalog).Pattern;
 
   /// <summary>
   /// Gets the color a surface's pattern is tinted with.
@@ -156,16 +198,46 @@ public static class SurfacePatterns
   /// <returns>The color of the material (<see cref="MaterialColors"/>) in the brightness of the pattern.</returns>
   public static Color TintOf(string surfaceKey, ThmCatalog? catalog)
   {
-    (SurfacePattern pattern, string material) = Resolve(surfaceKey);
+    (SurfacePattern pattern, string material, _) = Resolve(surfaceKey, catalog);
     return MaterialColors.Scaled(MaterialColors.Of(catalog, material), pattern.Brightness);
   }
 
-  /// <summary>Pattern and material of a surface.</summary>
-  private static (SurfacePattern Pattern, string Material) Resolve(string surfaceKey)
+  /// <summary>
+  /// Tells what is wrong with the pattern that a surface's material asks for.
+  /// </summary>
+  /// <param name="surfaceKey">Surface key; empty for no material.</param>
+  /// <param name="catalog">Catalog of the drawn world; null for one without materials.</param>
+  /// <returns>The problem, for the log; null when there is none.</returns>
+  public static string? ProblemOf(string surfaceKey, ThmCatalog? catalog) => Resolve(surfaceKey, catalog).Problem;
+
+  /// <summary>Pattern and material of a surface, and what is wrong with the material's parameters, if anything.</summary>
+  private static (SurfacePattern Pattern, string Material, string? Problem) Resolve(string surfaceKey, ThmCatalog? catalog)
   {
-    if (surfaceKey.EndsWith(EdgeSuffix, StringComparison.Ordinal)) return (StairsEdge, surfaceKey[..^EdgeSuffix.Length]);
-    if (surfaceKey.EndsWith(RungSuffix, StringComparison.Ordinal)) return (LadderRung, surfaceKey[..^RungSuffix.Length]);
-    if (surfaceKey.EndsWith(PanelSuffix, StringComparison.Ordinal)) return (DoorPanel, surfaceKey[..^PanelSuffix.Length]);
-    return (ByKey.GetValueOrDefault(surfaceKey, Plain), surfaceKey);
+    if (surfaceKey.EndsWith(EdgeSuffix, StringComparison.Ordinal)) return (StairsEdge, surfaceKey[..^EdgeSuffix.Length], null);
+    if (surfaceKey.EndsWith(RungSuffix, StringComparison.Ordinal)) return (LadderRung, surfaceKey[..^RungSuffix.Length], null);
+    if (surfaceKey.EndsWith(PanelSuffix, StringComparison.Ordinal)) return (DoorPanel, surfaceKey[..^PanelSuffix.Length], null);
+
+    SurfacePattern pattern = NameByKey.TryGetValue(surfaceKey, out string? knownName) ? ByName[knownName] : Plain;
+    if (catalog == null || !catalog.Assets.Materials.TryGetValue(surfaceKey, out ThmMaterial? material)) return (pattern, surfaceKey, null);
+
+    // The catalog may come from a file, and the library doesn't check these texts.
+    if (material.Params.TryGetValue(PatternParameter, out string? name))
+    {
+      if (!ByName.TryGetValue(name, out SurfacePattern? named))
+        return (Plain, surfaceKey, $"material {surfaceKey}: unknown pattern '{name}', drawn plain (known: {string.Join(", ", Names)})");
+      pattern = named;
+    }
+    if (!material.Params.TryGetValue(SizeParameter, out string? text)) return (pattern, surfaceKey, null);
+    if (!TryParseSize(text, out float size))
+    {
+      string range = string.Create(CultureInfo.InvariantCulture, $"{MinSizeMetres} to {MaxSizeMetres}");
+      return (pattern, surfaceKey, $"material {surfaceKey}: pattern size '{text}' is not a number from {range} (meters), the pattern's own size is used");
+    }
+    // Lines are part of the image, so their distance grows with it.
+    return (pattern with { SizeMetres = size, LineSpacing = pattern.LineSpacing * (size / pattern.SizeMetres) }, surfaceKey, null);
   }
+
+  /// <summary>Reads the size of a pattern, meters, with a point as decimal separator.</summary>
+  private static bool TryParseSize(string text, out float size) =>
+    float.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out size) && size is >= MinSizeMetres and <= MaxSizeMetres;
 }

@@ -67,7 +67,7 @@ public sealed class FeatureRectanglesTests
   private static bool TryAdd(ChunkRectangles target, LilPiece piece, bool isStairs)
   {
     NumVector3 half = new(piece.Scale.X / 2, 0, 0);
-    var feature = new FeaturePieceData(1, isStairs ? EnFeatureKind.Stairs : EnFeatureKind.Ladder, new PieceBox(-half, piece.Scale - half), Material);
+    var feature = new FeaturePieceData(1, isStairs ? EnFeatureKind.Stairs : EnFeatureKind.Ladder, isStairs ? EnFeatureShape.Straight : EnFeatureShape.None, new PieceBox(-half, piece.Scale - half), Material);
     return isStairs ? FeatureRectangles.TryAddStairs(target, piece, feature) : FeatureRectangles.TryAddLadder(target, piece, feature);
   }
 
@@ -337,7 +337,7 @@ public sealed class FeatureRectanglesTests
     LilPiece piece = Piece(1, 2, 3, quarterTurns);
     var pivot = new NumVector3(0, 2, 3);
     LilPiece moved = piece with { Position = piece.Position + NumVector3.Transform(pivot, piece.Rotation) };
-    var feature = new FeaturePieceData(1, isStairs ? EnFeatureKind.Stairs : EnFeatureKind.Ladder, new PieceBox(new NumVector3(-0.5f, 0, 0) - pivot, new NumVector3(0.5f, 2, 3) - pivot), Material);
+    var feature = new FeaturePieceData(1, isStairs ? EnFeatureKind.Stairs : EnFeatureKind.Ladder, isStairs ? EnFeatureShape.Straight : EnFeatureShape.None, new PieceBox(new NumVector3(-0.5f, 0, 0) - pivot, new NumVector3(0.5f, 2, 3) - pivot), Material);
     var target = new ChunkRectangles();
 
     // Act

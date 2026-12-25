@@ -4,6 +4,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
 using NumVector3 = System.Numerics.Vector3;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
@@ -62,12 +63,13 @@ public static class DoorLeafRectangles
   /// <param name="target">Receives the rectangles.</param>
   /// <param name="piece">The leaf's piece.</param>
   /// <param name="shape">Its shape: a single box, without glass.</param>
+  /// <param name="catalog">Catalog of the drawn world; null for one without materials.</param>
   /// <returns>
   /// False, with nothing added, when the piece can't be drawn as rectangles (see <see cref="BoxSides.CanConvert"/>).
   /// </returns>
-  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  /// <exception cref="ArgumentNullException">An argument other than <paramref name="catalog"/> is null.</exception>
   /// <exception cref="ArgumentException">The shape is not the one of a leaf.</exception>
-  public static bool TryAdd(ChunkRectangles target, LilPiece piece, PieceShape shape)
+  public static bool TryAdd(ChunkRectangles target, LilPiece piece, PieceShape shape, ThmCatalog? catalog)
   {
     ArgumentNullException.ThrowIfNull(target);
     ArgumentNullException.ThrowIfNull(piece);
@@ -84,7 +86,7 @@ public static class DoorLeafRectangles
 
     // The four narrow sides, in the plain material.
     var edges = new PieceShape([leaf with { Covered = leaf.Covered | EnPieceSides.MinY | EnPieceSides.MaxY }], Glass: null);
-    if (!ShapeRectangles.TryAdd(target, piece, edges)) return false;
+    if (!ShapeRectangles.TryAdd(target, piece, edges, catalog)) return false;
     foreach (ShapeBox part in parts)
       foreach (EnPieceSides side in AllSides)
         if ((part.Covered & side) == 0) target.Add(part.Material, part.ToStride(piece), side);

@@ -53,7 +53,7 @@ public sealed class FeaturePieceReaderTests
   }
 
   /// <summary>
-  /// A sound feature piece yields its feature's id and kind, its asset's box at its scale, and its material.
+  /// A sound feature piece yields its feature's id, kind and shape, its asset's box at its scale, and its material.
   /// </summary>
   [Fact]
   public void TryRead_SoundPiece_ReadsFeature()
@@ -67,8 +67,37 @@ public sealed class FeaturePieceReaderTests
 
     // Assert: Everything read, no problem.
     Assert.True(ok, problem);
-    Assert.Equal(new FeaturePieceData(featureId, EnFeatureKind.Stairs, new PieceBox(new NumVector3(-0.5f, 0, 0), new NumVector3(0.5f, 5, 3)), TestCatalogs.Wood), data);
+    Assert.Equal(new FeaturePieceData(featureId, EnFeatureKind.Stairs, EnFeatureShape.Straight, new PieceBox(new NumVector3(-0.5f, 0, 0), new NumVector3(0.5f, 5, 3)), TestCatalogs.Wood), data);
     Assert.Equal((StairsScale, new NumVector3(0.5f, 0, 0)), (data!.Size, data.FootOf(map.Pieces[0])));
+  }
+
+  /// <summary>
+  /// What a feature is drawn as follows from its kind and shape in the map.
+  /// </summary>
+  /// <param name="kind">Kind.</param>
+  /// <param name="shape">Shape.</param>
+  /// <param name="isStairs">Whether it is drawn as steps.</param>
+  /// <param name="isLadder">Whether it is drawn with rungs.</param>
+  [Theory]
+  [InlineData(EnFeatureKind.Stairs, EnFeatureShape.Straight, true, false)]
+  [InlineData(EnFeatureKind.Stairs, EnFeatureShape.UTurn, false, false)]
+  [InlineData(EnFeatureKind.Stairs, EnFeatureShape.Spiral, false, false)]
+  [InlineData(EnFeatureKind.Ladder, EnFeatureShape.None, false, true)]
+  [InlineData(EnFeatureKind.Ramp, EnFeatureShape.None, false, false)]
+  [InlineData(EnFeatureKind.Rope, EnFeatureShape.None, false, false)]
+  public void TryRead_AnyFeature_TellsWhatItIsDrawnAs(EnFeatureKind kind, EnFeatureShape shape, bool isStairs, bool isLadder)
+  {
+    // Arrange
+    (LevelMapEditor editor, _, int featureId) = BuildMap();
+    LilFeature feature = editor.Map.Features[featureId - 1];
+    (feature.Kind, feature.Shape) = (kind, shape);
+
+    // Act
+    bool ok = FeaturePieceReader.TryRead(editor.Map, editor.Map.Pieces[0], Stairs, out FeaturePieceData? data, out string? problem);
+
+    // Assert
+    Assert.True(ok, problem);
+    Assert.Equal((isStairs, isLadder), (data!.IsStraightStairs, data.IsLadder));
   }
 
   /// <summary>

@@ -325,21 +325,15 @@ public sealed class PlaceholderRealizerTests
   }
 
   /// <summary>
-  /// A staircase piece whose feature is gone, or that names a staircase over another kind of feature, is reported
-  /// as broken without drawing anything.
+  /// A staircase piece whose feature is gone is reported as broken without drawing anything.
   /// </summary>
-  /// <param name="removed">Remove the feature (true) or turn it into a ramp (false).</param>
-  /// <param name="expected">Expected part of the problem.</param>
-  [Theory]
-  [InlineData(true, "unknown or removed")]
-  [InlineData(false, "is a Ramp")]
-  public void RealizePiece_BrokenFeaturePiece_ReturnsBrokenWithProblem(bool removed, string expected)
+  [Fact]
+  public void RealizePiece_BrokenFeaturePiece_ReturnsBrokenWithProblem()
   {
-    // Arrange: The staircase map; break its feature.
+    // Arrange: The staircase map without its feature.
     (LevelMapEditor editor, _, int featureId) = Conversion.FeaturePieceReaderTests.BuildMap();
     LilMap map = editor.Map;
-    if (removed) map.Features[featureId - 1].Removed = true; // RemoveFeature would drop the piece too.
-    else map.Features[featureId - 1].Kind = EnFeatureKind.Ramp;
+    map.Features[featureId - 1].Removed = true; // RemoveFeature would drop the piece too.
     var realizer = new PlaceholderRealizer();
 
     // Act
@@ -347,7 +341,7 @@ public sealed class PlaceholderRealizerTests
 
     // Assert: Broken with the reason.
     Assert.Equal(EnPieceOutcome.Broken, result.Outcome);
-    Assert.Contains(expected, result.Problem);
+    Assert.Contains("unknown or removed", result.Problem);
   }
 
   /// <summary>

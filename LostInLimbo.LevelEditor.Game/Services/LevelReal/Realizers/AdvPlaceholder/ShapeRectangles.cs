@@ -3,6 +3,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using NumVector3 = System.Numerics.Vector3;
 
@@ -36,22 +37,23 @@ public static class ShapeRectangles
   /// <param name="target">Receives the rectangles.</param>
   /// <param name="piece">The piece.</param>
   /// <param name="shape">Its shape.</param>
+  /// <param name="catalog">Catalog of the drawn world, which tells what is wood; null for one without materials.</param>
   /// <returns>
   /// False, with nothing added, when the piece can't be drawn as rectangles (see <see cref="BoxSides.CanConvert"/>).
   /// </returns>
-  /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public static bool TryAdd(ChunkRectangles target, LilPiece piece, PieceShape shape)
+  /// <exception cref="ArgumentNullException">An argument other than <paramref name="catalog"/> is null.</exception>
+  public static bool TryAdd(ChunkRectangles target, LilPiece piece, PieceShape shape, ThmCatalog? catalog)
   {
     ArgumentNullException.ThrowIfNull(target);
     ArgumentNullException.ThrowIfNull(piece);
     ArgumentNullException.ThrowIfNull(shape);
-    if (shape.IsDoorLeaf) return DoorLeafRectangles.TryAdd(target, piece, shape);
+    if (shape.IsDoorLeaf) return DoorLeafRectangles.TryAdd(target, piece, shape, catalog);
     foreach (ShapeBox box in shape.Boxes)
       if (!BoxSides.CanConvert(box.ToStride(piece))) return false;
 
     foreach (ShapeBox box in shape.Boxes)
     {
-      EnDimension? grain = SurfacePatterns.Of(box.Material).LineSpacing > 0.0f
+      EnDimension? grain = SurfacePatterns.Of(box.Material, catalog).LineSpacing > 0.0f
         ? box.Max.X - box.Min.X > box.Max.Z - box.Min.Z ? EnDimension.X : EnDimension.Z
         : null;
       foreach (EnDimension normal in Axes)

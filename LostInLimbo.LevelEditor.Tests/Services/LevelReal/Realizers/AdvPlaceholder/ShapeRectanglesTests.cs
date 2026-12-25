@@ -4,6 +4,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -154,6 +155,25 @@ public sealed class ShapeRectanglesTests
   }
 
   /// <summary>
+  /// A material that names a wood pattern is drawn in boards like the wood known by its key, and one without stays whole.
+  /// </summary>
+  [Fact]
+  public void TryAdd_MaterialNamingWood_IsMadeOfBoards()
+  {
+    // Arrange: A lining so deep that its sides need several boards.
+    const float depth = 2.0f;
+    PieceShape concrete = ShapeOf("lining", false, depth), door = ShapeOf("lining", true, depth);
+    ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Concrete, (SurfacePatterns.PatternParameter, "wood"));
+
+    // Act
+    DrawnRectangle[] plain = DrawnRectangle.Of(concrete, EnDimension.Y), named = DrawnRectangle.Of(concrete, EnDimension.Y, catalog: catalog);
+
+    // Assert: The same rectangles as the door's wood, and more than without the name.
+    Assert.Equal(DrawnRectangle.Of(door, EnDimension.Y).Select(rectangle => rectangle with { SurfaceKey = TestCatalogs.Concrete }), named);
+    Assert.True(named.Length > plain.Length, $"{named.Length} rectangles with boards, {plain.Length} without.");
+  }
+
+  /// <summary>
   /// A piece that isn't aligned with the axes is refused, and nothing is added.
   /// </summary>
   [Fact]
@@ -164,7 +184,7 @@ public sealed class ShapeRectanglesTests
     var piece = new LilPiece { Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, 0.5f), Scale = NumVector3.One };
 
     // Act
-    bool isAdded = ShapeRectangles.TryAdd(rectangles, piece, ShapeOf("frame", true, 0.15f));
+    bool isAdded = ShapeRectangles.TryAdd(rectangles, piece, ShapeOf("frame", true, 0.15f), null);
 
     // Assert: Refused, with nothing added.
     Assert.False(isAdded, "A turned piece can't be made of rectangles.");

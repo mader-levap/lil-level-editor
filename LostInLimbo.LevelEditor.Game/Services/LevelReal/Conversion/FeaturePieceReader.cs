@@ -13,10 +13,17 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </summary>
 /// <param name="FeatureId">Id of the feature.</param>
 /// <param name="Kind">Kind of the feature.</param>
+/// <param name="Shape">Shape of stairs; none for other kinds.</param>
 /// <param name="Box">Its box, the piece's scale applied.</param>
 /// <param name="Material">Key of its material; empty for none.</param>
-public sealed record FeaturePieceData(int FeatureId, EnFeatureKind Kind, PieceBox Box, string Material)
+public sealed record FeaturePieceData(int FeatureId, EnFeatureKind Kind, EnFeatureShape Shape, PieceBox Box, string Material)
 {
+  /// <summary>Whether it is a straight staircase, drawn as steps.</summary>
+  public bool IsStraightStairs => Kind == EnFeatureKind.Stairs && Shape == EnFeatureShape.Straight;
+
+  /// <summary>Whether it is a ladder, drawn as rails and rungs.</summary>
+  public bool IsLadder => Kind == EnFeatureKind.Ladder;
+
   /// <summary>Its size: width, length or depth, and height, meters.</summary>
   public NumVector3 Size => Box.Max - Box.Min;
 
@@ -97,7 +104,7 @@ public static class FeaturePieceReader
       return false;
     }
 
-    data = new FeaturePieceData(id, feature.Kind, box.Value.Scaled(piece.Scale), material);
+    data = new FeaturePieceData(id, feature.Kind, feature.Shape, box.Value.Scaled(piece.Scale), material);
     if (PieceBoxReader.IsPositive(data.Size.X) && PieceBoxReader.IsPositive(data.Size.Y) && PieceBoxReader.IsPositive(data.Size.Z)) return true;
     problem = $"scale {piece.Scale} makes the size {data.Size}";
     data = null;

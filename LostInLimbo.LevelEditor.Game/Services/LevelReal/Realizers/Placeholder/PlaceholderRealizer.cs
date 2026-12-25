@@ -22,8 +22,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 /// <remarks>
 /// Panels are two half-thickness boxes, half panels a thin one behind their surface, fillers one box; doors and windows the
 /// boxes of their parts and glass; seams, dressings and features the box of their asset; entities their type's box with a facing
-/// tab, or an open shelf. Two assets have a shape of their own and are known by their keys: the straight staircase and the ladder.
-/// Any piece gives the light its asset describes. A world without a catalog can't tell what its pieces are, so all are unknown.
+/// tab, or an open shelf. Straight stairs are drawn as steps and ladders with rungs, whatever their asset. Any
+/// piece gives the light its asset describes. A world without a catalog can't tell what its pieces are, so all are unknown.
 /// A dark ambient light is kept while anything is drawn, so the lamps matter.
 /// </remarks>
 public sealed class PlaceholderRealizer : ILevelRealizer
@@ -132,11 +132,15 @@ public sealed class PlaceholderRealizer : ILevelRealizer
       SpawnEntityPiece(context, key, piece, entity, look);
       return true;
     }
-    if (asset.Kind == EnThmAssetKind.Feature && HasOwnShape(key))
+    if (asset.Kind == EnThmAssetKind.Feature)
     {
-      if (!TryReadFeature(map, piece, asset, key, out FeaturePieceData? feature, out problem)) return false;
-      SpawnFeaturePiece(context, key, piece, feature);
-      return true;
+      if (!FeaturePieceReader.TryRead(map, piece, asset, out FeaturePieceData? feature, out problem)) return false;
+      if (feature.IsStraightStairs || feature.IsLadder)
+      {
+        SpawnFeaturePiece(context, key, piece, feature);
+        return true;
+      }
+      // Any other feature is a box, see below.
     }
     if (BoxLayout.IsMadeOfBoxes(asset.Kind))
     {
@@ -170,35 +174,6 @@ public sealed class PlaceholderRealizer : ILevelRealizer
       EnThmAssetKind.Feature => "feature",
       _ => "entity",
     };
-  }
-
-  /// <summary>
-  /// Whether a feature has a shape of its own: the straight staircase and the ladder. Others are drawn as the box of their asset.
-  /// </summary>
-  /// <param name="key">Key of a <see cref="EnThmAssetKind.Feature"/>.</param>
-  /// <returns>True for <see cref="StairsLayout.Key"/> and <see cref="LadderLayout.Key"/>.</returns>
-  public static bool HasOwnShape(string key) => key is StairsLayout.Key or LadderLayout.Key;
-
-  /// <summary>
-  /// Reads the data of a feature with a shape of its own and checks that the feature is what the key names.
-  /// </summary>
-  /// <param name="map">The map holding the piece.</param>
-  /// <param name="piece">The piece.</param>
-  /// <param name="asset">Its asset, an <see cref="EnThmAssetKind.Feature"/>.</param>
-  /// <param name="key">A key accepted by <see cref="HasOwnShape"/>.</param>
-  /// <param name="data">The feature data when readable; otherwise null.</param>
-  /// <param name="problem">Why the piece cannot be drawn; otherwise null.</param>
-  /// <returns>True when the data was read and matches the key.</returns>
-  /// <exception cref="ArgumentNullException">A reference argument is null.</exception>
-  public static bool TryReadFeature(LilMap map, LilPiece piece, ThmAsset asset, string key, [NotNullWhen(true)] out FeaturePieceData? data,
-                                    [NotNullWhen(false)] out string? problem)
-  {
-    if (!FeaturePieceReader.TryRead(map, piece, asset, out data, out problem)) return false;
-    EnFeatureKind expected = key == StairsLayout.Key ? EnFeatureKind.Stairs : EnFeatureKind.Ladder;
-    if (data.Kind == expected) return true;
-    problem = $"feature {data.FeatureId} is a {data.Kind}, the key a {expected}";
-    data = null;
-    return false;
   }
 
   /// <summary>
@@ -354,13 +329,13 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key.</param>
   /// <param name="piece">The piece.</param>
-  /// <param name="data">Feature data read from the map.</param>
+  /// <param name="data">Data of straight stairs or a ladder.</param>
   private static void SpawnFeaturePiece(RealizerContext context, string key, LilPiece piece, FeaturePieceData data)
   {
     Material material = MaterialOf(context, data.Material);
     var entity = new Entity(NameOf(key, piece));
 
-    if (key == StairsLayout.Key)
+    if (data.IsStraightStairs)
     {
       StairsParts stairs = StairsLayout.Layout(data.FootOf(piece), piece.Rotation, data.Size);
       for (int index = 0; index < stairs.Steps.Count; index++)

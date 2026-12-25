@@ -93,8 +93,24 @@ internal static class TestCatalogs
   /// <summary>Chair of wood with a variant of concrete, and two lamps: one shines in all directions, the other in a cone.</summary>
   public const string ChairKey = "test.chair", LampKey = "test.lamp", SpotLampKey = "test.lamp.spot";
 
-  /// <summary>The spawn point, and things with a shape of their own, which are known by the keys of the debug catalog.</summary>
-  public const string SpawnKey = "debug.ent.spawn.start", StairsKey = StairsLayout.Key, LadderKey = LadderLayout.Key;
+  /// <summary>The spawn point, stairs and ladder, with the keys of the debug catalog.</summary>
+  public const string SpawnKey = "debug.ent.spawn.start", StairsKey = "debug.feat.stairs.straight", LadderKey = "debug.feat.ladder";
+
+  /// <summary>
+  /// The catalog of <see cref="Surfaces"/> with other parameters for one material.
+  /// </summary>
+  /// <param name="materialKey">Key of the material; added when the catalog lacks it.</param>
+  /// <param name="parameters">All its parameters.</param>
+  /// <returns>A new catalog.</returns>
+  public static ThmCatalog WithParams(string materialKey, params (string Name, string Value)[] parameters)
+  {
+    ThmCatalog catalog = Surfaces();
+    var materials = new Dictionary<string, ThmMaterial>(catalog.Assets.Materials)
+    {
+      [materialKey] = new() { Params = parameters.ToDictionary(parameter => parameter.Name, parameter => parameter.Value) },
+    };
+    return ThmCatalog.Create(catalog.Assets with { Materials = materials }, new ThmDegeneration(), []);
+  }
 
   /// <summary>
   /// A catalog made by hand, with assets of every kind, and without a theme: enough to draw pieces with, but

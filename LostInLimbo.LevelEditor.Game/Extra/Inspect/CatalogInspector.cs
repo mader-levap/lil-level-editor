@@ -87,7 +87,7 @@ internal static class CatalogInspector
     foreach (ThmTheme theme in catalog.Themes.Values)
     {
       string path = PathOf(theme);
-      if (key != path && !key.StartsWith(path + "/", System.StringComparison.Ordinal)) continue;
+      if (!key.Equals(path, System.StringComparison.OrdinalIgnoreCase) && !key.StartsWith(path + "/", System.StringComparison.OrdinalIgnoreCase)) continue;
       return new DatInspectCatalogEntry(
         key, Follow(Parse(LevelGenSerializer.SerializeTheme(theme)), key, parts, path.Split('/').Length, true));
     }
@@ -127,7 +127,8 @@ internal static class CatalogInspector
   }
 
   /// <summary>
-  /// Goes from an object to one of its members, or from a list to one of its items.
+  /// Goes from an object to one of its members, or from a list to one of its items. Upper and lower case make no difference in keys;
+  /// a member spelled exactly as asked for comes first.
   /// </summary>
   /// <param name="node">Where to start.</param>
   /// <param name="parts">Parts of the path.</param>
@@ -146,7 +147,10 @@ internal static class CatalogInspector
     if (node is not JsonObject members) return 0;
     for (int count = parts.Length - index; count > 0; count--)
     {
-      if (members.TryGetPropertyValue(string.Join('/', parts, index, count), out next) && next != null) return count;
+      string name = string.Join('/', parts, index, count);
+      if (!members.TryGetPropertyValue(name, out next))
+        next = members.FirstOrDefault(member => member.Key.Equals(name, System.StringComparison.OrdinalIgnoreCase)).Value;
+      if (next != null) return count;
     }
     return 0;
   }

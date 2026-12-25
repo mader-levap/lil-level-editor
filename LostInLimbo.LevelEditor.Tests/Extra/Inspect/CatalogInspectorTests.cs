@@ -222,6 +222,17 @@ public sealed class CatalogInspectorTests
   }
 
   /// <summary>
+  /// Keys are found in any mix of upper and lower case, as in the library.
+  /// </summary>
+  [Fact]
+  public void Entry_InAnotherSpelling_IsTheSame()
+  {
+    // Act + Assert: Upper and lower case make no difference in the key of an asset and in that of a theme.
+    Assert.Equal(Entry($"assets/{TestCatalogs.DoorKey}").GetRawText(), Entry($"assets/{TestCatalogs.DoorKey.ToUpperInvariant()}").GetRawText());
+    Assert.Equal(Entry($"{Theme}/defaults").GetRawText(), Entry($"{Theme.ToUpperInvariant()}/defaults").GetRawText());
+  }
+
+  /// <summary>
   /// A whole table is too much for one answer: it is refused with a hint to the list. So is a missing key.
   /// </summary>
   [Fact]

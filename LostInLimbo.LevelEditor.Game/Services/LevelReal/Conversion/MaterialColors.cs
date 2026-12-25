@@ -10,20 +10,10 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// Colors of materials, for every realizer that draws them as colored surfaces. Engine-free: the shell turns colors into
 /// materials.
 /// </summary>
-/// <remarks>
-/// Besides the materials of a catalog, <see cref="CustomPrefix"/> followed by a <c>#rrggbb</c> color gives any color (used by
-/// the library's picture tool, so its maps look like its pictures).
-/// </remarks>
 public static class MaterialColors
 {
   /// <summary>Parameter of a catalog's material that holds its color, <c>#rrggbb</c>.</summary>
   public const string ColorParameter = "color";
-
-  /// <summary>
-  /// Start of a custom material key: followed by exactly <c>#rrggbb</c> (hex digits in either case), for example
-  /// <c>debug.fin.custom.#c3cad3</c>. Anything else after it is an unknown material.
-  /// </summary>
-  public const string CustomPrefix = "debug.fin.custom.";
 
   /// <summary>Color of a surface without a material, and of a material without a color: gray.</summary>
   public static readonly Color None = new(128, 128, 128);
@@ -40,7 +30,7 @@ public static class MaterialColors
   /// <param name="catalog">Catalog of the drawn world; null for one without materials.</param>
   /// <param name="materialKey">Material key; empty for none.</param>
   /// <returns>
-  /// The material's color, that of a custom key, or <see cref="None"/>; <see cref="LevelRealColors.Error"/> for an unknown
+  /// The material's color, or <see cref="None"/>; <see cref="LevelRealColors.Error"/> for an unknown
   /// material and for a color that is none.
   /// </returns>
   /// <exception cref="ArgumentNullException"><paramref name="materialKey"/> is null.</exception>
@@ -49,20 +39,8 @@ public static class MaterialColors
     ArgumentNullException.ThrowIfNull(materialKey);
     if (materialKey.Length == 0) return None;
 
-    string text;
-    if (catalog != null && catalog.Assets.Materials.TryGetValue(materialKey, out ThmMaterial? material))
-    {
-      if (!material.Params.TryGetValue(ColorParameter, out string? parameter)) return None;
-      text = parameter;
-    }
-    else if (materialKey.StartsWith(CustomPrefix, StringComparison.Ordinal))
-    {
-      text = materialKey[CustomPrefix.Length..];
-    }
-    else
-    {
-      return LevelRealColors.Error;
-    }
+    if (catalog == null || !catalog.Assets.Materials.TryGetValue(materialKey, out ThmMaterial? material)) return LevelRealColors.Error;
+    if (!material.Params.TryGetValue(ColorParameter, out string? text)) return None;
     return TryParse(text, out Color color) ? color : LevelRealColors.Error;
   }
 

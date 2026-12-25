@@ -49,7 +49,7 @@ public readonly record struct StairsMeasures(int StepCount, float HalfWidth, flo
 }
 
 /// <summary>
-/// Lays out a <c>debug.feat.stairs.straight</c> piece as solid steps filling its scaled box. Engine-free.
+/// Lays out the piece of a straight staircase as solid steps filling its scaled box. Engine-free.
 /// </summary>
 /// <remarks>
 /// Local frame, library axes (Z up): the pivot is the middle of the near end's bottom edge, on the lower floor; local
@@ -60,9 +60,6 @@ public readonly record struct StairsMeasures(int StepCount, float HalfWidth, flo
 /// </remarks>
 public static class StairsLayout
 {
-  /// <summary>Key of the only asset drawn as steps, the straight staircase of the debug catalog.</summary>
-  public const string Key = "debug.feat.stairs.straight";
-
   /// <summary>
   /// How far the last step's top lies below the floor it arrives at, meters, so the two do not z-fight where the stairs
   /// clip into the floor. At most half a riser, so the last step stays above the one before it.

@@ -676,7 +676,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <exception cref="InvalidOperationException">The realizer returned an unknown outcome.</exception>
   private void SpawnGroup(LilWorld world, LilMap map, Lazy<OpeningPieceIndex> openings, PieceGroup group, BuildCounts counts)
   {
-    var context = new RealizerContext(() => LevelChunkEntity(group), Meshes, Materials, world.Meta.Catalog, openings);
+    var context = new RealizerContext(() => LevelChunkEntity(group), Meshes, Materials, world.Meta.Catalog, openings, LogProblem);
     foreach (int pieceIndex in group.PieceIndices)
     {
       LilPiece piece = map.Pieces[pieceIndex];
@@ -1122,9 +1122,13 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
     var graphicsDevice = Require<IGraphicsDeviceService>().GraphicsDevice
       ?? throw new InvalidOperationException("LevelReal: the graphics device does not exist yet.");
-    _materials = new LevelMaterials(graphicsDevice, Require<ContentManager>(), problem => Log.Warning($"LevelReal: {problem}"));
+    _materials = new LevelMaterials(graphicsDevice, Require<ContentManager>(), LogProblem);
     return _materials;
   }
+
+  /// <summary>Logs a problem that doesn't keep the level from being drawn.</summary>
+  /// <param name="problem">What is wrong.</param>
+  private void LogProblem(string problem) => Log.Warning($"LevelReal: {problem}");
 
   /// <summary>
   /// Resolves a required engine service.

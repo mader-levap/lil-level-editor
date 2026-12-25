@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 public sealed record LadderParts(IReadOnlyList<LevelBox> Rails, IReadOnlyList<LevelBox> Rungs);
 
 /// <summary>
-/// Lays out a <c>debug.feat.ladder</c> piece as two rails with rungs. Engine-free.
+/// Lays out the piece of a ladder as two rails with rungs. Engine-free.
 /// </summary>
 /// <remarks>
 /// Local frame, library axes (Z up): the pivot is the bottom middle of the ladder's side at the wall, on the wall's
@@ -26,9 +26,6 @@ public sealed record LadderParts(IReadOnlyList<LevelBox> Rails, IReadOnlyList<Le
 /// </remarks>
 public static class LadderLayout
 {
-  /// <summary>Key of the only asset drawn as rails and rungs, the ladder of the debug catalog.</summary>
-  public const string Key = "debug.feat.ladder";
-
   /// <summary>Rail cross-section (width and depth), meters.</summary>
   public const float RailSize = 0.05f;
 

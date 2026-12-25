@@ -53,7 +53,7 @@ public sealed class SurfacePatternsTests
   public void Of_RoomFinishes_HaveTheirOwnPatterns()
   {
     // Act
-    string[] files = RoomFinishes.Select(key => SurfacePatterns.Of(key).File).ToArray();
+    string[] files = RoomFinishes.Select(key => SurfacePatterns.Of(key, null).File).ToArray();
 
     // Assert: One image each.
     Assert.Equal(["Wallpaper.png", "Ceiling.png", "FloorWood.png", "Roof.png", "Facade.png", "Fundament.png"], files);
@@ -67,7 +67,7 @@ public sealed class SurfacePatternsTests
   public void Of_FeatureSurfaces_HaveTheirOwnPatterns()
   {
     // Act + Assert: One image each.
-    Assert.Equal(["Concrete.png", "StairsEdge.png", "PaintedSteel.png", "PaintedRung.png"], FeatureSurfaces.Select(key => SurfacePatterns.Of(key).File));
+    Assert.Equal(["Concrete.png", "StairsEdge.png", "PaintedSteel.png", "PaintedRung.png"], FeatureSurfaces.Select(key => SurfacePatterns.Of(key, null).File));
   }
 
   /// <summary>
@@ -78,7 +78,7 @@ public sealed class SurfacePatternsTests
   public void Of_OpeningSurfaces_AreWoodInTheirColors()
   {
     // Act + Assert: Wood images, in the colors of the debug catalog.
-    Assert.Equal(["DoorWood.png", "DoorWood.png", "PaintedWood.png"], OpeningSurfaces.Select(key => SurfacePatterns.Of(key).File));
+    Assert.Equal(["DoorWood.png", "DoorWood.png", "PaintedWood.png"], OpeningSurfaces.Select(key => SurfacePatterns.Of(key, null).File));
     ThmCatalog catalog = DebugThemeCatalog.Create();
     Assert.Equal([new Color(90, 60, 35), new Color(125, 90, 58), new Color(200, 200, 200)], OpeningSurfaces.Select(key => SurfacePatterns.TintOf(key, catalog)));
   }
@@ -95,7 +95,7 @@ public sealed class SurfacePatternsTests
   public void Wood_GrainRunsToTheRight(string surfaceKey)
   {
     // Arrange
-    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
+    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey, null);
     MipmapLevel image = Read(pattern, EnPatternMap.Color);
     const int step = 4; // pixels
 
@@ -132,7 +132,7 @@ public sealed class SurfacePatternsTests
     // Act + Assert
     Assert.Equal(new Color(170, 160, 145), SurfacePatterns.TintOf(SurfacePatterns.FacadeKey, debug));
     Assert.Equal(new Color(1, 2, 3), SurfacePatterns.TintOf(SurfacePatterns.FacadeKey, other));
-    Assert.All([.. RoomFinishes, .. OpeningSurfaces, "", "debug.fin.custom.#c3cad3", "test.unknown"],
+    Assert.All([.. RoomFinishes, .. OpeningSurfaces, "", "test.unknown"],
                key => Assert.Equal(MaterialColors.Of(other, key), SurfacePatterns.TintOf(key, other)));
     Assert.Equal(new Color(150, 150, 150), SurfacePatterns.TintOf(SurfacePatterns.StairsKey, other));
   }
@@ -150,14 +150,14 @@ public sealed class SurfacePatternsTests
     // Act + Assert: The keys of the other tests.
     Assert.Equal((Edge, Rung), (SurfacePatterns.EdgeOf(SurfacePatterns.StairsKey), SurfacePatterns.RungOf(SurfacePatterns.LadderKey)));
     // Assert: The same patterns for any material, also for none.
-    Assert.All([TestCatalogs.Concrete, ""], key => Assert.Same(SurfacePatterns.Of(Edge), SurfacePatterns.Of(SurfacePatterns.EdgeOf(key))));
-    Assert.All([TestCatalogs.Concrete, ""], key => Assert.Same(SurfacePatterns.Of(Rung), SurfacePatterns.Of(SurfacePatterns.RungOf(key))));
+    Assert.All([TestCatalogs.Concrete, ""], key => Assert.Same(SurfacePatterns.Of(Edge, null), SurfacePatterns.Of(SurfacePatterns.EdgeOf(key), null)));
+    Assert.All([TestCatalogs.Concrete, ""], key => Assert.Same(SurfacePatterns.Of(Rung, null), SurfacePatterns.Of(SurfacePatterns.RungOf(key), null)));
     // Assert: In the debug catalog close to 104 gray. Concrete is (100, 110, 120).
     Assert.Equal(new Color(104, 104, 104), SurfacePatterns.TintOf(Edge, debug));
     Assert.Equal(new Color(69, 76, 83), SurfacePatterns.TintOf(SurfacePatterns.EdgeOf(TestCatalogs.Concrete), test));
     Assert.Equal(SurfacePatterns.TintOf(SurfacePatterns.LadderKey, debug), SurfacePatterns.TintOf(Rung, debug));
     Assert.Equal(new Color(160, 176, 192), SurfacePatterns.TintOf(SurfacePatterns.RungOf(TestCatalogs.Concrete), test));
-    Assert.Equal(Color.White, SurfacePatterns.TintOf(SurfacePatterns.RungOf("debug.fin.custom.#ffffff"), test));
+    Assert.Equal(Color.White, SurfacePatterns.TintOf(SurfacePatterns.RungOf("test.white"), TestCatalogs.WithParams("test.white", ("color", "#ffffff"))));
   }
 
   /// <summary>
@@ -172,7 +172,7 @@ public sealed class SurfacePatternsTests
 
     // Act + Assert: One pattern for any material, also for none, fitted to its rectangles.
     Assert.Equal(Panel, SurfacePatterns.PanelOf(SurfacePatterns.DoorKey));
-    Assert.All([SurfacePatterns.DoorKey, TestCatalogs.Concrete, ""], key => Assert.Equal(("DoorPanel.png", 0.0f), (SurfacePatterns.Of(SurfacePatterns.PanelOf(key)).File, SurfacePatterns.Of(SurfacePatterns.PanelOf(key)).SizeMetres)));
+    Assert.All([SurfacePatterns.DoorKey, TestCatalogs.Concrete, ""], key => Assert.Equal(("DoorPanel.png", 0.0f), (SurfacePatterns.Of(SurfacePatterns.PanelOf(key), null).File, SurfacePatterns.Of(SurfacePatterns.PanelOf(key), null).SizeMetres)));
 
     // Assert: A quarter lighter than the frame, and than (100, 110, 120).
     Assert.Equal(new Color(90, 60, 35), SurfacePatterns.TintOf(SurfacePatterns.DoorKey, debug));
@@ -188,7 +188,7 @@ public sealed class SurfacePatternsTests
   public void Panel_ContinuesAcrossItsEdges()
   {
     // Arrange
-    MipmapLevel image = Read(SurfacePatterns.Of(Panel), EnPatternMap.Color);
+    MipmapLevel image = Read(SurfacePatterns.Of(Panel, null), EnPatternMap.Color);
     int last = image.Width - 1;
     int Grey(int x, int y) => image.Pixels[y * image.Width + x].R;
 
@@ -212,7 +212,7 @@ public sealed class SurfacePatternsTests
   public void Ladder_IsPaintInItsColorWithSomeMetal(string surfaceKey)
   {
     // Arrange
-    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
+    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey, null);
     Color tint = SurfacePatterns.TintOf(surfaceKey, DebugThemeCatalog.Create());
     Color[] color = Read(pattern, EnPatternMap.Color).Pixels, metalness = Read(pattern, EnPatternMap.Metalness).Pixels;
 
@@ -237,7 +237,7 @@ public sealed class SurfacePatternsTests
   public void Ladder_PaintIsUneven()
   {
     // Arrange
-    SurfacePattern pattern = SurfacePatterns.Of(SurfacePatterns.LadderKey);
+    SurfacePattern pattern = SurfacePatterns.Of(SurfacePatterns.LadderKey, null);
     Color[] metalness = Read(pattern, EnPatternMap.Metalness).Pixels;
 
     // Act
@@ -260,7 +260,7 @@ public sealed class SurfacePatternsTests
   public void Strips_HaveWholeLines(string surfaceKey, float depth)
   {
     // Arrange
-    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey);
+    SurfacePattern pattern = SurfacePatterns.Of(surfaceKey, null);
     MipmapLevel image = Read(pattern, EnPatternMap.Color);
     float lines = pattern.SizeMetres / pattern.LineSpacing;
 
@@ -276,14 +276,136 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// No finish, any custom one and unknown ones get the plain pattern.
+  /// No finish and unknown ones get the plain pattern.
   /// </summary>
   [Theory]
   [InlineData("")]
-  [InlineData("debug.fin.custom.#c3cad3")]
-  [InlineData("debug.fin.custom.nonsense")]
   [InlineData("test.unknown")]
-  public void Of_OtherFinishes_ArePlain(string finishKey) => Assert.Same(SurfacePatterns.Plain, SurfacePatterns.Of(finishKey));
+  public void Of_OtherFinishes_ArePlain(string finishKey) => Assert.Same(SurfacePatterns.Plain, SurfacePatterns.Of(finishKey, null));
+
+  /// <summary>
+  /// A material that names a pattern gets it, whatever its key, also when the key is known for another one. The image's
+  /// brightness comes with it.
+  /// </summary>
+  /// <param name="materialKey">Key of the material.</param>
+  [Theory]
+  [InlineData("home.oak")]
+  [InlineData(SurfacePatterns.WallpaperKey)]
+  public void Of_MaterialNamingAPattern_HasIt(string materialKey)
+  {
+    // Arrange
+    ThmCatalog Naming(string name) => TestCatalogs.WithParams(materialKey, (SurfacePatterns.PatternParameter, name), ("color", "#0A141E"));
+
+    // Act + Assert: The very patterns of the debug catalog's materials.
+    Assert.Same(SurfacePatterns.Of(SurfacePatterns.WoodFloorKey, null), SurfacePatterns.Of(materialKey, Naming("wood.floor")));
+    Assert.Same(SurfacePatterns.Of(SurfacePatterns.LadderKey, null), SurfacePatterns.Of(materialKey, Naming("steel.painted")));
+    Assert.Same(SurfacePatterns.Of(SurfacePatterns.WoodFloorKey, null), SurfacePatterns.Of(SurfacePatterns.WoodFloorKey.ToUpperInvariant(), null));
+    Assert.Same(SurfacePatterns.Plain, SurfacePatterns.Of(materialKey, Naming("plain")));
+    Assert.All(SurfacePatterns.Names, name => Assert.Null(SurfacePatterns.ProblemOf(materialKey, Naming(name))));
+
+    // Assert: (10, 20, 30), 1.6 times as bright for steel.
+    Assert.Equal(new Color(10, 20, 30), SurfacePatterns.TintOf(materialKey, Naming("wood.floor")));
+    Assert.Equal(new Color(16, 32, 48), SurfacePatterns.TintOf(materialKey, Naming("steel.painted")));
+  }
+
+  /// <summary>
+  /// The debug catalog names no patterns, so all of its materials look as their keys say, and nothing is wrong with them.
+  /// </summary>
+  [Fact]
+  public void Of_DebugCatalog_FollowsTheKeys()
+  {
+    // Arrange
+    ThmCatalog debug = DebugThemeCatalog.Create();
+
+    // Act + Assert
+    Assert.All([.. RoomFinishes, .. FeatureSurfaces, .. OpeningSurfaces], key => Assert.Same(SurfacePatterns.Of(key, null), SurfacePatterns.Of(key, debug)));
+    Assert.All(debug.Assets.Materials.Keys, key => Assert.Null(SurfacePatterns.ProblemOf(key, debug)));
+  }
+
+  /// <summary>
+  /// A name nobody knows gives the plain pattern in its own size, and a problem that says which material and name it is.
+  /// </summary>
+  /// <param name="name">The name.</param>
+  [Theory]
+  [InlineData("marble")]
+  [InlineData("Wallpaper")]
+  [InlineData("")]
+  public void Of_UnknownName_IsPlainAndReported(string name)
+  {
+    // Arrange: A material whose key is known.
+    ThmCatalog catalog = TestCatalogs.WithParams(SurfacePatterns.WallpaperKey, (SurfacePatterns.PatternParameter, name), (SurfacePatterns.SizeParameter, "3"));
+
+    // Act
+    string? problem = SurfacePatterns.ProblemOf(SurfacePatterns.WallpaperKey, catalog);
+
+    // Assert
+    Assert.Same(SurfacePatterns.Plain, SurfacePatterns.Of(SurfacePatterns.WallpaperKey, catalog));
+    Assert.Contains($"{SurfacePatterns.WallpaperKey}: unknown pattern '{name}'", problem);
+  }
+
+  /// <summary>
+  /// A material can give its pattern another size, also without naming one. Lines grow with the image, so it still holds the
+  /// same number of them.
+  /// </summary>
+  [Fact]
+  public void Of_PatternSize_ResizesThePattern()
+  {
+    // Arrange
+    SurfacePattern wood = SurfacePatterns.Of(SurfacePatterns.DoorKey, null);
+    ThmCatalog named = TestCatalogs.WithParams("home.oak", (SurfacePatterns.PatternParameter, "wood"), (SurfacePatterns.SizeParameter, "2.5"));
+    ThmCatalog byKey = TestCatalogs.WithParams(SurfacePatterns.FacadeKey, (SurfacePatterns.SizeParameter, "0.5"));
+
+    // Act
+    SurfacePattern large = SurfacePatterns.Of("home.oak", named);
+
+    // Assert
+    Assert.Equal((wood.File, 2.5f, wood.Brightness), (large.File, large.SizeMetres, large.Brightness));
+    Assert.Equal(wood.SizeMetres / wood.LineSpacing, large.SizeMetres / large.LineSpacing, 1e-3f);
+    Assert.Equal(new SurfacePattern("Facade.png", 0.5f), SurfacePatterns.Of(SurfacePatterns.FacadeKey, byKey));
+    Assert.Null(SurfacePatterns.ProblemOf("home.oak", named));
+  }
+
+  /// <summary>
+  /// A size that is no number or out of range leaves the pattern in its own size and is reported.
+  /// </summary>
+  /// <param name="size">The size.</param>
+  [Theory]
+  [InlineData("")]
+  [InlineData("large")]
+  [InlineData("0")]
+  [InlineData("-1")]
+  [InlineData("0.01")]
+  [InlineData("16.5")]
+  [InlineData("1,5")]
+  [InlineData("NaN")]
+  [InlineData("Infinity")]
+  public void Of_WrongPatternSize_KeepsTheOwnSizeAndIsReported(string size)
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.WithParams("home.oak", (SurfacePatterns.PatternParameter, "wood"), (SurfacePatterns.SizeParameter, size));
+
+    // Act + Assert
+    Assert.Same(SurfacePatterns.Of(SurfacePatterns.DoorKey, null), SurfacePatterns.Of("home.oak", catalog));
+    Assert.Contains($"home.oak: pattern size '{size}'", SurfacePatterns.ProblemOf("home.oak", catalog));
+  }
+
+  /// <summary>
+  /// Parts keep their patterns, whatever the material names, but follow its color.
+  /// </summary>
+  [Fact]
+  public void Of_PartOfMaterialNamingAPattern_KeepsItsOwn()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.WithParams("home.oak", (SurfacePatterns.PatternParameter, "marble"), ("color", "#646464"));
+
+    // Act + Assert
+    foreach ((string part, string known) in new[] { (SurfacePatterns.EdgeOf("home.oak"), Edge), (SurfacePatterns.RungOf("home.oak"), Rung), (SurfacePatterns.PanelOf("home.oak"), Panel) })
+    {
+      Assert.Same(SurfacePatterns.Of(known, null), SurfacePatterns.Of(part, catalog));
+      Assert.Null(SurfacePatterns.ProblemOf(part, catalog));
+    }
+    Assert.Equal(new Color(69, 69, 69), SurfacePatterns.TintOf(SurfacePatterns.EdgeOf("home.oak"), catalog));
+  }
 
   /// <summary>
   /// Every size fits into a chunk a whole number of times. Only the panels of doors have none, as they are fitted.
@@ -291,10 +413,10 @@ public sealed class SurfacePatternsTests
   [Fact]
   public void All_SizesDivideAChunk()
   {
-    // Assert: All patterns are there, and each size divides a chunk.
-    Assert.Equal(RoomFinishes.Length + FeatureSurfaces.Length + OpeningSurfaces.Length + 2, SurfacePatterns.All.Count);
-    Assert.Equal([SurfacePatterns.Of(Panel)], SurfacePatterns.All.Where(pattern => pattern.SizeMetres == 0));
-    Assert.All(SurfacePatterns.All.Where(pattern => pattern != SurfacePatterns.Of(Panel)), pattern =>
+    // Assert: All patterns are there (also panels and the plain one, but door and threshold share one), and each size divides a chunk.
+    Assert.Equal(RoomFinishes.Length + FeatureSurfaces.Length + OpeningSurfaces.Length + 1, SurfacePatterns.All.Count);
+    Assert.Equal([SurfacePatterns.Of(Panel, null)], SurfacePatterns.All.Where(pattern => pattern.SizeMetres == 0));
+    Assert.All(SurfacePatterns.All.Where(pattern => pattern != SurfacePatterns.Of(Panel, null)), pattern =>
     {
       Assert.True(pattern.SizeMetres > 0, $"{pattern.File}: size {pattern.SizeMetres}.");
       Assert.True(ChunkSize % pattern.SizeMetres == 0, $"{pattern.File}: size {pattern.SizeMetres} doesn't divide {ChunkSize}.");
@@ -321,7 +443,7 @@ public sealed class SurfacePatternsTests
       Assert.True(image.Pixels.Distinct().Count() > 2, $"{pattern.File} has no pattern.");
       float brightness = MathUtil.SRgbToLinear(average.Pixels[0].R / (float)byte.MaxValue);
       // The brightness of the strip and the ladder belongs to their images; the ladder's color is checked above.
-      bool hasOwnBrightness = new[] { Edge, SurfacePatterns.LadderKey, Rung }.Any(key => pattern == SurfacePatterns.Of(key));
+      bool hasOwnBrightness = new[] { Edge, SurfacePatterns.LadderKey, Rung }.Any(key => pattern == SurfacePatterns.Of(key, null));
       Assert.True(hasOwnBrightness || brightness >= MinBrightness, $"{pattern.File} is too dark: {brightness:0.00}.");
     }
   }

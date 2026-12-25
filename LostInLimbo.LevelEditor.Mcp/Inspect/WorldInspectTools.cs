@@ -246,7 +246,7 @@ public sealed class WorldInspectTools
   public Task<string> CatalogEntry(
     [Description("Path of the entry: 'assets/<key>', 'materials/<key>', 'boundaryTypes/<key>', 'degeneration', '<theme>', or a part of one " +
                  "such as '<theme>/zones/<key>', '<theme>/subthemes/<key>', '<theme>/knobs/<knob>/<value>' or '<theme>/assets/0' (first include). " +
-                 "The key of an issue's subject is such a path.")] string key,
+                 "The key of an issue's subject is such a path. Upper and lower case make no difference in keys.")] string key,
     CancellationToken cancellationToken = default) =>
     _client.Get("catalog/entry", cancellationToken, ("key", key));
 
