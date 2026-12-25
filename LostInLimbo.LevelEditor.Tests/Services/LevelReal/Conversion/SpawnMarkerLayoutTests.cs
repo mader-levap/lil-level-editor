@@ -1,10 +1,9 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
-using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
-namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder;
+namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 
 /// <summary>
 /// Headless tests for <see cref="SpawnMarkerLayout"/>.

@@ -35,7 +35,7 @@ public interface ILevelRealService
   /// <param name="world">World to show.</param>
   /// <remarks>
   /// The realizer decides what each piece key looks like; a key it does not know is a magenta box. The debug overlay
-  /// (chunk boundaries, reservation boxes, area bounds with labels) is built every time and shown while
+  /// (chunk boundaries, reservation boxes, area bounds with labels, points of interest) is built every time and shown while
   /// <see cref="DebugOverlayVisible"/> is true.
   /// </remarks>
   /// <exception cref="ArgumentNullException"><paramref name="world"/> is null.</exception>
@@ -68,7 +68,8 @@ public interface ILevelRealService
   bool IsInSync { get; }
 
   /// <summary>
-  /// Whether the debug overlay (reservation boxes, chunk boundaries, area bounds and labels) is shown. False at start.
+  /// Whether the debug overlay (reservation boxes, chunk boundaries, area bounds and labels, points of
+  /// interest) is shown. False at start.
   /// </summary>
   /// <remarks>
   /// Set by the view toolbar's debug overlay toggle. Takes effect at once: the overlay of the last build is
@@ -77,8 +78,8 @@ public interface ILevelRealService
   bool DebugOverlayVisible { get; set; }
 
   /// <summary>
-  /// Which parts of the debug overlay (chunk borders, areas, reservations) are shown while it is visible. All parts
-  /// at start.
+  /// Which parts of the debug overlay (chunk borders, areas, reservations, points of interest) are shown while it is
+  /// visible. All parts at start.
   /// </summary>
   /// <remarks>
   /// Set by the view toolbar's overlay parts dropdown. Takes effect at once: the parts of the last build are attached
@@ -156,7 +157,7 @@ public interface ILevelRealService
 /// Hierarchy: <c>Level</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> → piece entities (a chunk entity is the unit
 /// of redrawing, see <see cref="ILevelRealService.Sync"/>); the debug overlay
 /// mirrors it once per part under <c>Level</c> → <c>Debug overlay</c> → <c>Chunk borders</c> / <c>Reservations</c> /
-/// <c>Areas</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> (areas: area entities). The overlay is attached only
+/// <c>Areas</c> / <c>POIs</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> (areas and POIs: their entities). The overlay is attached only
 /// while it is visible, each part root only while its part is shown (see <see cref="ILevelRealService.DebugOverlayParts"/>).
 /// </para>
 /// <para>
@@ -182,6 +183,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>Name of the overlay part root holding area wireframes.</summary>
   private const string AreasEntityName = "Areas";
+
+  /// <summary>Name of the overlay part root holding the markers of points of interest.</summary>
+  private const string PoisEntityName = "POIs";
 
   /// <summary>Most broken pieces described one by one in the log per build; the rest are only counted.</summary>
   private const int MaxReportedProblems = 5;
@@ -210,8 +214,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="Chunks">Chunks drawn (boundary wires).</param>
   /// <param name="Reservations">Reservation boxes drawn.</param>
   /// <param name="Areas">Area wireframes drawn.</param>
-  /// <param name="Problems">Reservations that could not be read (not drawn).</param>
-  private sealed record OverlayCounts(int Chunks, int Reservations, int Areas, IReadOnlyList<string> Problems);
+  /// <param name="Pois">Points of interest marked.</param>
+  /// <param name="Problems">Reservations and points of interest that could not be read (not drawn).</param>
+  private sealed record OverlayCounts(int Chunks, int Reservations, int Areas, int Pois, IReadOnlyList<string> Problems);
 
   /// <summary>Game services; the engine systems are resolved from them on first use.</summary>
   private readonly IServiceRegistry _services;
@@ -257,6 +262,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>Part root of area wireframes in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
   private Entity? _overlayAreas;
+
+  /// <summary>Part root of the markers of points of interest in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
+  private Entity? _overlayPois;
 
   /// <summary>Backing field of <see cref="OverlayLabels"/>.</summary>
   private IReadOnlyList<OverlayLabel> _overlayLabels = [];
@@ -450,6 +458,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _overlayChunkBorders = null;
     _overlayReservations = null;
     _overlayAreas = null;
+    _overlayPois = null;
     _spaceEntities.Clear();
     _chunkEntities.Clear();
     _chunkBounds.Clear();
@@ -657,7 +666,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>
   /// Spawns the pieces of one chunk group under a new chunk entity (registered for redrawing), through the realizer;
   /// broken pieces are reported and skipped, an unknown key is a magenta box, and no entity is made when nothing in
-  /// the group can be drawn. The chunk's bounds are kept for framing.
+  /// the group can be drawn. Points of interest are left to the debug overlay. The chunk's bounds are kept for framing.
   /// </summary>
   /// <param name="world">The world drawn.</param>
   /// <param name="map">Its map.</param>
@@ -671,6 +680,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     foreach (int pieceIndex in group.PieceIndices)
     {
       LilPiece piece = map.Pieces[pieceIndex];
+      if (PoiMarkers.IsPoi(map, piece)) continue; // drawn, or reported as broken, by the overlay
       string key = PieceKeys.Resolve(map, piece);
 
       // A transform Stride cannot use is reported like any other broken piece (known key or not).
@@ -789,8 +799,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>
   /// Builds the debug overlay of a map: the boundary wires of every chunk a live space has touched, the reservation
-  /// boxes (one translucent self-lit box with edge lines per reservation, at its world box), grouped like the pieces, and
-  /// the area wireframes, each part under its own part root; sets <see cref="OverlayLabels"/> to the area labels. Attaches it
+  /// boxes (one translucent self-lit box with edge lines per reservation, at its world box), grouped like the pieces,
+  /// the area wireframes and the markers of points of interest, each part under its own part root; sets <see cref="OverlayLabels"/> to the area labels. Attaches it
   /// to the root only while <see cref="DebugOverlayVisible"/> is true, and each part root to it only while
   /// <see cref="DebugOverlayParts"/> shows that part. Does not grow the camera bounds.
   /// </summary>
@@ -806,6 +816,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       _overlayChunkBorders = null;
       _overlayReservations = null;
       _overlayAreas = null;
+      _overlayPois = null;
     }
 
     ReservedBoxesResult reserved = ReservedBoxes.Collect(map);
@@ -814,8 +825,11 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     IReadOnlyList<AreaOverlayItem> areas = AreaOverlay.Collect(map);
     OverlayLabels = AreaLabelBuilder.Build(areas);
 
+    PoiMarkersResult pois = PoiMarkers.Collect(map);
+    string[] problems = [.. reserved.Problems, .. pois.Problems];
+
     // The early, areas-only steps have areas but no chunks yet.
-    if (chunks.Count == 0 && areas.Count == 0) return new OverlayCounts(0, 0, 0, reserved.Problems);
+    if (chunks.Count == 0 && areas.Count == 0 && pois.Markers.Count == 0) return new OverlayCounts(0, 0, 0, 0, problems);
 
     LevelMeshes meshes = Meshes();
     LevelMaterials materials = Materials();
@@ -829,6 +843,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     var chunkBorders = new Entity(ChunkBordersEntityName);
     var reservations = new Entity(ReservationsEntityName);
     var areaWires = new Entity(AreasEntityName);
+    var poiMarkers = new Entity(PoisEntityName);
     foreach (OverlayChunk overlayChunk in chunks)
     {
       LilPoint key = overlayChunk.ChunkKey;
@@ -848,14 +863,16 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     }
 
     SpawnAreaWireframes(areaWires, areas, meshes, materials);
+    SpawnPoiMarkers(poiMarkers, pois.Markers, meshes, materials);
 
     _overlayRoot = overlay;
     _overlayChunkBorders = chunkBorders;
     _overlayReservations = reservations;
     _overlayAreas = areaWires;
+    _overlayPois = poiMarkers;
     ApplyOverlayParts();
     if (_debugOverlayVisible) Root().AddChild(overlay);
-    return new OverlayCounts(chunks.Count, reserved.Boxes.Count, areas.Count, reserved.Problems);
+    return new OverlayCounts(chunks.Count, reserved.Boxes.Count, areas.Count, pois.Markers.Count, problems);
   }
 
   /// <summary>
@@ -884,6 +901,29 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
+  /// Spawns the marker of every point of interest under <c>Space {id}</c> of the POIs part root: so far the capsule and
+  /// arrow of a player spawn point.
+  /// </summary>
+  /// <param name="poisRoot">POIs part root of the overlay.</param>
+  /// <param name="markers">Markers from <see cref="PoiMarkers.Collect"/>.</param>
+  /// <param name="meshes">Shared meshes.</param>
+  /// <param name="materials">Material cache.</param>
+  private static void SpawnPoiMarkers(Entity poisRoot, IReadOnlyList<PoiMarker> markers, LevelMeshes meshes, LevelMaterials materials)
+  {
+    if (markers.Count == 0) return;
+    BoundingBox ignoredBounds = BoundingBox.Empty; // the overlay does not take part in camera framing
+    Material material = materials.Get(EnMaterialKind.Standard, LevelRealColors.PlayerSpawn);
+    foreach (PoiMarker marker in markers)
+    {
+      var entity = new Entity($"{marker.Key} #{marker.EntityId}");
+      SpawnOverlayMesh(entity, "Capsule", meshes.UnitCapsule, marker.Parts.Capsule, material, ref ignoredBounds);
+      SpawnOverlayMesh(entity, "Arrow shaft", meshes.UnitCylinder, marker.Parts.ArrowShaft, material, ref ignoredBounds);
+      SpawnOverlayMesh(entity, "Arrow head", meshes.UnitCone, marker.Parts.ArrowHead, material, ref ignoredBounds);
+      SpaceEntity(poisRoot, marker.SpaceId).AddChild(entity);
+    }
+  }
+
+  /// <summary>
   /// Attaches each part root of the current overlay to it while <see cref="DebugOverlayParts"/> shows that part, and
   /// detaches it otherwise. Does nothing before the first overlay is built.
   /// </summary>
@@ -893,6 +933,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     SetChildAttached(_overlayRoot, _overlayChunkBorders, _debugOverlayParts.ChunkBorders);
     SetChildAttached(_overlayRoot, _overlayReservations, _debugOverlayParts.Reservations);
     SetChildAttached(_overlayRoot, _overlayAreas, _debugOverlayParts.Areas);
+    SetChildAttached(_overlayRoot, _overlayPois, _debugOverlayParts.Pois);
   }
 
   /// <summary>
@@ -997,8 +1038,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     string logMsg = $"LevelReal: {kind} ({_chunkEntities.Count} chunks shown, realizer: {_realizer.Name});"
              + $"\ndrew {drawn};";
     if (unknown != "none" || problems.Count > 0) logMsg += $"\nunknown keys: {unknown}; broken: {problems.Count};";
-    logMsg += $"\noverlay: {overlay.Chunks} chunk(s), {overlay.Reservations} reservation(s), {overlay.Areas} area(s)";
-    if (overlay.Problems.Count > 0) logMsg += $", {overlay.Problems.Count} broken reservation(s)";
+    logMsg += $"\noverlay: {overlay.Chunks} chunk(s), {overlay.Reservations} reservation(s), {overlay.Areas} area(s), {overlay.Pois} POI(s)";
+    if (overlay.Problems.Count > 0) logMsg += $", {overlay.Problems.Count} broken";
     logMsg += ".";
 
     Log.Info(logMsg);

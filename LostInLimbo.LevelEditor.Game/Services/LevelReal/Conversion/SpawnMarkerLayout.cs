@@ -1,10 +1,9 @@
 using System;
-using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
-namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
 /// The parts of the spawn marker, each a placement of a shared unit mesh. Stride coordinates.
@@ -15,14 +14,11 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 public sealed record SpawnMarkerParts(LevelBox Capsule, LevelBox ArrowShaft, LevelBox ArrowHead);
 
 /// <summary>
-/// Lays out the spawn marker: a capsule filling the type box plus an arrow along the entity's facing
+/// Lays out the spawn marker of the debug overlay: a capsule filling the type box plus an arrow along the entity's facing
 /// (local +Y). Engine-free.
 /// </summary>
 public static class SpawnMarkerLayout
 {
-  /// <summary>Key of the only asset drawn as a spawn marker, the start spawn of the debug catalog.</summary>
-  public const string Key = "debug.ent.spawn.start";
-
   /// <summary>Height of the unit capsule mesh along its axis (two radii plus the length).</summary>
   public const float UnitCapsuleHeight = 2.0f;
 
@@ -59,7 +55,7 @@ public static class SpawnMarkerLayout
 
     // Capsule: its axis is Stride Y = library Z (up); scale the unit capsule to the box.
     var capsule = new LevelBox(
-      EntityLayout.LocalPoint(position, rotation, center),
+      LocalFrame.ToStridePoint(position, rotation, center),
       strideRotation,
       LevelCoordinates.ToStrideScale(new NumVector3(size.X, size.Y, size.Z / UnitCapsuleHeight)));
 
@@ -67,16 +63,16 @@ public static class SpawnMarkerLayout
     float z = min.Z + size.Z * ArrowHeightFraction;
     float tipY = max.Y + ArrowReach;
     float headBaseY = tipY - ArrowHeadLength;
-    Vector3 facing = EntityLayout.LocalDirection(rotation, NumVector3.UnitY);
+    Vector3 facing = LocalFrame.ToStrideDirection(rotation, NumVector3.UnitY);
     Quaternion alongFacing = Orientation.FromTo(Vector3.UnitY, facing);
 
     float shaftLength = headBaseY - center.Y;
     var shaft = new LevelBox(
-      EntityLayout.LocalPoint(position, rotation, new NumVector3(center.X, (center.Y + headBaseY) / 2.0f, z)),
+      LocalFrame.ToStridePoint(position, rotation, new NumVector3(center.X, (center.Y + headBaseY) / 2.0f, z)),
       alongFacing,
       new Vector3(ArrowShaftDiameter, shaftLength, ArrowShaftDiameter));
     var head = new LevelBox(
-      EntityLayout.LocalPoint(position, rotation, new NumVector3(center.X, headBaseY + ArrowHeadLength / 2.0f, z)),
+      LocalFrame.ToStridePoint(position, rotation, new NumVector3(center.X, headBaseY + ArrowHeadLength / 2.0f, z)),
       alongFacing,
       new Vector3(ArrowHeadDiameter, ArrowHeadLength, ArrowHeadDiameter));
 

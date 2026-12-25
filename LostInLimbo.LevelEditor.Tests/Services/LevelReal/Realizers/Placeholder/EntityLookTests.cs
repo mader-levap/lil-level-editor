@@ -1,3 +1,4 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
@@ -14,9 +15,9 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder
 public sealed class EntityLookTests
 {
   /// <summary>Reads the look of an asset's piece.</summary>
-  private static EntityLook Read(ThmCatalog catalog, string key, int variant = 0, bool hasLight = false)
+  private static EntityLook Read(ThmCatalog catalog, string key, int variant = 0, LightData? light = null)
   {
-    Assert.True(EntityLook.TryRead(new LilMap(), catalog, new LilPiece { Variant = variant }, catalog.Assets.Assets[key], hasLight, out EntityLook? look, out string? problem), problem);
+    Assert.True(EntityLook.TryRead(new LilMap(), catalog, new LilPiece { Variant = variant }, catalog.Assets.Assets[key], light, out EntityLook? look, out string? problem), problem);
     return look;
   }
 
@@ -66,13 +67,26 @@ public sealed class EntityLookTests
   }
 
   /// <summary>
-  /// An entity that gives light glows.
+  /// An entity that gives light glows. It has a facing tab only when it shines in one direction.
   /// </summary>
-  [Fact]
-  public void TryRead_WithLight_Glows()
+  /// <param name="key">Lamp.</param>
+  /// <param name="hasTab">Whether a tab is expected.</param>
+  [Theory]
+  [InlineData(TestCatalogs.LampKey, false)]
+  [InlineData(TestCatalogs.SpotLampKey, true)]
+  public void TryRead_WithLight_GlowsAndHasATabOnlyWithACone(string key, bool hasTab)
   {
-    // Act + Assert
-    Assert.Equal(EnMaterialKind.Emissive, Read(TestCatalogs.Surfaces(), TestCatalogs.LampKey, hasLight: true).Kind);
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.Surfaces();
+    Assert.True(LightReader.TryRead(new LilPiece(), catalog.Assets.Assets[key], out LightData? light, out string? problem), problem);
+    Assert.NotNull(light);
+
+    // Act
+    EntityLook look = Read(catalog, key, light: light);
+
+    // Assert
+    Assert.Equal(EnMaterialKind.Emissive, look.Kind);
+    Assert.True(look.Tab != null == hasTab, hasTab ? "It has no tab." : "It has a tab.");
   }
 
   /// <summary>
@@ -85,7 +99,7 @@ public sealed class EntityLookTests
     ThmCatalog catalog = TestCatalogs.Surfaces();
 
     // Act + Assert
-    Assert.False(EntityLook.TryRead(new LilMap(), catalog, new LilPiece { Variant = 2 }, catalog.Assets.Assets[TestCatalogs.ChairKey], false, out _, out string? problem), "Read.");
+    Assert.False(EntityLook.TryRead(new LilMap(), catalog, new LilPiece { Variant = 2 }, catalog.Assets.Assets[TestCatalogs.ChairKey], null, out _, out string? problem), "Read.");
     Assert.Contains("look 2", problem);
   }
 }

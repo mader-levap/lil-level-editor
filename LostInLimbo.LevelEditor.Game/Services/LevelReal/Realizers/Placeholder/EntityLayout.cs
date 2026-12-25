@@ -1,6 +1,5 @@
 using System;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
-using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
 
@@ -62,23 +61,4 @@ public static class EntityLayout
 
     return new EntityVisual(body, tab);
   }
-
-  /// <summary>
-  /// Converts a local point of the entity frame to Stride coordinates.
-  /// </summary>
-  /// <param name="position">Pivot, library frame.</param>
-  /// <param name="rotation">Rotation, library frame.</param>
-  /// <param name="local">Point in the entity's local frame.</param>
-  /// <returns>Stride position.</returns>
-  public static Vector3 LocalPoint(NumVector3 position, NumQuaternion rotation, NumVector3 local)
-    => LevelCoordinates.ToStridePosition(position + NumVector3.Transform(local, rotation));
-
-  /// <summary>
-  /// Converts a local direction of the entity frame to a Stride direction.
-  /// </summary>
-  /// <param name="rotation">Rotation, library frame.</param>
-  /// <param name="local">Direction in the entity's local frame.</param>
-  /// <returns>Stride direction.</returns>
-  public static Vector3 LocalDirection(NumQuaternion rotation, NumVector3 local)
-    => LevelCoordinates.ToStridePosition(NumVector3.Transform(local, rotation));
 }

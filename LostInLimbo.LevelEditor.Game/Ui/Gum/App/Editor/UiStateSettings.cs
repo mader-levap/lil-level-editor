@@ -37,6 +37,7 @@ public static class UiStateSettings
       DebugOverlayChunkBorders = debugOverlayParts.ChunkBorders,
       DebugOverlayAreas = debugOverlayParts.Areas,
       DebugOverlayReservations = debugOverlayParts.Reservations,
+      DebugOverlayPois = debugOverlayParts.Pois,
       Realizer = realizer,
       ScreenSpaceAmbientOcclusion = renderingEffects.ScreenSpaceAmbientOcclusion,
       Daylight = daylight,
@@ -76,6 +77,7 @@ public static class UiStateSettings
       ChunkBorders = settings.DebugOverlayChunkBorders,
       Areas = settings.DebugOverlayAreas,
       Reservations = settings.DebugOverlayReservations,
+      Pois = settings.DebugOverlayPois,
     };
   }
 

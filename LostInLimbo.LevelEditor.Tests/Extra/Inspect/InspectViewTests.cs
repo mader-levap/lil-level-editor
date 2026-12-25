@@ -44,20 +44,21 @@ public sealed class InspectViewTests
 
     // Assert: All settings as set, and the names of the realizers.
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
-    Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true""" +
+    Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true,"pois":true""" +
                  ""","realizer":"First","screenSpaceAo":true,"daylight":true,"realizers":["First","Second one"]}""", answer.Json);
   }
 
   /// <summary>Each parameter with its state after the change; everything else is as before.</summary>
-  public static TheoryData<string, string, bool, bool, bool, bool, string, bool, bool> SingleChanges => new()
+  public static TheoryData<string, string, bool, bool, bool, bool, bool, string, bool, bool> SingleChanges => new()
   {
-    { "debugOverlay", "true", true, true, true, true, "First", true, true },
-    { "chunkBorders", "false", false, false, true, true, "First", true, true },
-    { "areas", "false", false, true, false, true, "First", true, true },
-    { "reservations", "false", false, true, true, false, "First", true, true },
-    { "realizer", "second ONE", false, true, true, true, "Second one", true, true },
-    { "screenSpaceAo", "false", false, true, true, true, "First", false, true },
-    { "daylight", "false", false, true, true, true, "First", true, false },
+    { "debugOverlay", "true", true, true, true, true, true, "First", true, true },
+    { "chunkBorders", "false", false, false, true, true, true, "First", true, true },
+    { "areas", "false", false, true, false, true, true, "First", true, true },
+    { "reservations", "false", false, true, true, false, true, "First", true, true },
+    { "pois", "false", false, true, true, true, false, "First", true, true },
+    { "realizer", "second ONE", false, true, true, true, true, "Second one", true, true },
+    { "screenSpaceAo", "false", false, true, true, true, true, "First", false, true },
+    { "daylight", "false", false, true, true, true, true, "First", true, false },
   };
 
   /// <summary>
@@ -66,14 +67,14 @@ public sealed class InspectViewTests
   [Theory]
   [MemberData(nameof(SingleChanges))]
   public async Task SetView_OneValue_ChangesOnlyThat(
-    string name, string value, bool overlay, bool chunkBorders, bool areas, bool reservations, string realizer, bool ao, bool daylight)
+    string name, string value, bool overlay, bool chunkBorders, bool areas, bool reservations, bool pois, string realizer, bool ao, bool daylight)
   {
     // Act
     InspectResponse answer = await _editor.Send(_actions, "set-view", (name, value));
 
     // Assert: The services have it, and the answer is the new state.
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
-    var parts = new DebugOverlayParts { ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations };
+    var parts = new DebugOverlayParts { ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations, Pois = pois };
     Assert.Equal((overlay, parts, realizer, ao, daylight), State);
     Assert.Equal(answer.Json, (await _editor.Send(_actions, "view")).Json);
   }
@@ -86,7 +87,7 @@ public sealed class InspectViewTests
   {
     // Arrange: Nothing at its default.
     _editor.LevelReal.DebugOverlayVisible = true;
-    _editor.LevelReal.DebugOverlayParts = new DebugOverlayParts { ChunkBorders = false, Areas = false, Reservations = false };
+    _editor.LevelReal.DebugOverlayParts = new DebugOverlayParts { ChunkBorders = false, Areas = false, Reservations = false, Pois = false };
     _editor.LevelReal.SelectedRealizer = "Second one";
     _editor.RenderingEffects.Effects = new RenderingEffects { ScreenSpaceAmbientOcclusion = false };
     _editor.SceneLighting.IsDaylight = false;

@@ -41,6 +41,9 @@ public sealed record DatUiSettings
   /// <summary>Whether the debug overlay's reservation boxes were checked in the overlay parts dropdown.</summary>
   public bool DebugOverlayReservations { get; init; } = true;
 
+  /// <summary>Whether the debug overlay's points of interest were checked in the overlay parts dropdown.</summary>
+  public bool DebugOverlayPois { get; init; } = true;
+
   /// <summary>
   /// Name of the realizer selected in the view toolbar's realizer list. Null, or a name that no realizer has (any more),
   /// restores as the default realizer.

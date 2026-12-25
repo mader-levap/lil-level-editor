@@ -93,8 +93,8 @@ internal static class TestCatalogs
   /// <summary>Chair of wood with a variant of concrete, and two lamps: one shines in all directions, the other in a cone.</summary>
   public const string ChairKey = "test.chair", LampKey = "test.lamp", SpotLampKey = "test.lamp.spot";
 
-  /// <summary>Things with a shape of their own, which are known by the keys of the debug catalog.</summary>
-  public const string SpawnKey = SpawnMarkerLayout.Key, StairsKey = StairsLayout.Key, LadderKey = LadderLayout.Key;
+  /// <summary>The spawn point, and things with a shape of their own, which are known by the keys of the debug catalog.</summary>
+  public const string SpawnKey = "debug.ent.spawn.start", StairsKey = StairsLayout.Key, LadderKey = LadderLayout.Key;
 
   /// <summary>
   /// A catalog made by hand, with assets of every kind, and without a theme: enough to draw pieces with, but

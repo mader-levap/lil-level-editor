@@ -25,7 +25,7 @@ public sealed class InspectView : IInspectArea
     InspectRoute.Read(ViewRoute, "What the 3D view shows: debug overlay and its parts, realizer and those to choose from, " +
                                  "screen-space AO, daylight."),
     InspectRoute.Change(SetViewRoute, $"Changes what the 3D view shows. What isn't given stays. Answers like '{ViewRoute}'.",
-                        EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "realizer",
+                        EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "pois", "realizer",
                         "screenSpaceAo", "daylight"),
   ];
 
@@ -82,6 +82,7 @@ public sealed class InspectView : IInspectArea
       ChunkBorders = request.Bool("chunkBorders", parts.ChunkBorders),
       Areas = request.Bool("areas", parts.Areas),
       Reservations = request.Bool("reservations", parts.Reservations),
+      Pois = request.Bool("pois", parts.Pois),
     };
     string realizer = ReadRealizer(request);
     bool screenSpaceAo = request.Bool("screenSpaceAo", _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion);
@@ -116,7 +117,7 @@ public sealed class InspectView : IInspectArea
     ILevelRealService level = _host.LevelReal;
     return new DatInspectView(
       level.DebugOverlayVisible, level.DebugOverlayParts.ChunkBorders, level.DebugOverlayParts.Areas, level.DebugOverlayParts.Reservations,
-      level.SelectedRealizer, _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.SceneLighting.IsDaylight,
+      level.DebugOverlayParts.Pois, level.SelectedRealizer, _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.SceneLighting.IsDaylight,
       level.RealizerNames);
   }
 }

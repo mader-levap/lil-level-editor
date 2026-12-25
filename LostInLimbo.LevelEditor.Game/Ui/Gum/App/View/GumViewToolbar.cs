@@ -321,6 +321,8 @@ public sealed class GumViewToolbar
         on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { Areas = on }),
     new("Reservations", () => _levelReal.DebugOverlayParts.Reservations,
         on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { Reservations = on }),
+    new("POIs", () => _levelReal.DebugOverlayParts.Pois,
+        on => _levelReal.DebugOverlayParts = _levelReal.DebugOverlayParts with { Pois = on }),
   ];
 
   /// <summary>

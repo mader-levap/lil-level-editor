@@ -16,15 +16,15 @@ using Stride.Rendering.Lights;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 
 /// <summary>
-/// Realizer that draws everything as colored boxes (and the round parts of the spawn marker) from the shared unit meshes, by the
-/// kind of each piece's asset in the catalog of the drawn world. Colors are those of the asset's materials.
+/// Realizer that draws everything as colored boxes from the shared unit meshes, by the kind of each piece's asset in the catalog
+/// of the drawn world. Colors are those of the asset's materials.
 /// </summary>
 /// <remarks>
 /// Panels are two half-thickness boxes, half panels a thin one behind their surface, fillers one box; doors and windows the
 /// boxes of their parts and glass; seams, dressings and features the box of their asset; entities their type's box with a facing
-/// tab, or an open shelf. Three assets have a shape of their own and are known by their keys: the spawn marker, the straight
-/// staircase and the ladder. Any piece gives the light its asset describes. A world without a catalog can't tell what its pieces
-/// are, so all are unknown. A dark ambient light is kept while anything is drawn, so the lamps matter.
+/// tab, or an open shelf. Two assets have a shape of their own and are known by their keys: the straight staircase and the ladder.
+/// Any piece gives the light its asset describes. A world without a catalog can't tell what its pieces are, so all are unknown.
+/// A dark ambient light is kept while anything is drawn, so the lamps matter.
 /// </remarks>
 public sealed class PlaceholderRealizer : ILevelRealizer
 {
@@ -68,7 +68,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
   {
     if (context.Catalog == null || !context.TryGetAsset(key, out ThmAsset? asset)) return PieceRealization.Unknown;
-    if (!LightReader.TryRead(piece, asset, out LightData? light, out string? problem) || !TryDraw(context, map, pieceIndex, piece, key, asset, light != null, out problem))
+    if (!LightReader.TryRead(piece, asset, out LightData? light, out string? problem) || !TryDraw(context, map, pieceIndex, piece, key, asset, light, out problem))
       return PieceRealization.Broken(problem);
     if (light != null) SpawnLight(context, key, light);
     return PieceRealization.Drawn(KindOf(piece, asset));
@@ -114,10 +114,10 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <param name="piece">The piece.</param>
   /// <param name="key">Piece key.</param>
   /// <param name="asset">Its asset.</param>
-  /// <param name="hasLight">Whether it gives light.</param>
+  /// <param name="light">The light it gives; null when it gives none.</param>
   /// <param name="problem">Why the piece can't be drawn; otherwise null.</param>
   /// <returns>True when it was spawned.</returns>
-  private static bool TryDraw(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key, ThmAsset asset, bool hasLight, [NotNullWhen(false)] out string? problem)
+  private static bool TryDraw(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key, ThmAsset asset, LightData? light, [NotNullWhen(false)] out string? problem)
   {
     if (SurfacePieceReader.IsSurface(asset.Kind))
     {
@@ -128,7 +128,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     if (asset.Kind == EnThmAssetKind.Entity)
     {
       if (!EntityPieceReader.TryRead(map, piece, out EntityPieceData? entity, out problem)
-          || !EntityLook.TryRead(map, context.Catalog!, piece, asset, hasLight, out EntityLook? look, out problem)) return false; // drawn worlds have a catalog, see RealizePiece
+          || !EntityLook.TryRead(map, context.Catalog!, piece, asset, light, out EntityLook? look, out problem)) return false; // drawn worlds have a catalog, see RealizePiece
       SpawnEntityPiece(context, key, piece, entity, look);
       return true;
     }
@@ -304,7 +304,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   }
 
   /// <summary>
-  /// Spawns an entity piece: the spawn marker, an open shelf, or the type box with its facing tab.
+  /// Spawns an entity piece: an open shelf, or the type box, mostly with a facing tab.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key.</param>
@@ -313,20 +313,8 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <param name="look">Its colors.</param>
   private static void SpawnEntityPiece(RealizerContext context, string key, LilPiece piece, EntityPieceData data, EntityLook look)
   {
-    LevelMeshes meshes = context.Meshes;
     Material material = context.Materials.Get(look.Kind, look.Body);
     var entity = new Entity(NameOf(key, piece));
-
-    if (key == SpawnMarkerLayout.Key)
-    {
-      SpawnMarkerParts marker = SpawnMarkerLayout.Layout(piece.Position, piece.Rotation, data);
-      context.SpawnMesh(entity, "Capsule", meshes.UnitCapsule, LevelEntities.UnitCapsuleHalfExtent, marker.Capsule, material);
-      context.SpawnMesh(entity, "Arrow shaft", meshes.UnitCylinder, LevelEntities.UnitHalfExtent, marker.ArrowShaft, material);
-      context.SpawnMesh(entity, "Arrow head", meshes.UnitCone, LevelEntities.UnitHalfExtent, marker.ArrowHead, material);
-      LetLightOut(entity, look);
-      context.ChunkEntity.AddChild(entity);
-      return;
-    }
 
     if (ShelfLayout.IsShelf(data))
     {
@@ -343,7 +331,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
 
     EntityVisual visual = EntityLayout.Layout(piece.Position, piece.Rotation, data);
     context.SpawnBox(entity, "Body", visual.Body, material);
-    if (visual.FacingTab != null) context.SpawnBox(entity, "Tab", visual.FacingTab, context.Materials.Get(EnMaterialKind.Standard, look.Tab));
+    if (visual.FacingTab != null && look.Tab is { } tab) context.SpawnBox(entity, "Tab", visual.FacingTab, context.Materials.Get(EnMaterialKind.Standard, tab));
     LetLightOut(entity, look);
     context.ChunkEntity.AddChild(entity);
   }

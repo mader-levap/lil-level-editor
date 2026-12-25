@@ -17,4 +17,7 @@ public sealed record DebugOverlayParts
 
   /// <summary>Whether reservation boxes (translucent boxes with edge lines) are shown.</summary>
   public bool Reservations { get; init; } = true;
+
+  /// <summary>Whether points of interest are marked: so far the player spawn point.</summary>
+  public bool Pois { get; init; } = true;
 }

@@ -297,12 +297,13 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="ChunkBorders">Whether the overlay has chunk borders.</param>
 /// <param name="Areas">Whether the overlay has areas and their labels.</param>
 /// <param name="Reservations">Whether the overlay has reservations.</param>
+/// <param name="Pois">Whether the overlay has points of interest.</param>
 /// <param name="Realizer">Realizer that draws the level.</param>
 /// <param name="ScreenSpaceAo">Whether screen-space ambient occlusion is on.</param>
 /// <param name="Daylight">Whether there is daylight; otherwise the level lies in a dark void.</param>
 /// <param name="Realizers">Realizers to choose from.</param>
 public sealed record DatInspectView(
-  bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, string Realizer, bool ScreenSpaceAo, bool Daylight,
+  bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, bool Pois, string Realizer, bool ScreenSpaceAo, bool Daylight,
   IReadOnlyList<string> Realizers);
 
 /// <summary>Options in effect.</summary>

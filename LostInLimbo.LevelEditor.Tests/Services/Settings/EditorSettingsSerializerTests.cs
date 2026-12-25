@@ -368,6 +368,7 @@ public sealed class EditorSettingsSerializerTests
     Assert.True(result.Ui.DebugOverlayChunkBorders);
     Assert.True(result.Ui.DebugOverlayAreas);
     Assert.True(result.Ui.DebugOverlayReservations);
+    Assert.True(result.Ui.DebugOverlayPois);
   }
 
   /// <summary>
@@ -379,7 +380,7 @@ public sealed class EditorSettingsSerializerTests
     // Arrange: Settings with every part off.
     DatEditorSettings settings = DatEditorSettings.Default with
     {
-      Ui = new DatUiSettings { DebugOverlayChunkBorders = false, DebugOverlayAreas = false, DebugOverlayReservations = false },
+      Ui = new DatUiSettings { DebugOverlayChunkBorders = false, DebugOverlayAreas = false, DebugOverlayReservations = false, DebugOverlayPois = false },
     };
 
     // Act: Write, then read.
@@ -389,6 +390,7 @@ public sealed class EditorSettingsSerializerTests
     Assert.False(result.Ui.DebugOverlayChunkBorders);
     Assert.False(result.Ui.DebugOverlayAreas);
     Assert.False(result.Ui.DebugOverlayReservations);
+    Assert.False(result.Ui.DebugOverlayPois);
   }
 
   /// <summary>

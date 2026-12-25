@@ -1,3 +1,4 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using Stride.Engine;
@@ -20,7 +21,8 @@ public interface ILevelRealizer
 
   /// <summary>
   /// Draws one piece under <see cref="RealizerContext.ChunkEntity"/>, spawning through the context so its bounds
-  /// are kept. Must not touch the context when the piece is not drawn.
+  /// are kept. Must not touch the context when the piece is not drawn. Never called for the pieces of points of interest
+  /// (<see cref="PoiMarkers"/>), which the debug overlay draws.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="map">The map.</param>

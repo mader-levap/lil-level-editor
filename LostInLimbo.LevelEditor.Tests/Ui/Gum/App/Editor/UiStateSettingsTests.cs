@@ -45,16 +45,18 @@ public sealed class UiStateSettingsTests
   /// <param name="chunkBorders">Chunk borders part.</param>
   /// <param name="areas">Areas part.</param>
   /// <param name="reservations">Reservations part.</param>
+  /// <param name="pois">Points of interest part.</param>
   [Theory]
-  [InlineData(true, true, true)]
-  [InlineData(false, true, true)]
-  [InlineData(true, false, true)]
-  [InlineData(true, true, false)]
-  [InlineData(false, false, false)]
-  public void CaptureThenRestore_KeepsDebugOverlayParts(bool chunkBorders, bool areas, bool reservations)
+  [InlineData(true, true, true, true)]
+  [InlineData(false, true, true, true)]
+  [InlineData(true, false, true, true)]
+  [InlineData(true, true, false, true)]
+  [InlineData(true, true, true, false)]
+  [InlineData(false, false, false, false)]
+  public void CaptureThenRestore_KeepsDebugOverlayParts(bool chunkBorders, bool areas, bool reservations, bool pois)
   {
     // Arrange: Parts to save.
-    var parts = new DebugOverlayParts { ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations };
+    var parts = new DebugOverlayParts { ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations, Pois = pois };
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts, FirstRealizer,

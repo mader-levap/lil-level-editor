@@ -22,6 +22,9 @@ public static class LevelRealColors
   /// </summary>
   public static readonly Color Reservation = new(255, 95, 176);
 
+  /// <summary>Color of the debug overlay's marker of the player spawn point: green.</summary>
+  public static readonly Color PlayerSpawn = new(60, 220, 60);
+
   /// <summary>
   /// Colors of the debug overlay's area wireframes and label rows by area depth (root first), cycled for deeper
   /// areas: cyan, yellow, lime, orange, violet.
