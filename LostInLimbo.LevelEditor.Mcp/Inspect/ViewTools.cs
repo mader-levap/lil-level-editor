@@ -30,7 +30,7 @@ public sealed class ViewTools
   [McpServerTool(Name = "view", ReadOnly = true), Description(
     "What the 3D view of the running editor shows: debug overlay and its parts (chunk borders, areas with labels, reservations, " +
     "points of interest), " +
-    "the realizer that draws the level and the realizers to choose from, screen-space ambient occlusion, and daylight or dark void.")]
+    "the realizer that draws the level and the realizers to choose from, screen-space ambient occlusion, and the scene lighting.")]
   public Task<string> View(CancellationToken cancellationToken = default) => _client.Get("view", cancellationToken);
 
   /// <summary>Changes what the view shows.</summary>
@@ -41,7 +41,7 @@ public sealed class ViewTools
   /// <param name="pois">Points of interest in the overlay.</param>
   /// <param name="realizer">Realizer.</param>
   /// <param name="screenSpaceAo">Screen-space ambient occlusion.</param>
-  /// <param name="daylight">Daylight.</param>
+  /// <param name="sceneLighting">Scene lighting.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "set_view", ReadOnly = false, Destructive = false, Idempotent = true), Description(
@@ -56,9 +56,10 @@ public sealed class ViewTools
     [Description("Whether the overlay marks points of interest: so far the player spawn point, which is seen nowhere else.")] bool? pois = null,
     [Description("Name of the realizer that draws the level, one of 'realizers' in view. The level is drawn again.")] string? realizer = null,
     [Description("Whether screen-space ambient occlusion darkens corners.")] bool? screenSpaceAo = null,
-    [Description("true for daylight, false for a dark void in which only the level's own lights shine.")] bool? daylight = null,
+    [Description("What surrounds the level: Daylight (sky and sun), Darkbox (a dark void) or Bloodbox (a bloody red sky). In the last two " +
+                 "only the level's own lights shine.")] string? sceneLighting = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("set-view", cancellationToken, ("debugOverlay", Text(debugOverlay)), ("chunkBorders", Text(chunkBorders)),
                  ("areas", Text(areas)), ("reservations", Text(reservations)), ("pois", Text(pois)), ("realizer", realizer),
-                 ("screenSpaceAo", Text(screenSpaceAo)), ("daylight", Text(daylight)));
+                 ("screenSpaceAo", Text(screenSpaceAo)), ("sceneLighting", sceneLighting));
 }

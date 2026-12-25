@@ -45,7 +45,7 @@ public sealed record DatUiSettings
   public bool DebugOverlayPois { get; init; } = true;
 
   /// <summary>
-  /// Name of the realizer selected in the view toolbar's realizer list. Null, or a name that no realizer has (any more),
+  /// Name of the realizer selected in the view toolbar. Null, or a name that no realizer has (any more),
   /// restores as the default realizer.
   /// </summary>
   public string? Realizer { get; init; }
@@ -53,8 +53,11 @@ public sealed record DatUiSettings
   /// <summary>Whether screen-space ambient occlusion was checked in the rendering effects dropdown.</summary>
   public bool ScreenSpaceAmbientOcclusion { get; init; } = true;
 
-  /// <summary>Whether the view toolbar's daylight toggle was on; otherwise the level lay in a dark void.</summary>
-  public bool Daylight { get; init; } = true;
+  /// <summary>
+  /// Name of the scene lighting selected in the view toolbar, kept as text like <see cref="OpenOverlay"/>. Null, or a name that no
+  /// scene lighting has (any more), restores as daylight.
+  /// </summary>
+  public string? SceneLighting { get; init; }
 
   #endregion
 }

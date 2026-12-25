@@ -47,11 +47,11 @@ public static class GumIcons
   public const string Eye = "Other/Eye.png";
   /// <summary>Dropdown arrow icon (opens a toolbar dropdown, such as the debug overlay parts).</summary>
   public const string Dropdown = "Other/Dropdown.png";
-  /// <summary>Brick wall icon (opens the list of realizers).</summary>
+  /// <summary>Brick wall icon (goes to the next realizer).</summary>
   public const string Bricks = "Other/Bricks.png";
   /// <summary>Ball with a shadow icon (opens the rendering effects dropdown).</summary>
   public const string Effects = "Other/Effects.png";
-  /// <summary>Lightbulb icon (daylight toggle).</summary>
+  /// <summary>Lightbulb icon (goes to the next scene lighting).</summary>
   public const string Lightbulb = "Other/Lightbulb.png";
 
   /// <summary>

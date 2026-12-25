@@ -47,7 +47,7 @@ public sealed class InspectHost
   /// <summary>Gets the effects on the finished 3D image.</summary>
   public required IRenderingEffectsService RenderingEffects { get; init; }
 
-  /// <summary>Gets the switch between daylight and dark void.</summary>
+  /// <summary>Gets the switch of the scene lighting.</summary>
   public required ISceneLightingService SceneLighting { get; init; }
 
   /// <summary>Gets the options of the Options panel.</summary>

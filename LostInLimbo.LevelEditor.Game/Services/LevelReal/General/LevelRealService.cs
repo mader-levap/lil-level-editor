@@ -95,7 +95,7 @@ public interface ILevelRealService
   /// Name of the realizer that draws the level, one of <see cref="RealizerNames"/>. The first of them at start.
   /// </summary>
   /// <remarks>
-  /// Set by the view toolbar's realizer list. Takes effect at once: the world that is shown is drawn again as a whole,
+  /// Set by the view toolbar's realizers button and its list. Takes effect at once: the world that is shown is drawn again as a whole,
   /// also while a run goes on; the camera stays where it is. With nothing shown, it holds from the next draw on.
   /// </remarks>
   /// <exception cref="ArgumentNullException">The value set is null.</exception>

@@ -8,6 +8,7 @@ Hierarchy:
     RootParts:
         - ref!! 465e7984-7938-4f32-89e6-cb3f1b0ead5f
         - ref!! 5d0c3f0e-8f0b-4c58-9a51-3b7c2f7a6e14
+        - ref!! d6a1f63d-154c-4d02-aa55-f690332b6580
         - ref!! a19ed5d8-ddbf-4677-873a-2e4bfc04ee44
         - ref!! 1716d2c8-b130-41e1-b4f3-43c719853068
         - ref!! a4d74fdb-2dd5-4c22-8245-927040222ce4
@@ -73,6 +74,21 @@ Hierarchy:
                         Id: c9f2a7b4-36e1-4d85-9e0a-7f4b18d6c253
                         Enabled: false
                         Texture: f24247e2-3245-4c27-93c0-9e5e262afa02:Scenes/MainScene/Darkbox texture
+        -   Folder: World
+            Entity:
+                Id: d6a1f63d-154c-4d02-aa55-f690332b6580
+                Name: Bloodbox
+                Components:
+                    54aa1dadb303417181dfa9fda6b48a64: !TransformComponent
+                        Id: 73643667-4a84-44d9-8376-8188f7a9316a
+                        Position: {X: 0.0, Y: 2.0, Z: -2.0}
+                        Rotation: {X: 0.0, Y: 0.0, Z: 0.0, W: 1.0}
+                        Scale: {X: 1.0, Y: 1.0, Z: 1.0}
+                        Children: {}
+                    565026c0c3d845d98117b8bed55bcb6f: !BackgroundComponent
+                        Id: fb74b26d-ed6d-4fd8-8bfe-3026a97f12cb
+                        Enabled: false
+                        Texture: 358b9c91-2880-4b7a-812a-a97701833981:Scenes/MainScene/Bloodbox texture
         -   Folder: Extra
             Entity:
                 Id: 7bd4acb7-eb23-4227-8948-9d002f9c7e80

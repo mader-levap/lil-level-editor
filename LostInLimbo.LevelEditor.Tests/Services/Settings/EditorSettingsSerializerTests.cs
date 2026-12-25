@@ -460,32 +460,37 @@ public sealed class EditorSettingsSerializerTests
   }
 
   /// <summary>
-  /// Verifies that a UI section without the daylight toggle (files from older builds) gives daylight.
+  /// Verifies that a UI section without the scene lighting, or with the on/off value of older builds, names none, so that daylight
+  /// is used.
   /// </summary>
-  [Fact]
-  public void Deserialize_MissingDaylight_IsOn()
+  /// <param name="json">Settings file.</param>
+  [Theory]
+  [InlineData("""{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true } }""")]
+  [InlineData("""{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true, "daylight": false } }""")]
+  public void Deserialize_MissingSceneLighting_IsNull(string json)
   {
-    // Arrange: A UI section written before the toggle existed.
-    const string json = """{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true } }""";
+    // Act
+    DatUiSettings ui = EditorSettingsSerializer.Deserialize(json).Ui;
 
-    // Act + Assert: On.
-    Assert.True(EditorSettingsSerializer.Deserialize(json).Ui.Daylight);
+    // Assert: None, and the rest of the section is read.
+    Assert.Null(ui.SceneLighting);
+    Assert.True(ui.DebugOverlayVisible);
   }
 
   /// <summary>
-  /// Verifies that the dark void survives a save and a load.
+  /// Verifies that the scene lighting survives a save and a load.
   /// </summary>
   [Fact]
-  public void SerializeThenDeserialize_DaylightOff_Kept()
+  public void SerializeThenDeserialize_SceneLighting_Kept()
   {
     // Arrange
-    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { Daylight = false } };
+    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { SceneLighting = "Bloodbox" } };
 
     // Act: Write, then read.
     DatEditorSettings result = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(settings));
 
-    // Assert: Still off.
-    Assert.False(result.Ui.Daylight);
+    // Assert: The same name.
+    Assert.Equal("Bloodbox", result.Ui.SceneLighting);
   }
 
   /// <summary>

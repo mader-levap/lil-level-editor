@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
+using LostInLimbo.LevelEditor.Services.Lighting;
 
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
@@ -23,10 +24,10 @@ public sealed class InspectView : IInspectArea
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
     InspectRoute.Read(ViewRoute, "What the 3D view shows: debug overlay and its parts, realizer and those to choose from, " +
-                                 "screen-space AO, daylight."),
+                                 "screen-space AO, scene lighting."),
     InspectRoute.Change(SetViewRoute, $"Changes what the 3D view shows. What isn't given stays. Answers like '{ViewRoute}'.",
                         EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "pois", "realizer",
-                        "screenSpaceAo", "daylight"),
+                        "screenSpaceAo", "sceneLighting"),
   ];
 
   /// <summary>Way to the game thread.</summary>
@@ -86,13 +87,13 @@ public sealed class InspectView : IInspectArea
     };
     string realizer = ReadRealizer(request);
     bool screenSpaceAo = request.Bool("screenSpaceAo", _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion);
-    bool daylight = request.Bool("daylight", _host.SceneLighting.IsDaylight);
+    EnSceneLighting sceneLighting = request.Choice<EnSceneLighting>("sceneLighting") ?? _host.SceneLighting.Lighting;
 
     level.DebugOverlayVisible = debugOverlay;
     level.DebugOverlayParts = parts;
     level.SelectedRealizer = realizer;
     _host.RenderingEffects.Effects = _host.RenderingEffects.Effects with { ScreenSpaceAmbientOcclusion = screenSpaceAo };
-    _host.SceneLighting.IsDaylight = daylight;
+    _host.SceneLighting.Lighting = sceneLighting;
   }
 
   /// <summary>
@@ -117,7 +118,7 @@ public sealed class InspectView : IInspectArea
     ILevelRealService level = _host.LevelReal;
     return new DatInspectView(
       level.DebugOverlayVisible, level.DebugOverlayParts.ChunkBorders, level.DebugOverlayParts.Areas, level.DebugOverlayParts.Reservations,
-      level.DebugOverlayParts.Pois, level.SelectedRealizer, _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.SceneLighting.IsDaylight,
+      level.DebugOverlayParts.Pois, level.SelectedRealizer, _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.SceneLighting.Lighting,
       level.RealizerNames);
   }
 }

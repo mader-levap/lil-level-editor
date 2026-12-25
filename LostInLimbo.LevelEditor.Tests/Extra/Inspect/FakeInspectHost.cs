@@ -78,7 +78,7 @@ internal sealed class FakeInspectHost
   /// <summary>Rendering effects.</summary>
   public FakeRenderingEffects RenderingEffects { get; } = new();
 
-  /// <summary>Daylight or dark void.</summary>
+  /// <summary>Scene lighting.</summary>
   public FakeSceneLighting SceneLighting { get; } = new();
 
   /// <summary>Options; the real service, which needs no engine.</summary>
@@ -221,7 +221,7 @@ internal sealed class FakeRenderingEffects : IRenderingEffectsService
 internal sealed class FakeSceneLighting : ISceneLightingService
 {
   /// <inheritdoc />
-  public bool IsDaylight { get; set; } = true;
+  public EnSceneLighting Lighting { get; set; } = EnSceneLighting.Daylight;
 }
 
 /// <summary>

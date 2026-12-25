@@ -207,6 +207,26 @@ public static class GumUiFactory
   }
 
   /// <summary>
+  /// Gives a button a tooltip whose text can change, also while it is shown. Replaces the button's usual tooltip.
+  /// </summary>
+  /// <param name="button">Button.</param>
+  /// <param name="getText">
+  /// Gives the text; asked when the tooltip opens, and every <see cref="ToolTipService.RefreshInterval"/> (set when Gum is
+  /// initialized) while it is open.
+  /// </param>
+  /// <remarks>
+  /// Don't set <c>ToolTip</c> of the button afterwards: Gum would prefer that one.
+  /// </remarks>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static void SetLiveToolTip(ButtonBase button, Func<string?> getText)
+  {
+    ArgumentNullException.ThrowIfNull(button);
+    ArgumentNullException.ThrowIfNull(getText);
+    button.ToolTip = null;
+    ToolTipService.SetToolTip(button.Visual, getText);
+  }
+
+  /// <summary>
   /// Changes the icon and tooltip of a button created by <see cref="CreateIconButton"/> or
   /// <see cref="CreateIconToggleButton"/>. A missing icon file is logged and the icon is kept.
   /// </summary>

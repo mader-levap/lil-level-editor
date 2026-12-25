@@ -63,7 +63,7 @@ public sealed class UiMain : SyncScript
   /// <summary>Gum machinima overlay; null until the Gum UI is built.</summary>
   private GumMachinimaPanel? _gumMachinimaPanel;
 
-  /// <summary>View toolbar (debug overlay, realizer, rendering effects and daylight buttons); null until the Gum UI is built.</summary>
+  /// <summary>View toolbar (debug overlay, rendering effects, realizer and scene lighting buttons); null until the Gum UI is built.</summary>
   private GumViewToolbar? _viewToolbar;
 
   /// <summary>Keyboard shortcuts (Esc, Enter, F5, Ctrl+D); null until the Gum UI is built.</summary>
@@ -87,7 +87,7 @@ public sealed class UiMain : SyncScript
   /// <summary>Rendering effects of the 3D view; null until the Gum UI is built.</summary>
   private IRenderingEffectsService? _renderingEffectsService;
 
-  /// <summary>Daylight or dark void; null until the UI is built.</summary>
+  /// <summary>Scene lighting; null until the UI is built.</summary>
   private ISceneLightingService? _sceneLightingService;
 
   /// <summary>User options; null until the Gum UI is built. Restored from the settings file at startup, saved on Apply.</summary>
@@ -182,7 +182,7 @@ public sealed class UiMain : SyncScript
       LevelGen = _gumLevelGenPanel?.CaptureSettings() ?? _loadedSettings.LevelGen,
       Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible,
                                    _levelRealService.DebugOverlayParts, _levelRealService.SelectedRealizer,
-                                   _renderingEffectsService.Effects, _sceneLightingService.IsDaylight),
+                                   _renderingEffectsService.Effects, _sceneLightingService.Lighting),
       Options = _optionsService?.Current ?? _loadedSettings.Options,
       Window = _windowService?.CapturePlacement() ?? _loadedSettings.Window,
       Camera = _camera?.CapturePose(_loadedSettings.Camera) ?? _loadedSettings.Camera,
@@ -243,7 +243,7 @@ public sealed class UiMain : SyncScript
     levelRealService.DebugOverlayParts = UiStateSettings.RestoreDebugOverlayParts(_loadedSettings.Ui);
     levelRealService.SelectedRealizer = UiStateSettings.RestoreRealizer(_loadedSettings.Ui, levelRealService.RealizerNames);
     renderingEffectsService.Effects = UiStateSettings.RestoreRenderingEffects(_loadedSettings.Ui);
-    sceneLightingService.IsDaylight = _loadedSettings.Ui.Daylight;
+    sceneLightingService.Lighting = UiStateSettings.RestoreSceneLighting(_loadedSettings.Ui);
 
     // Camera pose of the last session, applied as soon as the camera exists (see Update).
     _camera = new UiCameraHandling(SceneSystem, machinima, _loadedSettings.Camera);

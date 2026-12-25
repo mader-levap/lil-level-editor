@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Gum;
+using Gum.Forms.Controls;
 using LostInLimbo.LevelEditor.Extra.Inspect;
 using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 using LostInLimbo.LevelEditor.Extra.Machinima.Library;
@@ -36,6 +37,9 @@ namespace LostInLimbo.LevelEditor.Main;
 /// <remarks>The Gum UI itself is built later by the <c>UiMain</c> script.</remarks>
 public sealed class LostInLimboEditor : Game
 {
+  /// <summary>How often an open tooltip asks for its text again, if that can change (<see cref="GumUiFactory.SetLiveToolTip"/>).</summary>
+  private static readonly TimeSpan LiveToolTipInterval = TimeSpan.FromMilliseconds(100);
+
   /// <summary>Folder of the editor's per-user data, under the user's local application data.</summary>
   private static readonly string[] UserDataFolders = ["LostInLimbo", "LevelEditor"];
 
@@ -192,7 +196,7 @@ public sealed class LostInLimboEditor : Game
     // Post effects of the 3D view. The compositor isn't loaded yet; UiMain sets the saved effects once the UI is built.
     var renderingEffects = new RenderingEffectsService(() => SceneSystem.GraphicsCompositor?.Game);
     Services.AddService<IRenderingEffectsService>(renderingEffects);
-    // Daylight or dark void; UiMain sets the saved choice, too.
+    // Daylight, darkbox or bloodbox; UiMain sets the saved choice, too.
     var sceneLighting = new SceneLightingService(() => SceneSystem.SceneInstance?.RootScene, () => SceneSystem.GraphicsCompositor?.Game);
     Services.AddService<ISceneLightingService>(sceneLighting);
 
@@ -307,6 +311,7 @@ public sealed class LostInLimboEditor : Game
     _screenshots.AddAfterUi(SceneSystem.GraphicsCompositor);
 #endif
     GumService.Default.UseKeyboardDefaults();
+    ToolTipService.RefreshInterval = LiveToolTipInterval;
     // Theme must be applied before any Forms control is created (UiMain builds the UI later).
     EditorTheme.Apply(EditorPalette.Default);
     if (Services.GetService<IOptionsService>() is { } options && Services.GetService<IWindowService>() is { } window)

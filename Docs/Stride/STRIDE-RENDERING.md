@@ -118,7 +118,7 @@ new LightComponent { Type = new LightAmbient { Color = new ColorRgbProvider(Colo
   - A lamp's body casts no shadows, as its bulb often lies inside it. Pieces that aren't entities keep casting them; a light inside the box of such an asset casts none (`LightReader`).
   - Cost, measured at 1920 × 1080 in one room: 0.4 to 0.8 ms per frame for each lamp. Size, filter and bias make no difference.
 - The compositor already has `LightClusteredPointSpotGroupRenderer` and the point, spot and ambient renderers. A room-sized number of lamps needs no change.
-- **Scene lighting:** the scene's sky light and sun are on in daylight and off in the dark void, where only the level's lamps and its weak ambient light are left. `SceneLightingService` (`Services/Lighting/`) switches them, together with the background and the exposure.
+- **Scene lighting:** the scene's sky light and sun are on in daylight and off in the dark void (Darkbox) and under the bloody red sky (Bloodbox), where only the level's lamps and its weak ambient light are left. `SceneLightingService` (`Services/Lighting/`) switches them, together with the background and the exposure.
 - **Switching a background:** Stride draws the first enabled `BackgroundComponent` it finds, so of several in a scene only one may be enabled.
 
 ### Exposure

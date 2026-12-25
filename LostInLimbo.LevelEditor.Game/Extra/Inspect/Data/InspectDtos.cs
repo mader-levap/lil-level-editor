@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
+using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Services.SystemInfo.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
@@ -300,11 +301,11 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="Pois">Whether the overlay has points of interest.</param>
 /// <param name="Realizer">Realizer that draws the level.</param>
 /// <param name="ScreenSpaceAo">Whether screen-space ambient occlusion is on.</param>
-/// <param name="Daylight">Whether there is daylight; otherwise the level lies in a dark void.</param>
+/// <param name="SceneLighting">Scene lighting.</param>
 /// <param name="Realizers">Realizers to choose from.</param>
 public sealed record DatInspectView(
-  bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, bool Pois, string Realizer, bool ScreenSpaceAo, bool Daylight,
-  IReadOnlyList<string> Realizers);
+  bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, bool Pois, string Realizer, bool ScreenSpaceAo,
+  EnSceneLighting SceneLighting, IReadOnlyList<string> Realizers);
 
 /// <summary>Options in effect.</summary>
 /// <param name="MouseSensitivityX">Multiplier of the horizontal mouse-look speed.</param>

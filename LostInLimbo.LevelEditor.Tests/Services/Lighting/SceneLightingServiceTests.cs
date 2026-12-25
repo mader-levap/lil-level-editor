@@ -18,7 +18,7 @@ public sealed class SceneLightingServiceTests
 
   #region Helpers
 
-  /// <summary>A scene like the app's: sky, sun, dark background, and a level with a lamp.</summary>
+  /// <summary>A scene like the app's: sky, sun, dark and bloody backgrounds, and a level with a lamp.</summary>
   private sealed class TestView
   {
     /// <summary>Background of the sky.</summary>
@@ -32,6 +32,9 @@ public sealed class SceneLightingServiceTests
 
     /// <summary>Background of the dark void, off as in the scene asset.</summary>
     public BackgroundComponent Dark { get; } = new() { Enabled = false };
+
+    /// <summary>Background of the bloody red sky, off as in the scene asset.</summary>
+    public BackgroundComponent Blood { get; } = new() { Enabled = false };
 
     /// <summary>A lamp of the level.</summary>
     public LightComponent Lamp { get; } = new() { Type = new LightPoint() };
@@ -64,6 +67,7 @@ public sealed class SceneLightingServiceTests
       Scene.Entities.Add(new Entity(SceneLightingService.SkyEntityName) { Sky, SkyLight });
       Scene.Entities.Add(new Entity(SceneLightingService.SunEntityName) { Sun });
       Scene.Entities.Add(new Entity(SceneLightingService.DarkEntityName) { Dark });
+      Scene.Entities.Add(new Entity(SceneLightingService.BloodEntityName) { Blood });
       var level = new Entity("Level");
       level.AddChild(new Entity("Light") { Lamp });
       Scene.Entities.Add(level);
@@ -81,8 +85,9 @@ public sealed class SceneLightingServiceTests
     /// <summary>The tone mapping in use, which must still be the second transform.</summary>
     public ToneMap Current => Assert.IsType<ToneMap>(PostEffects.ColorTransforms.Transforms[1]);
 
-    /// <summary>What is switched on: sky, sky light, sun, dark background, lamp.</summary>
-    public (bool, bool, bool, bool, bool) Enabled => (Sky.Enabled, SkyLight.Enabled, Sun.Enabled, Dark.Enabled, Lamp.Enabled);
+    /// <summary>What is switched on: sky, sky light, sun, dark background, bloody background, lamp.</summary>
+    public (bool, bool, bool, bool, bool, bool) Enabled =>
+      (Sky.Enabled, SkyLight.Enabled, Sun.Enabled, Dark.Enabled, Blood.Enabled, Lamp.Enabled);
 
     /// <summary>Removes an entity from the scene.</summary>
     /// <param name="name">Its name.</param>
@@ -129,7 +134,7 @@ public sealed class SceneLightingServiceTests
     var view = new TestView();
 
     // Assert: Daylight, and the scene was not asked for.
-    Assert.True(view.Service.IsDaylight, "Daylight must be the default.");
+    Assert.Equal(EnSceneLighting.Daylight, view.Service.Lighting);
     Assert.Equal(0, view.SceneCalls);
   }
 
@@ -143,11 +148,11 @@ public sealed class SceneLightingServiceTests
     var view = new TestView();
 
     // Act
-    view.Service.IsDaylight = false;
+    view.Service.Lighting = EnSceneLighting.Darkbox;
 
     // Assert: Only the dark background and the lamp are on.
-    Assert.False(view.Service.IsDaylight);
-    Assert.Equal((false, false, false, true, true), view.Enabled);
+    Assert.Equal(EnSceneLighting.Darkbox, view.Service.Lighting);
+    Assert.Equal((false, false, false, true, false, true), view.Enabled);
   }
 
   /// <summary>
@@ -162,10 +167,10 @@ public sealed class SceneLightingServiceTests
     view.Dark.Enabled = true;
 
     // Act
-    view.Service.IsDaylight = true;
+    view.Service.Lighting = EnSceneLighting.Daylight;
 
     // Assert: Everything of the day is on, with the compositor's own tone mapping.
-    Assert.Equal((true, true, true, false, true), view.Enabled);
+    Assert.Equal((true, true, true, false, false, true), view.Enabled);
     Assert.Same(view.ToneMap, view.Current);
   }
 
@@ -180,7 +185,7 @@ public sealed class SceneLightingServiceTests
     var view = new TestView();
 
     // Act
-    view.Service.IsDaylight = false;
+    view.Service.Lighting = EnSceneLighting.Darkbox;
 
     // Assert: A new object, or Stride wouldn't use the new values.
     ToneMap dark = view.Current, day = view.ToneMap;
@@ -205,21 +210,94 @@ public sealed class SceneLightingServiceTests
   {
     // Arrange
     var view = new TestView();
-    view.Service.IsDaylight = false;
+    view.Service.Lighting = EnSceneLighting.Darkbox;
     ToneMap dark = view.Current;
 
     for (int round = 0; round < 3; round++)
     {
       // Act + Assert: Daylight.
-      view.Service.IsDaylight = true;
-      Assert.Equal((true, true, true, false, true), view.Enabled);
+      view.Service.Lighting = EnSceneLighting.Daylight;
+      Assert.Equal((true, true, true, false, false, true), view.Enabled);
       Assert.Same(view.ToneMap, view.Current);
 
       // Act + Assert: Dark.
-      view.Service.IsDaylight = false;
-      Assert.Equal((false, false, false, true, true), view.Enabled);
+      view.Service.Lighting = EnSceneLighting.Darkbox;
+      Assert.Equal((false, false, false, true, false, true), view.Enabled);
       Assert.Same(dark, view.Current);
     }
+  }
+
+  /// <summary>
+  /// Every scene lighting has exactly its own background, sky light and sun only in daylight, and its exposure, whichever one was
+  /// there before. The lamp stays on.
+  /// </summary>
+  [Fact]
+  public void EverySwitch_GivesTheWantedState()
+  {
+    // Arrange: What each scene lighting must look like; no exposure means that it adapts.
+    var expected = new Dictionary<EnSceneLighting, ((bool, bool, bool, bool, bool, bool) Enabled, float? Exposure)>
+    {
+      [EnSceneLighting.Daylight] = ((true, true, true, false, false, true), null),
+      [EnSceneLighting.Darkbox] = ((false, false, false, true, false, true), SceneLightingService.DarkExposure),
+      [EnSceneLighting.Bloodbox] = ((false, false, false, false, true, true), SceneLightingService.BloodExposure),
+    };
+    EnSceneLighting[] all = Enum.GetValues<EnSceneLighting>();
+    Assert.Equal(all.Length, expected.Count);
+
+    foreach (EnSceneLighting from in all)
+    {
+      foreach (EnSceneLighting to in all)
+      {
+        // Act
+        var view = new TestView();
+        view.Service.Lighting = from;
+        view.Service.Lighting = to;
+
+        // Assert: Backgrounds, lights and exposure of the second one.
+        Assert.Equal(to, view.Service.Lighting);
+        Assert.Equal(expected[to].Enabled, view.Enabled);
+        Assert.Equal(expected[to].Exposure == null, view.Current.AutoExposure);
+        if (expected[to].Exposure is { } exposure) Assert.Equal(exposure, view.Current.Exposure);
+        else Assert.Same(view.ToneMap, view.Current);
+      }
+    }
+  }
+
+  /// <summary>
+  /// A missing background is reported once, and the others are switched all the same.
+  /// </summary>
+  [Fact]
+  public void MissingBackground_WarnsOnce()
+  {
+    // Arrange
+    var view = new TestView();
+    view.Remove(SceneLightingService.BloodEntityName);
+
+    // Act
+    int warnings = CountWarnings(() =>
+    {
+      view.Service.Lighting = EnSceneLighting.Bloodbox;
+      view.Service.Lighting = EnSceneLighting.Darkbox;
+    });
+
+    // Assert: One warning, and the dark void is complete.
+    Assert.Equal(1, warnings);
+    Assert.Equal((false, false, false, true, false, true), view.Enabled);
+  }
+
+  /// <summary>
+  /// A value that is no scene lighting is refused, and nothing changes.
+  /// </summary>
+  [Fact]
+  public void UnknownValue_Throws()
+  {
+    // Arrange
+    var view = new TestView();
+
+    // Act + Assert: Refused before the scene was touched.
+    Assert.Throws<ArgumentOutOfRangeException>(() => view.Service.Lighting = (EnSceneLighting)99);
+    Assert.Equal(EnSceneLighting.Daylight, view.Service.Lighting);
+    Assert.Equal(0, view.SceneCalls);
   }
 
   /// <summary>
@@ -230,10 +308,10 @@ public sealed class SceneLightingServiceTests
   {
     // Arrange
     var view = new TestView();
-    view.Service.IsDaylight = false;
+    view.Service.Lighting = EnSceneLighting.Darkbox;
 
     // Act
-    view.Service.IsDaylight = false;
+    view.Service.Lighting = EnSceneLighting.Darkbox;
 
     // Assert: The scene was asked for once.
     Assert.Equal(1, view.SceneCalls);
@@ -252,7 +330,7 @@ public sealed class SceneLightingServiceTests
     view.Scene.Entities.Add(parent);
 
     // Act
-    view.Service.IsDaylight = false;
+    view.Service.Lighting = EnSceneLighting.Darkbox;
 
     // Assert: Off, although it is below another entity.
     Assert.False(view.Sun.Enabled, "The nested sun must be found.");
@@ -272,19 +350,19 @@ public sealed class SceneLightingServiceTests
     // Act
     int warnings = CountWarnings(() =>
     {
-      view.Service.IsDaylight = false;
-      view.Service.IsDaylight = true;
-      view.Service.IsDaylight = false;
+      view.Service.Lighting = EnSceneLighting.Darkbox;
+      view.Service.Lighting = EnSceneLighting.Daylight;
+      view.Service.Lighting = EnSceneLighting.Darkbox;
     });
 
     // Assert: One warning; all but the removed sun is switched, the exposure too.
     Assert.Equal(1, warnings);
-    Assert.Equal((false, false, true, true, true), view.Enabled);
+    Assert.Equal((false, false, true, true, false, true), view.Enabled);
     Assert.False(view.Current.AutoExposure);
 
     // Act + Assert: The same value again, now with the sun.
     view.Scene.Entities.Add(sun);
-    view.Service.IsDaylight = false;
+    view.Service.Lighting = EnSceneLighting.Darkbox;
     Assert.False(view.Sun.Enabled, "What couldn't be applied must be applied when set again.");
   }
 
@@ -298,16 +376,16 @@ public sealed class SceneLightingServiceTests
     var view = new TestView { HasRenderer = false };
 
     // Act
-    int warnings = CountWarnings(() => view.Service.IsDaylight = false);
+    int warnings = CountWarnings(() => view.Service.Lighting = EnSceneLighting.Darkbox);
 
     // Assert: One warning, the lights are switched, the exposure isn't yet.
     Assert.Equal(1, warnings);
-    Assert.Equal((false, false, false, true, true), view.Enabled);
+    Assert.Equal((false, false, false, true, false, true), view.Enabled);
     Assert.Same(view.ToneMap, view.Current);
 
     // Act + Assert: The same value again, now with post effects.
     view.HasRenderer = true;
-    view.Service.IsDaylight = false;
+    view.Service.Lighting = EnSceneLighting.Darkbox;
     Assert.False(view.Current.AutoExposure);
   }
 
@@ -321,10 +399,10 @@ public sealed class SceneLightingServiceTests
     var service = new SceneLightingService(() => null, () => null);
 
     // Act
-    service.IsDaylight = false;
+    service.Lighting = EnSceneLighting.Darkbox;
 
     // Assert: Dark, although there was nothing to switch.
-    Assert.False(service.IsDaylight);
+    Assert.Equal(EnSceneLighting.Darkbox, service.Lighting);
   }
 
   /// <summary>
@@ -346,6 +424,7 @@ public sealed class SceneLightingServiceTests
   [InlineData(SceneLightingService.SkyEntityName)]
   [InlineData(SceneLightingService.SunEntityName)]
   [InlineData(SceneLightingService.DarkEntityName)]
+  [InlineData(SceneLightingService.BloodEntityName)]
   public void SceneAsset_HasEntity(string name)
   {
     // Arrange: The repository's root lies above the test's output folder.

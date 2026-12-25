@@ -1,5 +1,6 @@
 using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
+using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 
@@ -30,7 +31,7 @@ public sealed class UiStateSettingsTests
   {
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.All, FirstRealizer,
-                                                     RenderingEffects.Default, daylight: true);
+                                                     RenderingEffects.Default, EnSceneLighting.Daylight);
     EnOverlay restored = UiStateSettings.RestoreOverlay(settings);
 
     // Assert: Same overlay; the toggle kept; the overlay stored by name.
@@ -60,7 +61,7 @@ public sealed class UiStateSettingsTests
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts, FirstRealizer,
-                                                     RenderingEffects.Default, daylight: true);
+                                                     RenderingEffects.Default, EnSceneLighting.Daylight);
     DebugOverlayParts restored = UiStateSettings.RestoreDebugOverlayParts(settings);
 
     // Assert: Same parts.
@@ -78,7 +79,7 @@ public sealed class UiStateSettingsTests
   {
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All, realizer,
-                                                     RenderingEffects.Default, daylight: true);
+                                                     RenderingEffects.Default, EnSceneLighting.Daylight);
     string restored = UiStateSettings.RestoreRealizer(settings, [FirstRealizer, SecondRealizer]);
 
     // Assert: Same realizer.
@@ -140,7 +141,7 @@ public sealed class UiStateSettingsTests
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All,
-                                                     FirstRealizer, effects, daylight: true);
+                                                     FirstRealizer, effects, EnSceneLighting.Daylight);
     RenderingEffects restored = UiStateSettings.RestoreRenderingEffects(settings);
 
     // Assert: Same effects.
@@ -148,20 +149,38 @@ public sealed class UiStateSettingsTests
   }
 
   /// <summary>
-  /// The daylight toggle is captured as it is.
+  /// Every scene lighting survives capture and restore, and is stored by name.
   /// </summary>
-  /// <param name="daylight">Daylight toggle.</param>
+  /// <param name="lighting">Scene lighting.</param>
   [Theory]
-  [InlineData(true)]
-  [InlineData(false)]
-  public void Capture_KeepsDaylight(bool daylight)
+  [InlineData(EnSceneLighting.Daylight)]
+  [InlineData(EnSceneLighting.Darkbox)]
+  [InlineData(EnSceneLighting.Bloodbox)]
+  public void CaptureThenRestore_KeepsSceneLighting(EnSceneLighting lighting)
   {
-    // Act
+    // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All,
-                                                     FirstRealizer, RenderingEffects.Default, daylight);
+                                                     FirstRealizer, RenderingEffects.Default, lighting);
 
-    // Assert: The same state.
-    Assert.Equal(daylight, settings.Daylight);
+    // Assert: The same one.
+    Assert.Equal(lighting.ToString(), settings.SceneLighting);
+    Assert.Equal(lighting, UiStateSettings.RestoreSceneLighting(settings));
+  }
+
+  /// <summary>
+  /// Names of scene lightings are matched ignoring case and spaces; anything else gives daylight.
+  /// </summary>
+  /// <param name="name">Saved name.</param>
+  /// <param name="expected">Expected scene lighting.</param>
+  [Theory]
+  [InlineData(" bloodbox ", EnSceneLighting.Bloodbox)]
+  [InlineData("Gone", EnSceneLighting.Daylight)]
+  [InlineData("2", EnSceneLighting.Daylight)]
+  [InlineData(null, EnSceneLighting.Daylight)]
+  public void RestoreSceneLighting_MatchesNamesOnly(string? name, EnSceneLighting expected)
+  {
+    // Act + Assert: As expected.
+    Assert.Equal(expected, UiStateSettings.RestoreSceneLighting(new DatUiSettings { SceneLighting = name }));
   }
 
   /// <summary>

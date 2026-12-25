@@ -8,15 +8,13 @@ using Stride.Rendering.Images;
 namespace LostInLimbo.LevelEditor.Services.Lighting;
 
 /// <summary>
-/// Switches the 3D view between daylight and a dark void. The level's own lights are the same in both.
+/// Switches what surrounds and lights the level in the 3D view. The level's own lights are the same in every scene lighting.
 /// </summary>
 public interface ISceneLightingService
 {
-  /// <summary>
-  /// Whether there is daylight: sky, sky light and sun, and an exposure that adapts. Otherwise the level lies in a dark void, lit
-  /// only by its own lights, with a fixed exposure. Setting it changes the next frame.
-  /// </summary>
-  bool IsDaylight { get; set; }
+  /// <summary>Current scene lighting. Setting it changes the next frame.</summary>
+  /// <exception cref="ArgumentOutOfRangeException">The value set is not a member of the enumeration.</exception>
+  EnSceneLighting Lighting { get; set; }
 }
 
 /// <summary>
@@ -24,7 +22,7 @@ public interface ISceneLightingService
 /// and the tone mapping of the graphics compositor.
 /// </summary>
 /// <remarks>
-/// Nothing is changed before <see cref="IsDaylight"/> is set for the first time. Daylight looks as set in the scene and compositor
+/// Nothing is changed before <see cref="Lighting"/> is set for the first time. Daylight looks as set in the scene and compositor
 /// assets. Game thread only.
 /// </remarks>
 public sealed class SceneLightingService : GameServiceBase, ISceneLightingService
@@ -38,11 +36,29 @@ public sealed class SceneLightingService : GameServiceBase, ISceneLightingServic
   /// <summary>Entity with the background of the dark void.</summary>
   public const string DarkEntityName = "Darkbox";
 
+  /// <summary>Entity with the background of the bloody red sky.</summary>
+  public const string BloodEntityName = "Bloodbox";
+
   /// <summary>
   /// Exposure of the dark void: the image is multiplied by 2 to this power. It is fixed, since an adapting one would brighten the
   /// level the more, the more of the void is in view.
   /// </summary>
   public const float DarkExposure = -1.5f;
+
+  /// <summary>Exposure under the bloody red sky, fixed like <see cref="DarkExposure"/>. It changes the sky and the level's lights alike.</summary>
+  public const float BloodExposure = -1.5f;
+
+  /// <summary>
+  /// What makes up each scene lighting: the entity with its background (and light, if any), and its fixed exposure; null for one
+  /// that adapts. The sun is there only in daylight.
+  /// </summary>
+  private static readonly IReadOnlyDictionary<EnSceneLighting, (string EntityName, float? Exposure)> Parts =
+    new Dictionary<EnSceneLighting, (string EntityName, float? Exposure)>
+    {
+      [EnSceneLighting.Daylight] = (SkyEntityName, null),
+      [EnSceneLighting.Darkbox] = (DarkEntityName, DarkExposure),
+      [EnSceneLighting.Bloodbox] = (BloodEntityName, BloodExposure),
+    };
 
   /// <summary>Returns the scene; null while there is none.</summary>
   private readonly Func<Scene?> _getScene;
@@ -50,10 +66,10 @@ public sealed class SceneLightingService : GameServiceBase, ISceneLightingServic
   /// <summary>Returns the compositor's root renderer; null while there is none.</summary>
   private readonly Func<ISceneRenderer?> _getRenderer;
 
-  /// <summary>Backing field of <see cref="IsDaylight"/>.</summary>
-  private bool _isDaylight = true;
+  /// <summary>Backing field of <see cref="Lighting"/>.</summary>
+  private EnSceneLighting _lighting = EnSceneLighting.Daylight;
 
-  /// <summary>Whether <see cref="_isDaylight"/> was applied completely.</summary>
+  /// <summary>Whether <see cref="_lighting"/> was applied completely.</summary>
   private bool _isApplied;
 
   /// <summary>Whether missing parts were reported.</summary>
@@ -62,8 +78,10 @@ public sealed class SceneLightingService : GameServiceBase, ISceneLightingServic
   /// <summary>The compositor's own tone mapping, used for daylight; null until found.</summary>
   private ToneMap? _daylightToneMap;
 
-  /// <summary>Tone mapping of the dark void, a copy of <see cref="_daylightToneMap"/> with a fixed exposure; null until needed.</summary>
-  private ToneMap? _darkToneMap;
+  /// <summary>
+  /// Tone mappings of the scene lightings with a fixed exposure, copies of <see cref="_daylightToneMap"/>; empty until that is found.
+  /// </summary>
+  private readonly Dictionary<EnSceneLighting, ToneMap> _fixedToneMaps = [];
 
   /// <summary>
   /// Creates the service.
@@ -78,13 +96,14 @@ public sealed class SceneLightingService : GameServiceBase, ISceneLightingServic
   }
 
   /// <inheritdoc />
-  public bool IsDaylight
+  public EnSceneLighting Lighting
   {
-    get => _isDaylight;
+    get => _lighting;
     set
     {
-      if (_isApplied && _isDaylight == value) return;
-      _isDaylight = value;
+      if (!Parts.ContainsKey(value)) throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown scene lighting.");
+      if (_isApplied && _lighting == value) return;
+      _lighting = value;
       Apply();
     }
   }
@@ -96,14 +115,14 @@ public sealed class SceneLightingService : GameServiceBase, ISceneLightingServic
   {
     var missing = new List<string>();
     Scene? scene = _getScene();
-    SwitchEntity(SkyEntityName, _isDaylight);
-    SwitchEntity(SunEntityName, _isDaylight);
-    SwitchEntity(DarkEntityName, !_isDaylight);
+    // Only one background may be on: Stride draws the first one it finds.
+    foreach ((EnSceneLighting lighting, (string entityName, _)) in Parts) SwitchEntity(entityName, lighting == _lighting);
+    SwitchEntity(SunEntityName, _lighting == EnSceneLighting.Daylight);
     if (!TrySwitchToneMap()) missing.Add("the tone mapping of the graphics compositor");
 
     _isApplied = missing.Count == 0;
     if (_isApplied || _isMissingReported) return;
-    Log.Warning($"Daylight can't be switched completely, missing: {string.Join(", ", missing)}.");
+    Log.Warning($"Scene lighting can't be switched completely, missing: {string.Join(", ", missing)}.");
     _isMissingReported = true;
 
     void SwitchEntity(string name, bool enabled)
@@ -147,12 +166,15 @@ public sealed class SceneLightingService : GameServiceBase, ISceneLightingServic
     for (int index = 0; index < transforms.Count; index++)
     {
       if (transforms[index] is not ToneMap current) continue;
-      if (_daylightToneMap == null || !ReferenceEquals(current, _darkToneMap) && !ReferenceEquals(current, _daylightToneMap))
+      if (_daylightToneMap == null || !ReferenceEquals(current, _daylightToneMap) && !_fixedToneMaps.ContainsValue(current))
       {
         _daylightToneMap = current;
-        _darkToneMap = CreateDarkToneMap(current);
+        foreach ((EnSceneLighting lighting, (_, float? exposure)) in Parts)
+        {
+          if (exposure is { } value) _fixedToneMaps[lighting] = CreateFixedToneMap(current, value);
+        }
       }
-      ToneMap wanted = _isDaylight ? _daylightToneMap : _darkToneMap!; // both are always set together
+      ToneMap wanted = _fixedToneMaps.GetValueOrDefault(_lighting, _daylightToneMap);
       if (!ReferenceEquals(current, wanted)) transforms[index] = wanted;
       return true;
     }
@@ -160,18 +182,19 @@ public sealed class SceneLightingService : GameServiceBase, ISceneLightingServic
   }
 
   /// <summary>
-  /// Copies a tone mapping, but with the fixed exposure of the dark void.
+  /// Copies a tone mapping, but with a fixed exposure.
   /// </summary>
   /// <param name="source">Tone mapping to copy.</param>
+  /// <param name="exposure">Exposure.</param>
   /// <returns>The copy; it shares the operator.</returns>
-  private static ToneMap CreateDarkToneMap(ToneMap source) => new()
+  private static ToneMap CreateFixedToneMap(ToneMap source, float exposure) => new()
   {
     Enabled = source.Enabled,
     Operator = source.Operator,
     AutoKeyValue = source.AutoKeyValue,
     KeyValue = source.KeyValue,
     AutoExposure = false,
-    Exposure = DarkExposure,
+    Exposure = exposure,
     TemporalAdaptation = source.TemporalAdaptation,
     AdaptationRate = source.AdaptationRate,
     UseLocalLuminance = source.UseLocalLuminance,

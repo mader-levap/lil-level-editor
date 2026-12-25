@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum;
 using Gum.Forms.Controls;
+using Gum.Forms.Controls.Primitives;
 using Gum.Wireframe;
 using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
@@ -15,14 +16,16 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.View;
 /// <summary>
 /// Gum view toolbar: a horizontal row of independent buttons at the top-left, directly
 /// under the app bar, that switch what the 3D view shows (the debug overlay, which
-/// Ctrl+D toggles too, the realizer that draws the level, rendering effects, and daylight).
+/// Ctrl+D toggles too, rendering effects, the realizer that draws the level, and the scene lighting).
 /// Always visible; the editor toolbar and the overlay panels sit below it.
 /// </summary>
 /// <remarks>
-/// The debug overlay button is a split button: the eye toggles the overlay, the thin arrow joined to its right opens
-/// a dropdown (<see cref="GumCheckListPanel"/>) choosing which parts of the overlay are shown. The realizers button and the
-/// rendering effects button only open a dropdown; that of the realizers (<see cref="GumChoiceListPanel"/>) also closes when
-/// one is picked. A dropdown closes on another click on its button, when another one opens, on a click anywhere outside it
+/// Most buttons are split buttons: a main button and a thin arrow joined to its right, which opens a dropdown. The eye toggles the
+/// debug overlay, and its arrow chooses which parts of the overlay are shown (<see cref="GumCheckListPanel"/>). The realizers button
+/// and the scene lighting button go to their next option on each click and tell the current one in their tooltip; their arrows open
+/// the list of all options (<see cref="GumChoiceListPanel"/>), which closes when one is picked. The rendering effects button has no
+/// arrow and opens its dropdown itself.
+/// A dropdown closes on another click on the button that opens it, when another one opens, on a click anywhere outside it
 /// (<see cref="Update"/>) or on Esc (<see cref="CloseDropDown"/>).
 /// The services hold the state; buttons and dropdowns follow them every frame, whoever made the change.
 /// </remarks>
@@ -46,14 +49,17 @@ public sealed class GumViewToolbar
   /// <summary>Gap between the toolbar and an open dropdown below it, in pixels.</summary>
   private const float DropDownGap = 2;
 
-  /// <summary>Text on the realizers button when its icon file is missing. Its tooltip is the name of the current realizer.</summary>
-  private const string RealizersText = "Realizers";
+  /// <summary>Start of the realizers button's tooltip, before the current realizer; its text when the icon file is missing.</summary>
+  private const string RealizerPrefix = "Realizer";
 
   /// <summary>Tooltip of the rendering effects button.</summary>
   private const string EffectsToolTip = "Rendering effects";
 
-  /// <summary>Tooltip of the daylight button.</summary>
-  private const string SceneLightToolTip = "Scene lighting";
+  /// <summary>Start of the scene lighting button's tooltip, before the current lighting; its text when the icon file is missing.</summary>
+  private const string SceneLightingPrefix = "Scene lighting";
+
+  /// <summary>Names of the scene lightings to choose from, in the order to show them and to go through them.</summary>
+  private static readonly string[] SceneLightingNames = Enum.GetNames<EnSceneLighting>();
 
   /// <summary>
   /// Lower edge of the toolbar row, in pixels from the window top. Content placed under the
@@ -67,30 +73,24 @@ public sealed class GumViewToolbar
   /// <summary>Rendering effects the checkboxes switch.</summary>
   private readonly IRenderingEffectsService _renderingEffects;
 
-  /// <summary>Daylight or dark void, switched by the daylight button.</summary>
+  /// <summary>Scene lighting, switched by its button.</summary>
   private readonly ISceneLightingService _sceneLighting;
 
   /// <summary>
-  /// Dropdowns of the toolbar, each with the button that opens it and what gives that button's tooltip (null: it has none);
-  /// empty until built.
+  /// Dropdowns of the toolbar, each with the button that opens it and that button's tooltip (null: it has none); empty until
+  /// built.
   /// </summary>
-  private readonly List<(Button Button, GumDropDownPanel Panel, Func<string?> ToolTip)> _dropDowns = [];
+  private readonly List<(Button Button, GumDropDownPanel Panel, string? ToolTip)> _dropDowns = [];
 
   /// <summary>Toggles the debug overlay; null until built.</summary>
   private ToggleButton? _btnDebugOverlay;
-
-  /// <summary>Opens the list of realizers; null until built.</summary>
-  private Button? _btnRealizers;
-
-  /// <summary>Switches between daylight and dark void; null until built.</summary>
-  private ToggleButton? _btnSceneLight;
 
   /// <summary>
   /// Creates the toolbar. Call <see cref="Build"/> to create its visuals.
   /// </summary>
   /// <param name="levelReal">Level realization whose view options the buttons switch.</param>
   /// <param name="renderingEffects">Rendering effects the checkboxes switch.</param>
-  /// <param name="sceneLighting">Daylight or dark void, switched by the daylight button.</param>
+  /// <param name="sceneLighting">Scene lighting, switched by its button.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   public GumViewToolbar(ILevelRealService levelReal, IRenderingEffectsService renderingEffects, ISceneLightingService sceneLighting)
   {
@@ -101,6 +101,9 @@ public sealed class GumViewToolbar
 
   /// <summary>Root panel of the toolbar; null until <see cref="Build"/> is called.</summary>
   public StackPanel? Root { get; private set; }
+
+  /// <summary>Name of the current scene lighting, one of <see cref="SceneLightingNames"/>.</summary>
+  private string SceneLightingName => _sceneLighting.Lighting.ToString();
 
   /// <summary>Whether a dropdown of the toolbar is open.</summary>
   public bool IsDropDownOpen => _dropDowns.Any(dropDown => dropDown.Panel.IsOpen);
@@ -125,44 +128,33 @@ public sealed class GumViewToolbar
       Spacing = ButtonSpacing,
     };
 
-    // Eye and arrow touch each other, so they read as one split button.
-    var debugOverlayGroup = new StackPanel
-    {
-      Orientation = Orientation.Horizontal,
-      Spacing = 0,
-    };
-
     _btnDebugOverlay = GumUiFactory.CreateIconToggleButton(GumIcons.Eye, "Debug overlay", ButtonScale);
     _btnDebugOverlay.IsChecked = _levelReal.DebugOverlayVisible;
     _btnDebugOverlay.Click += (_, _) => OnDebugOverlayClicked();
-    debugOverlayGroup.AddChild(_btnDebugOverlay);
-
-    Button debugOverlayPartsButton = GumUiFactory.CreateNarrowIconButton(
-      GumIcons.Dropdown, "Debug overlay parts", DropDownIconSize, DropDownIconPadding, ButtonScale);
-    debugOverlayGroup.AddChild(debugOverlayPartsButton);
-
-    stack.AddChild(debugOverlayGroup);
-
-    _btnRealizers = GumUiFactory.CreateIconButton(GumIcons.Bricks, RealizersText, ButtonScale);
-    stack.AddChild(_btnRealizers);
+    Button debugOverlayArrow = AddSplitButton(stack, _btnDebugOverlay, "Debug overlay parts");
 
     Button effectsButton = GumUiFactory.CreateIconButton(GumIcons.Effects, EffectsToolTip, ButtonScale);
     stack.AddChild(effectsButton);
 
-    _btnSceneLight = GumUiFactory.CreateIconToggleButton(GumIcons.Lightbulb, SceneLightToolTip, ButtonScale);
-    _btnSceneLight.IsChecked = _sceneLighting.IsDaylight;
-    _btnSceneLight.Click += (_, _) => OnSceneLightClicked();
-    stack.AddChild(_btnSceneLight);
+    Button realizersButton = GumUiFactory.CreateIconButton(GumIcons.Bricks, RealizerPrefix, ButtonScale);
+    GumUiFactory.SetLiveToolTip(realizersButton, () => ChoiceCycle.Describe(RealizerPrefix, _levelReal.SelectedRealizer));
+    realizersButton.Click += (_, _) => PickRealizer(ChoiceCycle.Next(_levelReal.RealizerNames, _levelReal.SelectedRealizer));
+    Button realizersArrow = AddSplitButton(stack, realizersButton, "Realizers");
+
+    Button sceneLightingButton = GumUiFactory.CreateIconButton(GumIcons.Lightbulb, SceneLightingPrefix, ButtonScale);
+    GumUiFactory.SetLiveToolTip(sceneLightingButton, () => ChoiceCycle.Describe(SceneLightingPrefix, SceneLightingName));
+    sceneLightingButton.Click += (_, _) => PickSceneLighting(ChoiceCycle.Next(SceneLightingNames, SceneLightingName));
+    Button sceneLightingArrow = AddSplitButton(stack, sceneLightingButton, "Scene lightings");
 
     stack.AddToRoot();
     Root = stack;
 
     // After the buttons have their places, which the dropdowns take over.
-    // The arrow has no tooltip: the eye next to it says what it is about.
-    AddDropDown(debugOverlayPartsButton, new GumCheckListPanel(CreateDebugOverlayPartEntries()), () => null);
-    AddDropDown(_btnRealizers, new GumChoiceListPanel(_levelReal.RealizerNames, () => _levelReal.SelectedRealizer, OnRealizerPicked),
-                () => _levelReal.SelectedRealizer);
-    AddDropDown(effectsButton, new GumCheckListPanel(CreateEffectEntries()), () => EffectsToolTip);
+    // The arrows have no tooltip: the button next to each says what it is about.
+    AddDropDown(debugOverlayArrow, new GumCheckListPanel(CreateDebugOverlayPartEntries()), null);
+    AddDropDown(effectsButton, new GumCheckListPanel(CreateEffectEntries()), EffectsToolTip);
+    AddDropDown(realizersArrow, new GumChoiceListPanel(_levelReal.RealizerNames, () => _levelReal.SelectedRealizer, PickRealizer), null);
+    AddDropDown(sceneLightingArrow, new GumChoiceListPanel(SceneLightingNames, () => SceneLightingName, PickSceneLighting), null);
   }
 
   /// <summary>
@@ -186,10 +178,10 @@ public sealed class GumViewToolbar
   /// <summary>Closes an open dropdown (Esc, machinima playback).</summary>
   public void CloseDropDown()
   {
-    foreach ((Button button, GumDropDownPanel panel, Func<string?> toolTip) in _dropDowns)
+    foreach ((Button button, GumDropDownPanel panel, string? toolTip) in _dropDowns)
     {
       panel.Close();
-      button.ToolTip = toolTip();
+      button.ToolTip = toolTip;
     }
   }
 
@@ -215,18 +207,16 @@ public sealed class GumViewToolbar
   }
 
   /// <summary>
-  /// Brings buttons, tooltips and the open dropdown in line with the services: tools (world inspection) and shortcuts change
-  /// them too.
+  /// Brings the debug overlay button and the open dropdown in line with the services: tools (world inspection) and shortcuts change
+  /// them too. The live tooltips ask the services themselves.
   /// </summary>
   private void ShowState()
   {
     ShowChecked(_btnDebugOverlay, _levelReal.DebugOverlayVisible);
-    ShowChecked(_btnSceneLight, _sceneLighting.IsDaylight);
 
-    foreach ((Button button, GumDropDownPanel panel, Func<string?> toolTip) in _dropDowns)
+    foreach ((_, GumDropDownPanel panel, _) in _dropDowns)
     {
-      if (panel.IsOpen) panel.Refresh(); // its button has no tooltip meanwhile
-      else ShowToolTip(button, toolTip());
+      if (panel.IsOpen) panel.Refresh();
     }
   }
 
@@ -241,16 +231,6 @@ public sealed class GumViewToolbar
   }
 
   /// <summary>
-  /// Gives a button its tooltip when it has another one.
-  /// </summary>
-  /// <param name="button">Button.</param>
-  /// <param name="toolTip">Tooltip; null for none.</param>
-  private static void ShowToolTip(Button button, string? toolTip)
-  {
-    if (!Equals(button.ToolTip, toolTip)) button.ToolTip = toolTip;
-  }
-
-  /// <summary>
   /// Handles a click on the debug overlay button: Gum already flipped its checked state, so the
   /// new state is passed on to the level realization.
   /// </summary>
@@ -261,23 +241,46 @@ public sealed class GumViewToolbar
   }
 
   /// <summary>
-  /// Handles a click on the daylight button: Gum already flipped its checked state, so the new state is passed on.
+  /// Switches to a realizer, which draws the level again when it is not the current one, and closes an open dropdown.
   /// </summary>
-  private void OnSceneLightClicked()
+  /// <param name="name">Name of the realizer.</param>
+  private void PickRealizer(string name)
   {
-    if (_btnSceneLight == null) return;
-    _sceneLighting.IsDaylight = _btnSceneLight.IsChecked == true;
+    _levelReal.SelectedRealizer = name;
+    CloseDropDown();
   }
 
   /// <summary>
-  /// Switches to the realizer picked in the list, which draws the level again when it is not the current one, and closes the
-  /// list.
+  /// Switches to a scene lighting and closes an open dropdown.
   /// </summary>
-  /// <param name="name">Name of the realizer.</param>
-  private void OnRealizerPicked(string name)
+  /// <param name="name">Name of the lighting, one of <see cref="SceneLightingNames"/>.</param>
+  private void PickSceneLighting(string name)
   {
-    _levelReal.SelectedRealizer = name;
-    CloseDropDown(); // last: the button's tooltip then gets the new name
+    _sceneLighting.Lighting = Enum.Parse<EnSceneLighting>(name);
+    CloseDropDown();
+  }
+
+  /// <summary>
+  /// Adds a split button to the toolbar: a main button and an arrow that touch each other, so they read as one.
+  /// </summary>
+  /// <param name="toolbar">Toolbar to add it to.</param>
+  /// <param name="mainButton">Main button.</param>
+  /// <param name="arrowText">Text on the arrow when its icon file is missing.</param>
+  /// <returns>The arrow, to be given to <see cref="AddDropDown"/>.</returns>
+  private static Button AddSplitButton(StackPanel toolbar, ButtonBase mainButton, string arrowText)
+  {
+    var group = new StackPanel
+    {
+      Orientation = Orientation.Horizontal,
+      Spacing = 0,
+    };
+    group.AddChild(mainButton);
+
+    Button arrow = GumUiFactory.CreateNarrowIconButton(GumIcons.Dropdown, arrowText, DropDownIconSize, DropDownIconPadding, ButtonScale);
+    group.AddChild(arrow);
+
+    toolbar.AddChild(group);
+    return arrow;
   }
 
   /// <summary>
@@ -285,10 +288,10 @@ public sealed class GumViewToolbar
   /// </summary>
   /// <param name="button">Button; must have its final place in the Gum root.</param>
   /// <param name="panel">Dropdown, not built yet.</param>
-  /// <param name="toolTip">Gives the button's tooltip, null for none; asked again whenever dropdowns close.</param>
-  private void AddDropDown(Button button, GumDropDownPanel panel, Func<string?> toolTip)
+  /// <param name="toolTip">The button's tooltip while the dropdown is closed; null for none.</param>
+  private void AddDropDown(Button button, GumDropDownPanel panel, string? toolTip)
   {
-    button.ToolTip = toolTip();
+    button.ToolTip = toolTip;
     panel.Build(button.Visual.AbsoluteLeft, Bottom + DropDownGap);
     button.Click += (_, _) => ToggleDropDown(button, panel);
     _dropDowns.Add((button, panel, toolTip));
