@@ -42,7 +42,7 @@ public sealed class LevelGenServiceTests
   public void CommandVersion_RisesOnSuccessfulCommandsOnly()
   {
     // Arrange: A fresh service.
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     Assert.Equal(0, service.CommandVersion);
 
     // Act + Assert: A Step from scratch counts.
@@ -71,7 +71,7 @@ public sealed class LevelGenServiceTests
   public void World_UnchangedState_ReturnsSameInstance()
   {
     // Arrange: One finished step, which publishes a world (Paused or Finished).
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     Assert.True(service.Step(PropMain.Default));
     WaitWhileRunning(service);
 
@@ -91,7 +91,7 @@ public sealed class LevelGenServiceTests
   public void World_AfterNextCommand_ReturnsNewInstance()
   {
     // Arrange: One finished step and its world.
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     Assert.True(service.Step(PropMain.Default));
     WaitWhileRunning(service);
     var first = service.World();
@@ -117,7 +117,7 @@ public sealed class LevelGenServiceTests
   public void RunInputs_Lifecycle()
   {
     // Arrange: A fresh service and form properties with a seed.
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     PropMain props = PropMain.Default with { TextSeed = "inputs" };
 
     // Assert: Nothing attempted yet.
@@ -151,7 +151,7 @@ public sealed class LevelGenServiceTests
   public void Step_Overrides_ReachRunConfig(EnGraphBuilder builder)
   {
     // Arrange
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
 
     // Act
     Assert.True(service.Step(PropMain.Default, new LevelGenConfigOverrides(builder)));
@@ -171,7 +171,7 @@ public sealed class LevelGenServiceTests
   public void Step_InvalidProps_ReturnsFalseWithoutThrowing()
   {
     // Arrange: A fresh service and an out-of-range difficulty.
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     PropMain invalid = PropMain.Default with { Difficulty = -1 };
 
     // Act
@@ -192,17 +192,61 @@ public sealed class LevelGenServiceTests
   public void Catalog_IsThatOfTheRunsWorld()
   {
     // Arrange
-    var service = new LevelGenService();
-    ThmCatalog catalog = service.Catalog;
+    var service = TestLevelGenServices.Create();
+    ThmCatalog? catalog = service.Catalog;
 
     // Act
     Assert.True(service.Step(PropMain.Default));
     WaitWhileRunning(service);
 
     // Assert
+    Assert.NotNull(catalog);
+    Assert.Empty(service.CatalogProblems);
     Assert.Same(catalog, service.Catalog);
     Assert.NotNull(service.World()?.Meta.Catalog);
     Assert.True(CatalogContent.AreEqual(catalog, service.World()!.Meta.Catalog), "The world must hold the service's catalog.");
+  }
+
+  /// <summary>
+  /// Without a catalog nothing can be generated from scratch, and a refused command changes nothing.
+  /// </summary>
+  [Fact]
+  public void NoCatalog_NewRunsRefused()
+  {
+    // Arrange
+    LevelGenService service = TestLevelGenServices.CreateWithoutCatalog("a", "b");
+
+    // Act + Assert
+    Assert.Null(service.Catalog);
+    Assert.Equal(["a", "b"], service.CatalogProblems);
+    Assert.False(service.Start(PropMain.Default));
+    Assert.False(service.Step(PropMain.Default));
+    Assert.Equal(EnGenResult.None, service.Status().Result);
+    Assert.Null(service.RunInputs());
+    Assert.Equal(0, service.CommandVersion);
+  }
+
+  /// <summary>
+  /// An imported paused map has its own catalog, so it can be continued to the end without the editor's.
+  /// </summary>
+  [Fact]
+  public void NoCatalog_ImportedPausedMapContinues()
+  {
+    // Arrange
+    ImportedMap map = ExportAndRead(Stepped(1, PropMain.Default));
+    LevelGenService service = TestLevelGenServices.CreateWithoutCatalog("a");
+    Assert.True(service.Import(map));
+
+    // Act
+    Assert.True(service.Step(PropMain.Default));
+    WaitWhileRunning(service);
+    Assert.True(service.Start(PropMain.Default));
+    WaitWhileRunning(service);
+
+    // Assert: Finished; the next run would be a new one.
+    Assert.Equal(EnGenResult.Finished, service.Status().Result);
+    Assert.False(service.Start(PropMain.Default));
+    Assert.Equal(EnGenResult.Finished, service.Status().Result);
   }
 
   #region Import
@@ -223,7 +267,7 @@ public sealed class LevelGenServiceTests
   public void Import_OverPausedRun_ReplacesIt()
   {
     // Arrange: A paused run.
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     Assert.True(service.Step(PropMain.Default));
     WaitWhileRunning(service);
     Assert.Equal(EnGenResult.Paused, service.Status().Result);
@@ -250,7 +294,7 @@ public sealed class LevelGenServiceTests
   public void Import_Issues_ReportedInStatus()
   {
     // Arrange
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     var warning = new LilIssue(EnIssueSeverity.Warning, EnIssueCode.BuildFailure, "w");
     var error = new LilIssue(EnIssueSeverity.Error, EnIssueCode.NodeIdEmpty, "e");
 
@@ -271,7 +315,7 @@ public sealed class LevelGenServiceTests
   public void Import_ThenClearOrRun_Dropped()
   {
     // Arrange + Act + Assert: Clear.
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     Assert.True(service.Import(Map()));
     Assert.True(service.Clear());
     Assert.Null(service.Imported());
@@ -294,7 +338,7 @@ public sealed class LevelGenServiceTests
   public void Import_ThenRefusedStart_Kept()
   {
     // Arrange
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     ImportedMap map = Map();
     Assert.True(service.Import(map));
 
@@ -319,7 +363,7 @@ public sealed class LevelGenServiceTests
   /// <returns>Service.</returns>
   private static LevelGenService Stepped(int steps, PropMain props)
   {
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     for (int step = 0; step < steps; step++)
     {
       Assert.True(service.Step(props));
@@ -379,11 +423,11 @@ public sealed class LevelGenServiceTests
   {
     // Arrange: A paused run, and its map from a file.
     PropMain props = PropMain.Default with { TextSeed = "continue", Difficulty = 5 };
-    var original = new LevelGenService();
+    var original = TestLevelGenServices.Create();
     Assert.True(original.Step(props, new LevelGenConfigOverrides(builder)));
     WaitWhileRunning(original);
     ImportedMap map = ExportAndRead(original);
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
 
     // Act + Assert: Imported as paused, with its inputs, seed and world.
     Assert.True(service.Import(map));
@@ -428,8 +472,8 @@ public sealed class LevelGenServiceTests
   {
     // Arrange: A paused map whose catalog has one more material.
     ImportedMap map = ExportAndRead(Stepped(1, PropMain.Default), world => world.Meta.Catalog = TestCatalogs.WithExtraMaterial());
-    var service = new LevelGenService();
-    ThmCatalog catalog = service.Catalog;
+    var service = TestLevelGenServices.Create();
+    ThmCatalog? catalog = service.Catalog;
     Assert.True(service.Import(map));
 
     // Act + Assert: Continued with the map's catalog.
@@ -452,7 +496,7 @@ public sealed class LevelGenServiceTests
   {
     // Arrange
     ImportedMap map = ExportAndRead(Stepped(2, PropMain.Default with { TextSeed = "start" }));
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
 
     // Act + Assert: Start resumes it.
     Assert.True(service.Import(map));
@@ -505,7 +549,7 @@ public sealed class LevelGenServiceTests
     // Arrange
     var error = new LilIssue(EnIssueSeverity.Error, EnIssueCode.NodeIdEmpty, "e");
     ImportedMap map = ExportAndRead(Stepped(2, PropMain.Default)) with { Issues = [error] };
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
 
     // Act
     Assert.True(service.Import(map));
@@ -523,11 +567,11 @@ public sealed class LevelGenServiceTests
   public void Import_CompleteMap_ReportsSeedAndRunInputs()
   {
     // Arrange: A finished run, exported.
-    var original = new LevelGenService();
+    var original = TestLevelGenServices.Create();
     Assert.True(original.Start(PropMain.Default with { TextSeed = "complete" }));
     WaitWhileRunning(original);
     ImportedMap map = ExportAndRead(original);
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
 
     // Act
     Assert.True(service.Import(map));
@@ -552,7 +596,7 @@ public sealed class LevelGenServiceTests
   {
     // Arrange
     ImportedMap map = ExportAndRead(Stepped(2, PropMain.Default), world => world.Meta.Props = null);
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
 
     // Act
     Assert.True(service.Import(map));

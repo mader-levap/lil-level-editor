@@ -23,6 +23,23 @@ public sealed class ShapeRectanglesTests
   /// <summary>Lengths that rounding may add, meters.</summary>
   private const float Slack = DrawnRectangle.Slack;
 
+  /// <summary>Two materials that name the wood pattern, so they are drawn in boards.</summary>
+  private const string Board = "test.board", OtherBoard = "test.board.other";
+
+  /// <summary>Catalog with both, and with the materials of <see cref="TestCatalogs.Surfaces"/>, which name none.</summary>
+  private static readonly ThmCatalog Boards = CreateBoards();
+
+  /// <summary>
+  /// Creates <see cref="Boards"/>.
+  /// </summary>
+  /// <returns>Catalog.</returns>
+  private static ThmCatalog CreateBoards()
+  {
+    ThmCatalog catalog = TestCatalogs.WithParams(Board, (SurfacePatterns.PatternParameter, "wood"));
+    var materials = new Dictionary<string, ThmMaterial>(catalog.Assets.Materials) { [OtherBoard] = catalog.Assets.Materials[Board] };
+    return ThmCatalog.Create(catalog.Assets with { Materials = materials }, catalog.Degeneration, []);
+  }
+
   /// <summary>The three axes.</summary>
   private static readonly NumVector3[] Axes = [NumVector3.UnitX, NumVector3.UnitY, NumVector3.UnitZ];
 
@@ -48,9 +65,9 @@ public sealed class ShapeRectanglesTests
   /// <summary>Lays out one of <see cref="Pieces"/>.</summary>
   private static PieceShape ShapeOf(string piece, bool isWooden, float thickness)
   {
-    string material = isWooden ? SurfacePatterns.DoorKey : TestCatalogs.Concrete;
+    string material = isWooden ? Board : TestCatalogs.Concrete;
     var frame = new OpeningPieceData(1, new ThmClear(0.8f, 1.785f), new LilInset(0.1f, 0, 0.1f, 0.1f), 0, 0.02f, null, EnOpeningEdges.None, null, material, null, false);
-    string other = isWooden ? SurfacePatterns.ThresholdKey : TestCatalogs.Wood;
+    string other = isWooden ? OtherBoard : TestCatalogs.Wood;
     var gap = new SeamPieceData(new PieceBox(new NumVector3(0, -thickness / 2, 0), new NumVector3(1, thickness / 2, 0.115f)), EnDimension.Y, material, material);
     NumVector3 through = new(1, thickness, 1);
     return piece switch
@@ -77,7 +94,7 @@ public sealed class ShapeRectanglesTests
     PieceShape shape = ShapeOf(piece, isWooden, thickness);
 
     // Act
-    DrawnRectangle[] drawn = DrawnRectangle.Of(shape, axis);
+    DrawnRectangle[] drawn = DrawnRectangle.Of(shape, axis, catalog: Boards);
 
     // Assert: No spot is missing.
     const int steps = 11;
@@ -115,7 +132,7 @@ public sealed class ShapeRectanglesTests
   public void TryAdd_NothingFlickers(string piece, bool isWooden, EnDimension axis, float thickness)
   {
     // Act
-    DrawnRectangle[] drawn = DrawnRectangle.Of(ShapeOf(piece, isWooden, thickness), axis);
+    DrawnRectangle[] drawn = DrawnRectangle.Of(ShapeOf(piece, isWooden, thickness), axis, catalog: Boards);
 
     // Assert: No two that overlap look different.
     for (int one = 0; one < drawn.Length; one++)
@@ -140,7 +157,7 @@ public sealed class ShapeRectanglesTests
     PieceShape shape = ShapeOf(piece, isWooden, thickness);
     int checkedSides = 0;
 
-    foreach (DrawnRectangle rectangle in DrawnRectangle.Of(shape, axis))
+    foreach (DrawnRectangle rectangle in DrawnRectangle.Of(shape, axis, catalog: Boards))
     {
       ShapeBox box = shape.Boxes.First(box => DrawnRectangle.IsWithin(rectangle.Min, box.Min, box.Max) && DrawnRectangle.IsWithin(rectangle.Max, box.Min, box.Max));
       NumVector3 whole = box.Max - box.Min, size = rectangle.Max - rectangle.Min, grain = whole.X > whole.Z ? NumVector3.UnitX : NumVector3.UnitZ;
@@ -155,7 +172,7 @@ public sealed class ShapeRectanglesTests
   }
 
   /// <summary>
-  /// A material that names a wood pattern is drawn in boards like the wood known by its key, and one without stays whole.
+  /// A material that names a wood pattern is drawn in boards, whatever its key, and one without stays whole.
   /// </summary>
   [Fact]
   public void TryAdd_MaterialNamingWood_IsMadeOfBoards()
@@ -166,10 +183,10 @@ public sealed class ShapeRectanglesTests
     ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Concrete, (SurfacePatterns.PatternParameter, "wood"));
 
     // Act
-    DrawnRectangle[] plain = DrawnRectangle.Of(concrete, EnDimension.Y), named = DrawnRectangle.Of(concrete, EnDimension.Y, catalog: catalog);
+    DrawnRectangle[] plain = DrawnRectangle.Of(concrete, EnDimension.Y, catalog: Boards), named = DrawnRectangle.Of(concrete, EnDimension.Y, catalog: catalog);
 
-    // Assert: The same rectangles as the door's wood, and more than without the name.
-    Assert.Equal(DrawnRectangle.Of(door, EnDimension.Y).Select(rectangle => rectangle with { SurfaceKey = TestCatalogs.Concrete }), named);
+    // Assert: The same rectangles as another material with the pattern, and more than without the name.
+    Assert.Equal(DrawnRectangle.Of(door, EnDimension.Y, catalog: Boards).Select(rectangle => rectangle with { SurfaceKey = TestCatalogs.Concrete }), named);
     Assert.True(named.Length > plain.Length, $"{named.Length} rectangles with boards, {plain.Length} without.");
   }
 

@@ -47,5 +47,8 @@
     <!-- Patterns of level surfaces, loaded by Services/LevelReal/Shell/PatternImages.cs. Same pattern as icons. -->
     <None Remove="Resources\Game\AdvPlaceholder\**" />
     <None Include="Resources\Game\AdvPlaceholder\**\*.png" Link="LevelContent\AdvPlaceholder\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+
+    <!-- Theme catalog of new levels, loaded by Services/LevelGen/CatalogFiles.cs. -->
+    <None Include="Resources\Game\AdvPlaceholder\Catalog\*.json" Link="LevelContent\AdvPlaceholder\Catalog\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

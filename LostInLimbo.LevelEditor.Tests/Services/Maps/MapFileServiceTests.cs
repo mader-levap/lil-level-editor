@@ -54,7 +54,7 @@ public sealed class MapFileServiceTests : IDisposable
   /// <returns>World.</returns>
   private static LilWorld Generate()
   {
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     Assert.True(service.Start(PropMain.Default with { TextSeed = "map-file-tests" }));
     var clock = Stopwatch.StartNew();
     while (service.Status().Result == EnGenResult.Running)

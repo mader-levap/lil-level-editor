@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelGen.Data.Result.Stats;
@@ -90,6 +92,52 @@ public static class LevelGenStatusMessages
   /// <param name="error">Reason; null or empty when unknown.</param>
   /// <returns>Separator and reason; empty when unknown.</returns>
   private static string Reason(string? error) => string.IsNullOrEmpty(error) ? string.Empty : $" - {error.TrimEnd('.')}";
+
+  #region Catalog
+
+  /// <summary>Most problems of the theme catalog that are listed; the others are only counted.</summary>
+  public const int MaxListedCatalogProblems = 10;
+
+  /// <summary>
+  /// Messages at the start of the editor when the theme catalog could not be loaded: what that means, then the problems.
+  /// </summary>
+  /// <param name="problems">Problems, one sentence each.</param>
+  /// <returns>Status entries; none without problems.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="problems"/> is null.</exception>
+  public static IReadOnlyList<StatusEntry> ForCatalogProblems(IReadOnlyList<string> problems)
+  {
+    ArgumentNullException.ThrowIfNull(problems);
+    if (problems.Count == 0) return [];
+
+    var texts = new List<string> { "No level can be generated, because the theme catalog can't be used. Correct its files and restart the editor." };
+    texts.AddRange(problems.Take(MaxListedCatalogProblems).Select(problem => $"Theme catalog: {problem}"));
+    int unlisted = problems.Count - MaxListedCatalogProblems;
+    if (unlisted > 0) texts.Add($"Theme catalog: and {Count(unlisted)}.");
+    return texts.Select(text => new StatusEntry(text, EnStatusSeverity.Error)).ToArray();
+  }
+
+  /// <summary>
+  /// Why no run can be started without the theme catalog.
+  /// </summary>
+  /// <param name="problems">Problems of the catalog, one sentence each.</param>
+  /// <returns>Sentence with the first problem and the number of others; null without problems.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="problems"/> is null.</exception>
+  public static string? CatalogReason(IReadOnlyList<string> problems)
+  {
+    ArgumentNullException.ThrowIfNull(problems);
+    if (problems.Count == 0) return null;
+    string others = problems.Count == 1 ? string.Empty : $" (and {Count(problems.Count - 1)})";
+    return $"The theme catalog can't be used: {problems[0].TrimEnd('.')}{others}.";
+  }
+
+  /// <summary>
+  /// Formats the number of problems that are not listed.
+  /// </summary>
+  /// <param name="problems">Number of them.</param>
+  /// <returns>For example <c>1 more problem</c>.</returns>
+  private static string Count(int problems) => $"{problems.ToString(CultureInfo.InvariantCulture)} more problem{(problems == 1 ? string.Empty : "s")}";
+
+  #endregion
 
   /// <summary>Message when Pause was refused.</summary>
   public static StatusEntry PauseFailed { get; } = new("Failed to pause generation.", EnStatusSeverity.Error);
@@ -201,6 +249,13 @@ public static class LevelGenStatusMessages
   public static StatusEntry ForLoopStartFailed(string seed) =>
     new($"Loop: failed to start generation with seed {Quote(seed)}. Loop stopped.", EnStatusSeverity.Error);
 
+  /// <summary>
+  /// Message when a loop did not begin, because no run can be started.
+  /// </summary>
+  /// <param name="reason">Reason.</param>
+  /// <returns>Status entry.</returns>
+  public static StatusEntry ForLoopRefused(string reason) => new($"Loop: failed to start{Reason(reason)}.", EnStatusSeverity.Error);
+
   /// <summary>Message when the user stopped the loop.</summary>
   public static StatusEntry LoopStopped { get; } = new("Loop: stopped by user.", EnStatusSeverity.Info);
 
@@ -223,6 +278,14 @@ public static class LevelGenStatusMessages
   /// <returns>Status entry.</returns>
   public static StatusEntry ForQuickGenerateStartFailed(string seed) =>
     new($"F5: failed to start generation with seed {Quote(seed)}.", EnStatusSeverity.Error);
+
+  /// <summary>
+  /// Message when quick generation (F5) did not even choose a seed, because no run can be started.
+  /// </summary>
+  /// <param name="reason">Reason.</param>
+  /// <returns>Status entry.</returns>
+  public static StatusEntry ForQuickGenerateRefused(string reason) =>
+    new($"F5: failed to start generation{Reason(reason)}.", EnStatusSeverity.Error);
 
   #endregion
 

@@ -12,11 +12,13 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.LevelGen;
 
@@ -1334,6 +1336,105 @@ public sealed class LevelGenTransportTests
     Assert.NotEqual(LevelGenStatusMessages.ImportedFormDiffers, LastEntry);
   }
 
+  #region No catalog
+
+  /// <summary>
+  /// The problems of the catalog are logged when asked to; nothing is logged when all is well.
+  /// </summary>
+  [Fact]
+  public void ReportCatalogProblems_LogsThem()
+  {
+    // Act + Assert: All is well.
+    _transport.ReportCatalogProblems();
+    Assert.Empty(_log.Entries);
+
+    // Act + Assert: Problems.
+    _levelGen.LoseCatalog("First.", "Second.");
+    _transport.ReportCatalogProblems();
+    Assert.Equal(LevelGenStatusMessages.ForCatalogProblems(["First.", "Second."]), _log.Entries);
+  }
+
+  /// <summary>
+  /// A click on a button that would start a run logs the reason, and nothing else happens: no loop begins, no seed is used up.
+  /// </summary>
+  [Fact]
+  public void NoCatalog_UserCommands_LogReason()
+  {
+    // Arrange: The seed in the box was generated already, so F5 would go to the next one.
+    const string Reason = "The theme catalog can't be used: First (and 1 more problem).";
+    _levelGen.LoseCatalog("First.", "Second.");
+    _levelGen.StartResult = _levelGen.StepResult = false;
+    _levelGen.CurrentRunInputs = new LevelGenRunInputs(PropMain.Default with { TextSeed = "5" }, CnfLevelGeneration.Default);
+    _transport.ApplyCurrentState();
+    int states = _view.States.Count;
+
+    // Act + Assert
+    Assert.False(_transport.Start());
+    Assert.Equal(LevelGenStatusMessages.ForStart(false, false, "5", Reason), LastEntry);
+    Assert.False(_transport.Step());
+    Assert.Equal(LevelGenStatusMessages.ForStep(false, Reason), LastEntry);
+    Assert.False(_transport.QuickGenerate());
+    Assert.Equal(LevelGenStatusMessages.ForQuickGenerateRefused(Reason), LastEntry);
+    _transport.ToggleLoop();
+    Assert.Equal(LevelGenStatusMessages.ForLoopRefused(Reason), LastEntry);
+
+    // Assert: Four lines, and the panel is as before.
+    Assert.Equal(4, _log.Entries.Count);
+    Assert.False(_transport.IsLooping);
+    Assert.False(_transport.IsAwaitingResult);
+    Assert.Empty(_view.Looping);
+    Assert.Equal(states, _view.States.Count);
+    Assert.Equal("5", _view.Seed);
+  }
+
+  /// <summary>
+  /// A tool can't start a run either and gets the reason; whatever needs no catalog stays possible, also continuing a paused run.
+  /// </summary>
+  /// <param name="result">Result the service reports.</param>
+  /// <param name="allowed">Commands possible then.</param>
+  [Theory]
+  [InlineData(EnGenResult.None, "")]
+  [InlineData(EnGenResult.Finished, "Clear")]
+  [InlineData(EnGenResult.Paused, "Start Step Stop Clear")]
+  public void NoCatalog_Execute_OnlyWhatNeedsNone(EnGenResult result, string allowed)
+  {
+    // Arrange
+    _levelGen.LoseCatalog("First.");
+    _levelGen.SetResult(result);
+    _transport.ApplyCurrentState();
+
+    // Act + Assert
+    Assert.Equal(allowed, string.Join(' ', _transport.State.PossibleCommands));
+    if (result == EnGenResult.Paused) return;
+    foreach (EnLevelGenCommand command in new[] { EnLevelGenCommand.Start, EnLevelGenCommand.Step, EnLevelGenCommand.LoopOn, EnLevelGenCommand.Next })
+    {
+      LevelGenCommandResult answer = _transport.Execute(command);
+      Assert.Equal(EnLevelGenCommandOutcome.Refused, answer.Outcome);
+      Assert.Equal("The theme catalog can't be used: First.", answer.Reason);
+    }
+    Assert.Empty(_levelGen.Calls);
+    Assert.Empty(_log.Entries);
+  }
+
+  /// <summary>
+  /// A map can still be imported. It isn't reported as different from new runs, since there are none.
+  /// </summary>
+  [Fact]
+  public void NoCatalog_Import_FillsForms()
+  {
+    // Arrange
+    _levelGen.LoseCatalog("First.");
+
+    // Act
+    Assert.True(_transport.Import(GeneratedMap("mordor", 5, EnPhase.Completed, "Complete.")));
+
+    // Assert
+    Assert.Equal("mordor", _view.Seed);
+    Assert.Single(_log.Entries);
+  }
+
+  #endregion
+
   /// <summary>
   /// The outcome of a continued map without properties shows the numeric seed; no text seed is known.
   /// </summary>
@@ -1364,7 +1465,8 @@ public sealed class LevelGenTransportTests
   private ImportedMap GeneratedMap(string seed, int difficulty, EnPhase phase, string? continueProblem)
   {
     PropMain props = PropMain.Default with { TextSeed = seed, Difficulty = difficulty };
-    var world = new LilWorld { Phase = phase, Meta = { Props = props, Config = LevelGenConfig.Execute(props, _levelGen.Catalog), Catalog = _levelGen.Catalog } };
+    ThmCatalog catalog = _levelGen.Catalog ?? DebugThemeCatalog.Create();
+    var world = new LilWorld { Phase = phase, Meta = { Props = props, Config = LevelGenConfig.Execute(props, catalog), Catalog = catalog } };
     return new ImportedMap(@"C:\maps\a.lilmap", world, [], continueProblem);
   }
 

@@ -57,10 +57,13 @@ public sealed record DatInspectRoute(
 /// Generation commands possible now, like the enabled buttons (<c>start</c>, <c>loopOn</c>, ...). An open menu or dialog, or a
 /// machinima, blocks them all the same.
 /// </param>
+/// <param name="CatalogProblems">
+/// Why the editor's theme catalog can't be used, so no run can be started from scratch; null when all is well.
+/// </param>
 public sealed record DatInspectStatus(
   string Result, long Seed, string? TextSeed, float Completion, double ElapsedMs, string? Error, int ErrorIssues,
   int WarningIssues, long CommandVersion, bool HasWorld, long? RunId, string? Phase, string? ImportedFrom,
-  bool? Looping, bool? Settled, IReadOnlyList<string>? PossibleCommands);
+  bool? Looping, bool? Settled, IReadOnlyList<string>? PossibleCommands, IReadOnlyList<string>? CatalogProblems);
 
 /// <summary>Overview of a world.</summary>
 /// <param name="Phase">Generation phase.</param>

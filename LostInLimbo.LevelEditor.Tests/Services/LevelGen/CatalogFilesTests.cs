@@ -1,0 +1,313 @@
+using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
+using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Data.Theme;
+
+namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+
+/// <summary>
+/// Tests for <see cref="CatalogFiles"/>, on files in a temporary folder and on those the editor comes with.
+/// </summary>
+public sealed class CatalogFilesTests : IDisposable
+{
+  /// <summary>File of the debug catalog's only theme.</summary>
+  private const string ThemeFile = "debug.json";
+
+  /// <summary>Folder with the files of the debug catalog.</summary>
+  private readonly string _folder = Path.Combine(Path.GetTempPath(), "lil-catalog-tests", Guid.NewGuid().ToString("N"));
+
+  /// <summary>
+  /// Writes the debug catalog.
+  /// </summary>
+  public CatalogFilesTests()
+  {
+    ThmCatalog catalog = DebugThemeCatalog.Create();
+    Directory.CreateDirectory(_folder);
+    Write(CatalogFiles.AssetsFile, LevelGenSerializer.SerializeAssets(catalog.Assets));
+    Write(CatalogFiles.DegenerationFile, LevelGenSerializer.SerializeDegeneration(catalog.Degeneration));
+    Write(ThemeFile, LevelGenSerializer.SerializeTheme(catalog.Themes.Values.Single()));
+  }
+
+  /// <inheritdoc />
+  public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+  /// <summary>
+  /// Writes a file.
+  /// </summary>
+  /// <param name="file">File name.</param>
+  /// <param name="text">Its text.</param>
+  private void Write(string file, string text) => File.WriteAllText(Path.Combine(_folder, file), text);
+
+  /// <summary>
+  /// Replaces a text that a file has.
+  /// </summary>
+  /// <param name="file">File name.</param>
+  /// <param name="old">Text to replace, everywhere.</param>
+  /// <param name="replacement">New text.</param>
+  private void Replace(string file, string old, string replacement)
+  {
+    string text = File.ReadAllText(Path.Combine(_folder, file));
+    Assert.Contains(old, text);
+    Write(file, text.Replace(old, replacement));
+  }
+
+  /// <summary>
+  /// Loads the files and checks that they can't be used.
+  /// </summary>
+  /// <returns>Problems.</returns>
+  private IReadOnlyList<string> Problems()
+  {
+    LoadedCatalog loaded = CatalogFiles.Load(_folder);
+    Assert.Null(loaded.Catalog);
+    Assert.NotEmpty(loaded.Problems);
+    return loaded.Problems;
+  }
+
+  /// <summary>
+  /// Good files give the catalog they were written from. Other files and folders don't matter.
+  /// </summary>
+  [Fact]
+  public void Load_GoodFiles_SameCatalog()
+  {
+    // Arrange
+    Write("notes.txt", "Not a part of the catalog.");
+    Directory.CreateDirectory(Path.Combine(_folder, "old"));
+    Write(Path.Combine("old", "broken.json"), "{");
+
+    // Act
+    LoadedCatalog loaded = CatalogFiles.Load(_folder);
+
+    // Assert
+    Assert.Empty(loaded.Problems);
+    Assert.True(CatalogContent.AreEqual(DebugThemeCatalog.Create(), loaded.Catalog), "The files must give the same catalog.");
+  }
+
+  /// <summary>
+  /// Every other file is a theme, whatever the case of its name.
+  /// </summary>
+  [Fact]
+  public void Load_TwoThemes_Both()
+  {
+    // Arrange: A copy of the theme with another key.
+    Write("Second.json", File.ReadAllText(Path.Combine(_folder, ThemeFile)).Replace("\"key\": \"debug\"", "\"key\": \"second\""));
+
+    // Act
+    LoadedCatalog loaded = CatalogFiles.Load(_folder);
+
+    // Assert
+    Assert.Empty(loaded.Problems);
+    Assert.Equal(["debug", "second"], loaded.Catalog!.Themes.Keys);
+  }
+
+  /// <summary>
+  /// A folder that doesn't exist is a problem, not an exception.
+  /// </summary>
+  [Fact]
+  public void Load_NoFolder_Named()
+  {
+    // Arrange
+    string folder = Path.Combine(_folder, "nowhere");
+
+    // Act
+    LoadedCatalog loaded = CatalogFiles.Load(folder);
+
+    // Assert
+    Assert.Null(loaded.Catalog);
+    Assert.Contains(folder, Assert.Single(loaded.Problems));
+  }
+
+  /// <summary>
+  /// A missing file is named; what refers to its content isn't reported as well.
+  /// </summary>
+  /// <param name="file">File name.</param>
+  [Theory]
+  [InlineData(CatalogFiles.AssetsFile)]
+  [InlineData(CatalogFiles.DegenerationFile)]
+  public void Load_FileMissing_Named(string file)
+  {
+    // Arrange
+    File.Delete(Path.Combine(_folder, file));
+
+    // Act + Assert
+    Assert.Equal($"{file}: The file is missing.", Assert.Single(Problems()));
+  }
+
+  /// <summary>
+  /// Files whose names begin with an underscore are no themes: an unknown one is reported, and doesn't count as the catalog's theme.
+  /// </summary>
+  [Fact]
+  public void Load_UnknownSharedFile_Named()
+  {
+    // Arrange: A good theme in a file that can't be one.
+    File.Move(Path.Combine(_folder, ThemeFile), Path.Combine(_folder, "_debug.json"));
+
+    // Act
+    IReadOnlyList<string> problems = Problems();
+
+    // Assert
+    Assert.Equal(2, problems.Count);
+    Assert.StartsWith("_debug.json: Unknown file.", problems[0]);
+    Assert.Contains("no file of a theme", problems[1]);
+  }
+
+  /// <summary>
+  /// A catalog needs a theme.
+  /// </summary>
+  [Fact]
+  public void Load_NoTheme_Problem()
+  {
+    // Arrange
+    File.Delete(Path.Combine(_folder, ThemeFile));
+
+    // Act + Assert
+    Assert.Contains("no file of a theme", Assert.Single(Problems()));
+  }
+
+  /// <summary>
+  /// A syntax error is told with the file and the line as editors count them.
+  /// </summary>
+  [Fact]
+  public void Load_BrokenJson_FileAndLine()
+  {
+    // Arrange: The error is in the third line.
+    Write(CatalogFiles.DegenerationFile, "{\n  \"catalogVersion\": 1,\n  oops\n}");
+
+    // Act
+    string problem = Assert.Single(Problems());
+
+    // Assert: Without the place as the serializer tells it, whose lines start at 0.
+    Assert.StartsWith($"{CatalogFiles.DegenerationFile}, line 3: ", problem);
+    Assert.DoesNotContain("LineNumber", problem);
+    Assert.DoesNotContain("$", problem);
+    Assert.DoesNotContain("Parameter", problem);
+  }
+
+  /// <summary>
+  /// A misspelled field is refused instead of ignored.
+  /// </summary>
+  [Fact]
+  public void Load_UnknownField_Named()
+  {
+    // Arrange
+    Replace(ThemeFile, "\"weight\"", "\"wieght\"");
+
+    // Act
+    string problem = Assert.Single(Problems());
+
+    // Assert
+    Assert.StartsWith($"{ThemeFile}, line ", problem);
+    Assert.Contains("wieght", problem);
+  }
+
+  /// <summary>
+  /// An empty file and one of another version have no line to tell.
+  /// </summary>
+  /// <param name="text">Text of the file.</param>
+  /// <param name="expected">What the problem mentions.</param>
+  [Theory]
+  [InlineData("", "empty")]
+  [InlineData("{ \"catalogVersion\": 999 }", "999")]
+  public void Load_UnusableText_Told(string text, string expected)
+  {
+    // Arrange
+    Write(CatalogFiles.DegenerationFile, text);
+
+    // Act
+    string problem = Assert.Single(Problems());
+
+    // Assert
+    Assert.StartsWith($"{CatalogFiles.DegenerationFile}: ", problem);
+    Assert.Contains(expected, problem);
+    Assert.DoesNotContain("Parameter", problem);
+  }
+
+  /// <summary>
+  /// The file of a theme must have the name of its key.
+  /// </summary>
+  [Fact]
+  public void Load_ThemeInOtherFile_Problem()
+  {
+    // Arrange
+    File.Move(Path.Combine(_folder, ThemeFile), Path.Combine(_folder, "home.json"));
+
+    // Act
+    string problem = Assert.Single(Problems());
+
+    // Assert: Both names.
+    Assert.StartsWith("home.json: ", problem);
+    Assert.Contains("\"debug\"", problem);
+  }
+
+  /// <summary>
+  /// The parts are checked together: a reference to something that doesn't exist is a problem.
+  /// </summary>
+  [Fact]
+  public void Load_UnknownReference_Named()
+  {
+    // Arrange
+    Replace(ThemeFile, "\"debug.fin.ceiling\"", "\"debug.fin.nothing\"");
+
+    // Act
+    IReadOnlyList<string> problems = Problems();
+
+    // Assert: The place and the name.
+    Assert.Contains(problems, problem => problem.StartsWith("debug/defaults: ") && problem.Contains("debug.fin.nothing"));
+  }
+
+  /// <summary>
+  /// Problems of all files are listed at once.
+  /// </summary>
+  [Fact]
+  public void Load_SeveralProblems_All()
+  {
+    // Arrange
+    Write(CatalogFiles.AssetsFile, "{");
+    File.Delete(Path.Combine(_folder, CatalogFiles.DegenerationFile));
+    Write("home.json", "[]");
+
+    // Act
+    IReadOnlyList<string> problems = Problems();
+
+    // Assert
+    Assert.Equal(3, problems.Count);
+    Assert.StartsWith(CatalogFiles.AssetsFile, problems[0]);
+    Assert.StartsWith(CatalogFiles.DegenerationFile, problems[1]);
+    Assert.StartsWith("home.json", problems[2]);
+  }
+
+  /// <summary>
+  /// Two keys that differ only in case make the library throw; that is a problem like any other.
+  /// </summary>
+  [Fact]
+  public void Load_KeysDifferInCaseOnly_Problem()
+  {
+    // Arrange
+    Replace(CatalogFiles.AssetsFile, "\"debug.fin.ceiling\": {", "\"debug.fin.CEILING\": {},\n    \"debug.fin.ceiling\": {");
+
+    // Act + Assert
+    Assert.Contains(Problems(), problem => problem.Contains("debug.fin.ceiling", StringComparison.OrdinalIgnoreCase));
+  }
+
+  /// <summary>
+  /// The editor's own files are copied to the output and have neither errors nor warnings. They may have more than the library's
+  /// debug catalog and other values, but nothing of it may be missing: code of the library may ask for it by key.
+  /// </summary>
+  [Fact]
+  public void Load_OwnFiles_SoundAndComplete()
+  {
+    // Arrange
+    ThmCatalog debug = DebugThemeCatalog.Create();
+
+    // Act
+    LoadedCatalog loaded = CatalogFiles.Load(CatalogFiles.ResolveFolder());
+
+    // Assert
+    Assert.Empty(loaded.Problems);
+    Assert.Empty(loaded.Warnings);
+    Assert.All(debug.Assets.BoundaryTypes.Keys, key => Assert.Contains(key, loaded.Catalog!.Assets.BoundaryTypes));
+    Assert.All(debug.Assets.Materials.Keys, key => Assert.Contains(key, loaded.Catalog!.Assets.Materials));
+    Assert.All(debug.Assets.Assets.Keys, key => Assert.Contains(key, loaded.Catalog!.Assets.Assets));
+    Assert.All(debug.Themes.Keys, key => Assert.Contains(key, loaded.Catalog!.Themes));
+  }
+}

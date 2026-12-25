@@ -141,6 +141,14 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   public void ApplyCurrentState() => ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
 
   /// <summary>
+  /// Tells the user why no level can be generated, if there is no theme catalog (on build).
+  /// </summary>
+  public void ReportCatalogProblems()
+  {
+    foreach (StatusEntry entry in LevelGenStatusMessages.ForCatalogProblems(_levelGenService.CatalogProblems)) _statusLog.Add(entry);
+  }
+
+  /// <summary>
   /// Applies button enable states and form visibility, and remembers them.
   /// </summary>
   /// <param name="state">UI state.</param>
@@ -223,7 +231,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   {
     bool wasPaused = _levelGenService.Status().Result == EnGenResult.Paused;
     bool started = _levelGenService.Start(_view.BuildProps(), _view.BuildOverrides());
-    _statusLog.Add(LevelGenStatusMessages.ForStart(wasPaused, started, _view.Seed, ResumeError()));
+    _statusLog.Add(LevelGenStatusMessages.ForStart(wasPaused, started, _view.Seed, ResumeError() ?? NewRunProblem()));
     if (!started) return false;
 
     // Generating in one go (also a resumed run): frame the level when its world is drawn.
@@ -240,7 +248,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   public bool Step()
   {
     bool stepped = _levelGenService.Step(_view.BuildProps(), _view.BuildOverrides());
-    _statusLog.Add(LevelGenStatusMessages.ForStep(stepped, ResumeError()));
+    _statusLog.Add(LevelGenStatusMessages.ForStep(stepped, ResumeError() ?? NewRunProblem()));
     if (!stepped) return false;
 
     // The step runs on the worker; keep everything disabled until Update sees it finish.
@@ -259,6 +267,15 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     GenerationStatus status = _levelGenService.Status();
     return status.Result == EnGenResult.Paused ? status.Error?.Message : null;
   }
+
+  /// <summary>
+  /// Why no run can be started from scratch: there is no theme catalog. A paused run has its own, so continuing it is
+  /// no problem.
+  /// </summary>
+  /// <returns>Reason, as a sentence; null when a run can be started, or a paused one would be continued.</returns>
+  private string? NewRunProblem() => _levelGenService.Status().Result == EnGenResult.Paused
+    ? null
+    : LevelGenStatusMessages.CatalogReason(_levelGenService.CatalogProblems);
 
   /// <summary>
   /// Pauses generation.
@@ -466,7 +483,8 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
       EnLevelGenCommand.LoopOn or EnLevelGenCommand.LoopOff => _uiState.Loop,
       _ => throw new ArgumentOutOfRangeException(nameof(command), command, "Unknown command."),
     };
-    return enabled ? null : BusyReason();
+    if (!enabled) return BusyReason();
+    return command is EnLevelGenCommand.Start or EnLevelGenCommand.Step or EnLevelGenCommand.LoopOn ? NewRunProblem() : null;
   }
 
   /// <summary>
@@ -477,7 +495,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   {
     if (!_uiState.Start) return BusyReason(); // also before the panel is built
     EnGenResult result = _levelGenService.Status().Result;
-    if (LevelGenQuickGenerate.CanStart(result, _loop.IsActive, IsAwaitingResult)) return null;
+    if (LevelGenQuickGenerate.CanStart(result, _loop.IsActive, IsAwaitingResult)) return NewRunProblem();
     return result == EnGenResult.Paused
       ? "Not possible while a run is paused. Continue or stop it first."
       : $"Not possible after a failed run ({result}). Its seed stays in the form: use start to try it again, or to go on with another seed.";
@@ -575,10 +593,16 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   private bool IsRealizationInSync => _levelRealService?.IsInSync ?? true;
 
   /// <summary>
-  /// Starts a generation loop from the form seed (see <see cref="LevelGenLoop"/>).
+  /// Starts a generation loop from the form seed (see <see cref="LevelGenLoop"/>), unless no run can be started (logged).
   /// </summary>
   private void StartLoop()
   {
+    if (NewRunProblem() is { } problem)
+    {
+      _statusLog.Add(LevelGenStatusMessages.ForLoopRefused(problem));
+      return;
+    }
+
     _loop.Begin(_view.Seed);
     _view.ShowLooping(true);
     _statusLog.Add(LevelGenStatusMessages.ForLoopStart(_loop.CurrentSeed));
@@ -684,6 +708,13 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   public bool QuickGenerate()
   {
     if (!LevelGenQuickGenerate.CanStart(_levelGenService.Status().Result, _loop.IsActive, IsAwaitingResult)) return false;
+
+    // Before the seed is changed: a run that can't start must not use one up.
+    if (NewRunProblem() is { } problem)
+    {
+      _statusLog.Add(LevelGenStatusMessages.ForQuickGenerateRefused(problem));
+      return false;
+    }
 
     // The box holds the seed before the run starts, so a failure is reproducible with Start.
     string seed = LevelGenQuickGenerate.SeedFor(_view.Seed, _levelGenService.RunInputs()?.Props?.TextSeed);

@@ -181,6 +181,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
     _configPanel.Apply(_loadedSettings.LevelGen.Configuration);
 
     _transport.ApplyCurrentState();
+    _transport.ReportCatalogProblems();
   }
 
   /// <summary>

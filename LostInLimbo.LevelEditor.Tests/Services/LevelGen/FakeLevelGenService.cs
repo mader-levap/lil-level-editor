@@ -16,7 +16,20 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 internal sealed class FakeLevelGenService : ILevelGenService
 {
   /// <inheritdoc />
-  public ThmCatalog Catalog { get; set; } = DebugThemeCatalog.Create();
+  public ThmCatalog? Catalog { get; set; } = DebugThemeCatalog.Create();
+
+  /// <inheritdoc />
+  public IReadOnlyList<string> CatalogProblems { get; set; } = [];
+
+  /// <summary>
+  /// Takes the catalog away. The commands' results stay as set.
+  /// </summary>
+  /// <param name="problems">Why there is none.</param>
+  public void LoseCatalog(params string[] problems)
+  {
+    Catalog = null;
+    CatalogProblems = problems;
+  }
 
   /// <summary>Status returned by <see cref="Status"/>.</summary>
   public GenerationStatus CurrentStatus { get; set; } = GenerationStatus.Default;

@@ -1,0 +1,104 @@
+{
+  "catalogVersion": 1,
+  "key": "debug",
+  "name": "Debug",
+  "description": "Plain colored boxes for tests and tools.",
+  "weight": 1,
+  "enclosure": "Enclosed",
+  "structuralRank": 0,
+  "builder": "placeholder",
+  "defaults": {
+    "finishes": {
+      "WallInterior": "debug.fin.wallpaper",
+      "WallExterior": "debug.fin.facade",
+      "Floor": "debug.fin.floor.wood",
+      "Ceiling": "debug.fin.ceiling",
+      "Roof": "debug.fin.roof",
+      "Underside": "debug.fin.fundament",
+      "Railing": "debug.fin.railing",
+      "Mass": "debug.fin.mass"
+    },
+    "boundaryTypes": {
+      "InteriorWall": "debug.geo.wall",
+      "ExteriorWall": "debug.geo.wall",
+      "FloorSlab": "debug.geo.slab",
+      "RoofSlab": "debug.geo.slab",
+      "Railing": "debug.geo.railing"
+    },
+    "panels": {
+      "byType": {
+        "debug.geo.railing": {
+          "twoSided": "debug.geo.railing"
+        },
+        "debug.geo.slab": {
+          "twoSided": "debug.geo.slab",
+          "half": "debug.geo.half",
+          "fill": "debug.geo.fill"
+        },
+        "debug.geo.wall": {
+          "twoSided": "debug.geo.wall",
+          "half": "debug.geo.half",
+          "fill": "debug.geo.fill"
+        },
+        "debug.geo.wall.thick": {
+          "twoSided": "debug.geo.wall.thick",
+          "half": "debug.geo.half",
+          "fill": "debug.geo.fill"
+        }
+      }
+    },
+    "mass": "debug.geo.mass",
+    "openings": {
+      "Doorway": {
+        "InteriorWall": "debug.geo.door",
+        "ExteriorWall": "debug.geo.door"
+      },
+      "Window": {
+        "InteriorWall": "debug.geo.window",
+        "ExteriorWall": "debug.geo.window"
+      }
+    },
+    "filler": "debug.geo.filler",
+    "seams": {
+      "floor": "debug.geo.seam.floor",
+      "wall": "debug.geo.seam.wall",
+      "ceiling": "debug.geo.seam.ceiling",
+      "threshold": "debug.geo.seam.threshold"
+    },
+    "features": {
+      "byShape": {
+        "Straight": "debug.feat.stairs.straight",
+        "UTurn": "debug.feat.stairs.uturn",
+        "Spiral": "debug.feat.stairs.spiral"
+      },
+      "byKind": {
+        "Ladder": "debug.feat.ladder"
+      }
+    }
+  },
+  "assets": [
+    {
+      "tags": [
+        "o.debug"
+      ],
+      "weight": 1,
+      "minDegeneration": 0
+    }
+  ],
+  "materials": [
+    {
+      "tags": [
+        "o.debug"
+      ],
+      "weight": 1,
+      "minDegeneration": 0
+    }
+  ],
+  "zones": {
+    "outdoors": {
+      "name": "Outdoors",
+      "enclosure": "Open",
+      "rank": 0
+    }
+  }
+}

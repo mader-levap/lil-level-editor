@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -95,7 +96,7 @@ public sealed class PieceTransformCheckTests
   public void TryCheck_GeneratedLevel_AllPiecesPass(string seed)
   {
     // Arrange: Generate a whole level.
-    var service = new LevelGenService();
+    var service = TestLevelGenServices.Create();
     Assert.True(service.Start(PropMain.Default with { TextSeed = seed }));
     var clock = Stopwatch.StartNew();
     while (service.Status().Result == EnGenResult.Running)

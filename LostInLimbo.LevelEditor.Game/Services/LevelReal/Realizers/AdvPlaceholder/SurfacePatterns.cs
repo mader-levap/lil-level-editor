@@ -52,39 +52,6 @@ public static class SurfacePatterns
   /// <summary>Largest size a material can give its pattern, meters: that of a chunk.</summary>
   public const float MaxSizeMetres = 16.0f;
 
-  /// <summary>Material of interior walls.</summary>
-  public const string WallpaperKey = "debug.fin.wallpaper";
-
-  /// <summary>Material of ceilings.</summary>
-  public const string CeilingKey = "debug.fin.ceiling";
-
-  /// <summary>Material of wooden floors.</summary>
-  public const string WoodFloorKey = "debug.fin.floor.wood";
-
-  /// <summary>Material of roofs.</summary>
-  public const string RoofKey = "debug.fin.roof";
-
-  /// <summary>Material of exterior walls.</summary>
-  public const string FacadeKey = "debug.fin.facade";
-
-  /// <summary>Material of the fundament: a floor's underside with outside below it.</summary>
-  public const string FundamentKey = "debug.fin.fundament";
-
-  /// <summary>Material of stairs.</summary>
-  public const string StairsKey = "debug.mat.stairs";
-
-  /// <summary>Material of ladders.</summary>
-  public const string LadderKey = "debug.mat.ladder";
-
-  /// <summary>Material of doors.</summary>
-  public const string DoorKey = "debug.mat.door";
-
-  /// <summary>Material of door thresholds.</summary>
-  public const string ThresholdKey = "debug.mat.threshold";
-
-  /// <summary>Material of window frames.</summary>
-  public const string WindowKey = "debug.mat.window";
-
   /// <summary>End of the surface key of a step's front edge, after the material. No material key has such a character.</summary>
   private const string EdgeSuffix = "|edge";
 
@@ -135,25 +102,6 @@ public static class SurfacePatterns
     ["wood.painted"] = new SurfacePattern("PaintedWood.png", 0.5f, LineSpacing: 0.5f / 64),
   };
 
-  /// <summary>
-  /// Names of the patterns of materials that don't name one: the debug catalog's, also in maps saved before materials could.
-  /// Upper and lower case make no difference in keys, as in the library.
-  /// </summary>
-  private static readonly Dictionary<string, string> NameByKey = new(StringComparer.OrdinalIgnoreCase)
-  {
-    [WallpaperKey] = "wallpaper",
-    [CeilingKey] = "ceiling",
-    [WoodFloorKey] = "wood.floor",
-    [RoofKey] = "roof",
-    [FacadeKey] = "facade",
-    [FundamentKey] = "fundament",
-    [StairsKey] = "concrete",
-    [LadderKey] = "steel.painted",
-    [DoorKey] = "wood",
-    [ThresholdKey] = "wood",
-    [WindowKey] = "wood.painted",
-  };
-
   /// <summary>Names a material can give as its pattern.</summary>
   public static IReadOnlyCollection<string> Names => ByName.Keys;
 
@@ -183,7 +131,7 @@ public static class SurfacePatterns
 
   /// <summary>
   /// Gets the pattern of a surface. That of a part, like a step's edge, is always the same. That of a material is the one the
-  /// material names, otherwise the one known for its key, otherwise <see cref="Plain"/>.
+  /// material names, otherwise <see cref="Plain"/>.
   /// </summary>
   /// <param name="surfaceKey">Surface key; empty for no material.</param>
   /// <param name="catalog">Catalog of the drawn world; null for one without materials.</param>
@@ -217,7 +165,7 @@ public static class SurfacePatterns
     if (surfaceKey.EndsWith(RungSuffix, StringComparison.Ordinal)) return (LadderRung, surfaceKey[..^RungSuffix.Length], null);
     if (surfaceKey.EndsWith(PanelSuffix, StringComparison.Ordinal)) return (DoorPanel, surfaceKey[..^PanelSuffix.Length], null);
 
-    SurfacePattern pattern = NameByKey.TryGetValue(surfaceKey, out string? knownName) ? ByName[knownName] : Plain;
+    SurfacePattern pattern = Plain;
     if (catalog == null || !catalog.Assets.Materials.TryGetValue(surfaceKey, out ThmMaterial? material)) return (pattern, surfaceKey, null);
 
     // The catalog may come from a file, and the library doesn't check these texts.

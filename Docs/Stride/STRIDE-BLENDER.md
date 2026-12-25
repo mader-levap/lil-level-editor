@@ -26,6 +26,17 @@ Our own content faces −Z.
 
 Both programs are right-handed, so converting between them takes only a rotation, never a mirror.
 
+### Unit Scale: keep it at 1.0
+
+Set **Scene Properties > Units > Unit Scale** to **1.0** (Blender's default) in every scene we export from.
+
+- **The glTF exporter ignores Unit Scale.** It writes raw Blender units, and glTF defines them as meters.
+- With 0.01, Blender only *shows* other sizes: a door entered as 2 m is 200 units long, so it would be 200 m in Stride.
+- 0.01 is a habit from FBX, whose exporter does use Unit Scale (FBX counts in centimeters).
+- Changing Unit Scale doesn't resize what is already modeled, only the numbers shown. After changing it, check the sizes.
+
+Verified 2026-12-25 with Blender 5.3: a cube of 1 unit exported at Unit Scale 1.0 and 0.01 gave the same glTF, 1.0 in size.
+
 ## 2. Export format: glTF (`.glb`)
 
 We use glTF binary (`.glb`) and avoid FBX.
@@ -56,7 +67,7 @@ So:
 
 - **Model the front of an asset facing Blender +Y.** In Front view (Numpad 1) you see the model's back; in Back view
   (Ctrl+Numpad 1) you see its face.
-- Export with the **default glTF settings**. No axis or scale changes are needed.
+- Export with the **default glTF settings**. No axis or scale changes are needed, if Unit Scale is 1.0 (see section 1).
 - The asset then faces Stride −Z (forward) at zero rotation, with correct scale and right side on +X.
 
 The glTF exporter has no "Forward" option. A model built the usual Blender way (facing −Y, toward the Front view)

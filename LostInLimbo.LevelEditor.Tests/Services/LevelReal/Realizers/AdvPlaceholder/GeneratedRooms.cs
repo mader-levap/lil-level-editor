@@ -15,13 +15,13 @@ internal static class GeneratedRooms
   private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
 
   /// <summary>
-  /// Generates a room step by step.
+  /// Generates a room step by step, with the editor's own catalog files: the library's debug catalog names no patterns.
   /// </summary>
   /// <param name="seed">Seed.</param>
   /// <returns>The world after every step that has pieces.</returns>
   public static IEnumerable<LilWorld> Steps(string seed)
   {
-    var service = new LevelGenService();
+    var service = new LevelGenService(CatalogFiles.Load(CatalogFiles.ResolveFolder()));
     do
     {
       Assert.True(service.Step(PropMain.Default with { TextSeed = seed }));

@@ -251,6 +251,20 @@ public sealed class WorldInspectorTests
   }
 
   /// <summary>
+  /// The status lists what is wrong with the editor's theme catalog, and nothing when all is well.
+  /// </summary>
+  [Fact]
+  public void Status_ListsCatalogProblems()
+  {
+    // Arrange
+    InspectSnapshot broken = Snapshot() with { CatalogProblems = ["First.", "Second."] };
+
+    // Act + Assert
+    Assert.Equal(["First.", "Second."], Ok(Ask(broken, "status")).GetProperty("catalogProblems").EnumerateArray().Select(problem => problem.GetString()));
+    Assert.False(Ok(Ask(Snapshot() with { CatalogProblems = [] }, "status")).TryGetProperty("catalogProblems", out _));
+  }
+
+  /// <summary>
   /// A paused run that couldn't go on is still paused, with the error besides.
   /// </summary>
   [Fact]

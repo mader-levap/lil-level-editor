@@ -147,6 +147,34 @@ public sealed class LevelGenStatusMessagesTests
   }
 
   /// <summary>
+  /// The problems of the theme catalog are listed one by one up to a limit; a refusal names the first.
+  /// </summary>
+  /// <param name="count">Number of problems.</param>
+  /// <param name="lines">Expected number of lines.</param>
+  /// <param name="lastLine">Expected last line; null for no lines.</param>
+  /// <param name="reason">Expected reason of a refusal.</param>
+  [Theory]
+  [InlineData(0, 0, null, null)]
+  [InlineData(1, 2, "Theme catalog: P1.", "The theme catalog can't be used: P1.")]
+  [InlineData(2, 3, "Theme catalog: P2.", "The theme catalog can't be used: P1 (and 1 more problem).")]
+  [InlineData(10, 11, "Theme catalog: P10.", "The theme catalog can't be used: P1 (and 9 more problems).")]
+  [InlineData(11, 12, "Theme catalog: and 1 more problem.", "The theme catalog can't be used: P1 (and 10 more problems).")]
+  public void CatalogMessages_ReturnExpectedTexts(int count, int lines, string? lastLine, string? reason)
+  {
+    // Arrange
+    string[] problems = Enumerable.Range(1, count).Select(number => $"P{number}.").ToArray();
+
+    // Act
+    IReadOnlyList<StatusEntry> entries = LevelGenStatusMessages.ForCatalogProblems(problems);
+
+    // Assert
+    Assert.Equal(lines, entries.Count);
+    Assert.All(entries, entry => Assert.Equal(EnStatusSeverity.Error, entry.Severity));
+    Assert.Equal(lastLine, entries.LastOrDefault()?.Text);
+    Assert.Equal(reason, LevelGenStatusMessages.CatalogReason(problems));
+  }
+
+  /// <summary>
   /// Verifies quick generation (F5) messages: seeds are quoted, a refused start is an error.
   /// </summary>
   [Fact]

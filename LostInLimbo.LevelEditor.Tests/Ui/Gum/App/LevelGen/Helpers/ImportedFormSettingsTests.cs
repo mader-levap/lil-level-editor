@@ -157,6 +157,26 @@ public sealed class ImportedFormSettingsTests
   }
 
   /// <summary>
+  /// Without a catalog for new runs the forms still show the map's properties and builder, and nothing is compared.
+  /// </summary>
+  [Fact]
+  public void For_NoCatalogForNewRuns_ShowsProperties()
+  {
+    // Arrange: No preset has difficulty 7, which would be reported otherwise.
+    LevelGenRunInputs inputs = Inputs(PropMain.Default with { TextSeed = "mordor", Difficulty = 7 });
+
+    // Act
+    ImportedFormSettings? form = ImportedFormSettings.For(inputs, Catalog, null);
+
+    // Assert
+    Assert.NotNull(form);
+    Assert.Equal("mordor", form.Settings.Properties.TextSeed);
+    Assert.False(form.Settings.Configuration.Active);
+    Assert.Equal(inputs.Config.Graph.GraphBuilder.Builder, form.Settings.Configuration.GraphBuilder);
+    Assert.False(form.GivesOtherMap);
+  }
+
+  /// <summary>
   /// Without properties there is nothing to show.
   /// </summary>
   [Fact]

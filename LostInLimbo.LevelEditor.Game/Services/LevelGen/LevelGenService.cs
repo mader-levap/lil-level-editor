@@ -1,8 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
 using LostInLimbo.LevelGen.Api;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
@@ -17,10 +18,15 @@ namespace LostInLimbo.LevelEditor.Services.LevelGen;
 public interface ILevelGenService
 {
   /// <summary>
-  /// Theme catalog that new runs use; always the same instance. A continued run, also one from an imported map, keeps the
-  /// catalog of its own world (<c>LilWorld.Meta.Catalog</c>), so to draw or check a world, take that one.
+  /// Theme catalog that new runs use; always the same instance. Null when it could not be loaded
+  /// (<see cref="CatalogProblems"/>): then runs can't be started from scratch, everything else works. A continued run, also
+  /// one from an imported map, keeps the catalog of its own world (<c>LilWorld.Meta.Catalog</c>), so to draw or check a
+  /// world, take that one.
   /// </summary>
-  ThmCatalog Catalog { get; }
+  ThmCatalog? Catalog { get; }
+
+  /// <summary>Why there is no <see cref="Catalog"/>, one sentence for each problem; empty when there is one.</summary>
+  IReadOnlyList<string> CatalogProblems { get; }
 
   /// <summary>
   /// Try to start level generation.
@@ -134,7 +140,10 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   private readonly LevelGenSession _levelGenSession = new();
 
   /// <inheritdoc />
-  public ThmCatalog Catalog { get; } = DebugThemeCatalog.Create();
+  public ThmCatalog? Catalog { get; }
+
+  /// <inheritdoc />
+  public IReadOnlyList<string> CatalogProblems { get; }
 
   /// <summary>
   /// Properties and configuration of the run last started from scratch or of the map last imported; null before the
@@ -162,6 +171,20 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
 
   /// <inheritdoc />
   public long CommandVersion { get; private set; }
+
+  /// <summary>
+  /// Creates the service. Logs what is wrong with the catalog.
+  /// </summary>
+  /// <param name="catalog">Theme catalog of new runs, or why there is none.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="catalog"/> is null.</exception>
+  public LevelGenService(LoadedCatalog catalog)
+  {
+    ArgumentNullException.ThrowIfNull(catalog);
+    Catalog = catalog.Catalog;
+    CatalogProblems = catalog.Problems;
+    foreach (string problem in catalog.Problems) Log.Error($"LevelGen: The theme catalog can't be used - {problem}");
+    foreach (string warning in catalog.Warnings) Log.Warning($"LevelGen: Theme catalog - {warning}");
+  }
 
   #region Commands
 
@@ -309,13 +332,19 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// <returns>True if start succeeded, otherwise false.</returns>
   private bool StartGen(EnRunKind runKind, PropMain props, LevelGenConfigOverrides overrides)
   {
+    if (Catalog is not { } catalog)
+    {
+      Log.Error("LevelGen: Could not start generation - there is no theme catalog.");
+      return false;
+    }
+
     CnfLevelGeneration config;
     bool started;
     try
     {
       // Config generation validates the properties, so it belongs inside the try as well.
-      config = GenerateConfig(props, overrides);
-      started = _levelGenSession.Start(runKind, config, Catalog, props: props);
+      config = GenerateConfig(props, overrides, catalog);
+      started = _levelGenSession.Start(runKind, config, catalog, props: props);
     }
     catch (Exception exception)
     {
@@ -387,10 +416,11 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// </summary>
   /// <param name="props">Properties used in config generation.</param>
   /// <param name="overrides">Configuration fields forced over the generated configuration.</param>
+  /// <param name="catalog">Theme catalog of the run.</param>
   /// <returns>Config for level generation.</returns>
-  private CnfLevelGeneration GenerateConfig(PropMain props, LevelGenConfigOverrides overrides)
+  private static CnfLevelGeneration GenerateConfig(PropMain props, LevelGenConfigOverrides overrides, ThmCatalog catalog)
   {
-    CnfLevelGeneration config = LevelGenConfig.Execute(props, Catalog);
+    CnfLevelGeneration config = LevelGenConfig.Execute(props, catalog);
     return overrides.Apply(config);
   }
 
