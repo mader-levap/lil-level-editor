@@ -17,6 +17,9 @@ Levels are generated from the catalog (`Resources/Game/AdvPlaceholder/Catalog/`)
 be: its box, material slots, shelves, clear opening and so on. Nobody has to guess sizes. When model and catalog differ,
 the catalog is right and the model is wrong. To change a size, change the catalog first.
 
+This is about the catalog `placeholder`. The final game gets a catalog and a realizer of its own; the editor can have several
+catalogs (see "Theme catalog" in `README.md`).
+
 ## Descriptions
 
 `_assets.json` says in words what numbers can't, in the field `description`: once for everything (style, level of detail, texture

@@ -208,6 +208,37 @@ public sealed class LevelGenServiceTests
   }
 
   /// <summary>
+  /// New runs use the picked catalog; a paused run goes on with the one it was started with.
+  /// </summary>
+  [Fact]
+  public void PickedCatalog_UsedByNewRunsOnly()
+  {
+    // Arrange: A run of the first catalog, paused after a step.
+    var catalogs = new FakeCatalogLibrary();
+    var service = new LevelGenService(catalogs);
+    Assert.True(service.Step(PropMain.Default));
+    WaitWhileRunning(service);
+
+    // Act + Assert: Continued with its own catalog, although another one is picked.
+    catalogs.Select(FakeCatalogLibrary.Second);
+    Assert.Equal(FakeCatalogLibrary.Second, service.Catalog?.Assets.Id);
+    Assert.True(service.Start(PropMain.Default));
+    WaitWhileRunning(service);
+    Assert.Equal(FakeCatalogLibrary.First, service.World()?.Meta.Catalog?.Assets.Id);
+
+    // Act + Assert: The next run uses the picked one.
+    Assert.True(service.Start(PropMain.Default));
+    WaitWhileRunning(service);
+    Assert.Equal(FakeCatalogLibrary.Second, service.World()?.Meta.Catalog?.Assets.Id);
+
+    // Act + Assert: One that can't be used starts nothing.
+    catalogs.Break(FakeCatalogLibrary.First, "Broken.");
+    catalogs.Select(FakeCatalogLibrary.First);
+    Assert.Equal(["Broken."], service.CatalogProblems);
+    Assert.False(service.Start(PropMain.Default));
+  }
+
+  /// <summary>
   /// Without a catalog nothing can be generated from scratch, and a refused command changes nothing.
   /// </summary>
   [Fact]

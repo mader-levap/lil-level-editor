@@ -46,7 +46,24 @@ public sealed class InspectViewTests
     // Assert: All settings as set, and the names of the realizers.
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
     Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true,"pois":true""" +
-                 ""","realizer":"First","screenSpaceAo":true,"sceneLighting":"Daylight","realizers":["First","Second one"]}""", answer.Json);
+                 ""","realizer":"First","screenSpaceAo":true,"sceneLighting":"Daylight","realizers":["First","Second one"],"catalog":"debug"}""", answer.Json);
+  }
+
+  /// <summary>
+  /// Why no level is shown is told as a problem.
+  /// </summary>
+  [Fact]
+  public async Task View_NothingShown_TellsProblem()
+  {
+    // Arrange
+    _editor.LevelReal.Problems = ["First.", "Second."];
+
+    // Act
+    InspectResponse answer = await _editor.Send(_actions, "view");
+
+    // Assert
+    Assert.Equal("The theme catalog can't be used: First (and 1 more problem).",
+                 JsonDocument.Parse(answer.Json).RootElement.GetProperty("problem").GetString());
   }
 
   /// <summary>Each parameter with its state after the change; everything else is as before.</summary>
@@ -109,6 +126,7 @@ public sealed class InspectViewTests
   /// </summary>
   [Theory]
   [InlineData("realizer", "Third", "Second one")]
+  [InlineData("realizer", "Third", "'debug'")]
   [InlineData("sceneLighting", "dark", "Bloodbox")]
   [InlineData("sceneLighting", "2", "Bloodbox")]
   [InlineData("daylight", "true", "daylight")]

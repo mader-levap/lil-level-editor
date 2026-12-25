@@ -1,6 +1,5 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
@@ -15,21 +14,23 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 /// </summary>
 internal sealed class FakeLevelGenService : ILevelGenService
 {
-  /// <inheritdoc />
-  public ThmCatalog? Catalog { get; set; } = DebugThemeCatalog.Create();
+  /// <summary>Catalogs to choose from.</summary>
+  public FakeCatalogLibrary Catalogs { get; } = new();
 
   /// <inheritdoc />
-  public IReadOnlyList<string> CatalogProblems { get; set; } = [];
+  ICatalogLibrary ILevelGenService.Catalogs => Catalogs;
+
+  /// <inheritdoc />
+  public ThmCatalog? Catalog => Catalogs.Get(Catalogs.Selected.Id).Catalog;
+
+  /// <inheritdoc />
+  public IReadOnlyList<string> CatalogProblems => Catalogs.Get(Catalogs.Selected.Id).Problems;
 
   /// <summary>
-  /// Takes the catalog away. The commands' results stay as set.
+  /// Makes the picked catalog unusable. The commands' results stay as set.
   /// </summary>
-  /// <param name="problems">Why there is none.</param>
-  public void LoseCatalog(params string[] problems)
-  {
-    Catalog = null;
-    CatalogProblems = problems;
-  }
+  /// <param name="problems">Why it can't be used.</param>
+  public void LoseCatalog(params string[] problems) => Catalogs.Break(Catalogs.Selected.Id, problems);
 
   /// <summary>Status returned by <see cref="Status"/>.</summary>
   public GenerationStatus CurrentStatus { get; set; } = GenerationStatus.Default;

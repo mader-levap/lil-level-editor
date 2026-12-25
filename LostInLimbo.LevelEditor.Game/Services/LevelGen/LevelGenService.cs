@@ -17,15 +17,21 @@ namespace LostInLimbo.LevelEditor.Services.LevelGen;
 /// </summary>
 public interface ILevelGenService
 {
+  /// <summary>The theme catalogs to choose from, and the one picked for new runs.</summary>
+  ICatalogLibrary Catalogs { get; }
+
   /// <summary>
-  /// Theme catalog that new runs use; always the same instance. Null when it could not be loaded
-  /// (<see cref="CatalogProblems"/>): then runs can't be started from scratch, everything else works. A continued run, also
+  /// The picked theme catalog, which new runs use; always the same instance for the same pick. Null when it can't be used
+  /// (<see cref="CatalogProblems"/>): then runs can't be started from scratch. A continued run, also
   /// one from an imported map, keeps the catalog of its own world (<c>LilWorld.Meta.Catalog</c>), so to draw or check a
-  /// world, take that one.
+  /// world, take that one. The first use of a catalog reads its files.
   /// </summary>
   ThmCatalog? Catalog { get; }
 
-  /// <summary>Why there is no <see cref="Catalog"/>, one sentence for each problem; empty when there is one.</summary>
+  /// <summary>
+  /// Why the picked catalog can't be used, one sentence for each problem; empty when it can. Always the same instance for the same
+  /// pick.
+  /// </summary>
   IReadOnlyList<string> CatalogProblems { get; }
 
   /// <summary>
@@ -140,10 +146,13 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   private readonly LevelGenSession _levelGenSession = new();
 
   /// <inheritdoc />
-  public ThmCatalog? Catalog { get; }
+  public ICatalogLibrary Catalogs { get; }
 
   /// <inheritdoc />
-  public IReadOnlyList<string> CatalogProblems { get; }
+  public ThmCatalog? Catalog => Catalogs.Get(Catalogs.Selected.Id).Catalog;
+
+  /// <inheritdoc />
+  public IReadOnlyList<string> CatalogProblems => Catalogs.Get(Catalogs.Selected.Id).Problems;
 
   /// <summary>
   /// Properties and configuration of the run last started from scratch or of the map last imported; null before the
@@ -173,17 +182,13 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   public long CommandVersion { get; private set; }
 
   /// <summary>
-  /// Creates the service. Logs what is wrong with the catalog.
+  /// Creates the service.
   /// </summary>
-  /// <param name="catalog">Theme catalog of new runs, or why there is none.</param>
-  /// <exception cref="ArgumentNullException"><paramref name="catalog"/> is null.</exception>
-  public LevelGenService(LoadedCatalog catalog)
+  /// <param name="catalogs">Theme catalogs of new runs.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="catalogs"/> is null.</exception>
+  public LevelGenService(ICatalogLibrary catalogs)
   {
-    ArgumentNullException.ThrowIfNull(catalog);
-    Catalog = catalog.Catalog;
-    CatalogProblems = catalog.Problems;
-    foreach (string problem in catalog.Problems) Log.Error($"LevelGen: The theme catalog can't be used - {problem}");
-    foreach (string warning in catalog.Warnings) Log.Warning($"LevelGen: Theme catalog - {warning}");
+    Catalogs = catalogs ?? throw new ArgumentNullException(nameof(catalogs));
   }
 
   #region Commands
@@ -334,7 +339,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   {
     if (Catalog is not { } catalog)
     {
-      Log.Error("LevelGen: Could not start generation - there is no theme catalog.");
+      Log.Error("LevelGen: Could not start generation - the theme catalog can't be used.");
       return false;
     }
 

@@ -33,6 +33,17 @@ internal static class TestCatalogs
     return ThmCatalog.Create(debug.Assets with { Materials = materials }, debug.Degeneration, debug.Themes.Values);
   }
 
+  /// <summary>
+  /// The debug catalog under another id.
+  /// </summary>
+  /// <param name="id">Id.</param>
+  /// <returns>A new catalog.</returns>
+  public static ThmCatalog WithId(string id)
+  {
+    ThmCatalog debug = DebugThemeCatalog.Create();
+    return ThmCatalog.Create(debug.Assets with { Id = id }, debug.Degeneration, debug.Themes.Values);
+  }
+
   /// <summary>Panel whose −Y side has the piece's first and whose +Y side its second material.</summary>
   public const string PanelKey = "test.panel";
 
@@ -122,6 +133,7 @@ internal static class TestCatalogs
     var walls = new ThmFits { BoundaryKinds = [EnBoundaryKind.Wall] };
     return ThmCatalog.Create(new ThmAssets
     {
+      Id = "test",
       Materials = new Dictionary<string, ThmMaterial>
       {
         [Facade] = Colored("#0A141E"), [Wallpaper] = Colored("#28323c"), [Wood] = Colored("#46505A"), [Concrete] = Colored("#646E78"),

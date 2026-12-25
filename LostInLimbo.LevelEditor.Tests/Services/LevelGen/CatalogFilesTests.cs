@@ -58,7 +58,7 @@ public sealed class CatalogFilesTests : IDisposable
   /// <returns>Problems.</returns>
   private IReadOnlyList<string> Problems()
   {
-    LoadedCatalog loaded = CatalogFiles.Load(_folder);
+    LoadedCatalog loaded = CatalogFiles.Load(_folder, DebugThemeCatalog.Id);
     Assert.Null(loaded.Catalog);
     Assert.NotEmpty(loaded.Problems);
     return loaded.Problems;
@@ -76,7 +76,7 @@ public sealed class CatalogFilesTests : IDisposable
     Write(Path.Combine("old", "broken.json"), "{");
 
     // Act
-    LoadedCatalog loaded = CatalogFiles.Load(_folder);
+    LoadedCatalog loaded = CatalogFiles.Load(_folder, DebugThemeCatalog.Id);
 
     // Assert
     Assert.Empty(loaded.Problems);
@@ -93,7 +93,7 @@ public sealed class CatalogFilesTests : IDisposable
     Write("Second.json", File.ReadAllText(Path.Combine(_folder, ThemeFile)).Replace("\"key\": \"debug\"", "\"key\": \"second\""));
 
     // Act
-    LoadedCatalog loaded = CatalogFiles.Load(_folder);
+    LoadedCatalog loaded = CatalogFiles.Load(_folder, DebugThemeCatalog.Id);
 
     // Assert
     Assert.Empty(loaded.Problems);
@@ -110,7 +110,7 @@ public sealed class CatalogFilesTests : IDisposable
     string folder = Path.Combine(_folder, "nowhere");
 
     // Act
-    LoadedCatalog loaded = CatalogFiles.Load(folder);
+    LoadedCatalog loaded = CatalogFiles.Load(folder, DebugThemeCatalog.Id);
 
     // Assert
     Assert.Null(loaded.Catalog);
@@ -290,17 +290,44 @@ public sealed class CatalogFilesTests : IDisposable
   }
 
   /// <summary>
+  /// The catalog must have the id the editor knows it by, in any case. It must have one at all.
+  /// </summary>
+  /// <param name="id">Id in the file.</param>
+  /// <param name="problem">Part of the expected problem; null for none.</param>
+  [Theory]
+  [InlineData("DEBUG", null)]
+  [InlineData("other", "The catalog's id is \"other\", but it must be \"debug\".")]
+  [InlineData("", "the catalog has no id")]
+  public void Load_Id_MustBeTheExpectedOne(string id, string? problem)
+  {
+    // Arrange
+    Replace(CatalogFiles.AssetsFile, "\"id\": \"debug\"", $"\"id\": \"{id}\"");
+
+    // Act
+    LoadedCatalog loaded = CatalogFiles.Load(_folder, DebugThemeCatalog.Id);
+
+    // Assert
+    if (problem == null) Assert.Empty(loaded.Problems);
+    else Assert.Contains(problem, Assert.Single(loaded.Problems));
+  }
+
+  /// <summary>Ids of the editor's own catalogs.</summary>
+  public static TheoryData<string> OwnCatalogs => [.. ThemeCatalogs.All.Select(source => source.Id)];
+
+  /// <summary>
   /// The editor's own files are copied to the output and have neither errors nor warnings. They may have more than the library's
   /// debug catalog and other values, but nothing of it may be missing: code of the library may ask for it by key.
   /// </summary>
-  [Fact]
-  public void Load_OwnFiles_SoundAndComplete()
+  /// <param name="id">Id of the catalog.</param>
+  [Theory]
+  [MemberData(nameof(OwnCatalogs))]
+  public void Load_OwnFiles_SoundAndComplete(string id)
   {
     // Arrange
     ThmCatalog debug = DebugThemeCatalog.Create();
 
     // Act
-    LoadedCatalog loaded = CatalogFiles.Load(CatalogFiles.ResolveFolder());
+    LoadedCatalog loaded = CatalogFiles.Load(ThemeCatalogs.All.Single(source => source.Id == id));
 
     // Assert
     Assert.Empty(loaded.Problems);

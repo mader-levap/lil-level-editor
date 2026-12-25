@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Lighting;
+using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
@@ -23,8 +24,8 @@ public sealed class InspectView : IInspectArea
   /// <summary>Gets the routes of this area.</summary>
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
-    InspectRoute.Read(ViewRoute, "What the 3D view shows: debug overlay and its parts, realizer and those to choose from, " +
-                                 "screen-space AO, scene lighting."),
+    InspectRoute.Read(ViewRoute, "What the 3D view shows: debug overlay and its parts, theme catalog of the level, realizer and those to choose from, " +
+                                 "screen-space AO, scene lighting, and why no level is shown (problem), if so."),
     InspectRoute.Change(SetViewRoute, $"Changes what the 3D view shows. What isn't given stays. Answers like '{ViewRoute}'.",
                         EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "pois", "realizer",
                         "screenSpaceAo", "sceneLighting"),
@@ -101,12 +102,14 @@ public sealed class InspectView : IInspectArea
   /// </summary>
   /// <param name="request">Request.</param>
   /// <returns>Name of a realizer; the current one when none is given.</returns>
-  /// <exception cref="InspectException">There is no such realizer.</exception>
+  /// <exception cref="InspectException">There is no such realizer, or it doesn't draw the level shown.</exception>
   private string ReadRealizer(InspectRequest request)
   {
     if (request.Text("realizer") is not { } name) return _host.LevelReal.SelectedRealizer;
     return _host.LevelReal.RealizerNames.FirstOrDefault(known => known.Equals(name, StringComparison.OrdinalIgnoreCase))
-      ?? throw new InspectException($"There is no realizer '{name}'. Known: {string.Join(", ", _host.LevelReal.RealizerNames)}.");
+      ?? throw new InspectException(
+        $"No realizer '{name}' draws levels of the theme catalog '{_host.LevelReal.CatalogId}'. " +
+        $"Possible: {string.Join(", ", _host.LevelReal.RealizerNames)}.");
   }
 
   /// <summary>
@@ -119,6 +122,6 @@ public sealed class InspectView : IInspectArea
     return new DatInspectView(
       level.DebugOverlayVisible, level.DebugOverlayParts.ChunkBorders, level.DebugOverlayParts.Areas, level.DebugOverlayParts.Reservations,
       level.DebugOverlayParts.Pois, level.SelectedRealizer, _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.SceneLighting.Lighting,
-      level.RealizerNames);
+      level.RealizerNames, level.CatalogId, LevelGenStatusMessages.CatalogReason(level.Problems));
   }
 }

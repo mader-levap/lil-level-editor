@@ -165,11 +165,12 @@ public sealed class LevelGenStatusMessagesTests
     string[] problems = Enumerable.Range(1, count).Select(number => $"P{number}.").ToArray();
 
     // Act
-    IReadOnlyList<StatusEntry> entries = LevelGenStatusMessages.ForCatalogProblems(problems);
+    IReadOnlyList<StatusEntry> entries = LevelGenStatusMessages.ForCatalogProblems("Some catalog", problems);
 
     // Assert
     Assert.Equal(lines, entries.Count);
     Assert.All(entries, entry => Assert.Equal(EnStatusSeverity.Error, entry.Severity));
+    if (count > 0) Assert.Contains("\"Some catalog\"", entries[0].Text);
     Assert.Equal(lastLine, entries.LastOrDefault()?.Text);
     Assert.Equal(reason, LevelGenStatusMessages.CatalogReason(problems));
   }

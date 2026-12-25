@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using Stride.Core.Mathematics;
 using NumVector3 = System.Numerics.Vector3;
@@ -241,7 +242,9 @@ public sealed class InspectCameraCommands : IInspectArea
     {
       if (hasId) throw new InspectException($"Parameter 'id' needs 'kind': {KnownKinds}.");
       return () => _host.LevelReal.ShownBounds
-        ?? throw new InspectException("There is no level to show. Generate one first.", InspectResponse.Conflict);
+        ?? throw new InspectException(
+          LevelGenStatusMessages.CatalogReason(_host.LevelReal.Problems) ?? "There is no level to show. Generate one first.",
+          InspectResponse.Conflict);
     }
 
     int id = request.RequiredInt("id");

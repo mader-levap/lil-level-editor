@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
@@ -17,8 +19,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// can be seen, all of one surface in one chunk drawn together. Each surface has a pattern (<see cref="SurfacePatterns"/>).
 /// </summary>
 /// <remarks>
-/// Entities and glass are left to a <see cref="PlaceholderRealizer"/>, and so is whatever isn't aligned with the world's axes,
-/// since rectangles only face along them.
+/// Draws levels of the placeholder catalog, whose materials name the patterns. Entities and glass are left to a
+/// <see cref="PlaceholderRealizer"/>, and so is whatever isn't aligned with the world's axes, since rectangles only face along them.
 /// </remarks>
 public sealed class AdvPlaceholderRealizer : ILevelRealizer
 {
@@ -39,6 +41,9 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
 
   /// <inheritdoc />
   public string Name => "Advanced placeholder";
+
+  /// <inheritdoc />
+  public bool Draws(string catalogId) => string.Equals(catalogId, ThemeCatalogs.PlaceholderId, StringComparison.OrdinalIgnoreCase);
 
   /// <inheritdoc />
   public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)

@@ -66,7 +66,7 @@ public sealed class HandleLayoutTests
   public void OwnCatalog_HandleFitsTheLeaf()
   {
     // Arrange
-    IReadOnlyDictionary<string, ThmAsset> assets = CatalogFiles.Load(CatalogFiles.ResolveFolder()).Catalog!.Assets.Assets;
+    IReadOnlyDictionary<string, ThmAsset> assets = CatalogFiles.Load(ThemeCatalogs.All[0]).Catalog!.Assets.Assets;
     ThmAsset leaf = assets["debug.geo.door.leaf"], handle = assets["debug.geo.door.handle"];
 
     // Act

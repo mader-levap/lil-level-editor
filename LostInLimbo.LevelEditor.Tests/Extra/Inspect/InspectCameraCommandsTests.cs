@@ -252,5 +252,23 @@ public sealed class InspectCameraCommandsTests
     Assert.Empty(_editor.LevelReal.Frames);
   }
 
+  /// <summary>
+  /// When no level is shown because of the theme catalog, the reason says so instead of asking for a new level.
+  /// </summary>
+  [Fact]
+  public async Task Frame_LevelHidden_TellsWhy()
+  {
+    // Arrange
+    _editor.LevelReal.ShownBounds = null;
+    _editor.LevelReal.Problems = ["Broken."];
+
+    // Act
+    InspectResponse answer = await _editor.Send(_actions, "camera/frame");
+
+    // Assert
+    Assert.Equal(InspectResponse.Conflict, answer.StatusCode);
+    Assert.Contains("Broken", answer.Json);
+  }
+
   #endregion
 }

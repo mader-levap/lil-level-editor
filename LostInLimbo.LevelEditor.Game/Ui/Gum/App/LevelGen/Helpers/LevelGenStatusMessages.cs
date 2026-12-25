@@ -99,17 +99,21 @@ public static class LevelGenStatusMessages
   public const int MaxListedCatalogProblems = 10;
 
   /// <summary>
-  /// Messages at the start of the editor when the theme catalog could not be loaded: what that means, then the problems.
+  /// Messages when a theme catalog is picked that can't be used: what that means, then the problems.
   /// </summary>
+  /// <param name="catalog">Name of the catalog.</param>
   /// <param name="problems">Problems, one sentence each.</param>
   /// <returns>Status entries; none without problems.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="problems"/> is null.</exception>
-  public static IReadOnlyList<StatusEntry> ForCatalogProblems(IReadOnlyList<string> problems)
+  public static IReadOnlyList<StatusEntry> ForCatalogProblems(string catalog, IReadOnlyList<string> problems)
   {
     ArgumentNullException.ThrowIfNull(problems);
     if (problems.Count == 0) return [];
 
-    var texts = new List<string> { "No level can be generated, because the theme catalog can't be used. Correct its files and restart the editor." };
+    var texts = new List<string>
+    {
+      $"The theme catalog {Quote(catalog)} can't be used, so no level can be generated from it and none is shown. Correct its files and restart the editor.",
+    };
     texts.AddRange(problems.Take(MaxListedCatalogProblems).Select(problem => $"Theme catalog: {problem}"));
     int unlisted = problems.Count - MaxListedCatalogProblems;
     if (unlisted > 0) texts.Add($"Theme catalog: and {Count(unlisted)}.");

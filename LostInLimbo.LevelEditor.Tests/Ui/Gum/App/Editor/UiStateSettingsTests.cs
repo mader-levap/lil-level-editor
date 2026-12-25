@@ -11,11 +11,8 @@ namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.Editor;
 /// </summary>
 public sealed class UiStateSettingsTests
 {
-  /// <summary>Name of the first realizer, so the default.</summary>
-  private const string FirstRealizer = "First realizer";
-
-  /// <summary>Name of the second realizer.</summary>
-  private const string SecondRealizer = "Second realizer";
+  /// <summary>Picked realizers by catalog id.</summary>
+  private static readonly IReadOnlyDictionary<string, string> Realizers = new Dictionary<string, string> { ["placeholder"] = "Some realizer" };
 
   /// <summary>
   /// Every overlay and both states of the debug overlay toggle survive capture and restore.
@@ -30,7 +27,7 @@ public sealed class UiStateSettingsTests
   public void CaptureThenRestore_KeepsState(EnOverlay overlay, bool debugOverlayVisible)
   {
     // Act: Capture, then restore.
-    DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.All, FirstRealizer,
+    DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.All, Realizers,
                                                      RenderingEffects.Default, EnSceneLighting.Daylight);
     EnOverlay restored = UiStateSettings.RestoreOverlay(settings);
 
@@ -60,7 +57,7 @@ public sealed class UiStateSettingsTests
     var parts = new DebugOverlayParts { ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations, Pois = pois };
 
     // Act: Capture, then restore.
-    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts, FirstRealizer,
+    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts, Realizers,
                                                      RenderingEffects.Default, EnSceneLighting.Daylight);
     DebugOverlayParts restored = UiStateSettings.RestoreDebugOverlayParts(settings);
 
@@ -69,63 +66,12 @@ public sealed class UiStateSettingsTests
   }
 
   /// <summary>
-  /// The selected realizer survives capture and restore, whether it is the default or not.
-  /// </summary>
-  /// <param name="realizer">Name of the realizer.</param>
-  [Theory]
-  [InlineData(FirstRealizer)]
-  [InlineData(SecondRealizer)]
-  public void CaptureThenRestore_KeepsRealizer(string realizer)
-  {
-    // Act: Capture, then restore.
-    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All, realizer,
-                                                     RenderingEffects.Default, EnSceneLighting.Daylight);
-    string restored = UiStateSettings.RestoreRealizer(settings, [FirstRealizer, SecondRealizer]);
-
-    // Assert: Same realizer.
-    Assert.Equal(realizer, restored);
-  }
-
-  /// <summary>
-  /// Realizer names are matched ignoring case and surrounding spaces (hand-edited files); the name as the realizer has it is
-  /// returned.
+  /// The picked realizers are saved as they are.
   /// </summary>
   [Fact]
-  public void RestoreRealizer_OtherCase_Matches()
-  {
-    // Arrange
-    var settings = new DatUiSettings { Realizer = " second REALIZER " };
-
-    // Act + Assert: The realizer's own spelling.
-    Assert.Equal(SecondRealizer, UiStateSettings.RestoreRealizer(settings, [FirstRealizer, SecondRealizer]));
-  }
-
-  /// <summary>
-  /// A missing name, or one that no realizer has, restores as the default realizer.
-  /// </summary>
-  /// <param name="name">Saved name.</param>
-  [Theory]
-  [InlineData(null)]
-  [InlineData("")]
-  [InlineData("Gone")]
-  public void RestoreRealizer_UnknownName_First(string? name)
-  {
-    // Arrange
-    var settings = new DatUiSettings { Realizer = name };
-
-    // Act + Assert: The first realizer.
-    Assert.Equal(FirstRealizer, UiStateSettings.RestoreRealizer(settings, [FirstRealizer, SecondRealizer]));
-  }
-
-  /// <summary>
-  /// Without any realizer there is nothing to restore.
-  /// </summary>
-  [Fact]
-  public void RestoreRealizer_NoRealizers_Throws()
-  {
-    // Act + Assert: Refused.
-    Assert.Throws<ArgumentException>(() => UiStateSettings.RestoreRealizer(DatUiSettings.Default, []));
-  }
+  public void Capture_KeepsRealizers() =>
+    Assert.Same(Realizers, UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All, Realizers,
+                                                   RenderingEffects.Default, EnSceneLighting.Daylight).Realizers);
 
   /// <summary>
   /// Rendering effects survive capture and restore, on and off.
@@ -141,7 +87,7 @@ public sealed class UiStateSettingsTests
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All,
-                                                     FirstRealizer, effects, EnSceneLighting.Daylight);
+                                                     Realizers, effects, EnSceneLighting.Daylight);
     RenderingEffects restored = UiStateSettings.RestoreRenderingEffects(settings);
 
     // Assert: Same effects.
@@ -160,7 +106,7 @@ public sealed class UiStateSettingsTests
   {
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All,
-                                                     FirstRealizer, RenderingEffects.Default, lighting);
+                                                     Realizers, RenderingEffects.Default, lighting);
 
     // Assert: The same one.
     Assert.Equal(lighting.ToString(), settings.SceneLighting);

@@ -12,6 +12,7 @@ using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 using EnCameraFraming = LostInLimbo.LevelEditor.Services.LevelReal.Conversion.EnCameraFraming;
 
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
@@ -99,6 +100,9 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   /// <summary>Panel visuals.</summary>
   private readonly ILevelGenTransportView _view;
 
+  /// <summary>Ids of the theme catalogs whose problems were reported, or that have none.</summary>
+  private readonly HashSet<string> _reportedCatalogs = [];
+
   /// <summary>Loop generation state.</summary>
   private readonly LevelGenLoop _loop = new();
 
@@ -141,11 +145,24 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   public void ApplyCurrentState() => ApplyUiState(LevelGenUiState.For(_levelGenService.Status().Result));
 
   /// <summary>
-  /// Tells the user why no level can be generated, if there is no theme catalog (on build).
+  /// Tells the user why no level can be made from the picked theme catalog, if so. Once for each catalog: afterward the notice in
+  /// the 3D view tells it.
   /// </summary>
-  public void ReportCatalogProblems()
+  private void ReportCatalogProblems()
   {
-    foreach (StatusEntry entry in LevelGenStatusMessages.ForCatalogProblems(_levelGenService.CatalogProblems)) _statusLog.Add(entry);
+    ThemeCatalogSource catalog = _levelGenService.Catalogs.Selected;
+    if (!_reportedCatalogs.Add(catalog.Id)) return;
+    foreach (StatusEntry entry in LevelGenStatusMessages.ForCatalogProblems(catalog.Name, _levelGenService.CatalogProblems)) _statusLog.Add(entry);
+  }
+
+  /// <summary>
+  /// Fills the forms and picks their theme catalog.
+  /// </summary>
+  /// <param name="settings">State of the forms. A catalog the editor doesn't have changes nothing.</param>
+  private void ShowSettings(DatLevelGenSettings settings)
+  {
+    if (_levelGenService.Catalogs.Find(settings.Catalog) is { } catalog) _levelGenService.Catalogs.Select(catalog.Id);
+    _view.ShowSettings(settings);
   }
 
   /// <summary>
@@ -164,6 +181,8 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   /// </summary>
   public void Update()
   {
+    ReportCatalogProblems();
+
     // Loop: the finished map must be shown before the next run starts.
     if (_loop.IsAwaitingRealization && _loop.TryAdvance(IsRealizationInSync))
     {
@@ -269,13 +288,15 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   }
 
   /// <summary>
-  /// Why no run can be started from scratch: there is no theme catalog. A paused run has its own, so continuing it is
+  /// Why no run can be started from scratch: the theme catalog can't be used. A paused run has its own, so continuing it is
   /// no problem.
   /// </summary>
+  /// <param name="catalogId">Id of the catalog, one the editor has; null for the picked one.</param>
   /// <returns>Reason, as a sentence; null when a run can be started, or a paused one would be continued.</returns>
-  private string? NewRunProblem() => _levelGenService.Status().Result == EnGenResult.Paused
+  private string? NewRunProblem(string? catalogId = null) => _levelGenService.Status().Result == EnGenResult.Paused
     ? null
-    : LevelGenStatusMessages.CatalogReason(_levelGenService.CatalogProblems);
+    : LevelGenStatusMessages.CatalogReason(
+        catalogId == null ? _levelGenService.CatalogProblems : _levelGenService.Catalogs.Get(catalogId).Problems);
 
   /// <summary>
   /// Pauses generation.
@@ -372,7 +393,9 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     _loop.IsActive, IsSettled, Enum.GetValues<EnLevelGenCommand>().Where(command => RefusalOf(command) == null).ToArray());
 
   /// <inheritdoc />
-  public LevelGenForms? Forms => _view.CaptureSettings() is { } settings ? new LevelGenForms(settings, _uiState.PropsVisible) : null;
+  public LevelGenForms? Forms => _view.CaptureSettings() is { } settings
+    ? new LevelGenForms(settings, _uiState.PropsVisible, _levelGenService.Catalogs.Sources)
+    : null;
 
   /// <inheritdoc />
   public LevelGenCommandResult SetForms(LevelGenCommandInputs inputs)
@@ -384,7 +407,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
       return LevelGenCommandResult.Refused($"The forms cannot be changed during a run. {BusyReason()}");
 
     _statusLog.Add(LevelGenStatusMessages.ToolForms);
-    _view.ShowSettings(inputs.ApplyTo(settings));
+    ShowSettings(inputs.ApplyTo(settings));
     return LevelGenCommandResult.Accepted;
   }
 
@@ -393,8 +416,12 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   /// </summary>
   /// <param name="inputs">Values to change; null for none.</param>
   /// <returns>Reason, as a sentence; null when they are usable.</returns>
-  private static string? UnusableInputsOf(LevelGenCommandInputs? inputs)
+  private string? UnusableInputsOf(LevelGenCommandInputs? inputs)
   {
+    ICatalogLibrary catalogs = _levelGenService.Catalogs;
+    if (inputs?.Catalog is { } catalog && catalogs.Find(catalog) == null)
+      return $"There is no theme catalog \"{catalog}\", only {string.Join(", ", catalogs.Sources.Select(source => source.Id))}.";
+
     // The form would silently show another value.
     if (inputs?.Difficulty is not { } difficulty || DifficultyPresets.All.Any(preset => preset.Value == difficulty)) return null;
     string offered = string.Join(", ", DifficultyPresets.All.Select(preset => preset.Value));
@@ -409,7 +436,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
       return LevelGenCommandResult.InvalidInputs("This command takes no seed or other form values.");
     if (UnusableInputsOf(inputs) is { } unusable) return LevelGenCommandResult.InvalidInputs(unusable);
 
-    if (RefusalOf(command) is { } refusal) return LevelGenCommandResult.Refused(refusal);
+    if (RefusalOf(command, inputs?.Catalog) is { } refusal) return LevelGenCommandResult.Refused(refusal);
     if (hasInputs && _levelGenService.Status().Result == EnGenResult.Paused)
     {
       return LevelGenCommandResult.Refused(
@@ -418,7 +445,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
 
     // Before the command's own messages, so the user reads why the run started.
     _statusLog.Add(LevelGenStatusMessages.ForToolCommand(command));
-    if (hasInputs && _view.CaptureSettings() is { } settings) _view.ShowSettings(inputs!.ApplyTo(settings));
+    if (hasInputs && _view.CaptureSettings() is { } settings) ShowSettings(inputs!.ApplyTo(settings));
 
     bool accepted;
     switch (command)
@@ -465,9 +492,10 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   /// Tells why a command is not possible now: its button is disabled, or the loop is already in the wanted state.
   /// </summary>
   /// <param name="command">Command.</param>
+  /// <param name="catalogId">Id of the theme catalog given with it, one the editor has; null for the picked one.</param>
   /// <returns>Reason; null when the command is possible.</returns>
   /// <exception cref="ArgumentOutOfRangeException">Unknown command.</exception>
-  private string? RefusalOf(EnLevelGenCommand command)
+  private string? RefusalOf(EnLevelGenCommand command, string? catalogId = null)
   {
     if (command == EnLevelGenCommand.LoopOn && _loop.IsActive) return "A generation loop already runs.";
     if (command == EnLevelGenCommand.LoopOff && !_loop.IsActive) return "No generation loop runs.";
@@ -484,7 +512,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
       _ => throw new ArgumentOutOfRangeException(nameof(command), command, "Unknown command."),
     };
     if (!enabled) return BusyReason();
-    return command is EnLevelGenCommand.Start or EnLevelGenCommand.Step or EnLevelGenCommand.LoopOn ? NewRunProblem() : null;
+    return command is EnLevelGenCommand.Start or EnLevelGenCommand.Step or EnLevelGenCommand.LoopOn ? NewRunProblem(catalogId) : null;
   }
 
   /// <summary>
@@ -546,9 +574,16 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     if (!CanImport || !_levelGenService.Import(map)) return false;
 
     _levelRealService?.RequestFraming(EnCameraFraming.Always);
-    // Filled for a paused map too: its forms are hidden, but show again when the run ends or is discarded.
-    ImportedFormSettings? form = ImportedFormSettings.For(_levelGenService.RunInputs(), map.World.Meta.Catalog, _levelGenService.Catalog);
-    if (form != null) _view.ShowSettings(form.Settings);
+    // Filled for a paused map too: its forms are hidden, but show again when the run ends or is discarded. The map's theme catalog
+    // is picked if the editor has it, also for a map without properties.
+    ICatalogLibrary catalogs = _levelGenService.Catalogs;
+    ThmCatalog? mapCatalog = map.World.Meta.Catalog;
+    ThemeCatalogSource pick = catalogs.Find(mapCatalog?.Assets.Id) ?? catalogs.Selected;
+    bool pickChanged = pick != catalogs.Selected;
+    catalogs.Select(pick.Id);
+    ImportedFormSettings? form = ImportedFormSettings.For(_levelGenService.RunInputs(), mapCatalog, _levelGenService.Catalog);
+    DatLevelGenSettings? settings = form?.Settings ?? (pickChanged ? _view.CaptureSettings() : null);
+    if (settings != null) ShowSettings(settings with { Catalog = pick.Id });
 
     GenerationStatus status = _levelGenService.Status();
     ApplyUiState(LevelGenUiState.For(status.Result));

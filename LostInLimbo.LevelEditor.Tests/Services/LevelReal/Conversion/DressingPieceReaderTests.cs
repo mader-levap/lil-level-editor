@@ -79,7 +79,7 @@ public sealed class DressingPieceReaderTests
   public void OwnCatalog_DressingsHaveSoundBoxes()
   {
     // Arrange
-    IReadOnlyDictionary<string, ThmAsset> assets = CatalogFiles.Load(CatalogFiles.ResolveFolder()).Catalog!.Assets.Assets;
+    IReadOnlyDictionary<string, ThmAsset> assets = CatalogFiles.Load(ThemeCatalogs.All[0]).Catalog!.Assets.Assets;
 
     // Act
     var dressings = assets.Where(pair => pair.Value.Kind == EnThmAssetKind.Dressing).ToArray();

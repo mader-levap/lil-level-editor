@@ -20,6 +20,17 @@ public interface ILevelRealizer
   string Name { get; }
 
   /// <summary>
+  /// Whether it draws levels made from a theme catalog. The view toolbar offers a realizer only for these, and it gets no others.
+  /// Always the same answer for the same id.
+  /// </summary>
+  /// <param name="catalogId">
+  /// Id of the level's catalog (<c>ThmAssets.Id</c>), upper and lower case make no difference. May be one the editor doesn't know;
+  /// empty for a level without a catalog or a catalog without an id.
+  /// </param>
+  /// <returns>True when it does.</returns>
+  bool Draws(string catalogId);
+
+  /// <summary>
   /// Draws one piece under <see cref="RealizerContext.ChunkEntity"/>, spawning through the context so its bounds
   /// are kept. Must not touch the context when the piece is not drawn. Never called for the pieces of points of interest
   /// (<see cref="PoiMarkers"/>), which the debug overlay draws.

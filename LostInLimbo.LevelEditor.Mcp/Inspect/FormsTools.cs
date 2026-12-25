@@ -29,7 +29,7 @@ public sealed class FormsTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "forms", ReadOnly = true), Description(
     "Values in the generation forms of the running editor, which the next new run uses: seed (randomSeed when the box is blank), " +
-    "difficulty, manyThemes and graphBuilder, with the values to choose from, and whether the forms can be changed now " +
+    "difficulty, manyThemes, graphBuilder and catalog (the theme catalog), with the values to choose from, and whether the forms can be changed now " +
     "(canChange; not during a run, also a paused one). The values of the level on screen can differ: see run_inputs.")]
   public Task<string> Forms(CancellationToken cancellationToken = default) => _client.Get("forms", cancellationToken);
 
@@ -38,20 +38,23 @@ public sealed class FormsTools
   /// <param name="difficulty">Difficulty.</param>
   /// <param name="manyThemes">Many themes.</param>
   /// <param name="graphBuilder">Graph builder.</param>
+  /// <param name="catalog">Theme catalog.</param>
   /// <param name="randomSeed">Whether the seed box is left blank.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "set_forms", ReadOnly = false, Destructive = false, Idempotent = true), Description(
     "Changes the generation forms of the running editor without starting a run; the level stays as it is. To generate with " +
     "certain values right away, give them to generation_start instead. Give at least one value; what is omitted stays. Refused during " +
-    "a run, also a paused one, and while the menu or a dialog is open, or a machinima plays. Answers with the same as forms.")]
+    "a run, also a paused one, and while the menu or a dialog is open, or a machinima plays. Picking a theme catalog whose files are wrong is possible, but then no level " +
+    "is shown and none can be generated (catalogProblems in status). Answers with the same as forms.")]
   public Task<string> SetForms(
     [Description(GenerationTools.SeedNote)] string? seed = null,
     [Description(GenerationTools.DifficultyNote)] int? difficulty = null,
     [Description(GenerationTools.ManyThemesNote)] bool? manyThemes = null,
     [Description(GenerationTools.GraphBuilderNote)] string? graphBuilder = null,
+    [Description(GenerationTools.CatalogNote)] string? catalog = null,
     [Description(GenerationTools.RandomSeedNote)] bool? randomSeed = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("set-forms", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
-                 ("graphBuilder", graphBuilder), ("randomSeed", Text(randomSeed)));
+                 ("graphBuilder", graphBuilder), ("catalog", catalog), ("randomSeed", Text(randomSeed)));
 }

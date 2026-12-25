@@ -12,11 +12,13 @@ namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
 /// <param name="Overrides">
 /// Configuration overrides; <see cref="LevelGenConfigOverrides.None"/> switches the Configuration form off.
 /// </param>
+/// <param name="Catalog">Id of the theme catalog; the form offers only the editor's own ones.</param>
 public sealed record LevelGenCommandInputs(
-  string? Seed = null, int? Difficulty = null, bool? ManyThemes = null, LevelGenConfigOverrides? Overrides = null)
+  string? Seed = null, int? Difficulty = null, bool? ManyThemes = null, LevelGenConfigOverrides? Overrides = null,
+  string? Catalog = null)
 {
   /// <summary>Gets whether no form value is changed.</summary>
-  public bool IsEmpty => Seed == null && Difficulty == null && ManyThemes == null && Overrides == null;
+  public bool IsEmpty => Seed == null && Difficulty == null && ManyThemes == null && Overrides == null && Catalog == null;
 
   /// <summary>
   /// Puts the values into the state of the forms.
@@ -41,6 +43,7 @@ public sealed record LevelGenCommandInputs(
 
     return settings with
     {
+      Catalog = Catalog ?? settings.Catalog,
       Properties = settings.Properties with
       {
         TextSeed = Seed ?? settings.Properties.TextSeed,

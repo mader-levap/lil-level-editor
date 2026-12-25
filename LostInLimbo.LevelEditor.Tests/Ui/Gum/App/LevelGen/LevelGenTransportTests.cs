@@ -1331,27 +1331,138 @@ public sealed class LevelGenTransportTests
 
     // Assert: The warning; none once new runs use the same catalog.
     Assert.Equal(LevelGenStatusMessages.ImportedFormDiffers, LastEntry);
-    _levelGen.Catalog = TestCatalogs.WithExtraMaterial();
+    _levelGen.Catalogs.Contents[FakeCatalogLibrary.First] = LoadedCatalog.Usable(TestCatalogs.WithExtraMaterial());
     Assert.True(_transport.Import(map));
     Assert.NotEqual(LevelGenStatusMessages.ImportedFormDiffers, LastEntry);
   }
 
-  #region No catalog
+  #region Catalogs
 
   /// <summary>
-  /// The problems of the catalog are logged when asked to; nothing is logged when all is well.
+  /// The map's catalog is picked in the form when the editor has it, also for a map without properties, and compared with the map's. So
+  /// no warning comes when they are the same.
+  /// </summary>
+  /// <param name="hasProps">Whether the map holds its properties.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Import_MapOfOtherCatalog_PicksIt(bool hasProps)
+  {
+    // Arrange
+    ImportedMap map = GeneratedMap("mordor", 5, EnPhase.Completed, "Complete.");
+    map.World.Meta.Catalog = TestCatalogs.WithId("SECOND");
+    _levelGen.Catalogs.Contents[FakeCatalogLibrary.Second] = LoadedCatalog.Usable(map.World.Meta.Catalog);
+    if (!hasProps) map.World.Meta.Props = null;
+
+    // Act
+    Assert.True(_transport.Import(map));
+
+    // Assert
+    Assert.Equal(FakeCatalogLibrary.Second, _levelGen.Catalogs.Selected.Id);
+    Assert.Equal(FakeCatalogLibrary.Second, Assert.Single(_view.Shown).Catalog);
+    Assert.Equal(hasProps ? "mordor" : "5", _view.Seed);
+    Assert.NotEqual(LevelGenStatusMessages.ImportedFormDiffers, LastEntry);
+  }
+
+  /// <summary>
+  /// A map of a catalog that the editor doesn't have leaves the pick alone.
   /// </summary>
   [Fact]
-  public void ReportCatalogProblems_LogsThem()
+  public void Import_MapOfUnknownCatalog_KeepsPick()
+  {
+    // Arrange
+    _levelGen.Catalogs.Select(FakeCatalogLibrary.Second);
+    ImportedMap map = GeneratedMap("mordor", 5, EnPhase.Completed, "Complete.");
+    map.World.Meta.Catalog = TestCatalogs.WithId("third");
+
+    // Act
+    Assert.True(_transport.Import(map));
+
+    // Assert: The form can't describe the map then.
+    Assert.Equal(FakeCatalogLibrary.Second, _levelGen.Catalogs.Selected.Id);
+    Assert.Equal(FakeCatalogLibrary.Second, _view.Shown[^1].Catalog);
+    Assert.Equal(LevelGenStatusMessages.ImportedFormDiffers, LastEntry);
+  }
+
+  /// <summary>
+  /// A catalog given by a tool is picked, in the form too, with a run or without.
+  /// </summary>
+  [Fact]
+  public void Tool_GivesCatalog_Picked()
+  {
+    // Arrange: The catalog picked at first can't be used, which must not matter.
+    _levelGen.LoseCatalog("First.");
+    _transport.ApplyCurrentState();
+
+    // Act + Assert: The forms only.
+    Assert.Equal(EnLevelGenCommandOutcome.Accepted, _transport.SetForms(new LevelGenCommandInputs(Catalog: "Second")).Outcome);
+    Assert.Equal(FakeCatalogLibrary.Second, _levelGen.Catalogs.Selected.Id);
+    Assert.Empty(_levelGen.Calls);
+    Assert.Equal(_levelGen.Catalogs.Sources, _transport.Forms?.Catalogs);
+
+    // Act + Assert: With a run.
+    _levelGen.Catalogs.Select(FakeCatalogLibrary.First);
+    Assert.Equal(EnLevelGenCommandOutcome.Accepted,
+                 _transport.Execute(EnLevelGenCommand.Start, new LevelGenCommandInputs(Catalog: FakeCatalogLibrary.Second)).Outcome);
+    Assert.Equal(FakeCatalogLibrary.Second, _levelGen.Catalogs.Selected.Id);
+    Assert.Equal([nameof(ILevelGenService.Start)], _levelGen.Calls);
+  }
+
+  /// <summary>
+  /// A catalog that doesn't exist is invalid; a run with a broken one is refused. The pick and the forms stay.
+  /// </summary>
+  [Fact]
+  public void Tool_GivesUnusableCatalog_NothingChanges()
+  {
+    // Arrange
+    _levelGen.Catalogs.Break(FakeCatalogLibrary.Second, "Broken.");
+    _transport.ApplyCurrentState();
+    var unknown = new LevelGenCommandInputs("7", Catalog: "third");
+    var broken = new LevelGenCommandInputs("7", Catalog: FakeCatalogLibrary.Second);
+
+    // Act + Assert: Unknown; the reason lists the ids on offer.
+    foreach (LevelGenCommandResult result in new[] { _transport.SetForms(unknown), _transport.Execute(EnLevelGenCommand.Start, unknown) })
+    {
+      Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, result.Outcome);
+      Assert.Contains("debug, second", result.Reason);
+    }
+
+    // Act + Assert: Broken.
+    foreach (EnLevelGenCommand command in new[] { EnLevelGenCommand.Start, EnLevelGenCommand.Step, EnLevelGenCommand.LoopOn })
+    {
+      LevelGenCommandResult result = _transport.Execute(command, broken);
+      Assert.Equal(EnLevelGenCommandOutcome.Refused, result.Outcome);
+      Assert.Equal("The theme catalog can't be used: Broken.", result.Reason);
+    }
+
+    // Assert
+    Assert.Equal(FakeCatalogLibrary.First, _levelGen.Catalogs.Selected.Id);
+    Assert.Empty(_view.Shown);
+    Assert.Empty(_levelGen.Calls);
+    Assert.Empty(_log.Entries);
+  }
+
+  /// <summary>
+  /// The problems of a catalog are logged when it is first picked, and never again. A good catalog logs nothing.
+  /// </summary>
+  [Fact]
+  public void Update_BrokenCatalog_LoggedOnce()
   {
     // Act + Assert: All is well.
-    _transport.ReportCatalogProblems();
+    _levelGen.Catalogs.Break(FakeCatalogLibrary.Second, "First.", "Second.");
+    _transport.Update();
     Assert.Empty(_log.Entries);
 
-    // Act + Assert: Problems.
-    _levelGen.LoseCatalog("First.", "Second.");
-    _transport.ReportCatalogProblems();
-    Assert.Equal(LevelGenStatusMessages.ForCatalogProblems(["First.", "Second."]), _log.Entries);
+    // Act: Picked, left and picked again.
+    foreach (string id in new[] { FakeCatalogLibrary.Second, FakeCatalogLibrary.First, FakeCatalogLibrary.Second })
+    {
+      _levelGen.Catalogs.Select(id);
+      _transport.Update();
+      _transport.Update();
+    }
+
+    // Assert
+    Assert.Equal(LevelGenStatusMessages.ForCatalogProblems("Second one", ["First.", "Second."]), _log.Entries);
   }
 
   /// <summary>

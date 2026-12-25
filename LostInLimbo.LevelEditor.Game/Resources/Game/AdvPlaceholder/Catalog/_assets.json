@@ -1,5 +1,6 @@
 {
   "catalogVersion": 1,
+  "id": "placeholder",
   "description": "Placeholder assets: minimalistic, generic and simple. Each thing is recognized by its outline and color, nothing more: no brand, era, wear, dirt or decoration. Low poly: plain boxes, and round parts with 8 to 12 sides. Flat shading, hard edges, no bevels. Details smaller than 1 cm are left out. At most 100 triangles for small things, 300 for furniture, lamps, doors and windows, 1000 for stairs and ladders. Low-res textures: 128 x 128 pixels per meter, seamless, color only, without baked light or shadow. Most materials need no texture: their color is enough. The other fields say size, pivot, front and material slots. If a description contradicts them, they are right. Everything stays inside the box, also handles and knobs. Colors are in the parameters of the materials. Paths of references start at the root of the lil-level-editor repository.",
   "boundaryTypes": {
     "debug.geo.railing": {

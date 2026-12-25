@@ -18,18 +18,18 @@ public static class UiStateSettings
   /// <param name="openOverlay">Overlay currently open.</param>
   /// <param name="debugOverlayVisible">Whether the debug overlay toggle is on.</param>
   /// <param name="debugOverlayParts">Parts of the debug overlay checked in the overlay parts dropdown.</param>
-  /// <param name="realizer">Name of the selected realizer.</param>
+  /// <param name="realizers">Names of the picked realizers, by the id of their theme catalog.</param>
   /// <param name="renderingEffects">Effects checked in the rendering effects dropdown.</param>
   /// <param name="sceneLighting">Current scene lighting.</param>
   /// <returns>Settings section.</returns>
   /// <exception cref="ArgumentNullException">
-  /// <paramref name="debugOverlayParts"/>, <paramref name="realizer"/> or <paramref name="renderingEffects"/> is null.
+  /// <paramref name="debugOverlayParts"/>, <paramref name="realizers"/> or <paramref name="renderingEffects"/> is null.
   /// </exception>
   public static DatUiSettings Capture(EnOverlay openOverlay, bool debugOverlayVisible, DebugOverlayParts debugOverlayParts,
-                                      string realizer, RenderingEffects renderingEffects, EnSceneLighting sceneLighting)
+                                      IReadOnlyDictionary<string, string> realizers, RenderingEffects renderingEffects, EnSceneLighting sceneLighting)
   {
     ArgumentNullException.ThrowIfNull(debugOverlayParts);
-    ArgumentNullException.ThrowIfNull(realizer);
+    ArgumentNullException.ThrowIfNull(realizers);
     ArgumentNullException.ThrowIfNull(renderingEffects);
     return new DatUiSettings
     {
@@ -39,7 +39,7 @@ public static class UiStateSettings
       DebugOverlayAreas = debugOverlayParts.Areas,
       DebugOverlayReservations = debugOverlayParts.Reservations,
       DebugOverlayPois = debugOverlayParts.Pois,
-      Realizer = realizer,
+      Realizers = realizers,
       ScreenSpaceAmbientOcclusion = renderingEffects.ScreenSpaceAmbientOcclusion,
       SceneLighting = sceneLighting.ToString(),
     };
@@ -73,28 +73,6 @@ public static class UiStateSettings
       Reservations = settings.DebugOverlayReservations,
       Pois = settings.DebugOverlayPois,
     };
-  }
-
-  /// <summary>
-  /// Reads the realizer to use from saved settings.
-  /// </summary>
-  /// <param name="settings">Settings section.</param>
-  /// <param name="realizerNames">Names of the realizers to choose from; the first one is the default.</param>
-  /// <returns>The name of the saved realizer; the default when the saved name is missing or not in the list.</returns>
-  /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  /// <exception cref="ArgumentException"><paramref name="realizerNames"/> is empty.</exception>
-  public static string RestoreRealizer(DatUiSettings settings, IReadOnlyList<string> realizerNames)
-  {
-    ArgumentNullException.ThrowIfNull(settings);
-    ArgumentNullException.ThrowIfNull(realizerNames);
-    if (realizerNames.Count == 0) throw new ArgumentException("At least one realizer is needed.", nameof(realizerNames));
-
-    string? saved = settings.Realizer?.Trim();
-    foreach (string name in realizerNames)
-    {
-      if (string.Equals(name, saved, StringComparison.OrdinalIgnoreCase)) return name;
-    }
-    return realizerNames[0];
   }
 
   /// <summary>

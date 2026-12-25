@@ -66,7 +66,7 @@ Kinds may also be written with hyphens or underscores, case ignored (`boundary-t
 
 ### Theme catalog
 
-`catalog_entries` lists the catalog of the world shown, `catalog_entry` gives one entry. An imported map brings its own catalog, which may differ from the editor's. Entries are named by paths, the same ones as in validation issues:
+`catalog_entries` lists the catalog of the world shown, `catalog_entry` gives one entry. An imported map brings its own catalog, which may differ from the editor's. The editor's catalogs for new levels are told by `forms` (`catalogs`) and picked with `catalog` in `set_forms`, `generation_start`, `generation_step` or `generation_loop`. When the picked one can't be used, `status` lists why (`catalogProblems`) and no level is shown (`problem` in `view`). Entries are named by paths, the same ones as in validation issues:
 
 | Path                                                        | Entry                                       |
 |-------------------------------------------------------------|---------------------------------------------|

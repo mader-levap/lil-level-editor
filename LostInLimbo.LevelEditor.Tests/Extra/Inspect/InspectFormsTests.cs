@@ -49,9 +49,10 @@ public sealed class InspectFormsTests
     // Arrange
     _editor.LevelGen.Forms = new LevelGenForms(new DatLevelGenSettings
     {
+      Catalog = "two",
       Properties = PropMain.Default with { TextSeed = " mordor ", Difficulty = 15, ManyThemes = true },
       Configuration = new DatConfigFormSettings { Active = true, GraphBuilder = EnGraphBuilder.Linear },
-    }, CanChange: false);
+    }, CanChange: false, [new ThemeCatalogSource("one", "First one", "One"), new ThemeCatalogSource("two", "Second one", "Two")]);
 
     // Act
     JsonElement answer = await Ok("forms");
@@ -63,6 +64,8 @@ public sealed class InspectFormsTests
     Assert.Equal(15, answer.GetProperty("difficulty").GetInt32());
     Assert.True(answer.GetProperty("manyThemes").GetBoolean());
     Assert.Equal("Linear", answer.GetProperty("graphBuilder").GetString());
+    Assert.Equal("two", answer.GetProperty("catalog").GetString());
+    Assert.Equal(["one", "two"], answer.GetProperty("catalogs").EnumerateArray().Select(choice => choice.GetProperty("id").GetString()));
     Assert.Equal([0, 5, 10, 15, 20], answer.GetProperty("difficulties").EnumerateArray().Select(choice => choice.GetProperty("value").GetInt32()));
     Assert.Equal(["auto", .. Enum.GetNames<EnGraphBuilder>()], answer.GetProperty("graphBuilders").EnumerateArray().Select(name => name.GetString()));
     Assert.Empty(_editor.LevelGen.FormChanges);
@@ -82,7 +85,7 @@ public sealed class InspectFormsTests
     {
       Properties = PropMain.Default with { TextSeed = seed },
       Configuration = new DatConfigFormSettings { Active = false, GraphBuilder = EnGraphBuilder.Linear },
-    }, CanChange: true);
+    }, CanChange: true, []);
 
     // Act
     JsonElement answer = await Ok("forms");
@@ -102,16 +105,17 @@ public sealed class InspectFormsTests
   {
     // Act
     JsonElement seed = await Ok("set-forms", ("seed", "7"), ("difficulty", "20"));
-    JsonElement random = await Ok("set-forms", ("randomSeed", "true"), ("graphBuilder", "simple"), ("manyThemes", "true"));
+    JsonElement random = await Ok("set-forms", ("randomSeed", "true"), ("graphBuilder", "simple"), ("manyThemes", "true"), ("catalog", "two"));
 
     // Assert: No command was given; only the forms changed.
-    Assert.Equal([new LevelGenCommandInputs("7", 20), new LevelGenCommandInputs("", null, true, new LevelGenConfigOverrides(EnGraphBuilder.Simple))],
+    Assert.Equal([new LevelGenCommandInputs("7", 20), new LevelGenCommandInputs("", null, true, new LevelGenConfigOverrides(EnGraphBuilder.Simple), "two")],
                  _editor.LevelGen.FormChanges);
     Assert.Empty(_editor.LevelGen.Commands);
     Assert.Equal("7", seed.GetProperty("seed").GetString());
     Assert.True(random.GetProperty("randomSeed").GetBoolean());
     Assert.Equal(20, random.GetProperty("difficulty").GetInt32());
     Assert.Equal("Simple", random.GetProperty("graphBuilder").GetString());
+    Assert.Equal("two", random.GetProperty("catalog").GetString());
   }
 
   /// <summary>

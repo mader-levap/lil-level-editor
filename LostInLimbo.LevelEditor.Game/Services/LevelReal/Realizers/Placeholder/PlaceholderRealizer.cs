@@ -65,6 +65,10 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   public string Name => "Placeholder";
 
   /// <inheritdoc />
+  /// <remarks>Every level: all it needs are the kinds, boxes and colors in the level's own catalog.</remarks>
+  public bool Draws(string catalogId) => true;
+
+  /// <inheritdoc />
   public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
   {
     if (context.Catalog == null || !context.TryGetAsset(key, out ThmAsset? asset)) return PieceRealization.Unknown;

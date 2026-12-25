@@ -148,6 +148,9 @@ public sealed class LevelRealServiceTests
     public string Name => "recording";
 
     /// <inheritdoc />
+    public bool Draws(string catalogId) => true;
+
+    /// <inheritdoc />
     public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
     {
       Calls.Add($"piece {pieceIndex}");
@@ -215,6 +218,9 @@ public sealed class LevelRealServiceTests
 
     /// <inheritdoc />
     public string Name => "groups";
+
+    /// <inheritdoc />
+    public bool Draws(string catalogId) => true;
 
     /// <inheritdoc />
     public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)

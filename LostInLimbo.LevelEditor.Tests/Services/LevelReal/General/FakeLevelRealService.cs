@@ -30,6 +30,20 @@ internal sealed class FakeLevelRealService : ILevelRealService
   public string SelectedRealizer { get; set; } = "First";
 
   /// <inheritdoc />
+  public string CatalogId => "debug";
+
+  /// <inheritdoc />
+  public IReadOnlyDictionary<string, string> RealizerChoices => new Dictionary<string, string>();
+
+  /// <inheritdoc />
+  public void RestoreRealizerChoices(IReadOnlyDictionary<string, string>? choices)
+  {
+  }
+
+  /// <inheritdoc />
+  public IReadOnlyList<string> Problems { get; set; } = [];
+
+  /// <inheritdoc />
   public IReadOnlyList<OverlayLabel> OverlayLabels => [];
 
   /// <inheritdoc />

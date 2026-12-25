@@ -88,19 +88,47 @@ public interface ILevelRealService
   /// <exception cref="ArgumentNullException">The value set is null.</exception>
   DebugOverlayParts DebugOverlayParts { get; set; }
 
-  /// <summary>Names of the realizers to choose from, in the order to show them. Never empty; the first is the default.</summary>
+  /// <summary>
+  /// Id of the theme catalog that the level was made from, also while the level is hidden (<see cref="Problems"/>); empty when it has
+  /// none. Without a level, the one picked for new levels.
+  /// </summary>
+  string CatalogId { get; }
+
+  /// <summary>
+  /// Names of the realizers to choose from, in the order to show them: those that draw levels of <see cref="CatalogId"/>. Never
+  /// empty; the first is the default.
+  /// </summary>
   IReadOnlyList<string> RealizerNames { get; }
 
   /// <summary>
-  /// Name of the realizer that draws the level, one of <see cref="RealizerNames"/>. The first of them at start.
+  /// Name of the realizer that draws levels of <see cref="CatalogId"/>, one of <see cref="RealizerNames"/>.
   /// </summary>
   /// <remarks>
   /// Set by the view toolbar's realizers button and its list. Takes effect at once: the world that is shown is drawn again as a whole,
-  /// also while a run goes on; the camera stays where it is. With nothing shown, it holds from the next draw on.
+  /// also while a run goes on; the camera stays where it is. With nothing shown, it holds from the next draw on. The choice is
+  /// remembered for this catalog; levels of another one have their own.
   /// </remarks>
   /// <exception cref="ArgumentNullException">The value set is null.</exception>
   /// <exception cref="ArgumentException">The value set is not one of <see cref="RealizerNames"/>.</exception>
   string SelectedRealizer { get; set; }
+
+  /// <summary>Names of the realizers that were picked, by the id of the catalog they were picked for. For saving.</summary>
+  IReadOnlyDictionary<string, string> RealizerChoices { get; }
+
+  /// <summary>
+  /// Takes over saved choices. For the start: a level that is shown isn't drawn again.
+  /// </summary>
+  /// <param name="choices">
+  /// Names of realizers by catalog id; null for none. An unknown name, or one that doesn't draw that catalog, is ignored.
+  /// </param>
+  void RestoreRealizerChoices(IReadOnlyDictionary<string, string>? choices);
+
+  /// <summary>
+  /// Why no level is shown, one sentence for each problem: the theme catalog picked for new levels can't be used
+  /// (<see cref="ILevelGenService.CatalogProblems"/>). Empty when levels are shown. The level isn't lost meanwhile: it is drawn as
+  /// soon as another catalog is picked.
+  /// </summary>
+  IReadOnlyList<string> Problems { get; }
 
   /// <summary>
   /// Labels of the debug overlay from the last build (area tags, one block per area box, one row per area); empty
@@ -164,7 +192,7 @@ public interface ILevelRealService
 /// The work is split: this service does what every realizer shares (syncing with generation, the hierarchy, partial
 /// redraws, the debug overlay, camera framing, the error box of unknown keys, the log); an <see cref="ILevelRealizer"/>
 /// turns each piece into entities (see <c>Realizers/</c>). One of them is in use at a time
-/// (see <see cref="ILevelRealService.SelectedRealizer"/>).
+/// (see <see cref="ILevelRealService.SelectedRealizer"/>): which ones may draw a level follows from its theme catalog.
 /// </para>
 /// </remarks>
 public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisposable
@@ -221,11 +249,14 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Game services; the engine systems are resolved from them on first use.</summary>
   private readonly IServiceRegistry _services;
 
-  /// <summary>Realizers to choose from, in the order of <see cref="RealizerNames"/>.</summary>
+  /// <summary>All realizers, in the order to show them.</summary>
   private readonly ILevelRealizer[] _realizers;
 
-  /// <summary>The realizer in use: turns pieces into entities.</summary>
+  /// <summary>The realizer in use: turns pieces into entities. Set before each full draw (<see cref="RealizerFor"/>).</summary>
   private ILevelRealizer _realizer;
+
+  /// <summary>Realizers the user picked, by catalog id.</summary>
+  private readonly Dictionary<string, ILevelRealizer> _choices = new(StringComparer.OrdinalIgnoreCase);
 
   /// <summary>Root entity of everything spawned; null until first needed.</summary>
   private Entity? _root;
@@ -285,10 +316,11 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   private DrawnLevel? _drawn;
 
   /// <summary>
-  /// World the level shows, for drawing it again (see <see cref="SelectedRealizer"/>); null when nothing is drawn.
+  /// World of the level, for drawing it again (see <see cref="SelectedRealizer"/>); null when there is none. While it is hidden
+  /// (see <see cref="Problems"/>), <see cref="_drawn"/> is null.
   /// Kept because generation has no world to give while a run goes on. Shared, so read-only.
   /// </summary>
-  private LilWorld? _drawnWorld;
+  private LilWorld? _world;
 
   /// <summary>Space entities under the root, by space id.</summary>
   private readonly Dictionary<int, Entity> _spaceEntities = new();
@@ -310,7 +342,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// Creates the service.
   /// </summary>
   /// <param name="services">Game services (engine systems may not be registered yet).</param>
-  /// <param name="realizers">Realizers to choose from, in the order to show them; the first one is used at start.</param>
+  /// <param name="realizers">Realizers to choose from, in the order to show them; every level must have one that draws it.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   /// <exception cref="ArgumentException">
   /// <paramref name="realizers"/> is empty, or holds null, a blank name or two names that differ at most in case.
@@ -331,7 +363,6 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     }
 
     _realizers = [.. realizers];
-    RealizerNames = Array.ConvertAll(_realizers, realizer => realizer.Name);
     _realizer = _realizers[0];
   }
 
@@ -345,7 +376,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       if (_syncedResult == null) return false;
       ILevelGenService levelGen = Require<ILevelGenService>();
       return !PublishedWorldCheck.HasChanged(_syncedResult, _syncedRunInputs, _syncedVersion,
-                                             levelGen.Status().Result, levelGen.RunInputs(), levelGen.CommandVersion);
+                                             levelGen.Status().Result, levelGen.RunInputs(), levelGen.CommandVersion)
+             && IsVisibilityRight;
     }
   }
 
@@ -380,29 +412,96 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     }
   }
 
+  #region Realizers
+
   /// <inheritdoc />
-  public IReadOnlyList<string> RealizerNames { get; }
+  public string CatalogId => _world != null
+    ? CatalogIdOf(_world)
+    : _services.GetService<ILevelGenService>()?.Catalogs.Selected.Id ?? string.Empty;
+
+  /// <inheritdoc />
+  public IReadOnlyList<string> RealizerNames
+  {
+    get
+    {
+      string catalogId = CatalogId;
+      return [.. _realizers.Where(realizer => realizer.Draws(catalogId)).Select(realizer => realizer.Name)];
+    }
+  }
 
   /// <inheritdoc />
   public string SelectedRealizer
   {
-    get => _realizer.Name;
+    get => RealizerFor(CatalogId).Name;
     set
     {
       ArgumentNullException.ThrowIfNull(value);
-      ILevelRealizer selected = Array.Find(_realizers, realizer => realizer.Name == value)
-        ?? throw new ArgumentException($"There is no realizer named \"{value}\".", nameof(value));
-      if (ReferenceEquals(_realizer, selected)) return;
-
-      // Cleared first, while the realizer that drew the level is still in use: it has to drop what it holds.
-      LilWorld? world = _drawnWorld;
-      Clear();
-      _realizer = selected;
+      string catalogId = CatalogId;
+      _choices[catalogId] = Array.Find(_realizers, realizer => realizer.Name == value && realizer.Draws(catalogId))
+        ?? throw new ArgumentException($"No realizer named \"{value}\" draws levels of the catalog \"{catalogId}\".", nameof(value));
 
       // The camera stays, also with a framing request pending: that one waits for the world of its own run.
-      if (world?.Map is { } map) DrawAll(world, map, "realizer switched", mayFrame: false);
+      if (_drawn != null && !ReferenceEquals(_realizer, RealizerFor(catalogId))) DrawAgain("realizer switched", mayFrame: false);
     }
   }
+
+  /// <inheritdoc />
+  public IReadOnlyDictionary<string, string> RealizerChoices => _choices.ToDictionary(choice => choice.Key, choice => choice.Value.Name);
+
+  /// <inheritdoc />
+  public void RestoreRealizerChoices(IReadOnlyDictionary<string, string>? choices)
+  {
+    _choices.Clear();
+    if (choices == null) return;
+    foreach ((string catalogId, string name) in choices)
+    {
+      ILevelRealizer? realizer = Array.Find(
+        _realizers, known => string.Equals(known.Name, name, StringComparison.OrdinalIgnoreCase) && known.Draws(catalogId));
+      if (realizer != null) _choices[catalogId] = realizer;
+    }
+  }
+
+  /// <summary>
+  /// Gives the realizer for levels of a catalog.
+  /// </summary>
+  /// <param name="catalogId">Id of the catalog; empty for none.</param>
+  /// <returns>The one the user picked for it, otherwise the first that draws it.</returns>
+  /// <exception cref="InvalidOperationException">No realizer draws it.</exception>
+  private ILevelRealizer RealizerFor(string catalogId) =>
+    _choices.GetValueOrDefault(catalogId)
+    ?? Array.Find(_realizers, realizer => realizer.Draws(catalogId))
+    ?? throw new InvalidOperationException($"No realizer draws levels of the catalog \"{catalogId}\".");
+
+  /// <summary>
+  /// Gives the id of a world's catalog.
+  /// </summary>
+  /// <param name="world">World.</param>
+  /// <returns>Id; empty when there is none.</returns>
+  private static string CatalogIdOf(LilWorld world) => world.Meta.Catalog?.Assets.Id ?? string.Empty;
+
+  #endregion
+
+  #region Hiding
+
+  /// <inheritdoc />
+  public IReadOnlyList<string> Problems => _services.GetService<ILevelGenService>()?.CatalogProblems ?? [];
+
+  /// <summary>
+  /// Whether the level is drawn or hidden as it has to be. Without a level the picked catalog isn't asked, as that may read its files.
+  /// </summary>
+  private bool IsVisibilityRight => _world == null || (_drawn != null) == (Problems.Count == 0);
+
+  /// <summary>
+  /// Takes the level away, but remembers its world (see <see cref="Problems"/>).
+  /// </summary>
+  /// <param name="world">World of the level.</param>
+  private void Hide(LilWorld world)
+  {
+    Clear();
+    _world = world;
+  }
+
+  #endregion
 
   /// <inheritdoc />
   public IReadOnlyList<OverlayLabel> OverlayLabels
@@ -434,7 +533,14 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     long version = levelGen.CommandVersion;
     EnGenResult result = levelGen.Status().Result;
     LevelGenRunInputs? runInputs = levelGen.RunInputs();
-    if (!PublishedWorldCheck.HasChanged(_syncedResult, _syncedRunInputs, _syncedVersion, result, runInputs, version)) return;
+    if (!PublishedWorldCheck.HasChanged(_syncedResult, _syncedRunInputs, _syncedVersion, result, runInputs, version))
+    {
+      if (IsVisibilityRight) return;
+      // Another catalog was picked. A level that appears only now gets the view its run or import asked for.
+      if (_drawn != null && _world != null) Hide(_world);
+      else DrawAgain("catalog can be used", mayFrame: true);
+      return;
+    }
 
     bool runInputsChanged = !ReferenceEquals(runInputs, _syncedRunInputs);
     _syncedResult = result;
@@ -464,7 +570,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _chunkBounds.Clear();
     _realizer.Clear();
     _drawn = null;
-    _drawnWorld = null;
+    _world = null;
     if (_overlayLabels.Count > 0) OverlayLabels = [];
   }
 
@@ -473,9 +579,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   {
     ArgumentNullException.ThrowIfNull(world);
     ObjectDisposedException.ThrowIf(_disposed, this);
-    Clear();
-
-    if (world.Map is { } map) DrawAll(world, map, "full rebuild", mayFrame: true);
+    _world = world;
+    DrawAgain("full rebuild", mayFrame: true);
   }
 
   /// <summary>
@@ -513,8 +618,16 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       return;
     }
 
+    if (Problems.Count > 0)
+    {
+      Hide(world);
+      return;
+    }
+
+    // Parts must be drawn by the realizer that drew the rest.
     RedrawPlan plan = RedrawPlanner.Plan(_drawn, world.RunId, map);
-    switch (plan.Kind)
+    bool sameRealizer = ReferenceEquals(_realizer, RealizerFor(CatalogIdOf(world)));
+    switch (sameRealizer ? plan.Kind : EnRedrawKind.Full)
     {
       case EnRedrawKind.Full:
         Rebuild(world);
@@ -528,6 +641,28 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       default:
         throw new InvalidOperationException($"Unknown redraw kind {plan.Kind}.");
     }
+  }
+
+  /// <summary>
+  /// Removes what is drawn and draws the whole world again, with the realizer of its catalog. Hides it while the picked catalog can't
+  /// be used.
+  /// </summary>
+  /// <param name="kind">What kind of draw it is, for the log.</param>
+  /// <param name="mayFrame">Whether a pending framing request may move the camera now.</param>
+  private void DrawAgain(string kind, bool mayFrame)
+  {
+    // Cleared first, while the realizer that drew the level is still in use: it has to drop what it holds.
+    LilWorld? world = _world;
+    Clear();
+    if (world?.Map is not { } map) return;
+
+    if (Problems.Count > 0)
+    {
+      _world = world;
+      return;
+    }
+    _realizer = RealizerFor(CatalogIdOf(world));
+    DrawAll(world, map, kind, mayFrame);
   }
 
   /// <summary>
@@ -599,7 +734,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   {
     OverlayCounts overlay = BuildOverlay(map);
     _drawn = new DrawnLevel(world.RunId, map.RealizedRevision, _spaceEntities.Keys.ToArray());
-    _drawnWorld = world;
+    _world = world;
     LogBuild(kind, counts, overlay);
     if (mayFrame) ApplyFramingRequest(map);
     _realizer.FinishDraw(_root, _chunkEntities.Count > 0);
@@ -632,8 +767,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   {
     get
     {
-      if (_drawnWorld == null) return null;
-      BoundingBox bounds = LevelBounds(_drawnWorld.Map);
+      if (_world == null || _drawn == null) return null;
+      BoundingBox bounds = LevelBounds(_world.Map);
       return bounds == BoundingBox.Empty ? null : bounds;
     }
   }

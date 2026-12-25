@@ -20,7 +20,7 @@
   <ItemGroup>
     <AssemblyMetadata Include="BuildType" Value="$(Configuration)" />
 
-    <PackageReference Include="LostInLimbo.LevelGen" Version="0.0.46" />
+    <PackageReference Include="LostInLimbo.LevelGen" Version="0.0.47" />
     <PackageReference Include="Stride.Engine" Version="4.4.4" />
     <PackageReference Include="Stride.Video" Version="4.4.4" />
     <PackageReference Include="Stride.Physics" Version="4.4.4" />
@@ -48,7 +48,8 @@
     <None Remove="Resources\Game\AdvPlaceholder\**" />
     <None Include="Resources\Game\AdvPlaceholder\**\*.png" Link="LevelContent\AdvPlaceholder\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 
-    <!-- Theme catalog of new levels, loaded by Services/LevelGen/CatalogFiles.cs. -->
-    <None Include="Resources\Game\AdvPlaceholder\Catalog\*.json" Link="LevelContent\AdvPlaceholder\Catalog\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Theme catalogs of new levels, listed in Services/LevelGen/ThemeCatalogs.cs. -->
+    <None Remove="Resources\Game\**\Catalog\*.json" />
+    <None Include="Resources\Game\**\Catalog\*.json" Link="LevelContent\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

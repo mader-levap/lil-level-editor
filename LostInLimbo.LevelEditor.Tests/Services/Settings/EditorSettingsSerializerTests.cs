@@ -17,6 +17,7 @@ public sealed class EditorSettingsSerializerTests
   {
     LevelGen = new DatLevelGenSettings
     {
+      Catalog = "production",
       Properties = PropMain.Default with { TextSeed = "mordor", Difficulty = 10, ManyThemes = true },
       Configuration = new DatConfigFormSettings { Active = true, GraphBuilder = EnGraphBuilder.Linear },
     },
@@ -394,13 +395,14 @@ public sealed class EditorSettingsSerializerTests
   }
 
   /// <summary>
-  /// Verifies that a UI section from an older build, with an on/off setting for the realizer or with none, reads and names no
-  /// realizer.
+  /// Verifies that a UI section from an older build, with one setting for the realizer or with none, reads and names no
+  /// realizers.
   /// </summary>
   /// <param name="member">Realizer setting of the older build.</param>
   [Theory]
   [InlineData("")]
   [InlineData(""", "advancedRealizer": false""")]
+  [InlineData(""", "realizer": "Placeholder" """)]
   public void Deserialize_OlderRealizerSetting_NoRealizerNamed(string member)
   {
     // Arrange
@@ -409,25 +411,50 @@ public sealed class EditorSettingsSerializerTests
     // Act: Read.
     DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
 
-    // Assert: No name; the rest of the section read.
-    Assert.Null(result.Ui.Realizer);
+    // Assert: No names; the rest of the section read.
+    Assert.Null(result.Ui.Realizers);
     Assert.True(result.Ui.DebugOverlayVisible);
   }
 
   /// <summary>
-  /// Verifies that the name of the realizer survives a save and a load.
+  /// Verifies that the names of the realizers survive a save and a load, the catalog ids as they are.
   /// </summary>
   [Fact]
-  public void SerializeThenDeserialize_Realizer_Kept()
+  public void SerializeThenDeserialize_Realizers_Kept()
   {
     // Arrange
-    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { Realizer = "Some realizer" } };
+    var realizers = new Dictionary<string, string> { ["placeholder"] = "Some realizer", ["Other.one"] = "Another" };
+    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { Realizers = realizers } };
 
     // Act: Write, then read.
     DatEditorSettings result = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(settings));
 
-    // Assert: Same name.
-    Assert.Equal("Some realizer", result.Ui.Realizer);
+    // Assert: Same names.
+    Assert.Equal(realizers, result.Ui.Realizers);
+  }
+
+  /// <summary>
+  /// Verifies that a file without a theme catalog (from an older build) names none, and that a wrong value is replaced without losing the
+  /// rest of the section.
+  /// </summary>
+  /// <param name="member">Catalog in the file.</param>
+  /// <param name="hasProblem">Whether it is reported.</param>
+  [Theory]
+  [InlineData("", false)]
+  [InlineData(""" "catalog": null, """, true)]
+  [InlineData(""" "catalog": 5, """, true)]
+  public void Deserialize_NoUsableCatalog_Empty(string member, bool hasProblem)
+  {
+    // Arrange
+    string json = $$"""{ "settingsVersion": 1, "levelGen": { {{member}} "configuration": { "active": true } } }""";
+
+    // Act
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(json, out IReadOnlyList<string> problems);
+
+    // Assert
+    Assert.Equal(string.Empty, result.LevelGen.Catalog);
+    Assert.True(result.LevelGen.Configuration.Active);
+    Assert.Equal(hasProblem, problems.Count > 0);
   }
 
   /// <summary>

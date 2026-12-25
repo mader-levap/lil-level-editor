@@ -181,8 +181,10 @@ public sealed class LostInLimboEditor : Game
 
     // Register global services here.
     Services.AddService<ISystemInfoService>(new SystemInfoService());
-    // Broken catalog files don't stop the editor; the generation panel says what is wrong with them.
-    var levelGenService = new LevelGenService(CatalogFiles.Load(CatalogFiles.ResolveFolder()));
+    // Reads the files of a theme catalog when it is first needed, starting with the one picked last. Broken files don't stop the
+    // editor; a panel and the status log say what is wrong with them.
+    var catalogs = new CatalogLibrary(ThemeCatalogs.All, CatalogFiles.Load, _startupSettings.LevelGen.Catalog);
+    var levelGenService = new LevelGenService(catalogs);
     Services.AddService<ILevelGenService>(levelGenService);
     Services.AddService<ISettingsService>(settingsService);
     // User options in effect (mouse sensitivity, ...); applied by UiMain at startup and later from the Options panel.

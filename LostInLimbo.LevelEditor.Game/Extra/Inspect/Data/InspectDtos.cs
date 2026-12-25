@@ -58,7 +58,8 @@ public sealed record DatInspectRoute(
 /// machinima, blocks them all the same.
 /// </param>
 /// <param name="CatalogProblems">
-/// Why the editor's theme catalog can't be used, so no run can be started from scratch; null when all is well.
+/// Why the theme catalog picked in the forms can't be used, so no run can be started from scratch and no level is shown; null when
+/// all is well.
 /// </param>
 public sealed record DatInspectStatus(
   string Result, long Seed, string? TextSeed, float Completion, double ElapsedMs, string? Error, int ErrorIssues,
@@ -286,11 +287,13 @@ public sealed record DatInspectFollowUp(string Command, bool Done, string? Reaso
 /// <param name="Difficulty">Difficulty.</param>
 /// <param name="ManyThemes">Whether the map may use different themes.</param>
 /// <param name="GraphBuilder">Graph builder the configuration override picks; <c>auto</c> when it is switched off.</param>
+/// <param name="Catalog">Id of the theme catalog.</param>
 /// <param name="Difficulties">Difficulties to choose from.</param>
 /// <param name="GraphBuilders">Graph builders to choose from.</param>
+/// <param name="Catalogs">Theme catalogs to choose from.</param>
 public sealed record DatInspectForms(
-  bool CanChange, string? Seed, bool RandomSeed, int Difficulty, bool ManyThemes, string GraphBuilder,
-  IReadOnlyList<DifficultyPreset> Difficulties, IReadOnlyList<string> GraphBuilders);
+  bool CanChange, string? Seed, bool RandomSeed, int Difficulty, bool ManyThemes, string GraphBuilder, string Catalog,
+  IReadOnlyList<DifficultyPreset> Difficulties, IReadOnlyList<string> GraphBuilders, IReadOnlyList<ThemeCatalogSource> Catalogs);
 
 /// <summary>Result of clearing the status log.</summary>
 /// <param name="Removed">Number of lines removed.</param>
@@ -305,10 +308,12 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="Realizer">Realizer that draws the level.</param>
 /// <param name="ScreenSpaceAo">Whether screen-space ambient occlusion is on.</param>
 /// <param name="SceneLighting">Scene lighting.</param>
-/// <param name="Realizers">Realizers to choose from.</param>
+/// <param name="Realizers">Realizers to choose from: those that draw levels of <paramref name="Catalog"/>.</param>
+/// <param name="Catalog">Id of the level's theme catalog, empty when it has none; without a level, the one picked in the forms.</param>
+/// <param name="Problem">Why no level is shown, although there may be one; null when levels are shown.</param>
 public sealed record DatInspectView(
   bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, bool Pois, string Realizer, bool ScreenSpaceAo,
-  EnSceneLighting SceneLighting, IReadOnlyList<string> Realizers);
+  EnSceneLighting SceneLighting, IReadOnlyList<string> Realizers, string Catalog, string? Problem);
 
 /// <summary>Options in effect.</summary>
 /// <param name="MouseSensitivityX">Multiplier of the horizontal mouse-look speed.</param>

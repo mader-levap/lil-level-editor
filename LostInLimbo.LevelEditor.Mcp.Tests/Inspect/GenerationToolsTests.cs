@@ -65,16 +65,16 @@ public sealed class GenerationToolsTests : IDisposable
   public async Task AllArguments_ByTheEditorsNames()
   {
     // Act + Assert: Route and query as the editor reads them, with values escaped.
-    Assert.Equal("generation/start?seed=a%20b&difficulty=10&manyThemes=true&graphBuilder=Linear&randomSeed=false&then=pause&afterMs=20&wait=false",
-      await Posted(tools => tools.Start("a b", 10, true, "Linear", false, "pause", 20, false)));
-    Assert.Equal("generation/step?seed=7&difficulty=0&manyThemes=false&graphBuilder=auto&randomSeed=false&wait=true",
-      await Posted(tools => tools.Step("7", 0, false, "auto", false, true)));
+    Assert.Equal("generation/start?seed=a%20b&difficulty=10&manyThemes=true&graphBuilder=Linear&catalog=two&randomSeed=false&then=pause&afterMs=20&wait=false",
+      await Posted(tools => tools.Start("a b", 10, true, "Linear", "two", false, "pause", 20, false)));
+    Assert.Equal("generation/step?seed=7&difficulty=0&manyThemes=false&graphBuilder=auto&catalog=one&randomSeed=false&wait=true",
+      await Posted(tools => tools.Step("7", 0, false, "auto", "one", false, true)));
     Assert.Equal("generation/start?randomSeed=true", await Posted(tools => tools.Start(randomSeed: true)));
     Assert.Equal("generation/next?wait=false", await Posted(tools => tools.Next(false)));
     Assert.Equal("generation/pause?wait=false", await Posted(tools => tools.Pause(false)));
     Assert.Equal("generation/stop?wait=true", await Posted(tools => tools.Stop(true)));
-    Assert.Equal("generation/loop?on=true&seed=1&difficulty=5&manyThemes=true&graphBuilder=Simple",
-      await Posted(tools => tools.Loop(true, "1", 5, true, "Simple")));
+    Assert.Equal("generation/loop?on=true&seed=1&difficulty=5&manyThemes=true&graphBuilder=Simple&catalog=two",
+      await Posted(tools => tools.Loop(true, "1", 5, true, "Simple", "two")));
     Assert.Equal("import?path=C%3A%5Ca%20b%5Cw.lilmap", await Posted(tools => tools.ImportWorld(@"C:\a b\w.lilmap")));
   }
 }

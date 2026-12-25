@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 
 namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
@@ -9,4 +10,5 @@ namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
 /// <param name="CanChange">
 /// Whether the panel shows the forms, so that they can be changed. During a run, also a paused one, it shows the progress instead.
 /// </param>
-public sealed record LevelGenForms(DatLevelGenSettings Values, bool CanChange);
+/// <param name="Catalogs">Theme catalogs to choose from.</param>
+public sealed record LevelGenForms(DatLevelGenSettings Values, bool CanChange, IReadOnlyList<ThemeCatalogSource> Catalogs);

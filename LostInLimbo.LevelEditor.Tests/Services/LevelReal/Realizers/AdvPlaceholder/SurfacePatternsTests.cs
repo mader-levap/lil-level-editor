@@ -90,7 +90,7 @@ public sealed class SurfacePatternsTests
   public void ProblemOf_OwnCatalog_None()
   {
     // Arrange
-    ThmCatalog? catalog = CatalogFiles.Load(CatalogFiles.ResolveFolder()).Catalog;
+    ThmCatalog? catalog = CatalogFiles.Load(ThemeCatalogs.All[0]).Catalog;
 
     // Act + Assert
     Assert.NotNull(catalog);

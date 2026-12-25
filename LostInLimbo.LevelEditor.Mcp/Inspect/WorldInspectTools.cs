@@ -37,8 +37,9 @@ public sealed class WorldInspectTools
     "completion, error, validation issue counts, whether a world exists, its run id and phase, and the file of an imported map (importedFrom; " +
     "gone once the map is continued). Also whether a generation loop runs (looping), whether everything is finished and drawn " +
     "(settled), and which generation commands are possible now (possibleCommands: start, step, next, pause, stop, clear, loopOn, loopOff); " +
-    "an open menu or dialog, or a machinima, blocks them all the same, see ui_state. catalogProblems is there only when the files of the editor's theme catalog are missing " +
-    "or wrong: it lists why, and until they are corrected and the editor is restarted, only imported paused maps can be generated further. " +
+    "an open menu or dialog, or a machinima, blocks them all the same, see ui_state. catalogProblems is there only when the files of the theme catalog picked in " +
+    "the forms are missing or wrong: it lists why. Until another one is picked (set_forms), or the files are corrected and the editor is " +
+    "restarted, no level is shown and only paused runs can be generated further. " +
     "Start here.")]
   public Task<string> Status(CancellationToken cancellationToken) => _client.Get("status", cancellationToken);
 

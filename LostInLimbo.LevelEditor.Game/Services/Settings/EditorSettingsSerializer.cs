@@ -24,7 +24,7 @@ namespace LostInLimbo.LevelEditor.Services.Settings;
 /// a null section, and unusable properties (including another config version) get their defaults; out-of-range options
 /// are corrected (<c>Sanitized</c>). Each such problem is reported to the caller. Only a file of which nothing can be
 /// used is rejected. Values that can only be judged when they are restored (camera pose, animation file, maps directory,
-/// overlay and tab names) are read as they are.
+/// overlay and tab names, theme catalog and realizers) are read as they are.
 /// </para>
 /// <para>Only strings cross this boundary; file reading and writing stay with the callers.</para>
 /// </remarks>
@@ -119,6 +119,7 @@ public static class EditorSettingsSerializer
     {
       LevelGen = new DatLevelGenSettings
       {
+        Catalog = ReadSection(levelGen, "levelGen.", "catalog", DatLevelGenSettings.Default.Catalog, problems),
         Properties = ReadSection(levelGen, "levelGen.", "properties", PropMain.Default, problems, FindProblem),
         Configuration = ReadSection(levelGen, "levelGen.", "configuration", DatConfigFormSettings.Default, problems, FindProblem),
       },
@@ -253,6 +254,7 @@ public static class EditorSettingsSerializer
   {
     DatLevelGenSettings levelGen = settings.LevelGen
       ?? throw new ArgumentException("Level generation settings must not be null.", nameof(settings));
+    if (levelGen.Catalog == null) throw new ArgumentException("The saved theme catalog must not be null.", nameof(settings));
     if (levelGen.Properties == null) throw new ArgumentException("Saved properties must not be null.", nameof(settings));
     if (levelGen.Configuration == null) throw new ArgumentException("Saved configuration form must not be null.", nameof(settings));
     if (settings.Ui == null) throw new ArgumentException("UI settings must not be null.", nameof(settings));

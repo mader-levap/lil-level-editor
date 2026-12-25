@@ -30,7 +30,7 @@ public sealed class InspectForms : IInspectArea
   private const string AutoGraphBuilder = "auto";
 
   /// <summary>Gets the parameters that change form values.</summary>
-  internal static IReadOnlyList<string> Parameters { get; } = ["seed", RandomSeedParameter, "difficulty", "manyThemes", "graphBuilder"];
+  internal static IReadOnlyList<string> Parameters { get; } = ["seed", RandomSeedParameter, "difficulty", "manyThemes", "graphBuilder", "catalog"];
 
   /// <summary>Gets the routes of this area.</summary>
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
@@ -99,7 +99,7 @@ public sealed class InspectForms : IInspectArea
     return new DatInspectForms(
       forms.CanChange, randomSeed ? null : seed, randomSeed, values.Properties.Difficulty, values.Properties.ManyThemes,
       values.Configuration.Active ? values.Configuration.GraphBuilder.ToString() : AutoGraphBuilder,
-      DifficultyPresets.All, [AutoGraphBuilder, .. Enum.GetNames<EnGraphBuilder>()]);
+      values.Catalog, DifficultyPresets.All, [AutoGraphBuilder, .. Enum.GetNames<EnGraphBuilder>()], forms.Catalogs);
   }
 
   #region Reading requests
@@ -118,7 +118,7 @@ public sealed class InspectForms : IInspectArea
       seed = seed == null ? string.Empty : throw new InspectException($"Give either 'seed' or '{RandomSeedParameter}', not both.");
     int? difficulty = request.Text("difficulty") == null ? null : request.Int("difficulty", 0);
     bool? manyThemes = request.Text("manyThemes") == null ? null : request.Bool("manyThemes", false);
-    return new LevelGenCommandInputs(seed, difficulty, manyThemes, ReadOverrides(request));
+    return new LevelGenCommandInputs(seed, difficulty, manyThemes, ReadOverrides(request), request.Text("catalog"));
   }
 
   /// <summary>

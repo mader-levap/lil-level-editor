@@ -42,6 +42,10 @@ public sealed class GenerationTools
   internal const string GraphBuilderNote =
     "Graph builder: OneNode, Simple, Linear, or auto to let the library choose. Omit to keep the form's value.";
 
+  /// <summary>Description of the theme catalog parameter.</summary>
+  internal const string CatalogNote =
+    "Id of the theme catalog to make the level from, one of 'catalogs' in forms. Omit to keep the one in the form.";
+
   /// <summary>Client of the editor endpoint.</summary>
   private readonly EditorInspectClient _client;
 
@@ -59,6 +63,7 @@ public sealed class GenerationTools
   /// <param name="difficulty">Difficulty.</param>
   /// <param name="manyThemes">Many themes.</param>
   /// <param name="graphBuilder">Graph builder.</param>
+  /// <param name="catalog">Theme catalog.</param>
   /// <param name="randomSeed">Whether the seed box is left blank.</param>
   /// <param name="then">Follow-up command.</param>
   /// <param name="afterMs">Delay of the follow-up.</param>
@@ -75,19 +80,21 @@ public sealed class GenerationTools
     [Description(DifficultyNote)] int? difficulty = null,
     [Description(ManyThemesNote)] bool? manyThemes = null,
     [Description(GraphBuilderNote)] string? graphBuilder = null,
+    [Description(CatalogNote)] string? catalog = null,
     [Description(RandomSeedNote)] bool? randomSeed = null,
     [Description("Command to give after the start: pause or stop.")] string? then = null,
     [Description("Delay of 'then' in milliseconds, 0 to 5000 (default 0: in the same frame).")] int? afterMs = null,
     [Description(WaitNote)] bool? wait = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("generation/start", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
-         ("graphBuilder", graphBuilder), ("randomSeed", Text(randomSeed)), ("then", then), ("afterMs", Text(afterMs)), ("wait", Text(wait)));
+         ("graphBuilder", graphBuilder), ("catalog", catalog), ("randomSeed", Text(randomSeed)), ("then", then), ("afterMs", Text(afterMs)), ("wait", Text(wait)));
 
   /// <summary>Makes one step.</summary>
   /// <param name="seed">Seed text.</param>
   /// <param name="difficulty">Difficulty.</param>
   /// <param name="manyThemes">Many themes.</param>
   /// <param name="graphBuilder">Graph builder.</param>
+  /// <param name="catalog">Theme catalog.</param>
   /// <param name="randomSeed">Whether the seed box is left blank.</param>
   /// <param name="wait">Whether to wait for the end of the step.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
@@ -100,11 +107,12 @@ public sealed class GenerationTools
     [Description(DifficultyNote)] int? difficulty = null,
     [Description(ManyThemesNote)] bool? manyThemes = null,
     [Description(GraphBuilderNote)] string? graphBuilder = null,
+    [Description(CatalogNote)] string? catalog = null,
     [Description(RandomSeedNote)] bool? randomSeed = null,
     [Description(WaitNote)] bool? wait = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("generation/step", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
-         ("graphBuilder", graphBuilder), ("randomSeed", Text(randomSeed)), ("wait", Text(wait)));
+         ("graphBuilder", graphBuilder), ("catalog", catalog), ("randomSeed", Text(randomSeed)), ("wait", Text(wait)));
 
   /// <summary>Pauses the run.</summary>
   /// <param name="wait">Whether to wait until it is paused.</param>
@@ -158,6 +166,7 @@ public sealed class GenerationTools
   /// <param name="difficulty">Difficulty.</param>
   /// <param name="manyThemes">Many themes.</param>
   /// <param name="graphBuilder">Graph builder.</param>
+  /// <param name="catalog">Theme catalog.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_loop", ReadOnly = false, Destructive = true), Description(
@@ -171,9 +180,10 @@ public sealed class GenerationTools
     [Description(DifficultyNote)] int? difficulty = null,
     [Description(ManyThemesNote)] bool? manyThemes = null,
     [Description(GraphBuilderNote)] string? graphBuilder = null,
+    [Description(CatalogNote)] string? catalog = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("generation/loop", cancellationToken, ("on", Text(on)), ("seed", seed), ("difficulty", Text(difficulty)),
-         ("manyThemes", Text(manyThemes)), ("graphBuilder", graphBuilder));
+         ("manyThemes", Text(manyThemes)), ("graphBuilder", graphBuilder), ("catalog", catalog));
 
   /// <summary>Imports a map file.</summary>
   /// <param name="path">Map file.</param>
@@ -181,7 +191,7 @@ public sealed class GenerationTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "import_world", ReadOnly = false, Destructive = true), Description(
     "Shows a map file (.lilmap, for example one written by export_world) in the running editor instead of the current level. " +
-    "The forms get the values it was generated with, if the file holds them. A map that is not complete becomes a paused run if " +
+    "The forms get the values it was generated with, if the file holds them, and its theme catalog, if the editor has it. A map that is not complete becomes a paused run if " +
     "it can be continued and has no validation errors; otherwise it is only shown." + AnswerNote)]
   public Task<string> ImportWorld(
     [Description("Absolute path of the file to read.")] string path,

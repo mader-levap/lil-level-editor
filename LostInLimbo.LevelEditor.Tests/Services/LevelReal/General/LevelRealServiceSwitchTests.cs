@@ -52,6 +52,12 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     /// <inheritdoc />
     public string Name => name;
 
+    /// <summary>The only catalog whose levels it draws; null for all.</summary>
+    public string? OnlyCatalog { get; set; }
+
+    /// <inheritdoc />
+    public bool Draws(string catalogId) => OnlyCatalog == null || OnlyCatalog == catalogId;
+
     /// <inheritdoc />
     public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
     {
@@ -85,6 +91,9 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     /// <inheritdoc />
     public void Clear() => _light = null;
   }
+
+  /// <summary>Catalogs that the worlds are made from.</summary>
+  private static readonly ThmCatalog FirstCatalog = TestCatalogs.WithId(FakeCatalogLibrary.First), SecondCatalog = TestCatalogs.WithId(FakeCatalogLibrary.Second);
 
   /// <summary>First realizer, so the default.</summary>
   private readonly FakeRealizer _advanced = new("advanced");
@@ -135,7 +144,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
   /// </summary>
   /// <param name="runId">Id of its run.</param>
   /// <param name="xs">Cells of the pieces.</param>
-  /// <returns>The world.</returns>
+  /// <returns>The world, made from the catalog that is picked at first.</returns>
   private static LilWorld World(long runId, params int[] xs)
   {
     var map = new LilMap();
@@ -150,7 +159,29 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
       });
     }
     map.Spaces[0].Removed = true;
-    return new LilWorld { Map = map, RunId = runId };
+    return new LilWorld { Map = map, RunId = runId, Meta = { Catalog = FirstCatalog } };
+  }
+
+  /// <summary>
+  /// Makes a world with one piece from the second catalog.
+  /// </summary>
+  /// <param name="runId">Id of its run.</param>
+  /// <returns>The world.</returns>
+  private static LilWorld SecondWorld(long runId)
+  {
+    LilWorld world = World(runId, 0);
+    world.Meta.Catalog = SecondCatalog;
+    return world;
+  }
+
+  /// <summary>
+  /// Publishes a world of a new run.
+  /// </summary>
+  /// <param name="world">The world.</param>
+  private void PublishNew(LilWorld world)
+  {
+    _levelGen.CommandVersion++;
+    Publish(world);
   }
 
   /// <summary>
@@ -255,7 +286,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
   }
 
   /// <summary>
-  /// Realizers get the catalog of the world they draw, not that of new runs, also after a switch; none when it has none.
+  /// Realizers get the catalog of the world they draw, not that of new runs, also after a switch.
   /// </summary>
   [Fact]
   public void Draw_GivesCatalogOfTheWorld()
@@ -264,16 +295,17 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     LilWorld world = World(1, 0);
     world.Meta.Catalog = TestCatalogs.WithExtraMaterial();
 
-    // Act: Drawn, drawn again by another realizer, then replaced by a world without a catalog.
+    // Act: Drawn, drawn again by another realizer, then replaced by a world with another catalog of the same id.
     Publish(world);
     _service.SelectedRealizer = "simple";
-    _service.Rebuild(World(2, 0));
+    LilWorld next = World(2, 0);
+    _service.Rebuild(next);
 
     // Assert
     Assert.Same(world.Meta.Catalog, Assert.Single(_advanced.Catalogs));
     Assert.Equal(2, _simple.Catalogs.Count);
     Assert.Same(world.Meta.Catalog, _simple.Catalogs[0]);
-    Assert.Null(_simple.Catalogs[1]);
+    Assert.Same(next.Meta.Catalog, _simple.Catalogs[1]);
   }
 
   /// <summary>
@@ -406,6 +438,229 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     // Assert: Framed now.
     Assert.NotEqual(place, _camera.Entity.Transform.Position);
   }
+
+  #region Catalogs
+
+  /// <summary>
+  /// A level of another catalog is drawn by a realizer that can, and only those can be chosen then. The next level of the first catalog
+  /// is drawn as before. Nothing is left of the other realizer's level.
+  /// </summary>
+  [Fact]
+  public void OtherCatalog_SwitchesRealizerAndBack()
+  {
+    // Arrange
+    _advanced.OnlyCatalog = FakeCatalogLibrary.First;
+    Publish(World(1, 0));
+    List<string> before = Tree();
+
+    // Act
+    PublishNew(SecondWorld(2));
+
+    // Assert
+    Assert.Equal(FakeCatalogLibrary.Second, _service.CatalogId);
+    Assert.Equal(["simple", "other"], _service.RealizerNames);
+    Assert.Equal("simple", _service.SelectedRealizer);
+    Assert.Contains("   simple piece 0", Tree());
+    Assert.DoesNotContain(Tree(), line => line.Contains("advanced"));
+    Assert.False(_advanced.HasLight, "The realizer that is no longer used must let go of its light.");
+    Assert.Equal(1, Assert.Single(_advanced.Groups).DisposeCount);
+
+    // Act + Assert: Back.
+    PublishNew(World(3, 0));
+    Assert.Equal("advanced", _service.SelectedRealizer);
+    Assert.Equal(before, Tree());
+  }
+
+  /// <summary>
+  /// The choice belongs to the catalog of the level shown, whatever is picked for new levels.
+  /// </summary>
+  [Fact]
+  public void Choice_RememberedPerCatalog()
+  {
+    // Arrange + Act: One choice for each catalog.
+    Publish(World(1, 0));
+    _service.SelectedRealizer = "simple";
+    PublishNew(SecondWorld(2));
+    Assert.Equal("advanced", _service.SelectedRealizer);
+    _service.SelectedRealizer = "other";
+
+    // Assert: Both are kept.
+    PublishNew(World(3, 0));
+    Assert.Equal("simple", _service.SelectedRealizer);
+    PublishNew(SecondWorld(4));
+    Assert.Equal("other", _service.SelectedRealizer);
+    Assert.Contains("   other piece 0", Tree());
+    Assert.Equal(new Dictionary<string, string> { [FakeCatalogLibrary.First] = "simple", [FakeCatalogLibrary.Second] = "other" },
+                 _service.RealizerChoices);
+  }
+
+  /// <summary>
+  /// A realizer that can't draw the level is refused, and nothing changes.
+  /// </summary>
+  [Fact]
+  public void SetRealizerThatDoesNotFit_ThrowsAndKeepsRealizer()
+  {
+    // Arrange
+    _advanced.OnlyCatalog = FakeCatalogLibrary.First;
+    Publish(SecondWorld(1));
+    List<string> before = Tree();
+
+    // Act + Assert
+    Assert.Throws<ArgumentException>(() => _service.SelectedRealizer = "advanced");
+    Assert.Equal("simple", _service.SelectedRealizer);
+    Assert.Empty(_service.RealizerChoices);
+    Assert.Equal(before, Tree());
+  }
+
+  /// <summary>
+  /// Without a level, the catalog picked for new ones counts.
+  /// </summary>
+  [Fact]
+  public void NoLevel_PickedCatalogCounts()
+  {
+    // Arrange
+    _advanced.OnlyCatalog = FakeCatalogLibrary.First;
+    Assert.Equal("advanced", _service.SelectedRealizer);
+
+    // Act
+    _levelGen.Catalogs.Select(FakeCatalogLibrary.Second);
+
+    // Assert
+    Assert.Equal(FakeCatalogLibrary.Second, _service.CatalogId);
+    Assert.Equal(["simple", "other"], _service.RealizerNames);
+    Assert.Equal("simple", _service.SelectedRealizer);
+  }
+
+  /// <summary>
+  /// Saved choices are taken over whatever their case; a name that is unknown or can't draw the catalog is dropped.
+  /// </summary>
+  [Fact]
+  public void RestoreChoices_TakesOverWhatFits()
+  {
+    // Arrange
+    _advanced.OnlyCatalog = FakeCatalogLibrary.First;
+
+    // Act
+    _service.RestoreRealizerChoices(new Dictionary<string, string> { ["DEBUG"] = "OTHER", [FakeCatalogLibrary.Second] = "advanced", ["third"] = "gone" });
+
+    // Assert
+    Assert.Equal("other", _service.SelectedRealizer);
+    Assert.Equal(["other"], _service.RealizerChoices.Values);
+
+    // Act + Assert: Nothing saved.
+    _service.RestoreRealizerChoices(null);
+    Assert.Equal("advanced", _service.SelectedRealizer);
+    Assert.Empty(_service.RealizerChoices);
+  }
+
+  /// <summary>
+  /// While the picked catalog can't be used, no level is shown. It isn't lost: it comes back when a usable one is picked.
+  /// </summary>
+  [Fact]
+  public void BrokenCatalog_HidesLevelUntilAnotherIsPicked()
+  {
+    // Arrange
+    Publish(World(1, 0));
+    List<string> before = Tree();
+    Assert.NotNull(_service.ShownBounds);
+    _levelGen.Catalogs.Break(FakeCatalogLibrary.Second, "Broken.");
+
+    // Act
+    _levelGen.Catalogs.Select(FakeCatalogLibrary.Second);
+    bool inSyncBefore = _service.IsInSync;
+    _service.Sync();
+
+    // Assert: Gone, but still known; nothing is left to do.
+    Assert.False(inSyncBefore, "The level still has to be taken away.");
+    Assert.True(_service.IsInSync);
+    Assert.Equal(["Broken."], _service.Problems);
+    Assert.DoesNotContain(Tree(), line => line.Contains("piece"));
+    Assert.Null(_service.ShownBounds);
+    Assert.Equal(FakeCatalogLibrary.First, _service.CatalogId);
+
+    // Act + Assert: Another realizer can be chosen meanwhile, but draws nothing yet.
+    _service.SelectedRealizer = "simple";
+    Assert.Equal(0, _simple.DrawCount);
+
+    // Act + Assert: Back, by the realizer chosen meanwhile.
+    _levelGen.Catalogs.Select(FakeCatalogLibrary.First);
+    Assert.False(_service.IsInSync);
+    _service.Sync();
+    Assert.True(_service.IsInSync);
+    Assert.Equal(before.Select(line => line.Replace("advanced", "simple")), Tree());
+    Assert.NotNull(_service.ShownBounds);
+  }
+
+  /// <summary>
+  /// A level that arrives while nothing can be shown appears later, and only then the camera frames it.
+  /// </summary>
+  [Fact]
+  public void BrokenCatalog_NewLevelAppearsLaterAndIsFramed()
+  {
+    // Arrange
+    _levelGen.Catalogs.Break(FakeCatalogLibrary.First, "Broken.");
+    Vector3 place = _camera.Entity.Transform.Position;
+
+    // Act: As an import does.
+    _levelGen.CommandVersion++;
+    _service.RequestFraming(EnCameraFraming.Always);
+    Publish(World(1, 0));
+
+    // Assert: Handled, but not shown.
+    Assert.True(_service.IsInSync);
+    Assert.Equal(0, _advanced.DrawCount);
+    Assert.Equal(place, _camera.Entity.Transform.Position);
+
+    // Act
+    _levelGen.Catalogs.Select(FakeCatalogLibrary.Second);
+    _service.Sync();
+
+    // Assert
+    Assert.Contains("   advanced piece 0", Tree());
+    Assert.NotEqual(place, _camera.Entity.Transform.Position);
+  }
+
+  /// <summary>
+  /// A hidden level that is cleared meanwhile doesn't come back.
+  /// </summary>
+  [Fact]
+  public void BrokenCatalog_LevelClearedMeanwhile_StaysAway()
+  {
+    // Arrange
+    Publish(World(1, 0));
+    _levelGen.LoseCatalog("Broken.");
+    _service.Sync();
+
+    // Act
+    _levelGen.CurrentWorld = null;
+    _levelGen.CommandVersion++;
+    _levelGen.SetResult(EnGenResult.None);
+    _service.Sync();
+    _levelGen.Catalogs.Select(FakeCatalogLibrary.Second);
+    _service.Sync();
+
+    // Assert
+    Assert.True(_service.IsInSync);
+    Assert.DoesNotContain(Tree(), line => line.Contains("piece"));
+    Assert.Equal(FakeCatalogLibrary.Second, _service.CatalogId);
+  }
+
+  /// <summary>
+  /// Without a level the service asks for no catalog, because that may read its files.
+  /// </summary>
+  [Fact]
+  public void NoLevel_CatalogNotRead()
+  {
+    // Act
+    _service.Sync();
+    _service.Sync();
+
+    // Assert
+    Assert.True(_service.IsInSync);
+    Assert.Empty(_levelGen.Catalogs.Requests);
+  }
+
+  #endregion
 
   /// <summary>
   /// A missing list of realizers is refused.

@@ -13,12 +13,20 @@ internal static class TestLevelGenServices
   /// A service whose new runs use the library's debug catalog.
   /// </summary>
   /// <returns>A new service.</returns>
-  public static LevelGenService Create() => new(LoadedCatalog.Usable(DebugThemeCatalog.Create()));
+  public static LevelGenService Create() => Create(LoadedCatalog.Usable(DebugThemeCatalog.Create()));
 
   /// <summary>
   /// A service without a theme catalog.
   /// </summary>
   /// <param name="problems">Why there is none; at least one.</param>
   /// <returns>A new service.</returns>
-  public static LevelGenService CreateWithoutCatalog(params string[] problems) => new(LoadedCatalog.Unusable(problems));
+  public static LevelGenService CreateWithoutCatalog(params string[] problems) => Create(LoadedCatalog.Unusable(problems));
+
+  /// <summary>
+  /// A service with a single catalog.
+  /// </summary>
+  /// <param name="catalog">The catalog, or why it can't be used.</param>
+  /// <returns>A new service.</returns>
+  private static LevelGenService Create(LoadedCatalog catalog) =>
+    new(new CatalogLibrary([new ThemeCatalogSource(DebugThemeCatalog.Id, "Debug", "Debug")], _ => catalog));
 }

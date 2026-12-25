@@ -15,17 +15,20 @@ using LostInLimbo.LevelGen.Data.Theme.Themes;
 namespace LostInLimbo.LevelEditor.Services.LevelGen;
 
 /// <summary>
-/// Reads the theme catalog of new levels from its JSON files.
+/// Reads a theme catalog of new levels from its JSON files.
 /// </summary>
 /// <remarks>
-/// The Game project copies <c>Resources/Game/AdvPlaceholder/Catalog/*.json</c> to <see cref="ContentFolder"/> in the output
-/// folder. They are <see cref="AssetsFile"/>, <see cref="DegenerationFile"/> and one file per theme, named after its key, in the
-/// format of the library's <see cref="LevelGenSerializer"/>. Only files of themes have names without <see cref="SharedPrefix"/>.
+/// The Game project copies <c>Resources/Game/&lt;folder&gt;/Catalog/*.json</c> to the output folder (<see cref="ContentFolderOf"/>),
+/// one folder for each catalog of <see cref="ThemeCatalogs"/>. The files are <see cref="AssetsFile"/>, <see cref="DegenerationFile"/>
+/// and one file per theme, named after its key, in the format of the library's <see cref="LevelGenSerializer"/>. Only files of themes have names without <see cref="SharedPrefix"/>.
 /// </remarks>
 public static class CatalogFiles
 {
-  /// <summary>Folder (relative to the application base directory) that holds the files.</summary>
-  public static readonly string ContentFolder = Path.Combine("LevelContent", "AdvPlaceholder", "Catalog");
+  /// <summary>Folder (relative to the application base directory) with everything that levels need.</summary>
+  private const string ContentRoot = "LevelContent";
+
+  /// <summary>Folder of the catalog in the content folder of each catalog.</summary>
+  private const string CatalogFolder = "Catalog";
 
   /// <summary>Beginning of the names of all files that are not themes, but shared by them.</summary>
   public const string SharedPrefix = "_";
@@ -46,20 +49,37 @@ public static class CatalogFiles
   private static readonly string[] PlaceMarks = [" Path: ", " LineNumber: "];
 
   /// <summary>
-  /// Resolves the absolute path of the folder with the editor's own catalog.
+  /// Tells where the files of a catalog are.
   /// </summary>
-  /// <returns>Absolute path.</returns>
-  public static string ResolveFolder() => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ContentFolder));
+  /// <param name="source">The catalog.</param>
+  /// <returns>Path relative to the application base directory.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+  public static string ContentFolderOf(ThemeCatalogSource source)
+  {
+    ArgumentNullException.ThrowIfNull(source);
+    return Path.Combine(ContentRoot, source.Folder, CatalogFolder);
+  }
+
+  /// <summary>
+  /// Reads and checks one of the editor's catalogs (see <see cref="Load(string, string)"/>).
+  /// </summary>
+  /// <param name="source">The catalog.</param>
+  /// <returns>The catalog, or why there is none.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+  public static LoadedCatalog Load(ThemeCatalogSource source) =>
+    Load(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ContentFolderOf(source))), source.Id);
 
   /// <summary>
   /// Reads and checks a catalog. Files that are missing or wrong don't throw; all their problems are listed.
   /// </summary>
   /// <param name="folder">Folder with the files; subfolders are ignored.</param>
+  /// <param name="id">Id the catalog must have, in any case: levels made from it are recognized by it.</param>
   /// <returns>The catalog, or why there is none.</returns>
-  /// <exception cref="ArgumentException"><paramref name="folder"/> is null, empty or whitespace.</exception>
-  public static LoadedCatalog Load(string folder)
+  /// <exception cref="ArgumentException">An argument is null, empty or whitespace.</exception>
+  public static LoadedCatalog Load(string folder, string id)
   {
     ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+    ArgumentException.ThrowIfNullOrWhiteSpace(id);
     if (!Directory.Exists(folder)) return LoadedCatalog.Unusable([$"The folder \"{folder}\" is missing."]);
 
     string[] files;
@@ -78,6 +98,9 @@ public static class CatalogFiles
     var problems = new List<string>();
     ThmAssets? assets = Read(folder, AssetsFile, LevelGenSerializer.DeserializeAssets, problems);
     ThmDegeneration? degeneration = Read(folder, DegenerationFile, LevelGenSerializer.DeserializeDegeneration, problems);
+    // A missing id is reported by the library's checks.
+    if (assets is { Id.Length: > 0 } && !string.Equals(assets.Id, id, StringComparison.OrdinalIgnoreCase))
+      problems.Add($"{AssetsFile}: The catalog's id is \"{assets.Id}\", but it must be \"{id}\".");
     // Probably a misspelled name; ignored, it would only seem to be used.
     foreach (string file in files.Where(file => IsShared(file) && !IsFile(file, AssetsFile) && !IsFile(file, DegenerationFile)))
       problems.Add($"{file}: Unknown file. With \"{SharedPrefix}\" begin only {AssetsFile} and {DegenerationFile}; the file of a theme has the name of its key.");

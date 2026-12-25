@@ -1,5 +1,7 @@
 using System;
 using Gum.Forms.Controls;
+using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
@@ -8,14 +10,16 @@ using LostInLimbo.LevelGen.Data.Prop;
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 
 /// <summary>
-/// Gum form with the generation properties (seed, difficulty, many themes). The host places the
+/// Gum form with the generation properties (seed, theme catalog, difficulty, many themes). The host places the
 /// built rows inside its own panel and reads the properties with <see cref="BuildProps"/>.
 /// </summary>
 /// <remarks>
 /// Only builds and reads visuals; property logic lives in <see cref="LevelGenPropsBuilder"/> and
-/// <see cref="DifficultyPresets"/>.
+/// <see cref="DifficultyPresets"/>. The theme catalog is no library property: it is picked directly in the
+/// <see cref="ICatalogLibrary"/>.
 /// </remarks>
-public sealed class GumPropertiesPanel
+/// <param name="catalogs">Theme catalogs to choose from.</param>
+public sealed class GumPropertiesPanel(ICatalogLibrary catalogs)
 {
   /// <summary>Spacing between form rows, in pixels.</summary>
   private const float RowSpacing = 6;
@@ -37,6 +41,9 @@ public sealed class GumPropertiesPanel
 
   /// <summary>Seed input.</summary>
   private TextBox? _seedBox;
+
+  /// <summary>Theme catalog choice.</summary>
+  private ComboBox? _catalogBox;
 
   /// <summary>Difficulty preset choice.</summary>
   private ComboBox? _difficultyBox;
@@ -94,6 +101,14 @@ public sealed class GumPropertiesPanel
     };
     rows.AddChild(CreateFormRow("Seed:", _seedBox));
 
+    _catalogBox = GumUiFactory.CreateComboBox(InputWidth);
+    var catalogItems = _catalogBox.Items
+      ?? throw new InvalidOperationException("Gum ComboBox has no item list.");
+    foreach (ThemeCatalogSource source in catalogs.Sources) catalogItems.Add(source.Name);
+    ShowCatalog();
+    _catalogBox.SelectionChanged += (_, _) => OnCatalogPicked();
+    rows.AddChild(CreateFormRow("Theme catalog:", _catalogBox));
+
     _difficultyBox = GumUiFactory.CreateComboBox(InputWidth);
     var difficultyItems = _difficultyBox.Items
       ?? throw new InvalidOperationException("Gum ComboBox has no item list.");
@@ -118,11 +133,12 @@ public sealed class GumPropertiesPanel
   public void ReleaseInput()
   {
     if (_seedBox != null) _seedBox.IsFocused = false;
+    if (_catalogBox != null) _catalogBox.IsDropDownOpen = false;
     if (_difficultyBox != null) _difficultyBox.IsDropDownOpen = false;
   }
 
   /// <summary>
-  /// Shows the given properties in the form. A difficulty without a preset selects the first
+  /// Shows the given properties and the picked theme catalog in the form. A difficulty without a preset selects the first
   /// preset. Does nothing before <see cref="Build"/>.
   /// </summary>
   /// <param name="props">Properties to show.</param>
@@ -131,6 +147,7 @@ public sealed class GumPropertiesPanel
   {
     ArgumentNullException.ThrowIfNull(props);
     if (_seedBox != null) _seedBox.Text = props.TextSeed ?? string.Empty;
+    ShowCatalog();
     if (_difficultyBox != null) _difficultyBox.SelectedIndex = DifficultyPresets.FindIndex(props.Difficulty);
     if (_manyThemesBox != null) _manyThemesBox.IsChecked = props.ManyThemes;
   }
@@ -148,6 +165,27 @@ public sealed class GumPropertiesPanel
       _seedBox?.Text,
       DifficultyPresets.All[index].Value,
       _manyThemesBox?.IsChecked == true);
+  }
+
+  /// <summary>
+  /// Shows the picked theme catalog.
+  /// </summary>
+  private void ShowCatalog()
+  {
+    if (_catalogBox == null) return;
+    for (int i = 0; i < catalogs.Sources.Count; i++)
+    {
+      if (ReferenceEquals(catalogs.Sources[i], catalogs.Selected)) _catalogBox.SelectedIndex = i;
+    }
+  }
+
+  /// <summary>
+  /// Picks the theme catalog that the user chose.
+  /// </summary>
+  private void OnCatalogPicked()
+  {
+    int index = _catalogBox?.SelectedIndex ?? -1;
+    if (index >= 0 && index < catalogs.Sources.Count) catalogs.Select(catalogs.Sources[index].Id);
   }
 
   /// <summary>

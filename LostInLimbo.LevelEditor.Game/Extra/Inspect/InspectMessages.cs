@@ -22,7 +22,7 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 /// <param name="Camera">Pose of the main camera; null when there is none (yet).</param>
 /// <param name="ImportedFrom">Path of the map file the world was imported from; null when it was generated.</param>
 /// <param name="Control">What goes on in the level generation panel; null while there is none.</param>
-/// <param name="CatalogProblems">Why the editor's theme catalog can't be used; null or empty when it can.</param>
+/// <param name="CatalogProblems">Why the picked theme catalog can't be used; null or empty when it can.</param>
 public sealed record InspectSnapshot(
   GenerationStatus Status, LilWorld? World, LevelGenRunInputs? RunInputs, long CommandVersion, InspectCamera? Camera = null,
   string? ImportedFrom = null, LevelGenControlState? Control = null, IReadOnlyList<string>? CatalogProblems = null)

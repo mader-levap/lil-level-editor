@@ -66,6 +66,9 @@ public sealed class UiMain : SyncScript
   /// <summary>View toolbar (debug overlay, rendering effects, realizer and scene lighting buttons); null until the Gum UI is built.</summary>
   private GumViewToolbar? _viewToolbar;
 
+  /// <summary>Notice about a theme catalog that can't be used; null until the Gum UI is built.</summary>
+  private GumCatalogNotice? _catalogNotice;
+
   /// <summary>Keyboard shortcuts (Esc, Enter, F5, Ctrl+D); null until the Gum UI is built.</summary>
   private UiKeyboardHandler? _keyboard;
 
@@ -145,6 +148,7 @@ public sealed class UiMain : SyncScript
 
     _keyboard?.Update(); // before the panels' Update: F5 starts a run they poll this frame
     _viewToolbar?.Update();
+    _catalogNotice?.Update();
     _mainMenu?.Update(); // finishes a running map import or export
 
     float deltaSeconds = (float)Game.UpdateTime.Elapsed.TotalSeconds;
@@ -181,7 +185,7 @@ public sealed class UiMain : SyncScript
     {
       LevelGen = _gumLevelGenPanel?.CaptureSettings() ?? _loadedSettings.LevelGen,
       Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible,
-                                   _levelRealService.DebugOverlayParts, _levelRealService.SelectedRealizer,
+                                   _levelRealService.DebugOverlayParts, _levelRealService.RealizerChoices,
                                    _renderingEffectsService.Effects, _sceneLightingService.Lighting),
       Options = _optionsService?.Current ?? _loadedSettings.Options,
       Window = _windowService?.CapturePlacement() ?? _loadedSettings.Window,
@@ -241,7 +245,7 @@ public sealed class UiMain : SyncScript
     _loadedSettings = settingsService.Load();
     levelRealService.DebugOverlayVisible = _loadedSettings.Ui.DebugOverlayVisible;
     levelRealService.DebugOverlayParts = UiStateSettings.RestoreDebugOverlayParts(_loadedSettings.Ui);
-    levelRealService.SelectedRealizer = UiStateSettings.RestoreRealizer(_loadedSettings.Ui, levelRealService.RealizerNames);
+    levelRealService.RestoreRealizerChoices(_loadedSettings.Ui.Realizers);
     renderingEffectsService.Effects = UiStateSettings.RestoreRenderingEffects(_loadedSettings.Ui);
     sceneLightingService.Lighting = UiStateSettings.RestoreSceneLighting(_loadedSettings.Ui);
 
@@ -267,6 +271,11 @@ public sealed class UiMain : SyncScript
     var worldLabelsScript = new WorldLabelsScript { Priority = WorldLabelsScript.AfterCameraPriority };
     worldLabelsScript.Initialize(levelRealService, worldLabels);
     Entity.Add(worldLabelsScript);
+
+    // Then the notice about a theme catalog that can't be used, in the middle of the 3D view.
+    var catalogNotice = new GumCatalogNotice(levelGenService);
+    catalogNotice.Build();
+    _catalogNotice = catalogNotice;
 
     var appBar = new GumAppBar(systemInfo);
     appBar.Build();

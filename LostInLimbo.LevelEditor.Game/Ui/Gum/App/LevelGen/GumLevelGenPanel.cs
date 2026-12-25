@@ -95,7 +95,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
   private ContainerRuntime? _formsPanel;
 
   /// <summary>Generation properties form inside <see cref="_formsPanel"/>.</summary>
-  private readonly GumPropertiesPanel _propertiesPanel = new();
+  private readonly GumPropertiesPanel _propertiesPanel;
 
   /// <summary>Configuration overrides form, right of the properties form.</summary>
   private readonly GumConfigPanel _configPanel = new();
@@ -144,6 +144,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
   {
     _levelGenService = levelGenService ?? throw new ArgumentNullException(nameof(levelGenService));
     _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
+    _propertiesPanel = new GumPropertiesPanel(_levelGenService.Catalogs);
     _transport = new LevelGenTransport(_levelGenService, levelRealService, _statusLog, this);
   }
 
@@ -181,7 +182,6 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
     _configPanel.Apply(_loadedSettings.LevelGen.Configuration);
 
     _transport.ApplyCurrentState();
-    _transport.ReportCatalogProblems();
   }
 
   /// <summary>
@@ -195,6 +195,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
 
     return _loadedSettings.LevelGen with
     {
+      Catalog = _levelGenService.Catalogs.Selected.Id,
       Properties = _propertiesPanel.BuildProps(),
       Configuration = _configPanel.State,
     };

@@ -156,7 +156,7 @@ public sealed class WorldInspectorTests
     // Assert: Every changing route is listed; a start also with its parameters.
     Assert.All(post, name => Assert.Contains(help.EnumerateArray(), route => route.GetProperty("route").GetString() == name));
     JsonElement start = help.EnumerateArray().Single(route => route.GetProperty("route").GetString() == "generation/start");
-    Assert.Equal("seed, randomSeed, difficulty, manyThemes, graphBuilder, then, afterMs, wait", start.GetProperty("parameters").GetString());
+    Assert.Equal("seed, randomSeed, difficulty, manyThemes, graphBuilder, catalog, then, afterMs, wait", start.GetProperty("parameters").GetString());
   }
 
   /// <summary>

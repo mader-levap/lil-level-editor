@@ -38,13 +38,14 @@ lil-level-editor/
 │  ├ Input/                               - Input handling.
 │  ├ Main/                                - Main start point.
 │  └ Resources/                           - Raw imported files, usually binary (textures, sounds, meshes etc).
-│     └ Game/                             - Images drawn in the 3D level and the theme catalog, loaded directly as PNG and JSON files (not Stride assets).
+│     └ Game/                             - Images drawn in the 3D level and the theme catalogs (`<folder>/Catalog/`), loaded directly as PNG and JSON files (not Stride assets).
 │  └ Services/                            - Services.
 │     ├ Effects/                          - Effects on the finished 3D image (screen-space ambient occlusion), set on the compositor from code.
+│     ├ LevelGen/                         - Generation runs, and the theme catalogs for new levels (ThemeCatalogs lists them, the first is the default).
 │     ├ LevelReal/                        - Level realization: turns the generated world into entities.
 │     │  ├ General/                       - The service: syncing, partial redraws, debug overlay, camera framing, choice of realizer.
 │     │  ├ Conversion/                    - Level data to Stride coordinates and layouts; no graphics device needed.
-│     │  ├ Realizers/                     - What each piece looks like, one folder per realizer; LevelRealizers lists them (the first is the default).
+│     │  ├ Realizers/                     - What each piece looks like, one folder per realizer; LevelRealizers lists them (the first that draws the level's catalog is the default).
 │     │  └ Shell/                         - Shared meshes, materials, textures and instance buffers.
 │     └ Maps/                             - Map files (`.lilmap`, the library's binary world format): import and export.
 │  └ Ui/                                  - All scripts related to user interface.
@@ -236,7 +237,7 @@ Notes and quirks:
 
 ## Map files
 
-The main menu (Esc) has a **Maps** panel that imports and exports `.lilmap` files. Reading and writing is done by the library's `LevelGenWorldSerializer`; `Services/Maps/` only finds directories, lists files and validates read worlds. The default directory is `%LOCALAPPDATA%\LostInLimbo\LevelEditor\Maps\`. A map brings the properties and configuration it was generated from (`LilWorld.Meta`: `Props` and `Config`), unless a tool made it by hand; the forms are filled from them (`ImportedFormSettings`). It also brings its theme catalog (`Meta.Catalog`): the level is drawn with it, and a paused map continues with it. New runs always use the editor's own (`ILevelGenService.Catalog`), read at startup from `Resources/Game/AdvPlaceholder/Catalog/*.json` (`CatalogFiles`; see "Theme catalog" in `README.md`). When those files are wrong it is null and new runs are refused with the reason (`CatalogProblems`); everything else works. Nobody has checked the catalog in a file, so reading one validates it along with graph and map.
+The main menu (Esc) has a **Maps** panel that imports and exports `.lilmap` files. Reading and writing is done by the library's `LevelGenWorldSerializer`; `Services/Maps/` only finds directories, lists files and validates read worlds. The default directory is `%LOCALAPPDATA%\LostInLimbo\LevelEditor\Maps\`. A map brings the properties and configuration it was generated from (`LilWorld.Meta`: `Props` and `Config`), unless a tool made it by hand; the forms are filled from them (`ImportedFormSettings`). It also brings its theme catalog (`Meta.Catalog`): the level is drawn with it, and a paused map continues with it. If the editor has a catalog with the same id (`ThmAssets.Id`), it is picked in the form. New runs always use the editor's own picked one (`ILevelGenService.Catalog`), read from `Resources/Game/<folder>/Catalog/*.json` when it is first needed (`ThemeCatalogs`, `CatalogLibrary`, `CatalogFiles`; see "Theme catalog" in `README.md`). When those files are wrong it is null, new runs are refused with the reason (`CatalogProblems`), and no level is shown until another catalog is picked, imported ones neither; everything else works. The id of the level's catalog, not of the picked one, decides which realizers may draw it (`ILevelRealizer.Draws`). Nobody has checked the catalog in a file, so reading one validates it along with graph and map.
 
 An imported map is held by `LevelGenService` (`Imported()`):
 - If it can be continued (`LevelGenSession.CanRestore`, checked when the file is read) and has no validation errors, it is put into the generation session as a paused run. Continuing it makes it an ordinary run, so `Imported()` is null from then on.

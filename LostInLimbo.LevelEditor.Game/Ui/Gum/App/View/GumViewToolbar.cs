@@ -153,8 +153,8 @@ public sealed class GumViewToolbar
     // The arrows have no tooltip: the button next to each says what it is about.
     AddDropDown(debugOverlayArrow, new GumCheckListPanel(CreateDebugOverlayPartEntries()), null);
     AddDropDown(effectsButton, new GumCheckListPanel(CreateEffectEntries()), EffectsToolTip);
-    AddDropDown(realizersArrow, new GumChoiceListPanel(_levelReal.RealizerNames, () => _levelReal.SelectedRealizer, PickRealizer), null);
-    AddDropDown(sceneLightingArrow, new GumChoiceListPanel(SceneLightingNames, () => SceneLightingName, PickSceneLighting), null);
+    AddDropDown(realizersArrow, new GumChoiceListPanel(() => _levelReal.RealizerNames, () => _levelReal.SelectedRealizer, PickRealizer), null);
+    AddDropDown(sceneLightingArrow, new GumChoiceListPanel(() => SceneLightingNames, () => SceneLightingName, PickSceneLighting), null);
   }
 
   /// <summary>
@@ -241,7 +241,7 @@ public sealed class GumViewToolbar
   }
 
   /// <summary>
-  /// Switches to a realizer, which draws the level again when it is not the current one, and closes an open dropdown.
+  /// Picks the realizer for levels like the one shown, which draws it again when it is not the current one, and closes an open dropdown.
   /// </summary>
   /// <param name="name">Name of the realizer.</param>
   private void PickRealizer(string name)

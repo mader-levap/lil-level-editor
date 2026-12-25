@@ -21,7 +21,7 @@ internal static class GeneratedRooms
   /// <returns>The world after every step that has pieces.</returns>
   public static IEnumerable<LilWorld> Steps(string seed)
   {
-    var service = new LevelGenService(CatalogFiles.Load(CatalogFiles.ResolveFolder()));
+    var service = new LevelGenService(new CatalogLibrary(ThemeCatalogs.All, CatalogFiles.Load));
     do
     {
       Assert.True(service.Step(PropMain.Default with { TextSeed = seed }));

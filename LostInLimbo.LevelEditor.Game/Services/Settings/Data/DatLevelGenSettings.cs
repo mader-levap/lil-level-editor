@@ -16,6 +16,12 @@ public sealed record DatLevelGenSettings
 
   #region Fields
 
+  /// <summary>
+  /// Id of the theme catalog picked in the Properties form (<see cref="LevelGen.Data.ThemeCatalogSource.Id"/>). Empty, or one that the
+  /// editor doesn't have (any more), stands for the first catalog.
+  /// </summary>
+  public string Catalog { get; init; } = string.Empty;
+
   /// <summary>State of the Properties form (it edits exactly the library's properties).</summary>
   public PropMain Properties { get; init; } = PropMain.Default;
 

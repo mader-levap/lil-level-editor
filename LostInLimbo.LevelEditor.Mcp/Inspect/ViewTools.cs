@@ -30,7 +30,9 @@ public sealed class ViewTools
   [McpServerTool(Name = "view", ReadOnly = true), Description(
     "What the 3D view of the running editor shows: debug overlay and its parts (chunk borders, areas with labels, reservations, " +
     "points of interest), " +
-    "the realizer that draws the level and the realizers to choose from, screen-space ambient occlusion, and the scene lighting.")]
+    "the id of the level's theme catalog, the realizer that draws the level and the realizers to choose from (only those that can draw " +
+    "levels of this catalog), screen-space ambient occlusion, and the scene lighting. 'problem' is there only when no level is shown " +
+    "because the theme catalog picked in the forms can't be used; the level comes back when another one is picked with set_forms.")]
   public Task<string> View(CancellationToken cancellationToken = default) => _client.Get("view", cancellationToken);
 
   /// <summary>Changes what the view shows.</summary>
@@ -54,7 +56,8 @@ public sealed class ViewTools
     [Description("Whether the overlay has the bounds of areas, with labels.")] bool? areas = null,
     [Description("Whether the overlay has reservations.")] bool? reservations = null,
     [Description("Whether the overlay marks points of interest: so far the player spawn point, which is seen nowhere else.")] bool? pois = null,
-    [Description("Name of the realizer that draws the level, one of 'realizers' in view. The level is drawn again.")] string? realizer = null,
+    [Description("Name of the realizer that draws the level, one of 'realizers' in view. The level is drawn again. The choice " +
+                 "is remembered for the level's theme catalog.")] string? realizer = null,
     [Description("Whether screen-space ambient occlusion darkens corners.")] bool? screenSpaceAo = null,
     [Description("What surrounds the level: Daylight (sky and sun), Darkbox (a dark void) or Bloodbox (a bloody red sky). In the last two " +
                  "only the level's own lights shine.")] string? sceneLighting = null,

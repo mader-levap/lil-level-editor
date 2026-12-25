@@ -55,13 +55,15 @@ stride studio
 
 ## Maps
 
-Generated maps can be saved and loaded through **Esc → Maps**: the Export tab writes the current map, the Import tab replaces it with a saved one. Map files have the `.lilmap` extension and go to `%LOCALAPPDATA%\LostInLimbo\LevelEditor\Maps\` by default. Files also keep the seed, the generation settings and the theme catalog. Importing fills the generation forms with the settings and draws the level with the catalog. A map saved while its generation was paused is imported as paused: **Start** or **Step** continues it. A file written by an older version of the library may not import after an update.
+Generated maps can be saved and loaded through **Esc → Maps**: the Export tab writes the current map, the Import tab replaces it with a saved one. Map files have the `.lilmap` extension and go to `%LOCALAPPDATA%\LostInLimbo\LevelEditor\Maps\` by default. Files also keep the seed, the generation settings and the theme catalog. Importing fills the generation forms with the settings, picks the map's catalog there if the editor has it, and draws the level with the catalog in the map. A map saved while its generation was paused is imported as paused: **Start** or **Step** continues it. A file written by an older version of the library may not import after an update.
 
 ## Theme catalog
 
-What new levels are made of (boundary types, materials, assets and themes) is said by the theme catalog, JSON files in `LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Catalog/`:
+What new levels are made of (boundary types, materials, assets and themes) is said by a theme catalog. The editor can have several; the one for new levels is picked in the level generation panel ("Theme catalog") and saved with the other values of the form. So far there is one, "Placeholder" (id `placeholder`).
 
-- `_assets.json`: boundary types, materials and assets.
+Each catalog is a folder of JSON files, `LostInLimbo.LevelEditor.Game/Resources/Game/<folder>/Catalog/`; that of "Placeholder" is `AdvPlaceholder`:
+
+- `_assets.json`: the catalog's `id`, boundary types, materials and assets.
 - `_degeneration.json`: what degeneration does to every theme.
 - One file per theme, named after its key, so far `debug.json`.
 
@@ -69,16 +71,20 @@ Only files that themes share begin with `_`, so every other file is a theme.
 
 `_assets.json` also describes how things look, for whoever makes the models and textures (see `Docs/Blender/BLENDER-PIPELINE.md`). The texts are in the field `description`:
 
-- below `catalogVersion`: what holds for everything, such as style, level of detail and texture sizes;
+- below `id`: what holds for everything, such as style, level of detail and texture sizes;
 - in every material and asset: what it looks like. It may name references, as a link or as a path from the root of this repository.
 
 Every description may be missing or empty. Levels don't depend on them. Sizes, pivots and slots are said by the other fields, which count when a description contradicts them.
 
-They began as a copy of the library's debug catalog (`DebugThemeCatalog`) and are in the library's catalog format. The build copies them to `LevelContent/AdvPlaceholder/Catalog/` next to the `.exe`, where the editor reads them once at startup (`Services/LevelGen/CatalogFiles.cs`). So to change the catalog, edit the files in the project, then build and restart. The build doesn't delete copies: after renaming or deleting the file of a theme, delete its copy under `Bin/` too, or the theme stays.
+The id is saved in every level made from the catalog. It says which realizers can draw the level (see [Notes](#notes)), so it must never change.
 
-When files are missing or wrong, the editor starts anyway and the status log lists the problems, with file and line where possible. No new level can be generated then, but maps can be imported, viewed and exported, and a paused imported map can be continued, because maps bring their own catalog.
+The files of "Placeholder" began as a copy of the library's debug catalog (`DebugThemeCatalog`). All are in the library's catalog format. The build copies them to `LevelContent/<folder>/Catalog/` next to the `.exe`. The editor reads a catalog there once, when it is first picked (`Services/LevelGen/CatalogLibrary.cs` and `CatalogFiles.cs`); the one picked last is read at startup. So to change the catalog, edit the files in the project, then build and restart. The build doesn't delete copies: after renaming or deleting the file of a theme, delete its copy under `Bin/` too, or the theme stays.
 
-A later change of the library's debug catalog doesn't reach the files. A test (`CatalogFilesTests`) fails when they lack an entry that it has.
+When files of the picked catalog are missing or wrong, a panel in the middle of the 3D view says so, and the status log lists the problems, with file and line where possible. No new level can be generated then, and no level is shown, imported ones neither. Everything else works: maps can be imported and exported, and a paused map can be continued, because maps bring their own catalog. The level appears as soon as a catalog without problems is picked. Corrected files are read after a restart.
+
+To add a catalog: create its folder with the files, give it an id of its own, and add it to `ThemeCatalogs.All` (`Services/LevelGen/ThemeCatalogs.cs`). The build copies the files of every folder by itself. The library's only level builder so far needs the entries of the debug catalog, so a catalog without them can't generate levels yet. Levels of a catalog that no other realizer knows are drawn by "Placeholder".
+
+A later change of the library's debug catalog doesn't reach the files. A test (`CatalogFilesTests`) reads all catalogs of the editor and fails when they lack an entry that it has.
 
 ## Debugging
 
@@ -115,10 +121,12 @@ For user interface we use **Gum**. It is open-source (MIT) game UI: WYSIWYG tool
 - UI is code-only Gum (`LostInLimbo.LevelEditor.Game/Ui/Gum/`). Gum draws after the 3D pass, so post-processing does not affect it.
 - Stride's built-in UI (`Stride.UI`) is used only for text labels placed in the 3D world. Such `UIComponent`s need `RenderGroup` set to `Group31`: the graphics compositor draws that group in its `UiStage` pass after post-processing, so the text is not tone-mapped or blurred, but walls still hide it.
 - UI theme is code-only: `Ui/Gum/Theme/` (`EditorPalette` holds all colors; `EditorTheme.Apply` runs right after Gum init). UI font is **Inter** (SIL Open Font License, `Resources/Fonts/Inter/OFL.txt`).
-- The level is drawn by a realizer; the brick wall button in the view toolbar goes to the next one, the arrow next to it opens the list of them, and the choice is saved. "Advanced placeholder" (default) draws flat, textured rectangles, "Placeholder" resized cubes in flat colours; furniture and other entities are cubes in both.
+- The level is drawn by a realizer; the brick wall button in the view toolbar goes to the next one, the arrow next to it opens the list of them. "Advanced placeholder" draws flat, textured rectangles, "Placeholder" resized cubes in flat colours; furniture and other entities are cubes in both.
+  - Which realizers can draw a level follows from the id of its theme catalog, also for an imported one. "Advanced placeholder" draws levels of the catalog `placeholder`, "Placeholder" draws every level. Button and list offer only those that fit the level shown; without a level, the catalog picked in the form counts.
+  - The choice is remembered for each catalog and saved. Without one, the first realizer in the list that fits is used.
   - A piece is drawn by the kind, sizes and materials that its asset has in the theme catalog of the world shown, not by its key. So a level with other assets needs no change in the editor. An imported map brings its own catalog. Straight stairs are drawn as steps and ladders with rungs, by what the feature is in the map; U-turn and spiral stairs are boxes so far.
   - A magenta box is a piece whose asset is not in the catalog. Pieces that make no sense are not drawn. The log names both.
-  - To add a realizer: write a class implementing `ILevelRealizer` in its own folder under `Services/LevelReal/Realizers/`, and add it to `LevelRealizers.CreateAll`. The list, the tooltip, the log and the settings use its `Name`. The first one in `CreateAll` is the default.
+  - To add a realizer: write a class implementing `ILevelRealizer` in its own folder under `Services/LevelReal/Realizers/`, and add it to `LevelRealizers.CreateAll`. The list, the tooltip, the log and the settings use its `Name`; its `Draws` says for which catalogs it is. For each catalog the first one in `CreateAll` that fits is the default, so keep "Placeholder" last.
   - The choice is saved by name, so renaming a realizer brings its users back to the default once.
 - The patterns of the advanced realizer are grey PNGs in `LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Geometry/`, copied to `LevelContent/AdvPlaceholder/Geometry/` on build and tinted in code. Do not create Stride texture assets for them.
   - To change one, replace its PNG (square, side a power of two, seamless), build and restart. A missing or damaged PNG gives the flat colour and a warning in the log.

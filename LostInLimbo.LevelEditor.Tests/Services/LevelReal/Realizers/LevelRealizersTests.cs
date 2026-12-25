@@ -1,3 +1,4 @@
+using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
@@ -21,15 +22,32 @@ public sealed class LevelRealizersTests
   }
 
   /// <summary>
-  /// The service takes the list (it refuses blank and repeated names) and offers all of it.
+  /// The service takes the list: it refuses blank and repeated names.
   /// </summary>
   [Fact]
   public void CreateAll_AcceptedByService()
   {
-    // Act
+    // Act + Assert: No exception.
     using var service = new LevelRealService(new ServiceRegistry());
-
-    // Assert: The same names, in order.
-    Assert.Equal(LevelRealizers.CreateAll().Select(realizer => realizer.Name), service.RealizerNames);
   }
+
+  /// <summary>
+  /// Levels of the placeholder catalog can be drawn by both placeholders; those of an unknown catalog, or of none, as plain boxes.
+  /// </summary>
+  /// <param name="catalogId">Id of the catalog; empty for none.</param>
+  /// <param name="names">Names of the realizers that draw it.</param>
+  [Theory]
+  [InlineData(ThemeCatalogs.PlaceholderId, "Advanced placeholder", "Placeholder")]
+  [InlineData("PlaceHolder", "Advanced placeholder", "Placeholder")]
+  [InlineData("unknown", "Placeholder")]
+  [InlineData("", "Placeholder")]
+  public void Draws_FollowsCatalog(string catalogId, params string[] names) =>
+    Assert.Equal(names, LevelRealizers.CreateAll().Where(realizer => realizer.Draws(catalogId)).Select(realizer => realizer.Name));
+
+  /// <summary>
+  /// Every catalog of the editor has a realizer.
+  /// </summary>
+  [Fact]
+  public void Draws_EveryOwnCatalog() =>
+    Assert.All(ThemeCatalogs.All, source => Assert.Contains(LevelRealizers.CreateAll(), realizer => realizer.Draws(source.Id)));
 }

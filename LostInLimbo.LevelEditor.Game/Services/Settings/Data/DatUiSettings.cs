@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace LostInLimbo.LevelEditor.Services.Settings.Data;
 
 /// <summary>
@@ -14,7 +16,7 @@ public sealed record DatUiSettings
   #region Defaults
 
   /// <summary>
-  /// Default instance: no overlay open, debug overlay off with every part of it checked, default realizer, rendering
+  /// Default instance: no overlay open, debug overlay off with every part of it checked, default realizers, rendering
   /// effects on, daylight.
   /// </summary>
   public static DatUiSettings Default { get; } = new();
@@ -45,10 +47,10 @@ public sealed record DatUiSettings
   public bool DebugOverlayPois { get; init; } = true;
 
   /// <summary>
-  /// Name of the realizer selected in the view toolbar. Null, or a name that no realizer has (any more),
-  /// restores as the default realizer.
+  /// Names of the realizers picked in the view toolbar, by the id of the theme catalog whose levels they draw. A catalog that isn't
+  /// there, or whose realizer can't draw it (any more), has its default realizer. Null for none.
   /// </summary>
-  public string? Realizer { get; init; }
+  public IReadOnlyDictionary<string, string>? Realizers { get; init; }
 
   /// <summary>Whether screen-space ambient occlusion was checked in the rendering effects dropdown.</summary>
   public bool ScreenSpaceAmbientOcclusion { get; init; } = true;
