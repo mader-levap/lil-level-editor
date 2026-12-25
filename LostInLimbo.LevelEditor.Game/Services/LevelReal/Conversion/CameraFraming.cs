@@ -25,8 +25,8 @@ public static class CameraFraming
   /// <summary>Extra distance factor, so the box does not touch the screen edges.</summary>
   public const float Margin = 1.15f;
 
-  /// <summary>Smallest bounding-sphere radius used, so an empty or tiny box still gets a sensible distance.</summary>
-  private const float MinimumRadius = 0.5f;
+  /// <summary>Smallest bounding-sphere radius usually used, so an empty or tiny box still gets a sensible distance.</summary>
+  public const float MinimumRadius = 0.5f;
 
   /// <summary>
   /// Places the camera so the box's bounding sphere fits the view, looking at the box center.
@@ -36,11 +36,13 @@ public static class CameraFraming
   /// <param name="aspectRatio">Width / height, &gt; 0.</param>
   /// <param name="yaw">Yaw to look with, radians (0 looks along −Z, more turns left); null for <see cref="YawRadians"/>.</param>
   /// <param name="pitch">Pitch to look with, radians (negative looks down); null for <see cref="PitchRadians"/>.</param>
+  /// <param name="minimumRadius">Smallest radius of the bounding sphere, meters: a smaller box doesn't fill the view.</param>
   /// <returns>Camera placement.</returns>
   /// <exception cref="ArgumentOutOfRangeException">The bounds are not finite, or the field of view or the aspect ratio
   /// is out of range.</exception>
   public static CameraPlacement Frame(
-    BoundingBox bounds, float verticalFieldOfView, float aspectRatio, float? yaw = null, float? pitch = null)
+    BoundingBox bounds, float verticalFieldOfView, float aspectRatio, float? yaw = null, float? pitch = null,
+    float minimumRadius = MinimumRadius)
   {
     if (!(verticalFieldOfView > 0.0f && verticalFieldOfView < MathUtil.Pi))
     {
@@ -57,7 +59,7 @@ public static class CameraFraming
     }
 
     Vector3 center = bounds.Center;
-    float radius = MathF.Max(bounds.Extent.Length(), MinimumRadius);
+    float radius = MathF.Max(bounds.Extent.Length(), minimumRadius);
 
     // The sphere must fit the narrower of the two half angles.
     float halfVertical = verticalFieldOfView / 2.0f;

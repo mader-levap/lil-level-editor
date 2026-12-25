@@ -7,7 +7,7 @@ using static LostInLimbo.LevelEditor.Mcp.Inspect.ToolRequests;
 namespace LostInLimbo.LevelEditor.Mcp.Inspect;
 
 /// <summary>
-/// MCP tools that move the editor's main camera.
+/// MCP tools that move the editor's main camera, and find places to put it.
 /// </summary>
 [McpServerToolType]
 public sealed class CameraTools
@@ -48,6 +48,27 @@ public sealed class CameraTools
     _client.Post("set-camera", cancellationToken, ("position", position), ("lookAt", lookAt), ("yaw", Text(yaw)), ("pitch", Text(pitch)),
                  ("coordinates", coordinates));
 
+  /// <summary>Tells from where an object can be seen.</summary>
+  /// <param name="kind">Kind of the map object.</param>
+  /// <param name="id">Id of the map object.</param>
+  /// <param name="limit">Largest number of views.</param>
+  /// <param name="cancellationToken">Cancels the call.</param>
+  /// <returns>JSON answer.</returns>
+  [McpServerTool(Name = "camera_views", ReadOnly = true), Description(
+    "Tells from where a map object can be seen without walls or furniture in between: camera poses from different directions, best " +
+    "first. Doesn't move the camera: give position, yaw and pitch of a view to set_camera, then take a screenshot. side is the side of " +
+    "the object that is seen (Front, Back, Left and Right are its own; Above, Below); ladders, ropes and trapdoors have none. visible is " +
+    "the share, 0 to 1, of the sides toward the camera that is in the picture and not hidden; hiddenBy names what hides the rest. " +
+    "pictureHeight is the object's height as a share of the picture's. Without any view, views is empty and hiddenBy tells what is in " +
+    "the way. Furniture hides as much as its whole box, so what stands under a table counts as hidden. Darkness and the UI are not " +
+    "considered; take the screenshot with ui=false when the UI covers the object.")]
+  public Task<string> Views(
+    [Description("Kind of the map object: entities, openings (doors, windows and so on) or features (stairs, ladders and so on).")] string kind,
+    [Description("Id of the map object, as in map_object.")] int id,
+    [Description("Largest number of views, 1 to 8 (default 3).")] int? limit = null,
+    CancellationToken cancellationToken = default) =>
+    _client.Get("camera/views", cancellationToken, ("kind", kind), ("id", Text(id)), ("limit", Text(limit)));
+
   /// <summary>Shows something as a whole.</summary>
   /// <param name="kind">Kind of a map object.</param>
   /// <param name="id">Id of the map object.</param>
@@ -59,8 +80,8 @@ public sealed class CameraTools
   [McpServerTool(Name = "camera_frame", ReadOnly = false, Destructive = false, Idempotent = true), Description(
     "Moves the main camera of the running editor so that it shows something as a whole: a map object (kind and id), a box of cells, or " +
     "without these the whole level. Looks diagonally from above unless yaw or pitch is given. It looks from outside, so walls and " +
-    "ceilings may hide the inside of a room; use set_camera to stand in it. The view the user had is gone: read it with camera first " +
-    "if it should come back. Refused while the menu or a dialog is open, or a machinima plays. Answers with the same as camera.")]
+    "ceilings may hide the inside of a room; use camera_views to see a single object there, or set_camera to stand in it. The view the " +
+    "user had is gone: read it with camera first if it should come back. Refused while the menu or a dialog is open, or a machinima plays. Answers with the same as camera.")]
   public Task<string> Frame(
     [Description("Kind of the map object: spaces, areas, openings, features, passages, portals, entities, objectLinks or pieces.")] string? kind = null,
     [Description("Id of the map object, as in map_object.")] int? id = null,

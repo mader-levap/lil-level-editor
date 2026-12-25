@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Services.Options.Data;
 using LostInLimbo.LevelEditor.Services.SystemInfo.Data;
@@ -257,6 +258,38 @@ public sealed record DatInspectCamera(
   Stride.Core.Mathematics.Vector3 Position, Stride.Core.Mathematics.Quaternion Rotation,
   Stride.Core.Mathematics.Vector3 YawPitchRollDegrees, Stride.Core.Mathematics.Vector3 Forward,
   System.Numerics.Vector3 LevelPosition, System.Numerics.Vector3 LevelForward, string WaypointCode);
+
+/// <summary>Places from which a map object can be seen.</summary>
+/// <param name="Target">The object.</param>
+/// <param name="Views">Views from different directions, best first; empty when it can't be seen from anywhere.</param>
+/// <param name="HiddenBy">Without a view: what is in the way, over all places tried, most first. Otherwise null.</param>
+public sealed record DatInspectCameraViews(
+  DatInspectCameraTarget Target, IReadOnlyList<DatInspectCameraView> Views, IReadOnlyList<DatInspectHiding>? HiddenBy);
+
+/// <summary>Object to look at.</summary>
+/// <param name="Kind">Kind of the map object.</param>
+/// <param name="Id">Id of the map object.</param>
+/// <param name="Key">Asset key of what is drawn for it; null when nothing is, as for a plain hole.</param>
+public sealed record DatInspectCameraTarget(string Kind, int Id, string? Key);
+
+/// <summary>Camera pose that shows a map object, ready for the route <c>set-camera</c>.</summary>
+/// <param name="Position">Position, LevelGen frame.</param>
+/// <param name="Yaw">Yaw, degrees.</param>
+/// <param name="Pitch">Pitch, degrees.</param>
+/// <param name="Side">Side of the object that is seen; null when it has no front.</param>
+/// <param name="Visible">Share of the sides toward the camera that is in the picture and not hidden, 0 to 1.</param>
+/// <param name="PictureHeight">Height of the object as a share of the picture's.</param>
+/// <param name="HiddenBy">What hides parts of it, most first; null for nothing.</param>
+public sealed record DatInspectCameraView(
+  System.Numerics.Vector3 Position, float Yaw, float Pitch, EnViewSide? Side, float Visible, float PictureHeight,
+  IReadOnlyList<DatInspectHiding>? HiddenBy);
+
+/// <summary>Something that hides a part of a map object.</summary>
+/// <param name="Kind">Kind of the map object in the way; <c>pieces</c> for walls, floors and the like.</param>
+/// <param name="Id">Its id; null for pieces.</param>
+/// <param name="Key">Asset key.</param>
+/// <param name="Share">Hidden share, 0 to 1.</param>
+public sealed record DatInspectHiding(string Kind, int? Id, string? Key, float Share);
 
 /// <summary>Result of an export.</summary>
 /// <param name="Path">Written file.</param>

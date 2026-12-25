@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using Stride.Core.Mathematics;
 using NumVector3 = System.Numerics.Vector3;
@@ -13,7 +14,8 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Extra.Inspect;
 
 /// <summary>
-/// Moves the main camera: to a pose, or so that it shows the level or a part of it. The user can fly on from there.
+/// Moves the main camera: to a pose, or so that it shows the level or a part of it. The user can fly on from there. Also tells from
+/// where something can be seen, without moving the camera.
 /// </summary>
 public sealed class InspectCameraCommands : IInspectArea
 {
@@ -22,6 +24,9 @@ public sealed class InspectCameraCommands : IInspectArea
 
   /// <summary>Route that shows something as a whole.</summary>
   public const string FrameRoute = "camera/frame";
+
+  /// <summary>Route that tells from where something can be seen.</summary>
+  public const string ViewsRoute = "camera/views";
 
   /// <summary>Coordinates as in the map: Z is up. The default.</summary>
   private const string LevelCoordinatesName = "level";
@@ -56,6 +61,10 @@ public sealed class InspectCameraCommands : IInspectArea
       "Moves the main camera so that it shows something as a whole: a map object ('kind' and 'id' as in 'map/object'), a 'box' of cells " +
       "'x,y,z,sizeX,sizeY,sizeZ', or without these the whole level. Looks diagonally from above unless 'yaw' or 'pitch' is given. " +
       $"Kinds: {KnownKinds}. Answers like 'camera'.", EnInspectBlock.Busy, "kind", "id", "box", "yaw", "pitch"),
+    InspectRoute.Read(ViewsRoute,
+      "From where a map object ('kind' and 'id' as in 'map/object') can be seen without walls or furniture in between: up to 'limit' " +
+      $"camera poses for '{SetRoute}' (default {InspectCameraViews.DefaultLimit}, at most {InspectCameraViews.MaxLimit}), best first. " +
+      $"Kinds: {InspectCameraViews.KnownKinds}. Doesn't move the camera.", "kind", "id", "limit"),
   ];
 
   /// <summary>Way to the game thread.</summary>
@@ -89,6 +98,7 @@ public sealed class InspectCameraCommands : IInspectArea
   {
     ArgumentNullException.ThrowIfNull(route);
     ArgumentNullException.ThrowIfNull(request);
+    if (request.Route == ViewsRoute) return await FindViewsAsync(route, request).ConfigureAwait(false);
     Action action = request.Route == SetRoute ? ParsePose(request) : ParseFrame(request);
     return await _gate.RunAsync(route.BlockedBy, () =>
     {
@@ -97,6 +107,33 @@ public sealed class InspectCameraCommands : IInspectArea
       return WorldInspector.Camera(_takeSnapshot());
     }).ConfigureAwait(false);
   }
+
+  #region Views
+
+  /// <summary>
+  /// Finds the places from which something can be seen.
+  /// </summary>
+  /// <param name="route">Route.</param>
+  /// <param name="request">Request.</param>
+  /// <returns>Answer.</returns>
+  /// <exception cref="InspectException">Bad parameter, no such object, or there is nothing to see.</exception>
+  private async Task<object> FindViewsAsync(InspectRoute route, InspectRequest request)
+  {
+    InspectCameraViews query = InspectCameraViews.Read(request);
+    (LilWorld world, ViewLens lens) = await _gate.RunAsync(route.BlockedBy, () =>
+    {
+      InspectGate.Require(_host.FindUi());
+      LilWorld shown = WorldInspector.RequireWorld(_takeSnapshot());
+      if (LevelGenStatusMessages.CatalogReason(_host.LevelReal.Problems) is { } reason) throw new InspectException(reason, InspectResponse.Conflict);
+      ViewLens current = _host.ReadLens() ?? throw new InspectException("There is no main camera.", InspectResponse.Conflict);
+      if (!(float.IsFinite(current.AspectRatio) && current.AspectRatio > 0.0f))
+        throw new InspectException("The window shows no picture, so its size is unknown. 'window/restore' helps when it is minimized.", InspectResponse.Conflict);
+      return (shown, current);
+    }).ConfigureAwait(false);
+    return query.Find(world, lens); // on a pool thread: it takes longer than a frame
+  }
+
+  #endregion
 
   #region Pose
 
@@ -264,7 +301,7 @@ public sealed class InspectCameraCommands : IInspectArea
   /// <param name="id">Id; position in the list, counted from 1, for pieces.</param>
   /// <returns>Object.</returns>
   /// <exception cref="InspectException">Unknown kind; no such object, or it was removed.</exception>
-  private static object FindObject(LilMap map, string kind, int id)
+  internal static object FindObject(LilMap map, string kind, int id)
   {
     object? found = WorldInspector.NormalizeKind(kind) switch
     {

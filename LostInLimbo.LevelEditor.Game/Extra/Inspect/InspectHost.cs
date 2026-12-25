@@ -6,6 +6,7 @@ using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Extra.Screenshot;
 using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Services.Maps;
@@ -43,6 +44,9 @@ public sealed class InspectHost
   /// (<see cref="InspectSnapshot.Camera"/>).
   /// </summary>
   public required Func<InspectCamera, bool> MoveCamera { get; init; }
+
+  /// <summary>Tells what the main camera takes in; returns null while there is none. Its aspect ratio may be unusable.</summary>
+  public required Func<ViewLens?> ReadLens { get; init; }
 
   /// <summary>Gets the effects on the finished 3D image.</summary>
   public required IRenderingEffectsService RenderingEffects { get; init; }

@@ -12,6 +12,7 @@ using LostInLimbo.LevelEditor.Input;
 using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.FrameRate;
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Services.Maps;
@@ -24,6 +25,7 @@ using LostInLimbo.LevelEditor.Services.Window;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Theme;
 using LostInLimbo.LevelEditor.Ui.Main;
+using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Games;
 using Stride.Input;
@@ -227,6 +229,7 @@ public sealed class LostInLimboEditor : Game
       FindScreenshots = () => _screenshots,
       LevelReal = _levelRealService,
       MoveCamera = MoveMainCamera,
+      ReadLens = ReadMainCameraLens,
       RenderingEffects = renderingEffects,
       SceneLighting = sceneLighting,
       Options = optionsService,
@@ -336,9 +339,17 @@ public sealed class LostInLimboEditor : Game
   /// <returns>Local position and rotation of the camera entity; null while there is no camera.</returns>
   private InspectCamera? ReadMainCameraPose()
   {
-    TransformComponent? camera = FindMainCamera();
+    TransformComponent? camera = FindMainCamera()?.Entity.Transform;
     return camera == null ? null : new InspectCamera(camera.Position, camera.Rotation);
   }
+
+  /// <summary>
+  /// Reads what the main camera takes in, for the world inspection. Game thread only.
+  /// </summary>
+  /// <returns>Lens; null while there is no camera. The aspect ratio isn't usable while the window is minimized.</returns>
+  private ViewLens? ReadMainCameraLens() => FindMainCamera() is { } camera
+    ? new ViewLens(MathUtil.DegreesToRadians(camera.VerticalFieldOfView), camera.ActuallyUsedAspectRatio, camera.NearClipPlane)
+    : null;
 
   /// <summary>
   /// Describes the application for the world inspection. Game thread only.
@@ -361,7 +372,7 @@ public sealed class LostInLimboEditor : Game
   /// <returns>False when there is no main camera (yet).</returns>
   private bool MoveMainCamera(InspectCamera pose)
   {
-    TransformComponent? camera = FindMainCamera();
+    TransformComponent? camera = FindMainCamera()?.Entity.Transform;
     if (camera == null) return false;
     camera.Position = pose.Position;
     camera.Rotation = pose.Rotation;
@@ -371,11 +382,11 @@ public sealed class LostInLimboEditor : Game
   /// <summary>
   /// Finds the main camera: the first camera slot of the compositor.
   /// </summary>
-  /// <returns>Transform of its entity; null when there is none (yet).</returns>
-  private TransformComponent? FindMainCamera()
+  /// <returns>Camera, which has an entity; null when there is none (yet).</returns>
+  private CameraComponent? FindMainCamera()
   {
     var compositor = SceneSystem.GraphicsCompositor;
-    return compositor?.Cameras.Count > 0 ? compositor.Cameras[0].Camera?.Entity?.Transform : null;
+    return compositor?.Cameras.Count > 0 && compositor.Cameras[0].Camera is { Entity: not null } camera ? camera : null;
   }
 
   /// <summary>

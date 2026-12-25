@@ -45,6 +45,22 @@ public sealed class CameraToolsTests : IDisposable
   }
 
   /// <summary>
+  /// Asking for views only reads, and sends the given values, and only those.
+  /// </summary>
+  [Fact]
+  public async Task Views_GetsWhatIsGiven()
+  {
+    // Act + Assert: Every value under its own name, without the header for changes.
+    await _tools.Views("openings", 12, 5);
+    Assert.Equal((HttpMethod.Get, null), (_handler.LastMethod!, _handler.LastInspectHeader));
+    Assert.Equal("camera/views?kind=openings&id=12&limit=5", _handler.LastPathAndQuery);
+
+    // Act + Assert: What is omitted is not sent.
+    await _tools.Views("entities", 3);
+    Assert.Equal("camera/views?kind=entities&id=3", _handler.LastPathAndQuery);
+  }
+
+  /// <summary>
   /// Framing sends the given values, and only those.
   /// </summary>
   [Fact]

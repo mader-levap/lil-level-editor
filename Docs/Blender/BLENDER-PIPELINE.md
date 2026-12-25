@@ -76,7 +76,7 @@ glowing colors of the editor have 2, which looks gray beside a lamp's own light.
 | 4 | Export | tool | `export <model id>` writes one `.glb` per model into its folder (see [Files](#files)), if it has no errors. |
 | 5 | Assets | tool | Part of `export`: creates the Stride assets of a new model (see choice 1). Nothing to do for a changed one. |
 | 6 | Check | tool | Part of `export`, and a command of its own: compares the model with the catalog (see [Checks](#checks)). |
-| 7 | Look | Claude, user | `look <model id>` makes a picture of the exported model. Then build and start the editor, and take a screenshot in a level, from the same place with both realizers: "Placeholder" shows the box. Back to step 3 if needed. |
+| 7 | Look | Claude, user | `look <model id>` makes a picture of the exported model. Then build and start the editor, and take a screenshot in a level, from a place that `camera_views` gives, with both realizers: "Placeholder" shows the box. Back to step 3 if needed. |
 
 ## Files
 

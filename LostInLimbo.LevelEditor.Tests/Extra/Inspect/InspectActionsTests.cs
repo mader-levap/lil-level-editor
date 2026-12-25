@@ -25,6 +25,7 @@ public sealed class InspectActionsTests
     ["set-view"] = [("debugOverlay", "true")],
     ["set-options"] = [("vSync", "false")],
     ["set-camera"] = [("yaw", "10")],
+    ["camera/views"] = [("kind", "entities"), ("id", "1")],
     ["set-forms"] = [("seed", "a")],
     ["machinima/select"] = [("file", "a.json")],
     ["machinima/delete"] = [("file", "a.json")],

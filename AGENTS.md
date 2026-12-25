@@ -244,6 +244,7 @@ The generation tools of the `lil-editor` MCP server need no mouse or keyboard. T
 
 Notes and quirks:
 - To look at the app, use the `screenshot` tool: it needs no mouse, keyboard or focus.
+- To look at a single piece of furniture, door, window or staircase, ask `camera_views` first: it finds places without walls or furniture in between. Don't guess camera positions.
 - After starting app wait for 5 seconds. App starts quickly.
 - Window resize is janky (and sometimes outright buggy). Wait second or so after resize before taking screenshot.
 
@@ -259,7 +260,7 @@ An imported map is held by `LevelGenService` (`Imported()`):
 
 ### World inspection
 
-Debug builds of the editor serve the generated world on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; local clients only, try `/help`). Reading routes cover status, main camera pose (Stride and LevelGen frames), summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell, chunks and the world's theme catalog. Lists are paged (`offset`, `limit`). Other routes operate the editor as the user does: generation (start, step, pause, stop, clear, next seed, loop), the generation forms, the status log, map import and export, dialogs, opening and closing the main menu, overlays, the picture of the level graph, what the 3D view shows, camera, options, machinima, map folders, restoring the minimized window, quitting.
+Debug builds of the editor serve the generated world on `http://localhost:47811/` (`Extra/Inspect/WorldInspectServer.cs`; local clients only, try `/help`). Reading routes cover status, main camera pose (Stride and LevelGen frames), places from which an object can be seen, summary, validation issues, run inputs, graph nodes/edges, map objects by kind, cells of a box, one cell, chunks and the world's theme catalog. Lists are paged (`offset`, `limit`). Other routes operate the editor as the user does: generation (start, step, pause, stop, clear, next seed, loop), the generation forms, the status log, map import and export, dialogs, opening and closing the main menu, overlays, the picture of the level graph, what the 3D view shows, camera, options, machinima, map folders, restoring the minimized window, quitting.
 
 - With Claude Code, the `lil-editor` MCP server (`.mcp.json` → `LostInLimbo.LevelEditor.Mcp`) exposes the same routes as tools; the editor must be running. Override the address with `LIL_INSPECT_URL`.
 - Claude Code starts the server with each session and builds it into `Bin/McpServer/`, apart from the normal build output, so the running server never locks files that `dotnet build` writes. Code changes to the server take effect after it is restarted (`/mcp`).
@@ -279,6 +280,7 @@ Developing endpoints (what a tool does for its caller belongs in the tool's desc
 - Read and check all parameters before changing anything, so that a refused request changes nothing.
 - UI for something a tool can change must follow the change, for example by reading the service every frame as the view toolbar does.
 - A new kind of map object with a place belongs in `MapObjectBounds`, or `camera/frame` cannot show it.
+- A new kind of piece belongs in `PieceBoxes`, or `camera/views` looks through it.
 - Anything that ends the endpoint, like `editor/quit`, answers with an `InspectLastAnswer`: its work runs only after the answer was sent and the client had time to read it.
 
 ### Crashes

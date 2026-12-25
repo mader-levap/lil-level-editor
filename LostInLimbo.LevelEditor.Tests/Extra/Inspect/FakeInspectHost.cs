@@ -4,6 +4,7 @@ using LostInLimbo.LevelEditor.Extra.Machinima.Library;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Extra.Screenshot;
 using LostInLimbo.LevelEditor.Services.Effects;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
@@ -75,6 +76,9 @@ internal sealed class FakeInspectHost
   /// <summary>Pose of the main camera; null when there is none.</summary>
   public InspectCamera? Camera { get; set; } = new(new Vector3(1, 2, 3), Quaternion.Identity);
 
+  /// <summary>What the main camera takes in; null when there is none.</summary>
+  public ViewLens? Lens { get; set; } = new(MathUtil.PiOverFour, 16.0f / 9.0f, 0.1f);
+
   /// <summary>Rendering effects.</summary>
   public FakeRenderingEffects RenderingEffects { get; } = new();
 
@@ -126,6 +130,7 @@ internal sealed class FakeInspectHost
       FindScreenshots = () => HasUi ? Screenshots : null,
       LevelReal = LevelReal,
       MoveCamera = MoveCamera,
+      ReadLens = () => Lens,
       RenderingEffects = RenderingEffects,
       SceneLighting = SceneLighting,
       Options = Options,

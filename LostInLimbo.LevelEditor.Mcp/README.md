@@ -80,6 +80,26 @@ Kinds may also be written with hyphens or underscores, case ignored (`boundary-t
 
 Paths may go further into an entry (`assets/<key>/light/color`). Entries come in the library's catalog format, where unset fields and empty lists are left out.
 
+### Looking at an object
+
+`camera_views` tells from where a piece of furniture, a door, a window or stairs can be seen. Give `position`, `yaw` and `pitch` of a view to `set_camera`, then take a `screenshot`:
+
+```json
+{
+  "target": { "kind": "entities", "id": 10, "key": "debug.ent.bookcase" },
+  "views": [
+    { "position": [2.1, 3.4, 2.05], "yaw": 180, "pitch": -20, "side": "Front", "visible": 0.96, "pictureHeight": 0.9,
+      "hiddenBy": [{ "kind": "entities", "id": 9, "key": "debug.ent.chair", "share": 0.04 }] }
+  ]
+}
+```
+
+- Views come best first and are at least 45° apart. `visible` counts most, then the front, a natural pitch, and the size in the picture.
+- `visible` is the share of the sides toward the camera that is in the picture and not hidden. `hiddenBy` names what hides the rest, not what lies outside the picture.
+- What is in the way are the boxes of "Placeholder" (`PieceBoxes`), with any realizer. Models may fill them less: what stands under a table counts as hidden. Glass hides nothing.
+- When nothing can be seen, `views` is empty and `hiddenBy` stands beside it.
+- The result depends on the shape of the editor window, but not on where the camera is.
+
 ### Formats
 
 - Points: `[x, y, z]`; boxes: `{ "min": [x, y, z], "size": [x, y, z] }`, in cells.
