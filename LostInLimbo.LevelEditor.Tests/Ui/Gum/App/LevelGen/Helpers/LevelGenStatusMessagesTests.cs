@@ -113,6 +113,7 @@ public sealed class LevelGenStatusMessagesTests
     StatusEntry invalid = LevelGenStatusMessages.ForLoopFailure("6", EnGenResult.ValidationError, null, elapsed, 0, 0);
     StatusEntry error = LevelGenStatusMessages.ForLoopFailure("7", EnGenResult.Error, "boom", elapsed, 0, 0);
     StatusEntry startFailed = LevelGenStatusMessages.ForLoopStartFailed("8");
+    StatusEntry startFailedWithReason = LevelGenStatusMessages.ForLoopStartFailed("8", "No chair.");
 
     // Assert: Texts and severities.
     Assert.Equal(new StatusEntry("Loop: started with seed \"5\".", EnStatusSeverity.Info), start);
@@ -120,6 +121,7 @@ public sealed class LevelGenStatusMessagesTests
     Assert.Equal(new StatusEntry("Loop: seed \"6\" ended with ValidationError (42 ms). Loop stopped.", EnStatusSeverity.Error), invalid);
     Assert.Equal(new StatusEntry("Loop: seed \"7\" ended with Error (42 ms) - boom. Loop stopped.", EnStatusSeverity.Error), error);
     Assert.Equal(new StatusEntry("Loop: failed to start generation with seed \"8\". Loop stopped.", EnStatusSeverity.Error), startFailed);
+    Assert.Equal(new StatusEntry("Loop: failed to start generation with seed \"8\" - No chair. Loop stopped.", EnStatusSeverity.Error), startFailedWithReason);
     Assert.Equal(new StatusEntry("Loop: stopped by user.", EnStatusSeverity.Info), LevelGenStatusMessages.LoopStopped);
   }
 
@@ -184,10 +186,12 @@ public sealed class LevelGenStatusMessagesTests
     // Act: Build each quick generation message.
     StatusEntry start = LevelGenStatusMessages.ForQuickGenerateStart("42");
     StatusEntry startFailed = LevelGenStatusMessages.ForQuickGenerateStartFailed("43");
+    StatusEntry startFailedWithReason = LevelGenStatusMessages.ForQuickGenerateStartFailed("43", "No chair.");
 
     // Assert: Texts and severities.
     Assert.Equal(new StatusEntry("F5: started generation with seed \"42\".", EnStatusSeverity.Info), start);
     Assert.Equal(new StatusEntry("F5: failed to start generation with seed \"43\".", EnStatusSeverity.Error), startFailed);
+    Assert.Equal(new StatusEntry("F5: failed to start generation with seed \"43\" - No chair.", EnStatusSeverity.Error), startFailedWithReason);
   }
 
   /// <summary>

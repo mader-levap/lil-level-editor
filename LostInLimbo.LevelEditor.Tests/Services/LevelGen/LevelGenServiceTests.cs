@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result;
 using System.Diagnostics;
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
 using LostInLimbo.LevelGen.Data.Prop;
@@ -165,7 +166,7 @@ public sealed class LevelGenServiceTests
 
   /// <summary>
   /// Properties the library rejects do not start a run and do not throw out of the service: the command reports
-  /// failure, the version and the run inputs stay as they were.
+  /// failure and the reason, the version and the run inputs stay as they were.
   /// </summary>
   [Fact]
   public void Step_InvalidProps_ReturnsFalseWithoutThrowing()
@@ -183,6 +184,43 @@ public sealed class LevelGenServiceTests
     Assert.False(started);
     Assert.Equal(0, service.CommandVersion);
     Assert.Null(service.RunInputs());
+    Assert.Contains("ifficulty", service.StartProblem);
+    Assert.DoesNotContain("Parameter", service.StartProblem);
+  }
+
+  /// <summary>
+  /// A catalog without an entry the library's builder needs starts nothing, and the reason names the entry. The next accepted
+  /// command clears it.
+  /// </summary>
+  /// <param name="step">Whether Step is called instead of Start.</param>
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void StartProblem_CatalogLacksAnEntry_NamesIt(bool step)
+  {
+    // Arrange: The first catalog has no chair, the second one is complete.
+    const string Chair = "debug.ent.chair";
+    var catalogs = new FakeCatalogLibrary();
+    ThmCatalog complete = TestCatalogs.Placeholder();
+    var assets = complete.Assets.Assets.Where(pair => pair.Key != Chair).ToDictionary();
+    ThmCatalog incomplete = ThmCatalog.Create(complete.Assets with { Assets = assets }, complete.Degeneration, complete.Themes.Values);
+    catalogs.Contents[FakeCatalogLibrary.First] = LoadedCatalog.Usable(incomplete);
+    var service = new LevelGenService(catalogs);
+    Assert.Null(service.StartProblem);
+
+    // Act + Assert: Refused, although the catalog itself is sound.
+    Assert.Empty(service.CatalogProblems);
+    Assert.False(Run());
+    Assert.Contains($"'{Chair}'", service.StartProblem);
+    Assert.DoesNotContain("Parameter", service.StartProblem);
+
+    // Act + Assert: Accepted.
+    catalogs.Select(FakeCatalogLibrary.Second);
+    Assert.True(Run());
+    Assert.Null(service.StartProblem);
+    WaitWhileRunning(service);
+
+    bool Run() => step ? service.Step(PropMain.Default) : service.Start(PropMain.Default);
   }
 
   /// <summary>
@@ -252,6 +290,7 @@ public sealed class LevelGenServiceTests
     Assert.Equal(["a", "b"], service.CatalogProblems);
     Assert.False(service.Start(PropMain.Default));
     Assert.False(service.Step(PropMain.Default));
+    Assert.Equal("The theme catalog can't be used.", service.StartProblem);
     Assert.Equal(EnGenResult.None, service.Status().Result);
     Assert.Null(service.RunInputs());
     Assert.Equal(0, service.CommandVersion);

@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 /// </summary>
 public sealed class PoiMarkersTests
 {
-  /// <summary>Key of the entity type; deliberately not that of the debug catalog's spawn point.</summary>
+  /// <summary>Key of the entity type; deliberately not that of the placeholder catalog's spawn point.</summary>
   private const string Key = "test.thing";
 
   /// <summary>Place of the entity.</summary>

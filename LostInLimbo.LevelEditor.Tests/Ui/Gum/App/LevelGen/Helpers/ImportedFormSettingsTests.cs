@@ -4,7 +4,6 @@ using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelGen.Api;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Prop;
@@ -18,7 +17,7 @@ namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.LevelGen.Helpers;
 public sealed class ImportedFormSettingsTests
 {
   /// <summary>Catalog of new runs, and of the maps unless a test says otherwise.</summary>
-  private static readonly ThmCatalog Catalog = DebugThemeCatalog.Create();
+  private static readonly ThmCatalog Catalog = TestCatalogs.Placeholder();
 
   /// <summary>
   /// Inputs of a run started from the forms.
@@ -142,7 +141,7 @@ public sealed class ImportedFormSettingsTests
     // Arrange
     LevelGenRunInputs inputs = Inputs(PropMain.Default with { TextSeed = "mordor" });
     (string Name, ThmCatalog? MapCatalog, bool GivesOtherMap)[] cases =
-      [("equal", DebugThemeCatalog.Create(), false), ("other", TestCatalogs.WithExtraMaterial(), true), ("none", null, true)];
+      [("equal", TestCatalogs.Placeholder(), false), ("other", TestCatalogs.WithExtraMaterial(), true), ("none", null, true)];
 
     foreach ((string name, ThmCatalog? mapCatalog, bool givesOtherMap) in cases)
     {

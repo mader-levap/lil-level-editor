@@ -53,6 +53,13 @@ public interface ILevelGenService
   bool Step(PropMain props, LevelGenConfigOverrides? overrides = null);
 
   /// <summary>
+  /// Why the last <see cref="Start"/> or <see cref="Step"/> was refused, one sentence for the user; for example, what the theme
+  /// catalog lacks. Null when it was accepted, before the first one, and when the reason is unknown or only that a run is in
+  /// flight.
+  /// </summary>
+  string? StartProblem { get; }
+
+  /// <summary>
   /// Try to pause level generation.
   /// </summary>
   /// <returns>True if pause succeeded, otherwise false.</returns>
@@ -181,6 +188,9 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// <inheritdoc />
   public long CommandVersion { get; private set; }
 
+  /// <inheritdoc />
+  public string? StartProblem { get; private set; }
+
   /// <summary>
   /// Creates the service.
   /// </summary>
@@ -196,6 +206,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// <inheritdoc />
   public bool Start(PropMain props, LevelGenConfigOverrides? overrides = null)
   {
+    StartProblem = null;
     var status = _levelGenSession.Status();
     if (status.Result == EnGenResult.Running) return false; // already running
 
@@ -209,6 +220,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   /// <inheritdoc />
   public bool Step(PropMain props, LevelGenConfigOverrides? overrides = null)
   {
+    StartProblem = null;
     var status = _levelGenSession.Status();
     if (status.Result == EnGenResult.Running) return false; // already running
 
@@ -339,6 +351,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
   {
     if (Catalog is not { } catalog)
     {
+      StartProblem = "The theme catalog can't be used.";
       Log.Error("LevelGen: Could not start generation - the theme catalog can't be used.");
       return false;
     }
@@ -354,6 +367,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     catch (Exception exception)
     {
       // Invalid properties or config: no run was claimed, so the button can be enabled again immediately.
+      StartProblem = ProblemOf(exception);
       Log.Error($"LevelGen: Could not start generation - {exception}");
       return false;
     }
@@ -386,6 +400,7 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     catch (Exception exception)
     {
       // Resume refused by the session: no run was claimed, so the button can be enabled again immediately.
+      StartProblem = ProblemOf(exception);
       Log.Error($"LevelGen: Could not resume generation - {exception}");
       return false;
     }
@@ -396,9 +411,14 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
       // holds the claim.
       GenerationStatus status = _levelGenSession.Status();
       if (status is { Result: EnGenResult.Paused, Error: { } error })
+      {
+        StartProblem = ProblemOf(error);
         Log.Error($"LevelGen: Could not resume generation, it stays paused - {error}");
+      }
       else
+      {
         Log.Warning("LevelGen: Generation was not resumed.");
+      }
     }
     else
     {
@@ -406,6 +426,14 @@ public sealed class LevelGenService : GameServiceBase, ILevelGenService
     }
     return resumed;
   }
+
+  /// <summary>
+  /// Tells the user why a run was refused.
+  /// </summary>
+  /// <param name="exception">What the library threw or reported.</param>
+  /// <returns>Its message, without the name of a parameter in our code, which .NET adds at the end.</returns>
+  private static string ProblemOf(Exception exception) =>
+    exception is ArgumentException ? exception.Message.Split(" (Parameter ")[0] : exception.Message;
 
   /// <summary>
   /// Forgets the imported map.

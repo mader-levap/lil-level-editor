@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlaceholder;
 
@@ -15,16 +17,17 @@ internal static class GeneratedRooms
   private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
 
   /// <summary>
-  /// Generates a room step by step, with the editor's own catalog files: the library's debug catalog names no patterns.
+  /// Generates a room step by step.
   /// </summary>
   /// <param name="seed">Seed.</param>
+  /// <param name="catalog">Theme catalog; null for the editor's placeholder catalog.</param>
   /// <returns>The world after every step that has pieces.</returns>
-  public static IEnumerable<LilWorld> Steps(string seed)
+  public static IEnumerable<LilWorld> Steps(string seed, ThmCatalog? catalog = null)
   {
-    var service = new LevelGenService(new CatalogLibrary(ThemeCatalogs.All, CatalogFiles.Load));
+    LevelGenService service = TestLevelGenServices.Create(catalog ?? TestCatalogs.Placeholder());
     do
     {
-      Assert.True(service.Step(PropMain.Default with { TextSeed = seed }));
+      Assert.True(service.Step(PropMain.Default with { TextSeed = seed }), $"The step did not start: {service.StartProblem}");
       var clock = Stopwatch.StartNew();
       while (service.Status().Result == EnGenResult.Running)
       {

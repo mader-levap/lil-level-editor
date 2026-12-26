@@ -1,19 +1,26 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
-using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 
 /// <summary>
-/// Real level generation services for tests. They don't read the editor's catalog files, so editing those changes no test.
+/// Real level generation services for tests.
 /// </summary>
 internal static class TestLevelGenServices
 {
   /// <summary>
-  /// A service whose new runs use the library's debug catalog.
+  /// A service whose new runs use the editor's placeholder catalog.
   /// </summary>
   /// <returns>A new service.</returns>
-  public static LevelGenService Create() => Create(LoadedCatalog.Usable(DebugThemeCatalog.Create()));
+  public static LevelGenService Create() => Create(TestCatalogs.Placeholder());
+
+  /// <summary>
+  /// A service whose new runs use a certain catalog.
+  /// </summary>
+  /// <param name="catalog">The catalog, without errors.</param>
+  /// <returns>A new service.</returns>
+  public static LevelGenService Create(ThmCatalog catalog) => Create(LoadedCatalog.Usable(catalog));
 
   /// <summary>
   /// A service without a theme catalog.
@@ -28,5 +35,5 @@ internal static class TestLevelGenServices
   /// <param name="catalog">The catalog, or why it can't be used.</param>
   /// <returns>A new service.</returns>
   private static LevelGenService Create(LoadedCatalog catalog) =>
-    new(new CatalogLibrary([new ThemeCatalogSource(DebugThemeCatalog.Id, "Debug", "Debug")], _ => catalog));
+    new(new CatalogLibrary([new ThemeCatalogSource(ThemeCatalogs.PlaceholderId, "Placeholder", "Placeholder")], _ => catalog));
 }

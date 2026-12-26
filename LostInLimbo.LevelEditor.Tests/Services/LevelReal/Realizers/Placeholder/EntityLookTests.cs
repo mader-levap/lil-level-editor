@@ -2,9 +2,9 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder;
@@ -22,31 +22,21 @@ public sealed class EntityLookTests
   }
 
   /// <summary>
-  /// The entities of the debug catalog can be told apart by their colors.
+  /// Every entity of the placeholder catalog can be drawn, and all can be told apart by their colors.
   /// </summary>
-  /// <param name="key">Entity.</param>
-  /// <param name="red">Expected red.</param>
-  /// <param name="green">Expected green.</param>
-  /// <param name="blue">Expected blue.</param>
-  [Theory]
-  [InlineData("debug.ent.spawn.start", 60, 220, 60)]
-  [InlineData("debug.ent.lamp.standing", 255, 210, 120)]
-  [InlineData("debug.ent.lamp.ceiling", 255, 210, 120)]
-  [InlineData("debug.ent.lamp.wall", 255, 210, 120)]
-  [InlineData("debug.ent.chair", 240, 140, 40)]
-  [InlineData("debug.ent.table", 150, 100, 55)]
-  [InlineData("debug.ent.wardrobe", 80, 50, 28)]
-  [InlineData("debug.ent.carpet", 140, 20, 30)]
-  [InlineData("debug.ent.painting", 50, 90, 200)]
-  [InlineData("debug.ent.wallclock", 240, 240, 240)]
-  [InlineData("debug.ent.bookcase", 220, 200, 160)]
-  [InlineData("debug.ent.book", 0, 150, 140)]
-  [InlineData("debug.ent.vase", 180, 160, 230)]
-  [InlineData("debug.ent.picture", 120, 40, 160)]
-  public void TryRead_DebugCatalog_HasTheirColors(string key, byte red, byte green, byte blue)
+  [Fact]
+  public void TryRead_PlaceholderCatalog_AllColorsDiffer()
   {
-    // Act + Assert
-    Assert.Equal(new Color(red, green, blue), Read(DebugThemeCatalog.Create(), key).Body);
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.Placeholder();
+    string[] keys = [.. catalog.Assets.Assets.Where(pair => pair.Value.Kind == EnThmAssetKind.Entity).Select(pair => pair.Key)];
+
+    // Act
+    ILookup<Color, string> byColor = keys.ToLookup(key => Read(catalog, key).Body);
+
+    // Assert
+    Assert.NotEmpty(keys);
+    Assert.All(byColor, same => Assert.True(same.Count() == 1, $"The same color: {string.Join(", ", same)}."));
   }
 
   /// <summary>

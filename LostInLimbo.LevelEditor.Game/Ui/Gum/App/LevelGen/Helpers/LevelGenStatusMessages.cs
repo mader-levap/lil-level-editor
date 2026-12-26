@@ -249,9 +249,10 @@ public static class LevelGenStatusMessages
   /// Message when the service refused to start a loop iteration; the loop stops.
   /// </summary>
   /// <param name="seed">Seed of the iteration that could not start.</param>
+  /// <param name="error">Why the service refused; null or empty when unknown.</param>
   /// <returns>Status entry.</returns>
-  public static StatusEntry ForLoopStartFailed(string seed) =>
-    new($"Loop: failed to start generation with seed {Quote(seed)}. Loop stopped.", EnStatusSeverity.Error);
+  public static StatusEntry ForLoopStartFailed(string seed, string? error = null) =>
+    new($"Loop: failed to start generation with seed {Quote(seed)}{Reason(error)}. Loop stopped.", EnStatusSeverity.Error);
 
   /// <summary>
   /// Message when a loop did not begin, because no run can be started.
@@ -279,9 +280,10 @@ public static class LevelGenStatusMessages
   /// Message when the service refused to start a quick generation (F5) run.
   /// </summary>
   /// <param name="seed">Seed of the run that could not start.</param>
+  /// <param name="error">Why the service refused; null or empty when unknown.</param>
   /// <returns>Status entry.</returns>
-  public static StatusEntry ForQuickGenerateStartFailed(string seed) =>
-    new($"F5: failed to start generation with seed {Quote(seed)}.", EnStatusSeverity.Error);
+  public static StatusEntry ForQuickGenerateStartFailed(string seed, string? error = null) =>
+    new($"F5: failed to start generation with seed {Quote(seed)}{Reason(error)}.", EnStatusSeverity.Error);
 
   /// <summary>
   /// Message when quick generation (F5) did not even choose a seed, because no run can be started.

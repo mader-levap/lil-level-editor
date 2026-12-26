@@ -260,7 +260,7 @@ public sealed class AdvPlaceholderRealizerTests
 
   /// <summary>
   /// Stairs and ladders are known by the feature in the map: with any asset they give the same rectangles as with that of the
-  /// debug catalog. Other stairs are plain boxes.
+  /// placeholder catalog. Other stairs are plain boxes.
   /// </summary>
   /// <param name="kind">Kind of the feature.</param>
   /// <param name="shape">Its shape.</param>

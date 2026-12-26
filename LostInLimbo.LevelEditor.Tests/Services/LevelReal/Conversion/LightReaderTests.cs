@@ -1,6 +1,5 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
@@ -139,8 +138,8 @@ public sealed class LightReaderTests
   }
 
   /// <summary>
-  /// The lamps of the debug catalog shine from their bulbs: near the top of a standing lamp, just below one on the ceiling and
-  /// just before one on a wall.
+  /// The lamps of the placeholder catalog shine as it says and from their bulbs: near the top of a standing lamp, just below one on
+  /// the ceiling and just before one on a wall.
   /// </summary>
   /// <param name="key">Lamp.</param>
   /// <param name="fromTop">Height relative to its box's top, meters; NaN for the box's middle.</param>
@@ -150,15 +149,17 @@ public sealed class LightReaderTests
   [InlineData("debug.ent.lamp.standing", -0.1f, float.NaN, float.NaN)]
   [InlineData("debug.ent.lamp.ceiling", float.NaN, -0.05f, float.NaN)]
   [InlineData("debug.ent.lamp.wall", float.NaN, float.NaN, 0.1f)]
-  public void TryRead_LampsOfTheDebugCatalog_ShineFromTheirBulbs(string key, float fromTop, float fromBottom, float fromFront)
+  public void TryRead_LampsOfThePlaceholderCatalog_ShineFromTheirBulbs(string key, float fromTop, float fromBottom, float fromFront)
   {
     // Arrange
-    ThmAsset asset = DebugThemeCatalog.Create().Assets.Assets[key];
+    ThmAsset asset = TestCatalogs.Placeholder().Assets.Assets[key];
     (NumVector3 min, NumVector3 max) = (asset.BoxMin!.Value, asset.BoxMax!.Value);
     NumVector3 expected = (min + max) / 2;
     if (!float.IsNaN(fromTop)) expected.Z = max.Z + fromTop;
     if (!float.IsNaN(fromBottom)) expected.Z = min.Z + fromBottom;
     if (!float.IsNaN(fromFront)) expected.Y = max.Y + fromFront;
+    ThmLight source = asset.Light!;
+    Color color = MaterialColors.Of(TestCatalogs.WithParams("test.light", (MaterialColors.ColorParameter, source.Color)), "test.light");
 
     // Act
     Assert.True(LightReader.TryRead(new LilPiece(), asset, out LightData? light, out string? problem), problem);
@@ -166,7 +167,7 @@ public sealed class LightReaderTests
     // Assert
     Assert.NotNull(light);
     AssertNear(LevelCoordinates.ToStridePosition(expected), light.Position);
-    Assert.Equal((new Color(255, 214, 170), 4.0f, 3.0f), (light.Color, light.Range, light.Intensity));
+    Assert.Equal((color, source.Range, source.Intensity * LightReader.IntensityOfBulb), (light.Color, light.Range, light.Intensity));
     Assert.True(light.CastsShadows, "It casts no shadows.");
   }
 }

@@ -1,6 +1,5 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
-using LostInLimbo.LevelGen.Api.Theme;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 
@@ -9,8 +8,8 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 /// </summary>
 internal sealed class FakeCatalogLibrary : ICatalogLibrary
 {
-  /// <summary>Id of the first catalog, the library's debug catalog, so the default.</summary>
-  public const string First = DebugThemeCatalog.Id;
+  /// <summary>Id of the first catalog, that of the placeholder catalog, so the default.</summary>
+  public const string First = ThemeCatalogs.PlaceholderId;
 
   /// <summary>Id of the second catalog.</summary>
   public const string Second = "second";
@@ -31,7 +30,7 @@ internal sealed class FakeCatalogLibrary : ICatalogLibrary
   public List<string> Requests { get; } = [];
 
   /// <inheritdoc />
-  public IReadOnlyList<ThemeCatalogSource> Sources { get; } = [new(First, "Debug", "DebugFolder"), new(Second, "Second one", "SecondFolder")];
+  public IReadOnlyList<ThemeCatalogSource> Sources { get; } = [new(First, "First one", "FirstFolder"), new(Second, "Second one", "SecondFolder")];
 
   /// <inheritdoc />
   public ThemeCatalogSource Selected { get; private set; }

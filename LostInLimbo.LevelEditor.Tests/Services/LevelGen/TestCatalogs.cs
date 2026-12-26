@@ -1,8 +1,9 @@
 using System.Numerics;
 using System.Text;
+using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Api.Serializers;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
@@ -15,7 +16,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 
 /// <summary>
-/// Theme catalogs other than the debug catalog.
+/// Theme catalogs for tests: the editor's placeholder catalog, changed copies of it, and small ones made by hand.
 /// </summary>
 internal static class TestCatalogs
 {
@@ -23,25 +24,37 @@ internal static class TestCatalogs
   public const string ExtraMaterialKey = "test.mat.extra";
 
   /// <summary>
-  /// The debug catalog with one more material that nothing uses, so generation works with it as with the debug catalog.
+  /// The editor's own placeholder catalog, read from its files. Levels can be generated from it. Its content may change at any
+  /// time, so tests must not expect certain colors, sizes or patterns of it.
+  /// </summary>
+  /// <returns>A new catalog.</returns>
+  public static ThmCatalog Placeholder()
+  {
+    LoadedCatalog loaded = CatalogFiles.Load(ThemeCatalogs.All.Single(source => source.Id == ThemeCatalogs.PlaceholderId));
+    Assert.True(loaded.Catalog != null, string.Join(Environment.NewLine, loaded.Problems));
+    return loaded.Catalog;
+  }
+
+  /// <summary>
+  /// The placeholder catalog with one more material that nothing uses, so generation works with it as with the original.
   /// </summary>
   /// <returns>A new catalog.</returns>
   public static ThmCatalog WithExtraMaterial()
   {
-    ThmCatalog debug = DebugThemeCatalog.Create();
-    var materials = new Dictionary<string, ThmMaterial>(debug.Assets.Materials) { [ExtraMaterialKey] = debug.Assets.Materials.Values.First() };
-    return ThmCatalog.Create(debug.Assets with { Materials = materials }, debug.Degeneration, debug.Themes.Values);
+    ThmCatalog catalog = Placeholder();
+    var materials = new Dictionary<string, ThmMaterial>(catalog.Assets.Materials) { [ExtraMaterialKey] = catalog.Assets.Materials.Values.First() };
+    return ThmCatalog.Create(catalog.Assets with { Materials = materials }, catalog.Degeneration, catalog.Themes.Values);
   }
 
   /// <summary>
-  /// The debug catalog under another id.
+  /// The placeholder catalog under another id.
   /// </summary>
   /// <param name="id">Id.</param>
   /// <returns>A new catalog.</returns>
   public static ThmCatalog WithId(string id)
   {
-    ThmCatalog debug = DebugThemeCatalog.Create();
-    return ThmCatalog.Create(debug.Assets with { Id = id }, debug.Degeneration, debug.Themes.Values);
+    ThmCatalog catalog = Placeholder();
+    return ThmCatalog.Create(catalog.Assets with { Id = id }, catalog.Degeneration, catalog.Themes.Values);
   }
 
   /// <summary>Panel whose −Y side has the piece's first and whose +Y side its second material.</summary>
@@ -104,7 +117,7 @@ internal static class TestCatalogs
   /// <summary>Chair of wood with a variant of concrete, and two lamps: one shines in all directions, the other in a cone.</summary>
   public const string ChairKey = "test.chair", LampKey = "test.lamp", SpotLampKey = "test.lamp.spot";
 
-  /// <summary>The spawn point, stairs and ladder, with the keys of the debug catalog.</summary>
+  /// <summary>The spawn point, stairs and ladder, with the keys of the placeholder catalog.</summary>
   public const string SpawnKey = "debug.ent.spawn.start", StairsKey = "debug.feat.stairs.straight", LadderKey = "debug.feat.ladder";
 
   /// <summary>

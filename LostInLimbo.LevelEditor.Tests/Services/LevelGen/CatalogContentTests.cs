@@ -1,5 +1,4 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 
@@ -17,11 +16,11 @@ public sealed class CatalogContentTests
   public void AreEqual_SameContent_True()
   {
     // Arrange
-    ThmCatalog catalog = DebugThemeCatalog.Create();
+    ThmCatalog catalog = TestCatalogs.Placeholder();
 
     // Act + Assert
     Assert.True(CatalogContent.AreEqual(catalog, catalog), "Same instance.");
-    Assert.True(CatalogContent.AreEqual(catalog, DebugThemeCatalog.Create()), "Equal content.");
+    Assert.True(CatalogContent.AreEqual(catalog, TestCatalogs.Placeholder()), "Equal content.");
     Assert.True(CatalogContent.AreEqual(null, null), "Both missing.");
   }
 
@@ -32,7 +31,7 @@ public sealed class CatalogContentTests
   public void AreEqual_OnlyDescriptionsDiffer_True()
   {
     // Arrange: Another description in every place that has one.
-    ThmCatalog catalog = DebugThemeCatalog.Create();
+    ThmCatalog catalog = TestCatalogs.Placeholder();
     ThmAssets described = catalog.Assets with
     {
       Description = "Low poly.",
@@ -52,7 +51,7 @@ public sealed class CatalogContentTests
   public void AreEqual_AnyPartDiffers_False()
   {
     // Arrange: One change per part.
-    ThmCatalog catalog = DebugThemeCatalog.Create();
+    ThmCatalog catalog = TestCatalogs.Placeholder();
     var degeneration = catalog.Degeneration with { ComponentMismatch = catalog.Degeneration.ComponentMismatch + 0.1f };
     var theme = catalog.Themes.Values.First();
     (string Name, ThmCatalog? Other)[] cases =

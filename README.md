@@ -84,13 +84,13 @@ Every description may be missing or empty. Levels don't depend on them. Sizes, p
 
 The id is saved in every level made from the catalog. It says which realizers can draw the level (see [Notes](#notes)), so it must never change.
 
-The files of "Placeholder" began as a copy of the library's debug catalog (`DebugThemeCatalog`). All are in the library's catalog format. The build copies them to `LevelContent/<folder>/Catalog/` next to the `.exe`. The editor reads a catalog there once, when it is first picked (`Services/LevelGen/CatalogLibrary.cs` and `CatalogFiles.cs`); the one picked last is read at startup. So to change the catalog, edit the files in the project, then build and restart. The build doesn't delete copies: after renaming or deleting the file of a theme, delete its copy under `Bin/` too, or the theme stays.
+All files are in the library's catalog format. The build copies them to `LevelContent/<folder>/Catalog/` next to the `.exe`. The editor reads a catalog there once, when it is first picked (`Services/LevelGen/CatalogLibrary.cs` and `CatalogFiles.cs`); the one picked last is read at startup. So to change the catalog, edit the files in the project, then build and restart. The build doesn't delete copies: after renaming or deleting the file of a theme, delete its copy under `Bin/` too, or the theme stays.
 
 When files of the picked catalog are missing or wrong, a panel in the middle of the 3D view says so, and the status log lists the problems, with file and line where possible. No new level can be generated then, and no level is shown, imported ones neither. Everything else works: maps can be imported and exported, and a paused map can be continued, because maps bring their own catalog. The level appears as soon as a catalog without problems is picked. Corrected files are read after a restart.
 
-To add a catalog: create its folder with the files, give it an id of its own, and add it to `ThemeCatalogs.All` (`Services/LevelGen/ThemeCatalogs.cs`). The build copies the files of every folder by itself. The library's only level builder so far needs the entries of the debug catalog, so a catalog without them can't generate levels yet. Levels of a catalog that no other realizer knows are drawn by "Placeholder".
+To add a catalog: create its folder with the files, give it an id of its own, and add it to `ThemeCatalogs.All` (`Services/LevelGen/ThemeCatalogs.cs`). The build copies the files of every folder by itself. The library's only level builder so far asks for certain themes, boundary types, materials and assets by name (`debug.…`). A catalog that lacks one of them can't generate levels yet: the start is refused, and the status log names the missing entry. Levels of a catalog that no other realizer knows are drawn by "Placeholder".
 
-A later change of the library's debug catalog doesn't reach the files. A test (`CatalogFilesTests`) reads all catalogs of the editor and fails when they lack an entry that it has.
+A new version of the library may ask for more entries. A test (`CatalogFilesTests`) generates levels from every catalog of the editor and fails when an entry is missing. Most other tests that need a catalog use the one of "Placeholder" (`TestCatalogs.Placeholder`).
 
 ## Debugging
 

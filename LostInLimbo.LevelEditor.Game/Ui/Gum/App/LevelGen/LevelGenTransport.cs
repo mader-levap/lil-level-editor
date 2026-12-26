@@ -250,7 +250,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   {
     bool wasPaused = _levelGenService.Status().Result == EnGenResult.Paused;
     bool started = _levelGenService.Start(_view.BuildProps(), _view.BuildOverrides());
-    _statusLog.Add(LevelGenStatusMessages.ForStart(wasPaused, started, _view.Seed, ResumeError() ?? NewRunProblem()));
+    _statusLog.Add(LevelGenStatusMessages.ForStart(wasPaused, started, _view.Seed, StartProblem()));
     if (!started) return false;
 
     // Generating in one go (also a resumed run): frame the level when its world is drawn.
@@ -267,7 +267,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   public bool Step()
   {
     bool stepped = _levelGenService.Step(_view.BuildProps(), _view.BuildOverrides());
-    _statusLog.Add(LevelGenStatusMessages.ForStep(stepped, ResumeError() ?? NewRunProblem()));
+    _statusLog.Add(LevelGenStatusMessages.ForStep(stepped, StartProblem()));
     if (!stepped) return false;
 
     // The step runs on the worker; keep everything disabled until Update sees it finish.
@@ -277,15 +277,12 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   }
 
   /// <summary>
-  /// Why the paused run could not be resumed. The error of any other result belongs to an earlier run, so it is
-  /// not the reason why a command was refused.
+  /// Why the service refused the last start or step. The error in its status is no reason: it may belong to an earlier run.
   /// </summary>
-  /// <returns>Error message; null when the run is not paused or was not refused with an error.</returns>
-  private string? ResumeError()
-  {
-    GenerationStatus status = _levelGenService.Status();
-    return status.Result == EnGenResult.Paused ? status.Error?.Message : null;
-  }
+  /// <returns>
+  /// Reason, as a sentence; the problems of the theme catalog when it can't be used. Null when unknown or not refused.
+  /// </returns>
+  private string? StartProblem() => NewRunProblem() ?? _levelGenService.StartProblem;
 
   /// <summary>
   /// Why no run can be started from scratch: the theme catalog can't be used. A paused run has its own, so continuing it is
@@ -653,7 +650,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     _view.Seed = _loop.CurrentSeed;
     if (!_levelGenService.Start(_view.BuildProps(), _view.BuildOverrides()))
     {
-      _statusLog.Add(LevelGenStatusMessages.ForLoopStartFailed(_loop.CurrentSeed));
+      _statusLog.Add(LevelGenStatusMessages.ForLoopStartFailed(_loop.CurrentSeed, StartProblem()));
       EndLoop();
       return;
     }
@@ -756,7 +753,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     _view.Seed = seed;
     if (!_levelGenService.Start(_view.BuildProps(), _view.BuildOverrides()))
     {
-      _statusLog.Add(LevelGenStatusMessages.ForQuickGenerateStartFailed(seed));
+      _statusLog.Add(LevelGenStatusMessages.ForQuickGenerateStartFailed(seed, StartProblem()));
       return false;
     }
 

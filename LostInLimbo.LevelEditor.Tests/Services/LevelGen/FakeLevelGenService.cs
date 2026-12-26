@@ -56,6 +56,9 @@ internal sealed class FakeLevelGenService : ILevelGenService
   /// <summary>Result of <see cref="Step"/>.</summary>
   public bool StepResult { get; set; } = true;
 
+  /// <inheritdoc />
+  public string? StartProblem { get; set; }
+
   /// <summary>Result of <see cref="Pause"/>.</summary>
   public bool PauseResult { get; set; } = true;
 

@@ -12,7 +12,6 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelGen.Api;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Prop;
@@ -209,14 +208,11 @@ public sealed class LevelGenTransportTests
   [InlineData(true)]
   public void ResumeFailed_StillPaused_LogsReason(bool step)
   {
-    // Arrange: The service refuses and the paused status holds the reason.
+    // Arrange: The service refuses and tells the reason.
     _levelGen.StartResult = false;
     _levelGen.StepResult = false;
-    _levelGen.CurrentStatus = new GenerationStatus
-    {
-      Result = EnGenResult.Paused,
-      Error = new InvalidOperationException("no thread"),
-    };
+    _levelGen.StartProblem = "no thread";
+    _levelGen.SetResult(EnGenResult.Paused);
 
     // Act
     if (step) _transport.Step();
@@ -231,6 +227,31 @@ public sealed class LevelGenTransportTests
   }
 
   /// <summary>
+  /// The log tells why the service refused a new run, whichever command asked for it; a tool gets the same line.
+  /// </summary>
+  /// <param name="command">Command.</param>
+  /// <param name="text">Expected line.</param>
+  [Theory]
+  [InlineData(EnLevelGenCommand.Start, "Failed to start generation - No chair.")]
+  [InlineData(EnLevelGenCommand.Step, "Failed to make one generation step - No chair.")]
+  [InlineData(EnLevelGenCommand.LoopOn, "Loop: failed to start generation with seed \"5\" - No chair. Loop stopped.")]
+  [InlineData(EnLevelGenCommand.Next, "F5: failed to start generation with seed \"5\" - No chair.")]
+  public void NewRunRefused_LogsReason(EnLevelGenCommand command, string text)
+  {
+    // Arrange
+    _transport.ApplyCurrentState();
+    _levelGen.StartResult = _levelGen.StepResult = false;
+    _levelGen.StartProblem = "No chair.";
+
+    // Act
+    LevelGenCommandResult result = _transport.Execute(command);
+
+    // Assert
+    Assert.Equal(new StatusEntry(text, EnStatusSeverity.Error), LastEntry);
+    Assert.Equal(LevelGenCommandResult.Refused(text), result);
+  }
+
+  /// <summary>
   /// The error of an earlier failed run is not the reason why a new start or step was refused.
   /// </summary>
   /// <param name="step">Whether Step is clicked instead of Start.</param>
@@ -239,7 +260,7 @@ public sealed class LevelGenTransportTests
   [InlineData(true)]
   public void StartRefused_AfterFailedRun_DoesNotShowOldError(bool step)
   {
-    // Arrange: The last run failed; the service refuses the next one (e.g. invalid properties).
+    // Arrange: The last run failed; the service refuses the next one for an unknown reason.
     _levelGen.StartResult = false;
     _levelGen.StepResult = false;
     _levelGen.CurrentStatus = new GenerationStatus
@@ -1424,7 +1445,7 @@ public sealed class LevelGenTransportTests
     foreach (LevelGenCommandResult result in new[] { _transport.SetForms(unknown), _transport.Execute(EnLevelGenCommand.Start, unknown) })
     {
       Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, result.Outcome);
-      Assert.Contains("debug, second", result.Reason);
+      Assert.Contains($"{FakeCatalogLibrary.First}, {FakeCatalogLibrary.Second}", result.Reason);
     }
 
     // Act + Assert: Broken.
@@ -1576,7 +1597,7 @@ public sealed class LevelGenTransportTests
   private ImportedMap GeneratedMap(string seed, int difficulty, EnPhase phase, string? continueProblem)
   {
     PropMain props = PropMain.Default with { TextSeed = seed, Difficulty = difficulty };
-    ThmCatalog catalog = _levelGen.Catalog ?? DebugThemeCatalog.Create();
+    ThmCatalog catalog = _levelGen.Catalog ?? TestCatalogs.Placeholder();
     var world = new LilWorld { Phase = phase, Meta = { Props = props, Config = LevelGenConfig.Execute(props, catalog), Catalog = catalog } };
     return new ImportedMap(@"C:\maps\a.lilmap", world, [], continueProblem);
   }

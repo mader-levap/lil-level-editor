@@ -1,7 +1,12 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
+using LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlaceholder;
+using LostInLimbo.LevelGen.Api.Graph;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
-using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
+using LostInLimbo.LevelGen.Data.Config.Map.Validator;
+using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 
@@ -12,22 +17,24 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 /// </summary>
 public sealed class CatalogFilesTests : IDisposable
 {
-  /// <summary>File of the debug catalog's only theme.</summary>
+  /// <summary>File of the catalog's only theme.</summary>
   private const string ThemeFile = "debug.json";
 
-  /// <summary>Folder with the files of the debug catalog.</summary>
+  /// <summary>Folder with the files of <see cref="_catalog"/>.</summary>
   private readonly string _folder = Path.Combine(Path.GetTempPath(), "lil-catalog-tests", Guid.NewGuid().ToString("N"));
 
+  /// <summary>The catalog the files are written from.</summary>
+  private readonly ThmCatalog _catalog = TestCatalogs.Placeholder();
+
   /// <summary>
-  /// Writes the debug catalog.
+  /// Writes the catalog.
   /// </summary>
   public CatalogFilesTests()
   {
-    ThmCatalog catalog = DebugThemeCatalog.Create();
     Directory.CreateDirectory(_folder);
-    Write(CatalogFiles.AssetsFile, LevelGenSerializer.SerializeAssets(catalog.Assets));
-    Write(CatalogFiles.DegenerationFile, LevelGenSerializer.SerializeDegeneration(catalog.Degeneration));
-    Write(ThemeFile, LevelGenSerializer.SerializeTheme(catalog.Themes.Values.Single()));
+    Write(CatalogFiles.AssetsFile, LevelGenSerializer.SerializeAssets(_catalog.Assets));
+    Write(CatalogFiles.DegenerationFile, LevelGenSerializer.SerializeDegeneration(_catalog.Degeneration));
+    Write(ThemeFile, LevelGenSerializer.SerializeTheme(_catalog.Themes.Values.Single()));
   }
 
   /// <inheritdoc />
@@ -59,7 +66,7 @@ public sealed class CatalogFilesTests : IDisposable
   /// <returns>Problems.</returns>
   private IReadOnlyList<string> Problems()
   {
-    LoadedCatalog loaded = CatalogFiles.Load(_folder, DebugThemeCatalog.Id);
+    LoadedCatalog loaded = CatalogFiles.Load(_folder, ThemeCatalogs.PlaceholderId);
     Assert.Null(loaded.Catalog);
     Assert.NotEmpty(loaded.Problems);
     return loaded.Problems;
@@ -77,11 +84,11 @@ public sealed class CatalogFilesTests : IDisposable
     Write(Path.Combine("old", "broken.json"), "{");
 
     // Act
-    LoadedCatalog loaded = CatalogFiles.Load(_folder, DebugThemeCatalog.Id);
+    LoadedCatalog loaded = CatalogFiles.Load(_folder, ThemeCatalogs.PlaceholderId);
 
     // Assert
     Assert.Empty(loaded.Problems);
-    Assert.True(CatalogContent.AreEqual(DebugThemeCatalog.Create(), loaded.Catalog), "The files must give the same catalog.");
+    Assert.True(CatalogContent.AreEqual(_catalog, loaded.Catalog), "The files must give the same catalog.");
   }
 
   /// <summary>
@@ -94,7 +101,7 @@ public sealed class CatalogFilesTests : IDisposable
     Write("Second.json", File.ReadAllText(Path.Combine(_folder, ThemeFile)).Replace("\"key\": \"debug\"", "\"key\": \"second\""));
 
     // Act
-    LoadedCatalog loaded = CatalogFiles.Load(_folder, DebugThemeCatalog.Id);
+    LoadedCatalog loaded = CatalogFiles.Load(_folder, ThemeCatalogs.PlaceholderId);
 
     // Assert
     Assert.Empty(loaded.Problems);
@@ -111,7 +118,7 @@ public sealed class CatalogFilesTests : IDisposable
     string folder = Path.Combine(_folder, "nowhere");
 
     // Act
-    LoadedCatalog loaded = CatalogFiles.Load(folder, DebugThemeCatalog.Id);
+    LoadedCatalog loaded = CatalogFiles.Load(folder, ThemeCatalogs.PlaceholderId);
 
     // Assert
     Assert.Null(loaded.Catalog);
@@ -296,51 +303,71 @@ public sealed class CatalogFilesTests : IDisposable
   /// <param name="id">Id in the file.</param>
   /// <param name="problem">Part of the expected problem; null for none.</param>
   [Theory]
-  [InlineData("DEBUG", null)]
-  [InlineData("other", "The catalog's id is \"other\", but it must be \"debug\".")]
+  [InlineData("PLACEHOLDER", null)]
+  [InlineData("other", "The catalog's id is \"other\", but it must be \"placeholder\".")]
   [InlineData("", "the catalog has no id")]
   public void Load_Id_MustBeTheExpectedOne(string id, string? problem)
   {
     // Arrange
-    Replace(CatalogFiles.AssetsFile, "\"id\": \"debug\"", $"\"id\": \"{id}\"");
+    Replace(CatalogFiles.AssetsFile, "\"id\": \"placeholder\"", $"\"id\": \"{id}\"");
 
     // Act
-    LoadedCatalog loaded = CatalogFiles.Load(_folder, DebugThemeCatalog.Id);
+    LoadedCatalog loaded = CatalogFiles.Load(_folder, ThemeCatalogs.PlaceholderId);
 
     // Assert
     if (problem == null) Assert.Empty(loaded.Problems);
     else Assert.Contains(problem, Assert.Single(loaded.Problems));
   }
 
-  /// <summary>Start of the keys of finishes in the library's debug catalog.</summary>
-  private const string FinishPrefix = "debug.fin.";
+  /// <summary>Asset of a piece that stands in for something the catalog lacks.</summary>
+  private const string MissingKey = "debug.missing";
+
+  /// <summary>Levels generated from each of the editor's catalogs.</summary>
+  private const int LevelsPerCatalog = 5;
 
   /// <summary>Ids of the editor's own catalogs.</summary>
   public static TheoryData<string> OwnCatalogs => [.. ThemeCatalogs.All.Select(source => source.Id)];
 
   /// <summary>
-  /// The editor's own files are copied to the output and have neither errors nor warnings. They may have more than the library's
-  /// debug catalog and other values, but nothing of it may be missing that code of the library may ask for by key. Of the materials
-  /// those are only the finishes of walls, floors and ceilings; all others are named by the assets of the same file.
+  /// The editor's own files are copied to the output and have neither errors nor warnings.
   /// </summary>
   /// <param name="id">Id of the catalog.</param>
   [Theory]
   [MemberData(nameof(OwnCatalogs))]
-  public void Load_OwnFiles_SoundAndComplete(string id)
+  public void Load_OwnFiles_Sound(string id)
   {
-    // Arrange
-    ThmCatalog debug = DebugThemeCatalog.Create();
-
     // Act
     LoadedCatalog loaded = CatalogFiles.Load(ThemeCatalogs.All.Single(source => source.Id == id));
 
     // Assert
     Assert.Empty(loaded.Problems);
     Assert.Empty(loaded.Warnings);
-    Assert.All(debug.Assets.BoundaryTypes.Keys, key => Assert.Contains(key, loaded.Catalog!.Assets.BoundaryTypes));
-    Assert.All(debug.Assets.Materials.Keys.Where(key => key.StartsWith(FinishPrefix, StringComparison.Ordinal)), key => Assert.Contains(key, loaded.Catalog!.Assets.Materials));
-    Assert.All(debug.Assets.Assets.Keys, key => Assert.Contains(key, loaded.Catalog!.Assets.Assets));
-    Assert.All(debug.Themes.Keys, key => Assert.Contains(key, loaded.Catalog!.Themes));
+    Assert.NotNull(loaded.Catalog);
+  }
+
+  /// <summary>
+  /// Levels can be generated from each of the editor's catalogs: it has all the library's builder asks for by name, and an asset
+  /// for every piece.
+  /// </summary>
+  /// <param name="id">Id of the catalog.</param>
+  [Theory]
+  [MemberData(nameof(OwnCatalogs))]
+  public void Load_OwnFiles_GenerateSoundLevels(string id)
+  {
+    // Arrange
+    ThmCatalog? catalog = CatalogFiles.Load(ThemeCatalogs.All.Single(source => source.Id == id)).Catalog;
+    Assert.NotNull(catalog);
+
+    for (int seed = 0; seed < LevelsPerCatalog; seed++)
+    {
+      // Act
+      LilWorld world = GeneratedRooms.Steps($"catalog-{seed}", catalog).Last();
+
+      // Assert
+      Assert.Empty(LevelGraphValidation.Validate(world, CnfValidGraphOpt.DefEnabled).Issues);
+      Assert.Empty(LevelMapValidation.Validate(world, CnfValidMapOpt.DefEnabled).Issues);
+      Assert.DoesNotContain(world.Map.Pieces, piece => world.Map.Strings[piece.AssetKey] == MissingKey);
+    }
   }
 
   /// <summary>

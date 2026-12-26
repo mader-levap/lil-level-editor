@@ -4,7 +4,6 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Theme;
 using Stride.Core.Mathematics;
 
@@ -247,11 +246,14 @@ public sealed class SurfacePatternsTests
   [InlineData("")]
   [InlineData("test.unknown")]
   [InlineData(TestCatalogs.Concrete)]
-  [InlineData("debug.fin.wallpaper")]
+  [InlineData(Material)]
   public void Of_NoNamedPattern_IsPlain(string materialKey)
   {
-    // Act + Assert: Without a catalog, too.
-    Assert.All([null, TestCatalogs.Surfaces(), DebugThemeCatalog.Create()], catalog =>
+    // Arrange: No catalog, one that lacks the material, and one where it has a color only.
+    ThmCatalog?[] catalogs = [null, TestCatalogs.Surfaces(), TestCatalogs.WithParams(Material, (MaterialColors.ColorParameter, "#CDBE96"))];
+
+    // Act + Assert
+    Assert.All(catalogs, catalog =>
     {
       Assert.Same(SurfacePatterns.Plain, SurfacePatterns.Of(materialKey, catalog));
       Assert.Null(SurfacePatterns.ProblemOf(materialKey, catalog));

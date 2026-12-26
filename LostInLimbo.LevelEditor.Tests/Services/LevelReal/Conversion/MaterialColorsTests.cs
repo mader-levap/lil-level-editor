@@ -1,6 +1,7 @@
+using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
-using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Theme;
 using Stride.Core.Mathematics;
 
@@ -47,19 +48,24 @@ public sealed class MaterialColorsTests
   }
 
   /// <summary>
-  /// The placeholder room's materials have the colors they have always had.
+  /// Every material of the editor's own catalogs has a color that can be read.
   /// </summary>
-  [Theory]
-  [InlineData("debug.fin.wallpaper", 205, 190, 150)]
-  [InlineData("debug.fin.ceiling", 235, 235, 230)]
-  [InlineData("debug.fin.floor.wood", 150, 105, 65)]
-  [InlineData("debug.fin.roof", 140, 60, 45)]
-  [InlineData("debug.fin.facade", 170, 160, 145)]
-  [InlineData("debug.fin.fundament", 63, 143, 127)]
-  public void Of_DebugMaterials_AreUnchanged(string key, int red, int green, int blue)
+  [Fact]
+  public void Of_OwnCatalogs_AllHaveAColor()
   {
-    // Act + Assert
-    Assert.Equal(new Color((byte)red, (byte)green, (byte)blue), MaterialColors.Of(DebugThemeCatalog.Create(), key));
+    foreach (ThemeCatalogSource source in ThemeCatalogs.All)
+    {
+      // Arrange
+      ThmCatalog? catalog = CatalogFiles.Load(source).Catalog;
+      Assert.NotNull(catalog);
+
+      // Act + Assert
+      Assert.All(catalog.Assets.Materials, pair =>
+      {
+        Assert.Contains(MaterialColors.ColorParameter, pair.Value.Params);
+        Assert.NotEqual(Error, MaterialColors.Of(catalog, pair.Key));
+      });
+    }
   }
 
   /// <summary>

@@ -541,7 +541,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     _advanced.OnlyCatalog = FakeCatalogLibrary.First;
 
     // Act
-    _service.RestoreRealizerChoices(new Dictionary<string, string> { ["DEBUG"] = "OTHER", [FakeCatalogLibrary.Second] = "advanced", ["third"] = "gone" });
+    _service.RestoreRealizerChoices(new Dictionary<string, string> { [FakeCatalogLibrary.First.ToUpperInvariant()] = "OTHER", [FakeCatalogLibrary.Second] = "advanced", ["third"] = "gone" });
 
     // Assert
     Assert.Equal("other", _service.SelectedRealizer);
