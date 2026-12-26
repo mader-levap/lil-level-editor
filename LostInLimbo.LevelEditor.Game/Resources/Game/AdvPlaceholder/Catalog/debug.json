@@ -28,7 +28,8 @@
     "panels": {
       "byType": {
         "debug.geo.railing": {
-          "twoSided": "debug.geo.railing"
+          "twoSided": "debug.geo.railing",
+          "fill": "debug.geo.fill"
         },
         "debug.geo.slab": {
           "twoSided": "debug.geo.slab",

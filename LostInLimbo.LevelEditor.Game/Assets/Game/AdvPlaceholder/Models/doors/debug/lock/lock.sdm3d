@@ -1,0 +1,13 @@
+!Model
+Id: c9a2a719-bd93-4008-b8da-963455748087
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/doors/debug/lock/lock.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    a2e8185ec07f5b785f93473620713298:
+        Name: body
+        MaterialInstance:
+            Material: 7393fda2-95b2-40df-8dfb-a5702d77e862:Game/AdvPlaceholder/Materials/metal/plain/plain
+Modifiers: {}

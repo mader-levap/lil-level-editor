@@ -16,7 +16,9 @@ RootAssets:
     - 1bb56dfb-8a0f-4bd6-a498-1843d4c90c89:Game/AdvPlaceholder/Materials/wood/plain/plain
     - 1bccb3ae-f658-426a-9e93-920c87ec8171:Game/AdvPlaceholder/Models/props/debug/wallclock/wallclock
     - 23e1c9f4-64ae-4f17-8da4-83e1b11e4475:Game/AdvPlaceholder/Models/props/debug/pictures/picture/picture
+    - 258bfdef-5d92-47b3-9362-ba0a9f8ebeb0:Game/AdvPlaceholder/Models/props/debug/carpet/carpet
     - 30dfc3d6-2638-4b0a-9194-e83590d73361:Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia
+    - 428958ed-6433-42a7-a443-b2e0c937e1cc:Game/AdvPlaceholder/Models/props/debug/curtain/curtain
     - 44fa3be7-8ed4-4669-8550-ee42d0067f28:Game/AdvPlaceholder/Models/doors/debug/leaf/leaf
     - 5ef66e3c-8a9b-4b46-aa3c-8788bc367c1c:Game/AdvPlaceholder/Models/props/debug/table/table
     - 7393fda2-95b2-40df-8dfb-a5702d77e862:Game/AdvPlaceholder/Materials/metal/plain/plain
@@ -26,6 +28,7 @@ RootAssets:
     - b621d6c0-5969-4f0f-8f76-b000018b5199:Game/AdvPlaceholder/Models/props/debug/vase/vase
     - bca90d99-dd4e-469d-8d68-eefc46f98f19:Game/AdvPlaceholder/Models/props/debug/books/novel/novel
     - be7b91aa-36ff-40bf-8787-1b3e049d84ab:Game/AdvPlaceholder/Models/props/debug/pictures/painting/painting
+    - c9a2a719-bd93-4008-b8da-963455748087:Game/AdvPlaceholder/Models/doors/debug/lock/lock
     - c9cb18a2-2548-48f9-ae24-411de15f82bf:Game/AdvPlaceholder/Models/doors/debug/handle/handle
     - cfb9fe92-53ee-4662-bdd8-8a164126c8b8:Game/AdvPlaceholder/Materials/wood/door_panel/door_panel
     - d1abcf7d-4777-45c2-9b2f-407e8cd3a850:Game/AdvPlaceholder/Models/props/debug/lamps/wall/wall

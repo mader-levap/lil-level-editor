@@ -1,0 +1,13 @@
+!Model
+Id: 428958ed-6433-42a7-a443-b2e0c937e1cc
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/curtain/curtain.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    4c718cf631b524058e20ccf37d17f292:
+        Name: body
+        MaterialInstance:
+            Material: 5d7b0d8a-f734-44af-8014-18605cd46665:Game/AdvPlaceholder/Models/props/debug/curtain/curtain_body
+Modifiers: {}

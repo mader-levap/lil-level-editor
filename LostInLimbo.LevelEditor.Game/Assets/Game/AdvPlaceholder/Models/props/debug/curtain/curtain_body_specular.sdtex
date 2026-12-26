@@ -1,0 +1,6 @@
+!Texture
+Id: 0f0f6992-cbb2-4a8a-ad6e-88e40ba89d7f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/curtain/curtain_body_specular.png
+Type: !GrayscaleTextureType {}

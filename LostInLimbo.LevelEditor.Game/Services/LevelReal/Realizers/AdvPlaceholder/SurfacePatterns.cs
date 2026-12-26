@@ -82,6 +82,7 @@ public static class SurfacePatterns
     ["fundament"] = new SurfacePattern("Fundament.png", 2.0f),
     ["concrete"] = new SurfacePattern("Concrete.png", 1.0f),
     ["steel.painted"] = new SurfacePattern("PaintedSteel.png", 0.5f, SteelBrightness),
+    ["metal.smooth"] = new SurfacePattern("SmoothMetal.png", 2.0f),
     ["wood.floor"] = new SurfacePattern("FloorWood.png", 2.0f),
     // Boards have no lines that must be whole; a small distance only lets the grain run along them.
     ["wood"] = new SurfacePattern("DoorWood.png", 1.0f, LineSpacing: 1.0f / 128),

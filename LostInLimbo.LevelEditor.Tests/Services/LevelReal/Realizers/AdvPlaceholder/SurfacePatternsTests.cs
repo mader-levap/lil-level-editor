@@ -66,7 +66,7 @@ public sealed class SurfacePatternsTests
     {
       ["plain"] = "Plain.png", ["wallpaper"] = "Wallpaper.png", ["ceiling"] = "Ceiling.png", ["roof"] = "Roof.png", ["facade"] = "Facade.png",
       ["fundament"] = "Fundament.png", ["concrete"] = "Concrete.png", [Steel] = "PaintedSteel.png", ["wood.floor"] = "FloorWood.png",
-      [Wood] = "DoorWood.png", [PaintedWood] = "PaintedWood.png",
+      [Wood] = "DoorWood.png", [PaintedWood] = "PaintedWood.png", ["metal.smooth"] = "SmoothMetal.png",
     };
 
     // Act + Assert: All names, and nothing is wrong with any.

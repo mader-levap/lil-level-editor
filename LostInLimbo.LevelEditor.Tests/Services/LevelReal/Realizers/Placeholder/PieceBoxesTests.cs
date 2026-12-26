@@ -72,8 +72,9 @@ public sealed class PieceBoxesTests
       }
     }
 
-    // Assert: Nothing was missed because no room had it. Dressings are rare, see below.
-    Assert.Equal(Enum.GetValues<EnThmAssetKind>().Except([EnThmAssetKind.None, EnThmAssetKind.Dressing]).Order(), kinds.Order());
+    // Assert: Nothing was missed because no room had it. Only some rooms have dressings, so these may be missing here, see below.
+    kinds.Add(EnThmAssetKind.Dressing);
+    Assert.Equal(Enum.GetValues<EnThmAssetKind>().Except([EnThmAssetKind.None]).Order(), kinds.Order());
   }
 
   /// <summary>

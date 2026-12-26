@@ -2,7 +2,7 @@
   <PropertyGroup>
     <!-- Version of the library LostInLimbo.LevelGen, set here so the Game project and the asset tool (AssetGen) always use
          the same one: both read the theme catalog. -->
-    <LilLevelGenVersion>0.0.48</LilLevelGenVersion>
+    <LilLevelGenVersion>0.0.49</LilLevelGenVersion>
 
     <!-- Stride graphics API, set here so every project (Game, Windows launcher, Tests) uses the same one.
          Direct3D 12: Gum draws with Skia, and Skia has a native D3D12 backend. On Direct3D 11 Skia has to go

@@ -1,4 +1,4 @@
-"debug.ent.{
+{
   "catalogVersion": 1,
   "id": "placeholder",
   "description": "Placeholder assets: minimalistic, generic and simple. Each thing is recognized by its outline and color, nothing more: no brand, era, wear, dirt or decoration. Low poly: plain boxes, and round parts with 8 to 12 sides. Flat shading, hard edges, no bevels. Details smaller than 1 cm are left out. At most 100 triangles for small things, 300 for furniture, lamps, doors and windows, 1000 for stairs and ladders. Low-res textures: 128 x 128 pixels per meter, seamless, without baked light or shadow in the color. Every material has them unless its description says otherwise: color, normal, specular (or metal), roughness and ambient occlusion. The other fields say size, pivot, front and material slots. If a description contradicts them, they are right. Everything stays inside the box, also handles and knobs. Colors are in the parameters of the materials. Paths of references start at the root of the lil-level-editor repository.",
@@ -75,12 +75,13 @@
       }
     },
     "debug.fin.railing": {
-      "description": "Railings: smooth painted metal, slightly satin.",
+      "description": "Railings: smooth painted metal, slightly satin. The paint is nearly even, with only a very faint, broad unevenness: no scratches, chips or marks.",
       "tags": [
         "o.debug"
       ],
       "params": {
-        "color": "#6E7887"
+        "color": "#6E7887",
+        "pattern": "metal.smooth"
       }
     },
     "debug.fin.roof": {
@@ -150,7 +151,7 @@
       }
     },
     "debug.mat.carpet": {
-      "description": "Short, dense carpet, completely matte. Mainly red, with pattern and border.",
+      "description": "Short, dense carpet, completely matte. Mainly red, with pattern and border. The pattern is made of blocks of 2 x 2 pixels (1.6 cm) and is the same in all four quarters. Field: red with a lattice of thin, dark red diagonal lines and a small gold cross in each diamond; in the middle a large diamond standing on its corner, in rings of gold, dark blue and red. Border, 25 cm wide: a dark blue band with a row of red diamonds with gold crosses, one of them exactly in each corner, between two thin gold lines, and a dark red edge outside. The pile is a fine, even grain. Its texture is made only for this carpet and has the real colors, so it isn't seamless and isn't tinted. The color here is only for the plain slab drawn without the model.",
       "tags": [
         "o.debug"
       ],
@@ -168,7 +169,7 @@
       }
     },
     "debug.mat.curtain": {
-      "description": "Plain, heavy, opaque cloth, completely matte. No pattern; the folds are part of the model.",
+      "description": "Plain, heavy, opaque cloth, completely matte. No pattern; the folds are part of the model. Dusty red, with faint threads that run only along the folds, so that they don't become streaks when the curtain is stretched. Ambient occlusion is darker deep in the folds, on both sides. Its texture is made only for this curtain and has the real color, so it isn't seamless and isn't tinted. The color here is only for the plain shape drawn without the model.",
       "tags": [
         "o.debug"
       ],
@@ -253,12 +254,13 @@
       }
     },
     "debug.mat.lock": {
-      "description": "The lock: shiny yellow metal, smooth, so that a locked door is noticed at once.",
+      "description": "The lock: shiny yellow metal, smooth, with very faint brush marks, so that a locked door is noticed at once. No ambient occlusion image, because the texture is shared and seamless.",
       "tags": [
         "o.debug"
       ],
       "params": {
-        "color": "#FFC800"
+        "color": "#FFC800",
+        "material": "metal/plain"
       }
     },
     "debug.mat.painting": {
@@ -370,7 +372,7 @@
   "assets": {
     "debug.dress.curtain": {
       "kind": "Dressing",
-      "description": "Closed curtain in front of a window: one piece of cloth over the whole clear area, with a few wide vertical folds and straight edges. No rod or rings. It reaches out farther than the window frame, which stays visible around it. It is stretched in width and height, so nothing on it may look wrong when stretched.",
+      "description": "Closed curtain in front of a window: one piece of cloth over the whole clear area, with a few wide vertical folds and straight edges: six rounded folds of not quite equal width, 1 cm thick cloth, the same folds seen from the back. Both side edges end at the wall. No rod or rings. It reaches out farther than the window frame, which stays visible around it. It is stretched in width and height, so nothing on it may look wrong when stretched.",
       "tags": [
         "o.debug"
       ],
@@ -394,6 +396,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/curtain",
       "occupancy": "None",
       "mount": "None",
       "fits": {
@@ -407,7 +410,7 @@
     },
     "debug.dress.lock": {
       "kind": "Dressing",
-      "description": "Padlock that marks a locked door or hatch: a plain box with a simple U-shaped shackle above, no keyhole. It hangs with its back on the wall, in the middle of the door.",
+      "description": "Padlock that marks a locked door or hatch: a plain box, 10 cm wide and 5.5 cm high, with a simple U-shaped shackle above, a round bar with 8 sides, 1.4 cm thick, that stands on the box with both ends. No keyhole. It hangs with its back on the wall, in the middle of the door.",
       "tags": [
         "o.debug"
       ],
@@ -431,6 +434,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "doors/debug/lock",
       "occupancy": "None",
       "mount": "None",
       "fits": {
@@ -764,7 +768,7 @@
     },
     "debug.ent.carpet": {
       "kind": "Entity",
-      "description": "Square carpet: a single flat slab with straight edges. No fringes.",
+      "description": "Square carpet: a single flat slab with straight edges. No fringes. The pattern is only on the image.",
       "tags": [
         "o.debug"
       ],
@@ -788,6 +792,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "props/debug/carpet",
       "occupancy": "Surface",
       "innerMin": [
         -0.75,
@@ -1587,7 +1592,7 @@
     },
     "debug.geo.fill": {
       "kind": "HalfPanel",
-      "description": "Flat piece of wall or slab that closes what is left around an opening. Drawn in code, needs no model.",
+      "description": "Flat piece of wall or slab that closes what is left around an opening, and the visible edges of walls, slabs and railings. Drawn in code, needs no model.",
       "tags": [
         "o.debug"
       ],
@@ -1605,7 +1610,8 @@
       "fits": {
         "boundaryKinds": [
           "Wall",
-          "Slab"
+          "Slab",
+          "Railing"
         ]
       },
       "relief": 0,

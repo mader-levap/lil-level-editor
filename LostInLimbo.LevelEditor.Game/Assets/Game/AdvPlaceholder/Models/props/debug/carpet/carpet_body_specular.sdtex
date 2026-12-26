@@ -1,0 +1,6 @@
+!Texture
+Id: ee84860b-550d-4964-89ce-1e4aa3c5ceed
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/carpet/carpet_body_specular.png
+Type: !GrayscaleTextureType {}

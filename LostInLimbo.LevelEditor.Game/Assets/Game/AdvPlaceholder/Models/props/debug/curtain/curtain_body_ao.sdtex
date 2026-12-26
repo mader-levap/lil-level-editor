@@ -1,0 +1,6 @@
+!Texture
+Id: 608a81eb-75eb-4111-91de-168e7bf09e4a
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/curtain/curtain_body_ao.png
+Type: !GrayscaleTextureType {}

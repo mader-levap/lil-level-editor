@@ -1,0 +1,7 @@
+!Texture
+Id: 3d416c8b-283e-4245-a675-ed6b2b897b71
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/curtain/curtain_body_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

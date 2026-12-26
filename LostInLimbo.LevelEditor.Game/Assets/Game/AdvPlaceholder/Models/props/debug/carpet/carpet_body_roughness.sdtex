@@ -1,0 +1,6 @@
+!Texture
+Id: 02f288e7-842f-4e41-9184-889d8cdbaf67
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/carpet/carpet_body_roughness.png
+Type: !GrayscaleTextureType {}

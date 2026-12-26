@@ -3,6 +3,7 @@ using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 
@@ -340,5 +341,27 @@ public sealed class CatalogFilesTests : IDisposable
     Assert.All(debug.Assets.Materials.Keys.Where(key => key.StartsWith(FinishPrefix, StringComparison.Ordinal)), key => Assert.Contains(key, loaded.Catalog!.Assets.Materials));
     Assert.All(debug.Assets.Assets.Keys, key => Assert.Contains(key, loaded.Catalog!.Assets.Assets));
     Assert.All(debug.Themes.Keys, key => Assert.Contains(key, loaded.Catalog!.Themes));
+  }
+
+  /// <summary>
+  /// The editor's catalogs name a fill panel for every kind of wall, slab and railing. The library makes the strips that close the
+  /// visible edges from it, and leaves them open without one: then a railing is two thin sheets.
+  /// </summary>
+  [Fact]
+  public void Load_OwnCatalogs_CloseEdgesOfAllPanels()
+  {
+    foreach (ThemeCatalogSource source in ThemeCatalogs.All)
+    {
+      // Act
+      LoadedCatalog loaded = CatalogFiles.Load(source);
+
+      // Assert
+      Assert.Empty(loaded.Problems);
+      foreach (ThmTheme theme in loaded.Catalog!.Themes.Values)
+      {
+        if (theme.Defaults?.Panels is not { } panels) continue;
+        Assert.All(panels.ByType, entry => Assert.True(entry.Value.Fill != null, $"{source.Id}, {theme.Key}: {entry.Key} has no fill panel."));
+      }
+    }
   }
 }

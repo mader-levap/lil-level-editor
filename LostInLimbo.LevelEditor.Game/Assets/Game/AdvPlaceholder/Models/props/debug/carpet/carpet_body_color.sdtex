@@ -1,0 +1,7 @@
+!Texture
+Id: 72080c49-cf72-4e99-b644-27d602cffcfb
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/carpet/carpet_body_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

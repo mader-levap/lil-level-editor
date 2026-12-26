@@ -1,0 +1,7 @@
+!Texture
+Id: 36e782a9-8f95-4fd1-8a5c-1f107de49710
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/carpet/carpet_body_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

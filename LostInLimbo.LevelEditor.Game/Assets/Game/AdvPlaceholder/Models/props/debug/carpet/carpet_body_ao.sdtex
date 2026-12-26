@@ -1,0 +1,6 @@
+!Texture
+Id: 36d6c267-de1c-4cbc-84f3-1bd2a386e39e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/props/debug/carpet/carpet_body_ao.png
+Type: !GrayscaleTextureType {}
