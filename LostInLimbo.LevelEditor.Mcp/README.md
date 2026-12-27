@@ -49,8 +49,8 @@ General hints for the client are in `Inspect/ServerGuide.cs`; the server sends t
 | Kind            | Id                | Notes                                                                                                      |
 |-----------------|-------------------|------------------------------------------------------------------------------------------------------------|
 | `spaces`        | Space id          | Bounds and chunk count.                                                                                    |
-| `areas`         | Area id           | Theme, subtheme, zone, builder and tag strings resolved. `effectiveDegeneration`: its own or the inherited. |
-| `openings`      | Opening id        | Keys of the asset and dressings resolved; no `assetName` = the theme's default.                            |
+| `areas`         | Area id           | Theme, subtheme, zone, builder and tag strings resolved. `effectiveDegeneration`: its own or the inherited. `poiIds`: the graph node's points of interest it realizes. `facades`: outer walls designed as one. |
+| `openings`      | Opening id        | Keys of the asset and dressings resolved; no `assetName` = the theme's default. `passableFrom` `None`: a door that never opens. `frame`, `dressingFrontDepth`, `dressingBackDepth`: how far its frame and dressings reach. |
 | `features`      | Feature id        |                                                                                                            |
 | `passages`      | Passage id        |                                                                                                            |
 | `portals`       | Portal id         |                                                                                                            |
@@ -60,7 +60,7 @@ General hints for the client are in `Inspect/ServerGuide.cs`; the server sends t
 | `strings`       | String id (index) | The map's string table.                                                                                    |
 | `boundaryTypes` | Table index       | Key resolved.                                                                                              |
 | `finishes`      | Table index       | Key resolved, which is the material's.                                                                     |
-| `entityTypes`   | Table index       | Key resolved.                                                                                              |
+| `entityTypes`   | Table index       | Key resolved. `box` is what is drawn, `mapCollisions` what counts when things are placed (empty: the box). |
 
 Kinds may also be written with hyphens or underscores, case ignored (`boundary-types`).
 

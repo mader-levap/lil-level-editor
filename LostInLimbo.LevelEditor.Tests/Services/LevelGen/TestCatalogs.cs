@@ -185,7 +185,7 @@ internal static class TestCatalogs
         },
         [BarKey] = new()
         {
-          Kind = EnThmAssetKind.OpeningPart, Depth = 0.04f, MaterialSlots = [Fixed("body", Concrete)], BoxMin = new Vector3(-0.35f, -0.02f, -0.05f), BoxMax = new Vector3(0.35f, 0.02f, 0.05f),
+          Kind = EnThmAssetKind.OpeningPart, Depth = 0.04f, MaterialSlots = [Fixed("body", Concrete)], Box = new(new Vector3(-0.35f, -0.02f, -0.05f), new Vector3(0.35f, 0.02f, 0.05f)),
         },
         [WindowKey] = Window(0.9f, Vector2.Zero) with
         {
@@ -196,11 +196,11 @@ internal static class TestCatalogs
         [BlindKey] = new() { Kind = EnThmAssetKind.OpeningPart, Depth = 0.01f, MaterialSlots = [Fixed("body", Facade)] },
         [ThresholdKey] = Threshold(FromPiece("back", 0), FromPiece("front", 1)),
         [FrontThresholdKey] = Threshold(FromPiece("front", 1)),
-        [ConcreteThresholdKey] = Threshold(Fixed("body", Concrete)) with { BoxMin = null, BoxMax = null },
+        [ConcreteThresholdKey] = Threshold(Fixed("body", Concrete)) with { Box = null },
         [SeamKey] = Seam(FromPiece("first", 0), FromPiece("second", 1)), [ConcreteSeamKey] = Seam(Fixed("body", Concrete)),
-        [SecondSeamKey] = Seam(FromPiece("second", 1)) with { BoxMin = null, BoxMax = null },
+        [SecondSeamKey] = Seam(FromPiece("second", 1)) with { Box = null },
         [CurtainKey] = Dressing(EnThmAxes.X | EnThmAxes.Z), [ValanceKey] = Dressing(EnThmAxes.X), [LockKey] = Dressing(EnThmAxes.None),
-        [PlateKey] = Dressing(EnThmAxes.X) with { BoxMin = new Vector3(-0.1f, 0.0f, -0.05f), BoxMax = new Vector3(0.1f, 0.01f, 0.05f) },
+        [PlateKey] = Dressing(EnThmAxes.X) with { Box = new(new Vector3(-0.1f, 0.0f, -0.05f), new Vector3(0.1f, 0.01f, 0.05f)) },
         [RampKey] = Feature(Vector3.Zero, new Vector3(2.0f, 4.0f, 0.5f)) with { Light = new ThmLight { Range = 2.0f, Offset = new Vector3(1.0f, 2.0f, 1.0f) } },
         [StairsKey] = Feature(new Vector3(-0.5f, 0.0f, 0.0f), new Vector3(0.5f, 1.0f, 1.0f)), [LadderKey] = Feature(new Vector3(-0.5f, 0.0f, 0.0f), new Vector3(0.5f, 1.0f, 1.0f)),
         [ChairKey] = Entity(), [SpawnKey] = Entity(),
@@ -297,14 +297,14 @@ internal static class TestCatalogs
   /// <summary>A threshold whose box is the gap it is scaled to.</summary>
   private static ThmAsset Threshold(params ThmMaterialSlot[] slots) => new()
   {
-    Kind = EnThmAssetKind.Seam, Stretch = EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z, BoxMin = new Vector3(0.0f, -0.5f, 0.0f), BoxMax = new Vector3(1.0f, 0.5f, 1.0f),
+    Kind = EnThmAssetKind.Seam, Stretch = EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z, Box = new(new Vector3(0.0f, -0.5f, 0.0f), new Vector3(1.0f, 0.5f, 1.0f)),
     MaterialSlots = slots,
   };
 
   /// <summary>A strip along an edge whose box reaches farther to one side.</summary>
   private static ThmAsset Seam(params ThmMaterialSlot[] slots) => new()
   {
-    Kind = EnThmAssetKind.Seam, BoxMin = new Vector3(0.0f, 0.0f, -0.04f), BoxMax = new Vector3(1.0f, 0.02f, 0.06f), MaterialSlots = slots,
+    Kind = EnThmAssetKind.Seam, Box = new(new Vector3(0.0f, 0.0f, -0.04f), new Vector3(1.0f, 0.02f, 0.06f)), MaterialSlots = slots,
   };
 
   /// <summary>A dressing of wood without a box.</summary>
@@ -317,13 +317,13 @@ internal static class TestCatalogs
   /// <summary>A feature of wood that stretches along all axes.</summary>
   private static ThmAsset Feature(Vector3 min, Vector3 max) => new()
   {
-    Kind = EnThmAssetKind.Feature, Stretch = EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z, BoxMin = min, BoxMax = max, MaterialSlots = [Fixed("body", Wood)], Variants = InConcrete,
+    Kind = EnThmAssetKind.Feature, Stretch = EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z, Box = new(min, max), MaterialSlots = [Fixed("body", Wood)], Variants = InConcrete,
   };
 
   /// <summary>A thing of wood with metal parts, half a meter wide.</summary>
   private static ThmAsset Entity() => new()
   {
-    Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Body, BoxMin = new Vector3(-0.25f, -0.25f, 0.0f), BoxMax = new Vector3(0.25f, 0.25f, 0.9f),
+    Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Body, Box = new(new Vector3(-0.25f, -0.25f, 0.0f), new Vector3(0.25f, 0.25f, 0.9f)),
     MaterialSlots = [Fixed("body", Wood), Fixed("metal", Facade)], Variants = InConcrete,
   };
 

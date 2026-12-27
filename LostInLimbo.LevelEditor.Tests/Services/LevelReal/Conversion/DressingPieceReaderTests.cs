@@ -89,8 +89,8 @@ public sealed class DressingPieceReaderTests
     Assert.All(dressings, pair =>
     {
       ThmAsset asset = pair.Value;
-      Assert.True(asset is { BoxMin: not null, BoxMax: not null }, $"{pair.Key} has no box.");
-      (NumVector3 min, NumVector3 max) = (asset.BoxMin.Value, asset.BoxMax.Value);
+      Assert.True(asset.Box != null, $"{pair.Key} has no box.");
+      (NumVector3 min, NumVector3 max) = (asset.Box.Min, asset.Box.Max);
       float frames = assets.Values.Where(other => other.Kind == EnThmAssetKind.Opening && other.Fits!.Openings.Keys.Intersect(asset.Fits!.Dresses).Any())
         .Max(other => other.FrameProtrusion);
       Assert.True(min.Y == 0 && max.Y > frames, $"{pair.Key} reaches from {min.Y} to {max.Y}, the frames to {frames}.");
@@ -115,7 +115,7 @@ public sealed class DressingPieceReaderTests
 
     foreach ((LilPiece broken, ThmAsset with, string expected) in new[]
              {
-               (elsewhere, asset, "not an opening"), (piece with { Variant = 9 }, asset, "look 9"), (piece, asset with { BoxMin = NumVector3.Zero }, "makes no sense"),
+               (elsewhere, asset, "not an opening"), (piece with { Variant = 9 }, asset, "look 9"), (piece, asset with { Box = LilLocalBox.Zero }, "makes no sense"),
              })
     {
       // Act + Assert

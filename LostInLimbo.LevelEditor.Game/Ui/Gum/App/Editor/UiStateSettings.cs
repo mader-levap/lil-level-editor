@@ -38,6 +38,7 @@ public static class UiStateSettings
       DebugOverlayChunkBorders = debugOverlayParts.ChunkBorders,
       DebugOverlayAreas = debugOverlayParts.Areas,
       DebugOverlayReservations = debugOverlayParts.Reservations,
+      DebugOverlayCollisions = debugOverlayParts.Collisions,
       DebugOverlayPois = debugOverlayParts.Pois,
       Realizers = realizers,
       ScreenSpaceAmbientOcclusion = renderingEffects.ScreenSpaceAmbientOcclusion,
@@ -61,7 +62,7 @@ public static class UiStateSettings
   /// Reads the debug overlay parts from saved settings.
   /// </summary>
   /// <param name="settings">Settings section.</param>
-  /// <returns>The saved parts (a part missing from the file is shown).</returns>
+  /// <returns>The saved parts (a part missing from the file is as in <see cref="DebugOverlayParts.Default"/>).</returns>
   /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
   public static DebugOverlayParts RestoreDebugOverlayParts(DatUiSettings settings)
   {
@@ -71,6 +72,7 @@ public static class UiStateSettings
       ChunkBorders = settings.DebugOverlayChunkBorders,
       Areas = settings.DebugOverlayAreas,
       Reservations = settings.DebugOverlayReservations,
+      Collisions = settings.DebugOverlayCollisions,
       Pois = settings.DebugOverlayPois,
     };
   }

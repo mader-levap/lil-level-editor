@@ -28,7 +28,7 @@ public sealed class ViewTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "view", ReadOnly = true), Description(
-    "What the 3D view of the running editor shows: debug overlay and its parts (chunk borders, areas with labels, reservations, " +
+    "What the 3D view of the running editor shows: debug overlay and its parts (chunk borders, areas with labels, reservations, collision boxes, " +
     "points of interest), " +
     "the id of the level's theme catalog, the realizer that draws the level and the realizers to choose from (only those that can draw " +
     "levels of this catalog), screen-space ambient occlusion, and the scene lighting. 'problem' is there only when no level is shown " +
@@ -40,6 +40,7 @@ public sealed class ViewTools
   /// <param name="chunkBorders">Chunk borders in the overlay.</param>
   /// <param name="areas">Areas in the overlay.</param>
   /// <param name="reservations">Reservations in the overlay.</param>
+  /// <param name="collisions">Collision boxes in the overlay.</param>
   /// <param name="pois">Points of interest in the overlay.</param>
   /// <param name="realizer">Realizer.</param>
   /// <param name="screenSpaceAo">Screen-space ambient occlusion.</param>
@@ -55,6 +56,8 @@ public sealed class ViewTools
     [Description("Whether the overlay has chunk borders. Seen only while the overlay is shown, like the other parts.")] bool? chunkBorders = null,
     [Description("Whether the overlay has the bounds of areas, with labels.")] bool? areas = null,
     [Description("Whether the overlay has reservations.")] bool? reservations = null,
+    [Description("Whether the overlay has the boxes that count when things are placed in the level: a red outline around what is solid, a blue " +
+                 "translucent box for space kept clear, such as in front of a toilet. Not what the game collides with.")] bool? collisions = null,
     [Description("Whether the overlay marks points of interest: so far the player spawn point, which is seen nowhere else.")] bool? pois = null,
     [Description("Name of the realizer that draws the level, one of 'realizers' in view. The level is drawn again. The choice " +
                  "is remembered for the level's theme catalog.")] string? realizer = null,
@@ -63,6 +66,6 @@ public sealed class ViewTools
                  "only the level's own lights shine.")] string? sceneLighting = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("set-view", cancellationToken, ("debugOverlay", Text(debugOverlay)), ("chunkBorders", Text(chunkBorders)),
-                 ("areas", Text(areas)), ("reservations", Text(reservations)), ("pois", Text(pois)), ("realizer", realizer),
-                 ("screenSpaceAo", Text(screenSpaceAo)), ("sceneLighting", sceneLighting));
+                 ("areas", Text(areas)), ("reservations", Text(reservations)), ("collisions", Text(collisions)), ("pois", Text(pois)),
+                 ("realizer", realizer), ("screenSpaceAo", Text(screenSpaceAo)), ("sceneLighting", sceneLighting));
 }

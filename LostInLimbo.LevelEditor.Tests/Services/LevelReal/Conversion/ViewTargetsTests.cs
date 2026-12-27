@@ -34,7 +34,7 @@ public sealed class ViewTargetsTests
     var map = new LilMap
     {
       Strings = ["", "test.sofa"],
-      EntityTypes = [new LilEntityType(), new LilEntityType { Id = 1, Key = 1, BoxMin = new NumVector3(-1, -0.4f, 0), BoxMax = new NumVector3(1, 0.4f, 0.8f) }],
+      EntityTypes = [new LilEntityType(), new LilEntityType { Id = 1, Key = 1, Box = new(new NumVector3(-1, -0.4f, 0), new NumVector3(1, 0.4f, 0.8f)) }],
       Entities = [new LilEntity { Id = 1, Type = 1, Position = new NumVector3(5, 6, 0), Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathF.PI / 2) }],
     };
 

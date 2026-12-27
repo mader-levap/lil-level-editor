@@ -21,7 +21,7 @@ internal sealed class FakeLevelRealService : ILevelRealService
   public bool DebugOverlayVisible { get; set; }
 
   /// <inheritdoc />
-  public DebugOverlayParts DebugOverlayParts { get; set; } = DebugOverlayParts.All;
+  public DebugOverlayParts DebugOverlayParts { get; set; } = DebugOverlayParts.Default;
 
   /// <inheritdoc />
   public IReadOnlyList<string> RealizerNames => ["First", "Second one"];

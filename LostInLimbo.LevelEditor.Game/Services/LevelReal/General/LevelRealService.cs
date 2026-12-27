@@ -68,7 +68,7 @@ public interface ILevelRealService
   bool IsInSync { get; }
 
   /// <summary>
-  /// Whether the debug overlay (reservation boxes, chunk boundaries, area bounds and labels, points of
+  /// Whether the debug overlay (reservation and collision boxes, chunk boundaries, area bounds and labels, points of
   /// interest) is shown. False at start.
   /// </summary>
   /// <remarks>
@@ -78,8 +78,8 @@ public interface ILevelRealService
   bool DebugOverlayVisible { get; set; }
 
   /// <summary>
-  /// Which parts of the debug overlay (chunk borders, areas, reservations, points of interest) are shown while it is
-  /// visible. All parts at start.
+  /// Which parts of the debug overlay (chunk borders, areas, reservations, collision boxes, points of interest) are shown while it is
+  /// visible. At start those of <see cref="General.DebugOverlayParts.Default"/>.
   /// </summary>
   /// <remarks>
   /// Set by the view toolbar's overlay parts dropdown. Takes effect at once: the parts of the last build are attached
@@ -185,7 +185,7 @@ public interface ILevelRealService
 /// Hierarchy: <c>Level</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> → piece entities (a chunk entity is the unit
 /// of redrawing, see <see cref="ILevelRealService.Sync"/>); the debug overlay
 /// mirrors it once per part under <c>Level</c> → <c>Debug overlay</c> → <c>Chunk borders</c> / <c>Reservations</c> /
-/// <c>Areas</c> / <c>POIs</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> (areas and POIs: their entities). The overlay is attached only
+/// <c>Collisions</c> / <c>Areas</c> / <c>POIs</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> (collisions, areas and POIs: their entities). The overlay is attached only
 /// while it is visible, each part root only while its part is shown (see <see cref="ILevelRealService.DebugOverlayParts"/>).
 /// </para>
 /// <para>
@@ -208,6 +208,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>Name of the overlay part root holding reservation boxes.</summary>
   private const string ReservationsEntityName = "Reservations";
+
+  /// <summary>Name of the overlay part root holding collision boxes.</summary>
+  private const string CollisionsEntityName = "Collisions";
 
   /// <summary>Name of the overlay part root holding area wireframes.</summary>
   private const string AreasEntityName = "Areas";
@@ -241,10 +244,11 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// </summary>
   /// <param name="Chunks">Chunks drawn (boundary wires).</param>
   /// <param name="Reservations">Reservation boxes drawn.</param>
+  /// <param name="Collisions">Collision boxes drawn.</param>
   /// <param name="Areas">Area wireframes drawn.</param>
   /// <param name="Pois">Points of interest marked.</param>
-  /// <param name="Problems">Reservations and points of interest that could not be read (not drawn).</param>
-  private sealed record OverlayCounts(int Chunks, int Reservations, int Areas, int Pois, IReadOnlyList<string> Problems);
+  /// <param name="Problems">Reservations, collision boxes and points of interest that could not be read (not drawn).</param>
+  private sealed record OverlayCounts(int Chunks, int Reservations, int Collisions, int Areas, int Pois, IReadOnlyList<string> Problems);
 
   /// <summary>Game services; the engine systems are resolved from them on first use.</summary>
   private readonly IServiceRegistry _services;
@@ -286,13 +290,16 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   private Entity? _overlayRoot;
 
   /// <summary>Backing field of <see cref="DebugOverlayParts"/>.</summary>
-  private DebugOverlayParts _debugOverlayParts = DebugOverlayParts.All;
+  private DebugOverlayParts _debugOverlayParts = DebugOverlayParts.Default;
 
   /// <summary>Part root of chunk boundary wires in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
   private Entity? _overlayChunkBorders;
 
   /// <summary>Part root of reservation boxes in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
   private Entity? _overlayReservations;
+
+  /// <summary>Part root of collision boxes in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
+  private Entity? _overlayCollisions;
 
   /// <summary>Part root of area wireframes in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
   private Entity? _overlayAreas;
@@ -566,6 +573,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _overlayRoot = null;
     _overlayChunkBorders = null;
     _overlayReservations = null;
+    _overlayCollisions = null;
     _overlayAreas = null;
     _overlayPois = null;
     _spaceEntities.Clear();
@@ -940,8 +948,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>
   /// Builds the debug overlay of a map: the boundary wires of every chunk a live space has touched, the reservation
   /// boxes (one translucent self-lit box with edge lines per reservation, at its world box), grouped like the pieces,
-  /// the area wireframes and the markers of points of interest, each part under its own part root; sets <see cref="OverlayLabels"/> to the area labels. Attaches it
-  /// to the root only while <see cref="DebugOverlayVisible"/> is true, and each part root to it only while
+  /// the collision boxes, the area wireframes and the markers of points of interest, each part under its own part root; sets
+  /// <see cref="OverlayLabels"/> to the area labels. Attaches it to the root only while <see cref="DebugOverlayVisible"/> is true, and each part root to it only while
   /// <see cref="DebugOverlayParts"/> shows that part. Does not grow the camera bounds.
   /// </summary>
   /// <param name="map">The map.</param>
@@ -955,6 +963,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       _overlayRoot = null;
       _overlayChunkBorders = null;
       _overlayReservations = null;
+      _overlayCollisions = null;
       _overlayAreas = null;
       _overlayPois = null;
     }
@@ -966,10 +975,11 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     OverlayLabels = AreaLabelBuilder.Build(areas);
 
     PoiMarkersResult pois = PoiMarkers.Collect(map);
-    string[] problems = [.. reserved.Problems, .. pois.Problems];
+    CollisionBoxesResult collisions = CollisionBoxes.Collect(map);
+    string[] problems = [.. reserved.Problems, .. collisions.Problems, .. pois.Problems];
 
     // The early, areas-only steps have areas but no chunks yet.
-    if (chunks.Count == 0 && areas.Count == 0 && pois.Markers.Count == 0) return new OverlayCounts(0, 0, 0, 0, problems);
+    if (chunks.Count == 0 && areas.Count == 0 && collisions.Boxes.Count == 0 && pois.Markers.Count == 0) return new OverlayCounts(0, 0, 0, 0, 0, problems);
 
     LevelMeshes meshes = Meshes();
     LevelMaterials materials = Materials();
@@ -982,6 +992,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     var overlay = new Entity(OverlayEntityName);
     var chunkBorders = new Entity(ChunkBordersEntityName);
     var reservations = new Entity(ReservationsEntityName);
+    var collisionBoxes = new Entity(CollisionsEntityName);
     var areaWires = new Entity(AreasEntityName);
     var poiMarkers = new Entity(PoisEntityName);
     foreach (OverlayChunk overlayChunk in chunks)
@@ -1002,17 +1013,43 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       }
     }
 
+    SpawnCollisionBoxes(collisionBoxes, collisions.Boxes, meshes, materials);
     SpawnAreaWireframes(areaWires, areas, meshes, materials);
     SpawnPoiMarkers(poiMarkers, pois.Markers, meshes, materials);
 
     _overlayRoot = overlay;
     _overlayChunkBorders = chunkBorders;
     _overlayReservations = reservations;
+    _overlayCollisions = collisionBoxes;
     _overlayAreas = areaWires;
     _overlayPois = poiMarkers;
     ApplyOverlayParts();
     if (_debugOverlayVisible) Root().AddChild(overlay);
-    return new OverlayCounts(chunks.Count, reserved.Boxes.Count, areas.Count, pois.Markers.Count, problems);
+    return new OverlayCounts(chunks.Count, reserved.Boxes.Count, collisions.Boxes.Count, areas.Count, pois.Markers.Count, problems);
+  }
+
+  /// <summary>
+  /// Spawns the collision boxes under <c>Space {id}</c> of the collisions part root: an outline for a solid one, a translucent box with
+  /// edge lines for one that is kept clear.
+  /// </summary>
+  /// <param name="collisionsRoot">Collisions part root of the overlay.</param>
+  /// <param name="boxes">Boxes from <see cref="CollisionBoxes.Collect"/>.</param>
+  /// <param name="meshes">Shared meshes.</param>
+  /// <param name="materials">Material cache.</param>
+  private static void SpawnCollisionBoxes(Entity collisionsRoot, IReadOnlyList<CollisionBox> boxes, LevelMeshes meshes, LevelMaterials materials)
+  {
+    if (boxes.Count == 0) return;
+    BoundingBox ignoredBounds = BoundingBox.Empty; // the overlay does not take part in camera framing
+    Material solidEdges = materials.Get(EnMaterialKind.Unlit, LevelRealColors.SolidCollision);
+    Material clearEdges = materials.Get(EnMaterialKind.Unlit, LevelRealColors.ClearCollision);
+    Material clearFill = materials.Get(EnMaterialKind.OverlayTranslucent, LevelRealColors.ClearCollision);
+    foreach (CollisionBox collision in boxes)
+    {
+      var entity = new Entity($"{(collision.Clear ? "Clear" : "Solid")} #{collision.EntityId}: {collision.Key}");
+      if (collision.Clear) SpawnOverlayMesh(entity, "Fill", meshes.UnitCube, collision.Box, clearFill, ref ignoredBounds);
+      SpawnOverlayMesh(entity, "Edges", meshes.UnitWireCube, collision.Box, collision.Clear ? clearEdges : solidEdges, ref ignoredBounds);
+      SpaceEntity(collisionsRoot, collision.SpaceId).AddChild(entity);
+    }
   }
 
   /// <summary>
@@ -1072,6 +1109,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     if (_overlayRoot == null) return;
     SetChildAttached(_overlayRoot, _overlayChunkBorders, _debugOverlayParts.ChunkBorders);
     SetChildAttached(_overlayRoot, _overlayReservations, _debugOverlayParts.Reservations);
+    SetChildAttached(_overlayRoot, _overlayCollisions, _debugOverlayParts.Collisions);
     SetChildAttached(_overlayRoot, _overlayAreas, _debugOverlayParts.Areas);
     SetChildAttached(_overlayRoot, _overlayPois, _debugOverlayParts.Pois);
   }
@@ -1178,7 +1216,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     string logMsg = $"LevelReal: {kind} ({_chunkEntities.Count} chunks shown, realizer: {_realizer.Name});"
              + $"\ndrew {drawn};";
     if (unknown != "none" || problems.Count > 0) logMsg += $"\nunknown keys: {unknown}; broken: {problems.Count};";
-    logMsg += $"\noverlay: {overlay.Chunks} chunk(s), {overlay.Reservations} reservation(s), {overlay.Areas} area(s), {overlay.Pois} POI(s)";
+    logMsg += $"\noverlay: {overlay.Chunks} chunk(s), {overlay.Reservations} reservation(s), "
+             + $"{overlay.Collisions} collision box(es), {overlay.Areas} area(s), {overlay.Pois} POI(s)";
     if (overlay.Problems.Count > 0) logMsg += $", {overlay.Problems.Count} broken";
     logMsg += ".";
 

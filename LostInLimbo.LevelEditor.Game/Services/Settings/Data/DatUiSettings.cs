@@ -16,7 +16,7 @@ public sealed record DatUiSettings
   #region Defaults
 
   /// <summary>
-  /// Default instance: no overlay open, debug overlay off with every part of it checked, default realizers, rendering
+  /// Default instance: no overlay open, debug overlay off with every part of it checked but the collision boxes, default realizers, rendering
   /// effects on, daylight.
   /// </summary>
   public static DatUiSettings Default { get; } = new();
@@ -42,6 +42,9 @@ public sealed record DatUiSettings
 
   /// <summary>Whether the debug overlay's reservation boxes were checked in the overlay parts dropdown.</summary>
   public bool DebugOverlayReservations { get; init; } = true;
+
+  /// <summary>Whether the debug overlay's collision boxes were checked in the overlay parts dropdown.</summary>
+  public bool DebugOverlayCollisions { get; init; }
 
   /// <summary>Whether the debug overlay's points of interest were checked in the overlay parts dropdown.</summary>
   public bool DebugOverlayPois { get; init; } = true;

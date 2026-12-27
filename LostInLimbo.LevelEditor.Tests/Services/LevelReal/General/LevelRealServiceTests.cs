@@ -60,16 +60,17 @@ public sealed class LevelRealServiceTests
   }
 
   /// <summary>
-  /// Verifies that every debug overlay part is shown when the service is created.
+  /// Verifies that a new service shows every debug overlay part but the collision boxes.
   /// </summary>
   [Fact]
-  public void DebugOverlayParts_NewService_AllShown()
+  public void DebugOverlayParts_NewService_AllButCollisions()
   {
     // Arrange: A service with an empty registry (no engine systems).
     using var service = new LevelRealService(new ServiceRegistry());
 
-    // Act + Assert: Every part shown.
-    Assert.Equal(DebugOverlayParts.All, service.DebugOverlayParts);
+    // Act + Assert: Only the collision boxes are off.
+    var expected = new DebugOverlayParts { ChunkBorders = true, Areas = true, Reservations = true, Collisions = false, Pois = true };
+    Assert.Equal(expected, service.DebugOverlayParts);
   }
 
   /// <summary>

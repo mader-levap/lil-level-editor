@@ -8,8 +8,8 @@ using NumVector3 = System.Numerics.Vector3;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Boxes of the debug overlay: chunk boundaries and reservation boxes, axis-aligned, for the shared unit cube and unit
-/// wire cube. Engine-free.
+/// Boxes of the debug overlay for the shared unit cube and unit wire cube: chunk boundaries and reservation boxes, axis-aligned, and
+/// collision boxes, turned with their entity. Engine-free.
 /// </summary>
 public static class OverlayLayout
 {
@@ -24,6 +24,12 @@ public static class OverlayLayout
   /// drawn with, meters, centered on its plane, so it stays visible. Also the least extent a shrunk axis keeps.
   /// </summary>
   public const float FlatReservationThickness = 0.01f;
+
+  /// <summary>
+  /// How far the outline of a solid collision box stands off the box, meters, so that its lines are not hidden by the entity itself,
+  /// which usually fills the box.
+  /// </summary>
+  public const float SolidCollisionOffset = 0.005f;
 
   /// <summary>
   /// Box of a chunk (<see cref="LilSpace.ChunkBox"/>).
@@ -71,6 +77,31 @@ public static class OverlayLayout
     (float minZ, float maxZ) = ShrinkAxis(min.Z, max.Z);
     return LocalFrame.ToStrideBox(NumVector3.Zero, NumQuaternion.Identity,
                                   new NumVector3(minX, minY, minZ), new NumVector3(maxX, maxY, maxZ));
+  }
+
+  /// <summary>
+  /// Box of one collision box of an entity. A solid one is <see cref="SolidCollisionOffset"/> larger at the sides and the top, and ends
+  /// as much above its bottom, so that the lines there aren't hidden by the floor. One kept clear is shrunk like a reservation.
+  /// </summary>
+  /// <param name="position">Position of the entity as it is drawn, library frame.</param>
+  /// <param name="rotation">Rotation of the entity as it is drawn, library frame.</param>
+  /// <param name="min">Minimum corner in the entity's local frame.</param>
+  /// <param name="max">Maximum corner in the entity's local frame; above <paramref name="min"/> on every axis.</param>
+  /// <param name="clear">Whether it is space to keep clear.</param>
+  /// <returns>Stride box.</returns>
+  public static LevelBox CollisionBox(NumVector3 position, NumQuaternion rotation, NumVector3 min, NumVector3 max, bool clear)
+  {
+    if (!clear)
+    {
+      var offset = new NumVector3(SolidCollisionOffset);
+      float bottom = Math.Min(min.Z + SolidCollisionOffset, max.Z); // something flat keeps its height above the floor
+      return LocalFrame.ToStrideBox(position, rotation, (min - offset) with { Z = bottom }, max + offset);
+    }
+
+    (float minX, float maxX) = ShrinkAxis(min.X, max.X);
+    (float minY, float maxY) = ShrinkAxis(min.Y, max.Y);
+    (float minZ, float maxZ) = ShrinkAxis(min.Z, max.Z);
+    return LocalFrame.ToStrideBox(position, rotation, new NumVector3(minX, minY, minZ), new NumVector3(maxX, maxY, maxZ));
   }
 
   /// <summary>

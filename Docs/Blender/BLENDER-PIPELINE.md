@@ -181,7 +181,7 @@ All in the asset's own frame: Z up, front at +Y. The details are in `UNDERTAKING
 
 | Kind | Size | Pivot | Notes |
 |------|------|-------|-------|
-| `Entity` | `boxMin` to `boxMax` | origin of the box's numbers | Things stand on `surfaces`: a shelf must be where the catalog says, or books float. |
+| `Entity` | `box`, from `min` to `max` | origin of the box's numbers | Things stand on `surfaces`: a shelf must be where the catalog says, or books float. |
 | `Opening` | `clear` plus `frame`, `depth` deep | lower −X corner of the frame's outline | Never scaled. In front of the wall, a door's sides reach down to the floor. Solid along the outer edge. |
 | `OpeningPart`, moving (leaf) | its box | the hinge (`anchor`) | A piece of its own, so the game can swing it. |
 | `OpeningPart`, handle (tag `t.handle`) | its box | the hinge, like the leaf | One model for both sides of the leaf. Its box is far from the pivot, so that it swings with the leaf. |

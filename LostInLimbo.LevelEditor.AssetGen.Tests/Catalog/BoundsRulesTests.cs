@@ -64,7 +64,7 @@ public class BoundsRulesTests
   [InlineData(EnThmAssetKind.Feature)]
   public void Box_IsTaken(EnThmAssetKind kind) =>
     // Act, Assert
-    AssertBox(new(-1f, -2f, 0f), new(1f, 2f, 3f), false, Find(new ThmAsset { Kind = kind, BoxMin = new(-1f, -2f, 0f), BoxMax = new(1f, 2f, 3f) }));
+    AssertBox(new(-1f, -2f, 0f), new(1f, 2f, 3f), false, Find(new ThmAsset { Kind = kind, Box = new(new(-1f, -2f, 0f), new(1f, 2f, 3f)) }));
 
   /// <summary>In the middle of the wall, an opening's depth is halved by it.</summary>
   [Fact]

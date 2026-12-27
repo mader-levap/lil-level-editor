@@ -44,7 +44,7 @@ public sealed class BoxLayoutTests
     var map = new OpeningMap();
     int[] pieces = map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0), kind: EnOpeningKind.Doorway).Pieces;
     var box = new PieceBox(new NumVector3(0.6f, -0.1f, 1), new NumVector3(0.7f, 0.1f, 1.03f));
-    ThmAsset handle = map.Catalog.Assets.Assets[TestCatalogs.LeafKey] with { Tags = [HandleLayout.Tag], BoxMin = hasBox ? box.Min : null, BoxMax = hasBox ? box.Max : null };
+    ThmAsset handle = map.Catalog.Assets.Assets[TestCatalogs.LeafKey] with { Tags = [HandleLayout.Tag], Box = hasBox ? new(box.Min, box.Max) : null };
 
     // Act
     bool isDrawn = BoxLayout.TryLayout(map.Map, map.Index(), pieces[3], handle, out PieceShape? shape, out string? problem);

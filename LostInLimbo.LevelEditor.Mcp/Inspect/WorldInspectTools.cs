@@ -142,9 +142,12 @@ public sealed class WorldInspectTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "map_objects", ReadOnly = true), Description(
     "Objects of one map list (paged). Areas come with theme/subtheme/zone/builder/tag strings resolved and the degeneration that counts " +
-    "for them (effectiveDegeneration; the area's own only when it sets one), openings with the keys of their asset and dressings (no assetName: " +
-    "the theme's default), entities with the key of their type (also that of their asset, except for reservations), pieces with their asset key, the keys of their materials 0 to 2 " +
-    "(materialNames) and the sides others cover (hiddenSides, along the piece's own axes), table entries with their key. Look up keys of " +
+    "for them (effectiveDegeneration; the area's own only when it sets one), and with poiIds (ids of the graph node's points of interest it realizes) and " +
+    "facades (outer walls that are designed as one), openings with the keys of their asset and dressings (no assetName: " +
+    "the theme's default; passableFrom None: a door that never opens; frame: how far its frame reaches past the clear area; " +
+    "dressingFrontDepth and dressingBackDepth: how far its dressings stand off the wall, meters), entities with the key of their type (also that of their asset, except for reservations), pieces with their asset key, the keys of their materials 0 to 2 " +
+    "(materialNames) and the sides others cover (hiddenSides, along the piece's own axes), table entries with their key; entity types with box (as drawn, relative to the pivot) and " +
+    "mapCollisions (what counts when things are placed; clear: space kept free; empty: the box). Look up keys of " +
     "assets, entity types and materials with catalog_entry. Removed objects (tombstones) are skipped unless asked.")]
   public Task<string> MapObjects(
     [Description("spaces, areas, openings, features, passages, portals, entities, objectLinks, pieces, strings, boundaryTypes, " +

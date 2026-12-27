@@ -193,7 +193,7 @@ public sealed class PlaceholderRealizerTests
     {
       SpaceId = spaceId, Kind = EnFeatureKind.Stairs, Box = new LilBox(new LilPoint(4, 0, 0), new LilPoint(5, 5, 4)), Direction = EnDir.N, Shape = EnFeatureShape.Straight,
     });
-    ushort type = editor.AddEntityType(new LilEntityTypeSpec { Key = TestCatalogs.ChairKey, BoxMin = new NumVector3(-0.25f, -0.25f, 0), BoxMax = new NumVector3(0.25f, 0.25f, 0.9f), Occupancy = EnOccupancy.Body });
+    ushort type = editor.AddEntityType(new LilEntityTypeSpec { Key = TestCatalogs.ChairKey, Box = new(new NumVector3(-0.25f, -0.25f, 0), new NumVector3(0.25f, 0.25f, 0.9f)), Occupancy = EnOccupancy.Body });
     int entity = editor.AddEntity(new LilEntitySpec
     {
       Kind = EnEntityKind.Prop, Type = type, SpaceId = spaceId, Position = new NumVector3(5.5f, 0.5f, 0), Rotation = NumQuaternion.Identity, Anchor = new LilPoint(5, 0, 0), Mount = EnMount.None,

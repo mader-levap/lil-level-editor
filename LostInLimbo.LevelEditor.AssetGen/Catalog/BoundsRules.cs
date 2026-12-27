@@ -35,7 +35,7 @@ public static class BoundsRules
     ArgumentNullException.ThrowIfNull(assets);
 
     problem = null;
-    if (asset is { BoxMin: { } min, BoxMax: { } max }) return new ModelBounds(min, max);
+    if (asset.Box is { } box) return new ModelBounds(box.Min, box.Max);
     ModelBounds? bounds = asset.Kind switch
     {
       EnThmAssetKind.Opening => OfOpening(asset, out problem),

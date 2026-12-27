@@ -22,6 +22,12 @@ public static class LevelRealColors
   /// </summary>
   public static readonly Color Reservation = new(255, 95, 176);
 
+  /// <summary>Color of the outlines of solid collision boxes in the debug overlay: red.</summary>
+  public static readonly Color SolidCollision = new(255, 45, 45);
+
+  /// <summary>Color of collision boxes that are kept clear in the debug overlay, fill and edge lines: blue.</summary>
+  public static readonly Color ClearCollision = new(60, 120, 255);
+
   /// <summary>Color of the debug overlay's marker of the player spawn point: green.</summary>
   public static readonly Color PlayerSpawn = new(60, 220, 60);
 

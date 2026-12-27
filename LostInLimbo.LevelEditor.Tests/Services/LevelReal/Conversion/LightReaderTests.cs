@@ -126,7 +126,7 @@ public sealed class LightReaderTests
     ThmAsset asset = Asset(key);
     asset = asset with
     {
-      BoxMin = hasBox ? new NumVector3(-1, -1, -1) : null, BoxMax = hasBox ? new NumVector3(1, 1, 1) : null, Light = asset.Light! with { Offset = new NumVector3(0, 0, height) },
+      Box = hasBox ? new(new NumVector3(-1, -1, -1), new NumVector3(1, 1, 1)) : null, Light = asset.Light! with { Offset = new NumVector3(0, 0, height) },
     };
 
     // Act: The piece is moved, turned and stretched, which must not matter.
@@ -153,7 +153,7 @@ public sealed class LightReaderTests
   {
     // Arrange
     ThmAsset asset = TestCatalogs.Placeholder().Assets.Assets[key];
-    (NumVector3 min, NumVector3 max) = (asset.BoxMin!.Value, asset.BoxMax!.Value);
+    (NumVector3 min, NumVector3 max) = (asset.Box!.Min, asset.Box.Max);
     NumVector3 expected = (min + max) / 2;
     if (!float.IsNaN(fromTop)) expected.Z = max.Z + fromTop;
     if (!float.IsNaN(fromBottom)) expected.Z = min.Z + fromBottom;

@@ -145,7 +145,7 @@ public sealed class MapObjectBoundsTests
   {
     // Arrange: 3 m long to its right, turned a quarter to the left, so it reaches along +Y.
     _map.Strings.Add("ent.bench");
-    _map.EntityTypes.Add(new LilEntityType { Id = 1, Key = 1, BoxMin = NumVector3.Zero, BoxMax = new NumVector3(3, 1, 2), InnerMax = new NumVector3(3, 1, 2) });
+    _map.EntityTypes.Add(new LilEntityType { Id = 1, Key = 1, Box = new(NumVector3.Zero, new NumVector3(3, 1, 2)), InnerBox = new(NumVector3.Zero, new NumVector3(3, 1, 2)) });
     var entity = new LilEntity
     {
       Id = 1, Type = 1, Position = new NumVector3(10, 20, 30), Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathF.PI / 2),

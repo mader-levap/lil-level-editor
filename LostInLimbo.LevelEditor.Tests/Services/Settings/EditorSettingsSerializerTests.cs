@@ -354,10 +354,11 @@ public sealed class EditorSettingsSerializerTests
   }
 
   /// <summary>
-  /// Verifies that a UI section without debug overlay parts (files from older builds) shows every part.
+  /// Verifies that a UI section without debug overlay parts (files from older builds) shows every part but the
+  /// collision boxes.
   /// </summary>
   [Fact]
-  public void Deserialize_MissingDebugOverlayParts_AllShown()
+  public void Deserialize_MissingDebugOverlayParts_AllButCollisions()
   {
     // Arrange: A UI section written before the parts existed.
     const string json = """{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true } }""";
@@ -365,32 +366,38 @@ public sealed class EditorSettingsSerializerTests
     // Act: Read.
     DatEditorSettings result = EditorSettingsSerializer.Deserialize(json);
 
-    // Assert: Every part on.
+    // Assert: Every part on but the collision boxes.
     Assert.True(result.Ui.DebugOverlayChunkBorders);
     Assert.True(result.Ui.DebugOverlayAreas);
     Assert.True(result.Ui.DebugOverlayReservations);
+    Assert.False(result.Ui.DebugOverlayCollisions);
     Assert.True(result.Ui.DebugOverlayPois);
   }
 
   /// <summary>
-  /// Verifies that debug overlay parts switched off survive a save and a load.
+  /// Verifies that debug overlay parts that aren't at their defaults survive a save and a load.
   /// </summary>
   [Fact]
-  public void SerializeThenDeserialize_DebugOverlayPartsOff_Kept()
+  public void SerializeThenDeserialize_DebugOverlayPartsChanged_Kept()
   {
-    // Arrange: Settings with every part off.
+    // Arrange: Settings with every part off but the collision boxes.
     DatEditorSettings settings = DatEditorSettings.Default with
     {
-      Ui = new DatUiSettings { DebugOverlayChunkBorders = false, DebugOverlayAreas = false, DebugOverlayReservations = false, DebugOverlayPois = false },
+      Ui = new DatUiSettings
+      {
+        DebugOverlayChunkBorders = false, DebugOverlayAreas = false, DebugOverlayReservations = false, DebugOverlayCollisions = true,
+        DebugOverlayPois = false,
+      },
     };
 
     // Act: Write, then read.
     DatEditorSettings result = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(settings));
 
-    // Assert: Every part still off.
+    // Assert: Every part as saved.
     Assert.False(result.Ui.DebugOverlayChunkBorders);
     Assert.False(result.Ui.DebugOverlayAreas);
     Assert.False(result.Ui.DebugOverlayReservations);
+    Assert.True(result.Ui.DebugOverlayCollisions);
     Assert.False(result.Ui.DebugOverlayPois);
   }
 

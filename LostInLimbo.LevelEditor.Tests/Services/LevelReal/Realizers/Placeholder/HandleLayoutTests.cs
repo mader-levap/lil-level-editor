@@ -79,7 +79,7 @@ public sealed class HandleLayoutTests
 
     // Assert: The boxes fit each other, and the depth is that of the box.
     Assert.True(HandleLayout.IsHandle(handle) && !HandleLayout.IsHandle(leaf), "Only the handle has the tag.");
-    (NumVector3 leafMin, NumVector3 leafMax, NumVector3 min, NumVector3 max) = (leaf.BoxMin!.Value, leaf.BoxMax!.Value, handle.BoxMin!.Value, handle.BoxMax!.Value);
+    (NumVector3 leafMin, NumVector3 leafMax, NumVector3 min, NumVector3 max) = (leaf.Box!.Min, leaf.Box.Max, handle.Box!.Min, handle.Box.Max);
     Assert.True(min.X > leafMin.X && max.X < leafMax.X && min.Z > leafMin.Z && max.Z < leafMax.Z, $"{min} to {max} isn't on the leaf.");
     Assert.True(min.Y < leafMin.Y - HandleLayout.LeverDepth && max.Y > leafMax.Y + HandleLayout.LeverDepth, $"{min} to {max} doesn't stick out of the leaf.");
     Assert.Equal(max.Y - min.Y, handle.Depth!.Value, Tolerance);

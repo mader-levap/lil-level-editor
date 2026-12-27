@@ -30,8 +30,7 @@ internal static class TestCatalogs
   public static ThmAsset ChairAsset(params string[] slots) => new()
   {
     Kind = EnThmAssetKind.Entity,
-    BoxMin = new Vector3(-0.25f, -0.25f, 0f),
-    BoxMax = new Vector3(0.25f, 0.25f, 1f),
+    Box = new(new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 1f)),
     Model = ChairModel,
     MaterialSlots = [.. slots.Select(slot => new ThmMaterialSlot { Slot = slot, From = EnThmMaterialSource.Fixed, Material = "test.wood" })],
   };

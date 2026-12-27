@@ -337,6 +337,7 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="ChunkBorders">Whether the overlay has chunk borders.</param>
 /// <param name="Areas">Whether the overlay has areas and their labels.</param>
 /// <param name="Reservations">Whether the overlay has reservations.</param>
+/// <param name="Collisions">Whether the overlay has the boxes entities collide by when things are placed.</param>
 /// <param name="Pois">Whether the overlay has points of interest.</param>
 /// <param name="Realizer">Realizer that draws the level.</param>
 /// <param name="ScreenSpaceAo">Whether screen-space ambient occlusion is on.</param>
@@ -345,8 +346,8 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="Catalog">Id of the level's theme catalog, empty when it has none; without a level, the one picked in the forms.</param>
 /// <param name="Problem">Why no level is shown, although there may be one; null when levels are shown.</param>
 public sealed record DatInspectView(
-  bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, bool Pois, string Realizer, bool ScreenSpaceAo,
-  EnSceneLighting SceneLighting, IReadOnlyList<string> Realizers, string Catalog, string? Problem);
+  bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, bool Collisions, bool Pois, string Realizer,
+  bool ScreenSpaceAo, EnSceneLighting SceneLighting, IReadOnlyList<string> Realizers, string Catalog, string? Problem);
 
 /// <summary>Options in effect.</summary>
 /// <param name="MouseSensitivityX">Multiplier of the horizontal mouse-look speed.</param>

@@ -589,12 +589,12 @@ public sealed class WorldInspectorTests
     editor.SetOwner(space, new LilPoint(0, 0, 0), area);
     ushort tableType = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "table", BoxMin = new NumVector3(-0.4f, -0.3f, 0.0f), BoxMax = new NumVector3(0.4f, 0.3f, 0.75f), Occupancy = EnOccupancy.Body,
+      Key = "table", Box = new(new NumVector3(-0.4f, -0.3f, 0.0f), new NumVector3(0.4f, 0.3f, 0.75f)), Occupancy = EnOccupancy.Body,
       Surfaces = [new LilEntitySurface(new NumVector3(-0.4f, -0.3f, 0.75f), new NumVector3(0.4f, 0.3f, 0.75f))],
     });
     ushort keysType = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "keys", BoxMin = new NumVector3(-0.05f, -0.05f, 0.0f), BoxMax = new NumVector3(0.05f, 0.05f, 0.02f), Occupancy = EnOccupancy.Body,
+      Key = "keys", Box = new(new NumVector3(-0.05f, -0.05f, 0.0f), new NumVector3(0.05f, 0.05f, 0.02f)), Occupancy = EnOccupancy.Body,
       RestFaces = EnRestFaces.Bottom | EnRestFaces.Top,
     });
     int table = editor.AddEntity(new LilEntitySpec

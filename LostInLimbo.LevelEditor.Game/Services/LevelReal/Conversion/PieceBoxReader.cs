@@ -36,13 +36,14 @@ internal static class PieceBoxReader
   {
     box = null;
     problem = null;
-    if (asset.BoxMin == null && asset.BoxMax == null) return true;
-    if (asset.BoxMin is { } min && asset.BoxMax is { } max && IsPositive(max.X - min.X) && IsPositive(max.Y - min.Y) && IsPositive(max.Z - min.Z))
+    if (asset.Box is not { } given) return true;
+    (NumVector3 min, NumVector3 max) = (given.Min, given.Max);
+    if (IsPositive(max.X - min.X) && IsPositive(max.Y - min.Y) && IsPositive(max.Z - min.Z))
     {
       box = new PieceBox(min, max);
       return true;
     }
-    problem = $"the asset's box {asset.BoxMin} to {asset.BoxMax} makes no sense";
+    problem = $"the asset's box {min} to {max} makes no sense";
     return false;
   }
 

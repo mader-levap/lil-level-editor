@@ -98,7 +98,7 @@ public static class LightReader
 
   /// <summary>Whether a point lies in or on the box of an asset that has one.</summary>
   private static bool IsInBox(ThmAsset asset, NumVector3 point) =>
-    asset is { BoxMin: { } min, BoxMax: { } max } && NumVector3.Clamp(point, min, max) == point;
+    asset.Box is { } box && NumVector3.Clamp(point, box.Min, box.Max) == point;
 
   /// <summary>Whether a value is finite and not below 0.</summary>
   private static bool IsAmount(float value) => float.IsFinite(value) && value >= 0.0f;

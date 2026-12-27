@@ -89,7 +89,7 @@ public class AssetCatalogTests
   {
     // Arrange, Act
     AssetCatalog catalog = TestCatalogs.Of(
-      ("a", TestCatalogs.ChairAsset("body")), ("b", TestCatalogs.ChairAsset("seat") with { BoxMax = new Vector3(0.25f, 0.25f, 2f) }));
+      ("a", TestCatalogs.ChairAsset("body")), ("b", TestCatalogs.ChairAsset("seat") with { Box = new(new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 2f)) }));
 
     // Assert
     Assert.Equal(2, Assert.Single(catalog.Models).Problems.Count);

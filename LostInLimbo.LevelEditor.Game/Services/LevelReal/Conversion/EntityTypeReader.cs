@@ -52,14 +52,20 @@ public static class EntityTypeReader
       return false;
     }
 
-    NumVector3 size = type.BoxMax - type.BoxMin;
-    if (!(size.X > 0.0f && size.Y > 0.0f && size.Z > 0.0f))
+    if (type.Box is not { } box) // a damaged file can leave it out
     {
-      problem = $"entity type {typeIndex} has an empty box ({type.BoxMin} to {type.BoxMax})";
+      problem = $"entity type {typeIndex} has no box";
       return false;
     }
 
-    data = new EntityTypeData(type, map.Strings[type.Key], type.BoxMin, type.BoxMax);
+    NumVector3 size = box.Max - box.Min;
+    if (!(size.X > 0.0f && size.Y > 0.0f && size.Z > 0.0f))
+    {
+      problem = $"entity type {typeIndex} has an empty box ({box.Min} to {box.Max})";
+      return false;
+    }
+
+    data = new EntityTypeData(type, map.Strings[type.Key], box.Min, box.Max);
     problem = null;
     return true;
   }

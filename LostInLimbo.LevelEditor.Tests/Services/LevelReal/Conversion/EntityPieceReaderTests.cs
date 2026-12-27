@@ -33,8 +33,7 @@ public sealed class EntityPieceReaderTests
     ushort type = editor.AddEntityType(new LilEntityTypeSpec
     {
       Key = "test.chair",
-      BoxMin = BoxMin,
-      BoxMax = BoxMax,
+      Box = new(BoxMin, BoxMax),
       Occupancy = EnOccupancy.Body,
       Surfaces = surfaces ?? [],
     });

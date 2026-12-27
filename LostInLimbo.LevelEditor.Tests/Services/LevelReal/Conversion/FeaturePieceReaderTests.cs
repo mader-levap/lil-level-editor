@@ -221,7 +221,7 @@ public sealed class FeaturePieceReaderTests
 
     foreach ((LilPiece piece, ThmAsset asset, string expected) in new[]
              {
-               (map.Pieces[0], Stairs with { BoxMin = null, BoxMax = null }, "has no box"), (map.Pieces[0], Stairs with { BoxMax = NumVector3.Zero }, "makes no sense"), (other, Stairs, "look 2"),
+               (map.Pieces[0], Stairs with { Box = null }, "has no box"), (map.Pieces[0], Stairs with { Box = LilLocalBox.Zero }, "makes no sense"), (other, Stairs, "look 2"),
              })
     {
       // Act + Assert

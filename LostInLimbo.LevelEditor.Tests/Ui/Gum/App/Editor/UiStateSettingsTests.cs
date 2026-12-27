@@ -27,7 +27,7 @@ public sealed class UiStateSettingsTests
   public void CaptureThenRestore_KeepsState(EnOverlay overlay, bool debugOverlayVisible)
   {
     // Act: Capture, then restore.
-    DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.All, Realizers,
+    DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.Default, Realizers,
                                                      RenderingEffects.Default, EnSceneLighting.Daylight);
     EnOverlay restored = UiStateSettings.RestoreOverlay(settings);
 
@@ -43,18 +43,23 @@ public sealed class UiStateSettingsTests
   /// <param name="chunkBorders">Chunk borders part.</param>
   /// <param name="areas">Areas part.</param>
   /// <param name="reservations">Reservations part.</param>
+  /// <param name="collisions">Collision boxes part.</param>
   /// <param name="pois">Points of interest part.</param>
   [Theory]
-  [InlineData(true, true, true, true)]
-  [InlineData(false, true, true, true)]
-  [InlineData(true, false, true, true)]
-  [InlineData(true, true, false, true)]
-  [InlineData(true, true, true, false)]
-  [InlineData(false, false, false, false)]
-  public void CaptureThenRestore_KeepsDebugOverlayParts(bool chunkBorders, bool areas, bool reservations, bool pois)
+  [InlineData(true, true, true, true, true)]
+  [InlineData(false, true, true, true, true)]
+  [InlineData(true, false, true, true, true)]
+  [InlineData(true, true, false, true, true)]
+  [InlineData(true, true, true, false, true)]
+  [InlineData(true, true, true, true, false)]
+  [InlineData(false, false, false, false, false)]
+  public void CaptureThenRestore_KeepsDebugOverlayParts(bool chunkBorders, bool areas, bool reservations, bool collisions, bool pois)
   {
     // Arrange: Parts to save.
-    var parts = new DebugOverlayParts { ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations, Pois = pois };
+    var parts = new DebugOverlayParts
+    {
+      ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations, Collisions = collisions, Pois = pois,
+    };
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts, Realizers,
@@ -70,7 +75,7 @@ public sealed class UiStateSettingsTests
   /// </summary>
   [Fact]
   public void Capture_KeepsRealizers() =>
-    Assert.Same(Realizers, UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All, Realizers,
+    Assert.Same(Realizers, UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default, Realizers,
                                                    RenderingEffects.Default, EnSceneLighting.Daylight).Realizers);
 
   /// <summary>
@@ -86,7 +91,7 @@ public sealed class UiStateSettingsTests
     var effects = new RenderingEffects { ScreenSpaceAmbientOcclusion = occlusion };
 
     // Act: Capture, then restore.
-    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All,
+    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default,
                                                      Realizers, effects, EnSceneLighting.Daylight);
     RenderingEffects restored = UiStateSettings.RestoreRenderingEffects(settings);
 
@@ -105,7 +110,7 @@ public sealed class UiStateSettingsTests
   public void CaptureThenRestore_KeepsSceneLighting(EnSceneLighting lighting)
   {
     // Act: Capture, then restore.
-    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.All,
+    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default,
                                                      Realizers, RenderingEffects.Default, lighting);
 
     // Assert: The same one.
@@ -149,7 +154,7 @@ public sealed class UiStateSettingsTests
     DebugOverlayParts restored = UiStateSettings.RestoreDebugOverlayParts(DatUiSettings.Default);
 
     // Assert: Every part shown.
-    Assert.Equal(DebugOverlayParts.All, restored);
+    Assert.Equal(DebugOverlayParts.Default, restored);
   }
 
   /// <summary>

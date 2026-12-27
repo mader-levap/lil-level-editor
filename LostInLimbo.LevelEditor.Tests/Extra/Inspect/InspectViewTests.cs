@@ -45,7 +45,7 @@ public sealed class InspectViewTests
 
     // Assert: All settings as set, and the names of the realizers.
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
-    Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true,"pois":true""" +
+    Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true,"collisions":false,"pois":true""" +
                  ""","realizer":"First","screenSpaceAo":true,"sceneLighting":"Daylight","realizers":["First","Second one"],"catalog":"debug"}""", answer.Json);
   }
 
@@ -66,17 +66,18 @@ public sealed class InspectViewTests
                  JsonDocument.Parse(answer.Json).RootElement.GetProperty("problem").GetString());
   }
 
-  /// <summary>Each parameter with its state after the change; everything else is as before.</summary>
-  public static TheoryData<string, string, bool, bool, bool, bool, bool, string, bool, EnSceneLighting> SingleChanges => new()
+  /// <summary>Each parameter with the state after the change (of the overlay: the names of the parts that are on); all else is as before.</summary>
+  public static TheoryData<string, string, bool, string, string, bool, EnSceneLighting> SingleChanges => new()
   {
-    { "debugOverlay", "true", true, true, true, true, true, "First", true, EnSceneLighting.Daylight },
-    { "chunkBorders", "false", false, false, true, true, true, "First", true, EnSceneLighting.Daylight },
-    { "areas", "false", false, true, false, true, true, "First", true, EnSceneLighting.Daylight },
-    { "reservations", "false", false, true, true, false, true, "First", true, EnSceneLighting.Daylight },
-    { "pois", "false", false, true, true, true, false, "First", true, EnSceneLighting.Daylight },
-    { "realizer", "second ONE", false, true, true, true, true, "Second one", true, EnSceneLighting.Daylight },
-    { "screenSpaceAo", "false", false, true, true, true, true, "First", false, EnSceneLighting.Daylight },
-    { "sceneLighting", "BLOODbox", false, true, true, true, true, "First", true, EnSceneLighting.Bloodbox },
+    { "debugOverlay", "true", true, "chunkBorders areas reservations pois", "First", true, EnSceneLighting.Daylight },
+    { "chunkBorders", "false", false, "areas reservations pois", "First", true, EnSceneLighting.Daylight },
+    { "areas", "false", false, "chunkBorders reservations pois", "First", true, EnSceneLighting.Daylight },
+    { "reservations", "false", false, "chunkBorders areas pois", "First", true, EnSceneLighting.Daylight },
+    { "collisions", "true", false, "chunkBorders areas reservations collisions pois", "First", true, EnSceneLighting.Daylight },
+    { "pois", "false", false, "chunkBorders areas reservations", "First", true, EnSceneLighting.Daylight },
+    { "realizer", "second ONE", false, "chunkBorders areas reservations pois", "Second one", true, EnSceneLighting.Daylight },
+    { "screenSpaceAo", "false", false, "chunkBorders areas reservations pois", "First", false, EnSceneLighting.Daylight },
+    { "sceneLighting", "BLOODbox", false, "chunkBorders areas reservations pois", "First", true, EnSceneLighting.Bloodbox },
   };
 
   /// <summary>
@@ -85,15 +86,22 @@ public sealed class InspectViewTests
   [Theory]
   [MemberData(nameof(SingleChanges))]
   public async Task SetView_OneValue_ChangesOnlyThat(
-    string name, string value, bool overlay, bool chunkBorders, bool areas, bool reservations, bool pois, string realizer, bool ao,
-    EnSceneLighting lighting)
+    string name, string value, bool overlay, string shownParts, string realizer, bool ao, EnSceneLighting lighting)
   {
     // Act
     InspectResponse answer = await _editor.Send(_actions, "set-view", (name, value));
 
     // Assert: The services have it, and the answer is the new state.
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
-    var parts = new DebugOverlayParts { ChunkBorders = chunkBorders, Areas = areas, Reservations = reservations, Pois = pois };
+    string[] shown = shownParts.Split(' ');
+    var parts = new DebugOverlayParts
+    {
+      ChunkBorders = shown.Contains("chunkBorders"),
+      Areas = shown.Contains("areas"),
+      Reservations = shown.Contains("reservations"),
+      Collisions = shown.Contains("collisions"),
+      Pois = shown.Contains("pois"),
+    };
     Assert.Equal((overlay, parts, realizer, ao, lighting), State);
     Assert.Equal(answer.Json, (await _editor.Send(_actions, "view")).Json);
   }
@@ -106,7 +114,10 @@ public sealed class InspectViewTests
   {
     // Arrange: Nothing at its default.
     _editor.LevelReal.DebugOverlayVisible = true;
-    _editor.LevelReal.DebugOverlayParts = new DebugOverlayParts { ChunkBorders = false, Areas = false, Reservations = false, Pois = false };
+    _editor.LevelReal.DebugOverlayParts = new DebugOverlayParts
+    {
+      ChunkBorders = false, Areas = false, Reservations = false, Collisions = true, Pois = false,
+    };
     _editor.LevelReal.SelectedRealizer = "Second one";
     _editor.RenderingEffects.Effects = new RenderingEffects { ScreenSpaceAmbientOcclusion = false };
     _editor.SceneLighting.Lighting = EnSceneLighting.Darkbox;

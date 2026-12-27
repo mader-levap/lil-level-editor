@@ -32,8 +32,7 @@ public sealed class EntityTypeReaderTests
     ushort type = editor.AddEntityType(new LilEntityTypeSpec
     {
       Key = "test.chair",
-      BoxMin = BoxMin,
-      BoxMax = BoxMax,
+      Box = new(BoxMin, BoxMax),
       Occupancy = EnOccupancy.Body,
     });
     return (map, type);
@@ -120,14 +119,14 @@ public sealed class EntityTypeReaderTests
     // Arrange: Corrupt the box after the type was added.
     (LilMap map, ushort type) = BuildMap();
     LilEntityType entityType = map.EntityTypes[type];
-    NumVector3 max = entityType.BoxMax;
-    float Corrupt(float min) => inverted ? min - 1.0f : min;
-    entityType.BoxMax = axis switch
+    (NumVector3 min, NumVector3 max) = (entityType.Box.Min, entityType.Box.Max);
+    float Corrupt(float lower) => inverted ? lower - 1.0f : lower;
+    entityType.Box = new(min, axis switch
     {
-      0 => max with { X = Corrupt(entityType.BoxMin.X) },
-      1 => max with { Y = Corrupt(entityType.BoxMin.Y) },
-      _ => max with { Z = Corrupt(entityType.BoxMin.Z) },
-    };
+      0 => max with { X = Corrupt(min.X) },
+      1 => max with { Y = Corrupt(min.Y) },
+      _ => max with { Z = Corrupt(min.Z) },
+    });
 
     // Act
     bool ok = EntityTypeReader.TryRead(map, EntityId, type, out EntityTypeData? data, out string? problem);
@@ -136,5 +135,24 @@ public sealed class EntityTypeReaderTests
     Assert.False(ok);
     Assert.Null(data);
     Assert.Contains("empty box", problem);
+  }
+
+  /// <summary>
+  /// A type without a box, as a damaged file may hold, is rejected.
+  /// </summary>
+  [Fact]
+  public void TryRead_NoBox_ReportsProblem()
+  {
+    // Arrange: Take the box away after the type was added (null! on purpose: a file isn't bound by nullability).
+    (LilMap map, ushort type) = BuildMap();
+    map.EntityTypes[type].Box = null!;
+
+    // Act
+    bool ok = EntityTypeReader.TryRead(map, EntityId, type, out EntityTypeData? data, out string? problem);
+
+    // Assert: Rejected with a reason.
+    Assert.False(ok);
+    Assert.Null(data);
+    Assert.Contains("no box", problem);
   }
 }

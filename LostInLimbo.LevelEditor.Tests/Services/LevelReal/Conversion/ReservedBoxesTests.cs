@@ -61,8 +61,7 @@ public sealed class ReservedBoxesTests
     public ushort AddType(string key, NumVector3 boxMin, NumVector3 boxMax) => Editor.AddEntityType(new LilEntityTypeSpec
     {
       Key = key,
-      BoxMin = boxMin,
-      BoxMax = boxMax,
+      Box = new(boxMin, boxMax),
       Occupancy = EnOccupancy.Body,
     });
 
@@ -256,7 +255,7 @@ public sealed class ReservedBoxesTests
         entity.Type = (ushort)test.Map.EntityTypes.Count;
         break;
       case 2:
-        test.Map.EntityTypes[door].BoxMax = test.Map.EntityTypes[door].BoxMin;
+        test.Map.EntityTypes[door].Box = LilLocalBox.Zero;
         break;
       default:
         entity.Position = new NumVector3(float.NaN, 0.5f, 0.0f);

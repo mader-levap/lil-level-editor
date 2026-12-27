@@ -27,8 +27,8 @@ public sealed class InspectView : IInspectArea
     InspectRoute.Read(ViewRoute, "What the 3D view shows: debug overlay and its parts, theme catalog of the level, realizer and those to choose from, " +
                                  "screen-space AO, scene lighting, and why no level is shown (problem), if so."),
     InspectRoute.Change(SetViewRoute, $"Changes what the 3D view shows. What isn't given stays. Answers like '{ViewRoute}'.",
-                        EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "pois", "realizer",
-                        "screenSpaceAo", "sceneLighting"),
+                        EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "collisions", "pois",
+                        "realizer", "screenSpaceAo", "sceneLighting"),
   ];
 
   /// <summary>Way to the game thread.</summary>
@@ -84,6 +84,7 @@ public sealed class InspectView : IInspectArea
       ChunkBorders = request.Bool("chunkBorders", parts.ChunkBorders),
       Areas = request.Bool("areas", parts.Areas),
       Reservations = request.Bool("reservations", parts.Reservations),
+      Collisions = request.Bool("collisions", parts.Collisions),
       Pois = request.Bool("pois", parts.Pois),
     };
     string realizer = ReadRealizer(request);
@@ -121,7 +122,8 @@ public sealed class InspectView : IInspectArea
     ILevelRealService level = _host.LevelReal;
     return new DatInspectView(
       level.DebugOverlayVisible, level.DebugOverlayParts.ChunkBorders, level.DebugOverlayParts.Areas, level.DebugOverlayParts.Reservations,
-      level.DebugOverlayParts.Pois, level.SelectedRealizer, _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.SceneLighting.Lighting,
+      level.DebugOverlayParts.Collisions, level.DebugOverlayParts.Pois, level.SelectedRealizer,
+      _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.SceneLighting.Lighting,
       level.RealizerNames, level.CatalogId, LevelGenStatusMessages.CatalogReason(level.Problems));
   }
 }

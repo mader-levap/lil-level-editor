@@ -92,7 +92,7 @@ public sealed class SeamPieceReaderTests
     var (min, max) = (new NumVector3(0, -0.25f, 0), new NumVector3(1, 0.75f, 0.5f));
 
     // Act + Assert
-    Assert.True(SeamPieceReader.TryRead(_map.Map, _map.Map.Pieces[piece], _map.AssetOf(piece) with { BoxMin = min, BoxMax = max }, out SeamPieceData? data, out _), "Refused.");
+    Assert.True(SeamPieceReader.TryRead(_map.Map, _map.Map.Pieces[piece], _map.AssetOf(piece) with { Box = new(min, max) }, out SeamPieceData? data, out _), "Refused.");
     Assert.Equal(new PieceBox(min, max).Scaled(new NumVector3(1, 0.2f, 0.1f)), data.Box);
   }
 

@@ -113,7 +113,7 @@ public sealed class OpeningPieceReaderTests
     (int opening, int[] pieces) = _map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0));
     AddThreshold(opening, TestCatalogs.ThresholdKey);
     ThmAssets assets = _map.Catalog.Assets;
-    ThmAsset raised = assets.Assets[TestCatalogs.ThresholdKey] with { BoxMin = new NumVector3(0, -0.5f, 0.5f) };
+    ThmAsset raised = assets.Assets[TestCatalogs.ThresholdKey] with { Box = new(new NumVector3(0, -0.5f, 0.5f), new NumVector3(1, 0.5f, 1)) };
     ThmCatalog catalog = ThmCatalog.Create(assets with { Assets = new Dictionary<string, ThmAsset>(assets.Assets) { [TestCatalogs.ThresholdKey] = raised } },
                                            _map.Catalog.Degeneration, []);
     _map.Map.Pieces[pieces[0]].Scale = new NumVector3(1, 1, 2);
@@ -138,8 +138,8 @@ public sealed class OpeningPieceReaderTests
       (asset => asset with { FrameProtrusion = 0 }, 0, "flush with the wall"),
       (asset => asset with { FrameProtrusion = 0.01f }, 0.04f, "standing out a little"),
       (asset => asset with { Frame = new LilInset(0.1f, 0.05f, 0.1f, 0.1f) }, 0, "with a lower edge"),
-      (asset => asset with { BoxMin = NumVector3.Zero, BoxMax = NumVector3.One }, 0, "with a box"),
-      (asset => asset with { BoxMin = NumVector3.Zero, BoxMax = NumVector3.One, MaterialSlots = [TestCatalogs.Fixed("glass", TestCatalogs.Wood)] }, 0, "with a box and glass"),
+      (asset => asset with { Box = new(NumVector3.Zero, NumVector3.One) }, 0, "with a box"),
+      (asset => asset with { Box = new(NumVector3.Zero, NumVector3.One), MaterialSlots = [TestCatalogs.Fixed("glass", TestCatalogs.Wood)] }, 0, "with a box and glass"),
       (asset => asset with { Place = EnOpeningPlace.Middle, Depth = 0.2f }, 0, "in the middle, as deep as the wall"),
       (asset => asset with { Place = EnOpeningPlace.Middle, Depth = 0.24f }, 0.04f, "in the middle, deeper than the wall"),
     ];
@@ -255,8 +255,8 @@ public sealed class OpeningPieceReaderTests
       (Nothing, asset => asset with { Depth = null }, "depth"),
       (Nothing, asset => asset with { Depth = float.NaN }, "depth"),
       (Nothing, asset => asset with { FrameProtrusion = float.PositiveInfinity }, "protrusion"),
-      (Nothing, asset => asset with { BoxMin = NumVector3.Zero }, "box"),
-      (Nothing, asset => asset with { BoxMin = NumVector3.Zero, BoxMax = NumVector3.UnitX }, "box"),
+      (Nothing, asset => asset with { Box = LilLocalBox.Zero }, "box"),
+      (Nothing, asset => asset with { Box = new(NumVector3.Zero, NumVector3.UnitX) }, "box"),
     ];
 
     foreach ((Action<LilPiece> spoil, Func<ThmAsset, ThmAsset> change, string expected) in cases)

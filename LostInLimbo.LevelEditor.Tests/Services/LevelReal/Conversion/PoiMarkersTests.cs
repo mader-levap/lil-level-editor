@@ -33,8 +33,7 @@ public sealed class PoiMarkersTests
     ushort type = editor.AddEntityType(new LilEntityTypeSpec
     {
       Key = Key,
-      BoxMin = new NumVector3(-0.3f, -0.3f, 0.0f),
-      BoxMax = new NumVector3(0.3f, 0.3f, 1.8f),
+      Box = new(new NumVector3(-0.3f, -0.3f, 0.0f), new NumVector3(0.3f, 0.3f, 1.8f)),
       Occupancy = EnOccupancy.Body,
     });
     int areaId = editor.AddArea(new LilAreaSpec { SpaceId = spaceId });

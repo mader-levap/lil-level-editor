@@ -119,7 +119,7 @@ public sealed class UnknownPieceLayoutTests
     // Arrange: A thing on the ceiling, whose pivot is at its top, a quarter turn around Z.
     var editor = new LevelMapEditor(new LilMap(), 1L);
     int space = editor.AddSpace();
-    ushort type = editor.AddEntityType(new LilEntityTypeSpec { Key = "test.unknown", BoxMin = new NumVector3(-0.1f, -0.2f, -0.6f), BoxMax = new NumVector3(0.1f, 0.4f, 0), Occupancy = EnOccupancy.Body });
+    ushort type = editor.AddEntityType(new LilEntityTypeSpec { Key = "test.unknown", Box = new(new NumVector3(-0.1f, -0.2f, -0.6f), new NumVector3(0.1f, 0.4f, 0)), Occupancy = EnOccupancy.Body });
     editor.FillOwners(space, new LilBox(new LilPoint(-1, -1, -1), new LilPoint(2, 2, 2)), editor.AddArea(new LilAreaSpec { SpaceId = space }));
     NumQuaternion rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathF.PI / 2);
     int entity = editor.AddEntity(new LilEntitySpec { Kind = EnEntityKind.Prop, Type = type, SpaceId = space, Position = new NumVector3(0.5f), Rotation = rotation, Anchor = default, Mount = EnMount.None });

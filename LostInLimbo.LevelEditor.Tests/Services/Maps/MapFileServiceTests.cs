@@ -205,7 +205,7 @@ public sealed class MapFileServiceTests : IDisposable
   {
     // Arrange: A map paused before its first step, once with a sound catalog, once with a faulty tag in an asset, once with none.
     string path = Path.Combine(_root, "level.lilmap");
-    var changed = ($"\"tags\":[\"{TestCatalogs.EveryTag}\"],\"boxMin\"", $"\"tags\":[\"{TestCatalogs.EveryTag.Replace('.', '-')}\"],\"boxMin\"");
+    var changed = ($"\"tags\":[\"{TestCatalogs.EveryTag}\"],\"box\"", $"\"tags\":[\"{TestCatalogs.EveryTag.Replace('.', '-')}\"],\"box\"");
     var sound = new LilWorld { Meta = { Catalog = GeneratedWorld.Value.Meta.Catalog } };
     var faulty = new LilWorld { Meta = { Catalog = TestCatalogs.Broken(TestCatalogs.Themed(), changed) } };
 
