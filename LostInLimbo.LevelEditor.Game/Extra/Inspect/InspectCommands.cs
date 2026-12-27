@@ -71,7 +71,7 @@ public sealed class InspectCommands : IInspectArea
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
     Command(StartRoute, "Generates a level, or continues a paused run to its end. Given values are written into the forms first " +
-            $"(graphBuilder 'auto': no override). 'then' (pause or stop) follows after 'afterMs' (0 to {MaxFollowUpDelayMs}).",
+            $"(graphBuilder or 'start...' 'auto': left to the library). 'then' (pause or stop) follows after 'afterMs' (0 to {MaxFollowUpDelayMs}).",
             [.. InspectForms.Parameters, "then", "afterMs", "wait"]),
     Command(StepRoute, "Makes one generation step; a new run starts when none is paused.", [.. InspectForms.Parameters, "wait"]),
     Command(PauseRoute, "Pauses the running run.", "wait"),

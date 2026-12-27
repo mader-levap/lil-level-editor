@@ -51,6 +51,9 @@ public sealed class LevelMeshes : IDisposable
   /// <summary>Unit capsule; null until first requested.</summary>
   private Model? _unitCapsule;
 
+  /// <summary>Unit sphere; null until first requested.</summary>
+  private Model? _unitSphere;
+
   /// <summary>Unit cylinder; null until first requested.</summary>
   private Model? _unitCylinder;
 
@@ -185,6 +188,20 @@ public sealed class LevelMeshes : IDisposable
   }
 
   /// <summary>
+  /// Unit sphere: diameter 1, centered on its origin; one material slot (index 0).
+  /// </summary>
+  /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
+  public Model UnitSphere
+  {
+    get
+    {
+      ObjectDisposedException.ThrowIf(_disposed, this);
+      _unitSphere ??= Generate(new SphereProceduralModel { Radius = UnitRadius });
+      return _unitSphere;
+    }
+  }
+
+  /// <summary>
   /// Unit cylinder: diameter 1, height 1 along Y, centered on its origin; one material slot (index 0).
   /// </summary>
   /// <exception cref="ObjectDisposedException">The mesh set was disposed.</exception>
@@ -301,6 +318,7 @@ public sealed class LevelMeshes : IDisposable
     _unitCubeByAxis = null;
     _unitPane = null;
     _unitCapsule = null;
+    _unitSphere = null;
     _unitCylinder = null;
     _unitCone = null;
     _unitWireCube = null;

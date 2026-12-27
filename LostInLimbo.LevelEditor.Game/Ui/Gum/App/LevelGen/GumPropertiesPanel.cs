@@ -51,6 +51,9 @@ public sealed class GumPropertiesPanel(ICatalogLibrary catalogs)
   /// <summary>Many-themes check box.</summary>
   private CheckBox? _manyThemesBox;
 
+  /// <summary>Raised after another theme catalog was picked in the form.</summary>
+  public event EventHandler? CatalogPicked;
+
   /// <summary>
   /// Text of the seed box (null before <see cref="Build"/>). Setting it before the form is
   /// built does nothing.
@@ -185,7 +188,9 @@ public sealed class GumPropertiesPanel(ICatalogLibrary catalogs)
   private void OnCatalogPicked()
   {
     int index = _catalogBox?.SelectedIndex ?? -1;
-    if (index >= 0 && index < catalogs.Sources.Count) catalogs.Select(catalogs.Sources[index].Id);
+    if (index < 0 || index >= catalogs.Sources.Count) return;
+    catalogs.Select(catalogs.Sources[index].Id);
+    CatalogPicked?.Invoke(this, EventArgs.Empty);
   }
 
   /// <summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LostInLimbo.LevelEditor.Services.Options.Data;
@@ -47,7 +48,7 @@ public static class EditorSettingsSerializer
   /// <returns>JSON text.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
   /// <exception cref="ArgumentException">
-  /// The level generation or UI section is null, or the properties or the configuration form are invalid.
+  /// The level generation or UI section is null, or the properties, the configuration form or the start form are invalid.
   /// </exception>
   public static string Serialize(DatEditorSettings settings)
   {
@@ -122,6 +123,7 @@ public static class EditorSettingsSerializer
         Catalog = ReadSection(levelGen, "levelGen.", "catalog", DatLevelGenSettings.Default.Catalog, problems),
         Properties = ReadSection(levelGen, "levelGen.", "properties", PropMain.Default, problems, FindProblem),
         Configuration = ReadSection(levelGen, "levelGen.", "configuration", DatConfigFormSettings.Default, problems, FindProblem),
+        Start = ReadSection(levelGen, "levelGen.", "start", DatStartFormSettings.Default, problems, FindProblem),
       },
       Ui = ReadSection(root, "", "ui", DatUiSettings.Default, problems),
       Options = new DatOptions
@@ -248,7 +250,7 @@ public static class EditorSettingsSerializer
   /// </summary>
   /// <param name="settings">Settings to check.</param>
   /// <exception cref="ArgumentException">
-  /// The level generation or UI section is null, or the properties or the configuration form are invalid.
+  /// The level generation or UI section is null, or the properties, the configuration form or the start form are invalid.
   /// </exception>
   private static void Validate(DatEditorSettings settings)
   {
@@ -257,12 +259,15 @@ public static class EditorSettingsSerializer
     if (levelGen.Catalog == null) throw new ArgumentException("The saved theme catalog must not be null.", nameof(settings));
     if (levelGen.Properties == null) throw new ArgumentException("Saved properties must not be null.", nameof(settings));
     if (levelGen.Configuration == null) throw new ArgumentException("Saved configuration form must not be null.", nameof(settings));
+    if (levelGen.Start == null) throw new ArgumentException("Saved start form must not be null.", nameof(settings));
     if (settings.Ui == null) throw new ArgumentException("UI settings must not be null.", nameof(settings));
 
     if (FindProblem(levelGen.Properties) is { } propertiesProblem)
       throw new ArgumentException($"Saved properties are invalid: {propertiesProblem}", nameof(settings));
     if (FindProblem(levelGen.Configuration) is { } configurationProblem)
       throw new ArgumentException($"Saved configuration form is invalid: {configurationProblem}", nameof(settings));
+    if (FindProblem(levelGen.Start) is { } startProblem)
+      throw new ArgumentException($"Saved start form is invalid: {startProblem}", nameof(settings));
   }
 
   /// <summary>
@@ -294,6 +299,19 @@ public static class EditorSettingsSerializer
   /// <returns>Reason; null when it is fine.</returns>
   private static string? FindProblem(DatConfigFormSettings configuration) =>
     Enum.IsDefined(configuration.GraphBuilder) ? null : $"unknown graph builder {configuration.GraphBuilder}";
+
+  /// <summary>
+  /// Tells why a saved start form cannot be used. Whether its texts mean something doesn't matter: they are kept as typed.
+  /// </summary>
+  /// <param name="start">Form state to check.</param>
+  /// <returns>Reason; null when it is fine.</returns>
+  private static string? FindProblem(DatStartFormSettings start)
+  {
+    if (!Enum.IsDefined(start.Graph)) return $"unknown graph choice {start.Graph}";
+    // A null in the file gets past the type.
+    string?[] texts = [start.Builder, start.Size, start.Theme, start.Subtheme, start.Zone, start.Tags];
+    return texts.Contains(null) ? "a text is missing" : null;
+  }
 
   #endregion
 }

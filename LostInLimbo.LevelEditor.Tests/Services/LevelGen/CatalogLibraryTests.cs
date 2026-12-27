@@ -9,7 +9,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 public sealed class CatalogLibraryTests
 {
   /// <summary>Two catalogs.</summary>
-  private static readonly ThemeCatalogSource[] TwoSources = [new("one", "First one", "One"), new("two", "Second one", "Two")];
+  private static readonly ThemeCatalogSource[] TwoSources = [new("one", "First one", "One", [StartForm.LibraryBuilder]), new("two", "Second one", "Two", [StartForm.LibraryBuilder])];
 
   /// <summary>Catalogs read, in order.</summary>
   private readonly List<ThemeCatalogSource> _reads = [];
@@ -104,5 +104,5 @@ public sealed class CatalogLibraryTests
   [InlineData]
   [InlineData("one", "ONE")]
   public void Constructor_BadList_Throws(params string[] ids) => Assert.Throws<ArgumentException>(
-    () => new CatalogLibrary([.. ids.Select(id => new ThemeCatalogSource(id, id, id))], _ => LoadedCatalog.Unusable(["Broken."])));
+    () => new CatalogLibrary([.. ids.Select(id => new ThemeCatalogSource(id, id, id, [StartForm.LibraryBuilder]))], _ => LoadedCatalog.Unusable(["Broken."])));
 }

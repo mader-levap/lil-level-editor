@@ -45,7 +45,7 @@ lil-level-editor/
 │     └ Game/                             - Images drawn in the 3D level and the theme catalogs (`<folder>/Catalog/`), loaded directly as PNG and JSON files (not Stride assets).
 │  └ Services/                            - Services.
 │     ├ Effects/                          - Effects on the finished 3D image (screen-space ambient occlusion), set on the compositor from code.
-│     ├ LevelGen/                         - Generation runs, and the theme catalogs for new levels (ThemeCatalogs lists them, the first is the default).
+│     ├ LevelGen/                         - Generation runs, what they start with (StartForm), and the theme catalogs for new levels (ThemeCatalogs lists them with their builders, the first is the default).
 │     ├ LevelReal/                        - Level realization: turns the generated world into entities.
 │     │  ├ General/                       - The service: syncing, partial redraws, debug overlay, camera framing, choice of realizer.
 │     │  ├ Conversion/                    - Level data to Stride coordinates and layouts; no graphics device needed.

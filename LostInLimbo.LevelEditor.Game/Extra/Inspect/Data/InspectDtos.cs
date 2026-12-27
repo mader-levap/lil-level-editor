@@ -321,12 +321,27 @@ public sealed record DatInspectFollowUp(string Command, bool Done, string? Reaso
 /// <param name="ManyThemes">Whether the map may use different themes.</param>
 /// <param name="GraphBuilder">Graph builder the configuration override picks; <c>auto</c> when it is switched off.</param>
 /// <param name="Catalog">Id of the theme catalog.</param>
+/// <param name="StartBuilder">Map builder the map starts with; <c>auto</c>, here and below, for what is left to the library or the first of the catalog.</param>
+/// <param name="StartSize">Size in cells, as typed.</param>
+/// <param name="StartTheme">Key of the theme.</param>
+/// <param name="StartSubtheme">Key of the subtheme.</param>
+/// <param name="StartZone">Key of the zone.</param>
+/// <param name="StartTags">Tags, as typed.</param>
+/// <param name="StartGraph">Whether the level graph decides about the map: <c>yes</c>, <c>no</c> or <c>auto</c>.</param>
 /// <param name="Difficulties">Difficulties to choose from.</param>
 /// <param name="GraphBuilders">Graph builders to choose from.</param>
 /// <param name="Catalogs">Theme catalogs to choose from.</param>
+/// <param name="StartBuilders">Map builders to choose from for the picked theme catalog.</param>
+/// <param name="StartThemes">Themes to choose from.</param>
+/// <param name="StartSubthemes">Subthemes of the picked theme to choose from.</param>
+/// <param name="StartZones">Zones to choose from, those the picked theme and subtheme allow.</param>
+/// <param name="StartGraphs">Values of <paramref name="StartGraph"/> to choose from.</param>
 public sealed record DatInspectForms(
   bool CanChange, string? Seed, bool RandomSeed, int Difficulty, bool ManyThemes, string GraphBuilder, string Catalog,
-  IReadOnlyList<DifficultyPreset> Difficulties, IReadOnlyList<string> GraphBuilders, IReadOnlyList<ThemeCatalogSource> Catalogs);
+  string StartBuilder, string StartSize, string StartTheme, string StartSubtheme, string StartZone, string StartTags, string StartGraph,
+  IReadOnlyList<DifficultyPreset> Difficulties, IReadOnlyList<string> GraphBuilders, IReadOnlyList<ThemeCatalogSource> Catalogs,
+  IReadOnlyList<string> StartBuilders, IReadOnlyList<string> StartThemes, IReadOnlyList<string> StartSubthemes, IReadOnlyList<string> StartZones,
+  IReadOnlyList<string> StartGraphs);
 
 /// <summary>Result of clearing the status log.</summary>
 /// <param name="Removed">Number of lines removed.</param>

@@ -228,19 +228,18 @@ public sealed class AdvPlaceholderModelTests
   /// <summary>
   /// A model that can't be used is told once per level, and the piece is drawn as before.
   /// </summary>
-  /// <param name="slots">Slots of the model; null when it doesn't exist.</param>
+  /// <param name="slots">Slots of the model.</param>
   /// <param name="size">Its size, meters.</param>
   /// <param name="reason">Part of the warning.</param>
   [Theory]
-  [InlineData(null, 0.4f, "no Stride asset")]
   [InlineData(1, 0.4f, "slot")]
   [InlineData(2, 0.6f, "sticks out")]
-  public void RealizePiece_UnusableModel_DrawnAsBeforeWithOneWarning(int? slots, float size, string reason)
+  public void RealizePiece_UnusableModel_DrawnAsBeforeWithOneWarning(int slots, float size, string reason)
   {
     // Arrange
     LilMap map = EntityPieceReaderTests.BuildMap().Map;
     ThmCatalog catalog = WithModel(TestCatalogs.ChairKey);
-    if (slots is { } count) AddModel(count, size);
+    AddModel(slots, size);
 
     // Act: Two pieces of the level.
     AssertDrawnAsBefore(catalog, map, TestCatalogs.ChairKey);
@@ -254,6 +253,46 @@ public sealed class AdvPlaceholderModelTests
     _realizer.Clear();
     AssertDrawnAsBefore(catalog, map, TestCatalogs.ChairKey);
     Assert.Equal(2, _warnings.Count);
+  }
+
+  /// <summary>
+  /// Models that don't exist are told at the end of a draw, in one line for all, and again only when a later draw needs more. The
+  /// pieces are drawn as before.
+  /// </summary>
+  [Fact]
+  public void FinishDraw_MissingModels_OneLineWithTheirNumber()
+  {
+    // Arrange: Two things with models that nobody has made yet.
+    ThmCatalog catalog = TestCatalogs.Surfaces();
+    var assets = new Dictionary<string, ThmAsset>(catalog.Assets.Assets);
+    assets[TestCatalogs.ChairKey] = assets[TestCatalogs.ChairKey] with { Model = "props/chair" };
+    assets[TestCatalogs.LampKey] = assets[TestCatalogs.LampKey] with { Model = "props/lamp" };
+    catalog = ThmCatalog.Create(catalog.Assets with { Assets = assets }, new ThmDegeneration(), []);
+    LilMap map = EntityPieceReaderTests.BuildMap().Map;
+
+    // Act: The same thing twice.
+    AssertDrawnAsBefore(catalog, map, TestCatalogs.ChairKey);
+    AssertDrawnAsBefore(catalog, map, TestCatalogs.ChairKey);
+
+    // Assert: Nothing before the draw ends, then one line; nothing new, nothing told.
+    Assert.Empty(_warnings);
+    _realizer.FinishDraw(null, false);
+    _realizer.FinishDraw(null, false);
+    Assert.StartsWith("1 model(s)", Assert.Single(_warnings));
+    Assert.Contains("Game/AdvPlaceholder/Models/props/chair/chair", _warnings[0]);
+
+    // Act + Assert: A later draw needs another one.
+    AssertDrawnAsBefore(catalog, map, TestCatalogs.LampKey);
+    AssertDrawnAsBefore(catalog, map, TestCatalogs.ChairKey);
+    _realizer.FinishDraw(null, false);
+    Assert.Equal(2, _warnings.Count);
+    Assert.StartsWith("2 model(s)", _warnings[1]);
+
+    // Act + Assert: The next level counts afresh.
+    _realizer.Clear();
+    AssertDrawnAsBefore(catalog, map, TestCatalogs.LampKey);
+    _realizer.FinishDraw(null, false);
+    Assert.StartsWith("1 model(s)", _warnings[2]);
   }
 
   /// <summary>

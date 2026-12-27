@@ -2,6 +2,7 @@ using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
+using LostInLimbo.LevelGen.Data.Config.Map;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 
@@ -91,6 +92,26 @@ public sealed class LevelGenConfigOverridesTests
     // Assert: OneNode, valid.
     Assert.Equal(EnGraphBuilder.OneNode, result.Graph.GraphBuilder.Builder);
     result.Graph.GraphBuilder.Validate();
+  }
+
+  /// <summary>
+  /// A start replaces the generated one and nothing else, with a forced graph builder or without.
+  /// </summary>
+  [Theory]
+  [InlineData(null)]
+  [InlineData(EnGraphBuilder.OneNode)]
+  public void Apply_Start_ReplacesOnlyTheStart(EnGraphBuilder? builder)
+  {
+    // Arrange
+    CnfLevelGeneration config = ConfigWith(new CnfGraphBuilder { Builder = EnGraphBuilder.Linear, CnfLinear = CnfGraphBuilderLinear.Default });
+    var start = new CnfMapStart { Builder = "room.toilet", Tags = ["m.grand"] };
+
+    // Act
+    CnfLevelGeneration result = new LevelGenConfigOverrides(builder, start).Apply(config);
+
+    // Assert
+    Assert.Equal(start, result.Map.Start);
+    Assert.Equal(new LevelGenConfigOverrides(builder).Apply(config), result with { Map = result.Map with { Start = config.Map.Start } });
   }
 
   /// <summary>

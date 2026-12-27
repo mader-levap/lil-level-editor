@@ -83,13 +83,16 @@ public sealed class SurfacePatternsTests
     Assert.Equal(["StairsEdge.png", "PaintedRung.png"], PartPatterns.Select(pattern => pattern.File));
 
   /// <summary>
-  /// The materials of the editor's own catalog ask for nothing that doesn't exist.
+  /// The materials of the editor's own catalogs ask for nothing that doesn't exist.
   /// </summary>
-  [Fact]
-  public void ProblemOf_OwnCatalog_None()
+  /// <param name="id">Id of the catalog.</param>
+  [Theory]
+  [InlineData(ThemeCatalogs.PlaceholderId)]
+  [InlineData(ThemeCatalogs.HomeId)]
+  public void ProblemOf_OwnCatalog_None(string id)
   {
     // Arrange
-    ThmCatalog? catalog = CatalogFiles.Load(ThemeCatalogs.All[0]).Catalog;
+    ThmCatalog? catalog = CatalogFiles.Load(ThemeCatalogs.Find(id)!).Catalog;
 
     // Act + Assert
     Assert.NotNull(catalog);

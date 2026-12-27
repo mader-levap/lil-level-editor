@@ -141,10 +141,12 @@ public sealed class InspectCommandsTests : IDisposable
   public async Task Inputs_AllGiven_ReachTheControl()
   {
     // Act: Spaces are part of a seed; names ignore case.
-    Ok(await Pump(Send("generation/start", ("seed", " mordor "), ("difficulty", "15"), ("manythemes", "true"), ("graphBuilder", "linear"))));
+    Ok(await Pump(Send("generation/start", ("seed", " mordor "), ("difficulty", "15"), ("manythemes", "true"), ("graphBuilder", "linear"),
+                              ("startBuilder", "second"), ("startZone", "auto"))));
 
     // Assert: Every input, the seed with its spaces.
-    Assert.Equal(new LevelGenCommandInputs(" mordor ", 15, true, new LevelGenConfigOverrides(EnGraphBuilder.Linear)), Control.LastInputs);
+    Assert.Equal(new LevelGenCommandInputs(" mordor ", 15, true, new LevelGenConfigOverrides(EnGraphBuilder.Linear),
+                                           Start: new LevelGenStartInputs("second", Zone: "")), Control.LastInputs);
   }
 
   /// <summary>

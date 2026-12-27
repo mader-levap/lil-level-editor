@@ -20,6 +20,10 @@ public sealed class EditorSettingsSerializerTests
       Catalog = "production",
       Properties = PropMain.Default with { TextSeed = "mordor", Difficulty = 10, ManyThemes = true },
       Configuration = new DatConfigFormSettings { Active = true, GraphBuilder = EnGraphBuilder.Linear },
+      Start = new DatStartFormSettings
+      {
+        Builder = "room.toilet", Size = "4 x ", Theme = "home", Subtheme = "block", Zone = "toilet", Tags = "m.grand,", Graph = EnStartGraph.No,
+      },
     },
     Ui = new DatUiSettings { OpenOverlay = "LevelInfo", DebugOverlayVisible = true },
     Options = DatOptions.Default with
@@ -88,6 +92,7 @@ public sealed class EditorSettingsSerializerTests
     // Assert: Seed read, everything else at defaults.
     Assert.Equal(PropMain.Default with { TextSeed = "x" }, result.LevelGen.Properties);
     Assert.Equal(DatConfigFormSettings.Default, result.LevelGen.Configuration);
+    Assert.Equal(DatStartFormSettings.Default, result.LevelGen.Start);
     Assert.Equal(DatUiSettings.Default, result.Ui);
     Assert.Equal(DatOptions.Default, result.Options);
   }
@@ -590,6 +595,7 @@ public sealed class EditorSettingsSerializerTests
   {
     "levelGen" => Sample with { LevelGen = DatLevelGenSettings.Default },
     "levelGen.properties" => Sample with { LevelGen = Sample.LevelGen with { Properties = PropMain.Default } },
+    "levelGen.start" => Sample with { LevelGen = Sample.LevelGen with { Start = DatStartFormSettings.Default } },
     "levelGen.configuration" => Sample with { LevelGen = Sample.LevelGen with { Configuration = DatConfigFormSettings.Default } },
     "ui" => Sample with { Ui = DatUiSettings.Default },
     "options" => Sample with { Options = DatOptions.Default },
@@ -616,6 +622,9 @@ public sealed class EditorSettingsSerializerTests
   [InlineData("levelGen.properties.difficulty", "\"hard\"", "levelGen.properties", "levelGen.properties.difficulty")]
   [InlineData("levelGen.configuration.graphBuilder", "\"Nope\"", "levelGen.configuration", "levelGen.configuration.graphBuilder")]
   [InlineData("levelGen.configuration.graphBuilder", "1", "levelGen.configuration", "levelGen.configuration.graphBuilder")]
+  [InlineData("levelGen.start.graph", "\"maybe\"", "levelGen.start", "levelGen.start.graph")]
+  [InlineData("levelGen.start.size", "5", "levelGen.start", "levelGen.start.size")]
+  [InlineData("levelGen.start.tags", "null", "levelGen.start", "levelGen.start")]
   [InlineData("ui.debugOverlayVisible", "\"yes\"", "ui", "ui.debugOverlayVisible")]
   [InlineData("window.x", "1.5", "window", "window.x")]
   [InlineData("camera.position.x", "\"left\"", "camera", "camera.position.x")]

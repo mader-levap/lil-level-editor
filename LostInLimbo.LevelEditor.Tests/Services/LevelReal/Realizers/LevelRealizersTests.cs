@@ -32,12 +32,13 @@ public sealed class LevelRealizersTests
   }
 
   /// <summary>
-  /// Levels of the placeholder catalog can be drawn by both placeholders; those of an unknown catalog, or of none, as plain boxes.
+  /// Levels of the editor's own catalogs can be drawn by both placeholders; those of an unknown catalog, or of none, as plain boxes.
   /// </summary>
   /// <param name="catalogId">Id of the catalog; empty for none.</param>
   /// <param name="names">Names of the realizers that draw it.</param>
   [Theory]
   [InlineData(ThemeCatalogs.PlaceholderId, "Advanced placeholder", "Placeholder")]
+  [InlineData(ThemeCatalogs.HomeId, "Advanced placeholder", "Placeholder")]
   [InlineData("PlaceHolder", "Advanced placeholder", "Placeholder")]
   [InlineData("unknown", "Placeholder")]
   [InlineData("", "Placeholder")]

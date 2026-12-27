@@ -26,7 +26,7 @@ public static class PieceBoxes
   /// <param name="openings">Index of the map's openings.</param>
   /// <param name="pieceIndex">Index of the piece.</param>
   /// <returns>
-  /// Its boxes, Stride coordinates, without glass; the error box of an unknown piece. Empty when it isn't drawn: a broken piece, or a
+  /// Its boxes, Stride coordinates, without glass; for a sphere the cube around it; the error box of an unknown piece. Empty when it isn't drawn: a broken piece, or a
   /// point of interest.
   /// </returns>
   /// <exception cref="ArgumentNullException">An argument other than <paramref name="catalog"/> is null.</exception>
@@ -38,8 +38,9 @@ public static class PieceBoxes
     if (PoiMarkers.IsPoi(map, piece) || !PieceTransformCheck.TryCheck(piece, out _)) return [];
     if (catalog == null || !catalog.Assets.Assets.TryGetValue(PieceKeys.Resolve(map, piece), out ThmAsset? asset)) return [UnknownPieceLayout.Layout(map, piece)];
 
+    bool isSphere = MaterialShape.IsSphere(map, catalog, piece, asset, out _);
     if (SurfacePieceReader.IsSurface(asset.Kind)) return SurfacePieceReader.TryRead(map, piece, asset, out _, out _) ? OfSurface(piece, asset.Kind) : [];
-    if (asset.Kind == EnThmAssetKind.Entity) return EntityPieceReader.TryRead(map, piece, out EntityPieceData? entity, out _) ? OfEntity(piece, entity) : [];
+    if (asset.Kind == EnThmAssetKind.Entity) return EntityPieceReader.TryRead(map, piece, out EntityPieceData? entity, out _) ? OfEntity(piece, entity, isSphere) : [];
     if (asset.Kind == EnThmAssetKind.Feature)
     {
       if (!FeaturePieceReader.TryRead(map, piece, asset, out FeaturePieceData? feature, out _)) return [];
@@ -52,7 +53,7 @@ public static class PieceBoxes
       // Any other feature is a box, see below.
     }
     return BoxLayout.IsMadeOfBoxes(asset.Kind) && BoxLayout.TryLayout(map, openings, pieceIndex, asset, out PieceShape? shape, out _)
-      ? shape.Boxes.Select(box => box.ToStride(piece)).ToArray()
+      ? shape.Boxes.Select(box => isSphere ? MaterialShape.SphereIn(box.ToStride(piece)) : box.ToStride(piece)).ToArray()
       : [];
   }
 
@@ -81,9 +82,11 @@ public static class PieceBoxes
   /// </summary>
   /// <param name="piece">The piece.</param>
   /// <param name="data">Its data.</param>
-  /// <returns>The boards of an open shelf, otherwise the box of its type; without the tab that shows its front.</returns>
-  private static IReadOnlyList<LevelBox> OfEntity(LilPiece piece, EntityPieceData data) =>
-    ShelfLayout.IsShelf(data)
+  /// <param name="isSphere">Whether it is a sphere.</param>
+  /// <returns>The cube around a sphere, the boards of an open shelf, otherwise the box of its type; without the tab that shows its front.</returns>
+  private static IReadOnlyList<LevelBox> OfEntity(LilPiece piece, EntityPieceData data, bool isSphere) =>
+    isSphere ? [MaterialShape.SphereIn(EntityLayout.Layout(piece.Position, piece.Rotation, data).Body)]
+    : ShelfLayout.IsShelf(data)
       ? ShelfLayout.Layout(piece.Position, piece.Rotation, data).Panels
       : [EntityLayout.Layout(piece.Position, piece.Rotation, data).Body];
 }

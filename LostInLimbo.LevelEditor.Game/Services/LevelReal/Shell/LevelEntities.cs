@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 /// </summary>
 public static class LevelEntities
 {
-  /// <summary>Half size of the unit cube, pane, cylinder and cone.</summary>
+  /// <summary>Half size of the unit cube, pane, sphere, cylinder and cone.</summary>
   public static readonly Vector3 UnitHalfExtent = new(0.5f);
 
   /// <summary>Half size of the unit capsule (1 × 2 × 1 m).</summary>

@@ -28,5 +28,8 @@ public sealed record DatLevelGenSettings
   /// <summary>State of the Configuration form.</summary>
   public DatConfigFormSettings Configuration { get; init; } = DatConfigFormSettings.Default;
 
+  /// <summary>State of the Start form.</summary>
+  public DatStartFormSettings Start { get; init; } = DatStartFormSettings.Default;
+
   #endregion
 }

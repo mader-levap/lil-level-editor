@@ -35,5 +35,5 @@ internal static class TestLevelGenServices
   /// <param name="catalog">The catalog, or why it can't be used.</param>
   /// <returns>A new service.</returns>
   private static LevelGenService Create(LoadedCatalog catalog) =>
-    new(new CatalogLibrary([new ThemeCatalogSource(ThemeCatalogs.PlaceholderId, "Placeholder", "Placeholder")], _ => catalog));
+    new(new CatalogLibrary([new ThemeCatalogSource(ThemeCatalogs.PlaceholderId, "Placeholder", "Placeholder", [StartForm.LibraryBuilder])], _ => catalog));
 }

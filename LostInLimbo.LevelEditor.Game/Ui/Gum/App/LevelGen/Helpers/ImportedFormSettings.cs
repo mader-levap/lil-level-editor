@@ -1,9 +1,11 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
+using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Theme;
 
@@ -12,10 +14,10 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 /// <summary>
 /// State of the level generation forms that describes an imported map.
 /// </summary>
-/// <param name="Settings">State of both forms.</param>
+/// <param name="Settings">State of all forms.</param>
 /// <param name="GivesOtherMap">
 /// Whether a new run from these forms uses another configuration or theme catalog than the map, although its seed is known:
-/// the forms lack the map's difficulty, or the map was not made by this version of the editor and library. False for a
+/// the forms lack the map's difficulty or what it starts with, or the map was not made by this version of the editor and library. False for a
 /// map with a time-based seed; the empty seed box already says that every run differs. False as well when no new run is possible.
 /// </param>
 public sealed record ImportedFormSettings(DatLevelGenSettings Settings, bool GivesOtherMap)
@@ -25,11 +27,12 @@ public sealed record ImportedFormSettings(DatLevelGenSettings Settings, bool Giv
   /// </summary>
   /// <param name="inputs">Run inputs of the imported map; null when it has none.</param>
   /// <param name="mapCatalog">Theme catalog of the imported map; null when it has none.</param>
+  /// <param name="source">The theme catalog picked for new runs.</param>
   /// <param name="catalog">
-  /// Theme catalog a new run uses (<see cref="ILevelGenService.Catalog"/>); null when it could not be loaded.
+  /// Its content, which a new run uses (<see cref="ILevelGenService.Catalog"/>); null when it could not be loaded.
   /// </param>
   /// <returns>Form state, or null when the map has no properties to show.</returns>
-  public static ImportedFormSettings? For(LevelGenRunInputs? inputs, ThmCatalog? mapCatalog, ThmCatalog? catalog)
+  public static ImportedFormSettings? For(LevelGenRunInputs? inputs, ThmCatalog? mapCatalog, ThemeCatalogSource source, ThmCatalog? catalog)
   {
     if (inputs?.Props is not { } props) return null;
 
@@ -37,6 +40,8 @@ public sealed record ImportedFormSettings(DatLevelGenSettings Settings, bool Giv
     int difficulty = DifficultyPresets.All[DifficultyPresets.FindIndex(props.Difficulty)].Value;
     PropMain shown = LevelGenPropsBuilder.Build(props.TextSeed, difficulty, props.ManyThemes);
     EnGraphBuilder builder = inputs.Config.Graph.GraphBuilder.Builder;
+    CnfMapStart mapStart = inputs.Config.Map.Start;
+    DatStartFormSettings start = StartForm.Fit(StartForm.Of(mapStart), source, catalog);
 
     // The library seeds from the clock then, so generating the configuration again would say nothing.
     if (string.IsNullOrWhiteSpace(props.TextSeed)) return new(Settings(forced: false), GivesOtherMap: false);
@@ -46,13 +51,20 @@ public sealed record ImportedFormSettings(DatLevelGenSettings Settings, bool Giv
 
     // The file does not say whether the builder was forced: it was if the properties alone lead to another one.
     DatLevelGenSettings settings = Settings(LevelGenConfig.Execute(props, catalog).Graph.GraphBuilder.Builder != builder);
-    CnfLevelGeneration reproduced = settings.Configuration.ToOverrides().Apply(LevelGenConfig.Execute(shown, catalog));
-    return new(settings, GivesOtherMap: reproduced != inputs.Config || !CatalogContent.AreEqual(mapCatalog, catalog));
+    bool canStart = StartForm.TryRead(start, source, out CnfMapStart? newStart, out _);
+    CnfLevelGeneration reproduced = (settings.Configuration.ToOverrides() with { Start = newStart }).Apply(LevelGenConfig.Execute(shown, catalog));
+    // The form always names the builder; the map may leave it to the library.
+    CnfLevelGeneration original = inputs.Config with
+    {
+      Map = inputs.Config.Map with { Start = mapStart with { Builder = mapStart.Builder ?? StartForm.LibraryBuilder } },
+    };
+    return new(settings, GivesOtherMap: !canStart || reproduced != original || !CatalogContent.AreEqual(mapCatalog, catalog));
 
     DatLevelGenSettings Settings(bool forced) => new()
     {
       Properties = shown,
       Configuration = new DatConfigFormSettings { Active = forced, GraphBuilder = builder },
+      Start = start,
     };
   }
 }

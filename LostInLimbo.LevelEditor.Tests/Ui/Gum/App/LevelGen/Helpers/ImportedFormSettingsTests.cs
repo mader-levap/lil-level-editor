@@ -1,4 +1,5 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
@@ -6,8 +7,10 @@ using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
+using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.LevelGen.Helpers;
 
@@ -18,6 +21,9 @@ public sealed class ImportedFormSettingsTests
 {
   /// <summary>Catalog of new runs, and of the maps unless a test says otherwise.</summary>
   private static readonly ThmCatalog Catalog = TestCatalogs.Placeholder();
+
+  /// <summary>Where it comes from.</summary>
+  private static readonly ThemeCatalogSource Source = ThemeCatalogs.Find(ThemeCatalogs.PlaceholderId)!;
 
   /// <summary>
   /// Inputs of a run started from the forms.
@@ -35,7 +41,7 @@ public sealed class ImportedFormSettingsTests
   /// <returns>Form state.</returns>
   private static ImportedFormSettings For(LevelGenRunInputs inputs)
   {
-    ImportedFormSettings? form = ImportedFormSettings.For(inputs, Catalog, Catalog);
+    ImportedFormSettings? form = ImportedFormSettings.For(inputs, Catalog, Source, Catalog);
     Assert.NotNull(form);
     return form;
   }
@@ -146,7 +152,7 @@ public sealed class ImportedFormSettingsTests
     foreach ((string name, ThmCatalog? mapCatalog, bool givesOtherMap) in cases)
     {
       // Act
-      ImportedFormSettings? form = ImportedFormSettings.For(inputs, mapCatalog, Catalog);
+      ImportedFormSettings? form = ImportedFormSettings.For(inputs, mapCatalog, Source, Catalog);
 
       // Assert
       Assert.NotNull(form);
@@ -165,7 +171,7 @@ public sealed class ImportedFormSettingsTests
     LevelGenRunInputs inputs = Inputs(PropMain.Default with { TextSeed = "mordor", Difficulty = 7 });
 
     // Act
-    ImportedFormSettings? form = ImportedFormSettings.For(inputs, Catalog, null);
+    ImportedFormSettings? form = ImportedFormSettings.For(inputs, Catalog, Source, null);
 
     // Assert
     Assert.NotNull(form);
@@ -176,13 +182,73 @@ public sealed class ImportedFormSettingsTests
   }
 
   /// <summary>
+  /// The map's start is in the form, and a run from it starts the same way, also when the map leaves the builder to the library.
+  /// Nothing is reported.
+  /// </summary>
+  /// <param name="seed">Seed; blank for a time-based one.</param>
+  [Theory]
+  [InlineData("mordor")]
+  [InlineData("")]
+  public void For_Start_GivesTheSameStartBack(string seed)
+  {
+    // Arrange
+    string theme = Catalog.Themes.Keys.Single();
+    CnfMapStart[] starts =
+    [
+      CnfMapStart.Default,
+      new() { Size = new LilPoint(4, 7, 3), Tags = ["m.washing", "m.grand"] },
+      new() { Builder = StartForm.LibraryBuilder, Theme = theme, Zone = Catalog.Themes[theme].Zones.Keys.First(), UseGraph = false },
+    ];
+
+    foreach (CnfMapStart start in starts)
+    {
+      // Act
+      ImportedFormSettings form = For(WithStart(Inputs(PropMain.Default with { TextSeed = seed }), start));
+
+      // Assert
+      Assert.True(StartForm.TryRead(form.Settings.Start, Source, out CnfMapStart? read, out string? problem), problem);
+      Assert.Equal(start with { Builder = StartForm.LibraryBuilder }, read);
+      Assert.False(form.GivesOtherMap, $"{start}");
+    }
+  }
+
+  /// <summary>
+  /// A start the picked catalog lacks can't be shown, so a new run gives another map, which is reported.
+  /// </summary>
+  [Fact]
+  public void For_StartNotOffered_Reported()
+  {
+    // Arrange
+    LevelGenRunInputs inputs = Inputs(PropMain.Default with { TextSeed = "mordor" });
+
+    foreach (CnfMapStart start in new CnfMapStart[] { new() { Builder = "room.toilet" }, new() { Theme = "sewers", Zone = "pipe" } })
+    {
+      // Act
+      ImportedFormSettings form = For(WithStart(inputs, start));
+
+      // Assert: Back to automatic.
+      Assert.Equal((string.Empty, string.Empty), (form.Settings.Start.Theme, form.Settings.Start.Zone));
+      Assert.True(form.GivesOtherMap, $"{start}");
+    }
+  }
+
+  /// <summary>
+  /// Run inputs with another start.
+  /// </summary>
+  /// <param name="inputs">Run inputs.</param>
+  /// <param name="start">What the map starts with.</param>
+  /// <returns>New run inputs.</returns>
+  private static LevelGenRunInputs WithStart(LevelGenRunInputs inputs, CnfMapStart start) =>
+    inputs with { Config = inputs.Config with { Map = inputs.Config.Map with { Start = start } } };
+
+  /// <summary>
   /// Without properties there is nothing to show.
   /// </summary>
   [Fact]
   public void For_NoProps_Null()
   {
     // Act + Assert: Null for no inputs and for inputs without properties.
-    Assert.Null(ImportedFormSettings.For(null, Catalog, Catalog));
-    Assert.Null(ImportedFormSettings.For(new LevelGenRunInputs(null, CnfLevelGeneration.Default), Catalog, Catalog));
+    Assert.Null(ImportedFormSettings.For(null, Catalog, Source, Catalog));
+    Assert.Null(ImportedFormSettings.For(new LevelGenRunInputs(null, CnfLevelGeneration.Default), Catalog, Source, Catalog));
   }
 }

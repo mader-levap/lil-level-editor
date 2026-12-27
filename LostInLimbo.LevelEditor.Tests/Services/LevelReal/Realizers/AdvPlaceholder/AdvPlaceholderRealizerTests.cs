@@ -1,8 +1,11 @@
+using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -13,6 +16,7 @@ using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
 using Stride.Engine;
+using Stride.Rendering;
 using Stride.Rendering.Lights;
 using NumQuaternion = System.Numerics.Quaternion;
 using NumVector3 = System.Numerics.Vector3;
@@ -176,6 +180,100 @@ public sealed class AdvPlaceholderRealizerTests
       }
     }
     Assert.Superset(new HashSet<string> { "panel", "half panel", "filler", "opening", "opening part", "threshold" }, kinds);
+  }
+
+  /// <summary>Levels generated with each builder of the editor's catalogs.</summary>
+  private const int LevelsPerBuilder = 3;
+
+  /// <summary>Has no models.</summary>
+  private sealed class NoModels : ILevelModels
+  {
+    /// <inheritdoc />
+    public Model? GetModel(string url) => null;
+
+    /// <inheritdoc />
+    public Material? GetMaterial(string url, Color tint) => null;
+  }
+
+  /// <summary>
+  /// Both realizers draw every piece of the levels of the editor's own catalogs, whatever builder made them, also without a single
+  /// model. Nothing is wrong with their shapes, patterns and names of models.
+  /// </summary>
+  /// <param name="id">Id of the catalog.</param>
+  /// <param name="builder">Name of the builder.</param>
+  [Theory]
+  [MemberData(nameof(CatalogFilesTests.OwnBuilders), MemberType = typeof(CatalogFilesTests))]
+  public void RealizePiece_OwnCatalogs_DrawsEveryPiece(string id, string builder)
+  {
+    // Arrange
+    ThmCatalog catalog = CatalogFiles.Load(ThemeCatalogs.Find(id)!).Catalog!;
+    var warnings = new List<string>();
+
+    for (int seed = 0; seed < LevelsPerBuilder; seed++)
+    {
+      LilMap map = GeneratedRooms.Steps($"draw-{seed}", catalog, new CnfMapStart { Builder = builder }).Last().Map!;
+      var openings = new Lazy<OpeningPieceIndex>(new OpeningPieceIndex(map, catalog));
+      foreach (ILevelRealizer realizer in new ILevelRealizer[] { _realizer, new PlaceholderRealizer() })
+      {
+        Assert.True(realizer.Draws(id), realizer.Name);
+        var context = new RealizerContext(() => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned),
+                                          () => throw new InvalidOperationException(Spawned), () => new NoModels(), catalog, openings, warnings.Add);
+        for (int index = 0; index < map.Pieces.Count; index++)
+        {
+          LilPiece piece = map.Pieces[index];
+          if (PoiMarkers.IsPoi(map, piece)) continue; // drawn by the overlay
+          string key = map.Strings[piece.AssetKey];
+          try
+          {
+            // Act
+            PieceRealization result = realizer.RealizePiece(context, map, index, piece, key);
+
+            // Assert
+            Assert.True(result.Outcome == EnPieceOutcome.Drawn, $"{realizer.Name}, seed {seed}, {key}: {result.Outcome}, {result.Problem}");
+          }
+          catch (InvalidOperationException exception) when (exception.Message == Spawned)
+          {
+            // Drawn at once.
+          }
+        }
+      }
+    }
+    Assert.Empty(warnings);
+  }
+
+  /// <summary>
+  /// A dressing whose material asks for a sphere is drawn at once: it isn't made of rectangles. One with an unknown shape stays a box,
+  /// which is told once per level.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_DressingWithShape_SphereOrBox()
+  {
+    // Arrange
+    var map = new OpeningMap();
+    int index = map.AddPiece(map.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0)).Id, TestCatalogs.LockKey, NumVector3.Zero);
+    var warnings = new List<string>();
+    PieceRealization Draw(string shape)
+    {
+      ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Wood, (MaterialShape.ShapeParameter, shape));
+      var context = new RealizerContext(() => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned),
+                                        () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), catalog,
+                                        new Lazy<OpeningPieceIndex>(() => new OpeningPieceIndex(map.Map, catalog)), warnings.Add);
+      return _realizer.RealizePiece(context, map.Map, index, map.Map.Pieces[index], TestCatalogs.LockKey);
+    }
+
+    // Act + Assert: Sphere.
+    Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(() => Draw(MaterialShape.Sphere)).Message);
+    Assert.Empty(warnings);
+
+    // Act + Assert: Unknown, twice in one level.
+    Assert.Equal(PieceRealization.Drawn("dressing"), Draw("cone"));
+    Assert.Equal(PieceRealization.Drawn("dressing"), Draw("cone"));
+    Assert.Contains("\"cone\"", Assert.Single(warnings));
+
+    // Act + Assert: The next level.
+    _realizer.Clear();
+    Draw("cone");
+    Assert.Equal(2, warnings.Count);
   }
 
   /// <summary>

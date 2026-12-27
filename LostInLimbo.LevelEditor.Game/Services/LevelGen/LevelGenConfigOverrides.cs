@@ -2,6 +2,7 @@ using System;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
 using LostInLimbo.LevelGen.Data.Config.Graph.Builder;
+using LostInLimbo.LevelGen.Data.Config.Map;
 
 namespace LostInLimbo.LevelEditor.Services.LevelGen;
 
@@ -10,7 +11,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelGen;
 /// A null field keeps the generated value.
 /// </summary>
 /// <param name="GraphBuilder">Graph builder to use instead of the generated one, or null to keep it.</param>
-public sealed record LevelGenConfigOverrides(EnGraphBuilder? GraphBuilder = null)
+/// <param name="Start">What the map starts with, or null to keep the generated value.</param>
+public sealed record LevelGenConfigOverrides(EnGraphBuilder? GraphBuilder = null, CnfMapStart? Start = null)
 {
   /// <summary>No overrides: the generated configuration is used as it is.</summary>
   public static LevelGenConfigOverrides None { get; } = new();
@@ -32,7 +34,8 @@ public sealed record LevelGenConfigOverrides(EnGraphBuilder? GraphBuilder = null
   public CnfLevelGeneration Apply(CnfLevelGeneration config)
   {
     ArgumentNullException.ThrowIfNull(config);
-    if (GraphBuilder is not { } builder) return config; // nothing overridden
+    if (Start != null) config = config with { Map = config.Map with { Start = Start } };
+    if (GraphBuilder is not { } builder) return config;
 
     CnfGraphBuilder generated = config.Graph.GraphBuilder;
     CnfGraphBuilder forced = generated with

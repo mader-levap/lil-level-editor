@@ -52,7 +52,8 @@ public sealed class InspectFormsTests
       Catalog = "two",
       Properties = PropMain.Default with { TextSeed = " mordor ", Difficulty = 15, ManyThemes = true },
       Configuration = new DatConfigFormSettings { Active = true, GraphBuilder = EnGraphBuilder.Linear },
-    }, CanChange: false, [new ThemeCatalogSource("one", "First one", "One"), new ThemeCatalogSource("two", "Second one", "Two")]);
+      Start = new DatStartFormSettings { Builder = "third", Size = "4 x", Graph = EnStartGraph.No },
+    }, CanChange: false, FakeLevelGenControl.Catalogs, new StartFormChoices(["third"], ["t"], ["s"], ["z", "y"]));
 
     // Act
     JsonElement answer = await Ok("forms");
@@ -69,6 +70,40 @@ public sealed class InspectFormsTests
     Assert.Equal([0, 5, 10, 15, 20], answer.GetProperty("difficulties").EnumerateArray().Select(choice => choice.GetProperty("value").GetInt32()));
     Assert.Equal(["auto", .. Enum.GetNames<EnGraphBuilder>()], answer.GetProperty("graphBuilders").EnumerateArray().Select(name => name.GetString()));
     Assert.Empty(_editor.LevelGen.FormChanges);
+
+    // Assert: The start under the names that change it; what is left to the library is "auto".
+    foreach ((string name, string value) in new[]
+    {
+      ("startBuilder", "third"), ("startSize", "4 x"), ("startTheme", "auto"), ("startSubtheme", "auto"), ("startZone", "auto"), ("startTags", "auto"), ("startGraph", "no"),
+    }) Assert.True(value == answer.GetProperty(name).GetString(), name);
+    foreach ((string name, string[] choices) in new (string, string[])[]
+    {
+      ("startBuilders", ["auto", "third"]), ("startThemes", ["auto", "t"]), ("startSubthemes", ["auto", "s"]), ("startZones", ["auto", "z", "y"]),
+      ("startGraphs", ["auto", "yes", "no"]),
+    }) Assert.Equal(choices, answer.GetProperty(name).EnumerateArray().Select(choice => choice.GetString()));
+  }
+
+  /// <summary>
+  /// Each value of the Start form arrives as its own; "auto" sets it back, and what isn't given stays.
+  /// </summary>
+  [Fact]
+  public async Task SetForms_Start_ArrivesAsGiven()
+  {
+    // Act
+    JsonElement all = await Ok("set-forms", ("startBuilder", "second"), ("startSize", "4 x 7 x 3"), ("startTheme", "t"), ("startSubtheme", "s"),
+                               ("startZone", "z"), ("startTags", "m.washing, m.grand"), ("startGraph", "YES"));
+    JsonElement back = await Ok("set-forms", ("startTheme", "Auto"), ("startGraph", "auto"));
+    await Ok("set-forms", ("seed", "7"));
+
+    // Assert
+    Assert.Equal(
+    [
+      new LevelGenCommandInputs(Start: new LevelGenStartInputs("second", "4 x 7 x 3", "t", "s", "z", "m.washing, m.grand", EnStartGraph.Yes)),
+      new LevelGenCommandInputs(Start: new LevelGenStartInputs(Theme: "", Graph: EnStartGraph.Automatic)),
+      new LevelGenCommandInputs("7"),
+    ], _editor.LevelGen.FormChanges);
+    Assert.Equal(("t", "yes"), (all.GetProperty("startTheme").GetString(), all.GetProperty("startGraph").GetString()));
+    Assert.Equal(("auto", "auto", "z"), (back.GetProperty("startTheme").GetString(), back.GetProperty("startGraph").GetString(), back.GetProperty("startZone").GetString()));
   }
 
   /// <summary>
@@ -85,7 +120,7 @@ public sealed class InspectFormsTests
     {
       Properties = PropMain.Default with { TextSeed = seed },
       Configuration = new DatConfigFormSettings { Active = false, GraphBuilder = EnGraphBuilder.Linear },
-    }, CanChange: true, []);
+    }, CanChange: true, [], new StartFormChoices(["third"], [], [], []));
 
     // Act
     JsonElement answer = await Ok("forms");
@@ -126,6 +161,8 @@ public sealed class InspectFormsTests
   [InlineData("seed", "", "no value")]
   [InlineData("graphBuilder", "Star", "Linear")]
   [InlineData("randomSeed", "maybe", "true or false")]
+  [InlineData("startGraph", "maybe", "auto, yes, no")]
+  [InlineData("startSize", "", "no value")]
   public async Task SetForms_BadParameter_ChangesNothing(string name, string value, string message)
   {
     // Act

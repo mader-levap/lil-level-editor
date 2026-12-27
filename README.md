@@ -65,13 +65,18 @@ Generated maps can be saved and loaded through **Esc → Maps**: the Export tab 
 
 ## Theme catalog
 
-What new levels are made of (boundary types, materials, assets and themes) is said by a theme catalog. The editor can have several; the one for new levels is picked in the level generation panel ("Theme catalog") and saved with the other values of the form. So far there is one, "Placeholder" (id `placeholder`).
+What new levels are made of (boundary types, materials, assets and themes) is said by a theme catalog. The editor can have several; the one for new levels is picked in the level generation panel ("Theme catalog") and saved with the other values of the form. There are two:
 
-Each catalog is a folder of JSON files, `LostInLimbo.LevelEditor.Game/Resources/Game/<folder>/Catalog/`; that of "Placeholder" is `AdvPlaceholder`:
+| Name | Id | Folder | Builders | What it is |
+|---|---|---|---|---|
+| Placeholder | `placeholder` | `AdvPlaceholder` | `placeholder` | For testing and debugging. The default. |
+| Home | `home` | `Home` | `room.bathroom`, `room.toilet` | The library's real theme, as far as it is built. |
+
+Each catalog is a folder of JSON files, `LostInLimbo.LevelEditor.Game/Resources/Game/<folder>/Catalog/`:
 
 - `_assets.json`: the catalog's `id`, boundary types, materials and assets.
 - `_degeneration.json`: what degeneration does to every theme.
-- One file per theme, named after its key, so far `debug.json`.
+- One file per theme, named after its key, such as `debug.json` or `home.json`.
 
 Only files that themes share begin with `_`, so every other file is a theme.
 
@@ -84,13 +89,44 @@ Every description may be missing or empty. Levels don't depend on them. Sizes, p
 
 The id is saved in every level made from the catalog. It says which realizers can draw the level (see [Notes](#notes)), so it must never change.
 
+**"Home" is a copy.** Its source is `Catalog/Home/` in the library's repository, so change it there and copy it by hand. From the root of this repository, with both side by side:
+
+```bash
+cp ../lil-level-gen/Catalog/Home/*.json LostInLimbo.LevelEditor.Game/Resources/Game/Home/Catalog/
+```
+
+The copy must fit the version of the library that the editor uses: a newer catalog may hold fields which that version doesn't know.
+
+**Builders** are the parts of the library that make rooms, and each needs certain entries in the catalog. The library doesn't tell which builders it has, so the editor keeps a list for each catalog, `Builders` in `ThemeCatalogs.All`. A new builder of the library needs its entry there; the first one is the default.
+
 All files are in the library's catalog format. The build copies them to `LevelContent/<folder>/Catalog/` next to the `.exe`. The editor reads a catalog there once, when it is first picked (`Services/LevelGen/CatalogLibrary.cs` and `CatalogFiles.cs`); the one picked last is read at startup. So to change the catalog, edit the files in the project, then build and restart. The build doesn't delete copies: after renaming or deleting the file of a theme, delete its copy under `Bin/` too, or the theme stays.
 
 When files of the picked catalog are missing or wrong, a panel in the middle of the 3D view says so, and the status log lists the problems, with file and line where possible. No new level can be generated then, and no level is shown, imported ones neither. Everything else works: maps can be imported and exported, and a paused map can be continued, because maps bring their own catalog. The level appears as soon as a catalog without problems is picked. Corrected files are read after a restart.
 
-To add a catalog: create its folder with the files, give it an id of its own, and add it to `ThemeCatalogs.All` (`Services/LevelGen/ThemeCatalogs.cs`). The build copies the files of every folder by itself. The library's only level builder so far asks for certain themes, boundary types, materials and assets by name (`debug.…`). A catalog that lacks one of them can't generate levels yet: the start is refused, and the status log names the missing entry. Levels of a catalog that no other realizer knows are drawn by "Placeholder".
+To add a catalog: create its folder with the files, give it an id of its own, and add it to `ThemeCatalogs.All` (`Services/LevelGen/ThemeCatalogs.cs`) with the builders that can use it. The build copies the files of every folder by itself. When the catalog lacks something a builder needs, the start is refused, and the status log names the missing entry.
 
-A new version of the library may ask for more entries. A test (`CatalogFilesTests`) generates levels from every catalog of the editor and fails when an entry is missing. Most other tests that need a catalog use the one of "Placeholder" (`TestCatalogs.Placeholder`).
+A new version of the library may ask for more entries. A test (`CatalogFilesTests`) generates levels from every catalog of the editor with each of its builders and fails when an entry is missing. Most other tests that need a catalog use the one of "Placeholder" (`TestCatalogs.Placeholder`).
+
+## Start form
+
+"Start" in the level generation panel says what a new map starts with. Everything may be left open:
+
+| Field | Values | Left open |
+|---|---|---|
+| Builder | Builders of the picked catalog. | The first one. |
+| Size | Cells along X, Y and Z (up), like `4 x 7 x 3`. A cell is 1 m. | The builder decides. |
+| Theme | Themes of the catalog. | The library draws one. |
+| Subtheme, Zone | Those of the picked theme; off without one. A subtheme limits the zones. | The library draws them. |
+| Tags | Tags of the first area, separated by commas, like `m.washing, m.grand`. | None. |
+| Graph | Whether the map uses the level graph. | The builder decides: a single room ignores it. |
+
+- Picking another catalog or theme sets back what it doesn't have. Size and tags stay.
+- A size or tag that isn't allowed stops every new run, with the reason in the status log. A paused run doesn't ask the form, so it can always be continued.
+- The builder `placeholder` checks size, theme and tags, but doesn't use them.
+- A single room holds only one node of the graph. So "Graph: yes" with a room needs "Config override" switched on with the builder `OneNode`; otherwise the run fails and says so. The room then has the markers of start and exit.
+- The form counts whether or not "Config override" is active. It is saved with the other values, and filled from imported maps.
+
+`StartForm` (`Services/LevelGen/`) holds these rules, for the form, the tools and the import.
 
 ## Debugging
 
@@ -128,8 +164,8 @@ For user interface we use **Gum**. It is open-source (MIT) game UI: WYSIWYG tool
 - Stride's built-in UI (`Stride.UI`) is used only for text labels placed in the 3D world. Such `UIComponent`s need `RenderGroup` set to `Group31`: the graphics compositor draws that group in its `UiStage` pass after post-processing, so the text is not tone-mapped or blurred, but walls still hide it.
 - UI theme is code-only: `Ui/Gum/Theme/` (`EditorPalette` holds all colors; `EditorTheme.Apply` runs right after Gum init). UI font is **Inter** (SIL Open Font License, `Resources/Fonts/Inter/OFL.txt`).
 - The level is drawn by a realizer; the brick wall button in the view toolbar goes to the next one, the arrow next to it opens the list of them. "Advanced placeholder" draws flat, textured rectangles, "Placeholder" resized cubes in flat colours.
-  - "Advanced placeholder" draws furniture, other entities and parts of doors as models, if their asset names one (`model`) in the theme catalog. The others are cubes, as in "Placeholder". A model that can't be used is replaced by the cube, with a warning in the log. A changed model needs a build and a restart. How models are made: `Docs/Blender/BLENDER-PIPELINE.md`.
-  - Which realizers can draw a level follows from the id of its theme catalog, also for an imported one. "Advanced placeholder" draws levels of the catalog `placeholder`, "Placeholder" draws every level. Button and list offer only those that fit the level shown; without a level, the catalog picked in the form counts.
+  - "Advanced placeholder" draws furniture, other entities and parts of doors as models, if their asset names one (`model`) in the theme catalog. The others are cubes, as in "Placeholder". A model that can't be used is replaced by the cube, with a warning in the log. Models that don't exist yet, as most of "Home", give one warning together. A changed model needs a build and a restart. How models are made: `Docs/Blender/BLENDER-PIPELINE.md`.
+  - Which realizers can draw a level follows from the id of its theme catalog, also for an imported one. "Advanced placeholder" draws levels of the editor's own catalogs (`ThemeCatalogs.All`), "Placeholder" draws every level. Models of a level are looked for in the folder of its catalog, so those of "Home" belong under `Game/Home/`. Button and list offer only those that fit the level shown; without a level, the catalog picked in the form counts.
   - The choice is remembered for each catalog and saved. Without one, the first realizer in the list that fits is used.
   - A piece is drawn by the kind, sizes and materials that its asset has in the theme catalog of the world shown, not by its key. So a level with other assets needs no change in the editor. An imported map brings its own catalog. Straight stairs are drawn as steps and ladders with rungs, by what the feature is in the map; U-turn and spiral stairs are boxes so far.
   - A magenta box is a piece whose asset is not in the catalog. Pieces that make no sense are not drawn. The log names both.
@@ -143,6 +179,7 @@ For user interface we use **Gum**. It is open-source (MIT) game UI: WYSIWYG tool
     - The names are `plain`, `wallpaper`, `ceiling`, `roof`, `facade`, `fundament`, `concrete`, `steel.painted` (worn paint), `metal.smooth` (even paint), `wood.floor`, `wood` and `wood.painted`. The last two are for boards, like the parts of doors and windows: their grain follows the longer side of each rectangle, so they don't suit walls and floors.
     - `SurfacePatterns.cs` holds which image a name stands for, its usual size and brightness. To add a pattern: its PNGs and an entry in `ByName`.
     - A material without `pattern` gets the plain one. Keys may hold capitals for readability; upper and lower case make no difference in them, but they do in names of patterns. An unknown name gives the plain pattern, a wrong size the usual one; both give a warning in the log.
+    - `shape` = `sphere` (optional) draws an entity or dressing as a sphere, if this is its first material: in the middle of its box, as wide as the box's smallest side. The markers of the graph have it, such as start and exit. An unknown shape gives the box and a warning in the log.
     - Step edges and rungs have patterns of their own, whatever their material says.
   - A door's leaf is a model with a shared material of its own, `wood/door_panel`, in `Materials/`. Its images are made by a script of their own, next to the model's Blender file: `node Art/AdvPlaceholder/Models/doors/debug/leaf/render-door-panel.js`. Its wood is that of `DoorWood`, so change both or neither.
   - The handle of a door is an asset of its own (`debug.geo.door.handle`), one for both sides of the leaf. The tag `t.handle` makes a part of an opening a handle (`HandleLayout.cs`), its box says where it is and its model how it looks; without the model it is a bar with two levers. Its pivot is at the hinges like that of the leaf, so both swing together. A door without such a component has no handle.

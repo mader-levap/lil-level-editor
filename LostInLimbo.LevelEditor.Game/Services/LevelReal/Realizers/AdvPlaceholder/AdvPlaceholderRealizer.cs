@@ -21,7 +21,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// Entities, doors and dressings are drawn as the model that their asset names (<see cref="ModelLook"/>).
 /// </summary>
 /// <remarks>
-/// Draws levels of the placeholder catalog, whose materials name the patterns. What has no model, or one that can't be used, is drawn
+/// Draws levels of the editor's own catalogs, whose materials name the patterns; without one, a material is a plain color. What has no model, or one that can't be used, is drawn
 /// without it: entities and glass are left to a
 /// <see cref="PlaceholderRealizer"/>, and so is whatever isn't aligned with the world's axes, since rectangles only face along them.
 /// </remarks>
@@ -39,6 +39,12 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   /// <summary>Problems with patterns and models already reported for the level shown, so each is logged once and not for every chunk.</summary>
   private readonly HashSet<string> _reportedProblems = [];
 
+  /// <summary>URLs of the models that the level shown needs and Stride doesn't have.</summary>
+  private readonly HashSet<string> _missingModels = [];
+
+  /// <summary>Context of a chunk that needed a missing model for the first time; null when all missing ones are reported.</summary>
+  private RealizerContext? _unreportedIn;
+
   /// <summary>Surface keys (see <see cref="SurfacePatterns"/>) collected for the chunk being drawn; none once it is finished.</summary>
   public IEnumerable<string> CollectedSurfaces => _rectangles?.BySurface.Select(group => group.Key) ?? [];
 
@@ -46,7 +52,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   public string Name => "Advanced placeholder";
 
   /// <inheritdoc />
-  public bool Draws(string catalogId) => string.Equals(catalogId, ThemeCatalogs.PlaceholderId, StringComparison.OrdinalIgnoreCase);
+  public bool Draws(string catalogId) => ThemeCatalogs.Find(catalogId) != null;
 
   /// <inheritdoc />
   public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
@@ -58,6 +64,8 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       if (light != null) PlaceholderRealizer.SpawnLight(context, key, light);
       return PieceRealization.Drawn($"{PlaceholderRealizer.KindOf(piece, asset)} (model)");
     }
+    // A sphere is not made of rectangles, although the box around it could be.
+    if (_placeholder.IsSphere(context, map, piece, key, asset)) return _placeholder.RealizePiece(context, map, pieceIndex, piece, key);
     if (!TryCollect(context, map, pieceIndex, piece, key, asset, out problem))
       return problem != null ? PieceRealization.Broken(problem) : _placeholder.RealizePiece(context, map, pieceIndex, piece, key);
     if (light != null) PlaceholderRealizer.SpawnLight(context, key, light);
@@ -67,7 +75,8 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   #region Models
 
   /// <summary>
-  /// Spawns the model of a piece. When it can't be used, that is reported once per level.
+  /// Spawns the model of a piece. When it can't be used, that is reported once per level; those that don't exist are only counted
+  /// (see <see cref="ReportMissingModels"/>).
   /// </summary>
   /// <param name="context">The chunk's context; its world has a catalog.</param>
   /// <param name="map">The map holding the piece.</param>
@@ -87,7 +96,11 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     if (!isSound) return false;
 
     if (!ModelLook.TryRead(map, context.Catalog!, piece, asset, givesLight, out ModelLook? look, out string? problem)) return Refuse(problem); // drawn worlds have a catalog, see RealizePiece
-    if (context.Models.GetModel(look.Url) is not { } model) return Refuse($"there is no Stride asset {look.Url}");
+    if (context.Models.GetModel(look.Url) is not { } model)
+    {
+      if (_missingModels.Add(look.Url)) _unreportedIn = context;
+      return false;
+    }
     if (model.Materials.Count != look.Slots.Count) return Refuse($"it has {model.Materials.Count} material slot(s), but the asset {look.Slots.Count}");
     if (!look.Fits(model.BoundingBox)) return Refuse("it sticks out of the asset's box");
 
@@ -117,6 +130,18 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       else if (slot.MayBeOwn && own != null) return null;
       return context.Materials.Get(slot.FlatKind, slot.Color);
     }
+  }
+
+  /// <summary>
+  /// Logs how many models the level lacks, in one line: a new catalog names many before the first is made. Logs again only when a
+  /// later draw of the level needs more.
+  /// </summary>
+  private void ReportMissingModels()
+  {
+    if (_unreportedIn is not { } context) return;
+    _unreportedIn = null;
+    context.Warn($"{_missingModels.Count} model(s) that the level's assets name don't exist, for example {_missingModels.Order(StringComparer.Ordinal).First()}. "
+                 + "Simple shapes are drawn instead.");
   }
 
   /// <summary>
@@ -185,13 +210,19 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   }
 
   /// <inheritdoc />
-  public void FinishDraw(Entity? root, bool hasPieces) => _placeholder.FinishDraw(root, hasPieces);
+  public void FinishDraw(Entity? root, bool hasPieces)
+  {
+    ReportMissingModels();
+    _placeholder.FinishDraw(root, hasPieces);
+  }
 
   /// <inheritdoc />
   public void Clear()
   {
     Forget();
     _reportedProblems.Clear();
+    _missingModels.Clear();
+    _unreportedIn = null;
     _placeholder.Clear();
   }
 

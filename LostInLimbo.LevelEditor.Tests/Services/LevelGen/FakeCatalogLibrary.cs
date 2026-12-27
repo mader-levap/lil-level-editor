@@ -14,6 +14,12 @@ internal sealed class FakeCatalogLibrary : ICatalogLibrary
   /// <summary>Id of the second catalog.</summary>
   public const string Second = "second";
 
+  /// <summary>A builder both catalogs have, the default of the second.</summary>
+  public const string RoomBuilder = "room.bathroom";
+
+  /// <summary>A builder that only the first catalog has.</summary>
+  public const string FirstOnlyBuilder = "room.toilet";
+
   /// <summary>
   /// Creates the library with the first catalog picked.
   /// </summary>
@@ -30,7 +36,11 @@ internal sealed class FakeCatalogLibrary : ICatalogLibrary
   public List<string> Requests { get; } = [];
 
   /// <inheritdoc />
-  public IReadOnlyList<ThemeCatalogSource> Sources { get; } = [new(First, "First one", "FirstFolder"), new(Second, "Second one", "SecondFolder")];
+  public IReadOnlyList<ThemeCatalogSource> Sources { get; } = 
+  [
+    new(First, "First one", "FirstFolder", [StartForm.LibraryBuilder, RoomBuilder, FirstOnlyBuilder]),
+    new(Second, "Second one", "SecondFolder", [RoomBuilder, StartForm.LibraryBuilder]),
+  ];
 
   /// <inheritdoc />
   public ThemeCatalogSource Selected { get; private set; }

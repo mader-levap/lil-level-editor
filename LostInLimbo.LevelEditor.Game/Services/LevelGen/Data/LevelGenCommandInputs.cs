@@ -10,15 +10,18 @@ namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
 /// <param name="Difficulty">Difficulty; the form offers only some values.</param>
 /// <param name="ManyThemes">Whether the map may use different themes.</param>
 /// <param name="Overrides">
-/// Configuration overrides; <see cref="LevelGenConfigOverrides.None"/> switches the Configuration form off.
+/// Overrides of the Configuration form; <see cref="LevelGenConfigOverrides.None"/> switches it off. Their start isn't looked at:
+/// <paramref name="Start"/> says it.
 /// </param>
 /// <param name="Catalog">Id of the theme catalog; the form offers only the editor's own ones.</param>
+/// <param name="Start">Values of the Start form.</param>
 public sealed record LevelGenCommandInputs(
   string? Seed = null, int? Difficulty = null, bool? ManyThemes = null, LevelGenConfigOverrides? Overrides = null,
-  string? Catalog = null)
+  string? Catalog = null, LevelGenStartInputs? Start = null)
 {
   /// <summary>Gets whether no form value is changed.</summary>
-  public bool IsEmpty => Seed == null && Difficulty == null && ManyThemes == null && Overrides == null && Catalog == null;
+  public bool IsEmpty => Seed == null && Difficulty == null && ManyThemes == null && Overrides == null && Catalog == null
+    && (Start == null || Start == LevelGenStartInputs.None);
 
   /// <summary>
   /// Puts the values into the state of the forms.
@@ -51,6 +54,7 @@ public sealed record LevelGenCommandInputs(
         ManyThemes = ManyThemes ?? settings.Properties.ManyThemes,
       },
       Configuration = configuration,
+      Start = Start?.ApplyTo(settings.Start) ?? settings.Start,
     };
   }
 }

@@ -14,10 +14,12 @@ using LostInLimbo.LevelEditor.Ui.Gum.Components.Log;
 using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Graph;
+using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelEditor.Tests.Ui.Gum.App.LevelGen;
 
@@ -108,6 +110,9 @@ public sealed class LevelGenTransportTests
   {
     _transport = new LevelGenTransport(_levelGen, _levelReal, _log, _view);
   }
+
+  /// <summary>What a map starts with when the Start form is left alone.</summary>
+  private static readonly CnfMapStart DefaultStart = new() { Builder = StartForm.LibraryBuilder };
 
   /// <summary>Last message logged.</summary>
   private StatusEntry LastEntry => _log.Entries[^1];
@@ -970,14 +975,14 @@ public sealed class LevelGenTransportTests
 
     // Assert: The seed and builder of the first call are kept, and the forms filled once per call.
     Assert.Equal(PropMain.Default with { TextSeed = "mordor", Difficulty = 15, ManyThemes = true }, _levelGen.LastProps);
-    Assert.Equal(new LevelGenConfigOverrides(EnGraphBuilder.Linear), _levelGen.LastOverrides);
+    Assert.Equal(new LevelGenConfigOverrides(EnGraphBuilder.Linear, DefaultStart), _levelGen.LastOverrides);
     Assert.Equal(2, _view.Shown.Count);
 
     // Act + Assert: "No override" switches the form off but keeps its builder.
     EndRun(EnGenResult.Finished);
     _transport.Update();
     _transport.Execute(EnLevelGenCommand.LoopOn, new LevelGenCommandInputs(Overrides: LevelGenConfigOverrides.None));
-    Assert.Equal(LevelGenConfigOverrides.None, _levelGen.LastOverrides);
+    Assert.Equal(new LevelGenConfigOverrides(null, DefaultStart), _levelGen.LastOverrides);
     Assert.Equal(new DatConfigFormSettings { Active = false, GraphBuilder = EnGraphBuilder.Linear }, _view.Shown[^1].Configuration);
   }
 
@@ -1356,6 +1361,196 @@ public sealed class LevelGenTransportTests
     Assert.True(_transport.Import(map));
     Assert.NotEqual(LevelGenStatusMessages.ImportedFormDiffers, LastEntry);
   }
+
+  #region Start form
+
+  /// <summary>
+  /// Fills the Start form, as the user does.
+  /// </summary>
+  /// <param name="start">State of the form.</param>
+  private void FillStart(DatStartFormSettings start) => _view.ShowSettings(DatLevelGenSettings.Default with
+  {
+    Properties = _view.BuildProps(),
+    Start = start,
+  });
+
+  /// <summary>
+  /// Gives a command as the user does.
+  /// </summary>
+  /// <param name="way">Start, Step, Loop or F5.</param>
+  private void Give(string way)
+  {
+    switch (way)
+    {
+      case "Start":
+        _transport.Start();
+        break;
+      case "Step":
+        _transport.Step();
+        break;
+      case "Loop":
+        _transport.ToggleLoop();
+        break;
+      default:
+        _transport.QuickGenerate();
+        break;
+    }
+  }
+
+  /// <summary>
+  /// What is in the Start form reaches every new run, also while the configuration override is off.
+  /// </summary>
+  /// <param name="way">How the run is started.</param>
+  [Theory]
+  [InlineData("Start")]
+  [InlineData("Step")]
+  [InlineData("Loop")]
+  [InlineData("F5")]
+  public void NewRun_StartFormFilled_ReachesIt(string way)
+  {
+    // Arrange
+    FillStart(new DatStartFormSettings { Builder = FakeCatalogLibrary.RoomBuilder, Size = "4 x 7 x 3", Tags = "m.grand" });
+
+    // Act
+    Give(way);
+
+    // Assert
+    Assert.Equal(new LevelGenConfigOverrides(null, new CnfMapStart { Builder = FakeCatalogLibrary.RoomBuilder, Size = new LilPoint(4, 7, 3), Tags = ["m.grand"] }),
+                 _levelGen.LastOverrides);
+  }
+
+  /// <summary>
+  /// A text that can't be used stops every way to start a run before a seed is used up, and the log tells why.
+  /// </summary>
+  /// <param name="way">How the run is started; tools use the names of their commands.</param>
+  [Theory]
+  [InlineData("Start")]
+  [InlineData("Step")]
+  [InlineData("Loop")]
+  [InlineData("F5")]
+  [InlineData("tool")]
+  public void NewRun_StartFormUnusable_NothingStarts(string way)
+  {
+    // Arrange: The seed was generated already, so F5 would go on to the next one.
+    EndRun(EnGenResult.Finished);
+    _levelGen.CurrentRunInputs = _levelGen.CurrentRunInputs! with { Props = PropMain.Default with { TextSeed = "5" } };
+    _transport.ApplyCurrentState();
+    FillStart(new DatStartFormSettings { Size = "big" });
+
+    // Act + Assert
+    if (way == "tool")
+    {
+      foreach (EnLevelGenCommand command in new[] { EnLevelGenCommand.Start, EnLevelGenCommand.Step, EnLevelGenCommand.LoopOn, EnLevelGenCommand.Next })
+      {
+        LevelGenCommandResult result = _transport.Execute(command);
+        Assert.Equal(EnLevelGenCommandOutcome.Refused, result.Outcome);
+        Assert.Contains("\"big\"", result.Reason);
+        Assert.DoesNotContain(command, _transport.State.PossibleCommands);
+      }
+    }
+    else
+    {
+      Give(way);
+      Assert.Equal(EnStatusSeverity.Error, LastEntry.Severity);
+      Assert.Contains("\"big\"", LastEntry.Text);
+    }
+    Assert.Empty(_levelGen.Calls);
+    Assert.Equal("5", _view.Seed);
+    Assert.False(_transport.IsAwaitingResult);
+    Assert.False(_transport.IsLooping);
+  }
+
+  /// <summary>
+  /// A paused run has its own start, so a text that can't be used doesn't keep it from continuing.
+  /// </summary>
+  /// <param name="step">Whether it continues by a step.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void PausedRun_StartFormUnusable_Continues(bool step)
+  {
+    // Arrange
+    _levelGen.SetResult(EnGenResult.Paused);
+    FillStart(new DatStartFormSettings { Tags = "washing" });
+
+    // Act + Assert
+    Assert.True(step ? _transport.Step() : _transport.Start());
+    Assert.Null(_levelGen.LastOverrides?.Start);
+  }
+
+  /// <summary>
+  /// Values of a tool go into the form and the run; the others stay. They are judged together with the form: a right size of the tool
+  /// takes the place of a wrong one.
+  /// </summary>
+  [Fact]
+  public void Tool_GivesStart_ChangesOnlyThat()
+  {
+    // Arrange
+    _transport.ApplyCurrentState();
+    FillStart(new DatStartFormSettings { Size = "big", Tags = "m.grand" });
+
+    // Act
+    LevelGenCommandResult result = _transport.Execute(
+      EnLevelGenCommand.Start, new LevelGenCommandInputs(Start: new LevelGenStartInputs(FakeCatalogLibrary.RoomBuilder, "4 x 7 x 3", Graph: EnStartGraph.Yes)));
+
+    // Assert
+    Assert.Equal(EnLevelGenCommandOutcome.Accepted, result.Outcome);
+    var state = new DatStartFormSettings { Builder = FakeCatalogLibrary.RoomBuilder, Size = "4 x 7 x 3", Tags = "m.grand", Graph = EnStartGraph.Yes };
+    Assert.Equal(state, _transport.Forms?.Values.Start);
+    Assert.Equal(new CnfMapStart { Builder = FakeCatalogLibrary.RoomBuilder, Size = new LilPoint(4, 7, 3), Tags = ["m.grand"], UseGraph = true },
+                 _levelGen.LastOverrides?.Start);
+  }
+
+  /// <summary>
+  /// Values the form doesn't offer are invalid, also when only the catalog given with them lacks them, and nothing changes.
+  /// </summary>
+  [Fact]
+  public void Tool_GivesUnusableStart_NothingChanges()
+  {
+    // Arrange
+    _transport.ApplyCurrentState();
+    LevelGenCommandInputs[] wrong =
+    [
+      new(Start: new LevelGenStartInputs(Builder: "room.attic")),
+      new(Start: new LevelGenStartInputs(Size: "big")),
+      new(Start: new LevelGenStartInputs(Theme: "nowhere")),
+      new(Catalog: FakeCatalogLibrary.Second, Start: new LevelGenStartInputs(Builder: FakeCatalogLibrary.FirstOnlyBuilder)),
+    ];
+
+    foreach (LevelGenCommandInputs inputs in wrong)
+    {
+      // Act + Assert
+      Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, _transport.SetForms(inputs).Outcome);
+      Assert.Equal(EnLevelGenCommandOutcome.InvalidInputs, _transport.Execute(EnLevelGenCommand.Start, inputs).Outcome);
+    }
+    Assert.Empty(_view.Shown);
+    Assert.Empty(_levelGen.Calls);
+    Assert.Equal(FakeCatalogLibrary.First, _levelGen.Catalogs.Selected.Id);
+
+    // Act + Assert: The first catalog has it.
+    Assert.Equal(EnLevelGenCommandOutcome.Accepted,
+                 _transport.SetForms(new LevelGenCommandInputs(Start: new LevelGenStartInputs(Builder: FakeCatalogLibrary.FirstOnlyBuilder))).Outcome);
+  }
+
+  /// <summary>
+  /// Another catalog given by a tool takes away what it lacks; the rest stays.
+  /// </summary>
+  [Fact]
+  public void Tool_GivesCatalog_StartFollows()
+  {
+    // Arrange
+    _transport.ApplyCurrentState();
+    FillStart(new DatStartFormSettings { Builder = FakeCatalogLibrary.FirstOnlyBuilder, Size = "4 x 7 x 3" });
+
+    // Act
+    Assert.Equal(EnLevelGenCommandOutcome.Accepted, _transport.SetForms(new LevelGenCommandInputs(Catalog: FakeCatalogLibrary.Second)).Outcome);
+
+    // Assert
+    Assert.Equal(new DatStartFormSettings { Size = "4 x 7 x 3" }, _transport.Forms?.Values.Start);
+    Assert.Equal([FakeCatalogLibrary.RoomBuilder, StartForm.LibraryBuilder], _transport.Forms?.StartChoices.Builders);
+  }
+
+  #endregion
 
   #region Catalogs
 

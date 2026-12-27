@@ -146,7 +146,7 @@ internal static class TestCatalogs
     var walls = new ThmFits { BoundaryKinds = [EnBoundaryKind.Wall] };
     return ThmCatalog.Create(new ThmAssets
     {
-      Id = "test",
+      Id = ThemeCatalogs.PlaceholderId, // the editor looks for models only in the folders of its own catalogs
       Materials = new Dictionary<string, ThmMaterial>
       {
         [Facade] = Colored("#0A141E"), [Wallpaper] = Colored("#28323c"), [Wood] = Colored("#46505A"), [Concrete] = Colored("#646E78"),

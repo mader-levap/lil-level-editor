@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
@@ -22,7 +23,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 /// <remarks>
 /// Panels are two half-thickness boxes, half panels a thin one behind their surface, fillers one box; doors and windows the
 /// boxes of their parts and glass; seams, dressings and features the box of their asset; entities their type's box with a facing
-/// tab, or an open shelf. Straight stairs are drawn as steps and ladders with rungs, whatever their asset. Any
+/// tab, or an open shelf; an entity or dressing is a sphere when its material says so (<see cref="MaterialShape"/>). Straight stairs are drawn as steps and ladders with rungs, whatever their asset. Any
 /// piece gives the light its asset describes. A world without a catalog can't tell what its pieces are, so all are unknown.
 /// A dark ambient light is kept while anything is drawn, so the lamps matter.
 /// </remarks>
@@ -57,6 +58,9 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// moves a surface by 1 % of its distance; Stride's default of 0.01 loses the shadows of things past half the way.
   /// </summary>
   private const float SpotShadowBias = 0.0001f;
+
+  /// <summary>Problems with shapes already reported for the level shown, so each is logged once and not for every piece.</summary>
+  private readonly HashSet<string> _reportedProblems = [];
 
   /// <summary>The level's ambient light under the root; null while nothing is drawn.</summary>
   private Entity? _ambientLight;
@@ -105,9 +109,26 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   {
     // The service detached the light with everything else under the root.
     _ambientLight = null;
+    _reportedProblems.Clear();
   }
 
   #region Pieces
+
+  /// <summary>
+  /// Whether a piece is drawn as a sphere. A shape that is unknown is logged, once for the level shown.
+  /// </summary>
+  /// <param name="context">The chunk's context; its world has a catalog.</param>
+  /// <param name="map">The map holding the piece.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="key">Piece key.</param>
+  /// <param name="asset">Its asset.</param>
+  /// <returns>True for a sphere.</returns>
+  internal bool IsSphere(RealizerContext context, LilMap map, LilPiece piece, string key, ThmAsset asset)
+  {
+    bool isSphere = MaterialShape.IsSphere(map, context.Catalog!, piece, asset, out string? problem); // drawn worlds have a catalog, see RealizePiece
+    if (problem != null && _reportedProblems.Add(problem)) context.Warn($"{problem}; {key} is drawn as a box.");
+    return isSphere;
+  }
 
   /// <summary>
   /// Reads a piece and spawns it, without its light.
@@ -121,7 +142,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <param name="light">The light it gives; null when it gives none.</param>
   /// <param name="problem">Why the piece can't be drawn; otherwise null.</param>
   /// <returns>True when it was spawned.</returns>
-  private static bool TryDraw(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key, ThmAsset asset, LightData? light, [NotNullWhen(false)] out string? problem)
+  private bool TryDraw(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key, ThmAsset asset, LightData? light, [NotNullWhen(false)] out string? problem)
   {
     if (SurfacePieceReader.IsSurface(asset.Kind))
     {
@@ -133,7 +154,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     {
       if (!EntityPieceReader.TryRead(map, piece, out EntityPieceData? entity, out problem)
           || !EntityLook.TryRead(map, context.Catalog!, piece, asset, light, out EntityLook? look, out problem)) return false; // drawn worlds have a catalog, see RealizePiece
-      SpawnEntityPiece(context, key, piece, entity, look);
+      SpawnEntityPiece(context, key, piece, entity, look, IsSphere(context, map, piece, key, asset));
       return true;
     }
     if (asset.Kind == EnThmAssetKind.Feature)
@@ -149,7 +170,10 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     if (BoxLayout.IsMadeOfBoxes(asset.Kind))
     {
       if (!BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out PieceShape? shape, out problem)) return false;
-      SpawnShape(context, key, piece, shape);
+      if (IsSphere(context, map, piece, key, asset))
+        SpawnSphere(context, context.ChunkEntity, NameOf(key, piece), shape.Boxes[0].ToStride(piece), MaterialOf(context, shape.Boxes[0].Material)); // a dressing is one box
+      else
+        SpawnShape(context, key, piece, shape);
       return true;
     }
     problem = $"the asset's kind {asset.Kind} is unknown";
@@ -283,17 +307,37 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   }
 
   /// <summary>
-  /// Spawns an entity piece: an open shelf, or the type box, mostly with a facing tab.
+  /// Spawns a sphere.
+  /// </summary>
+  /// <param name="context">The chunk's context.</param>
+  /// <param name="parent">Receives the sphere.</param>
+  /// <param name="name">Name of its entity.</param>
+  /// <param name="box">Box of the piece, in whose middle it is.</param>
+  /// <param name="material">Its material.</param>
+  private static void SpawnSphere(RealizerContext context, Entity parent, string name, LevelBox box, Material material) =>
+    context.SpawnMesh(parent, name, context.Meshes.UnitSphere, LevelEntities.UnitHalfExtent, MaterialShape.SphereIn(box), material);
+
+  /// <summary>
+  /// Spawns an entity piece: a sphere, an open shelf, or the type box, mostly with a facing tab.
   /// </summary>
   /// <param name="context">The chunk's context.</param>
   /// <param name="key">Piece key.</param>
   /// <param name="piece">The piece.</param>
   /// <param name="data">Entity data read from the map.</param>
   /// <param name="look">Its colors.</param>
-  private static void SpawnEntityPiece(RealizerContext context, string key, LilPiece piece, EntityPieceData data, EntityLook look)
+  /// <param name="isSphere">Whether it is a sphere, which has no front to show.</param>
+  private static void SpawnEntityPiece(RealizerContext context, string key, LilPiece piece, EntityPieceData data, EntityLook look, bool isSphere)
   {
     Material material = context.Materials.Get(look.Kind, look.Body);
     var entity = new Entity(NameOf(key, piece));
+
+    if (isSphere)
+    {
+      SpawnSphere(context, entity, "Body", EntityLayout.Layout(piece.Position, piece.Rotation, data).Body, material);
+      LetLightOut(entity, look);
+      context.ChunkEntity.AddChild(entity);
+      return;
+    }
 
     if (ShelfLayout.IsShelf(data))
     {

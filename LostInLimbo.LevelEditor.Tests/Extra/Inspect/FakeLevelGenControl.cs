@@ -20,7 +20,10 @@ internal sealed class FakeLevelGenControl : ILevelGenControl
   public LevelGenControlState State { get; set; } = new(false, true, []);
 
   /// <inheritdoc />
-  public LevelGenForms? Forms { get; set; } = new(DatLevelGenSettings.Default, true, [new("one", "First one", "One"), new("two", "Second one", "Two")]);
+  public LevelGenForms? Forms { get; set; } = new(DatLevelGenSettings.Default, true, Catalogs, new StartFormChoices(["first", "second"], ["t"], ["s"], ["z", "y"]));
+
+  /// <summary>Theme catalogs of the forms.</summary>
+  public static IReadOnlyList<ThemeCatalogSource> Catalogs { get; } = [new("one", "First one", "One", ["first", "second"]), new("two", "Second one", "Two", ["third"])];
 
   /// <summary>Changes of the forms, in order.</summary>
   public List<LevelGenCommandInputs> FormChanges { get; } = [];

@@ -1,4 +1,5 @@
 using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 
@@ -19,10 +20,10 @@ public sealed class ModelUrlsTests
   public void TryGet_Id_GivesUrl()
   {
     // Act + Assert
-    Assert.True(ModelUrls.TryGetModel("props/debug/chair", out string? model));
+    Assert.True(ModelUrls.TryGetModel("AdvPlaceholder", "props/debug/chair", out string? model));
     Assert.Equal("Game/AdvPlaceholder/Models/props/debug/chair/chair", model);
-    Assert.True(ModelUrls.TryGetMaterial("wood", out string? material));
-    Assert.Equal("Game/AdvPlaceholder/Materials/wood/wood", material);
+    Assert.True(ModelUrls.TryGetMaterial("Home", "wood", out string? material));
+    Assert.Equal("Game/Home/Materials/wood/wood", material);
   }
 
   /// <summary>
@@ -43,9 +44,9 @@ public sealed class ModelUrlsTests
   public void TryGet_NoId_IsRefused(string? id)
   {
     // Act + Assert
-    Assert.False(ModelUrls.TryGetModel(id, out string? model));
+    Assert.False(ModelUrls.TryGetModel("Home", id, out string? model));
     Assert.Null(model);
-    Assert.False(ModelUrls.TryGetMaterial(id, out string? material));
+    Assert.False(ModelUrls.TryGetMaterial("Home", id, out string? material));
     Assert.Null(material);
   }
 
@@ -61,13 +62,14 @@ public sealed class ModelUrlsTests
     while (root != null && !File.Exists(Path.Combine(root.FullName, SolutionFile))) root = root.Parent;
     Assert.True(root != null, "The repository was not found.");
     string game = Path.Combine(root.FullName, "LostInLimbo.LevelEditor.Game");
-    ThmAssets assets = CatalogFiles.Load(ThemeCatalogs.All.Single(source => source.Id == ThemeCatalogs.PlaceholderId)).Catalog!.Assets;
+    ThemeCatalogSource source = ThemeCatalogs.Find(ThemeCatalogs.PlaceholderId)!;
+    ThmAssets assets = CatalogFiles.Load(source).Catalog!.Assets;
     int found = 0;
 
     foreach (string id in assets.Assets.Values.Select(asset => asset.Model).OfType<string>())
     {
       // Act
-      Assert.True(ModelUrls.TryGetModel(id, out string? url), id);
+      Assert.True(ModelUrls.TryGetModel(source.Folder, id, out string? url), id);
 
       // Assert
       if (!File.Exists(Path.Combine(game, "Resources", $"{url}.glb"))) continue;

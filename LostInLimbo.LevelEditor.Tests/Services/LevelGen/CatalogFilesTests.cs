@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Api.Graph;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config.Graph.Validator;
+using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Theme;
@@ -322,11 +323,23 @@ public sealed class CatalogFilesTests : IDisposable
   /// <summary>Asset of a piece that stands in for something the catalog lacks.</summary>
   private const string MissingKey = "debug.missing";
 
-  /// <summary>Levels generated from each of the editor's catalogs.</summary>
-  private const int LevelsPerCatalog = 5;
+  /// <summary>Levels generated with each builder of the editor's catalogs.</summary>
+  private const int LevelsPerBuilder = 5;
 
   /// <summary>Ids of the editor's own catalogs.</summary>
   public static TheoryData<string> OwnCatalogs => [.. ThemeCatalogs.All.Select(source => source.Id)];
+
+  /// <summary>Ids of the editor's own catalogs, with each of their builders.</summary>
+  public static TheoryData<string, string> OwnBuilders
+  {
+    get
+    {
+      var data = new TheoryData<string, string>();
+      foreach (ThemeCatalogSource source in ThemeCatalogs.All)
+        foreach (string builder in source.Builders) data.Add(source.Id, builder);
+      return data;
+    }
+  }
 
   /// <summary>
   /// The editor's own files are copied to the output and have neither errors nor warnings.
@@ -346,22 +359,23 @@ public sealed class CatalogFilesTests : IDisposable
   }
 
   /// <summary>
-  /// Levels can be generated from each of the editor's catalogs: it has all the library's builder asks for by name, and an asset
-  /// for every piece.
+  /// Levels can be generated from each of the editor's catalogs with every builder it lists: it has all the builder asks for by name,
+  /// and an asset for every piece.
   /// </summary>
   /// <param name="id">Id of the catalog.</param>
+  /// <param name="builder">Name of the builder.</param>
   [Theory]
-  [MemberData(nameof(OwnCatalogs))]
-  public void Load_OwnFiles_GenerateSoundLevels(string id)
+  [MemberData(nameof(OwnBuilders))]
+  public void Load_OwnFiles_GenerateSoundLevels(string id, string builder)
   {
     // Arrange
     ThmCatalog? catalog = CatalogFiles.Load(ThemeCatalogs.All.Single(source => source.Id == id)).Catalog;
     Assert.NotNull(catalog);
 
-    for (int seed = 0; seed < LevelsPerCatalog; seed++)
+    for (int seed = 0; seed < LevelsPerBuilder; seed++)
     {
       // Act
-      LilWorld world = GeneratedRooms.Steps($"catalog-{seed}", catalog).Last();
+      LilWorld world = GeneratedRooms.Steps($"catalog-{seed}", catalog, new CnfMapStart { Builder = builder }).Last();
 
       // Assert
       Assert.Empty(LevelGraphValidation.Validate(world, CnfValidGraphOpt.DefEnabled).Issues);

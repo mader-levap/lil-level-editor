@@ -46,6 +46,34 @@ public sealed class GenerationTools
   internal const string CatalogNote =
     "Id of the theme catalog to make the level from, one of 'catalogs' in forms. Omit to keep the one in the form.";
 
+  /// <summary>Description of the start builder parameter.</summary>
+  internal const string StartBuilderNote =
+    "Map builder the map starts with, one of 'startBuilders' in forms, such as room.bathroom for a single bathroom. " + StartNote;
+
+  /// <summary>Description of the start size parameter.</summary>
+  internal const string StartSizeNote =
+    "Size of the start area in cells, X x Y x Z, for example '4 x 7 x 3' (a cell is 1 m; Z is up). The placeholder builder ignores it. " + StartNote;
+
+  /// <summary>Description of the start theme parameter.</summary>
+  internal const string StartThemeNote = "Theme of the start area, one of 'startThemes' in forms. " + StartNote;
+
+  /// <summary>Description of the start subtheme parameter.</summary>
+  internal const string StartSubthemeNote = "Subtheme of the start area, one of the theme's; needs a theme. " + StartNote;
+
+  /// <summary>Description of the start zone parameter.</summary>
+  internal const string StartZoneNote = "Zone of the start area, one that theme and subtheme allow; needs a theme. " + StartNote;
+
+  /// <summary>Description of the start tags parameter.</summary>
+  internal const string StartTagsNote = "Tags of the start area, separated by commas, for example 'm.washing, m.grand'. " + StartNote;
+
+  /// <summary>Description of the start graph parameter.</summary>
+  internal const string StartGraphNote =
+    "Whether the level graph decides about the map: yes or no. A single room ignores the graph unless this is yes, which needs a graph " +
+    "of one node (graphBuilder OneNode). " + StartNote;
+
+  /// <summary>End of the description of every start parameter.</summary>
+  private const string StartNote = "'auto' leaves it to the library. Omit to keep the form's value.";
+
   /// <summary>Client of the editor endpoint.</summary>
   private readonly EditorInspectClient _client;
 
@@ -68,6 +96,13 @@ public sealed class GenerationTools
   /// <param name="then">Follow-up command.</param>
   /// <param name="afterMs">Delay of the follow-up.</param>
   /// <param name="wait">Whether to wait for the end.</param>
+  /// <param name="startBuilder">Start: map builder.</param>
+  /// <param name="startSize">Start: size.</param>
+  /// <param name="startTheme">Start: theme.</param>
+  /// <param name="startSubtheme">Start: subtheme.</param>
+  /// <param name="startZone">Start: zone.</param>
+  /// <param name="startTags">Start: tags.</param>
+  /// <param name="startGraph">Start: whether the graph decides.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_start", ReadOnly = false, Destructive = true), Description(
@@ -85,9 +120,18 @@ public sealed class GenerationTools
     [Description("Command to give after the start: pause or stop.")] string? then = null,
     [Description("Delay of 'then' in milliseconds, 0 to 5000 (default 0: in the same frame).")] int? afterMs = null,
     [Description(WaitNote)] bool? wait = null,
+    [Description(StartBuilderNote)] string? startBuilder = null,
+    [Description(StartSizeNote)] string? startSize = null,
+    [Description(StartThemeNote)] string? startTheme = null,
+    [Description(StartSubthemeNote)] string? startSubtheme = null,
+    [Description(StartZoneNote)] string? startZone = null,
+    [Description(StartTagsNote)] string? startTags = null,
+    [Description(StartGraphNote)] string? startGraph = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("generation/start", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
-         ("graphBuilder", graphBuilder), ("catalog", catalog), ("randomSeed", Text(randomSeed)), ("then", then), ("afterMs", Text(afterMs)), ("wait", Text(wait)));
+         ("graphBuilder", graphBuilder), ("catalog", catalog), ("randomSeed", Text(randomSeed)), ("then", then), ("afterMs", Text(afterMs)), ("wait", Text(wait)),
+         ("startBuilder", startBuilder), ("startSize", startSize), ("startTheme", startTheme), ("startSubtheme", startSubtheme),
+         ("startZone", startZone), ("startTags", startTags), ("startGraph", startGraph));
 
   /// <summary>Makes one step.</summary>
   /// <param name="seed">Seed text.</param>
@@ -97,6 +141,13 @@ public sealed class GenerationTools
   /// <param name="catalog">Theme catalog.</param>
   /// <param name="randomSeed">Whether the seed box is left blank.</param>
   /// <param name="wait">Whether to wait for the end of the step.</param>
+  /// <param name="startBuilder">Start: map builder.</param>
+  /// <param name="startSize">Start: size.</param>
+  /// <param name="startTheme">Start: theme.</param>
+  /// <param name="startSubtheme">Start: subtheme.</param>
+  /// <param name="startZone">Start: zone.</param>
+  /// <param name="startTags">Start: tags.</param>
+  /// <param name="startGraph">Start: whether the graph decides.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_step", ReadOnly = false, Destructive = true), Description(
@@ -110,9 +161,18 @@ public sealed class GenerationTools
     [Description(CatalogNote)] string? catalog = null,
     [Description(RandomSeedNote)] bool? randomSeed = null,
     [Description(WaitNote)] bool? wait = null,
+    [Description(StartBuilderNote)] string? startBuilder = null,
+    [Description(StartSizeNote)] string? startSize = null,
+    [Description(StartThemeNote)] string? startTheme = null,
+    [Description(StartSubthemeNote)] string? startSubtheme = null,
+    [Description(StartZoneNote)] string? startZone = null,
+    [Description(StartTagsNote)] string? startTags = null,
+    [Description(StartGraphNote)] string? startGraph = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("generation/step", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
-         ("graphBuilder", graphBuilder), ("catalog", catalog), ("randomSeed", Text(randomSeed)), ("wait", Text(wait)));
+         ("graphBuilder", graphBuilder), ("catalog", catalog), ("randomSeed", Text(randomSeed)), ("wait", Text(wait)),
+         ("startBuilder", startBuilder), ("startSize", startSize), ("startTheme", startTheme), ("startSubtheme", startSubtheme),
+         ("startZone", startZone), ("startTags", startTags), ("startGraph", startGraph));
 
   /// <summary>Pauses the run.</summary>
   /// <param name="wait">Whether to wait until it is paused.</param>
@@ -167,6 +227,13 @@ public sealed class GenerationTools
   /// <param name="manyThemes">Many themes.</param>
   /// <param name="graphBuilder">Graph builder.</param>
   /// <param name="catalog">Theme catalog.</param>
+  /// <param name="startBuilder">Start: map builder.</param>
+  /// <param name="startSize">Start: size.</param>
+  /// <param name="startTheme">Start: theme.</param>
+  /// <param name="startSubtheme">Start: subtheme.</param>
+  /// <param name="startZone">Start: zone.</param>
+  /// <param name="startTags">Start: tags.</param>
+  /// <param name="startGraph">Start: whether the graph decides.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_loop", ReadOnly = false, Destructive = true), Description(
@@ -181,9 +248,18 @@ public sealed class GenerationTools
     [Description(ManyThemesNote)] bool? manyThemes = null,
     [Description(GraphBuilderNote)] string? graphBuilder = null,
     [Description(CatalogNote)] string? catalog = null,
+    [Description(StartBuilderNote)] string? startBuilder = null,
+    [Description(StartSizeNote)] string? startSize = null,
+    [Description(StartThemeNote)] string? startTheme = null,
+    [Description(StartSubthemeNote)] string? startSubtheme = null,
+    [Description(StartZoneNote)] string? startZone = null,
+    [Description(StartTagsNote)] string? startTags = null,
+    [Description(StartGraphNote)] string? startGraph = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("generation/loop", cancellationToken, ("on", Text(on)), ("seed", seed), ("difficulty", Text(difficulty)),
-         ("manyThemes", Text(manyThemes)), ("graphBuilder", graphBuilder), ("catalog", catalog));
+         ("manyThemes", Text(manyThemes)), ("graphBuilder", graphBuilder), ("catalog", catalog),
+         ("startBuilder", startBuilder), ("startSize", startSize), ("startTheme", startTheme), ("startSubtheme", startSubtheme),
+         ("startZone", startZone), ("startTags", startTags), ("startGraph", startGraph));
 
   /// <summary>Imports a map file.</summary>
   /// <param name="path">Map file.</param>

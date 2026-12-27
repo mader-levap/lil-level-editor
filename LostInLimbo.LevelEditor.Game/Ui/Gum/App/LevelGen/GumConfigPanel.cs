@@ -25,10 +25,10 @@ public sealed class GumConfigPanel
   private const float RowSpacing = 6;
 
   /// <summary>Width of the form's label column, in pixels.</summary>
-  private const float LabelWidth = 90;
+  private const float LabelWidth = 100;
 
   /// <summary>Width of the form's input column, in pixels.</summary>
-  private const float InputWidth = 170;
+  private const float InputWidth = 160;
 
   /// <summary>Width of the form's content (label and input columns), in pixels.</summary>
   public const float ContentWidth = LabelWidth + InputWidth;

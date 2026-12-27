@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
 
 /// <summary>
@@ -9,4 +11,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
 /// </param>
 /// <param name="Name">Name shown to the user.</param>
 /// <param name="Folder">Folder of its content, as in <c>Resources/Game/&lt;folder&gt;/Catalog/</c>.</param>
-public sealed record ThemeCatalogSource(string Id, string Name, string Folder);
+/// <param name="Builders">
+/// Names of the library's map builders that can start a level of this catalog, in the order to show them. Never empty; the first is
+/// the default.
+/// </param>
+public sealed record ThemeCatalogSource(string Id, string Name, string Folder, IReadOnlyList<string> Builders);

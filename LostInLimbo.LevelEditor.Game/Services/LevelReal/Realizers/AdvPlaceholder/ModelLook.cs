@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -69,7 +70,12 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
     ArgumentNullException.ThrowIfNull(catalog);
     ArgumentNullException.ThrowIfNull(asset);
     look = null;
-    if (!ModelUrls.TryGetModel(asset.Model, out string? url))
+    if (ThemeCatalogs.Find(catalog.Assets.Id)?.Folder is not { } folder)
+    {
+      problem = $"the editor has no models for the theme catalog \"{catalog.Assets.Id}\"";
+      return false;
+    }
+    if (!ModelUrls.TryGetModel(folder, asset.Model, out string? url))
     {
       problem = "its id is not written like one";
       return false;
@@ -82,7 +88,7 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
       if (!SlotMaterials.TryResolveSlot(map, piece, asset, slot, out string? key, out problem)) return false;
       string? sharedUrl = null;
       if (catalog.Assets.Materials.TryGetValue(key, out ThmMaterial? material) && material.Params.TryGetValue(MaterialParameter, out string? id)
-          && !ModelUrls.TryGetMaterial(id, out sharedUrl))
+          && !ModelUrls.TryGetMaterial(folder, id, out sharedUrl))
       {
         problem = $"the shared material \"{id}\" of {key} is not written like an id";
         return false;

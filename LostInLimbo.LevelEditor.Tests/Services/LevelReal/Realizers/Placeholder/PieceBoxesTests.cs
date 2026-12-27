@@ -2,6 +2,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -91,6 +92,38 @@ public sealed class PieceBoxesTests
 
     // Act + Assert
     Assert.Equal(shape.Boxes.Select(box => box.ToStride(map.Map.Pieces[index])), PieceBoxes.Of(map.Map, map.Catalog, map.Index(), index));
+  }
+
+  /// <summary>
+  /// A sphere takes the cube around it in the middle of its box: a marker on a door, whichever side it looks to, and a thing.
+  /// </summary>
+  [Fact]
+  public void Of_Sphere_IsTheCubeAroundIt()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Wood, (MaterialShape.ShapeParameter, MaterialShape.Sphere));
+    LilMap thing = EntityPieceReaderTests.BuildMap().Map;
+    var cases = new List<(LilMap Map, int Index)> { (thing, 0) };
+    foreach (bool isTowardPlus in new[] { false, true })
+    {
+      var door = new OpeningMap();
+      int opening = door.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0), isTowardPlus: isTowardPlus, kind: EnOpeningKind.Doorway).Id;
+      cases.Add((door.Map, door.AddPiece(opening, TestCatalogs.LockKey, new System.Numerics.Vector3(0.1f, 0.2f, 0.3f),
+                                         System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitZ, isTowardPlus ? MathF.PI : 0))));
+    }
+
+    foreach ((LilMap map, int index) in cases)
+    {
+      var openings = new OpeningPieceIndex(map, catalog);
+      LevelBox box = Assert.Single(PieceBoxes.Of(map, TestCatalogs.Surfaces(), openings, index));
+
+      // Act
+      LevelBox sphere = Assert.Single(PieceBoxes.Of(map, catalog, openings, index));
+
+      // Assert
+      Assert.Equal((box.Center, box.Rotation), (sphere.Center, sphere.Rotation));
+      Assert.Equal(new Vector3(new[] { box.Scale.X, box.Scale.Y, box.Scale.Z }.Min()), sphere.Scale);
+    }
   }
 
   /// <summary>
