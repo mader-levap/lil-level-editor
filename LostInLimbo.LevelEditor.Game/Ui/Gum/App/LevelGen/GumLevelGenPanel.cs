@@ -30,7 +30,7 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 /// Transport logic (commands, polling, loop, quick generation) lives in <see cref="LevelGenTransport"/>; button and
 /// form logic in pure helpers (<see cref="LevelGenUiState"/>, <see cref="LevelGenPropsBuilder"/>,
 /// <see cref="LevelGenStatusMessages"/>, <see cref="StatusLog"/>), the forms in <see cref="GumPropertiesPanel"/>,
-/// <see cref="GumConfigPanel"/> and <see cref="GumStartPanel"/>, and the reusable <see cref="GumStatusLogView"/>; this class only
+/// and <see cref="GumConfigPanel"/>, and the reusable <see cref="GumStatusLogView"/>; this class only
 /// builds visuals and wires them to the transport.
 /// </remarks>
 public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTransportView, IMapImportTarget
@@ -56,7 +56,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
   /// <summary>Spacing between the progress caption and the bar, in pixels.</summary>
   private const float ProgressSpacing = 6;
 
-  /// <summary>Gap between forms: on each side of the separator, and between forms below each other, in pixels.</summary>
+  /// <summary>Gap between the forms on each side of the separator, in pixels.</summary>
   private const float FormGap = 12;
 
   /// <summary>Progress caption while generation runs.</summary>
@@ -98,10 +98,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
   private readonly GumPropertiesPanel _propertiesPanel;
 
   /// <summary>Configuration overrides form, right of the properties form.</summary>
-  private readonly GumConfigPanel _configPanel = new();
-
-  /// <summary>Start form, below the configuration overrides: a third column would not fit into the smallest window.</summary>
-  private readonly GumStartPanel _startPanel;
+  private readonly GumConfigPanel _configPanel;
 
   /// <summary>Progress view (caption + bar), centered in <see cref="_formsPanel"/>.</summary>
   private StackPanel? _progressView;
@@ -148,8 +145,8 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
     _levelGenService = levelGenService ?? throw new ArgumentNullException(nameof(levelGenService));
     _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
     _propertiesPanel = new GumPropertiesPanel(_levelGenService.Catalogs);
-    _startPanel = new GumStartPanel(_levelGenService.Catalogs);
-    _propertiesPanel.CatalogPicked += (_, _) => _startPanel.Refresh();
+    _configPanel = new GumConfigPanel(_levelGenService.Catalogs);
+    _propertiesPanel.CatalogPicked += (_, _) => _configPanel.Refresh();
     _transport = new LevelGenTransport(_levelGenService, levelRealService, _statusLog, this);
   }
 
@@ -184,8 +181,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
     // Restore the forms as they were when the editor was last closed.
     _loadedSettings = _settingsService.Load();
     _propertiesPanel.Apply(_loadedSettings.LevelGen.Properties);
-    _configPanel.Apply(_loadedSettings.LevelGen.Configuration);
-    _startPanel.Apply(_loadedSettings.LevelGen.Start);
+    _configPanel.Apply(_loadedSettings.LevelGen.Configuration, _loadedSettings.LevelGen.Start);
 
     _transport.ApplyCurrentState();
   }
@@ -204,7 +200,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
       Catalog = _levelGenService.Catalogs.Selected.Id,
       Properties = _propertiesPanel.BuildProps(),
       Configuration = _configPanel.State,
-      Start = _startPanel.State,
+      Start = _configPanel.Start,
     };
   }
 
@@ -217,7 +213,6 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
       // Release keyboard and close popups so nothing invisible keeps input.
       _propertiesPanel.ReleaseInput();
       _configPanel.ReleaseInput();
-      _startPanel.ReleaseInput();
     }
     _root.Visible = visible;
   }
@@ -312,13 +307,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
     };
     forms.AddChild(_propertiesPanel.Build());
     forms.AddChild(CreateFormSeparator());
-    var overrides = new StackPanel
-    {
-      Spacing = FormGap,
-    };
-    overrides.AddChild(_configPanel.Build());
-    overrides.AddChild(_startPanel.Build());
-    forms.AddChild(overrides);
+    forms.AddChild(_configPanel.Build());
     panel.AddChild(forms.Visual);
 
     panel.AddChild(CreateProgressView().Visual);
@@ -455,12 +444,10 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
     {
       _propertiesPanel.ReleaseInput();
       _configPanel.ReleaseInput();
-      _startPanel.ReleaseInput();
       FreezeFormsPanelSize(); // forms are still shown, so this measures their size
     }
     _propertiesPanel.IsVisible = state.PropsVisible;
     _configPanel.IsVisible = state.PropsVisible;
-    _startPanel.IsVisible = state.PropsVisible;
     ApplyProgressState(state);
   }
 
@@ -518,8 +505,7 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
   void ILevelGenTransportView.ShowSettings(DatLevelGenSettings settings)
   {
     _propertiesPanel.Apply(settings.Properties);
-    _configPanel.Apply(settings.Configuration);
-    _startPanel.Apply(settings.Start);
+    _configPanel.Apply(settings.Configuration, settings.Start);
   }
 
   /// <inheritdoc />

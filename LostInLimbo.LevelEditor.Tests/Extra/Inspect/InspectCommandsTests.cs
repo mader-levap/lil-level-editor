@@ -142,11 +142,11 @@ public sealed class InspectCommandsTests : IDisposable
   {
     // Act: Spaces are part of a seed; names ignore case.
     Ok(await Pump(Send("generation/start", ("seed", " mordor "), ("difficulty", "15"), ("manythemes", "true"), ("graphBuilder", "linear"),
-                              ("startBuilder", "second"), ("startZone", "auto"))));
+                              ("startBuilder", "second"), ("startZone", "auto"), ("overrideActive", "true"))));
 
     // Assert: Every input, the seed with its spaces.
     Assert.Equal(new LevelGenCommandInputs(" mordor ", 15, true, new LevelGenConfigOverrides(EnGraphBuilder.Linear),
-                                           Start: new LevelGenStartInputs("second", Zone: "")), Control.LastInputs);
+                                           Start: new LevelGenStartInputs("second", Zone: ""), OverrideActive: true), Control.LastInputs);
   }
 
   /// <summary>
@@ -175,7 +175,7 @@ public sealed class InspectCommandsTests : IDisposable
   }
 
   /// <summary>
-  /// The graph builder "auto" switches the override off.
+  /// The graph builder "auto" leaves the choice to the library.
   /// </summary>
   [Fact]
   public async Task Inputs_AutoGraphBuilder_IsNoOverride()

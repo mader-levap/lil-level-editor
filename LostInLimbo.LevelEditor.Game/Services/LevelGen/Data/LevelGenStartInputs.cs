@@ -4,7 +4,8 @@ using LostInLimbo.LevelEditor.Services.Settings.Data;
 namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
 
 /// <summary>
-/// Values of the Start form to change. A null member leaves the form as it is, an empty text leaves the choice to the library.
+/// Values to change of what the map starts with, in the Configuration form. A null member leaves the form as it is, an
+/// empty text leaves the choice to the library.
 /// </summary>
 /// <param name="Builder">Name of the map builder.</param>
 /// <param name="Size">Size in cells, as typed.</param>
@@ -19,6 +20,12 @@ public sealed record LevelGenStartInputs(
 {
   /// <summary>Changes nothing.</summary>
   public static LevelGenStartInputs None { get; } = new();
+
+  /// <summary>Gets whether a value is given that doesn't leave the choice to the library.</summary>
+  public bool PicksSomething =>
+    Graph is { } graph && graph != EnStartGraph.Automatic
+    || !(string.IsNullOrWhiteSpace(Builder) && string.IsNullOrWhiteSpace(Size) && string.IsNullOrWhiteSpace(Theme)
+      && string.IsNullOrWhiteSpace(Subtheme) && string.IsNullOrWhiteSpace(Zone) && string.IsNullOrWhiteSpace(Tags));
 
   /// <summary>
   /// Puts the values into the state of the form.

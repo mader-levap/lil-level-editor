@@ -72,7 +72,7 @@ public sealed class ImportedFormSettingsTests
           string name = $"{preset.Name}, seed '{seed}', forced {forced}";
           Assert.True(form.Settings.Properties == props, $"{name}: {form.Settings.Properties}");
           Assert.True(form.Settings.Configuration.Active == (forced != null && forced != generated), $"{name}: {form.Settings.Configuration}");
-          Assert.True(form.Settings.Configuration.GraphBuilder == (forced ?? generated), $"{name}: {form.Settings.Configuration}");
+          Assert.True(form.Settings.Configuration.GraphBuilder == (forced == generated ? null : forced), $"{name}: {form.Settings.Configuration}");
           Assert.False(form.GivesOtherMap, name);
           Assert.Equal(inputs, Inputs(form.Settings.Properties, form.Settings.Configuration.ToOverrides().GraphBuilder));
         }
@@ -81,25 +81,28 @@ public sealed class ImportedFormSettingsTests
   }
 
   /// <summary>
-  /// A time-based seed can't be repeated: the seed stays empty and the override off, also when the builder was forced,
-  /// and nothing is reported.
+  /// A time-based seed can't be repeated: the seed stays empty and the override off, also when the builder was forced, and nothing is
+  /// reported. Only a map that uses the graph shows its builder, since a single room can't be made again without it.
   /// </summary>
   /// <param name="seed">Blank seed.</param>
   [Theory]
   [InlineData(null)]
   [InlineData("")]
   [InlineData("  ")]
-  public void For_BlankSeed_OverrideOffWithMapBuilder(string? seed)
+  public void For_BlankSeed_BuilderOnlyWhenTheMapNeedsIt(string? seed)
   {
     foreach (EnGraphBuilder forced in Enum.GetValues<EnGraphBuilder>())
     {
       // Act
       ImportedFormSettings form = For(Inputs(PropMain.Default with { TextSeed = seed }, forced));
 
-      // Assert: Seed as in the map, the map's builder without the override, nothing reported.
+      ImportedFormSettings withGraph = For(WithStart(Inputs(PropMain.Default with { TextSeed = seed }, forced), new CnfMapStart { UseGraph = true }));
+
+      // Assert: Seed as in the map, nothing reported.
       Assert.Equal(seed, form.Settings.Properties.TextSeed);
-      Assert.Equal(new DatConfigFormSettings { Active = false, GraphBuilder = forced }, form.Settings.Configuration);
-      Assert.False(form.GivesOtherMap);
+      Assert.Equal(DatConfigFormSettings.Default, form.Settings.Configuration);
+      Assert.Equal(new DatConfigFormSettings { Active = true, GraphBuilder = forced }, withGraph.Settings.Configuration);
+      Assert.False(form.GivesOtherMap || withGraph.GivesOtherMap);
     }
   }
 
@@ -162,7 +165,7 @@ public sealed class ImportedFormSettingsTests
   }
 
   /// <summary>
-  /// Without a catalog for new runs the forms still show the map's properties and builder, and nothing is compared.
+  /// Without a catalog for new runs the forms still show the map's properties, and nothing is compared.
   /// </summary>
   [Fact]
   public void For_NoCatalogForNewRuns_ShowsProperties()
@@ -177,13 +180,13 @@ public sealed class ImportedFormSettingsTests
     Assert.NotNull(form);
     Assert.Equal("mordor", form.Settings.Properties.TextSeed);
     Assert.False(form.Settings.Configuration.Active);
-    Assert.Equal(inputs.Config.Graph.GraphBuilder.Builder, form.Settings.Configuration.GraphBuilder);
+    Assert.Null(form.Settings.Configuration.GraphBuilder);
     Assert.False(form.GivesOtherMap);
   }
 
   /// <summary>
   /// The map's start is in the form, and a run from it starts the same way, also when the map leaves the builder to the library.
-  /// Nothing is reported.
+  /// The override is on only for a start that differs from the usual one. Nothing is reported.
   /// </summary>
   /// <param name="seed">Seed; blank for a time-based one.</param>
   [Theory]
@@ -196,6 +199,7 @@ public sealed class ImportedFormSettingsTests
     CnfMapStart[] starts =
     [
       CnfMapStart.Default,
+      new() { Builder = StartForm.LibraryBuilder },
       new() { Size = new LilPoint(4, 7, 3), Tags = ["m.washing", "m.grand"] },
       new() { Builder = StartForm.LibraryBuilder, Theme = theme, Zone = Catalog.Themes[theme].Zones.Keys.First(), UseGraph = false },
     ];
@@ -206,7 +210,9 @@ public sealed class ImportedFormSettingsTests
       ImportedFormSettings form = For(WithStart(Inputs(PropMain.Default with { TextSeed = seed }), start));
 
       // Assert
-      Assert.True(StartForm.TryRead(form.Settings.Start, Source, out CnfMapStart? read, out string? problem), problem);
+      bool usual = start with { Builder = null } == CnfMapStart.Default;
+      Assert.True(form.Settings.Configuration == new DatConfigFormSettings { Active = !usual }, $"{start}: {form.Settings.Configuration}");
+      Assert.True(StartForm.TryRead(form.Settings.EffectiveStart, Source, out CnfMapStart? read, out string? problem), problem);
       Assert.Equal(start with { Builder = StartForm.LibraryBuilder }, read);
       Assert.False(form.GivesOtherMap, $"{start}");
     }

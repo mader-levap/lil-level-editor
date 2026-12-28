@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
 
 /// <summary>
-/// What the lists of the Start form offer, without the entry that leaves the choice to the library.
+/// What the lists of the "Map" part of the Configuration form offer, without the entry that leaves the choice to the library.
 /// </summary>
 /// <param name="Builders">Names of the map builders; the first is the default.</param>
 /// <param name="Themes">Keys of the themes.</param>

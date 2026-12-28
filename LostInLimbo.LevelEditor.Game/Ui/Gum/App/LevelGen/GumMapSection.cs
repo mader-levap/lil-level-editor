@@ -11,17 +11,17 @@ using LostInLimbo.LevelGen.Data.Theme;
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 
 /// <summary>
-/// Gum form that says what a new map starts with: builder, size, theme, subtheme, zone, tags, and whether it uses the level graph.
-/// Its lists follow the picked theme catalog.
+/// Part "Map" of the configuration override (<see cref="GumConfigPanel"/>): what a new map starts with, which is its builder, size,
+/// theme, subtheme, zone, tags, and whether it uses the level graph. Its lists follow the picked theme catalog.
 /// </summary>
 /// <remarks>
 /// Only builds and reads visuals; what the lists offer and what the values mean is said by <see cref="StartForm"/>.
 /// </remarks>
 /// <param name="catalogs">Theme catalogs; the picked one decides what the lists offer.</param>
-public sealed class GumStartPanel(ICatalogLibrary catalogs)
+public sealed class GumMapSection(ICatalogLibrary catalogs)
 {
-  /// <summary>Form header text.</summary>
-  private const string Title = "Start";
+  /// <summary>Header text.</summary>
+  private const string Title = "Map";
 
   /// <summary>Entry of a list that leaves the choice to the library.</summary>
   private const string Automatic = "automatic";
@@ -72,27 +72,29 @@ public sealed class GumStartPanel(ICatalogLibrary catalogs)
   /// <summary>Whether the lists are being filled, so that their changes are not the user's.</summary>
   private bool _isFilling;
 
-  /// <summary>
-  /// Whether the form rows are shown. Is <see langword="false"/> before <see cref="Build"/>.
-  /// </summary>
-  public bool IsVisible
+  /// <summary>Backing field of <see cref="IsEnabled"/>.</summary>
+  private bool _isEnabled;
+
+  /// <summary>Whether the values can be changed. They are kept while they can't.</summary>
+  public bool IsEnabled
   {
-    get => _rows?.IsVisible == true;
+    get => _isEnabled;
     set
     {
-      if (_rows != null) _rows.IsVisible = value;
+      _isEnabled = value;
+      if (!value) ReleaseInput();
+      ApplyEnabled();
     }
   }
 
   /// <summary>
-  /// Builds the form: a centered header above the form rows. The caller adds it to its panel and
-  /// positions it.
+  /// Builds the section: a centered header above the form rows. The caller adds it to its form.
   /// </summary>
   /// <returns>Stack panel with the header and the form rows.</returns>
-  /// <exception cref="InvalidOperationException">The form was already built.</exception>
+  /// <exception cref="InvalidOperationException">The section was already built.</exception>
   public StackPanel Build()
   {
-    if (_rows != null) throw new InvalidOperationException("Start form was already built.");
+    if (_rows != null) throw new InvalidOperationException("Map section was already built.");
 
     var rows = new StackPanel
     {
@@ -100,7 +102,7 @@ public sealed class GumStartPanel(ICatalogLibrary catalogs)
     };
 
     // Header centered above the rows (the stack is as wide as its widest row).
-    rows.AddChild(GumUiFactory.CreateTitleLabel(Title));
+    rows.AddChild(GumUiFactory.CreateSubtitleLabel(Title));
 
     _builderBox = AddList(rows, "Builder:", value => _picked with { Builder = value });
     _sizeBox = AddText(rows, "Size:", "e.g. 4 x 7 x 3");
@@ -181,16 +183,31 @@ public sealed class GumStartPanel(ICatalogLibrary catalogs)
     FillWithAutomatic(_themeBox!, choices.Themes, _picked.Theme);
     FillWithAutomatic(_subthemeBox!, choices.Subthemes, _picked.Subtheme);
     FillWithAutomatic(_zoneBox!, choices.Zones, _picked.Zone);
+    ApplyEnabled();
 
     void FillWithAutomatic(ComboBox box, IReadOnlyList<string> keys, string picked)
     {
       // What the list lacks, because the files of the catalog can't be used, shows as automatic.
       Fill(box, [Automatic, .. keys], 1 + IndexIn(keys, picked));
-      if (keys.Count == 0) box.IsDropDownOpen = false;
-      box.IsEnabled = keys.Count > 0;
     }
 
     static int IndexIn(IReadOnlyList<string> keys, string key) => keys.ToList().IndexOf(key);
+  }
+
+  /// <summary>
+  /// Enables the inputs as <see cref="IsEnabled"/> says, but no list that offers nothing. Does nothing before <see cref="Build"/>.
+  /// </summary>
+  private void ApplyEnabled()
+  {
+    if (_rows == null) return;
+    foreach (TextBox? box in new[] { _sizeBox, _tagsBox }) box!.IsEnabled = _isEnabled; // built with the rows, like all boxes
+    _builderBox!.IsEnabled = _graphBox!.IsEnabled = _isEnabled;
+    foreach (ComboBox? box in new[] { _themeBox, _subthemeBox, _zoneBox })
+    {
+      bool offersSomething = box!.Items!.Count > 1; // besides "automatic"
+      if (!offersSomething) box.IsDropDownOpen = false;
+      box.IsEnabled = _isEnabled && offersSomething;
+    }
   }
 
   #region Building
@@ -224,11 +241,7 @@ public sealed class GumStartPanel(ICatalogLibrary catalogs)
   /// <returns>The box.</returns>
   private static TextBox AddText(StackPanel rows, string label, string example)
   {
-    var box = new TextBox
-    {
-      Width = InputWidth,
-      Placeholder = example,
-    };
+    TextBox box = GumUiFactory.CreateTextBox(InputWidth, example);
     rows.AddChild(CreateFormRow(label, box));
     return box;
   }

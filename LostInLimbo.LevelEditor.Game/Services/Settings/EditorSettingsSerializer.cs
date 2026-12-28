@@ -298,7 +298,7 @@ public static class EditorSettingsSerializer
   /// <param name="configuration">Form state to check.</param>
   /// <returns>Reason; null when it is fine.</returns>
   private static string? FindProblem(DatConfigFormSettings configuration) =>
-    Enum.IsDefined(configuration.GraphBuilder) ? null : $"unknown graph builder {configuration.GraphBuilder}";
+    configuration.GraphBuilder is { } builder && !Enum.IsDefined(builder) ? $"unknown graph builder {builder}" : null;
 
   /// <summary>
   /// Tells why a saved start form cannot be used. Whether its texts mean something doesn't matter: they are kept as typed.

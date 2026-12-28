@@ -107,26 +107,31 @@ To add a catalog: create its folder with the files, give it an id of its own, an
 
 A new version of the library may ask for more entries. A test (`CatalogFilesTests`) generates levels from every catalog of the editor with each of its builders and fails when an entry is missing. Most other tests that need a catalog use the one of "Placeholder" (`TestCatalogs.Placeholder`).
 
-## Start form
+## Config override
 
-"Start" in the level generation panel says what a new map starts with. Everything may be left open:
+"Config override" in the level generation panel replaces parts of the configuration that the library makes from the properties. It counts only while "Active" is ticked. Without it the library picks the graph builder, and the map starts with the first builder of the picked catalog: "Placeholder" gives a small room, "Home" a bathroom.
+
+**Graph** is about the level graph, the plan of the level. Its builder is left to the library with "automatic".
+
+**Map** says what the map, the level itself, starts with. Everything may be left open:
 
 | Field | Values | Left open |
 |---|---|---|
 | Builder | Builders of the picked catalog. | The first one. |
 | Size | Cells along X, Y and Z (up), like `4 x 7 x 3`. A cell is 1 m. | The builder decides. |
 | Theme | Themes of the catalog. | The library draws one. |
-| Subtheme, Zone | Those of the picked theme; off without one. A subtheme limits the zones. | The library draws them. |
+| Subtheme, Zone | Those of the picked theme; off without one. A subtheme limits the zones. | The library draws the subtheme; the zone is the one named like the room's function, such as `bathroom`. |
 | Tags | Tags of the first area, separated by commas, like `m.washing, m.grand`. | None. |
 | Graph | Whether the map uses the level graph. | The builder decides: a single room ignores it. |
 
 - Picking another catalog or theme sets back what it doesn't have. Size and tags stay.
-- A size or tag that isn't allowed stops every new run, with the reason in the status log. A paused run doesn't ask the form, so it can always be continued.
+- While the override is active, a size or tag that isn't allowed stops every new run, with the reason in the status log. A paused run doesn't ask the form, so it can always be continued.
 - The builder `placeholder` checks size, theme and tags, but doesn't use them.
-- A single room holds only one node of the graph. So "Graph: yes" with a room needs "Config override" switched on with the builder `OneNode`; otherwise the run fails and says so. The room then has the markers of start and exit.
-- The form counts whether or not "Config override" is active. It is saved with the other values, and filled from imported maps.
+- A single room holds only one node of the graph. So "Graph: yes" with a room needs the graph builder `OneNode`; otherwise the run fails and says so. The room then has the markers of start and exit.
+- The values are kept and saved also while the override is off.
+- An imported map fills them in. The override is switched on if its graph builder was forced, or if it starts with something else than usual. With a random seed nobody can tell whether the builder was forced; it is shown only if the map uses the graph ("Graph: yes"), which wouldn't work with another one.
 
-`StartForm` (`Services/LevelGen/`) holds these rules, for the form, the tools and the import.
+`StartForm` (`Services/LevelGen/`) holds the rules for the values under "Map", `DatLevelGenSettings.EffectiveStart` whether they count: for the form, the tools and the import.
 
 ## Debugging
 

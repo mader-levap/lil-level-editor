@@ -13,7 +13,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 namespace LostInLimbo.LevelEditor.Services.LevelGen;
 
 /// <summary>
-/// Logic of the Start form: what it offers for a theme catalog, and what a level starts with for the values in it. Engine-free.
+/// Logic of the "Map" part of the Configuration form: what it offers for a theme catalog, and what a level starts with for the values in it. Engine-free.
 /// </summary>
 public static class StartForm
 {

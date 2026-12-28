@@ -48,6 +48,9 @@ public sealed record EditorPalette
   /// <summary>Light gray for secondary details in messages (for example the reason of a failure).</summary>
   public required UiRgba TextDetail { get; init; }
 
+  /// <summary>Text in inputs that are switched off; the gray Gum derives for lists, so that text boxes look the same.</summary>
+  public required UiRgba TextDisabled { get; init; }
+
   /// <summary>Gum: color of built-in icons (check marks, dropdown arrows).</summary>
   public required UiRgba IconDefault { get; init; }
 
@@ -128,6 +131,7 @@ public sealed record EditorPalette
     TextPrimary = new UiRgba(0xE6, 0xE6, 0xE6),
     TextMuted = new UiRgba(0x9A, 0xA0, 0xA6),
     TextDetail = new UiRgba(0xB4, 0xB8, 0xBD),
+    TextDisabled = new UiRgba(0x95, 0x95, 0x95),
 
     IconDefault = new UiRgba(0xF8, 0xF8, 0xF8),
 

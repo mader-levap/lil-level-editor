@@ -10,17 +10,21 @@ namespace LostInLimbo.LevelEditor.Services.LevelGen.Data;
 /// <param name="Difficulty">Difficulty; the form offers only some values.</param>
 /// <param name="ManyThemes">Whether the map may use different themes.</param>
 /// <param name="Overrides">
-/// Overrides of the Configuration form; <see cref="LevelGenConfigOverrides.None"/> switches it off. Their start isn't looked at:
-/// <paramref name="Start"/> says it.
+/// Overrides of the Configuration form; <see cref="LevelGenConfigOverrides.None"/> leaves the graph builder to the library. Their
+/// start isn't looked at: <paramref name="Start"/> says it.
 /// </param>
 /// <param name="Catalog">Id of the theme catalog; the form offers only the editor's own ones.</param>
-/// <param name="Start">Values of the Start form.</param>
+/// <param name="Start">What the map starts with, also in the Configuration form.</param>
+/// <param name="OverrideActive">
+/// Whether the Configuration form is active. When null, a value given for it (other than "left to the library") makes it active, and
+/// otherwise it stays as it is.
+/// </param>
 public sealed record LevelGenCommandInputs(
   string? Seed = null, int? Difficulty = null, bool? ManyThemes = null, LevelGenConfigOverrides? Overrides = null,
-  string? Catalog = null, LevelGenStartInputs? Start = null)
+  string? Catalog = null, LevelGenStartInputs? Start = null, bool? OverrideActive = null)
 {
   /// <summary>Gets whether no form value is changed.</summary>
-  public bool IsEmpty => Seed == null && Difficulty == null && ManyThemes == null && Overrides == null && Catalog == null
+  public bool IsEmpty => Seed == null && Difficulty == null && ManyThemes == null && Overrides == null && Catalog == null && OverrideActive == null
     && (Start == null || Start == LevelGenStartInputs.None);
 
   /// <summary>
@@ -33,17 +37,8 @@ public sealed record LevelGenCommandInputs(
   {
     ArgumentNullException.ThrowIfNull(settings);
 
-    DatConfigFormSettings configuration = settings.Configuration;
-    if (Overrides != null)
-    {
-      // Switched off, the form keeps the builder picked last, as when the user switches it off.
-      configuration = configuration with
-      {
-        Active = Overrides.GraphBuilder != null,
-        GraphBuilder = Overrides.GraphBuilder ?? configuration.GraphBuilder,
-      };
-    }
-
+    // A value that has no effect would surprise the caller.
+    bool picksSomething = Overrides?.GraphBuilder != null || Start?.PicksSomething == true;
     return settings with
     {
       Catalog = Catalog ?? settings.Catalog,
@@ -53,7 +48,11 @@ public sealed record LevelGenCommandInputs(
         Difficulty = Difficulty ?? settings.Properties.Difficulty,
         ManyThemes = ManyThemes ?? settings.Properties.ManyThemes,
       },
-      Configuration = configuration,
+      Configuration = new DatConfigFormSettings
+      {
+        Active = OverrideActive ?? (picksSomething || settings.Configuration.Active),
+        GraphBuilder = Overrides != null ? Overrides.GraphBuilder : settings.Configuration.GraphBuilder,
+      },
       Start = Start?.ApplyTo(settings.Start) ?? settings.Start,
     };
   }

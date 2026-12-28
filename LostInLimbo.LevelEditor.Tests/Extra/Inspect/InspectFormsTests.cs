@@ -64,6 +64,7 @@ public sealed class InspectFormsTests
     Assert.False(answer.GetProperty("randomSeed").GetBoolean());
     Assert.Equal(15, answer.GetProperty("difficulty").GetInt32());
     Assert.True(answer.GetProperty("manyThemes").GetBoolean());
+    Assert.True(answer.GetProperty("overrideActive").GetBoolean());
     Assert.Equal("Linear", answer.GetProperty("graphBuilder").GetString());
     Assert.Equal("two", answer.GetProperty("catalog").GetString());
     Assert.Equal(["one", "two"], answer.GetProperty("catalogs").EnumerateArray().Select(choice => choice.GetProperty("id").GetString()));
@@ -84,7 +85,7 @@ public sealed class InspectFormsTests
   }
 
   /// <summary>
-  /// Each value of the Start form arrives as its own; "auto" sets it back, and what isn't given stays.
+  /// Each value of what the map starts with arrives as its own; "auto" sets it back, and what isn't given stays.
   /// </summary>
   [Fact]
   public async Task SetForms_Start_ArrivesAsGiven()
@@ -94,6 +95,7 @@ public sealed class InspectFormsTests
                                ("startZone", "z"), ("startTags", "m.washing, m.grand"), ("startGraph", "YES"));
     JsonElement back = await Ok("set-forms", ("startTheme", "Auto"), ("startGraph", "auto"));
     await Ok("set-forms", ("seed", "7"));
+    JsonElement off = await Ok("set-forms", ("overrideActive", "false"));
 
     // Assert
     Assert.Equal(
@@ -101,21 +103,24 @@ public sealed class InspectFormsTests
       new LevelGenCommandInputs(Start: new LevelGenStartInputs("second", "4 x 7 x 3", "t", "s", "z", "m.washing, m.grand", EnStartGraph.Yes)),
       new LevelGenCommandInputs(Start: new LevelGenStartInputs(Theme: "", Graph: EnStartGraph.Automatic)),
       new LevelGenCommandInputs("7"),
+      new LevelGenCommandInputs(OverrideActive: false),
     ], _editor.LevelGen.FormChanges);
+    Assert.True(all.GetProperty("overrideActive").GetBoolean());
+    Assert.Equal((false, "z"), (off.GetProperty("overrideActive").GetBoolean(), off.GetProperty("startZone").GetString()));
     Assert.Equal(("t", "yes"), (all.GetProperty("startTheme").GetString(), all.GetProperty("startGraph").GetString()));
     Assert.Equal(("auto", "auto", "z"), (back.GetProperty("startTheme").GetString(), back.GetProperty("startGraph").GetString(), back.GetProperty("startZone").GetString()));
   }
 
   /// <summary>
-  /// A blank seed means a random one, and a builder chosen in a form that is switched off means "auto".
+  /// A blank seed means a random one. Values in a form that is switched off are told, and that it is off.
   /// </summary>
   [Theory]
   [InlineData(null)]
   [InlineData("")]
   [InlineData(" ")]
-  public async Task Forms_BlankSeedAndNoOverride_RandomAndAuto(string? seed)
+  public async Task Forms_BlankSeedAndOverrideOff_ToldAsTheyAre(string? seed)
   {
-    // Arrange: The builder picked last stays in the form that is switched off.
+    // Arrange
     _editor.LevelGen.Forms = new LevelGenForms(new DatLevelGenSettings
     {
       Properties = PropMain.Default with { TextSeed = seed },
@@ -125,11 +130,12 @@ public sealed class InspectFormsTests
     // Act
     JsonElement answer = await Ok("forms");
 
-    // Assert: Neither the blank text nor the builder of the form is told.
+    // Assert: No blank text for the seed.
     Assert.True(answer.GetProperty("canChange").GetBoolean());
     Assert.True(answer.GetProperty("randomSeed").GetBoolean());
     Assert.False(answer.TryGetProperty("seed", out _));
-    Assert.Equal("auto", answer.GetProperty("graphBuilder").GetString());
+    Assert.False(answer.GetProperty("overrideActive").GetBoolean());
+    Assert.Equal("Linear", answer.GetProperty("graphBuilder").GetString());
   }
 
   /// <summary>
@@ -161,6 +167,7 @@ public sealed class InspectFormsTests
   [InlineData("seed", "", "no value")]
   [InlineData("graphBuilder", "Star", "Linear")]
   [InlineData("randomSeed", "maybe", "true or false")]
+  [InlineData("overrideActive", "maybe", "true or false")]
   [InlineData("startGraph", "maybe", "auto, yes, no")]
   [InlineData("startSize", "", "no value")]
   public async Task SetForms_BadParameter_ChangesNothing(string name, string value, string message)

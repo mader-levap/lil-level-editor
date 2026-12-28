@@ -29,7 +29,7 @@ public sealed class FormsTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "forms", ReadOnly = true), Description(
     "Values in the generation forms of the running editor, which the next new run uses: seed (randomSeed when the box is blank), " +
-    "difficulty, manyThemes, graphBuilder, catalog (the theme catalog) and what the map starts with (start...; 'auto' where the library decides), with the values to choose from, and whether the forms can be changed now " +
+    "difficulty, manyThemes, catalog (the theme catalog), graphBuilder and what the map starts with (start...; 'auto' where the library decides; both count only while overrideActive), with the values to choose from, and whether the forms can be changed now " +
     "(canChange; not during a run, also a paused one). The values of the level on screen can differ: see run_inputs.")]
   public Task<string> Forms(CancellationToken cancellationToken = default) => _client.Get("forms", cancellationToken);
 
@@ -47,6 +47,7 @@ public sealed class FormsTools
   /// <param name="startZone">Start: zone.</param>
   /// <param name="startTags">Start: tags.</param>
   /// <param name="startGraph">Start: whether the graph decides.</param>
+  /// <param name="overrideActive">Whether the configuration override is on.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "set_forms", ReadOnly = false, Destructive = false, Idempotent = true), Description(
@@ -68,9 +69,10 @@ public sealed class FormsTools
     [Description(GenerationTools.StartZoneNote)] string? startZone = null,
     [Description(GenerationTools.StartTagsNote)] string? startTags = null,
     [Description(GenerationTools.StartGraphNote)] string? startGraph = null,
+    [Description(GenerationTools.OverrideActiveNote)] bool? overrideActive = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("set-forms", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
                  ("graphBuilder", graphBuilder), ("catalog", catalog), ("randomSeed", Text(randomSeed)),
                  ("startBuilder", startBuilder), ("startSize", startSize), ("startTheme", startTheme), ("startSubtheme", startSubtheme),
-                 ("startZone", startZone), ("startTags", startTags), ("startGraph", startGraph));
+                 ("startZone", startZone), ("startTags", startTags), ("startGraph", startGraph), ("overrideActive", Text(overrideActive)));
 }

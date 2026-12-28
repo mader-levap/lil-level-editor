@@ -1,7 +1,7 @@
 namespace LostInLimbo.LevelEditor.Services.Settings.Data;
 
 /// <summary>
-/// Whether the level graph decides about the map, as picked in the Start form.
+/// Whether the level graph decides about the map, as picked in the "Map" part of the Configuration form.
 /// </summary>
 public enum EnStartGraph
 {

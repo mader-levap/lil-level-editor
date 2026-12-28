@@ -446,6 +446,31 @@ public sealed class EditorSettingsSerializerTests
   }
 
   /// <summary>
+  /// Verifies that a graph builder left to the library is saved as such, and that files keep the builder they name.
+  /// </summary>
+  /// <param name="member">Graph builder in the file.</param>
+  /// <param name="expected">Graph builder read.</param>
+  [Theory]
+  [InlineData("", null)]
+  [InlineData(""", "graphBuilder": null""", null)]
+  [InlineData(""", "graphBuilder": "Simple" """, EnGraphBuilder.Simple)]
+  public void Deserialize_GraphBuilder_AutomaticOrAsNamed(string member, EnGraphBuilder? expected)
+  {
+    // Arrange
+    string json = $$"""{ "settingsVersion": 1, "levelGen": { "configuration": { "active": false {{member}} } } }""";
+
+    // Act: Read, and written and read once more.
+    DatEditorSettings read = EditorSettingsSerializer.Deserialize(json, out IReadOnlyList<string> problems);
+    DatEditorSettings again = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(read), out IReadOnlyList<string> newProblems);
+
+    // Assert
+    Assert.Empty(problems);
+    Assert.Empty(newProblems);
+    Assert.Equal(new DatConfigFormSettings { GraphBuilder = expected }, read.LevelGen.Configuration);
+    Assert.Equal(read.LevelGen.Configuration, again.LevelGen.Configuration);
+  }
+
+  /// <summary>
   /// Verifies that a file without a theme catalog (from an older build) names none, and that a wrong value is replaced without losing the
   /// rest of the section.
   /// </summary>

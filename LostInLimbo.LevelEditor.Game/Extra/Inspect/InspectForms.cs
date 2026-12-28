@@ -26,12 +26,15 @@ public sealed class InspectForms : IInspectArea
   /// <summary>Parameter that leaves the seed box blank.</summary>
   internal const string RandomSeedParameter = "randomSeed";
 
+  /// <summary>Parameter that switches the configuration override.</summary>
+  internal const string OverrideActiveParameter = "overrideActive";
+
   /// <summary>Value of <c>graphBuilder</c>, and of what the map starts with, that leaves the choice to the library.</summary>
   private const string Auto = "auto";
 
   /// <summary>Gets the parameters that change form values.</summary>
   internal static IReadOnlyList<string> Parameters { get; } = ["seed", RandomSeedParameter, "difficulty", "manyThemes", "graphBuilder", "catalog",
-    "startBuilder", "startSize", "startTheme", "startSubtheme", "startZone", "startTags", "startGraph"];
+    OverrideActiveParameter, "startBuilder", "startSize", "startTheme", "startSubtheme", "startZone", "startTags", "startGraph"];
 
   /// <summary>Gets the routes of this area.</summary>
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
@@ -39,7 +42,8 @@ public sealed class InspectForms : IInspectArea
     InspectRoute.Read(FormsRoute, "Values in the generation forms, the values to choose from, and whether they can be changed now."),
     InspectRoute.Change(SetFormsRoute, "Changes the generation forms without starting a run. What isn't given stays. " +
                         $"{RandomSeedParameter}: blank seed box, so each run takes its seed from the current time. {Auto}, for the " +
-                        "graph builder or one of 'start...', leaves the choice to the library. Not possible " +
+                        "graph builder or one of 'start...', leaves the choice to the library. These count only while the configuration override is " +
+                        $"on ({OverrideActiveParameter}); without that parameter, any other value for them switches it on. Not possible " +
                         $"during a run, also a paused one. Answers like '{FormsRoute}'.",
                         EnInspectBlock.Busy, [.. Parameters]),
   ];
@@ -102,7 +106,7 @@ public sealed class InspectForms : IInspectArea
     bool randomSeed = string.IsNullOrWhiteSpace(seed); // the library's rule for taking the current time
     return new DatInspectForms(
       forms.CanChange, randomSeed ? null : seed, randomSeed, values.Properties.Difficulty, values.Properties.ManyThemes,
-      values.Configuration.Active ? values.Configuration.GraphBuilder.ToString() : Auto,
+      values.Configuration.Active, values.Configuration.GraphBuilder?.ToString() ?? Auto,
       values.Catalog, OrAuto(start.Builder), OrAuto(start.Size), OrAuto(start.Theme), OrAuto(start.Subtheme), OrAuto(start.Zone),
       OrAuto(start.Tags), StartGraphs[(int)start.Graph], DifficultyPresets.All, [Auto, .. Enum.GetNames<EnGraphBuilder>()], forms.Catalogs,
       WithAuto(choices.Builders), WithAuto(choices.Themes), WithAuto(choices.Subthemes), WithAuto(choices.Zones), StartGraphs);
@@ -130,11 +134,12 @@ public sealed class InspectForms : IInspectArea
       seed = seed == null ? string.Empty : throw new InspectException($"Give either 'seed' or '{RandomSeedParameter}', not both.");
     int? difficulty = request.Text("difficulty") == null ? null : request.Int("difficulty", 0);
     bool? manyThemes = request.Text("manyThemes") == null ? null : request.Bool("manyThemes", false);
-    return new LevelGenCommandInputs(seed, difficulty, manyThemes, ReadOverrides(request), request.Text("catalog"), ReadStart(request));
+    bool? overrideActive = request.Text(OverrideActiveParameter) == null ? null : request.Bool(OverrideActiveParameter, false);
+    return new LevelGenCommandInputs(seed, difficulty, manyThemes, ReadOverrides(request), request.Text("catalog"), ReadStart(request), overrideActive);
   }
 
   /// <summary>
-  /// Reads the values of the Start form. Whether they can be used is said by the form.
+  /// Reads what the map starts with. Whether they can be used is said by the form.
   /// </summary>
   /// <param name="request">Request.</param>
   /// <returns>Values; null when none is given.</returns>

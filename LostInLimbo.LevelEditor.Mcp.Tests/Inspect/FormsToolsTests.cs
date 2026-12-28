@@ -49,10 +49,10 @@ public sealed class FormsToolsTests : IDisposable
   public async Task SetForms_PostsWhatIsGiven()
   {
     // Act + Assert: Every value under its own name.
-    await _tools.SetForms("a b", 10, true, "Linear", "two", false, "b", "4 x 7 x 3", "t", "s", "z", "m.a, m.b", "yes");
+    await _tools.SetForms("a b", 10, true, "Linear", "two", false, "b", "4 x 7 x 3", "t", "s", "z", "m.a, m.b", "yes", true);
     Assert.Equal((HttpMethod.Post, "1"), (_handler.LastMethod!, _handler.LastInspectHeader));
     Assert.Equal("set-forms?seed=a%20b&difficulty=10&manyThemes=true&graphBuilder=Linear&catalog=two&randomSeed=false" +
-                 "&startBuilder=b&startSize=4%20x%207%20x%203&startTheme=t&startSubtheme=s&startZone=z&startTags=m.a%2C%20m.b&startGraph=yes", _handler.LastPathAndQuery);
+                 "&startBuilder=b&startSize=4%20x%207%20x%203&startTheme=t&startSubtheme=s&startZone=z&startTags=m.a%2C%20m.b&startGraph=yes&overrideActive=true", _handler.LastPathAndQuery);
 
     // Act + Assert: What is omitted is not sent.
     await _tools.SetForms(randomSeed: true);

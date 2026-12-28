@@ -80,9 +80,11 @@ Kinds may also be written with hyphens or underscores, case ignored (`boundary-t
 
 Paths may go further into an entry (`assets/<key>/light/color`). Entries come in the library's catalog format, where unset fields and empty lists are left out.
 
-### What a map starts with
+### Config override
 
-The parameters `startBuilder`, `startSize`, `startTheme`, `startSubtheme`, `startZone`, `startTags` and `startGraph` of `set_forms`, `generation_start`, `generation_step` and `generation_loop` fill the form "Start" of the editor. `auto` sets a value back, what isn't given stays. `forms` lists the choices, which depend on the picked catalog, theme and subtheme. A value that isn't among them, or a size or tag that isn't allowed, is refused, and nothing changes.
+The parameters `startBuilder`, `startSize`, `startTheme`, `startSubtheme`, `startZone`, `startTags` and `startGraph` of `set_forms`, `generation_start`, `generation_step` and `generation_loop` say what a map starts with, `graphBuilder` how its level graph is made. They fill the form "Config override" of the editor. `auto` sets a value back, what isn't given stays. `forms` lists the choices, which depend on the picked catalog, theme and subtheme. A value that isn't among them, or a size or tag that isn't allowed, is refused, and nothing changes.
+
+They count only while the override is on (`overrideActive`). Without that parameter, any value other than `auto` for one of them switches it on, and then the values already in the form count too: see `forms`, which tells them also while it is off. `overrideActive` `false` switches it off and keeps them.
 
 For example, a bathroom of 4 × 7 m with start and exit: `catalog` `home`, `startBuilder` `room.bathroom`, `startSize` `4 x 7 x 3`, `startGraph` `yes`, `graphBuilder` `OneNode`.
 

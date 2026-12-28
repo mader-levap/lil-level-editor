@@ -37,6 +37,9 @@ public static class GumUiFactory
   /// <summary>Title font size relative to the default font size.</summary>
   public const float TitleFontSizeFactor = 1.25f;
 
+  /// <summary>Subtitle font size relative to the default font size.</summary>
+  public const float SubtitleFontSizeFactor = 1.1f;
+
   /// <summary>Length of each faded end of a separator, in percent of the separator's length.</summary>
   public const float SeparatorFadePercent = 20f;
 
@@ -480,6 +483,47 @@ public static class GumUiFactory
 
     title.Anchor(Anchor.Top); // centers horizontally; the stack still controls the vertical position
     return title;
+  }
+
+  /// <summary>
+  /// Creates a text box that looks like a list when it is switched off. Gum alone would make it almost black, and so more prominent than
+  /// one that is on.
+  /// </summary>
+  /// <param name="width">Width, in pixels.</param>
+  /// <param name="placeholder">Text shown while the box is empty.</param>
+  /// <returns>Text box.</returns>
+  /// <exception cref="InvalidOperationException">Gum's text box is not a V3 <see cref="TextBoxVisual"/>.</exception>
+  public static TextBox CreateTextBox(float width, string placeholder)
+  {
+    var box = new TextBox
+    {
+      Width = width,
+      Placeholder = placeholder,
+    };
+    TextBoxVisual visual = box.Visual as TextBoxVisual ?? throw new InvalidOperationException("Gum text box is not a V3 TextBoxVisual.");
+    Action? applyDisabled = visual.States.Disabled.Apply;
+    visual.States.Disabled.Apply = () =>
+    {
+      applyDisabled?.Invoke();
+      visual.Background.Color = EditorTheme.ToSkColor(EditorTheme.Palette.InputBackground);
+      visual.TextInstance.Color = visual.PlaceholderTextInstance.Color = EditorTheme.ToSkColor(EditorTheme.Palette.TextDisabled);
+    };
+    return box;
+  }
+
+  /// <summary>
+  /// Creates a header for a part of a panel: smaller than its title (<see cref="CreateTitleLabel"/>) and not bold, centered in the
+  /// same way.
+  /// </summary>
+  /// <param name="text">Header text.</param>
+  /// <returns>Label.</returns>
+  public static Label CreateSubtitleLabel(string text)
+  {
+    Label subtitle = CreateLabel(text, EditorTheme.Palette.TextPrimary);
+    if (subtitle.TextComponent is TextRuntime textRuntime)
+      textRuntime.FontSize = (int)MathF.Round(textRuntime.FontSize * SubtitleFontSizeFactor);
+    subtitle.Anchor(Anchor.Top); // centers horizontally; the stack still controls the vertical position
+    return subtitle;
   }
 
   /// <summary>

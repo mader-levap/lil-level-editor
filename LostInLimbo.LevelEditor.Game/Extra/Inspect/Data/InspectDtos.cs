@@ -319,7 +319,8 @@ public sealed record DatInspectFollowUp(string Command, bool Done, string? Reaso
 /// <param name="RandomSeed">Whether the box is blank, so that the seed comes from the current time.</param>
 /// <param name="Difficulty">Difficulty.</param>
 /// <param name="ManyThemes">Whether the map may use different themes.</param>
-/// <param name="GraphBuilder">Graph builder the configuration override picks; <c>auto</c> when it is switched off.</param>
+/// <param name="OverrideActive">Whether the configuration override is on. <paramref name="GraphBuilder"/> and what the map starts with count only then.</param>
+/// <param name="GraphBuilder">Graph builder; <c>auto</c> when it is left to the library.</param>
 /// <param name="Catalog">Id of the theme catalog.</param>
 /// <param name="StartBuilder">Map builder the map starts with; <c>auto</c>, here and below, for what is left to the library or the first of the catalog.</param>
 /// <param name="StartSize">Size in cells, as typed.</param>
@@ -337,7 +338,7 @@ public sealed record DatInspectFollowUp(string Command, bool Done, string? Reaso
 /// <param name="StartZones">Zones to choose from, those the picked theme and subtheme allow.</param>
 /// <param name="StartGraphs">Values of <paramref name="StartGraph"/> to choose from.</param>
 public sealed record DatInspectForms(
-  bool CanChange, string? Seed, bool RandomSeed, int Difficulty, bool ManyThemes, string GraphBuilder, string Catalog,
+  bool CanChange, string? Seed, bool RandomSeed, int Difficulty, bool ManyThemes, bool OverrideActive, string GraphBuilder, string Catalog,
   string StartBuilder, string StartSize, string StartTheme, string StartSubtheme, string StartZone, string StartTags, string StartGraph,
   IReadOnlyList<DifficultyPreset> Difficulties, IReadOnlyList<string> GraphBuilders, IReadOnlyList<ThemeCatalogSource> Catalogs,
   IReadOnlyList<string> StartBuilders, IReadOnlyList<string> StartThemes, IReadOnlyList<string> StartSubthemes, IReadOnlyList<string> StartZones,

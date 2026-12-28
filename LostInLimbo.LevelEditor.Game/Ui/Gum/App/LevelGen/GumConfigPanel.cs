@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Gum.Forms.Controls;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
@@ -9,17 +10,24 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 
 /// <summary>
 /// Gum form with configuration fields that override the configuration generated from the
-/// properties form. Nothing is overridden until the form is made active; the fields below the
-/// Active check box are disabled while it is not.
+/// properties form: how the level graph is made, and what the map starts with (<see cref="GumMapSection"/>). Nothing is
+/// overridden until the form is made active; the fields below the Active check box are disabled while it is not.
 /// </summary>
 /// <remarks>
 /// Only builds and reads visuals; the overriding itself is done by
 /// <see cref="LevelGenConfigOverrides"/>.
 /// </remarks>
-public sealed class GumConfigPanel
+/// <param name="catalogs">Theme catalogs; the picked one decides what the map can start with.</param>
+public sealed class GumConfigPanel(ICatalogLibrary catalogs)
 {
   /// <summary>Form header text.</summary>
   private const string Title = "Config override";
+
+  /// <summary>Header of the part about the level graph.</summary>
+  private const string GraphTitle = "Graph";
+
+  /// <summary>Entry of the builder list that leaves the choice to the library.</summary>
+  private const string Automatic = "automatic";
 
   /// <summary>Spacing between form rows, in pixels.</summary>
   private const float RowSpacing = 6;
@@ -33,8 +41,8 @@ public sealed class GumConfigPanel
   /// <summary>Width of the form's content (label and input columns), in pixels.</summary>
   public const float ContentWidth = LabelWidth + InputWidth;
 
-  /// <summary>Graph builders in combo box order.</summary>
-  private static readonly EnGraphBuilder[] GraphBuilders = Enum.GetValues<EnGraphBuilder>();
+  /// <summary>Graph builders in combo box order; null leaves the choice to the library.</summary>
+  private static readonly EnGraphBuilder?[] GraphBuilders = [null, .. Enum.GetValues<EnGraphBuilder>().Cast<EnGraphBuilder?>()];
 
   /// <summary>Form rows; null until built.</summary>
   private StackPanel? _rows;
@@ -44,6 +52,9 @@ public sealed class GumConfigPanel
 
   /// <summary>Graph builder choice.</summary>
   private ComboBox? _builderBox;
+
+  /// <summary>What the map starts with.</summary>
+  private readonly GumMapSection _map = new(catalogs);
 
   /// <summary>
   /// Whether the form rows are shown. Is <see langword="false"/> before <see cref="Build"/>.
@@ -84,12 +95,15 @@ public sealed class GumConfigPanel
     _activeBox.Unchecked += (_, _) => ApplyActive();
     rows.AddChild(CreateFormRow("Active:", _activeBox));
 
+    rows.AddChild(GumUiFactory.CreateSubtitleLabel(GraphTitle));
     _builderBox = GumUiFactory.CreateComboBox(InputWidth);
     var builderItems = _builderBox.Items
       ?? throw new InvalidOperationException("Gum ComboBox has no item list.");
-    foreach (EnGraphBuilder builder in GraphBuilders) builderItems.Add(builder.ToString());
+    foreach (EnGraphBuilder? builder in GraphBuilders) builderItems.Add(builder?.ToString() ?? Automatic);
     _builderBox.SelectedIndex = 0;
     rows.AddChild(CreateFormRow("Builder:", _builderBox));
+
+    rows.AddChild(_map.Build());
 
     _rows = rows;
     ApplyActive();
@@ -102,10 +116,21 @@ public sealed class GumConfigPanel
   public void ReleaseInput()
   {
     if (_builderBox != null) _builderBox.IsDropDownOpen = false;
+    _map.ReleaseInput();
   }
 
   /// <summary>
-  /// Current state of the form (also its values while inactive); defaults before <see cref="Build"/>.
+  /// Makes the lists offer what the picked theme catalog has. Does nothing before <see cref="Build"/>.
+  /// </summary>
+  public void Refresh() => _map.Refresh();
+
+  /// <summary>
+  /// What the map starts with, as the form has it (also while inactive); defaults before <see cref="Build"/>.
+  /// </summary>
+  public DatStartFormSettings Start => _map.State;
+
+  /// <summary>
+  /// Current state of the form apart from <see cref="Start"/> (also its values while inactive); defaults before <see cref="Build"/>.
   /// </summary>
   public DatConfigFormSettings State
   {
@@ -124,10 +149,13 @@ public sealed class GumConfigPanel
   /// Shows the given state in the form. Does nothing before <see cref="Build"/>.
   /// </summary>
   /// <param name="state">State to show.</param>
-  /// <exception cref="ArgumentNullException"><paramref name="state"/> is null.</exception>
-  public void Apply(DatConfigFormSettings state)
+  /// <param name="start">What the map starts with, shown as far as it fits the picked theme catalog.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="state"/> or <paramref name="start"/> is null.</exception>
+  public void Apply(DatConfigFormSettings state, DatStartFormSettings start)
   {
     ArgumentNullException.ThrowIfNull(state);
+    ArgumentNullException.ThrowIfNull(start);
+    _map.Apply(start);
     if (_builderBox != null)
     {
       int index = Array.IndexOf(GraphBuilders, state.GraphBuilder);
@@ -138,7 +166,7 @@ public sealed class GumConfigPanel
   }
 
   /// <summary>
-  /// Builds the configuration overrides from the form.
+  /// Builds the configuration overrides from the form, without what the map starts with (<see cref="Start"/>).
   /// </summary>
   /// <returns>
   /// Overrides; <see cref="LevelGenConfigOverrides.None"/> while the form is not active (or not
@@ -152,6 +180,7 @@ public sealed class GumConfigPanel
   private void ApplyActive()
   {
     bool active = _activeBox?.IsChecked == true;
+    _map.IsEnabled = active;
     if (_builderBox == null) return;
     if (!active) _builderBox.IsDropDownOpen = false;
     _builderBox.IsEnabled = active;

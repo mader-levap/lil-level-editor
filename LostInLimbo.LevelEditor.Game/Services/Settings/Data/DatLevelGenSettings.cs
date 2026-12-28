@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using LostInLimbo.LevelGen.Data.Prop;
 
 namespace LostInLimbo.LevelEditor.Services.Settings.Data;
@@ -28,8 +29,19 @@ public sealed record DatLevelGenSettings
   /// <summary>State of the Configuration form.</summary>
   public DatConfigFormSettings Configuration { get; init; } = DatConfigFormSettings.Default;
 
-  /// <summary>State of the Start form.</summary>
+  /// <summary>
+  /// What the map starts with, as the Configuration form has it. Counts only while that form is active: see
+  /// <see cref="EffectiveStart"/>.
+  /// </summary>
   public DatStartFormSettings Start { get; init; } = DatStartFormSettings.Default;
+
+  #endregion
+
+  #region Helpers
+
+  /// <summary>Gets what a new map starts with: <see cref="Start"/> while the Configuration form is active, otherwise the defaults.</summary>
+  [JsonIgnore]
+  public DatStartFormSettings EffectiveStart => Configuration.Active ? Start : DatStartFormSettings.Default;
 
   #endregion
 }

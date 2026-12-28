@@ -1,7 +1,7 @@
 namespace LostInLimbo.LevelEditor.Services.Settings.Data;
 
 /// <summary>
-/// State of the Start form: what the map starts with. An empty text leaves the choice to the library.
+/// State of the "Map" part of the Configuration form: what the map starts with. An empty text leaves the choice to the library.
 /// </summary>
 /// <remarks>
 /// Texts are kept as typed, also when they can't be used. <see cref="LevelGen.StartForm"/> reads them.

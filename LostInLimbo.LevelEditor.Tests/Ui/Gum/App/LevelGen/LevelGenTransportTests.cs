@@ -111,7 +111,7 @@ public sealed class LevelGenTransportTests
     _transport = new LevelGenTransport(_levelGen, _levelReal, _log, _view);
   }
 
-  /// <summary>What a map starts with when the Start form is left alone.</summary>
+  /// <summary>What a map starts with when the Configuration form is left alone.</summary>
   private static readonly CnfMapStart DefaultStart = new() { Builder = StartForm.LibraryBuilder };
 
   /// <summary>Last message logged.</summary>
@@ -978,12 +978,12 @@ public sealed class LevelGenTransportTests
     Assert.Equal(new LevelGenConfigOverrides(EnGraphBuilder.Linear, DefaultStart), _levelGen.LastOverrides);
     Assert.Equal(2, _view.Shown.Count);
 
-    // Act + Assert: "No override" switches the form off but keeps its builder.
+    // Act + Assert: "No override" sets the builder back; the form stays on.
     EndRun(EnGenResult.Finished);
     _transport.Update();
     _transport.Execute(EnLevelGenCommand.LoopOn, new LevelGenCommandInputs(Overrides: LevelGenConfigOverrides.None));
     Assert.Equal(new LevelGenConfigOverrides(null, DefaultStart), _levelGen.LastOverrides);
-    Assert.Equal(new DatConfigFormSettings { Active = false, GraphBuilder = EnGraphBuilder.Linear }, _view.Shown[^1].Configuration);
+    Assert.Equal(new DatConfigFormSettings { Active = true }, _view.Shown[^1].Configuration);
   }
 
   /// <summary>
@@ -1362,15 +1362,17 @@ public sealed class LevelGenTransportTests
     Assert.NotEqual(LevelGenStatusMessages.ImportedFormDiffers, LastEntry);
   }
 
-  #region Start form
+  #region What the map starts with
 
   /// <summary>
-  /// Fills the Start form, as the user does.
+  /// Fills in what the map starts with, as the user does.
   /// </summary>
-  /// <param name="start">State of the form.</param>
-  private void FillStart(DatStartFormSettings start) => _view.ShowSettings(DatLevelGenSettings.Default with
+  /// <param name="start">Values.</param>
+  /// <param name="active">Whether the Configuration form is active.</param>
+  private void FillStart(DatStartFormSettings start, bool active = true) => _view.ShowSettings(DatLevelGenSettings.Default with
   {
     Properties = _view.BuildProps(),
+    Configuration = new DatConfigFormSettings { Active = active },
     Start = start,
   });
 
@@ -1398,7 +1400,7 @@ public sealed class LevelGenTransportTests
   }
 
   /// <summary>
-  /// What is in the Start form reaches every new run, also while the configuration override is off.
+  /// What the map starts with reaches every new run while the Configuration form is active.
   /// </summary>
   /// <param name="way">How the run is started.</param>
   [Theory]
@@ -1417,6 +1419,76 @@ public sealed class LevelGenTransportTests
     // Assert
     Assert.Equal(new LevelGenConfigOverrides(null, new CnfMapStart { Builder = FakeCatalogLibrary.RoomBuilder, Size = new LilPoint(4, 7, 3), Tags = ["m.grand"] }),
                  _levelGen.LastOverrides);
+  }
+
+  /// <summary>
+  /// While the Configuration form is off, its values neither reach a run nor stop it, also when they can't be used. The map starts with
+  /// the first builder of the picked catalog.
+  /// </summary>
+  /// <param name="way">How the run is started.</param>
+  [Theory]
+  [InlineData("Start")]
+  [InlineData("Step")]
+  [InlineData("Loop")]
+  [InlineData("F5")]
+  public void NewRun_FormOff_StartsAsUsual(string way)
+  {
+    foreach ((string catalog, string builder) in new[] { (FakeCatalogLibrary.First, StartForm.LibraryBuilder), (FakeCatalogLibrary.Second, FakeCatalogLibrary.RoomBuilder) })
+    {
+      // Arrange
+      _transport.ApplyCurrentState();
+      _levelGen.Catalogs.Select(catalog);
+      FillStart(new DatStartFormSettings { Builder = FakeCatalogLibrary.RoomBuilder, Size = "big", Tags = "m.grand" }, active: false);
+
+      // Act
+      Give(way);
+
+      // Assert
+      Assert.Equal(new LevelGenConfigOverrides(null, new CnfMapStart { Builder = builder }), _levelGen.LastOverrides);
+
+      // Clean up: ready for the next catalog.
+      if (way == "Loop") _transport.ToggleLoop();
+      EndRun(EnGenResult.Finished);
+      _transport.Update();
+    }
+  }
+
+  /// <summary>
+  /// A value from a tool switches the form on, since it would have no effect otherwise; one left to the library doesn't, and what the tool
+  /// says about the form itself comes first.
+  /// </summary>
+  [Fact]
+  public void Tool_GivesValues_SwitchesTheFormOn()
+  {
+    (string Name, LevelGenCommandInputs Inputs, bool WasActive, bool Active)[] cases =
+    [
+      ("graph builder", new(Overrides: new LevelGenConfigOverrides(EnGraphBuilder.Linear)), false, true),
+      ("builder", new(Start: new LevelGenStartInputs(FakeCatalogLibrary.RoomBuilder)), false, true),
+      ("size", new(Start: new LevelGenStartInputs(Size: "4 x 7 x 3")), false, true),
+      ("tags", new(Start: new LevelGenStartInputs(Tags: "m.grand")), false, true),
+      ("graph", new(Start: new LevelGenStartInputs(Graph: EnStartGraph.No)), false, true),
+      ("all left to the library", new(Overrides: LevelGenConfigOverrides.None, Start: new LevelGenStartInputs("", "", "", "", "", "", EnStartGraph.Automatic)), false, false),
+      ("left to the library, on", new(Overrides: LevelGenConfigOverrides.None), true, true),
+      ("seed", new("7"), false, false),
+      ("seed, on", new("7"), true, true),
+      ("value, but off", new(Start: new LevelGenStartInputs(Size: "4 x 7 x 3"), OverrideActive: false), false, false),
+      ("only on", new(OverrideActive: true), false, true),
+      ("only off", new(OverrideActive: false), true, false),
+    ];
+    _transport.ApplyCurrentState();
+    foreach ((string name, LevelGenCommandInputs inputs, bool wasActive, bool active) in cases)
+    {
+      // Arrange
+      FillStart(new DatStartFormSettings { Zone = "" }, wasActive);
+
+      // Act
+      LevelGenCommandResult result = _transport.SetForms(inputs);
+
+      // Assert: Accepted, and the given values are in the form in any case.
+      Assert.True(result.Outcome == EnLevelGenCommandOutcome.Accepted, $"{name}: {result.Reason}");
+      Assert.True(_transport.Forms?.Values.Configuration.Active == active, name);
+      Assert.True(_transport.Forms?.Values.Start.Size == (inputs.Start?.Size ?? string.Empty), name);
+    }
   }
 
   /// <summary>

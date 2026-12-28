@@ -44,14 +44,14 @@ public sealed record ImportedFormSettings(DatLevelGenSettings Settings, bool Giv
     DatStartFormSettings start = StartForm.Fit(StartForm.Of(mapStart), source, catalog);
 
     // The library seeds from the clock then, so generating the configuration again would say nothing.
-    if (string.IsNullOrWhiteSpace(props.TextSeed)) return new(Settings(forced: false), GivesOtherMap: false);
+    if (string.IsNullOrWhiteSpace(props.TextSeed)) return new(Settings(UnknownBuilder()), GivesOtherMap: false);
 
     // No new run is possible, so there is nothing to compare the map with.
-    if (catalog == null) return new(Settings(forced: false), GivesOtherMap: false);
+    if (catalog == null) return new(Settings(UnknownBuilder()), GivesOtherMap: false);
 
     // The file does not say whether the builder was forced: it was if the properties alone lead to another one.
-    DatLevelGenSettings settings = Settings(LevelGenConfig.Execute(props, catalog).Graph.GraphBuilder.Builder != builder);
-    bool canStart = StartForm.TryRead(start, source, out CnfMapStart? newStart, out _);
+    DatLevelGenSettings settings = Settings(LevelGenConfig.Execute(props, catalog).Graph.GraphBuilder.Builder != builder ? builder : null);
+    bool canStart = StartForm.TryRead(settings.EffectiveStart, source, out CnfMapStart? newStart, out _);
     CnfLevelGeneration reproduced = (settings.Configuration.ToOverrides() with { Start = newStart }).Apply(LevelGenConfig.Execute(shown, catalog));
     // The form always names the builder; the map may leave it to the library.
     CnfLevelGeneration original = inputs.Config with
@@ -60,11 +60,19 @@ public sealed record ImportedFormSettings(DatLevelGenSettings Settings, bool Giv
     };
     return new(settings, GivesOtherMap: !canStart || reproduced != original || !CatalogContent.AreEqual(mapCatalog, catalog));
 
-    DatLevelGenSettings Settings(bool forced) => new()
+    // Without the map's builder, a single room that uses the graph could not be made again.
+    EnGraphBuilder? UnknownBuilder() => mapStart.UseGraph == true ? builder : null;
+
+    // The override is on only when it is needed: a builder was forced, or the map starts with something else than usual.
+    DatLevelGenSettings Settings(EnGraphBuilder? forced) => new()
     {
       Properties = shown,
-      Configuration = new DatConfigFormSettings { Active = forced, GraphBuilder = builder },
+      Configuration = new DatConfigFormSettings { Active = forced != null || !StartsAsUsual(), GraphBuilder = forced },
       Start = start,
     };
+
+    bool StartsAsUsual() =>
+      StartForm.TryRead(start, source, out CnfMapStart? own, out _)
+      && StartForm.TryRead(DatStartFormSettings.Default, source, out CnfMapStart? usual, out _) && own == usual;
   }
 }

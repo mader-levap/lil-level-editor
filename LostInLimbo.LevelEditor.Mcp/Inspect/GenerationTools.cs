@@ -40,7 +40,13 @@ public sealed class GenerationTools
 
   /// <summary>Description of the graph builder parameter.</summary>
   internal const string GraphBuilderNote =
-    "Graph builder: OneNode, Simple, Linear, or auto to let the library choose. Omit to keep the form's value.";
+    "Graph builder: OneNode, Simple, Linear, or auto to let the library choose. Omit to keep the form's value. " + OverrideNote;
+
+  /// <summary>Description of the parameter that switches the configuration override.</summary>
+  internal const string OverrideActiveNote =
+    "Whether the configuration override (graphBuilder and start...) is on. While it is off, its values are kept but have no effect: the " +
+    "library chooses the graph builder, and the map starts with the catalog's first builder. When omitted, any value other than 'auto' for " +
+    "one of them switches it on, and with it the other values still in the form (see forms); otherwise it stays as it is.";
 
   /// <summary>Description of the theme catalog parameter.</summary>
   internal const string CatalogNote =
@@ -72,7 +78,10 @@ public sealed class GenerationTools
     "of one node (graphBuilder OneNode). " + StartNote;
 
   /// <summary>End of the description of every start parameter.</summary>
-  private const string StartNote = "'auto' leaves it to the library. Omit to keep the form's value.";
+  private const string StartNote = "'auto' leaves it to the library. Omit to keep the form's value. " + OverrideNote;
+
+  /// <summary>End of the description of every parameter of the configuration override.</summary>
+  private const string OverrideNote = "Part of the override, see overrideActive.";
 
   /// <summary>Client of the editor endpoint.</summary>
   private readonly EditorInspectClient _client;
@@ -103,6 +112,7 @@ public sealed class GenerationTools
   /// <param name="startZone">Start: zone.</param>
   /// <param name="startTags">Start: tags.</param>
   /// <param name="startGraph">Start: whether the graph decides.</param>
+  /// <param name="overrideActive">Whether the configuration override is on.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_start", ReadOnly = false, Destructive = true), Description(
@@ -127,11 +137,12 @@ public sealed class GenerationTools
     [Description(StartZoneNote)] string? startZone = null,
     [Description(StartTagsNote)] string? startTags = null,
     [Description(StartGraphNote)] string? startGraph = null,
+    [Description(OverrideActiveNote)] bool? overrideActive = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("generation/start", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
          ("graphBuilder", graphBuilder), ("catalog", catalog), ("randomSeed", Text(randomSeed)), ("then", then), ("afterMs", Text(afterMs)), ("wait", Text(wait)),
          ("startBuilder", startBuilder), ("startSize", startSize), ("startTheme", startTheme), ("startSubtheme", startSubtheme),
-         ("startZone", startZone), ("startTags", startTags), ("startGraph", startGraph));
+         ("startZone", startZone), ("startTags", startTags), ("startGraph", startGraph), ("overrideActive", Text(overrideActive)));
 
   /// <summary>Makes one step.</summary>
   /// <param name="seed">Seed text.</param>
@@ -148,6 +159,7 @@ public sealed class GenerationTools
   /// <param name="startZone">Start: zone.</param>
   /// <param name="startTags">Start: tags.</param>
   /// <param name="startGraph">Start: whether the graph decides.</param>
+  /// <param name="overrideActive">Whether the configuration override is on.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_step", ReadOnly = false, Destructive = true), Description(
@@ -168,11 +180,12 @@ public sealed class GenerationTools
     [Description(StartZoneNote)] string? startZone = null,
     [Description(StartTagsNote)] string? startTags = null,
     [Description(StartGraphNote)] string? startGraph = null,
+    [Description(OverrideActiveNote)] bool? overrideActive = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("generation/step", cancellationToken, ("seed", seed), ("difficulty", Text(difficulty)), ("manyThemes", Text(manyThemes)),
          ("graphBuilder", graphBuilder), ("catalog", catalog), ("randomSeed", Text(randomSeed)), ("wait", Text(wait)),
          ("startBuilder", startBuilder), ("startSize", startSize), ("startTheme", startTheme), ("startSubtheme", startSubtheme),
-         ("startZone", startZone), ("startTags", startTags), ("startGraph", startGraph));
+         ("startZone", startZone), ("startTags", startTags), ("startGraph", startGraph), ("overrideActive", Text(overrideActive)));
 
   /// <summary>Pauses the run.</summary>
   /// <param name="wait">Whether to wait until it is paused.</param>
@@ -234,6 +247,7 @@ public sealed class GenerationTools
   /// <param name="startZone">Start: zone.</param>
   /// <param name="startTags">Start: tags.</param>
   /// <param name="startGraph">Start: whether the graph decides.</param>
+  /// <param name="overrideActive">Whether the configuration override is on.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_loop", ReadOnly = false, Destructive = true), Description(
@@ -255,11 +269,12 @@ public sealed class GenerationTools
     [Description(StartZoneNote)] string? startZone = null,
     [Description(StartTagsNote)] string? startTags = null,
     [Description(StartGraphNote)] string? startGraph = null,
+    [Description(OverrideActiveNote)] bool? overrideActive = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("generation/loop", cancellationToken, ("on", Text(on)), ("seed", seed), ("difficulty", Text(difficulty)),
          ("manyThemes", Text(manyThemes)), ("graphBuilder", graphBuilder), ("catalog", catalog),
          ("startBuilder", startBuilder), ("startSize", startSize), ("startTheme", startTheme), ("startSubtheme", startSubtheme),
-         ("startZone", startZone), ("startTags", startTags), ("startGraph", startGraph));
+         ("startZone", startZone), ("startTags", startTags), ("startGraph", startGraph), ("overrideActive", Text(overrideActive)));
 
   /// <summary>Imports a map file.</summary>
   /// <param name="path">Map file.</param>

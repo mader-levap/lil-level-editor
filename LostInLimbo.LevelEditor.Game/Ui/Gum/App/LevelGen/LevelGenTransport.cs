@@ -172,7 +172,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   }
 
   /// <summary>
-  /// Reads what a new map starts with from the forms.
+  /// Reads what a new map starts with from the forms: the defaults while the Configuration form is off.
   /// </summary>
   /// <param name="inputs">Values that will be put into the forms before; null for none.</param>
   /// <param name="start">The start; null when it can't be read.</param>
@@ -183,7 +183,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     ICatalogLibrary catalogs = _levelGenService.Catalogs;
     ThemeCatalogSource source = catalogs.Find(inputs?.Catalog) ?? catalogs.Selected;
     DatLevelGenSettings settings = _view.CaptureSettings() ?? DatLevelGenSettings.Default;
-    DatStartFormSettings state = (inputs?.ApplyTo(settings) ?? settings).Start;
+    DatStartFormSettings state = (inputs?.ApplyTo(settings) ?? settings).EffectiveStart;
     return StartForm.TryRead(StartForm.Fit(state, source, catalogs.Get(source.Id).Catalog), source, out start, out problem);
   }
 
@@ -316,7 +316,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   private string? StartProblem() => NewRunProblem() ?? _levelGenService.StartProblem;
 
   /// <summary>
-  /// Why no run can be started from scratch: the theme catalog can't be used, or the Start form holds something that can't. A
+  /// Why no run can be started from scratch: the theme catalog can't be used, or the "Map" part of the Configuration form holds something that can't. A
   /// paused run has its own, so continuing it is no problem.
   /// </summary>
   /// <param name="inputs">Usable values that will be put into the forms before; null for none.</param>
@@ -430,7 +430,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     : null;
 
   /// <summary>
-  /// Tells what the Start form offers.
+  /// Tells what the "Map" part of the Configuration form offers.
   /// </summary>
   /// <param name="settings">State of the forms.</param>
   /// <returns>Choices for the picked theme catalog.</returns>
