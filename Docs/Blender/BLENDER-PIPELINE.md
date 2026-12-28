@@ -71,7 +71,7 @@ glowing colors of the editor have 2, which looks gray beside a lamp's own light.
 | # | Step | Who | What happens |
 |---|------|-----|--------------|
 | 1 | Brief | Claude | `brief <asset key>` shows numbers and descriptions (see [Descriptions](#descriptions)). Claude asks when they aren't enough, and sets `model` in the catalog. |
-| 2 | Guides | tool | `new <asset key>` creates the `.blend` with box, pivot, front arrow, shelves and openings, and the materials of the slots. Guides are never exported. |
+| 2 | Guides | tool | `new <asset key>` creates the `.blend` with box, pivot, front arrow, shelves, openings, outline from above and light as lines, and the materials of the slots. Guides are never exported. |
 | 3 | Model | Claude, user | Claude builds the model and checks pictures from several angles. The user corrects by hand. |
 | 4 | Export | tool | `export <model id>` writes one `.glb` per model into its folder (see [Files](#files)), if it has no errors. |
 | 5 | Assets | tool | Part of `export`: creates the Stride assets of a new model (see choice 1). Nothing to do for a changed one. |
@@ -80,11 +80,13 @@ glowing colors of the editor have 2, which looks gray beside a lamp's own light.
 
 ## Files
 
+`<theme>` is the folder of the catalog, such as `AdvPlaceholder` or `Home`.
+
 | What | Where |
 |------|-------|
-| Blender files, the source | `Art/AdvPlaceholder/Models/<model id>/`, not in Git |
-| Exported models and their textures | `LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Models/<model id>/` |
-| Their Stride assets | `LostInLimbo.LevelEditor.Game/Assets/Game/AdvPlaceholder/Models/<model id>/` |
+| Blender files, the source | `Art/<theme>/Models/<model id>/`, not in Git |
+| Exported models and their textures | `LostInLimbo.LevelEditor.Game/Resources/Game/<theme>/Models/<model id>/` |
+| Their Stride assets | `LostInLimbo.LevelEditor.Game/Assets/Game/<theme>/Models/<model id>/` |
 
 **Assets mirror resources** *(user's decision, 2026-12-25)*: a file in `Resources/<path>/` has its Stride asset in `Assets/<path>/`.
 Each model has a folder of its own, because it may consist of several files.
@@ -97,9 +99,9 @@ in `Art/<path>/`, at the root of the repository. So each model has its own `.ble
 - So nothing that others need may be only in `Art/`. The scripts for guides and export are in the asset tool.
 - An export replaces only the files of its own model, and nothing in `Resources/` is deleted because its `.blend` is missing.
 
-A model id is the path of that folder, and the files are named after its last part. For `props/home/tv_crt`:
+A model id is the path of that folder, and the files are named after its last part. For `props/home/tv_crt` in the theme `Home`:
 
-| `Art/AdvPlaceholder/Models/props/home/tv_crt/` | `Resources/Game/AdvPlaceholder/Models/props/home/tv_crt/` | `Assets/Game/AdvPlaceholder/Models/props/home/tv_crt/` |
+| `Art/Home/Models/props/home/tv_crt/` | `Resources/Game/Home/Models/props/home/tv_crt/` | `Assets/Game/Home/Models/props/home/tv_crt/` |
 |---|---|---|
 | `tv_crt.blend` | `tv_crt.glb` | `tv_crt.sdm3d` |
 | | `tv_crt_screen_color.png` | `tv_crt_screen_color.sdtex` |
@@ -112,12 +114,12 @@ without the model.
 **The other images** of a material are named like the color image, with another ending instead of `_color`, for shared materials too:
 see [Textures](#textures).
 
-- The URL of the model follows from its id, so no table is needed: `Game/AdvPlaceholder/Models/props/home/tv_crt/tv_crt`.
+- The URL of the model follows from its id, so no table is needed: `Game/Home/Models/props/home/tv_crt/tv_crt`.
 - **No two assets of a folder may have the same name,** also when their kinds differ: URLs have no extension. Stride then renames
   one of them without a word (`BLENDER-NOTES.md`). So only the model has the plain name, and everything else gets an ending.
 
 **Shared materials**: identical materials are never duplicated. What more than one model uses is in
-`Game/AdvPlaceholder/Materials/<material id>/`, mirrored and named in the same way: `wood/door` is `Materials/wood/door/door.sdmat`
+`Game/<theme>/Materials/<material id>/`, mirrored and named in the same way: `wood/door` is `Materials/wood/door/door.sdmat`
 with textures such as `door_color.sdtex`.
 
 - A material of the catalog names its Stride material in the parameter `material`, for example `"material": "wood/door"`. Several
@@ -150,9 +152,9 @@ Price: each correction needs a build, and the editor must be closed for it. In t
 
 ### 2. The `.blend` file is the source, not Claude's script
 
-If scripts were the source, corrections made by hand would be lost at the next run. So the scripts that Claude uses for
-modelling are thrown away. Two kinds of scripts are kept: guides and export, and those for families that differ only in size,
-such as window frames.
+If scripts were the source, corrections made by hand would be lost at the next run. The scripts that Claude uses for modelling are
+kept next to the `.blend`, as an example and for families of similar things. But once a `.blend` was changed by hand, its script
+isn't run again.
 
 ### 3. A model brings only its shape and slots
 
@@ -204,7 +206,7 @@ All in the asset's own frame: Z up, front at +Y. The details are in `UNDERTAKING
 | With a normal map, no surface is mirrored on the image, and the texture is imported with `InvertY` off | error |
 | Normals are there and of length 1; no triangles without area | error |
 | No flipped faces and no pieces that are inside out: Stride doesn't draw backs, so there would be holes | error; warning for a piece with open edges, which may be meant so |
-| At most 300 triangles, 1000 for features. The budget of 100 for small things is only in the general description | warning |
+| At most 300 triangles, 1000 for features. The budget that counts is in the general description of the catalog, and may be higher or lower: a warning within that budget is only mentioned to the user | warning |
 | The file holds nothing else: guides, cameras, lights, animations | warning |
 
 It also lists the images that a material lacks (see [Textures](#textures)), and warns about models and materials that nothing uses, assets that name a model without a file, and files with the wrong name. Assets

@@ -300,6 +300,10 @@ $p.WaitForExit()
 - Check the dump with `dotnet-dump analyze <dump> -c "pe" -c "exit"`. If it fails with "did not contain a system info stream", the dump is truncated.
 - Analyze a dump before rebuilding, so the `.pdb` files in `Bin/Windows/<Configuration>/` still match it.
 
+## Asset generation
+
+See `Docs/Blender/ASSET-GENERATION.md`. Read only when needed.
+
 ## Other
 
 - **Never commit or push.** The user reviews and commits manually. Human has last word.

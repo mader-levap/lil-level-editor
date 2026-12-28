@@ -10,8 +10,8 @@ dotnet run --project LostInLimbo.LevelEditor.AssetGen -- <command>
 
 | Command | What it does |
 |---|---|
-| `brief <asset key> [--json <file>]` | Shows all the catalog says about the model of an asset: box, pivot, slots, surfaces, clear area, descriptions. `--json` writes it for the Blender scripts. |
-| `new <asset key>` | Creates the `.blend` in `Art/`, with guides and one material for each slot. The asset has to name its `model` in the catalog. An existing file is never overwritten. |
+| `brief <asset key> [--json <file>]` | Shows all the catalog says about the model of an asset: box, pivot, surfaces, clear area, outline from above, light, descriptions, related assets, and for each slot its materials in all looks, other models that use them, and whether they have to be shared. `--json` writes it for the Blender scripts. |
+| `new <asset key>` | Creates the `.blend` in `Art/`, with one material for each slot and with guides: lines that show box, pivot, front, surfaces, clear area, outline from above and light. The asset has to name its `model` in the catalog. An existing file is never overwritten. |
 | `export <model id>` or `export --all` | Exports the saved `.blend` to a `.glb`, then runs `assets` and `check` for it. A model with errors isn't exported, and the old `.glb` stays. |
 | `look <model id> [--out <file.png>]` | Renders the exported `.glb` from four sides into one picture, with its textures, or the colors of the catalog where it has none: `<name>_look.png` next to the `.blend`, or where `--out` says. Flipped faces show as holes, as in Stride. Only the color images are shown, no relief, reflection or occlusion. |
 | `material <material id>` | Creates the first version of a shared material, with the images that are in its folder in `Resources/`: `<name>_color.png` and those of the table below. From then on it belongs to Game Studio. |
