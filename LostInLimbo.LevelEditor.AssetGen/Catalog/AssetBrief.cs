@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
 
@@ -22,6 +23,30 @@ public sealed record AssetBrief
   /// <summary>What holds for all assets; null when nobody wrote it.</summary>
   public string? General { get; init; }
 
+  /// <summary>Other assets with the same model, sorted by key. The model has to suit them too.</summary>
+  public IReadOnlyList<string> SharedWith { get; init; } = [];
+
+  /// <summary>Tags, as in the catalog. Some hint at the look, for example <c>c.modern</c>.</summary>
+  public IReadOnlyList<string> Tags { get; init; } = [];
+
+  /// <summary>What it is mounted on, as in the catalog; null for nothing in particular.</summary>
+  public string? Mount { get; init; }
+
+  /// <summary>Sides it may lie on, for example <c>Bottom, XMinus</c>; null when the catalog doesn't say.</summary>
+  public string? RestFaces { get; init; }
+
+  /// <summary>How it looks from above, as in the catalog; null when nobody wrote it. A simplified drawing for plans.</summary>
+  public string? TopDown { get; init; }
+
+  /// <summary>Corners of the shapes in <see cref="TopDown"/>, meters relative to the pivot; empty without them.</summary>
+  public IReadOnlyList<IReadOnlyList<Vector2>> Outlines { get; init; } = [];
+
+  /// <summary>Its light; null when it is no lamp.</summary>
+  public BriefLight? Light { get; init; }
+
+  /// <summary>Assets that belong to it but have models of their own, and those it belongs to, in words.</summary>
+  public IReadOnlyList<string> Related { get; init; } = [];
+
   /// <summary>Box the model has to fill; null when the catalog says none (see <see cref="Notes"/>).</summary>
   public ModelBounds? Bounds { get; init; }
 
@@ -37,7 +62,7 @@ public sealed record AssetBrief
   /// <summary>Material slots in the order of the catalog.</summary>
   public IReadOnlyList<BriefSlot> Slots { get; init; } = [];
 
-  /// <summary>Places where things stand, and the clear area of an opening.</summary>
+  /// <summary>Places where things stand, the clear area of an opening, and the box that stays out of walls.</summary>
   public IReadOnlyList<BriefBox> Boxes { get; init; } = [];
 
   /// <summary>Further things to know.</summary>

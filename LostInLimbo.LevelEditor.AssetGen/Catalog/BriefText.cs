@@ -10,6 +10,9 @@ namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
 /// </summary>
 public static class BriefText
 {
+  /// <summary>Models that are listed at most for a material; of the others only the number is told.</summary>
+  private const int MaxModels = 5;
+
   /// <summary>
   /// Writes a brief.
   /// </summary>
@@ -23,19 +26,27 @@ public static class BriefText
       $"{brief.Key} ({brief.Kind})",
       $"  model:       {brief.Model ?? "none, the catalog has to name one first"}",
       $"  description: {brief.Description ?? "none"}",
+      $"  tags:        {(brief.Tags.Count > 0 ? string.Join(", ", brief.Tags) : "none")}",
       brief.Bounds is { } bounds
         ? $"  box:         {Point(bounds.Min)} to {Point(bounds.Max)}, size {Point(bounds.Max - bounds.Min)}"
         : "  box:         none",
       $"  pivot:       {brief.Pivot}",
       $"  stretched:   {brief.Stretch}",
       $"  triangles:   at most {brief.TriangleLimit}",
-      "  slots:",
     };
-    lines.AddRange(brief.Slots.Select(Slot));
+    if (brief.SharedWith.Count > 0) lines.Insert(2, $"  shared with: {string.Join(", ", brief.SharedWith)}");
+    if (brief.Mount is { } mount) lines.Add($"  mounted on:  {mount}");
+    if (brief.RestFaces is { } faces) lines.Add($"  may lie on:  {faces}");
+    if (brief.TopDown is { } topDown) lines.Add($"  from above:  {topDown} (X and Y; simplified)");
+    if (brief.Light is { } light) lines.Add($"  light:       {Light(light)}");
+    lines.Add("  slots:");
+    lines.AddRange(brief.Slots.SelectMany(Slot));
     if (brief.Slots.Count == 0) lines.Add("    none");
     else lines.Add("    Each gets images for color, normal, specular (or metal), roughness and ao, unless its description says otherwise.");
     if (brief.Boxes.Count > 0) lines.Add("  boxes to respect:");
     lines.AddRange(brief.Boxes.Select(box => $"    {box.Name}: {Point(box.Min)} to {Point(box.Max)}"));
+    if (brief.Related.Count > 0) lines.Add("  related assets, not part of this model:");
+    lines.AddRange(brief.Related.Select(related => $"    {related}"));
     if (brief.Notes.Count > 0) lines.Add("  notes:");
     lines.AddRange(brief.Notes.Select(note => $"    {note}"));
     lines.Add($"  for all assets: {brief.General ?? "no description"}");
@@ -44,18 +55,65 @@ public static class BriefText
   }
 
   /// <summary>
-  /// Writes a slot.
+  /// Writes a light.
+  /// </summary>
+  /// <param name="light">Light.</param>
+  /// <returns>Text.</returns>
+  private static string Light(BriefLight light)
+  {
+    string direction = light.Direction is { } shines ? $", shines to {Point(shines)}" : string.Empty;
+    string angle = light.Angle is { } degrees ? FormattableString.Invariant($", cone of {degrees:0.#} degrees") : string.Empty;
+    return $"{light.Kind}, color {light.Color}, at {Point(light.Position)}{direction}{angle}";
+  }
+
+  /// <summary>
+  /// Writes a slot with all its materials.
   /// </summary>
   /// <param name="slot">Slot.</param>
-  /// <returns>Line.</returns>
-  private static string Slot(BriefSlot slot)
+  /// <returns>Lines.</returns>
+  private static IEnumerable<string> Slot(BriefSlot slot)
   {
-    if (slot.Material == null) return $"    {slot.Name}: material of the place in the level";
-    string color = slot.Color != null ? $", color {slot.Color}" : string.Empty;
-    string shared = slot.Shared != null ? $", shared material {slot.Shared}" : string.Empty;
-    string description = slot.Description != null ? $": {slot.Description}" : string.Empty;
-    return $"    {slot.Name}: {slot.Material}{color}{shared}{description}";
+    string material = slot.Material == null ? "material of the place in the level" : Material(slot.Material, slot.Color, slot.Shared, slot.Description);
+    yield return $"    {slot.Name}: {material}";
+    foreach (BriefReplacement other in slot.Replacements)
+      yield return $"      {string.Join(", ", other.UsedBy)}: {Material(other.Material, other.Color, other.Shared, other.Description)}";
+    if (slot.OtherModels.Count > 0)
+    {
+      string more = slot.OtherModels.Count > MaxModels ? $" and {slot.OtherModels.Count - MaxModels} more" : string.Empty;
+      yield return $"      {slot.Material} is also used by {string.Join(", ", slot.OtherModels.Take(MaxModels))}{more}";
+    }
+    if (Advice(slot) is { } advice) yield return $"      -> {advice}";
   }
+
+  /// <summary>
+  /// Tells which kind of material a slot needs, as long as that isn't settled by the catalog.
+  /// </summary>
+  /// <param name="slot">Slot.</param>
+  /// <returns>Sentence; null when there is nothing to decide.</returns>
+  private static string? Advice(BriefSlot slot)
+  {
+    string[] missing =
+    [
+      .. new[] { (slot.Material, slot.Shared) }.Concat(slot.Replacements.Select(other => ((string?)other.Material, other.Shared)))
+        .Where(material => material is (not null, null)).Select(material => material.Item1!),
+    ];
+    if (missing.Length == 0) return null;
+    return slot.NeedsShared
+      ? $"With textures, these need shared materials, which they don't name yet: {string.Join(", ", missing)}"
+      : "With textures, it may have a material of its own: only this model uses it, and no look replaces it.";
+  }
+
+  /// <summary>
+  /// Writes a material.
+  /// </summary>
+  /// <param name="key">Key.</param>
+  /// <param name="color">Color; null when it has none.</param>
+  /// <param name="shared">Id of its shared material; null when it names none.</param>
+  /// <param name="description">What it looks like; null when nobody wrote it.</param>
+  /// <returns>Text.</returns>
+  private static string Material(string key, string? color, string? shared, string? description) =>
+    key + (color != null ? $", color {color}" : string.Empty) + (shared != null ? $", shared material {shared}" : string.Empty)
+    + (description != null ? $": {description}" : string.Empty);
 
   /// <summary>
   /// Writes a point or size.

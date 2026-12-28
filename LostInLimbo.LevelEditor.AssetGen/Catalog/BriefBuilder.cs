@@ -18,9 +18,6 @@ public static class BriefBuilder
   /// <summary>Triangles that should be enough for stairs and ladders, as in the catalog's general description.</summary>
   public const int FeatureTriangleLimit = 1000;
 
-  /// <summary>Parameter of a material with its color.</summary>
-  private const string ColorParameter = "color";
-
   /// <summary>
   /// Collects the data.
   /// </summary>
@@ -37,51 +34,79 @@ public static class BriefBuilder
 
     ThmAsset asset = assets[key];
     ModelBounds? bounds = BoundsRules.Find(key, asset, assets, out string? problem);
+    string? topDown = AssetCatalog.Text(asset.TopDown), outlineProblem = null;
+    IReadOnlyList<IReadOnlyList<Vector2>> outlines = [];
+    if (topDown != null) TopDownOutline.TryParse(topDown, out outlines, out outlineProblem);
+    IReadOnlyList<string> sharing = SharingModel(key, asset, assets);
     return new AssetBrief
     {
       Key = key,
       Kind = asset.Kind.ToString(),
       Model = AssetCatalog.Text(asset.Model),
+      SharedWith = sharing,
       Description = AssetCatalog.Text(asset.Description),
       General = general,
       Bounds = bounds,
       Pivot = PivotOf(key, asset, assets),
       Stretch = asset.Stretch.ToString(),
       TriangleLimit = asset.Kind == EnThmAssetKind.Feature ? FeatureTriangleLimit : TriangleLimit,
-      Slots = [.. asset.MaterialSlots.Select(slot => SlotOf(slot, materials))],
+      Tags = asset.Tags,
+      Mount = asset.Mount == EnThmMount.None ? null : asset.Mount.ToString(),
+      RestFaces = asset.RestFaces?.ToString(),
+      TopDown = topDown,
+      Outlines = outlines,
+      Light = asset.Light is { } light ? new BriefLight(light.Kind.ToString(), light.Color, light.Offset, light.Direction, light.Angle) : null,
+      Related = RelatedTo(key, asset, assets),
+      Slots = new BriefSlotBuilder(assets, materials).Build(asset, sharing),
       Boxes = BoxesOf(asset),
-      Notes = NotesOf(asset, bounds, problem),
+      Notes = [.. NotesOf(asset, bounds, problem), .. outlineProblem != null ? [outlineProblem] : Array.Empty<string>()],
     };
   }
 
   /// <summary>
-  /// Describes a slot with its material.
+  /// Finds the other assets with the same model.
   /// </summary>
-  /// <param name="slot">Slot.</param>
-  /// <param name="materials">All materials of the catalog.</param>
-  /// <returns>Slot of the brief.</returns>
-  private static BriefSlot SlotOf(ThmMaterialSlot slot, IReadOnlyDictionary<string, ThmMaterial> materials)
+  /// <param name="key">Key of the asset.</param>
+  /// <param name="asset">Asset.</param>
+  /// <param name="assets">All assets of the catalog.</param>
+  /// <returns>Keys, sorted.</returns>
+  private static IReadOnlyList<string> SharingModel(string key, ThmAsset asset, IReadOnlyDictionary<string, ThmAsset> assets) =>
+    AssetCatalog.Text(asset.Model) is not { } model
+      ? []
+      : [.. assets.Where(other => other.Value.Model == model && other.Key != key).Select(other => other.Key).Order(StringComparer.Ordinal)];
+
+  /// <summary>
+  /// Tells which other assets belong to an asset. They aren't part of its model.
+  /// </summary>
+  /// <param name="key">Key of the asset.</param>
+  /// <param name="asset">Asset.</param>
+  /// <param name="assets">All assets of the catalog.</param>
+  /// <returns>One text for each.</returns>
+  private static IReadOnlyList<string> RelatedTo(string key, ThmAsset asset, IReadOnlyDictionary<string, ThmAsset> assets)
   {
-    ThmMaterial? material = slot.Material != null ? materials.GetValueOrDefault(slot.Material) : null;
-    return new BriefSlot(
-      slot.Slot,
-      slot.Material,
-      AssetCatalog.Text(material?.Description),
-      AssetCatalog.Text(material?.Params.GetValueOrDefault(ColorParameter)),
-      material != null ? AssetCatalog.Shared(material) : null);
+    var related = new List<string>();
+    foreach (ThmOpeningComponent component in asset.Components)
+      related.Add($"has the part {component.Asset} (place {component.Place}{(component.Moves ? ", moves" : string.Empty)})");
+    if (asset.Parts is { } parts) related.Add($"joined in a row, it is replaced by {parts.Left}, {parts.Middle} and {parts.Right}");
+    if (asset.Mirror is { } mirror) related.Add($"mirrored, it is {mirror}");
+    foreach ((string opening, ThmAsset other) in assets.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+      foreach (ThmOpeningComponent component in other.Components)
+        if (string.Equals(component.Asset, key, StringComparison.OrdinalIgnoreCase)) related.Add($"is a part of {opening} (place {component.Place})");
+    return related;
   }
 
   /// <summary>
   /// Boxes to respect while modelling.
   /// </summary>
   /// <param name="asset">Asset.</param>
-  /// <returns>Surfaces and clear area.</returns>
+  /// <returns>Surfaces, clear area and inner box.</returns>
   private static IReadOnlyList<BriefBox> BoxesOf(ThmAsset asset)
   {
     var boxes = new List<BriefBox>();
     for (int i = 0; i < asset.Surfaces.Count; i++)
       boxes.Add(new BriefBox($"surface {i + 1}", asset.Surfaces[i].Min, asset.Surfaces[i].Max));
     if (BoundsRules.ClearArea(asset) is { } clear) boxes.Add(clear);
+    if (asset.InnerBox is { } inner && inner != asset.Box) boxes.Add(new BriefBox("inner box", inner.Min, inner.Max));
     return boxes;
   }
 
@@ -145,6 +170,8 @@ public static class BriefBuilder
     if (bounds is { OpenBelow: true }) notes.Add("The sides may reach further down than the box, to the floor in front of the wall.");
     if (asset.Stretch != EnThmAxes.None) notes.Add($"The model is stretched along {asset.Stretch}, so it has to look right at any size.");
     if (asset.Variants.Count > 0) notes.Add($"It has {asset.Variants.Count} further look(s) with other materials on the same model.");
+    if (asset.InnerBox is { } inner && inner != asset.Box) notes.Add("What is outside of the inner box may be hidden in a wall or slab.");
+    if (asset.Light != null) notes.Add("The light isn't part of the model, and may be outside of it. What glows should look as if the light came from it.");
     if (asset.Kind == EnThmAssetKind.Opening) notes.Add("The model is never scaled. Its outer edge has to be solid, or a gap to the wall shows.");
     return notes;
   }

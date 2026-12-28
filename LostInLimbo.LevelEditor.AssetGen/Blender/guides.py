@@ -1,4 +1,4 @@
-"""Draws what the catalog says about an asset into Blender: box, pivot, front, surfaces and clear area.
+"""Draws what the catalog says about an asset into Blender: box, pivot, front, surfaces, clear area, outline from above and light.
 
 The numbers come from the JSON file that "AssetGen brief <asset key> --json <file>" writes. Catalog and Blender have the same axes
 (X to the right, +Y the front, Z up, meters), so they are used as they are.
@@ -12,15 +12,20 @@ This replaces the collection "Guides" and adds missing materials. Everything els
 """
 
 import json
+import math
 import sys
 
 import bpy
+from mathutils import Vector
 
 GUIDES = "Guides"  # Never exported; replaced as a whole.
 MODEL = "Model"  # Everything in it is exported (see export.py).
 
 ARROW_LENGTH = 0.3  # Meters in front of the box.
 PIVOT_SIZE = 0.1  # Meters.
+LIGHT_SIZE = 0.03  # Meters; radius of the ball.
+CONE_LENGTH = 0.2  # Meters along the edge of the cone.
+CONE_EDGES = 8
 DEFAULT_COLOR = (0.8, 0.8, 0.8, 1.0)
 
 # The corners of a box are counted like binary numbers: X is 1, Y is 2, Z is 4.
@@ -75,6 +80,14 @@ def draw_guides(brief, collection):
     for item in brief["boxes"]:
         add_box("guide " + item["name"], item["min"], item["max"], collection)
 
+    # On the ground of the box; seen from above, the model should look like it.
+    ground = 0.0 if box is None else box["min"][2]
+    for number, corners in enumerate(brief["outlines"], 1):
+        count = len(corners)
+        add_lines(f"guide outline {number}", [(x, y, ground) for x, y in corners], [(i, (i + 1) % count) for i in range(count)], collection)
+    if brief["light"] is not None:
+        add_light(brief["light"], collection)
+
     pivot = bpy.data.objects.new("guide pivot", None)
     pivot.empty_display_type = "PLAIN_AXES"
     pivot.empty_display_size = PIVOT_SIZE
@@ -86,6 +99,29 @@ def draw_guides(brief, collection):
     middle = 0.0 if box is None else (box["min"][0] + box["max"][0]) / 2
     points = [(middle, front, top), (middle, tip, top), (middle - side, tip - side, top), (middle + side, tip - side, top)]
     add_lines("guide front (+Y)", points, [(0, 1), (1, 2), (1, 3)], collection)
+
+
+def add_light(light, collection):
+    """Draws where the light is, and for a spot the beginning of its cone. It is no light of Blender."""
+    position = Vector(light["position"])
+    ball = bpy.data.objects.new("guide light", None)
+    ball.empty_display_type = "SPHERE"
+    ball.empty_display_size = LIGHT_SIZE
+    ball.location = position
+    add_guide(ball, collection)
+    if light["direction"] is None or light["angle"] is None:
+        return
+    direction = Vector(light["direction"]).normalized()
+    side = direction.orthogonal().normalized()
+    other = direction.cross(side)
+    half = math.radians(light["angle"]) / 2
+    points = [position]
+    for i in range(CONE_EDGES):
+        turn = 2 * math.pi * i / CONE_EDGES
+        outward = side * math.cos(turn) + other * math.sin(turn)
+        points.append(position + (direction * math.cos(half) + outward * math.sin(half)) * CONE_LENGTH)
+    edges = [(0, i + 1) for i in range(CONE_EDGES)] + [(i + 1, (i + 1) % CONE_EDGES + 1) for i in range(CONE_EDGES)]
+    add_lines("guide light cone", points, edges, collection)
 
 
 def add_box(name, low, high, collection):

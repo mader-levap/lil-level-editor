@@ -1,0 +1,246 @@
+using System.Numerics;
+using System.Text.Json;
+using LostInLimbo.LevelEditor.AssetGen.Catalog;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
+
+namespace LostInLimbo.LevelEditor.AssetGen.Tests.Catalog;
+
+/// <summary>
+/// Tests of <see cref="BriefBuilder"/>: materials of the slots, assets that belong together, and hints for the shape.
+/// </summary>
+public class BriefBuilderTests
+{
+  #region Materials
+
+  /// <summary>Materials that looks put into a slot are listed once each, with the looks. Other slots keep theirs.</summary>
+  [Fact]
+  public void Slot_ListsMaterialsOfLooks()
+  {
+    // Arrange
+    ThmAsset chair = TestCatalogs.ChairAsset("seat", "legs") with
+    {
+      Variants = [Look("test.old", "w.worn"), Look("test.old", "w.broken", "c.old"), Look("test.red"), Look("test.wood", "c.plain")],
+    };
+
+    // Act
+    AssetBrief brief = Catalog(null, (TestCatalogs.Chair, chair)).Brief(TestCatalogs.Chair);
+
+    // Assert
+    Assert.Equal(["test.old", "test.red"], brief.Slots[0].Replacements.Select(other => other.Material));
+    Assert.Equal(["look w.worn", "look w.broken c.old"], brief.Slots[0].Replacements[0].UsedBy);
+    Assert.Equal(["look 3"], brief.Slots[0].Replacements[1].UsedBy);
+    Assert.Equal(("Old.", "#111111"), (brief.Slots[0].Replacements[0].Description, brief.Slots[0].Replacements[0].Color));
+    Assert.Empty(brief.Slots[1].Replacements);
+    Assert.Contains(BriefText.Lines(brief), line => line.Contains("look w.worn, look w.broken c.old: test.old, color #111111: Old."));
+  }
+
+  /// <summary>An asset with the same model counts too, but only with materials that the asset itself doesn't have.</summary>
+  [Fact]
+  public void Slot_ListsMaterialsOfAssetsWithSameModel()
+  {
+    // Arrange
+    ThmAsset chair = TestCatalogs.ChairAsset("seat") with { Variants = [Look("test.old", "w.worn")] };
+    ThmAsset twin = Made(TestCatalogs.ChairModel, "test.red") with { Variants = [Look("test.old", "w.worn")] };
+
+    // Act
+    AssetBrief brief = Catalog(null, (TestCatalogs.Chair, chair), ("test.twin", twin)).Brief(TestCatalogs.Chair);
+
+    // Assert
+    Assert.Equal(["test.twin"], brief.SharedWith);
+    Assert.Equal(["look w.worn"], brief.Slots[0].Replacements[0].UsedBy);
+    Assert.Equal(("test.red", "asset test.twin"), (brief.Slots[0].Replacements[1].Material, Assert.Single(brief.Slots[0].Replacements[1].UsedBy)));
+    Assert.Empty(brief.Slots[0].OtherModels);
+  }
+
+  /// <summary>Other models with the slot's material are listed, also when only one of their looks has it.</summary>
+  [Fact]
+  public void Slot_ListsOtherModelsWithMaterial()
+  {
+    // Arrange
+    AssetCatalog catalog = Catalog(null,
+      (TestCatalogs.Chair, TestCatalogs.ChairAsset("seat")),
+      ("test.table", Made("props/table", "test.wood")),
+      ("test.stool", Made("props/stool", "test.red") with { Variants = [Look("test.wood", "c.plain")] }),
+      ("test.shelf", Made("props/shelf", "test.red")),
+      ("test.box", Made(null, "test.wood")));
+
+    // Act
+    BriefSlot slot = catalog.Brief(TestCatalogs.Chair).Slots[0];
+
+    // Assert
+    Assert.Equal(["props/stool", "props/table"], slot.OtherModels);
+    Assert.True(slot.NeedsShared, "two more models use the material");
+  }
+
+  /// <summary>The brief says which kind of material a slot needs, unless the catalog names shared ones for all looks.</summary>
+  [Fact]
+  public void Text_SaysWhichMaterialIsNeeded()
+  {
+    // Arrange
+    ThmAsset plain = TestCatalogs.ChairAsset("seat");
+    ThmAsset worn = plain with { Variants = [Look("test.old", "w.worn")] };
+    ThmAsset red = plain with { Variants = [Look("test.shared", "c.red")] };
+
+    // Act, Assert: Only one model uses it.
+    Assert.Contains(Lines(null, plain), line => line.Contains("may have a material of its own"));
+    // Act, Assert: A look replaces it. Both have to be shared.
+    Assert.Contains(Lines(null, worn), line => line.Contains("need shared materials") && line.EndsWith("test.wood, test.old"));
+    // Act, Assert: Only one of them is there.
+    Assert.Contains(Lines(TestCatalogs.Wood, worn), line => line.Contains("need shared materials") && line.EndsWith(": test.old"));
+    // Act, Assert: Nothing is left to decide.
+    Assert.DoesNotContain(Lines(TestCatalogs.Wood, red), line => line.Contains("->"));
+    Assert.DoesNotContain(Lines(TestCatalogs.Wood, plain), line => line.Contains("->"));
+
+    static IReadOnlyList<string> Lines(string? shared, ThmAsset asset) =>
+      BriefText.Lines(Catalog(shared, (TestCatalogs.Chair, asset)).Brief(TestCatalogs.Chair));
+  }
+
+  /// <summary>The text lists only some of many models.</summary>
+  [Fact]
+  public void Text_ShortensManyModels()
+  {
+    // Arrange
+    AssetCatalog catalog = Catalog(null,
+      [(TestCatalogs.Chair, TestCatalogs.ChairAsset("seat")), .. Enumerable.Range(1, 7).Select(i => ($"test.t{i}", Made($"props/t{i}", "test.wood")))]);
+
+    // Act, Assert
+    Assert.Contains(BriefText.Lines(catalog.Brief(TestCatalogs.Chair)), line => line.EndsWith("props/t1, props/t2, props/t3, props/t4, props/t5 and 2 more"));
+  }
+
+  #endregion
+
+  #region Shape and relations
+
+  /// <summary>Everything else that helps to model a lamp is there, in the text and for the Blender scripts.</summary>
+  [Fact]
+  public void Brief_HasHintsForShape()
+  {
+    // Arrange
+    ThmAsset lamp = TestCatalogs.ChairAsset("body") with
+    {
+      Tags = ["c.modern"],
+      Mount = EnThmMount.Ceiling,
+      RestFaces = EnRestFaces.Bottom | EnRestFaces.XMinus,
+      TopDown = "ellipse -0.2 -0.2 0.2 0.2; rect -0.1 -0.1 0.1 0.1",
+      InnerBox = new(new Vector3(-0.2f, -0.2f, 0f), new Vector3(0.2f, 0.2f, 1f)),
+      Light = new ThmLight { Kind = EnThmLightKind.Spot, Color = "#FFE9C8", Offset = new(0f, 0f, -0.1f), Direction = new Vector3(0f, 0f, -1f), Angle = 100f },
+    };
+
+    // Act
+    AssetBrief brief = Catalog(null, (TestCatalogs.Chair, lamp)).Brief(TestCatalogs.Chair);
+    string text = string.Join("\n", BriefText.Lines(brief));
+    using JsonDocument json = JsonDocument.Parse(BriefJson.Write(brief));
+
+    // Assert: The text.
+    Assert.Contains("c.modern", text);
+    Assert.Contains("mounted on:  Ceiling", text);
+    Assert.Contains("may lie on:  Bottom, XMinus", text);
+    Assert.Contains($"from above:  {lamp.TopDown}", text);
+    Assert.Contains("Spot, color #FFE9C8, at [0, 0, -0.1], shines to [0, 0, -1], cone of 100 degrees", text);
+    Assert.Contains("inner box: [-0.2, -0.2, 0] to [0.2, 0.2, 1]", text);
+    // Assert: The names that guides.py reads.
+    JsonElement outlines = json.RootElement.GetProperty("outlines"), light = json.RootElement.GetProperty("light");
+    Assert.Equal(2, outlines.GetArrayLength());
+    Assert.Equal([0.1f, 0.1f], outlines[1][0].EnumerateArray().Select(number => number.GetSingle()));
+    Assert.Equal(-0.1f, light.GetProperty("position")[2].GetSingle());
+    Assert.Equal(-1f, light.GetProperty("direction")[2].GetSingle());
+    Assert.Equal(100f, light.GetProperty("angle").GetSingle());
+  }
+
+  /// <summary>What the catalog doesn't say isn't in the text, and the scripts find it empty.</summary>
+  [Fact]
+  public void Brief_WithoutHints_IsShort()
+  {
+    // Act
+    AssetBrief brief = Catalog(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).Brief(TestCatalogs.Chair);
+    string text = string.Join("\n", BriefText.Lines(brief));
+    using JsonDocument json = JsonDocument.Parse(BriefJson.Write(brief));
+
+    // Assert
+    Assert.All(["mounted on", "may lie on", "from above", "light:", "inner box", "related assets", "shared with"], word => Assert.DoesNotContain(word, text));
+    Assert.Equal(0, json.RootElement.GetProperty("outlines").GetArrayLength());
+    Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("light").ValueKind);
+  }
+
+  /// <summary>An outline that can't be read doesn't stop the brief, but is told.</summary>
+  [Fact]
+  public void WrongOutline_IsNoted()
+  {
+    // Act
+    AssetBrief brief = Catalog(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body") with { TopDown = "rect 0 0 1 1; blob" })).Brief(TestCatalogs.Chair);
+
+    // Assert
+    Assert.Empty(brief.Outlines);
+    Assert.Contains(brief.Notes, note => note.Contains("\"blob\""));
+  }
+
+  /// <summary>An opening names its parts, its row and its twin, and a part names its opening.</summary>
+  [Fact]
+  public void Related_AreNamed()
+  {
+    // Arrange
+    ThmAsset door = TestCatalogs.ChairAsset("body") with
+    {
+      Kind = EnThmAssetKind.Opening,
+      Components = [new ThmOpeningComponent { Asset = "TEST.leaf", Place = EnOpeningPlace.Front, Moves = true }],
+      Parts = new ThmOpeningParts { Left = "test.l", Middle = "test.m", Right = "test.r" },
+      Mirror = "test.twin",
+    };
+    AssetCatalog catalog = Catalog(null, ("test.door", door), ("test.leaf", Made("doors/leaf", "test.wood") with { Kind = EnThmAssetKind.OpeningPart }));
+
+    // Act, Assert
+    Assert.Equal(
+      ["has the part TEST.leaf (place Front, moves)", "joined in a row, it is replaced by test.l, test.m and test.r", "mirrored, it is test.twin"],
+      catalog.Brief("test.door").Related);
+    Assert.Equal(["is a part of test.door (place Front)"], catalog.Brief("test.leaf").Related);
+  }
+
+  #endregion
+
+  #region Helpers
+
+  /// <summary>
+  /// A look that puts a material into the slot <c>seat</c>.
+  /// </summary>
+  /// <param name="material">Key of the material.</param>
+  /// <param name="tags">Tags of the look.</param>
+  /// <returns>Variant.</returns>
+  private static ThmVariant Look(string material, params string[] tags) =>
+    new() { Tags = tags, Materials = new Dictionary<string, string> { ["seat"] = material } };
+
+  /// <summary>
+  /// An asset with one slot, <c>seat</c>.
+  /// </summary>
+  /// <param name="model">Id of its model; null for none.</param>
+  /// <param name="material">Material of the slot.</param>
+  /// <returns>Asset.</returns>
+  private static ThmAsset Made(string? model, string material) => TestCatalogs.ChairAsset() with
+  {
+    Model = model,
+    MaterialSlots = [new ThmMaterialSlot { Slot = "seat", From = EnThmMaterialSource.Fixed, Material = material }],
+  };
+
+  /// <summary>
+  /// Catalog with the materials <c>test.wood</c>, <c>test.old</c>, <c>test.red</c> and <c>test.shared</c>.
+  /// </summary>
+  /// <param name="shared">Id of the shared material of <c>test.wood</c>; null for none. <c>test.shared</c> always has one.</param>
+  /// <param name="assets">Assets by key.</param>
+  /// <returns>Catalog.</returns>
+  private static AssetCatalog Catalog(string? shared, params (string Key, ThmAsset Asset)[] assets)
+  {
+    ThmAssets data = TestCatalogs.Data(shared, assets);
+    return new AssetCatalog(TestCatalogs.Theme, data with
+    {
+      Materials = new Dictionary<string, ThmMaterial>(data.Materials)
+      {
+        ["test.old"] = new() { Description = "Old.", Params = new Dictionary<string, string> { ["color"] = "#111111" } },
+        ["test.red"] = new() { Params = new Dictionary<string, string> { ["color"] = "#FF0000" } },
+        ["test.shared"] = new() { Params = new Dictionary<string, string> { [AssetCatalog.SharedMaterialParameter] = TestCatalogs.Wood } },
+      },
+    });
+  }
+
+  #endregion
+}

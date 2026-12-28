@@ -31,7 +31,8 @@ public class AssetCatalogTests
     Assert.Equal("Four legs.", brief.Description);
     Assert.Equal("Everything is simple.", brief.General);
     Assert.Equal(new ModelBounds(new(-0.25f, -0.25f, 0f), new(0.25f, 0.25f, 1f)), brief.Bounds);
-    Assert.Equal(new BriefSlot("seat", "test.wood", "Plain wood.", "#5A3C23", TestCatalogs.Wood), brief.Slots[0]);
+    BriefSlot seat = brief.Slots[0];
+    Assert.Equal(("seat", "test.wood", "Plain wood.", "#5A3C23", TestCatalogs.Wood), (seat.Name, seat.Material, seat.Description, seat.Color, seat.Shared));
     Assert.Equal(["seat", "legs"], brief.Slots.Select(slot => slot.Name));
     Assert.Equal(new BriefBox("surface 1", new Vector3(-0.2f, -0.2f, 0.5f), new Vector3(0.2f, 0.2f, 0.5f)), Assert.Single(brief.Boxes));
     Assert.Contains(BriefText.Lines(brief), line => line.Contains("[-0.25, -0.25, 0] to [0.25, 0.25, 1]"));
