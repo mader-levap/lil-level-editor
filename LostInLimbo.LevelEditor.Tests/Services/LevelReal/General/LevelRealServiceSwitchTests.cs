@@ -56,6 +56,9 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     public string? OnlyCatalog { get; set; }
 
     /// <inheritdoc />
+    public bool DrawsWholeWalls => false;
+
+    /// <inheritdoc />
     public bool Draws(string catalogId) => OnlyCatalog == null || OnlyCatalog == catalogId;
 
     /// <inheritdoc />

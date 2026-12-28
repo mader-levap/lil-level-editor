@@ -52,6 +52,9 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   public string Name => "Advanced placeholder";
 
   /// <inheritdoc />
+  public bool DrawsWholeWalls => false;
+
+  /// <inheritdoc />
   public bool Draws(string catalogId) => ThemeCatalogs.Find(catalogId) != null;
 
   /// <inheritdoc />

@@ -20,6 +20,12 @@ public interface ILevelRealizer
   string Name { get; }
 
   /// <summary>
+  /// Whether it draws walls as whole boxes, also their hidden sides. Otherwise they are surfaces with nothing in between, and only sides
+  /// that aren't hidden are drawn. Always the same.
+  /// </summary>
+  bool DrawsWholeWalls { get; }
+
+  /// <summary>
   /// Whether it draws levels made from a theme catalog. The view toolbar offers a realizer only for these, and it gets no others.
   /// Always the same answer for the same id.
   /// </summary>

@@ -69,6 +69,9 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   public string Name => "Placeholder";
 
   /// <inheritdoc />
+  public bool DrawsWholeWalls => true;
+
+  /// <inheritdoc />
   /// <remarks>Every level: all it needs are the kinds, boxes and colors in the level's own catalog.</remarks>
   public bool Draws(string catalogId) => true;
 

@@ -38,6 +38,9 @@ public sealed class LevelRealServiceHeightTests : IDisposable
     public string Name => "layers";
 
     /// <inheritdoc />
+    public bool DrawsWholeWalls => false;
+
+    /// <inheritdoc />
     public bool Draws(string catalogId) => true;
 
     /// <inheritdoc />
@@ -212,6 +215,33 @@ public sealed class LevelRealServiceHeightTests : IDisposable
     _service.Clear();
     Assert.Null(_service.Heights);
     Assert.Equal(2, _service.HeightLimit);
+  }
+
+  /// <summary>
+  /// When the top of a wall is drawn by a piece in the chunk above, the wall's own chunk is drawn again too: it was closed there.
+  /// </summary>
+  [Fact]
+  public void Sync_EdgeDrawnInNextChunk_RedrawsTheWall()
+  {
+    // Arrange: A wall that ends where the next chunk starts, and one far away.
+    LilWorld world = World(0, 5);
+    world.Meta.Catalog = TestCatalogs.Surfaces();
+    int wall = AddWall(world, 0, 3);
+    AddWall(world, 20, 3);
+    Publish(world);
+    FakeInstances[] first = [.. _realizer.Groups];
+
+    // Act
+    new LevelMapEditor(world.Map, 1L).AddPiece(new LilPieceSpec
+    {
+      Key = TestCatalogs.HalfPanelKey, SpaceId = 1, Position = new System.Numerics.Vector3(1.0f, 0.0f, 4.0f),
+      Rotation = new System.Numerics.Quaternion(0.0f, 0.70710677f, 0.70710677f, 0.0f), Scale = new System.Numerics.Vector3(1.0f, 1.0f, 0.1f),
+      Source = world.Map.Pieces[wall].Source,
+    });
+    Publish(world);
+
+    // Assert: Only the group of the wall beside it was replaced.
+    Assert.Equal([1, 0], first.Select(group => group.DisposeCount));
   }
 
   /// <summary>

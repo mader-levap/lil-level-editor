@@ -149,6 +149,9 @@ public sealed class LevelRealServiceTests
     public string Name => "recording";
 
     /// <inheritdoc />
+    public bool DrawsWholeWalls => false;
+
+    /// <inheritdoc />
     public bool Draws(string catalogId) => true;
 
     /// <inheritdoc />
@@ -219,6 +222,9 @@ public sealed class LevelRealServiceTests
 
     /// <inheritdoc />
     public string Name => "groups";
+
+    /// <inheritdoc />
+    public bool DrawsWholeWalls => false;
 
     /// <inheritdoc />
     public bool Draws(string catalogId) => true;

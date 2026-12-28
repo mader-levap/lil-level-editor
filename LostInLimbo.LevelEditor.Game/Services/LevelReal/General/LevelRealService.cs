@@ -359,6 +359,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>What the level shows; null when nothing is drawn (start, after <see cref="Clear"/>).</summary>
   private DrawnLevel? _drawn;
 
+  /// <summary>Edges of walls that the level draws; null when nothing is drawn, or the realizer draws them all.</summary>
+  private DrawnEdges? _edges;
+
   /// <summary>
   /// World of the level, for drawing it again (see <see cref="SelectedRealizer"/>); null when there is none. While it is hidden
   /// (see <see cref="Problems"/>), <see cref="_drawn"/> is null.
@@ -640,6 +643,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _chunkBounds.Clear();
     _realizer.Clear();
     _drawn = null;
+    _edges = null;
     _world = null;
     Heights = null;
     _allOverlayLabels = [];
@@ -751,6 +755,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     Heights = LevelHeights.Of(map); // first, so nothing hidden gets into the scene
     var counts = new BuildCounts();
     Lazy<OpeningPieceIndex> openings = IndexOpenings(world, map);
+    _edges = FindEdges(world, map);
     foreach (PieceGroup group in PieceGrouping.Group(map.Pieces))
     {
       SpawnGroup(world, map, openings, group, counts);
@@ -775,12 +780,17 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     }
 
     var counts = new BuildCounts();
-    if (plan.Chunks.Count > 0)
+    // What draws the edge of a wall may lie in the next chunk; the wall must then be closed there, or no longer be, as well.
+    DrawnEdges? edges = FindEdges(world, map);
+    List<SpaceChunk> chunks = [.. plan.Chunks];
+    if (edges != null && _edges != null) chunks.AddRange(edges.ChunksChangedSince(map, _edges).Except(plan.Chunks));
+    _edges = edges;
+    if (chunks.Count > 0)
     {
       Dictionary<SpaceChunk, PieceGroup> groups = PieceGrouping.Group(map.Pieces)
         .ToDictionary(group => new SpaceChunk(group.SpaceId, group.ChunkKey));
       Lazy<OpeningPieceIndex> openings = IndexOpenings(world, map);
-      foreach (SpaceChunk chunk in plan.Chunks)
+      foreach (SpaceChunk chunk in chunks)
       {
         RemoveChunkEntity(chunk);
         if (groups.TryGetValue(chunk, out PieceGroup? group)) SpawnGroup(world, map, openings, group, counts);
@@ -794,7 +804,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     }
 
     FinishDraw(world, map, counts,
-               $"redrew {plan.Chunks.Count} changed chunks, dropped {plan.RemovedSpaces.Count} removed spaces");
+               $"redrew {chunks.Count} changed chunks, dropped {plan.RemovedSpaces.Count} removed spaces");
   }
 
   /// <summary>
@@ -877,6 +887,14 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   private static Lazy<OpeningPieceIndex> IndexOpenings(LilWorld world, LilMap map) => new(() => new OpeningPieceIndex(map, world.Meta.Catalog));
 
   /// <summary>
+  /// Finds the edges of walls that a map draws, for closing the others.
+  /// </summary>
+  /// <param name="world">The world drawn.</param>
+  /// <param name="map">Its map.</param>
+  /// <returns>The edges; null when the realizer draws them all anyway.</returns>
+  private DrawnEdges? FindEdges(LilWorld world, LilMap map) => _realizer.DrawsWholeWalls ? null : new DrawnEdges(map, world.Meta.Catalog);
+
+  /// <summary>
   /// Spawns the pieces of one chunk group under a new chunk entity (registered for redrawing), layer by layer. No entity is made when
   /// nothing in the group can be drawn. The chunk's bounds are kept for framing.
   /// </summary>
@@ -928,7 +946,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
         case EnPieceOutcome.Drawn:
           string kind = result.Kind ?? UnnamedPieceKind;
           counts.DrawnByKind[kind] = counts.DrawnByKind.GetValueOrDefault(kind) + 1;
-          if (context.TryGetAsset(key, out ThmAsset? asset)) CutSurfaces.Collect(map, piece, asset, cuts);
+          if (context.TryGetAsset(key, out ThmAsset? asset)) CutSurfaces.Collect(map, piece, asset, _edges, cuts);
           break;
         case EnPieceOutcome.Broken:
           counts.Problems.Add($"piece {pieceIndex} ({key}): {result.Problem}");

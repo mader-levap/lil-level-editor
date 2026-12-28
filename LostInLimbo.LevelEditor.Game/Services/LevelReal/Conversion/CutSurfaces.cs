@@ -14,13 +14,16 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// at all. Engine-free.
 /// </summary>
 /// <remarks>
-/// The rectangles lie inside the walls, a little below the edge they close. So they can always be there: they are seen only where
-/// what covers the edge is hidden, and an edge that is drawn itself covers them. Not closed are solid cells, which have no pieces
-/// inside.
+/// The rectangles lie on the edges they close, and reach to their ends, where those of the pieces beside them start. They can always
+/// be there: they are seen only where what covers the edge is hidden, and an edge that is drawn itself gets none. Not closed are
+/// solid cells, which have no pieces inside.
 /// </remarks>
 public static class CutSurfaces
 {
-  /// <summary>How far the rectangles lie behind the edge they close, meters: too little to be noticed, enough not to flicker.</summary>
+  /// <summary>
+  /// How far the rectangles lie behind the edges they close where walls are drawn as whole boxes, meters: they would flicker on the
+  /// boxes' own sides.
+  /// </summary>
   public const float Inset = 0.005f;
 
   /// <summary>
@@ -29,15 +32,22 @@ public static class CutSurfaces
   /// <param name="map">The map holding the piece.</param>
   /// <param name="piece">A piece that can be drawn.</param>
   /// <param name="asset">Its asset.</param>
+  /// <param name="drawn">
+  /// The edges that the map draws. Null when walls are drawn as whole boxes, with all their edges: the rectangles then lie a little inside.
+  /// </param>
   /// <param name="target">Receives the rectangles; none for a piece that isn't part of a wall, or whose wall lets one look through.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public static void Collect(LilMap map, LilPiece piece, ThmAsset asset, ICollection<LevelRectangle> target)
+  public static void Collect(LilMap map, LilPiece piece, ThmAsset asset, DrawnEdges? drawn, ICollection<LevelRectangle> target)
   {
     ArgumentNullException.ThrowIfNull(map);
     ArgumentNullException.ThrowIfNull(piece);
     ArgumentNullException.ThrowIfNull(asset);
     ArgumentNullException.ThrowIfNull(target);
     NumVector3 size = piece.Scale;
+    float inset = drawn == null ? Inset : 0.0f;
+    // Whether local +Y, the front of a panel, is the side of the wall toward plus.
+    bool isFrontPlus = DrawnEdges.WallOf(map, piece) is { } faces
+                       && DrawnEdges.Component(NumVector3.Transform(NumVector3.UnitY, piece.Rotation), faces.Axis) > 0.0f;
     switch (asset.Kind)
     {
       case EnThmAssetKind.Panel when piece.Source.Rect is { } rect && IsOpaqueWall(map, piece.SpaceId, rect):
@@ -60,10 +70,10 @@ public static class CutSurfaces
     void CloseHalf(LilFaceRect rect, params ReadOnlySpan<EnPieceSides> sides)
     {
       NumVector3 normal = NumVector3.Transform(NumVector3.UnitY, piece.Rotation);
-      float along = Component(normal, rect.Axis);
+      float along = DrawnEdges.Component(normal, rect.Axis);
       // Half panels also cover the free edges of walls; those lie across.
       if (MathF.Abs(along) < 0.5f) return;
-      float depth = (Component(piece.Position, rect.Axis) - rect.Plane) * MathF.Sign(along);
+      float depth = (DrawnEdges.Component(piece.Position, rect.Axis) - rect.Plane) * MathF.Sign(along);
       if (depth <= Inset) return;
       NumVector3 min = new(0.0f, -depth, 0.0f), max = new(size.X, 0.0f, size.Z);
       Close(min, max, sides);
@@ -74,23 +84,40 @@ public static class CutSurfaces
     void Close(NumVector3 min, NumVector3 max, params ReadOnlySpan<EnPieceSides> sides)
     {
       // An edge that is seen is drawn. Those of panels always have pieces of their own.
-      EnPieceSides hidden = EnPieceSides.None;
-      foreach (EnPieceSides side in sides) hidden |= piece.HiddenSides & side;
-      if ((hidden & EnPieceSides.MinX) != 0) min.X += Inset;
-      if ((hidden & EnPieceSides.MaxX) != 0) max.X -= Inset;
-      if ((hidden & EnPieceSides.MinY) != 0) min.Y += Inset;
-      if ((hidden & EnPieceSides.MaxY) != 0) max.Y -= Inset;
-      if ((hidden & EnPieceSides.MaxZ) != 0) max.Z -= Inset;
-      if (hidden == EnPieceSides.None || !(max.X > min.X && max.Y > min.Y && max.Z > min.Z)) return;
-
-      LevelBox box = LocalFrame.ToStrideBox(piece.Position, piece.Rotation, min, max);
-      if (!BoxSides.CanConvert(box)) return;
       foreach (EnPieceSides side in sides)
       {
-        if ((hidden & side) != 0) BoxSides.Append(box, side, target);
+        if ((piece.HiddenSides & side) == 0) continue;
+        NumVector3 normal = NormalOf(side), from = min, to = max;
+        if (drawn != null)
+        {
+          NumVector3 point = piece.Position + NumVector3.Transform(NumVector3.Max(normal, NumVector3.Zero) * max
+                              + NumVector3.Min(normal, NumVector3.Zero) * -min, piece.Rotation);
+          NumVector3 facing = NumVector3.Transform(normal, piece.Rotation);
+          // What reaches to one side of the plane only is that half alone.
+          if (max.Y > 0.0f && drawn.Contains(piece, facing, point, isFrontPlus)) to.Y = 0.0f;
+          if (min.Y < 0.0f && drawn.Contains(piece, facing, point, max.Y > 0.0f ? !isFrontPlus : isFrontPlus)) from.Y = 0.0f;
+        }
+        // Only the closed side moves inward: if the others did too, a gap would be left to what closes the piece next to it.
+        from -= NumVector3.Min(normal, NumVector3.Zero) * inset;
+        to -= NumVector3.Max(normal, NumVector3.Zero) * inset;
+        if (!(to.X > from.X && to.Y > from.Y && to.Z > from.Z)) continue;
+        LevelBox box = LocalFrame.ToStrideBox(piece.Position, piece.Rotation, from, to);
+        if (BoxSides.CanConvert(box)) BoxSides.Append(box, side, target);
       }
     }
   }
+
+  /// <summary>Gives the way a side faces, in the piece's frame.</summary>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="side"/> isn't one that can be cut.</exception>
+  private static NumVector3 NormalOf(EnPieceSides side) => side switch
+  {
+    EnPieceSides.MinX => -NumVector3.UnitX,
+    EnPieceSides.MaxX => NumVector3.UnitX,
+    EnPieceSides.MinY => -NumVector3.UnitY,
+    EnPieceSides.MaxY => NumVector3.UnitY,
+    EnPieceSides.MaxZ => NumVector3.UnitZ,
+    _ => throw new ArgumentOutOfRangeException(nameof(side), side, "Not a side that can be cut."),
+  };
 
   /// <summary>Finds the opening a piece was made for; null when it wasn't, or the map has no such opening.</summary>
   private static LilOpening? OpeningOf(LilMap map, LilPiece piece) =>
@@ -106,12 +133,4 @@ public static class CutSurfaces
     int type = map.Spaces[spaceId - 1].GetFace(new LilFaceRef(cell, rect.Axis)).BoundaryType;
     return type > 0 && type < map.BoundaryTypes.Count && (map.BoundaryTypes[type].Flags & EnBoundaryFlags.BlocksSight) != 0;
   }
-
-  /// <summary>Gets the component of a vector along an axis.</summary>
-  private static float Component(NumVector3 vector, EnDimension axis) => axis switch
-  {
-    EnDimension.X => vector.X,
-    EnDimension.Y => vector.Y,
-    _ => vector.Z,
-  };
 }
