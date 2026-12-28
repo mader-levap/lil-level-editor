@@ -32,7 +32,8 @@ public static class BriefText
         : "  box:         none",
       $"  pivot:       {brief.Pivot}",
       $"  stretched:   {brief.Stretch}",
-      $"  triangles:   at most {brief.TriangleLimit}",
+      $"  triangles:   {(brief.TriangleLimit is { } limit ? $"at most {limit.Number} ({limit.Source})" : "no budget: none of its tags has one")}",
+      $"  textures:    {Textures(brief)}",
     };
     if (brief.SharedWith.Count > 0) lines.Insert(2, $"  shared with: {string.Join(", ", brief.SharedWith)}");
     if (brief.Mount is { } mount) lines.Add($"  mounted on:  {mount}");
@@ -53,6 +54,18 @@ public static class BriefText
     lines.Add("  Lengths are in meters, relative to the pivot: X to the right, +Y the front, Z up, as in Blender.");
     return lines;
   }
+
+  /// <summary>
+  /// Writes how large or fine textures should be.
+  /// </summary>
+  /// <param name="brief">Brief.</param>
+  /// <returns>Text.</returns>
+  private static string Textures(AssetBrief brief) => brief switch
+  {
+    { TextureSize: { } size } => $"longest side {size.Number} pixels ({size.Source})",
+    { TextureResolution: { } resolution } => $"{resolution.Number} pixels per meter ({resolution.Source})",
+    _ => "no resolution in the catalog",
+  };
 
   /// <summary>
   /// Writes a light.

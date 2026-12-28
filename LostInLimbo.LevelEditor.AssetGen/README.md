@@ -10,13 +10,13 @@ dotnet run --project LostInLimbo.LevelEditor.AssetGen -- <command>
 
 | Command | What it does |
 |---|---|
-| `brief <asset key> [--json <file>]` | Shows all the catalog says about the model of an asset: box, pivot, surfaces, clear area, outline from above, light, descriptions, related assets, and for each slot its materials in all looks, other models that use them, and whether they have to be shared. `--json` writes it for the Blender scripts. |
+| `brief <asset key> [--json <file>]` | Shows all the catalog says about the model of an asset: box, pivot, triangle budget, size or resolution of textures, surfaces, clear area, outline from above, light, descriptions, related assets, and for each slot its materials in all looks, other models that use them, and whether they have to be shared. `--json` writes it for the Blender scripts. |
 | `new <asset key>` | Creates the `.blend` in `Art/`, with one material for each slot and with guides: lines that show box, pivot, front, surfaces, clear area, outline from above and light. The asset has to name its `model` in the catalog. An existing file is never overwritten. |
 | `export <model id>` or `export --all` | Exports the saved `.blend` to a `.glb`, then runs `assets` and `check` for it. A model with errors isn't exported, and the old `.glb` stays. |
 | `look <model id> [--out <file.png>]` | Renders the exported `.glb` from four sides into one picture, with its textures, or the colors of the catalog where it has none: `<name>_look.png` next to the `.blend`, or where `--out` says. Flipped faces show as holes, as in Stride. Only the color images are shown, no relief, reflection or occlusion. |
 | `material <material id>` | Creates the first version of a shared material, with the images that are in its folder in `Resources/`: `<name>_color.png` and those of the table below. From then on it belongs to Game Studio. |
 | `assets [--dry-run]` | Creates missing Stride assets, adjusts the slots of models, gives empty slots their material and adds lines to `RootAssets` of the `.sdpkg`. `--dry-run` only lists the changes. |
-| `check` | Checks whether catalog, exported models and Stride assets fit together, and lists the images that materials lack. Changes nothing. A test runs it too. |
+| `check` | Checks whether catalog, exported models and Stride assets fit together, and lists the color images with their size and pixels per meter, and the images that materials lack. Warns about too many triangles, a missing triangle budget, and textures that have the wrong size or are much too fine or coarse. Changes nothing. A test runs it too. |
 
 All commands have the options `--root <root of the repository>` and `--catalog <folder>`, for example `AdvPlaceholder`. The second is needed once there are several catalogs, except for `assets` and `check`, which then take all.
 

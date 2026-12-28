@@ -1,7 +1,15 @@
 {
   "catalogVersion": 1,
   "id": "placeholder",
-  "description": "Placeholder assets: minimalistic, generic and simple. Each thing is recognized by its outline and color, nothing more: no brand, era, wear, dirt or decoration. Low poly: plain boxes, and round parts with 8 to 12 sides. Flat shading, hard edges, no bevels. Details smaller than 1 cm are left out. At most 100 triangles for small things, 300 for furniture, lamps, doors and windows, 1000 for stairs and ladders. Low-res textures: 128 x 128 pixels per meter, seamless, without baked light or shadow in the color. Every material has them unless its description says otherwise: color, normal, specular (or metal), roughness and ambient occlusion. The other fields say size, pivot, front and material slots. If a description contradicts them, they are right. Everything stays inside the box, also handles and knobs. Colors are in the parameters of the materials. Paths of references start at the root of the lil-level-editor repository.",
+  "description": "Placeholder assets: minimalistic, generic and simple. Each thing is recognized by its outline and color, nothing more: no brand, era, wear, dirt or decoration. Low poly: plain boxes, and round parts with 8 to 12 sides. Flat shading, hard edges, no bevels. Details smaller than 1 cm are left out. Low-res textures: seamless, without baked light or shadow in the color. Every material has them unless its description says otherwise: color, normal, specular (or metal), roughness and ambient occlusion. The other fields say size, pivot, front and material slots. If a description contradicts them, they are right. Everything stays inside the box, also handles and knobs. Colors are in the parameters of the materials. Paths of references start at the root of the lil-level-editor repository.",
+  "meta": {
+    "textureRes": 128,
+    "triangleBudget": {
+      "t.stairs": 1000, "t.ladder": 1000,
+      "t.door": 300, "t.door.leaf": 300, "t.window": 300, "t.furniture": 300, "t.lamp": 300, "t.curtains": 300,
+      "t.tabletop": 200, "t.decor": 200, "t.small": 200
+    }
+  },
   "boundaryTypes": {
     "debug.geo.railing": {
       "kind": "Railing",
@@ -374,7 +382,8 @@
       "kind": "Dressing",
       "description": "Closed curtain in front of a window: one piece of cloth over the whole clear area, with a few wide vertical folds and straight edges: six rounded folds of not quite equal width, 1 cm thick cloth, the same folds seen from the back. Both side edges end at the wall. No rod or rings. It reaches out farther than the window frame, which stays visible around it. It is stretched in width and height, so nothing on it may look wrong when stretched.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.curtains"
       ],
       "box": {
         "min": [
@@ -414,7 +423,8 @@
       "kind": "Dressing",
       "description": "Padlock that marks a locked door or hatch: a plain box, 10 cm wide and 5.5 cm high, with a simple U-shaped shackle above, a round bar with 8 sides, 1.4 cm thick, that stands on the box with both ends. No keyhole. It hangs with its back on the wall, in the middle of the door.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.small"
       ],
       "box": {
         "min": [
@@ -667,7 +677,8 @@
       "kind": "Entity",
       "description": "Open bookcase without doors: two sides, a thin back, a low closed base and a thick top. Three boards divide it into four equal compartments, open at +Y; the surfaces say exactly where they are. The top lies on the sides and covers the full width and depth. Base and boards lie between the sides and end 1 cm behind their front edges. Empty, books are assets of their own.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.furniture"
       ],
       "box": {
         "min": [
@@ -786,7 +797,8 @@
       "kind": "Entity",
       "description": "Square carpet: a single flat slab with straight edges. No fringes. The pattern is only on the image.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.decor"
       ],
       "box": {
         "min": [
@@ -833,7 +845,8 @@
       "kind": "Entity",
       "description": "Simple kitchen chair: four straight square legs, a flat seat about 45 cm above the floor and a plain upright board as backrest. No armrests or cushion. One sits facing +Y, so the backrest is at -Y.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.furniture"
       ],
       "box": {
         "min": [
@@ -868,7 +881,8 @@
       "kind": "Entity",
       "description": "Hanging lamp: a small flat disc at the ceiling (12 cm wide, 2 cm thick), a short thin rod (2 cm) and a wide, plain cone-shaped shade, open at the bottom: 20 cm high, 10 cm wide at its closed top and 50 cm at the bottom, 1 cm thick. A bulb, 9 cm wide, hangs inside at the top and doesn't reach below the shade.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.lamp"
       ],
       "box": {
         "min": [
@@ -914,7 +928,8 @@
       "kind": "Entity",
       "description": "Floor lamp: a flat round foot (30 cm wide, 2.5 cm thick), a thin straight pole (2.5 cm) and a plain shade shaped like a slightly tapered cylinder at the top: 35 cm high, 40 cm wide at the bottom and 32 cm at the top, 1 cm thick, closed at the top, where the pole holds it, and open at the bottom. The light is inside the shade; there is no bulb.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.lamp"
       ],
       "box": {
         "min": [
@@ -960,7 +975,8 @@
       "kind": "Entity",
       "description": "Wall lamp: a small flat round plate at the wall (10 cm wide, 1.5 cm thick), a short arm (2 cm) from it straight into the room, and on its end a flat round holder (8 cm wide, 4 cm high) with a plain shade like a short upright cylinder, closed at both ends: 15 cm wide and 23 cm high. Plate and arm are at the lower end of the lamp, the shade stands above the arm.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.lamp"
       ],
       "box": {
         "min": [
@@ -1006,7 +1022,8 @@
       "kind": "Entity",
       "description": "Wide painting, a still life, in a plain flat frame. The frame is 6 cm wide with mitred corners and as deep as the box; the canvas is a flat area set back 1 cm behind its front.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.decor"
       ],
       "box": {
         "min": [
@@ -1031,6 +1048,7 @@
       ],
       "variantScope": "Area",
       "model": "props/debug/pictures/painting",
+      "meta": { "textureSize": 512 },
       "occupancy": "Surface",
       "mount": "Wall",
       "relief": 0,
@@ -1041,7 +1059,8 @@
       "kind": "Entity",
       "description": "Small upright picture in a thin, plain frame, like a framed photo: a drawn portrait of a girl in the style of anime. The frame is 2 cm wide with mitred corners and as deep as the box; the image is a flat area set back 6 mm behind its front.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.decor"
       ],
       "box": {
         "min": [
@@ -1066,6 +1085,7 @@
       ],
       "variantScope": "Area",
       "model": "props/debug/pictures/picture",
+      "meta": { "textureSize": 512 },
       "occupancy": "Surface",
       "mount": "Wall",
       "relief": 0,
@@ -1110,7 +1130,8 @@
       "kind": "Entity",
       "description": "Plain rectangular dining table: a flat top about 4 cm thick and four straight square legs at the corners, 6 cm thick and set back 2 cm from its edges. The whole top carries things, so it is flat and as large as the box.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.furniture"
       ],
       "box": {
         "min": [
@@ -1196,7 +1217,8 @@
       "kind": "Entity",
       "description": "Round wall clock: a flat disc with a raised rim and two raised hands that show ten past ten. No numbers. 24 sides instead of the usual 12 at most, with a corner at the top, so that it looks round, and up to 200 triangles instead of the usual 100 for small things. The rim is 2.5 cm wide and slopes from the front of the box down to the face, 2 cm behind it. The minute hand is longer and narrower than the hour hand, and a small round cap sits where they meet.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.decor"
       ],
       "box": {
         "min": [
@@ -1231,7 +1253,8 @@
       "kind": "Entity",
       "description": "Closed wardrobe: a plain box on a low base set back a little, with two equal doors at +Y, a narrow gap between them and one small knob on each. The doors do not open and are part of the box. The base is 8 cm high. The doors are boards, 2.5 cm thick, that lie on the front of the body and end 1 cm inside its edges; the gap between them is 1 cm wide. The knobs are round, 4 cm wide and a little narrower at the door, beside the gap and about 1 m above the floor. Only they reach to the front of the box, the doors end 3 cm behind it.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.furniture"
       ],
       "box": {
         "min": [
@@ -1289,7 +1312,8 @@
       "kind": "Feature",
       "description": "Fixed ladder: two straight square rails with plain rungs between them. It hangs a little off the wall at its back (Y = 0); one climbs it facing the wall. The number of rungs follows the height, 30 cm apart, so one stretched model would look wrong. Drawn in code, needs no model.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.ladder"
       ],
       "box": {
         "min": [
@@ -1328,7 +1352,8 @@
       "kind": "Feature",
       "description": "Spiral stairs: plain wedge-shaped steps around a round pole in the middle, no railing. The number of steps follows the height, so one stretched model would look wrong. Drawn in code, needs no model.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.stairs"
       ],
       "box": {
         "min": [
@@ -1370,7 +1395,8 @@
       "kind": "Feature",
       "description": "Straight stairs: plain block steps, solid down to the floor, no railing. They climb from Y = 0 toward +Y. The number of steps follows the height, so one stretched model would look wrong. Drawn in code, needs no model.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.stairs"
       ],
       "box": {
         "min": [
@@ -1412,7 +1438,8 @@
       "kind": "Feature",
       "description": "Stairs with a turn: two parallel flights of plain, solid block steps with a flat landing at the turn, no railing. The number of steps follows the height, so one stretched model would look wrong. Drawn in code, needs no model.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.stairs"
       ],
       "box": {
         "min": [
@@ -1454,7 +1481,8 @@
       "kind": "Opening",
       "description": "Door frame on the front side of the wall: one flat board on each side and one across the top, none at the bottom. No ornaments. The boards at the sides reach below the outline, down to the floor. The leaf, the handle, the back side and the lining are assets of their own.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.door"
       ],
       "stretch": "None",
       "materialSlots": [
@@ -1556,7 +1584,8 @@
       "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, and at each end of it a straight, plain lever points to the hinges. The bar is 3 cm thick and at the end away from the hinges; the edges of its ends are slightly rounded. The levers are oval, 2.2 cm high and 1.8 cm deep, with a rounded tip; the bar ends 1 mm in front of them. Smooth shading, unlike other assets, so that bar and levers look round. No plate or keyhole. The origin is at the hinges, as for the leaf, so that both swing together.",
       "tags": [
         "o.debug",
-        "t.handle"
+        "t.handle",
+        "t.small"
       ],
       "box": {
         "min": [
@@ -1581,6 +1610,7 @@
       ],
       "variantScope": "Area",
       "model": "doors/debug/handle",
+      "meta": { "triangles": 300, "textureSize": 128 },
       "occupancy": "None",
       "mount": "None",
       "relief": 0,
@@ -1592,7 +1622,8 @@
       "kind": "OpeningPart",
       "description": "Door leaf: one completely flat board. Its two panels, one above the other, are only in the texture, which is shown once on each half of both faces. The narrow sides show the plain boards at the edges of the texture. The hinges are at X = 0 and not visible. The handle is an asset of its own.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.door.leaf"
       ],
       "box": {
         "min": [
@@ -1617,6 +1648,7 @@
       ],
       "variantScope": "Area",
       "model": "doors/debug/leaf",
+      "meta": { "textureSize": 512 },
       "occupancy": "None",
       "mount": "None",
       "relief": 0,
@@ -2029,7 +2061,8 @@
       "kind": "Opening",
       "description": "Window that does not open: a plain square frame with one undivided pane in its middle. No sill, handle or bars.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.window"
       ],
       "stretch": "None",
       "materialSlots": [
@@ -2080,7 +2113,8 @@
       "kind": "Opening",
       "description": "Left end of a row of joined windows. Like the single window, but without a frame on the right side, where the pane reaches the edge, so that the row looks like one wide window.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.window"
       ],
       "stretch": "None",
       "materialSlots": [
@@ -2126,7 +2160,8 @@
       "kind": "Opening",
       "description": "Middle of a row of joined windows. Like the single window, but only with the upper and lower part of the frame, so that the row looks like one wide window.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.window"
       ],
       "stretch": "None",
       "materialSlots": [
@@ -2172,7 +2207,8 @@
       "kind": "Opening",
       "description": "Like the single window, only narrower.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.window"
       ],
       "stretch": "None",
       "materialSlots": [
@@ -2218,7 +2254,8 @@
       "kind": "Opening",
       "description": "Right end of a row of joined windows. Mirror image of the left end: no frame on the left side, where the pane reaches the edge.",
       "tags": [
-        "o.debug"
+        "o.debug",
+        "t.window"
       ],
       "stretch": "None",
       "materialSlots": [

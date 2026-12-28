@@ -56,8 +56,14 @@ public sealed record AssetBrief
   /// <summary>Axes along which the model is stretched, for example <c>X, Z</c>; <c>None</c> for none.</summary>
   public required string Stretch { get; init; }
 
-  /// <summary>Number of triangles that should be enough.</summary>
-  public required int TriangleLimit { get; init; }
+  /// <summary>Number of triangles that should be enough; null when the catalog gives none.</summary>
+  public ModelLimit? TriangleLimit { get; init; }
+
+  /// <summary>Longest side its color images should have, in pixels; null when only <see cref="TextureResolution"/> counts.</summary>
+  public ModelLimit? TextureSize { get; init; }
+
+  /// <summary>Resolution its textures should have, in pixels per meter; null when the catalog gives none, or there is a <see cref="TextureSize"/>.</summary>
+  public ModelLimit? TextureResolution { get; init; }
 
   /// <summary>Material slots in the order of the catalog.</summary>
   public IReadOnlyList<BriefSlot> Slots { get; init; } = [];

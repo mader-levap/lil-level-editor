@@ -41,6 +41,8 @@ public static class BriefJson
       brief.Pivot,
       brief.Stretch,
       brief.TriangleLimit,
+      brief.TextureSize,
+      brief.TextureResolution,
       brief.Tags,
       brief.Mount,
       brief.RestFaces,

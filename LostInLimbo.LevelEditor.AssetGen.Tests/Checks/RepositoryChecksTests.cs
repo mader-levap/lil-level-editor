@@ -2,6 +2,7 @@ using LostInLimbo.LevelEditor.AssetGen.Catalog;
 using LostInLimbo.LevelEditor.AssetGen.Checks;
 using LostInLimbo.LevelEditor.AssetGen.Repo;
 using LostInLimbo.LevelEditor.AssetGen.StrideAssets;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Tests.Checks;
 
@@ -79,6 +80,86 @@ public class RepositoryChecksTests
     Assert.Equal("props/chair: 12 triangles, slots body", report.Models[0]);
     Assert.Equal(before, repo.Snapshot());
     Assert.Empty(RepositoryChecks.CheckModels(repo.Paths, repo.Catalog(), repo.Catalog().Models).Findings);
+  }
+
+  /// <summary>A model without a triangle budget is told, also before it exists, but only if the catalog has budgets at all.</summary>
+  [Fact]
+  public void MissingBudget_IsFound()
+  {
+    // Arrange
+    using TestRepo repo = Good();
+    ThmAsset chair = TestCatalogs.ChairAsset("body");
+    ThmCatalogMeta lamps = new() { TriangleBudget = new Dictionary<string, int> { ["t.lamp"] = 300 } };
+
+    // Act, Assert: No budgets, a budget for others, one for its tag, and one of its own.
+    Assert.Empty(CheckWith(new ThmCatalogMeta { TextureRes = 128 }, chair));
+    Finding finding = Assert.Single(CheckWith(lamps, chair));
+    Assert.False(finding.IsError, "only a warning");
+    Assert.Contains("\"props/chair\" has no triangle budget", finding.Message);
+    Assert.Empty(CheckWith(lamps, chair with { Tags = ["t.lamp"] }));
+    Assert.Empty(CheckWith(lamps, chair with { Meta = new ThmAssetMeta { Triangles = 500 } }));
+    // Act, Assert: Before the export.
+    File.Delete(repo.Paths.GlbFile(TestRepo.Chair));
+    Assert.Contains(CheckWith(lamps, chair), found => found.Message.Contains("has no triangle budget"));
+
+    IReadOnlyList<Finding> CheckWith(ThmCatalogMeta meta, ThmAsset asset)
+    {
+      repo.SetCatalog(TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, asset)) with { Meta = meta });
+      return Check(repo);
+    }
+  }
+
+  /// <summary>The resolution is measured with the color image of a shared material and with that of the model's own.</summary>
+  /// <param name="isShared">Whether the material is shared.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Resolution_IsChecked(bool isShared)
+  {
+    // Arrange
+    using TestRepo repo = isShared ? Good() : GoodWithOwnMaterial().Repo;
+    string? shared = isShared ? TestCatalogs.Wood : null;
+    MaterialPlace place = repo.Paths.MaterialOf(TestRepo.Chair, "body", shared)!;
+    TestRepo.Write(place.Color.File, TestRepo.Png(1024, 1024));
+
+    // Act, Assert: Without and with a wanted resolution.
+    Assert.Empty(Check(repo));
+    repo.SetCatalog(TestCatalogs.Data(shared, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))) with { Meta = new ThmCatalogMeta { TextureRes = 128 } });
+    AssertFound(repo, false, "chair.glb", Path.GetFileName(place.Color.File));
+    Assert.Contains($"body: {Path.GetFileName(place.Color.File)}, 1024 x 1024, ", RepositoryChecks.CheckAll(repo.Paths, repo.Catalog()).Models[1]);
+  }
+
+  /// <summary>Images of shared materials that looks put into a slot are found too. A look without one has only a color.</summary>
+  [Fact]
+  public void MappedSlots_HasImagesOfLooks()
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body") with
+    {
+      Variants =
+      [
+        new ThmVariant { Tags = ["w.worn"], Materials = new Dictionary<string, string> { ["body"] = "test.worn" } },
+        new ThmVariant { Tags = ["c.red"], Materials = new Dictionary<string, string> { ["body"] = "test.red" } },
+      ],
+    }));
+    data = data with
+    {
+      Materials = new Dictionary<string, ThmMaterial>(data.Materials)
+      {
+        ["test.worn"] = new() { Params = new Dictionary<string, string> { [AssetCatalog.SharedMaterialParameter] = "wood/worn" } },
+        ["test.red"] = new() { Params = new Dictionary<string, string> { ["color"] = "#FF0000" } },
+      },
+    };
+    using var repo = new TestRepo(data);
+    TestRepo.Write(repo.Paths.SharedMaterial(TestRepo.Wood).Color.File, TestRepo.Png(64, 64));
+    TestRepo.Write(repo.Paths.SharedMaterial(new AssetLocation(TestCatalogs.Theme, EnAssetGroup.Materials, "wood/worn")).Color.File, TestRepo.Png(128, 32));
+    TestRepo.Write(repo.Paths.OwnMaterial(TestRepo.Chair, "body")!.Color.File, TestRepo.Png(8, 8));
+
+    // Act
+    MappedSlots mapped = RepositoryChecks.FindMappedSlots(repo.Paths, repo.Catalog().Models[0]);
+
+    // Assert
+    Assert.Equal([new ColorImage("plain_color.png", 64, 64), new ColorImage("worn_color.png", 128, 32)], mapped.ColorImages["body"]);
   }
 
   /// <summary>Files that are missing.</summary>

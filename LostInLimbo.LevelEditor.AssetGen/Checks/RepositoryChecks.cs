@@ -94,6 +94,7 @@ public sealed class RepositoryChecks
     ArgumentNullException.ThrowIfNull(model);
     var textured = new HashSet<string>(StringComparer.Ordinal);
     var normalMapped = new HashSet<string>(StringComparer.Ordinal);
+    var images = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
     foreach (BriefSlot slot in model.Assets.SelectMany(asset => asset.Slots))
     {
       if (paths.MaterialOf(model.Location, slot.Name, slot.Shared) is not { } place) continue;
@@ -101,8 +102,18 @@ public sealed class RepositoryChecks
       MaterialAssetInfo? material = Try(() => AssetReader.ReadMaterial(place.AssetFile), out _);
       if (material is { HasNormalMap: true } || File.Exists(place.Normal.File)) normalMapped.Add(slot.Name);
       if (material is { IsTextured: true } || place.Images.Any(image => File.Exists(image.File))) textured.Add(slot.Name);
+
+      if (!images.TryGetValue(slot.Name, out SortedSet<string>? files)) images[slot.Name] = files = new SortedSet<string>(StringComparer.Ordinal);
+      files.Add(place.Color.File);
+      // Without a shared material, a look has only a color.
+      foreach (string shared in slot.Replacements.Select(other => other.Shared).OfType<string>())
+        if (paths.MaterialOf(model.Location, slot.Name, shared) is { } other) files.Add(other.Color.File);
     }
-    return new MappedSlots(textured, normalMapped);
+    return new MappedSlots(textured, normalMapped)
+    {
+      ColorImages = images.ToDictionary(
+        entry => entry.Key, entry => (IReadOnlyList<ColorImage>)[.. entry.Value.Select(file => Try(() => ColorImage.Read(file), out _)).OfType<ColorImage>()]),
+    };
   }
 
   #region Models and materials
@@ -114,6 +125,8 @@ public sealed class RepositoryChecks
   private void CheckModel(CatalogModel model)
   {
     foreach (string problem in model.Problems) Error(_paths.CatalogFile(_catalog.Theme), problem);
+    if (_catalog.HasTriangleBudgets && model.Main.TriangleLimit == null)
+      Warning(_paths.CatalogFile(_catalog.Theme), $"The model \"{model.Location.Id}\" has no triangle budget. {string.Join(", ", model.Assets.Select(asset => asset.Key))} need(s) a tag from \"triangleBudget\", or \"triangles\" in \"meta\".");
     string file = _paths.GlbFile(model.Location);
     if (!File.Exists(file))
     {
@@ -122,8 +135,10 @@ public sealed class RepositoryChecks
     }
     if (Try(() => GlbReader.Read(file), out string? problemOfFile) is { } content)
     {
-      _findings.AddRange(ModelFileChecks.Check(_paths.Show(file), content, model.Main, FindMappedSlots(_paths, model)));
+      MappedSlots mapped = FindMappedSlots(_paths, model);
+      _findings.AddRange(ModelFileChecks.Check(_paths.Show(file), content, model.Main, mapped));
       _models.Add($"{model.Location.Id}: {content.Surfaces.Sum(surface => surface.TriangleCount)} triangles, slots {string.Join(", ", model.Main.Slots.Select(slot => slot.Name))}");
+      _models.AddRange(TextureChecks.Describe(content, model.Main, mapped));
       _models.AddRange(model.Main.Slots.Select(slot => DescribeMissingImages(model.Location, slot)).OfType<string>());
     }
     else Error(file, problemOfFile!);
@@ -410,7 +425,7 @@ public sealed class RepositoryChecks
   /// <param name="read">Reads it.</param>
   /// <param name="problem">Why it failed; null when it didn't.</param>
   /// <returns>Content; null when it failed.</returns>
-  private static T? Try<T>(Func<T> read, out string? problem) where T : class
+  private static T? Try<T>(Func<T?> read, out string? problem) where T : class
   {
     problem = null;
     try

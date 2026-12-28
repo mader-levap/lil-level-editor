@@ -51,8 +51,9 @@ public static class ModelFileChecks
     CheckBounds(subject, model, brief, findings);
     foreach (GlbSurface surface in model.Surfaces) CheckSurface(subject, surface, mapped, findings);
     findings.AddRange(FacingChecks.Check(subject, model));
-    if (triangles > brief.TriangleLimit)
-      findings.Add(Finding.Warning(subject, $"It has {triangles} triangles; {brief.TriangleLimit} should be enough."));
+    if (brief.TriangleLimit is { } limit && triangles > limit.Number)
+      findings.Add(Finding.Warning(subject, $"It has {triangles} triangles; {limit.Number} should be enough ({limit.Source})."));
+    findings.AddRange(TextureChecks.Check(subject, model, brief, mapped));
     findings.AddRange(extras);
     return findings;
   }

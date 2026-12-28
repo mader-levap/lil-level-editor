@@ -32,7 +32,9 @@ Read before the first asset:
 
 | Field | What it means for the model |
 |---|---|
-| `description` of the catalog | Style, triangle budget and texture size of the whole theme. Its budget counts, not the general limit that `brief` and `check` use. |
+| `description` of the catalog | Style of the whole theme. |
+| `meta` of the catalog | `triangleBudget`: most triangles a model should have, by tag; tags match exactly, and the highest number counts. `textureRes`: pixels per meter of all textures, along each side; the size of an image follows from that of the model. |
+| `meta` of an asset | Exceptions for this asset. `triangles`: comes before the budget of the tags. `textureSize`: longest side of its color images in pixels, for all slots and looks; `textureRes` of the catalog doesn't count then. When assets share a model, the highest number counts. `brief` has worked it all out and says where it comes from. |
 | `description` of asset and material | What it looks like. When it contradicts a number, the number is right; report it. |
 | `kind` | Which rules apply: "What each kind of asset demands" in `BLENDER-PIPELINE.md`. |
 | `model` | Id of the model. Assets with the same id share one model, which has to suit all of them. |
@@ -124,7 +126,8 @@ Take the way of working from these examples, not their style. The style is in th
 
 ## When it is done
 
-- `export` and `check` report no errors, and the triangles are within the budget of the theme.
+- `export` and `check` report no errors.
+- They don't warn about triangles or textures either. If a model really needs more, propose an exception in the `meta` of its asset instead of leaving the warning. When there is no budget, propose a tag that has one. With a `textureSize`, look at the pixels per meter that both print too: a number far from what the size of the model suggests means that it is badly laid out on its image.
 - The picture of `look` and the screenshot from a level were really looked at.
 - `dotnet test LostInLimbo.LevelEditor.AssetGen.Tests` passes.
 - The user was told what was made up because no description said it, which images were left out and why, and which warnings remain.

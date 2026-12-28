@@ -26,6 +26,9 @@ public sealed class AssetCatalog
   /// <summary>What holds for all assets; null when nobody wrote it.</summary>
   private readonly string? _general;
 
+  /// <summary>Technical facts that hold for all assets; null for none.</summary>
+  private readonly ThmCatalogMeta? _meta;
+
   /// <summary>
   /// Uses the data of a catalog.
   /// </summary>
@@ -38,6 +41,7 @@ public sealed class AssetCatalog
     ArgumentNullException.ThrowIfNull(data);
     Theme = theme;
     _general = Text(data.Description);
+    _meta = data.Meta;
     try
     {
       _assets = new Dictionary<string, ThmAsset>(data.Assets, StringComparer.OrdinalIgnoreCase);
@@ -53,6 +57,9 @@ public sealed class AssetCatalog
 
   /// <summary>Folder of the theme.</summary>
   public string Theme { get; }
+
+  /// <summary>Whether it gives triangle budgets to any tags. Otherwise nobody expects a model to have one.</summary>
+  public bool HasTriangleBudgets => _meta is { TriangleBudget.Count: > 0 };
 
   /// <summary>Models that assets name, sorted by id.</summary>
   public IReadOnlyList<CatalogModel> Models { get; }
@@ -97,7 +104,7 @@ public sealed class AssetCatalog
     // The key as written in the catalog.
     string? known = _assets.Keys.FirstOrDefault(candidate => string.Equals(candidate, key, StringComparison.OrdinalIgnoreCase));
     if (known == null) throw new AssetGenException($"The catalog of {Theme} has no asset \"{key}\".{Similar(key)}");
-    return BriefBuilder.Build(known, _assets, _materials, _general);
+    return BriefBuilder.Build(known, _assets, _materials, _general, _meta);
   }
 
   /// <summary>

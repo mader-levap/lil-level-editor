@@ -115,6 +115,18 @@ internal sealed class TestRepo : IDisposable
   }
 
   /// <summary>
+  /// The beginning of a PNG, as far as sizes are read from it.
+  /// </summary>
+  /// <param name="width">Width in pixels, below 65536.</param>
+  /// <param name="height">Height in pixels, below 65536.</param>
+  /// <returns>Content.</returns>
+  public static byte[] Png(int width, int height) =>
+  [
+    0x89, .. "PNG\r\n"u8, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8,
+    0, 0, (byte)(width >> 8), (byte)width, 0, 0, (byte)(height >> 8), (byte)height,
+  ];
+
+  /// <summary>
   /// Replaces text in a file, which must be there.
   /// </summary>
   /// <param name="path">Path.</param>

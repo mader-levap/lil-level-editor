@@ -206,10 +206,13 @@ All in the asset's own frame: Z up, front at +Y. The details are in `UNDERTAKING
 | With a normal map, no surface is mirrored on the image, and the texture is imported with `InvertY` off | error |
 | Normals are there and of length 1; no triangles without area | error |
 | No flipped faces and no pieces that are inside out: Stride doesn't draw backs, so there would be holes | error; warning for a piece with open edges, which may be meant so |
-| At most 300 triangles, 1000 for features. The budget that counts is in the general description of the catalog, and may be higher or lower: a warning within that budget is only mentioned to the user | warning |
+| The model has a triangle budget, from a tag or of its own (`meta` in the catalog). Only for catalogs with a `triangleBudget`, also before the model exists | warning |
+| It has no more triangles than that | warning |
+| The longest side of each color image is what the asset wants (`textureSize`). Also for stretched models | warning |
+| Without that, the color image of each slot has the resolution that the catalog wants (`textureRes`), at most 1.5 times finer or coarser, as an average over the slot's surfaces, hidden ones too. Not for stretched models | warning |
 | The file holds nothing else: guides, cameras, lights, animations | warning |
 
-It also lists the images that a material lacks (see [Textures](#textures)), and warns about models and materials that nothing uses, assets that name a model without a file, and files with the wrong name. Assets
+It also lists size and pixels per meter of each color image, and the images that a material lacks (see [Textures](#textures)), and warns about models and materials that nothing uses, assets that name a model without a file, and files with the wrong name. Assets
 that share a model must have the same box and slots.
 
 ## What the editor needs

@@ -12,12 +12,6 @@ namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
 /// </summary>
 public static class BriefBuilder
 {
-  /// <summary>Triangles that should be enough for furniture, lamps, doors and windows, as in the catalog's general description.</summary>
-  public const int TriangleLimit = 300;
-
-  /// <summary>Triangles that should be enough for stairs and ladders, as in the catalog's general description.</summary>
-  public const int FeatureTriangleLimit = 1000;
-
   /// <summary>
   /// Collects the data.
   /// </summary>
@@ -25,8 +19,10 @@ public static class BriefBuilder
   /// <param name="assets">All assets of the catalog.</param>
   /// <param name="materials">All materials of the catalog.</param>
   /// <param name="general">What holds for all assets; null when nobody wrote it.</param>
+  /// <param name="meta">Technical facts that hold for all assets; null for none.</param>
   /// <returns>Brief.</returns>
-  public static AssetBrief Build(string key, IReadOnlyDictionary<string, ThmAsset> assets, IReadOnlyDictionary<string, ThmMaterial> materials, string? general)
+  public static AssetBrief Build(
+    string key, IReadOnlyDictionary<string, ThmAsset> assets, IReadOnlyDictionary<string, ThmMaterial> materials, string? general, ThmCatalogMeta? meta)
   {
     ArgumentNullException.ThrowIfNull(key);
     ArgumentNullException.ThrowIfNull(assets);
@@ -38,6 +34,8 @@ public static class BriefBuilder
     IReadOnlyList<IReadOnlyList<Vector2>> outlines = [];
     if (topDown != null) TopDownOutline.TryParse(topDown, out outlines, out outlineProblem);
     IReadOnlyList<string> sharing = SharingModel(key, asset, assets);
+    KeyValuePair<string, ThmAsset>[] others = [.. sharing.Select(other => KeyValuePair.Create(other, assets[other]))];
+    ModelLimit? size = ModelLimits.TextureSize(asset, others);
     return new AssetBrief
     {
       Key = key,
@@ -49,7 +47,9 @@ public static class BriefBuilder
       Bounds = bounds,
       Pivot = PivotOf(key, asset, assets),
       Stretch = asset.Stretch.ToString(),
-      TriangleLimit = asset.Kind == EnThmAssetKind.Feature ? FeatureTriangleLimit : TriangleLimit,
+      TriangleLimit = ModelLimits.Triangles(asset, others, meta),
+      TextureSize = size,
+      TextureResolution = size == null ? ModelLimits.TextureResolution(meta) : null,
       Tags = asset.Tags,
       Mount = asset.Mount == EnThmMount.None ? null : asset.Mount.ToString(),
       RestFaces = asset.RestFaces?.ToString(),

@@ -171,11 +171,14 @@ public class ModelFileChecksTests
   {
     // Arrange: 26 boxes with 12 triangles each.
     TestGlb many = TestGlb.Box(Min, Max, [.. Enumerable.Repeat("body", 26)]);
+    AssetBrief brief = TestCatalogs.Of((TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).Brief(TestCatalogs.Chair);
     TestGlb camera = TestGlb.Box(Min, Max, "body");
     camera.Json["cameras"] = new JsonArray(new JsonObject());
 
     // Act, Assert
-    AssertSingle(false, "312 triangles; 300", Check(many));
+    AssertSingle(false, "312 triangles; 311 should be enough (t.chair)", Check(many, brief with { TriangleLimit = new ModelLimit(311, "t.chair") }));
+    Assert.Empty(Check(many, brief with { TriangleLimit = new ModelLimit(312, "t.chair") }));
+    Assert.Empty(Check(many));
     AssertSingle(false, "1 camera(s)", Check(camera));
   }
 
