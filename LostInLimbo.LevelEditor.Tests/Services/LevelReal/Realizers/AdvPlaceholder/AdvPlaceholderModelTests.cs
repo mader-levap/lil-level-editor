@@ -104,7 +104,7 @@ public sealed class AdvPlaceholderModelTests
 
     // Act
     PieceRealization result = _realizer.RealizePiece(context, map, 0, piece, TestCatalogs.ChairKey);
-    _realizer.FinishChunk(context);
+    _realizer.FinishLayer(context);
 
     // Assert
     Assert.Equal(PieceRealization.Drawn("entity (model)"), result);

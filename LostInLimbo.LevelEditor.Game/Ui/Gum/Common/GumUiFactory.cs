@@ -612,6 +612,22 @@ public static class GumUiFactory
   }
 
   /// <summary>
+  /// Fills a polygon with a color, without an outline.
+  /// </summary>
+  /// <param name="polygon">Polygon to change.</param>
+  /// <param name="color">New fill color.</param>
+  public static void ApplyColor(PolygonRuntime polygon, UiRgba color)
+  {
+    polygon.IsClosed = true;
+    polygon.IsFilled = true;
+    polygon.FillRed = color.Red;
+    polygon.FillGreen = color.Green;
+    polygon.FillBlue = color.Blue;
+    polygon.FillAlpha = color.Alpha;
+    polygon.StrokeWidth = 0;
+  }
+
+  /// <summary>
   /// Fills a rectangle with a top-to-bottom linear gradient over its whole height.
   /// </summary>
   /// <param name="rectangle">Rectangle to change.</param>

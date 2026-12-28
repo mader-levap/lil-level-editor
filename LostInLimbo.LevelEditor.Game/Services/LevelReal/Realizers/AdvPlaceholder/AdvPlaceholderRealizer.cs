@@ -17,7 +17,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
 /// Realizer that builds everything made of flat sides as production will: rectangles instead of boxes, only for the sides that
-/// can be seen, all of one surface in one chunk drawn together. Each surface has a pattern (<see cref="SurfacePatterns"/>).
+/// can be seen, all of one surface in one layer of a chunk drawn together. Each surface has a pattern (<see cref="SurfacePatterns"/>).
 /// Entities, doors and dressings are drawn as the model that their asset names (<see cref="ModelLook"/>).
 /// </summary>
 /// <remarks>
@@ -30,22 +30,22 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   /// <summary>Draws everything that isn't made of rectangles.</summary>
   private readonly PlaceholderRealizer _placeholder = new();
 
-  /// <summary>Chunk that <see cref="_rectangles"/> belongs to; null when nothing is collected.</summary>
+  /// <summary>Context of the layer that <see cref="_rectangles"/> belongs to; null when nothing is collected.</summary>
   private RealizerContext? _context;
 
-  /// <summary>Rectangles of the chunk being drawn; null when nothing is collected.</summary>
+  /// <summary>Rectangles of the layer being drawn; null when nothing is collected.</summary>
   private ChunkRectangles? _rectangles;
 
-  /// <summary>Problems with patterns and models already reported for the level shown, so each is logged once and not for every chunk.</summary>
+  /// <summary>Problems with patterns and models already reported for the level shown, so each is logged once and not for every layer.</summary>
   private readonly HashSet<string> _reportedProblems = [];
 
   /// <summary>URLs of the models that the level shown needs and Stride doesn't have.</summary>
   private readonly HashSet<string> _missingModels = [];
 
-  /// <summary>Context of a chunk that needed a missing model for the first time; null when all missing ones are reported.</summary>
+  /// <summary>Context of a layer that needed a missing model for the first time; null when all missing ones are reported.</summary>
   private RealizerContext? _unreportedIn;
 
-  /// <summary>Surface keys (see <see cref="SurfacePatterns"/>) collected for the chunk being drawn; none once it is finished.</summary>
+  /// <summary>Surface keys (see <see cref="SurfacePatterns"/>) collected for the layer being drawn; none once it is finished.</summary>
   public IEnumerable<string> CollectedSurfaces => _rectangles?.BySurface.Select(group => group.Key) ?? [];
 
   /// <inheritdoc />
@@ -78,7 +78,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   /// Spawns the model of a piece. When it can't be used, that is reported once per level; those that don't exist are only counted
   /// (see <see cref="ReportMissingModels"/>).
   /// </summary>
-  /// <param name="context">The chunk's context; its world has a catalog.</param>
+  /// <param name="context">The layer's context; its world has a catalog.</param>
   /// <param name="map">The map holding the piece.</param>
   /// <param name="pieceIndex">Index of the piece.</param>
   /// <param name="piece">The piece.</param>
@@ -109,7 +109,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     // The size of an entity is fixed, whatever its piece says.
     Vector3 scale = asset.Kind == EnThmAssetKind.Entity ? Vector3.One : LevelCoordinates.ToStrideScale(piece.Scale);
     // The light of a lamp lies inside or close to it.
-    context.SpawnModel(context.ChunkEntity, PlaceholderRealizer.NameOf(key, piece), model, LevelCoordinates.ToStridePosition(piece.Position),
+    context.SpawnModel(context.LayerEntity, PlaceholderRealizer.NameOf(key, piece), model, LevelCoordinates.ToStridePosition(piece.Position),
                        LevelCoordinates.ToStrideRotation(piece.Rotation), scale, materials, castsShadow: !givesLight);
     return true;
 
@@ -147,7 +147,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   /// <summary>
   /// Logs a problem, once for the level shown.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
+  /// <param name="context">The layer's context.</param>
   /// <param name="problem">The problem.</param>
   private void Report(RealizerContext context, string problem)
   {
@@ -159,7 +159,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   /// <summary>
   /// Reads a piece and collects its rectangles. Only its glass is spawned at once.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
+  /// <param name="context">The layer's context.</param>
   /// <param name="map">The map holding the piece.</param>
   /// <param name="pieceIndex">Index of the piece.</param>
   /// <param name="piece">The piece.</param>
@@ -183,13 +183,13 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
 
     if (!BoxLayout.IsMadeOfBoxes(asset.Kind) || !BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out PieceShape? shape, out problem)
         || !ShapeRectangles.TryAdd(RectanglesOf(context), piece, shape, context.Catalog)) return false;
-    if (shape.Glass != null) PlaceholderRealizer.SpawnGlass(context, context.ChunkEntity, PlaceholderRealizer.NameOf(key, piece), piece, shape.Glass);
+    if (shape.Glass != null) PlaceholderRealizer.SpawnGlass(context, context.LayerEntity, PlaceholderRealizer.NameOf(key, piece), piece, shape.Glass);
     return true;
   }
 
   /// <inheritdoc />
   /// <remarks>Spawns one instanced group per surface.</remarks>
-  public void FinishChunk(RealizerContext context)
+  public void FinishLayer(RealizerContext context)
   {
     ChunkRectangles rectangles = RectanglesOf(context);
     Forget(); // First, so they are gone also when spawning fails.
@@ -197,9 +197,9 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     {
       if (SurfacePatterns.ProblemOf(surfaceKey, context.Catalog) is { } problem) Report(context, problem);
       string name = surfaceKey.Length > 0 ? surfaceKey : "(no finish)";
-      context.SpawnRectangles(context.ChunkEntity, name, group, MaterialOf(context, surfaceKey));
+      context.SpawnRectangles(context.LayerEntity, name, group, MaterialOf(context, surfaceKey));
     }
-    _placeholder.FinishChunk(context);
+    _placeholder.FinishLayer(context);
   }
 
   /// <summary>Gets the engine material of a surface: a tinted pattern.</summary>
@@ -227,11 +227,11 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   }
 
   /// <summary>
-  /// Gets the rectangles collected for a chunk. Those of any other chunk are dropped: its drawing was broken off by an
+  /// Gets the rectangles collected for a layer. Those of any other layer are dropped: its drawing was broken off by an
   /// exception.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
-  /// <returns>The chunk's rectangles so far.</returns>
+  /// <param name="context">The layer's context.</param>
+  /// <returns>The layer's rectangles so far.</returns>
   private ChunkRectangles RectanglesOf(RealizerContext context)
   {
     if (_rectangles != null && ReferenceEquals(_context, context)) return _rectangles;

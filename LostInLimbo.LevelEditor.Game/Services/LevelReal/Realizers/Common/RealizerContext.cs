@@ -13,18 +13,18 @@ using Stride.Rendering;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 
 /// <summary>
-/// What a realizer gets to draw the pieces of one chunk: the chunk entity, the shared meshes, models and materials, and
-/// spawn helpers that keep the chunk's bounds for camera framing. Made by <see cref="LevelRealService"/> for each
-/// chunk it draws.
+/// What a realizer gets to draw one layer of a chunk (<see cref="PieceLayer"/>): the layer's entity, the shared meshes, models and
+/// materials, and spawn helpers that keep the layer's bounds for camera framing. Made by <see cref="LevelRealService"/> for each
+/// layer it draws.
 /// </summary>
 /// <remarks>
-/// Everything is created on first use: a chunk whose pieces are all broken or unknown gets no chunk entity from the
+/// Everything is created on first use: a layer whose pieces are all broken or unknown gets no entity from the
 /// realizer, and a realizer that only reports problems never touches the engine.
 /// </remarks>
 public sealed class RealizerContext
 {
-  /// <summary>Creates the chunk entity (under its space entity) on first use.</summary>
-  private readonly Func<Entity> _createChunkEntity;
+  /// <summary>Creates the layer entity (under its chunk entity) on first use.</summary>
+  private readonly Func<Entity> _createLayerEntity;
 
   /// <summary>Gets the shared meshes.</summary>
   private readonly Func<LevelMeshes> _meshes;
@@ -41,16 +41,16 @@ public sealed class RealizerContext
   /// <summary>Logs a warning; null to drop them.</summary>
   private readonly Action<string>? _warn;
 
-  /// <summary>Chunk entity; null until first requested.</summary>
-  private Entity? _chunkEntity;
+  /// <summary>Layer entity; null until first requested.</summary>
+  private Entity? _layerEntity;
 
   /// <summary>Backing field of <see cref="Bounds"/>.</summary>
   private BoundingBox _bounds = BoundingBox.Empty;
 
   /// <summary>
-  /// Creates the context of one chunk.
+  /// Creates the context of one layer.
   /// </summary>
-  /// <param name="createChunkEntity">Creates the chunk entity; called at most once.</param>
+  /// <param name="createLayerEntity">Creates the layer entity; called at most once.</param>
   /// <param name="meshes">Gets the shared meshes.</param>
   /// <param name="materials">Gets the material cache.</param>
   /// <param name="models">Gets the models and materials that are assets.</param>
@@ -58,10 +58,10 @@ public sealed class RealizerContext
   /// <param name="openings">Index of the doors and windows of the drawn map; made on first use.</param>
   /// <param name="warn">Logs a warning of the realizer; null to drop them.</param>
   /// <exception cref="ArgumentNullException">An argument other than <paramref name="catalog"/> and <paramref name="warn"/> is null.</exception>
-  public RealizerContext(Func<Entity> createChunkEntity, Func<LevelMeshes> meshes, Func<LevelMaterials> materials, Func<ILevelModels> models,
+  public RealizerContext(Func<Entity> createLayerEntity, Func<LevelMeshes> meshes, Func<LevelMaterials> materials, Func<ILevelModels> models,
                          ThmCatalog? catalog, Lazy<OpeningPieceIndex> openings, Action<string>? warn = null)
   {
-    _createChunkEntity = createChunkEntity ?? throw new ArgumentNullException(nameof(createChunkEntity));
+    _createLayerEntity = createLayerEntity ?? throw new ArgumentNullException(nameof(createLayerEntity));
     _meshes = meshes ?? throw new ArgumentNullException(nameof(meshes));
     _materials = materials ?? throw new ArgumentNullException(nameof(materials));
     _models = models ?? throw new ArgumentNullException(nameof(models));
@@ -70,11 +70,14 @@ public sealed class RealizerContext
     _warn = warn;
   }
 
-  /// <summary>Entity of the chunk; piece entities go under it. Created on first get.</summary>
-  public Entity ChunkEntity => _chunkEntity ??= _createChunkEntity();
+  /// <summary>
+  /// Entity of the layer; everything drawn for its pieces, also their lights, goes under it, as it is hidden with them. Created on
+  /// first get.
+  /// </summary>
+  public Entity LayerEntity => _layerEntity ??= _createLayerEntity();
 
-  /// <summary>Whether <see cref="ChunkEntity"/> was created.</summary>
-  public bool HasChunkEntity => _chunkEntity != null;
+  /// <summary>Whether <see cref="LayerEntity"/> was created.</summary>
+  public bool HasLayerEntity => _layerEntity != null;
 
   /// <summary>
   /// Theme catalog of the drawn world, which describes the assets its pieces name; null for a world made by hand without one.
@@ -101,7 +104,7 @@ public sealed class RealizerContext
   /// Logs something that is wrong with the world but doesn't keep a piece from being drawn. A broken piece is reported by its
   /// <see cref="PieceRealization"/> instead.
   /// </summary>
-  /// <param name="problem">What is wrong. The caller avoids repeating it for every chunk.</param>
+  /// <param name="problem">What is wrong. The caller avoids repeating it for every layer.</param>
   public void Warn(string problem) => _warn?.Invoke(problem);
 
   /// <summary>Shared unit meshes.</summary>

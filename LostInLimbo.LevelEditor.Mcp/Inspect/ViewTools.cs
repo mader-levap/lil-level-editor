@@ -31,7 +31,9 @@ public sealed class ViewTools
     "What the 3D view of the running editor shows: debug overlay and its parts (chunk borders, areas with labels, reservations, collision boxes, " +
     "points of interest), " +
     "the id of the level's theme catalog, the realizer that draws the level and the realizers to choose from (only those that can draw " +
-    "levels of this catalog), screen-space ambient occlusion, and the scene lighting. 'problem' is there only when no level is shown " +
+    "levels of this catalog), screen-space ambient occlusion, and the scene lighting. 'height' is the chosen height, in cells, above which " +
+    "the level is hidden, or 'all'. It is kept over levels that don't have it; 'heightInEffect' is what it means for this one, and with 'all' " +
+    "nothing is hidden. 'heightRange' has the lowest and highest number possible for this level. 'problem' is there only when no level is shown " +
     "because the theme catalog picked in the forms can't be used; the level comes back when another one is picked with set_forms.")]
   public Task<string> View(CancellationToken cancellationToken = default) => _client.Get("view", cancellationToken);
 
@@ -45,10 +47,11 @@ public sealed class ViewTools
   /// <param name="realizer">Realizer.</param>
   /// <param name="screenSpaceAo">Screen-space ambient occlusion.</param>
   /// <param name="sceneLighting">Scene lighting.</param>
+  /// <param name="height">Height above which the level is hidden.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "set_view", ReadOnly = false, Destructive = false, Idempotent = true), Description(
-    "Changes what the 3D view of the running editor shows, as the buttons of its view toolbar do; they follow. The level itself " +
+    "Changes what the 3D view of the running editor shows, as its view toolbar and height slider do; they follow. The level itself " +
     "stays as it is. Give at least one value; what is omitted stays. One bad value refuses the whole request, and nothing changes. " +
     "Refused while the menu or a dialog is open, or a machinima plays. Answers with the same as view.")]
   public Task<string> SetView(
@@ -64,8 +67,12 @@ public sealed class ViewTools
     [Description("Whether screen-space ambient occlusion darkens corners.")] bool? screenSpaceAo = null,
     [Description("What surrounds the level: Daylight (sky and sun), Darkbox (a dark void) or Bloodbox (a bloody red sky). In the last two " +
                  "only the level's own lights shine.")] string? sceneLighting = null,
+    [Description("Hides everything of the level from this height up, for example to look into a room from above: a Z cell coordinate within " +
+                 "'heightRange' in view, or 'all' to hide nothing. What starts below it is shown whole, such as a door. A room with its floor at 0 " +
+                 "and 3 cells high loses its ceiling at 3, and at 2 the upper third of its walls as well. Hidden lamps give no light. The " +
+                 "level itself, the camera and camera_views don't change. Same as the slider at the right edge.")] string? height = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("set-view", cancellationToken, ("debugOverlay", Text(debugOverlay)), ("chunkBorders", Text(chunkBorders)),
                  ("areas", Text(areas)), ("reservations", Text(reservations)), ("collisions", Text(collisions)), ("pois", Text(pois)),
-                 ("realizer", realizer), ("screenSpaceAo", Text(screenSpaceAo)), ("sceneLighting", sceneLighting));
+                 ("realizer", realizer), ("screenSpaceAo", Text(screenSpaceAo)), ("sceneLighting", sceneLighting), ("height", height));
 }

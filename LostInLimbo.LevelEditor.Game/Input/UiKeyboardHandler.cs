@@ -11,7 +11,7 @@ namespace LostInLimbo.LevelEditor.Input;
 
 /// <summary>
 /// Editor-wide keyboard shortcuts of the Gum UI: Esc (see <see cref="EscapeKeyRouter"/>), Enter in the confirmation
-/// dialog, F5 (quick generate) and Ctrl+D (debug overlay).
+/// dialog, F5 (quick generate), Ctrl+D (debug overlay) and those of the height slider (see <see cref="HeightSliderKeys"/>).
 /// </summary>
 /// <remarks>
 /// Created by <c>UiMain</c> once the Gum UI is built and updated by it every frame, before the panels' own updates.
@@ -52,6 +52,9 @@ public sealed class UiKeyboardHandler
   /// <summary>View toolbar (debug overlay toggle and its dropdown).</summary>
   private readonly GumViewToolbar _viewToolbar;
 
+  /// <summary>Height slider.</summary>
+  private readonly HeightSliderModel _heightSlider;
+
   /// <summary>Machinima playback flag.</summary>
   private readonly MchPlaybackState _machinima;
 
@@ -65,11 +68,12 @@ public sealed class UiKeyboardHandler
   /// <param name="confirmDialog">Modal confirmation dialog.</param>
   /// <param name="levelGenPanel">Level generation overlay.</param>
   /// <param name="viewToolbar">View toolbar.</param>
+  /// <param name="heightSlider">Height slider.</param>
   /// <param name="machinima">Machinima playback flag.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   public UiKeyboardHandler(InputManager input, GameInput gameInput, OverlaySwitcher overlaySwitcher, GumMainMenu mainMenu,
                            GumConfirmDialog confirmDialog, GumLevelGenPanel levelGenPanel, GumViewToolbar viewToolbar,
-                           MchPlaybackState machinima)
+                           HeightSliderModel heightSlider, MchPlaybackState machinima)
   {
     _input = input ?? throw new ArgumentNullException(nameof(input));
     _gameInput = gameInput ?? throw new ArgumentNullException(nameof(gameInput));
@@ -78,6 +82,7 @@ public sealed class UiKeyboardHandler
     _confirmDialog = confirmDialog ?? throw new ArgumentNullException(nameof(confirmDialog));
     _levelGenPanel = levelGenPanel ?? throw new ArgumentNullException(nameof(levelGenPanel));
     _viewToolbar = viewToolbar ?? throw new ArgumentNullException(nameof(viewToolbar));
+    _heightSlider = heightSlider ?? throw new ArgumentNullException(nameof(heightSlider));
     _machinima = machinima ?? throw new ArgumentNullException(nameof(machinima));
   }
 
@@ -107,6 +112,8 @@ public sealed class UiKeyboardHandler
     if (_input.IsKeyPressed(DebugOverlayKey) && _gameInput.IsKeyDown(DebugOverlayKey)
         && _gameInput.IsCtrlDown() && !_gameInput.IsAltDown())
       _viewToolbar.ToggleDebugOverlay();
+
+    HeightSliderKeys.Update(_gameInput, _input.IsKeyPressed, _heightSlider);
   }
 
   /// <summary>

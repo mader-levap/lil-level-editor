@@ -23,7 +23,7 @@ public sealed class OverlayLabelAdapterTests
     [
       new OverlayLabelRow("s.outside", new Color(0, 220, 255)),
       new OverlayLabelRow("s.outside.rest", new Color(255, 230, 0, 128)),
-    ]);
+    ], 0);
 
     // Act: Convert.
     WorldLabel label = Assert.Single(OverlayLabelAdapter.ToWorldLabels([overlay]));

@@ -69,7 +69,10 @@ public sealed class UiMain : SyncScript
   /// <summary>Notice about a theme catalog that can't be used; null until the Gum UI is built.</summary>
   private GumCatalogNotice? _catalogNotice;
 
-  /// <summary>Keyboard shortcuts (Esc, Enter, F5, Ctrl+D); null until the Gum UI is built.</summary>
+  /// <summary>Slider that hides the level above a height; null until the Gum UI is built.</summary>
+  private GumHeightSlider? _heightSlider;
+
+  /// <summary>Keyboard shortcuts (Esc, Enter, F5, Ctrl+D, height slider); null until the Gum UI is built.</summary>
   private UiKeyboardHandler? _keyboard;
 
   /// <summary>Modal main menu; null until the Gum UI is built.</summary>
@@ -149,6 +152,7 @@ public sealed class UiMain : SyncScript
     _keyboard?.Update(); // before the panels' Update: F5 starts a run they poll this frame
     _viewToolbar?.Update();
     _catalogNotice?.Update();
+    _heightSlider?.Update();
     _mainMenu?.Update(); // finishes a running map import or export
 
     float deltaSeconds = (float)Game.UpdateTime.Elapsed.TotalSeconds;
@@ -186,7 +190,7 @@ public sealed class UiMain : SyncScript
       LevelGen = _gumLevelGenPanel?.CaptureSettings() ?? _loadedSettings.LevelGen,
       Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible,
                                    _levelRealService.DebugOverlayParts, _levelRealService.RealizerChoices,
-                                   _renderingEffectsService.Effects, _sceneLightingService.Lighting),
+                                   _renderingEffectsService.Effects, _sceneLightingService.Lighting, _levelRealService.HeightLimit),
       Options = _optionsService?.Current ?? _loadedSettings.Options,
       Window = _windowService?.CapturePlacement() ?? _loadedSettings.Window,
       Camera = _camera?.CapturePose(_loadedSettings.Camera) ?? _loadedSettings.Camera,
@@ -245,6 +249,7 @@ public sealed class UiMain : SyncScript
     _loadedSettings = settingsService.Load();
     levelRealService.DebugOverlayVisible = _loadedSettings.Ui.DebugOverlayVisible;
     levelRealService.DebugOverlayParts = UiStateSettings.RestoreDebugOverlayParts(_loadedSettings.Ui);
+    levelRealService.HeightLimit = _loadedSettings.Ui.HeightLimit;
     levelRealService.RestoreRealizerChoices(_loadedSettings.Ui.Realizers);
     renderingEffectsService.Effects = UiStateSettings.RestoreRenderingEffects(_loadedSettings.Ui);
     sceneLightingService.Lighting = UiStateSettings.RestoreSceneLighting(_loadedSettings.Ui);
@@ -276,6 +281,12 @@ public sealed class UiMain : SyncScript
     var catalogNotice = new GumCatalogNotice(levelGenService);
     catalogNotice.Build();
     _catalogNotice = catalogNotice;
+
+    // The height slider at the right edge, which shows only while nothing lies over the level.
+    var heightSliderModel = new HeightSliderModel(levelRealService, _overlaySwitcher, modalState, machinima);
+    var heightSlider = new GumHeightSlider(heightSliderModel);
+    heightSlider.Build();
+    _heightSlider = heightSlider;
 
     var appBar = new GumAppBar(systemInfo);
     appBar.Build();
@@ -331,7 +342,7 @@ public sealed class UiMain : SyncScript
 
     // Keyboard shortcuts, once everything they drive exists.
     _keyboard = new UiKeyboardHandler(Input, gameInput, _overlaySwitcher, mainMenu, confirmDialog, levelGenPanel,
-                                      _viewToolbar, machinima);
+                                      _viewToolbar, heightSliderModel, machinima);
 
     // Reopen the overlay of the last session; the editor toolbar follows through CurrentChanged.
     _overlaySwitcher.Show(UiStateSettings.RestoreOverlay(_loadedSettings.Ui));

@@ -9,6 +9,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core;
 using Stride.Core.Mathematics;
@@ -89,6 +90,26 @@ public interface ILevelRealService
   DebugOverlayParts DebugOverlayParts { get; set; }
 
   /// <summary>
+  /// Heights of the level, whatever part of it is shown; null when nothing is drawn or no cell is in use.
+  /// </summary>
+  LevelHeights? Heights { get; }
+
+  /// <summary>
+  /// Height above which the level is hidden, a Z cell coordinate: everything whose base (<see cref="PieceBase"/>) is there or higher,
+  /// with its shadows and lights, and the same of the debug overlay. Null, as at the start, hides nothing.
+  /// </summary>
+  /// <remarks>
+  /// Set by the height slider. Takes effect at once, without a redraw. Any number is kept, also for levels that don't reach it or start
+  /// above it; what is used for this level is <see cref="ShownHeightLimit"/>.
+  /// </remarks>
+  int? HeightLimit { get; set; }
+
+  /// <summary>
+  /// The limit in use: <see cref="HeightLimit"/> fitted to this level (<see cref="LevelHeights.Fit"/>). Null when everything is shown.
+  /// </summary>
+  int? ShownHeightLimit { get; }
+
+  /// <summary>
   /// Id of the theme catalog that the level was made from, also while the level is hidden (<see cref="Problems"/>); empty when it has
   /// none. Without a level, the one picked for new levels.
   /// </summary>
@@ -131,7 +152,8 @@ public interface ILevelRealService
   IReadOnlyList<string> Problems { get; }
 
   /// <summary>
-  /// Labels of the debug overlay from the last build (area tags, one block per area box, one row per area); empty
+  /// Labels of the debug overlay from the last build (area tags, one block per area box, one row per area), without those of areas
+  /// that <see cref="HeightLimit"/> hides; empty
   /// after <see cref="Clear"/>. The UI shows them while <see cref="DebugOverlayVisible"/> is true and
   /// <see cref="DebugOverlayParts"/> shows areas.
   /// </summary>
@@ -159,8 +181,8 @@ public interface ILevelRealService
   void RequestFraming(EnCameraFraming mode);
 
   /// <summary>
-  /// Extent of what is drawn, Stride coordinates: all pieces, or the areas while there are no pieces yet. Null when nothing is
-  /// drawn.
+  /// Extent of what is drawn, Stride coordinates: all pieces, or the areas while there are no pieces yet. What
+  /// <see cref="HeightLimit"/> hides counts too. Null when nothing is drawn.
   /// </summary>
   BoundingBox? ShownBounds { get; }
 
@@ -182,8 +204,9 @@ public interface ILevelRealService
 /// <para>
 /// Registered in <c>LostInLimboEditor.PrepareContext</c>, before the scene system, the graphics device
 /// and the content manager exist; they are resolved on first use. Driven by <see cref="LevelRealScript"/>.
-/// Hierarchy: <c>Level</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> → piece entities (a chunk entity is the unit
-/// of redrawing, see <see cref="ILevelRealService.Sync"/>); the debug overlay
+/// Hierarchy: <c>Level</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> → <c>Layer {z}</c> → piece entities. A chunk entity is the
+/// unit of redrawing, see <see cref="ILevelRealService.Sync"/>; a layer entity, with the pieces of one base, that of hiding, see
+/// <see cref="ILevelRealService.HeightLimit"/>. The debug overlay
 /// mirrors it once per part under <c>Level</c> → <c>Debug overlay</c> → <c>Chunk borders</c> / <c>Reservations</c> /
 /// <c>Collisions</c> / <c>Areas</c> / <c>POIs</c> → <c>Space {id}</c> → <c>Chunk (x, y, z)</c> (collisions, areas and POIs: their entities). The overlay is attached only
 /// while it is visible, each part root only while its part is shown (see <see cref="ILevelRealService.DebugOverlayParts"/>).
@@ -307,8 +330,19 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Part root of the markers of points of interest in <see cref="_overlayRoot"/>; null whenever that is null.</summary>
   private Entity? _overlayPois;
 
+  /// <summary>
+  /// What the height limit hides in the overlay: each entity with its parent and base. Entities in it are attached only while shown.
+  /// </summary>
+  private readonly List<(Entity Parent, Entity Item, int Base)> _overlayItems = [];
+
+  /// <summary>Labels of the last build, also the hidden ones.</summary>
+  private IReadOnlyList<OverlayLabel> _allOverlayLabels = [];
+
   /// <summary>Backing field of <see cref="OverlayLabels"/>.</summary>
   private IReadOnlyList<OverlayLabel> _overlayLabels = [];
+
+  /// <summary>Backing field of <see cref="HeightLimit"/>.</summary>
+  private int? _heightLimit;
 
   /// <summary>Whether <see cref="Dispose"/> has run.</summary>
   private bool _disposed;
@@ -337,6 +371,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <summary>Chunk entities under their space entities: the units of redrawing.</summary>
   private readonly Dictionary<SpaceChunk, Entity> _chunkEntities = new();
+
+  /// <summary>
+  /// Layer entities of every chunk entity, with their bases. A hidden layer isn't attached to its chunk entity, so this is the only
+  /// way to it.
+  /// </summary>
+  private readonly Dictionary<SpaceChunk, List<(int Base, Entity Entity)>> _layerEntities = new();
 
   /// <summary>
   /// Creates the service with all realizers of the editor (see <see cref="LevelRealizers"/>).
@@ -421,6 +461,24 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       ApplyOverlayParts();
     }
   }
+
+  /// <inheritdoc />
+  public LevelHeights? Heights { get; private set; }
+
+  /// <inheritdoc />
+  public int? HeightLimit
+  {
+    get => _heightLimit;
+    set
+    {
+      if (_heightLimit == value) return;
+      _heightLimit = value;
+      ApplyHeightLimit();
+    }
+  }
+
+  /// <inheritdoc />
+  public int? ShownHeightLimit => Heights?.Fit(_heightLimit);
 
   #region Realizers
 
@@ -569,7 +627,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     // Detaching the children from the root removes them (and their subtrees) from the scene. A hidden overlay
     // is not a child; dropping the reference is enough.
     _root?.Transform.Children.Clear();
-    foreach (Entity space in _spaceEntities.Values) LevelEntities.ReleaseInstances(space);
+    foreach (SpaceChunk chunk in _layerEntities.Keys.ToArray()) ReleaseLayers(chunk);
+    _overlayItems.Clear();
     _overlayRoot = null;
     _overlayChunkBorders = null;
     _overlayReservations = null;
@@ -582,6 +641,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _realizer.Clear();
     _drawn = null;
     _world = null;
+    Heights = null;
+    _allOverlayLabels = [];
     if (_overlayLabels.Count > 0) OverlayLabels = [];
   }
 
@@ -687,6 +748,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="mayFrame">Whether a pending framing request may move the camera now.</param>
   private void DrawAll(LilWorld world, LilMap map, string kind, bool mayFrame)
   {
+    Heights = LevelHeights.Of(map); // first, so nothing hidden gets into the scene
     var counts = new BuildCounts();
     Lazy<OpeningPieceIndex> openings = IndexOpenings(world, map);
     foreach (PieceGroup group in PieceGrouping.Group(map.Pieces))
@@ -706,6 +768,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="plan">A partial plan.</param>
   private void RedrawChunks(LilWorld world, LilMap map, RedrawPlan plan)
   {
+    Heights = LevelHeights.Of(map); // first, so nothing hidden gets into the scene
     foreach (int spaceId in plan.RemovedSpaces)
     {
       RemoveSpaceEntity(spaceId);
@@ -745,7 +808,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="mayFrame">Whether a pending framing request may move the camera now; otherwise it stays pending.</param>
   private void FinishDraw(LilWorld world, LilMap map, BuildCounts counts, string kind, bool mayFrame = true)
   {
+    Heights = LevelHeights.Of(map);
     OverlayCounts overlay = BuildOverlay(map);
+    ApplyHeightLimit(); // chunks that weren't redrawn, too: the level may span other heights now
     _drawn = new DrawnLevel(world.RunId, map.RealizedRevision, _spaceEntities.Keys.ToArray());
     _world = world;
     LogBuild(kind, counts, overlay);
@@ -812,20 +877,39 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   private static Lazy<OpeningPieceIndex> IndexOpenings(LilWorld world, LilMap map) => new(() => new OpeningPieceIndex(map, world.Meta.Catalog));
 
   /// <summary>
-  /// Spawns the pieces of one chunk group under a new chunk entity (registered for redrawing), through the realizer;
-  /// broken pieces are reported and skipped, an unknown key is a magenta box, and no entity is made when nothing in
-  /// the group can be drawn. Points of interest are left to the debug overlay. The chunk's bounds are kept for framing.
+  /// Spawns the pieces of one chunk group under a new chunk entity (registered for redrawing), layer by layer. No entity is made when
+  /// nothing in the group can be drawn. The chunk's bounds are kept for framing.
   /// </summary>
   /// <param name="world">The world drawn.</param>
   /// <param name="map">Its map.</param>
   /// <param name="openings">Index of the map's doors and windows.</param>
   /// <param name="group">The chunk's pieces.</param>
   /// <param name="counts">Counts; grown by what is drawn.</param>
-  /// <exception cref="InvalidOperationException">The realizer returned an unknown outcome.</exception>
   private void SpawnGroup(LilWorld world, LilMap map, Lazy<OpeningPieceIndex> openings, PieceGroup group, BuildCounts counts)
   {
-    var context = new RealizerContext(() => LevelChunkEntity(group), Meshes, Materials, Models, world.Meta.Catalog, openings, LogProblem);
-    foreach (int pieceIndex in group.PieceIndices)
+    foreach (PieceLayer layer in PieceGrouping.Layers(group, index => PieceBase.Of(map, world.Meta.Catalog, map.Pieces[index])))
+    {
+      var context = new RealizerContext(() => LevelLayerEntity(group, layer.Base), Meshes, Materials, Models, world.Meta.Catalog, openings, LogProblem);
+      SpawnLayer(map, layer, context, counts);
+      if (!context.HasLayerEntity) continue;
+      var chunk = new SpaceChunk(group.SpaceId, group.ChunkKey);
+      _chunkBounds[chunk] = _chunkBounds.TryGetValue(chunk, out BoundingBox bounds) ? BoundingBox.Merge(bounds, context.Bounds) : context.Bounds;
+    }
+  }
+
+  /// <summary>
+  /// Spawns the pieces of one layer through the realizer; broken pieces are reported and skipped, an unknown key is a magenta box.
+  /// Points of interest are left to the debug overlay. Walls are closed where the height limit can cut them.
+  /// </summary>
+  /// <param name="map">Its map.</param>
+  /// <param name="layer">The layer's pieces.</param>
+  /// <param name="context">The layer's context.</param>
+  /// <param name="counts">Counts; grown by what is drawn.</param>
+  /// <exception cref="InvalidOperationException">The realizer returned an unknown outcome.</exception>
+  private void SpawnLayer(LilMap map, PieceLayer layer, RealizerContext context, BuildCounts counts)
+  {
+    var cuts = new List<LevelRectangle>();
+    foreach (int pieceIndex in layer.PieceIndices)
     {
       LilPiece piece = map.Pieces[pieceIndex];
       if (PoiMarkers.IsPoi(map, piece)) continue; // drawn, or reported as broken, by the overlay
@@ -844,13 +928,14 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
         case EnPieceOutcome.Drawn:
           string kind = result.Kind ?? UnnamedPieceKind;
           counts.DrawnByKind[kind] = counts.DrawnByKind.GetValueOrDefault(kind) + 1;
+          if (context.TryGetAsset(key, out ThmAsset? asset)) CutSurfaces.Collect(map, piece, asset, cuts);
           break;
         case EnPieceOutcome.Broken:
           counts.Problems.Add($"piece {pieceIndex} ({key}): {result.Problem}");
           break;
         case EnPieceOutcome.Unknown:
           // Unknown key: a magenta box, so it cannot go unnoticed.
-          context.SpawnBox(context.ChunkEntity, $"{key} (unknown)",
+          context.SpawnBox(context.LayerEntity, $"{key} (unknown)",
                            UnknownPieceLayout.Layout(map, piece),
                            context.Materials.Get(EnMaterialKind.Standard, LevelRealColors.Error));
           counts.UnknownByKey[key] = counts.UnknownByKey.GetValueOrDefault(key) + 1;
@@ -860,9 +945,53 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       }
     }
 
-    // Before the bounds are kept: they include what is spawned here.
-    _realizer.FinishChunk(context);
-    if (context.HasChunkEntity) _chunkBounds[new SpaceChunk(group.SpaceId, group.ChunkKey)] = context.Bounds;
+    _realizer.FinishLayer(context);
+    if (cuts.Count == 0) return;
+    Entity cutEntity = context.SpawnRectangles(context.LayerEntity, "Cut walls", cuts, context.Materials.Get(EnMaterialKind.Standard, LevelRealColors.Cut));
+    cutEntity.Get<ModelComponent>().IsShadowCaster = false; // the walls themselves do
+  }
+
+  /// <summary>
+  /// Creates the entity of one layer of a chunk, under the chunk's entity while it is shown, and registers it.
+  /// </summary>
+  /// <param name="group">The chunk's pieces.</param>
+  /// <param name="baseHeight">Base of the layer.</param>
+  /// <returns>Layer entity.</returns>
+  private Entity LevelLayerEntity(PieceGroup group, int baseHeight)
+  {
+    var chunk = new SpaceChunk(group.SpaceId, group.ChunkKey);
+    if (!_chunkEntities.TryGetValue(chunk, out Entity? chunkEntity)) chunkEntity = LevelChunkEntity(group);
+    var layer = new Entity($"Layer {baseHeight}");
+    if (!_layerEntities.TryGetValue(chunk, out List<(int Base, Entity Entity)>? layers)) _layerEntities[chunk] = layers = [];
+    layers.Add((baseHeight, layer));
+    SetChildAttached(chunkEntity, layer, LevelHeights.IsShown(baseHeight, ShownHeightLimit));
+    return layer;
+  }
+
+  /// <summary>
+  /// Shows the layers and parts of the overlay below the height limit and hides the others.
+  /// </summary>
+  private void ApplyHeightLimit()
+  {
+    int? limit = ShownHeightLimit;
+    foreach ((SpaceChunk chunk, List<(int Base, Entity Entity)> layers) in _layerEntities)
+    {
+      foreach ((int baseHeight, Entity layer) in layers) SetChildAttached(_chunkEntities[chunk], layer, LevelHeights.IsShown(baseHeight, limit));
+    }
+    foreach ((Entity parent, Entity item, int baseHeight) in _overlayItems) SetChildAttached(parent, item, LevelHeights.IsShown(baseHeight, limit));
+
+    OverlayLabel[] labels = [.. _allOverlayLabels.Where(label => LevelHeights.IsShown(label.Base, limit))];
+    if (!labels.SequenceEqual(_overlayLabels)) OverlayLabels = labels;
+  }
+
+  /// <summary>
+  /// Forgets the layers of a chunk, also hidden ones, and frees their instances. Call it after the chunk was taken out of the scene.
+  /// </summary>
+  /// <param name="chunk">The chunk.</param>
+  private void ReleaseLayers(SpaceChunk chunk)
+  {
+    if (!_layerEntities.Remove(chunk, out List<(int Base, Entity Entity)>? layers)) return;
+    foreach ((_, Entity layer) in layers) LevelEntities.ReleaseInstances(layer);
   }
 
   /// <summary>
@@ -894,7 +1023,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _chunkBounds.Remove(chunk);
     if (!_chunkEntities.Remove(chunk, out Entity? entity)) return;
     entity.Transform.Parent = null;
-    LevelEntities.ReleaseInstances(entity);
+    ReleaseLayers(chunk);
   }
 
   /// <summary>
@@ -905,9 +1034,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   {
     if (!_spaceEntities.Remove(spaceId, out Entity? space)) return;
     space.Transform.Parent = null;
-    LevelEntities.ReleaseInstances(space);
     foreach (SpaceChunk chunk in _chunkEntities.Keys.Where(chunk => chunk.SpaceId == spaceId).ToArray())
     {
+      ReleaseLayers(chunk);
       _chunkEntities.Remove(chunk);
       _chunkBounds.Remove(chunk);
     }
@@ -948,15 +1077,16 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>
   /// Builds the debug overlay of a map: the boundary wires of every chunk a live space has touched, the reservation
   /// boxes (one translucent self-lit box with edge lines per reservation, at its world box), grouped like the pieces,
-  /// the collision boxes, the area wireframes and the markers of points of interest, each part under its own part root; sets
-  /// <see cref="OverlayLabels"/> to the area labels. Attaches it to the root only while <see cref="DebugOverlayVisible"/> is true, and each part root to it only while
-  /// <see cref="DebugOverlayParts"/> shows that part. Does not grow the camera bounds.
+  /// the collision boxes, the area wireframes and the markers of points of interest, each part under its own part root;
+  /// keeps the area labels. What the height limit can hide is noted; <see cref="ApplyHeightLimit"/> has to follow. Attaches it to the root
+  /// only while <see cref="DebugOverlayVisible"/> is true, and each part root to it only while <see cref="DebugOverlayParts"/> shows that part. Does not grow the camera bounds.
   /// </summary>
   /// <param name="map">The map.</param>
   /// <returns>What was drawn.</returns>
   private OverlayCounts BuildOverlay(LilMap map)
   {
     // The overlay of the previous draw goes as a whole (it is attached only while visible).
+    _overlayItems.Clear();
     if (_overlayRoot != null)
     {
       _overlayRoot.Transform.Parent = null;
@@ -972,7 +1102,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     IReadOnlyList<OverlayChunk> chunks = OverlayChunkPlan.Collect(map, reserved.Boxes);
 
     IReadOnlyList<AreaOverlayItem> areas = AreaOverlay.Collect(map);
-    OverlayLabels = AreaLabelBuilder.Build(areas);
+    _allOverlayLabels = AreaLabelBuilder.Build(areas);
 
     PoiMarkersResult pois = PoiMarkers.Collect(map);
     CollisionBoxesResult collisions = CollisionBoxes.Collect(map);
@@ -1000,6 +1130,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       LilPoint key = overlayChunk.ChunkKey;
       Entity borderChunk = ChunkEntity(chunkBorders, overlayChunk.SpaceId, key);
       SpawnOverlayMesh(borderChunk, "Bounds", meshes.UnitWireCube, OverlayLayout.ChunkBounds(key), wireMaterial, ref ignoredBounds);
+      _overlayItems.Add((SpaceEntity(chunkBorders, overlayChunk.SpaceId), borderChunk, LilSpace.ChunkBox(key).Min.Z));
 
       if (overlayChunk.Boxes.Count == 0) continue;
       Entity reservedChunk = ChunkEntity(reservations, overlayChunk.SpaceId, key);
@@ -1009,13 +1140,13 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
         LevelBox box = OverlayLayout.ReservedBox(reservation.Min, reservation.Max);
         SpawnOverlayMesh(boxEntity, "Fill", meshes.UnitCube, box, fillMaterial, ref ignoredBounds);
         SpawnOverlayMesh(boxEntity, "Edges", meshes.UnitWireCube, box, edgeMaterial, ref ignoredBounds);
-        reservedChunk.AddChild(boxEntity);
+        AddOverlayItem(reservedChunk, boxEntity, reservation.FirstCell.Z);
       }
     }
 
-    SpawnCollisionBoxes(collisionBoxes, collisions.Boxes, meshes, materials);
+    SpawnCollisionBoxes(map, collisionBoxes, collisions.Boxes, meshes, materials);
     SpawnAreaWireframes(areaWires, areas, meshes, materials);
-    SpawnPoiMarkers(poiMarkers, pois.Markers, meshes, materials);
+    SpawnPoiMarkers(map, poiMarkers, pois.Markers, meshes, materials);
 
     _overlayRoot = overlay;
     _overlayChunkBorders = chunkBorders;
@@ -1032,11 +1163,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// Spawns the collision boxes under <c>Space {id}</c> of the collisions part root: an outline for a solid one, a translucent box with
   /// edge lines for one that is kept clear.
   /// </summary>
+  /// <param name="map">The map.</param>
   /// <param name="collisionsRoot">Collisions part root of the overlay.</param>
   /// <param name="boxes">Boxes from <see cref="CollisionBoxes.Collect"/>.</param>
   /// <param name="meshes">Shared meshes.</param>
   /// <param name="materials">Material cache.</param>
-  private static void SpawnCollisionBoxes(Entity collisionsRoot, IReadOnlyList<CollisionBox> boxes, LevelMeshes meshes, LevelMaterials materials)
+  private void SpawnCollisionBoxes(LilMap map, Entity collisionsRoot, IReadOnlyList<CollisionBox> boxes, LevelMeshes meshes, LevelMaterials materials)
   {
     if (boxes.Count == 0) return;
     BoundingBox ignoredBounds = BoundingBox.Empty; // the overlay does not take part in camera framing
@@ -1048,7 +1180,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       var entity = new Entity($"{(collision.Clear ? "Clear" : "Solid")} #{collision.EntityId}: {collision.Key}");
       if (collision.Clear) SpawnOverlayMesh(entity, "Fill", meshes.UnitCube, collision.Box, clearFill, ref ignoredBounds);
       SpawnOverlayMesh(entity, "Edges", meshes.UnitWireCube, collision.Box, collision.Clear ? clearEdges : solidEdges, ref ignoredBounds);
-      SpaceEntity(collisionsRoot, collision.SpaceId).AddChild(entity);
+      AddOverlayItem(SpaceEntity(collisionsRoot, collision.SpaceId), entity, BaseOfEntity(map, collision.EntityId));
     }
   }
 
@@ -1060,7 +1192,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="areas">Live areas from <see cref="AreaOverlay.Collect"/>.</param>
   /// <param name="meshes">Shared meshes.</param>
   /// <param name="materials">Material cache.</param>
-  private static void SpawnAreaWireframes(Entity areasRoot, IReadOnlyList<AreaOverlayItem> areas, LevelMeshes meshes, LevelMaterials materials)
+  private void SpawnAreaWireframes(Entity areasRoot, IReadOnlyList<AreaOverlayItem> areas, LevelMeshes meshes, LevelMaterials materials)
   {
     BoundingBox ignoredBounds = BoundingBox.Empty; // the overlay does not take part in camera framing
     foreach (AreaOverlayItem area in areas)
@@ -1073,7 +1205,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       {
         SpawnOverlayMesh(areaEntity, $"Bar {index}", meshes.UnitCube, bars[index], material, ref ignoredBounds);
       }
-      spaceAreas.AddChild(areaEntity);
+      AddOverlayItem(spaceAreas, areaEntity, area.Bounds.Min.Z);
     }
   }
 
@@ -1081,11 +1213,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// Spawns the marker of every point of interest under <c>Space {id}</c> of the POIs part root: so far the capsule and
   /// arrow of a player spawn point.
   /// </summary>
+  /// <param name="map">The map.</param>
   /// <param name="poisRoot">POIs part root of the overlay.</param>
   /// <param name="markers">Markers from <see cref="PoiMarkers.Collect"/>.</param>
   /// <param name="meshes">Shared meshes.</param>
   /// <param name="materials">Material cache.</param>
-  private static void SpawnPoiMarkers(Entity poisRoot, IReadOnlyList<PoiMarker> markers, LevelMeshes meshes, LevelMaterials materials)
+  private void SpawnPoiMarkers(LilMap map, Entity poisRoot, IReadOnlyList<PoiMarker> markers, LevelMeshes meshes, LevelMaterials materials)
   {
     if (markers.Count == 0) return;
     BoundingBox ignoredBounds = BoundingBox.Empty; // the overlay does not take part in camera framing
@@ -1096,9 +1229,24 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       SpawnOverlayMesh(entity, "Capsule", meshes.UnitCapsule, marker.Parts.Capsule, material, ref ignoredBounds);
       SpawnOverlayMesh(entity, "Arrow shaft", meshes.UnitCylinder, marker.Parts.ArrowShaft, material, ref ignoredBounds);
       SpawnOverlayMesh(entity, "Arrow head", meshes.UnitCone, marker.Parts.ArrowHead, material, ref ignoredBounds);
-      SpaceEntity(poisRoot, marker.SpaceId).AddChild(entity);
+      AddOverlayItem(SpaceEntity(poisRoot, marker.SpaceId), entity, BaseOfEntity(map, marker.EntityId));
     }
   }
+
+  /// <summary>
+  /// Adds an entity to the overlay and notes it for the height limit.
+  /// </summary>
+  /// <param name="parent">Its parent.</param>
+  /// <param name="item">The entity.</param>
+  /// <param name="baseHeight">Its base.</param>
+  private void AddOverlayItem(Entity parent, Entity item, int baseHeight)
+  {
+    parent.AddChild(item);
+    _overlayItems.Add((parent, item, baseHeight));
+  }
+
+  /// <summary>Gets the base of a map entity that the overlay marks, by its id.</summary>
+  private static int BaseOfEntity(LilMap map, int id) => PieceBase.OfEntity(map, map.Entities[id - 1]);
 
   /// <summary>
   /// Attaches each part root of the current overlay to it while <see cref="DebugOverlayParts"/> shows that part, and

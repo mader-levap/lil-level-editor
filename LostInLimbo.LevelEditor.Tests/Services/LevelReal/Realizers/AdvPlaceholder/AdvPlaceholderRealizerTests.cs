@@ -60,7 +60,7 @@ public sealed class AdvPlaceholderRealizerTests
 
   /// <summary>Asserts that finishing a chunk spawns.</summary>
   private void AssertSpawns(RealizerContext context) =>
-    Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(() => _realizer.FinishChunk(context)).Message);
+    Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(() => _realizer.FinishLayer(context)).Message);
 
   /// <summary>
   /// Panels, half panels and fillers of any catalog are reported under the kind of their asset, but spawn nothing until the
@@ -116,9 +116,9 @@ public sealed class AdvPlaceholderRealizerTests
       Assert.Equal(outcome, result.Outcome);
       Assert.Equal(old.RealizePiece(ThrowingContext(), _map.Map, index, _map.Map.Pieces[index], key), result);
     }
-    _realizer.FinishChunk(context);
+    _realizer.FinishLayer(context);
     // Assert: Nothing waits for the chunk's end either.
-    Assert.False(context.HasChunkEntity);
+    Assert.False(context.HasLayerEntity);
   }
 
   /// <summary>
@@ -138,9 +138,9 @@ public sealed class AdvPlaceholderRealizerTests
       // Act + Assert
       Assert.Equal(PieceRealization.Unknown, Realize(realizer, context, wall));
       Assert.Equal(PieceRealization.Unknown, realizer.RealizePiece(context, stairs, 0, stairs.Pieces[0], TestCatalogs.StairsKey));
-      realizer.FinishChunk(context);
+      realizer.FinishLayer(context);
     }
-    Assert.False(context.HasChunkEntity, "Something was spawned.");
+    Assert.False(context.HasLayerEntity, "Something was spawned.");
   }
 
   /// <summary>
@@ -397,7 +397,7 @@ public sealed class AdvPlaceholderRealizerTests
   /// An unknown pattern name is logged once for the level shown, not for every chunk, and again for the next level.
   /// </summary>
   [Fact]
-  public void FinishChunk_UnknownPattern_WarnsOncePerLevel()
+  public void FinishLayer_UnknownPattern_WarnsOncePerLevel()
   {
     // Arrange
     ThmCatalog catalog = TestCatalogs.WithParams(PanelMap.Facade, (SurfacePatterns.PatternParameter, "marble"));
@@ -474,16 +474,16 @@ public sealed class AdvPlaceholderRealizerTests
   /// A chunk whose sides are all hidden, or without any piece, gets no entity.
   /// </summary>
   [Fact]
-  public void FinishChunk_NothingVisible_TouchesNothing()
+  public void FinishLayer_NothingVisible_TouchesNothing()
   {
     // Arrange
     RealizerContext hidden = ThrowingContext(), empty = ThrowingContext();
     Assert.Equal(EnPieceOutcome.Drawn, Realize(_realizer, hidden, AddPanel(0, isVisible: false)).Outcome);
 
     // Act + Assert: The contexts would throw.
-    _realizer.FinishChunk(hidden);
-    _realizer.FinishChunk(empty);
-    Assert.False(hidden.HasChunkEntity || empty.HasChunkEntity);
+    _realizer.FinishLayer(hidden);
+    _realizer.FinishLayer(empty);
+    Assert.False(hidden.HasLayerEntity || empty.HasLayerEntity);
   }
 
   /// <summary>
@@ -501,10 +501,10 @@ public sealed class AdvPlaceholderRealizerTests
 
     // Act
     if (hasPieces) Realize(_realizer, next, hidden);
-    _realizer.FinishChunk(next);
+    _realizer.FinishLayer(next);
 
     // Assert: Nothing spawned: the visible wall is gone.
-    Assert.False(next.HasChunkEntity);
+    Assert.False(next.HasLayerEntity);
   }
 
   /// <summary>
@@ -520,12 +520,12 @@ public sealed class AdvPlaceholderRealizerTests
 
     // Act + Assert: The first call fails; the second has nothing left to spawn.
     AssertSpawns(context);
-    _realizer.FinishChunk(context);
+    _realizer.FinishLayer(context);
 
     // Act + Assert: The same after a clear.
     Realize(_realizer, context, visible);
     _realizer.Clear();
-    _realizer.FinishChunk(context);
+    _realizer.FinishLayer(context);
   }
 
   /// <summary>

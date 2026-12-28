@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,11 +26,14 @@ public sealed class InspectView : IInspectArea
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
     InspectRoute.Read(ViewRoute, "What the 3D view shows: debug overlay and its parts, theme catalog of the level, realizer and those to choose from, " +
-                                 "screen-space AO, scene lighting, and why no level is shown (problem), if so."),
+                                 "screen-space AO, scene lighting, height above which the level is hidden, and why no level is shown (problem), if so."),
     InspectRoute.Change(SetViewRoute, $"Changes what the 3D view shows. What isn't given stays. Answers like '{ViewRoute}'.",
                         EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "collisions", "pois",
-                        "realizer", "screenSpaceAo", "sceneLighting"),
+                        "realizer", "screenSpaceAo", "sceneLighting", "height"),
   ];
+
+  /// <summary>Height that hides nothing.</summary>
+  public const string AllHeights = "all";
 
   /// <summary>Way to the game thread.</summary>
   private readonly InspectGate _gate;
@@ -90,12 +94,14 @@ public sealed class InspectView : IInspectArea
     string realizer = ReadRealizer(request);
     bool screenSpaceAo = request.Bool("screenSpaceAo", _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion);
     EnSceneLighting sceneLighting = request.Choice<EnSceneLighting>("sceneLighting") ?? _host.SceneLighting.Lighting;
+    int? height = ReadHeight(request);
 
     level.DebugOverlayVisible = debugOverlay;
     level.DebugOverlayParts = parts;
     level.SelectedRealizer = realizer;
     _host.RenderingEffects.Effects = _host.RenderingEffects.Effects with { ScreenSpaceAmbientOcclusion = screenSpaceAo };
     _host.SceneLighting.Lighting = sceneLighting;
+    level.HeightLimit = height;
   }
 
   /// <summary>
@@ -114,6 +120,28 @@ public sealed class InspectView : IInspectArea
   }
 
   /// <summary>
+  /// Reads the height above which the level is hidden.
+  /// </summary>
+  /// <param name="request">Request.</param>
+  /// <returns>Height, null for none; the current one when none is given.</returns>
+  /// <exception cref="InspectException">It isn't a height of the level shown, or there is no level.</exception>
+  private int? ReadHeight(InspectRequest request)
+  {
+    if (request.Text("height") is not { } text) return _host.LevelReal.HeightLimit;
+    if (text.Equals(AllHeights, StringComparison.OrdinalIgnoreCase)) return null;
+    if (!int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int height))
+      throw new InspectException($"Parameter 'height' must be a whole number or '{AllHeights}', got '{text}'.");
+    if (_host.LevelReal.Heights is not { } heights)
+      throw new InspectException($"No level is shown, so there is no height {height} to hide it above. Without a level only '{AllHeights}' is possible.");
+    return height >= heights.LowestLimit && height <= heights.HighestLimit
+      ? height
+      : throw new InspectException($"The level has no height {height}. Possible: {heights.LowestLimit} to {heights.HighestLimit}, or '{AllHeights}'.");
+  }
+
+  /// <summary>Writes a height the way it is read.</summary>
+  private static string HeightText(int? height) => height?.ToString(CultureInfo.InvariantCulture) ?? AllHeights;
+
+  /// <summary>
   /// Describes what the view shows. Game thread.
   /// </summary>
   /// <returns>Answer.</returns>
@@ -124,6 +152,8 @@ public sealed class InspectView : IInspectArea
       level.DebugOverlayVisible, level.DebugOverlayParts.ChunkBorders, level.DebugOverlayParts.Areas, level.DebugOverlayParts.Reservations,
       level.DebugOverlayParts.Collisions, level.DebugOverlayParts.Pois, level.SelectedRealizer,
       _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.SceneLighting.Lighting,
+      HeightText(level.HeightLimit), HeightText(level.ShownHeightLimit),
+      level.Heights is { } heights ? new DatInspectHeightRange(heights.LowestLimit, heights.HighestLimit) : null,
       level.RealizerNames, level.CatalogId, LevelGenStatusMessages.CatalogReason(level.Problems));
   }
 }

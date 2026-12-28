@@ -8,7 +8,7 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Rectangles of one chunk, collected by surface: each surface is drawn as one group. Engine-free.
+/// Rectangles of one layer of a chunk, collected by surface: each surface is drawn as one group. Engine-free.
 /// </summary>
 public sealed class ChunkRectangles
 {

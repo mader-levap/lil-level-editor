@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
@@ -12,6 +13,13 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="ChunkKey">Chunk key (<see cref="LilSpace.ChunkKeyOf"/>).</param>
 /// <param name="PieceIndices">Indices into the map's piece list, in list order.</param>
 public sealed record PieceGroup(int SpaceId, LilPoint ChunkKey, IReadOnlyList<int> PieceIndices);
+
+/// <summary>
+/// Pieces of one chunk that are shown and hidden together, because they have the same base (<see cref="PieceBase"/>).
+/// </summary>
+/// <param name="Base">Their base, a Z cell coordinate; may lie outside the chunk.</param>
+/// <param name="PieceIndices">Indices into the map's piece list, in list order.</param>
+public sealed record PieceLayer(int Base, IReadOnlyList<int> PieceIndices);
 
 /// <summary>
 /// Groups pieces by space and by the chunk of the cell their position lies in: the library stamps
@@ -66,5 +74,26 @@ public static class PieceGrouping
       result.Add(new PieceGroup(entry.Key.SpaceId, new LilPoint(entry.Key.X, entry.Key.Y, entry.Key.Z), entry.Value));
     }
     return result;
+  }
+
+  /// <summary>
+  /// Divides the pieces of a chunk by their base.
+  /// </summary>
+  /// <param name="group">The chunk's pieces.</param>
+  /// <param name="baseOf">Gives the base of a piece, by its index in the map's piece list.</param>
+  /// <returns>Layers from the lowest base up; indices in list order.</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static IReadOnlyList<PieceLayer> Layers(PieceGroup group, Func<int, int> baseOf)
+  {
+    ArgumentNullException.ThrowIfNull(group);
+    ArgumentNullException.ThrowIfNull(baseOf);
+    var layers = new SortedDictionary<int, List<int>>();
+    foreach (int index in group.PieceIndices)
+    {
+      int baseHeight = baseOf(index);
+      if (!layers.TryGetValue(baseHeight, out List<int>? indices)) layers[baseHeight] = indices = [];
+      indices.Add(index);
+    }
+    return [.. layers.Select(layer => new PieceLayer(layer.Key, layer.Value))];
   }
 }

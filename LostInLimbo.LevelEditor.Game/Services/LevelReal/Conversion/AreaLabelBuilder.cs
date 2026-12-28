@@ -30,7 +30,7 @@ public static class AreaLabelBuilder
       OverlayLabelRow[] rows = group.Rows
         .Select(area => new OverlayLabelRow(area.LabelText, LevelRealColors.AreaColor(area.Depth)))
         .ToArray();
-      labels.Add(new OverlayLabel(anchor, rows));
+      labels.Add(new OverlayLabel(anchor, rows, group.Bounds.Min.Z));
     }
     return labels;
   }

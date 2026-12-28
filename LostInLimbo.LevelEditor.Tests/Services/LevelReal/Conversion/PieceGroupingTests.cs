@@ -62,6 +62,24 @@ public sealed class PieceGroupingTests
   }
 
   /// <summary>
+  /// Layers go from the lowest base up, also from below zero; the pieces of each stay in list order, and none is lost.
+  /// </summary>
+  [Fact]
+  public void Layers_OrderedByBase()
+  {
+    // Arrange: Pieces 1, 4, 6, 8 and 9 of a chunk, with these bases.
+    var bases = new Dictionary<int, int> { [1] = 3, [4] = -1, [6] = 3, [8] = 0, [9] = -1 };
+    var group = new PieceGroup(1, new LilPoint(0, 0, 0), [1, 4, 6, 8, 9]);
+
+    // Act
+    IReadOnlyList<PieceLayer> layers = PieceGrouping.Layers(group, index => bases[index]);
+
+    // Assert
+    Assert.Equal([-1, 0, 3], layers.Select(layer => layer.Base));
+    Assert.Equal([[4, 9], [8], [1, 6]], layers.Select(layer => layer.PieceIndices));
+  }
+
+  /// <summary>
   /// No pieces give no groups.
   /// </summary>
   [Fact]

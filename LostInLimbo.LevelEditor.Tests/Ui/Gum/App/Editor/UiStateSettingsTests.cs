@@ -28,7 +28,7 @@ public sealed class UiStateSettingsTests
   {
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.Default, Realizers,
-                                                     RenderingEffects.Default, EnSceneLighting.Daylight);
+                                                     RenderingEffects.Default, EnSceneLighting.Daylight, heightLimit: null);
     EnOverlay restored = UiStateSettings.RestoreOverlay(settings);
 
     // Assert: Same overlay; the toggle kept; the overlay stored by name.
@@ -63,7 +63,7 @@ public sealed class UiStateSettingsTests
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts, Realizers,
-                                                     RenderingEffects.Default, EnSceneLighting.Daylight);
+                                                     RenderingEffects.Default, EnSceneLighting.Daylight, heightLimit: null);
     DebugOverlayParts restored = UiStateSettings.RestoreDebugOverlayParts(settings);
 
     // Assert: Same parts.
@@ -76,7 +76,22 @@ public sealed class UiStateSettingsTests
   [Fact]
   public void Capture_KeepsRealizers() =>
     Assert.Same(Realizers, UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default, Realizers,
-                                                   RenderingEffects.Default, EnSceneLighting.Daylight).Realizers);
+                                                   RenderingEffects.Default, EnSceneLighting.Daylight, heightLimit: null).Realizers);
+
+  /// <summary>
+  /// The height limit is saved as it is; by default there is none.
+  /// </summary>
+  /// <param name="limit">Limit.</param>
+  [Theory]
+  [InlineData(-3)]
+  [InlineData(null)]
+  public void Capture_KeepsHeightLimit(int? limit)
+  {
+    // Act + Assert
+    Assert.Equal(limit, UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default, Realizers,
+                                                RenderingEffects.Default, EnSceneLighting.Daylight, limit).HeightLimit);
+    Assert.Null(DatUiSettings.Default.HeightLimit);
+  }
 
   /// <summary>
   /// Rendering effects survive capture and restore, on and off.
@@ -92,7 +107,7 @@ public sealed class UiStateSettingsTests
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default,
-                                                     Realizers, effects, EnSceneLighting.Daylight);
+                                                     Realizers, effects, EnSceneLighting.Daylight, heightLimit: null);
     RenderingEffects restored = UiStateSettings.RestoreRenderingEffects(settings);
 
     // Assert: Same effects.
@@ -111,7 +126,7 @@ public sealed class UiStateSettingsTests
   {
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default,
-                                                     Realizers, RenderingEffects.Default, lighting);
+                                                     Realizers, RenderingEffects.Default, lighting, heightLimit: null);
 
     // Assert: The same one.
     Assert.Equal(lighting.ToString(), settings.SceneLighting);

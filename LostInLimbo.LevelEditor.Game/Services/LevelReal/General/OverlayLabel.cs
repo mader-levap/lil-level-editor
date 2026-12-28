@@ -15,4 +15,5 @@ public sealed record OverlayLabelRow(string Text, Color Color);
 /// </summary>
 /// <param name="Anchor">Point the label is attached to, Stride world coordinates.</param>
 /// <param name="Rows">Rows, top to bottom.</param>
-public sealed record OverlayLabel(Vector3 Anchor, IReadOnlyList<OverlayLabelRow> Rows);
+/// <param name="Base">Height of the lowest cell it belongs to, a Z cell coordinate; the height limit hides it by that.</param>
+public sealed record OverlayLabel(Vector3 Anchor, IReadOnlyList<OverlayLabelRow> Rows, int Base);

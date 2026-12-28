@@ -13,6 +13,9 @@ public static class LevelRealColors
   /// <summary>Color of anything that cannot be drawn (an unknown piece key, an unknown asset): unmistakably an error.</summary>
   public static readonly Color Error = new(255, 0, 255);
 
+  /// <summary>Color of the inside of walls, seen where the height limit cuts them: dark gray.</summary>
+  public static readonly Color Cut = new(38, 38, 42);
+
   /// <summary>Color of the debug overlay's chunk boundary wires: black (unlit lines).</summary>
   public static readonly Color ChunkWire = new(0, 0, 0);
 

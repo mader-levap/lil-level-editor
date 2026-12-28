@@ -24,6 +24,15 @@ internal sealed class FakeLevelRealService : ILevelRealService
   public DebugOverlayParts DebugOverlayParts { get; set; } = DebugOverlayParts.Default;
 
   /// <inheritdoc />
+  public LevelHeights? Heights { get; set; }
+
+  /// <inheritdoc />
+  public int? HeightLimit { get; set; }
+
+  /// <inheritdoc />
+  public int? ShownHeightLimit => Heights?.Fit(HeightLimit);
+
+  /// <inheritdoc />
   public IReadOnlyList<string> RealizerNames => ["First", "Second one"];
 
   /// <inheritdoc />

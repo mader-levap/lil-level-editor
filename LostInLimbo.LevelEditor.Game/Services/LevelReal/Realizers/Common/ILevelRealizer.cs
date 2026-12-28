@@ -31,11 +31,11 @@ public interface ILevelRealizer
   bool Draws(string catalogId);
 
   /// <summary>
-  /// Draws one piece under <see cref="RealizerContext.ChunkEntity"/>, spawning through the context so its bounds
+  /// Draws one piece under <see cref="RealizerContext.LayerEntity"/>, spawning through the context so its bounds
   /// are kept. Must not touch the context when the piece is not drawn. Never called for the pieces of points of interest
   /// (<see cref="PoiMarkers"/>), which the debug overlay draws.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
+  /// <param name="context">The context of the piece's layer.</param>
   /// <param name="map">The map.</param>
   /// <param name="pieceIndex">Index of the piece in <c>map.Pieces</c> (for messages).</param>
   /// <param name="piece">The piece.</param>
@@ -44,11 +44,11 @@ public interface ILevelRealizer
   PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key);
 
   /// <summary>
-  /// Called once for every chunk drawn, after <see cref="RealizePiece"/> got all its pieces, also when none could be
-  /// drawn. For what is drawn per chunk instead of per piece. Must not touch the context when there is nothing to spawn.
+  /// Called once for every layer of every chunk drawn, after <see cref="RealizePiece"/> got all its pieces, also when none could be
+  /// drawn. For what is drawn per layer instead of per piece. Must not touch the context when there is nothing to spawn.
   /// </summary>
-  /// <param name="context">The chunk's context, the same as for its pieces.</param>
-  void FinishChunk(RealizerContext context);
+  /// <param name="context">The layer's context, the same as for its pieces.</param>
+  void FinishLayer(RealizerContext context);
 
   /// <summary>
   /// Called at the end of every draw, after the pieces and the debug overlay. For level-wide entities such as

@@ -84,7 +84,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
 
   /// <inheritdoc />
   /// <remarks>Does nothing: every piece has entities of its own.</remarks>
-  public void FinishChunk(RealizerContext context)
+  public void FinishLayer(RealizerContext context)
   {
   }
 
@@ -117,7 +117,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <summary>
   /// Whether a piece is drawn as a sphere. A shape that is unknown is logged, once for the level shown.
   /// </summary>
-  /// <param name="context">The chunk's context; its world has a catalog.</param>
+  /// <param name="context">The layer's context; its world has a catalog.</param>
   /// <param name="map">The map holding the piece.</param>
   /// <param name="piece">The piece.</param>
   /// <param name="key">Piece key.</param>
@@ -133,7 +133,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <summary>
   /// Reads a piece and spawns it, without its light.
   /// </summary>
-  /// <param name="context">The chunk's context; its world has a catalog.</param>
+  /// <param name="context">The layer's context; its world has a catalog.</param>
   /// <param name="map">The map holding the piece.</param>
   /// <param name="pieceIndex">Index of the piece.</param>
   /// <param name="piece">The piece.</param>
@@ -171,7 +171,8 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     {
       if (!BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out PieceShape? shape, out problem)) return false;
       if (IsSphere(context, map, piece, key, asset))
-        SpawnSphere(context, context.ChunkEntity, NameOf(key, piece), shape.Boxes[0].ToStride(piece), MaterialOf(context, shape.Boxes[0].Material)); // a dressing is one box
+        // A dressing is one box.
+        SpawnSphere(context, context.LayerEntity, NameOf(key, piece), shape.Boxes[0].ToStride(piece), MaterialOf(context, shape.Boxes[0].Material));
       else
         SpawnShape(context, key, piece, shape);
       return true;
@@ -207,7 +208,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <summary>
   /// Spawns a panel as two half-thickness boxes, a half panel as a thin box, or a filler.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
+  /// <param name="context">The layer's context.</param>
   /// <param name="key">Piece key (for the entity name).</param>
   /// <param name="piece">The piece.</param>
   /// <param name="surface">Its data.</param>
@@ -221,11 +222,11 @@ public sealed class PlaceholderRealizer : ILevelRealizer
         var entity = new Entity(name);
         context.SpawnBox(entity, "Back", boxes.Back, MaterialOf(context, surface.Material0));
         context.SpawnBox(entity, "Front", boxes.Front, MaterialOf(context, surface.Material1));
-        context.ChunkEntity.AddChild(entity);
+        context.LayerEntity.AddChild(entity);
         break;
       case EnThmAssetKind.HalfPanel:
         LevelBox box = HalfPanelLayout.Layout(piece.Position, piece.Rotation, piece.Scale, HalfPanelLayout.StandOut);
-        context.SpawnBox(context.ChunkEntity, name, box, MaterialOf(context, surface.Material0));
+        context.SpawnBox(context.LayerEntity, name, box, MaterialOf(context, surface.Material0));
         break;
       default:
         SpawnFiller(context, name, piece, surface);
@@ -237,7 +238,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// Spawns a filler: a plain box when all its materials are equal, otherwise the per-axis cube with one material per pair of
   /// opposite sides.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
+  /// <param name="context">The layer's context.</param>
   /// <param name="name">Entity name.</param>
   /// <param name="piece">The piece.</param>
   /// <param name="filler">Its data.</param>
@@ -247,12 +248,12 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     Material materialX = MaterialOf(context, filler.Material0);
     if (filler.HasOneMaterial)
     {
-      context.SpawnBox(context.ChunkEntity, name, box, materialX);
+      context.SpawnBox(context.LayerEntity, name, box, materialX);
       return;
     }
 
     // Slot 0 (X) is set by SpawnMesh; slots 1 (Y) and 2 (Z) per component, the shared model stays untouched.
-    Entity entity = context.SpawnMesh(context.ChunkEntity, name, context.Meshes.UnitCubeByAxis, LevelEntities.UnitHalfExtent, box, materialX);
+    Entity entity = context.SpawnMesh(context.LayerEntity, name, context.Meshes.UnitCubeByAxis, LevelEntities.UnitHalfExtent, box, materialX);
     ModelComponent model = entity.Get<ModelComponent>();
     model.Materials[AxisCubeSplit.SlotY] = MaterialOf(context, filler.Material1);
     model.Materials[AxisCubeSplit.SlotZ] = MaterialOf(context, filler.Material2);
@@ -274,7 +275,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <summary>
   /// Spawns a piece made of boxes, and the glass if it has some.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
+  /// <param name="context">The layer's context.</param>
   /// <param name="key">Piece key.</param>
   /// <param name="piece">The piece.</param>
   /// <param name="shape">Its shape.</param>
@@ -286,13 +287,13 @@ public sealed class PlaceholderRealizer : ILevelRealizer
       context.SpawnBox(entity, $"Box {index}", shape.Boxes[index].ToStride(piece), MaterialOf(context, shape.Boxes[index].Material));
     }
     if (shape.Glass != null) SpawnGlass(context, entity, "Glass", piece, shape.Glass);
-    context.ChunkEntity.AddChild(entity);
+    context.LayerEntity.AddChild(entity);
   }
 
   /// <summary>
   /// Spawns a pane of glass, in the color of its material.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
+  /// <param name="context">The layer's context.</param>
   /// <param name="parent">Receives the glass.</param>
   /// <param name="name">Name of its entity.</param>
   /// <param name="piece">The piece it belongs to.</param>
@@ -309,7 +310,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <summary>
   /// Spawns a sphere.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
+  /// <param name="context">The layer's context.</param>
   /// <param name="parent">Receives the sphere.</param>
   /// <param name="name">Name of its entity.</param>
   /// <param name="box">Box of the piece, in whose middle it is.</param>
@@ -320,7 +321,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <summary>
   /// Spawns an entity piece: a sphere, an open shelf, or the type box, mostly with a facing tab.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
+  /// <param name="context">The layer's context.</param>
   /// <param name="key">Piece key.</param>
   /// <param name="piece">The piece.</param>
   /// <param name="data">Entity data read from the map.</param>
@@ -335,7 +336,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     {
       SpawnSphere(context, entity, "Body", EntityLayout.Layout(piece.Position, piece.Rotation, data).Body, material);
       LetLightOut(entity, look);
-      context.ChunkEntity.AddChild(entity);
+      context.LayerEntity.AddChild(entity);
       return;
     }
 
@@ -348,7 +349,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
         context.SpawnBox(entity, $"Panel {index}", shelf.Panels[index], material);
       }
       LetLightOut(entity, look);
-      context.ChunkEntity.AddChild(entity);
+      context.LayerEntity.AddChild(entity);
       return;
     }
 
@@ -356,7 +357,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     context.SpawnBox(entity, "Body", visual.Body, material);
     if (visual.FacingTab != null && look.Tab is { } tab) context.SpawnBox(entity, "Tab", visual.FacingTab, context.Materials.Get(EnMaterialKind.Standard, tab));
     LetLightOut(entity, look);
-    context.ChunkEntity.AddChild(entity);
+    context.LayerEntity.AddChild(entity);
   }
 
   /// <summary>
@@ -374,7 +375,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <summary>
   /// Spawns a feature piece: a staircase's steps or a ladder's rails and rungs, all in the color of its material.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
+  /// <param name="context">The layer's context.</param>
   /// <param name="key">Piece key.</param>
   /// <param name="piece">The piece.</param>
   /// <param name="data">Data of straight stairs or a ladder.</param>
@@ -403,7 +404,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
         context.SpawnBox(entity, $"Rung {index}", ladder.Rungs[index], material);
       }
     }
-    context.ChunkEntity.AddChild(entity);
+    context.LayerEntity.AddChild(entity);
   }
 
   #endregion
@@ -413,10 +414,10 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <summary>
   /// Spawns the light of a piece.
   /// </summary>
-  /// <param name="context">The chunk's context.</param>
+  /// <param name="context">The layer's context.</param>
   /// <param name="key">Piece key.</param>
   /// <param name="light">The light.</param>
-  internal static void SpawnLight(RealizerContext context, string key, LightData light) => context.ChunkEntity.AddChild(CreateLight($"{key} light", light));
+  internal static void SpawnLight(RealizerContext context, string key, LightData light) => context.LayerEntity.AddChild(CreateLight($"{key} light", light));
 
   /// <summary>
   /// Creates the entity of a light.

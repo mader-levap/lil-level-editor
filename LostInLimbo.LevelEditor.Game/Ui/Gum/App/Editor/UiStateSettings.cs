@@ -21,12 +21,14 @@ public static class UiStateSettings
   /// <param name="realizers">Names of the picked realizers, by the id of their theme catalog.</param>
   /// <param name="renderingEffects">Effects checked in the rendering effects dropdown.</param>
   /// <param name="sceneLighting">Current scene lighting.</param>
+  /// <param name="heightLimit">Height above which the level is hidden; null for none.</param>
   /// <returns>Settings section.</returns>
   /// <exception cref="ArgumentNullException">
   /// <paramref name="debugOverlayParts"/>, <paramref name="realizers"/> or <paramref name="renderingEffects"/> is null.
   /// </exception>
   public static DatUiSettings Capture(EnOverlay openOverlay, bool debugOverlayVisible, DebugOverlayParts debugOverlayParts,
-                                      IReadOnlyDictionary<string, string> realizers, RenderingEffects renderingEffects, EnSceneLighting sceneLighting)
+                                      IReadOnlyDictionary<string, string> realizers, RenderingEffects renderingEffects, EnSceneLighting sceneLighting,
+                                      int? heightLimit)
   {
     ArgumentNullException.ThrowIfNull(debugOverlayParts);
     ArgumentNullException.ThrowIfNull(realizers);
@@ -43,6 +45,7 @@ public static class UiStateSettings
       Realizers = realizers,
       ScreenSpaceAmbientOcclusion = renderingEffects.ScreenSpaceAmbientOcclusion,
       SceneLighting = sceneLighting.ToString(),
+      HeightLimit = heightLimit,
     };
   }
 

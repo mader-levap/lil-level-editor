@@ -17,7 +17,7 @@ public sealed record DatUiSettings
 
   /// <summary>
   /// Default instance: no overlay open, debug overlay off with every part of it checked but the collision boxes, default realizers, rendering
-  /// effects on, daylight.
+  /// effects on, daylight, nothing hidden above a height.
   /// </summary>
   public static DatUiSettings Default { get; } = new();
 
@@ -63,6 +63,12 @@ public sealed record DatUiSettings
   /// scene lighting has (any more), restores as daylight.
   /// </summary>
   public string? SceneLighting { get; init; }
+
+  /// <summary>
+  /// Height above which the level is hidden, a Z cell coordinate. Null, or missing, hides nothing. Any number is fine: one that a level
+  /// doesn't have is fitted to it.
+  /// </summary>
+  public int? HeightLimit { get; init; }
 
   #endregion
 }

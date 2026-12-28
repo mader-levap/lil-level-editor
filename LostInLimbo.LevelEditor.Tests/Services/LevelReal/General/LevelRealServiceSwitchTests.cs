@@ -66,17 +66,17 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
       model.Meshes.Add(new Mesh { MaterialIndex = 0 });
       model.Materials.Add(new MaterialInstance());
       var box = new LevelBox(LevelCoordinates.ToStridePosition(piece.Position), Quaternion.Identity, Vector3.One);
-      context.SpawnMesh(context.ChunkEntity, $"{name} piece {pieceIndex}", model, LevelEntities.UnitHalfExtent, box, new Material());
+      context.SpawnMesh(context.LayerEntity, $"{name} piece {pieceIndex}", model, LevelEntities.UnitHalfExtent, box, new Material());
       return PieceRealization.Drawn("test");
     }
 
     /// <inheritdoc />
-    public void FinishChunk(RealizerContext context)
+    public void FinishLayer(RealizerContext context)
     {
       Catalogs.Add(context.Catalog);
       var instances = new FakeInstances();
       Groups.Add(instances);
-      context.ChunkEntity.AddChild(new Entity($"{name} group") { new InstancingComponent { Type = instances } });
+      context.LayerEntity.AddChild(new Entity($"{name} group") { new InstancingComponent { Type = instances } });
     }
 
     /// <inheritdoc />
@@ -279,7 +279,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
       // Assert: The space and chunk entities have no realizer's name.
       Assert.Equal(name, _service.SelectedRealizer);
       List<string> tree = Tree();
-      Assert.Contains($"   {name} piece 0", tree);
+      Assert.Contains($"    {name} piece 0", tree);
       Assert.All(_service.RealizerNames.Where(other => other != name),
                  other => Assert.DoesNotContain(tree, line => line.Contains(other)));
     }
@@ -376,7 +376,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
 
     // Assert: Drawn once, by the new realizer.
     Assert.Equal(1, _simple.DrawCount);
-    Assert.Contains("   simple piece 0", Tree());
+    Assert.Contains("    simple piece 0", Tree());
   }
 
   /// <summary>
@@ -397,7 +397,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     _service.SelectedRealizer = "simple";
 
     // Assert: The shown level, drawn by the new realizer only.
-    Assert.Contains("   simple piece 0", Tree());
+    Assert.Contains("    simple piece 0", Tree());
     Assert.DoesNotContain(Tree(), line => line.Contains("advanced"));
 
     // Act: The step ends with one more piece.
@@ -460,7 +460,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     Assert.Equal(FakeCatalogLibrary.Second, _service.CatalogId);
     Assert.Equal(["simple", "other"], _service.RealizerNames);
     Assert.Equal("simple", _service.SelectedRealizer);
-    Assert.Contains("   simple piece 0", Tree());
+    Assert.Contains("    simple piece 0", Tree());
     Assert.DoesNotContain(Tree(), line => line.Contains("advanced"));
     Assert.False(_advanced.HasLight, "The realizer that is no longer used must let go of its light.");
     Assert.Equal(1, Assert.Single(_advanced.Groups).DisposeCount);
@@ -489,7 +489,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     Assert.Equal("simple", _service.SelectedRealizer);
     PublishNew(SecondWorld(4));
     Assert.Equal("other", _service.SelectedRealizer);
-    Assert.Contains("   other piece 0", Tree());
+    Assert.Contains("    other piece 0", Tree());
     Assert.Equal(new Dictionary<string, string> { [FakeCatalogLibrary.First] = "simple", [FakeCatalogLibrary.Second] = "other" },
                  _service.RealizerChoices);
   }
@@ -616,7 +616,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     _service.Sync();
 
     // Assert
-    Assert.Contains("   advanced piece 0", Tree());
+    Assert.Contains("    advanced piece 0", Tree());
     Assert.NotEqual(place, _camera.Entity.Transform.Position);
   }
 

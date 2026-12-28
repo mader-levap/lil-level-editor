@@ -358,12 +358,21 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="Realizer">Realizer that draws the level.</param>
 /// <param name="ScreenSpaceAo">Whether screen-space ambient occlusion is on.</param>
 /// <param name="SceneLighting">Scene lighting.</param>
+/// <param name="Height">Chosen height above which the level is hidden, or <c>all</c>; kept over levels that don't have it.</param>
+/// <param name="HeightInEffect">Height above which this level is hidden, or <c>all</c> when nothing is.</param>
+/// <param name="HeightRange">Heights to choose from besides <c>all</c>; null without a level.</param>
 /// <param name="Realizers">Realizers to choose from: those that draw levels of <paramref name="Catalog"/>.</param>
 /// <param name="Catalog">Id of the level's theme catalog, empty when it has none; without a level, the one picked in the forms.</param>
 /// <param name="Problem">Why no level is shown, although there may be one; null when levels are shown.</param>
 public sealed record DatInspectView(
   bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, bool Collisions, bool Pois, string Realizer,
-  bool ScreenSpaceAo, EnSceneLighting SceneLighting, IReadOnlyList<string> Realizers, string Catalog, string? Problem);
+  bool ScreenSpaceAo, EnSceneLighting SceneLighting, string Height, string HeightInEffect, DatInspectHeightRange? HeightRange,
+  IReadOnlyList<string> Realizers, string Catalog, string? Problem);
+
+/// <summary>Heights above which a level can be hidden, Z cell coordinates.</summary>
+/// <param name="Min">Lowest: only the lowest cells stay.</param>
+/// <param name="Max">Highest: only a ceiling or roof on top of the highest cells is hidden.</param>
+public sealed record DatInspectHeightRange(int Min, int Max);
 
 /// <summary>Options in effect.</summary>
 /// <param name="MouseSensitivityX">Multiplier of the horizontal mouse-look speed.</param>

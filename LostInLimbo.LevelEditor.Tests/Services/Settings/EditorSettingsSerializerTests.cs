@@ -542,6 +542,25 @@ public sealed class EditorSettingsSerializerTests
   }
 
   /// <summary>
+  /// Verifies that the height limit survives a save and a load, and that a file without one, as older ones are, hides nothing.
+  /// </summary>
+  [Fact]
+  public void HeightLimit_KeptOrNone()
+  {
+    // Arrange
+    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { HeightLimit = -2 } };
+
+    // Act
+    DatEditorSettings result = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(settings));
+    DatUiSettings old = EditorSettingsSerializer.Deserialize("""{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true } }""").Ui;
+
+    // Assert
+    Assert.Equal(-2, result.Ui.HeightLimit);
+    Assert.Null(old.HeightLimit);
+    Assert.True(old.DebugOverlayVisible);
+  }
+
+  /// <summary>
   /// Verifies that the scene lighting survives a save and a load.
   /// </summary>
   [Fact]

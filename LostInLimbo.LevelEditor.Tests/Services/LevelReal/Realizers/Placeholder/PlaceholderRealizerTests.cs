@@ -349,17 +349,17 @@ public sealed class PlaceholderRealizerTests
   /// Finishing a chunk spawns nothing: the context would throw.
   /// </summary>
   [Fact]
-  public void FinishChunk_TouchesNothing()
+  public void FinishLayer_TouchesNothing()
   {
     // Arrange
     var realizer = new PlaceholderRealizer();
     RealizerContext context = ThrowingContext();
 
     // Act
-    realizer.FinishChunk(context);
+    realizer.FinishLayer(context);
 
     // Assert: No chunk entity.
-    Assert.False(context.HasChunkEntity);
+    Assert.False(context.HasLayerEntity);
   }
 
   /// <summary>

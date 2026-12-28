@@ -160,9 +160,9 @@ public sealed class LevelRealServiceTests
     }
 
     /// <inheritdoc />
-    public void FinishChunk(RealizerContext context)
+    public void FinishLayer(RealizerContext context)
     {
-      Calls.Add("chunk");
+      Calls.Add("layer");
       Contexts.Add(context);
     }
 
@@ -203,7 +203,7 @@ public sealed class LevelRealServiceTests
     service.Rebuild(new LilWorld { Map = map });
 
     // Assert: Pieces of a chunk, then its end; each chunk with one context of its own.
-    Assert.Equal(["piece 0", "piece 2", "chunk", "piece 1", "chunk", "draw"], realizer.Calls);
+    Assert.Equal(["piece 0", "piece 2", "layer", "piece 1", "layer", "draw"], realizer.Calls);
     Assert.Same(realizer.Contexts[0], realizer.Contexts[2]);
     Assert.Same(realizer.Contexts[3], realizer.Contexts[4]);
     Assert.NotSame(realizer.Contexts[2], realizer.Contexts[3]);
@@ -228,11 +228,11 @@ public sealed class LevelRealServiceTests
       => PieceRealization.Drawn("test");
 
     /// <inheritdoc />
-    public void FinishChunk(RealizerContext context)
+    public void FinishLayer(RealizerContext context)
     {
       var instances = new FakeInstances();
       Groups.Add(instances);
-      context.ChunkEntity.AddChild(new Entity("Group") { new InstancingComponent { Type = instances } });
+      context.LayerEntity.AddChild(new Entity("Group") { new InstancingComponent { Type = instances } });
     }
 
     /// <inheritdoc />
