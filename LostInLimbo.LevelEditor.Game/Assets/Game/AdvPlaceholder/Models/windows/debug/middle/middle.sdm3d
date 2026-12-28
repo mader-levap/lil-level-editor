@@ -1,0 +1,13 @@
+!Model
+Id: b391b35e-7ad9-434f-b0ad-39dd8db9bd14
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/AdvPlaceholder/Models/windows/debug/middle/middle.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    5def56f797c5f989ff6341c55b57002a:
+        Name: frame
+        MaterialInstance:
+            Material: 81217826-8263-4901-8134-9da5ced5da77:Game/AdvPlaceholder/Materials/wood/painted/painted
+Modifiers: {}

@@ -29,7 +29,7 @@ public sealed class ModelLookTests
   }
 
   /// <summary>
-  /// Things, dressings, and doors with their parts are drawn as models; windows and what is drawn in code are not.
+  /// Things, dressings, and doors and windows with their parts are drawn as models; what is drawn in code is not.
   /// </summary>
   /// <param name="key">Key of the asset.</param>
   /// <param name="expected">Whether its model is used.</param>
@@ -41,7 +41,8 @@ public sealed class ModelLookTests
   [InlineData(TestCatalogs.LiningKey, true)]
   [InlineData(TestCatalogs.CurtainKey, true)]
   [InlineData(TestCatalogs.LockKey, true)]
-  [InlineData(TestCatalogs.WindowKey, false)]
+  [InlineData(TestCatalogs.WindowKey, true)]
+  [InlineData(TestCatalogs.CasementKey, true)]
   [InlineData(TestCatalogs.PanelKey, false)]
   [InlineData(TestCatalogs.HalfPanelKey, false)]
   [InlineData(TestCatalogs.FillerKey, false)]
@@ -120,6 +121,27 @@ public sealed class ModelLookTests
     // Assert
     Assert.Equal((false, new Color(0x64, 0x6E, 0x78)), (look.Slots[0].MayBeOwn, look.Slots[0].Color));
     Assert.True(look.Slots[1].MayBeOwn);
+  }
+
+  /// <summary>
+  /// Glass is no slot of the model of a window or casement, since the editor draws it. A thing's model keeps a slot of that name.
+  /// </summary>
+  [Fact]
+  public void TryRead_Glass_IsNoSlotOfWindows()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.Surfaces();
+    ThmMaterialSlot[] slots = [TestCatalogs.Fixed("glass", TestCatalogs.Wallpaper), TestCatalogs.Fixed("frame", TestCatalogs.Concrete)];
+
+    foreach ((string key, int expected) in new[] { (TestCatalogs.WindowKey, 1), (TestCatalogs.CasementKey, 1), (TestCatalogs.ChairKey, 2) })
+    {
+      // Act
+      ModelLook look = Read(catalog, catalog.Assets.Assets[key] with { Model = ModelId, MaterialSlots = slots });
+
+      // Assert: The frame is there in every case.
+      Assert.Equal(expected, look.Slots.Count);
+      Assert.Equal(new Color(0x64, 0x6E, 0x78), look.Slots[^1].Color);
+    }
   }
 
   /// <summary>

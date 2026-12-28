@@ -201,10 +201,10 @@ public sealed class OpeningPieceReaderTests
   }
 
   /// <summary>
-  /// A part has no glass: its first slot counts, even when that is named so. Without a slot a piece has no material.
+  /// A part may have glass too, whichever slot comes first and whether it has a box or not. Without a slot a piece has no material.
   /// </summary>
   [Fact]
-  public void TryRead_UnusualSlots_ReadsTheFirst()
+  public void TryRead_UnusualSlots_GlassApart()
   {
     // Arrange
     int[] pieces = _map.AddOpening(TestCatalogs.WindowKey, new LilPoint(0, 0, 0)).Pieces;
@@ -216,8 +216,12 @@ public sealed class OpeningPieceReaderTests
     Assert.True(OpeningPieceReader.TryRead(_map.Map, _map.Index(), pieces[0], bare, out OpeningPieceData? plain, out problem), problem);
 
     // Assert
-    Assert.Equal((TestCatalogs.Wood, (string?)null), (glazed.Material, glazed.Glass));
-    Assert.Equal(("", (string?)null), (plain.Material, plain.Glass));
+    Assert.Equal((TestCatalogs.Concrete, TestCatalogs.Wood, true), (glazed.Material, glazed.Glass, glazed.IsPart));
+    Assert.Equal(("", (string?)null, false), (plain.Material, plain.Glass, plain.IsPart));
+
+    // Act + Assert: A casement with a box.
+    OpeningPieceData casement = Read(_map.AddOpening(TestCatalogs.CasementWindowKey, new LilPoint(2, 0, 0)).Pieces[1]);
+    Assert.Equal((TestCatalogs.Wood, TestCatalogs.Wallpaper, true, true), (casement.Material, casement.Glass, casement.IsPart, casement.Moves));
   }
 
   /// <summary>

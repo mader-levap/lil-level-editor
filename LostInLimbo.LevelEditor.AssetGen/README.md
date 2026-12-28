@@ -53,6 +53,8 @@ The other images have the same name with another ending. Which ones are expected
 
 They get into the material too, also when that exists already without them; what was set there in Game Studio stays. Shared materials take `<name>_normal.png` and so on in the same way.
 
+A new material with a `_metal` image also gets `TintedEnvironment`, so that round metal has no pale outline from the sky. One that exists already keeps what it has.
+
 No surface with a normal map may be mirrored on the image, because Stride would turn its relief around; `check` finds such surfaces.
 
 ## Blender

@@ -8,6 +8,9 @@ namespace LostInLimbo.LevelEditor.AssetGen.Tests.StrideAssets;
 /// </summary>
 public class AssetPlannerTests
 {
+  /// <summary>Names of environment reflections in material files: the editor's own for metal, and that of Stride.</summary>
+  private const string TintedEnvironmentTag = "TintedEnvironment", StrideEnvironmentTag = "MaterialSpecularMicrofacetEnvironmentGGXLUT";
+
   /// <summary>A shared material, with a texture if there is an image.</summary>
   /// <param name="repo">Repository.</param>
   private static void CreateWood(TestRepo repo) => AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood));
@@ -352,17 +355,41 @@ public class AssetPlannerTests
     Assert.EndsWith(before[specular..], after);
   }
 
-  /// <summary>The editor's own reflection for round metal (<c>TintedEnvironment</c>) is known, and stays when the material is saved again.</summary>
-  [Fact]
-  public void Plan_TintedEnvironment_Stays()
+  /// <summary>A new material with a metal map gets the editor's own reflection for metal (<c>TintedEnvironment</c>), any other one that of Stride.</summary>
+  /// <param name="isMetal">Whether the reflection comes from a metal map instead of a specular map.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Plan_NewMaterial_TintsReflectionOfMetal(bool isMetal)
   {
-    // Arrange: A metal material with the editor's own reflection instead of Stride's.
+    // Arrange
+    using var repo = new TestRepo();
+    MaterialPlace own = repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    repo.ExportChair("body");
+    foreach (ImagePlace image in new[] { own.Color, isMetal ? own.Metal : own.Specular }) TestRepo.Write(image.File, [0]);
+
+    // Act
+    repo.UpdateAssets();
+
+    // Assert
+    Assert.Contains($"Environment: !{(isMetal ? TintedEnvironmentTag : StrideEnvironmentTag)} {{}}", File.ReadAllText(own.AssetFile));
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>The reflection of metal is known and stays when the material is saved again, also when another one was set in Game Studio.</summary>
+  /// <param name="environment">What the material has.</param>
+  [Theory]
+  [InlineData(TintedEnvironmentTag)]
+  [InlineData(StrideEnvironmentTag)]
+  public void Plan_EnvironmentOfMetal_Stays(string environment)
+  {
+    // Arrange: A metal material, with what the tool chose or with something else.
     using var repo = new TestRepo();
     MaterialPlace own = repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
     repo.ExportChair("body");
     foreach (ImagePlace image in new[] { own.Color, own.Metal }) TestRepo.Write(image.File, [0]);
     repo.UpdateAssets();
-    TestRepo.Replace(own.AssetFile, "Environment: !MaterialSpecularMicrofacetEnvironmentGGXLUT {}", "Environment: !TintedEnvironment {}");
+    if (environment != TintedEnvironmentTag) TestRepo.Replace(own.AssetFile, $"Environment: !{TintedEnvironmentTag} {{}}", $"Environment: !{environment} {{}}");
     Assert.Empty(repo.PlanAssets());
     string before = File.ReadAllText(own.AssetFile);
 
@@ -374,7 +401,7 @@ public class AssetPlannerTests
     string after = File.ReadAllText(own.AssetFile);
     Assert.NotEqual(before, after);
     int specular = before.IndexOf("    Specular:", StringComparison.Ordinal);
-    Assert.Contains("Environment: !TintedEnvironment {}", before[specular..]);
+    Assert.Contains($"Environment: !{environment} {{}}", before[specular..]);
     Assert.EndsWith(before[specular..], after);
   }
 

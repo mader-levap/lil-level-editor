@@ -127,22 +127,27 @@ public sealed class PieceBoxesTests
   }
 
   /// <summary>
-  /// The boxes of a window leave out its glass, so one can look through.
+  /// The boxes of a window or casement leave out its glass, so one can look through.
   /// </summary>
-  [Fact]
-  public void Of_Window_GlassIsFree()
+  /// <param name="key">Asset of the window.</param>
+  /// <param name="part">Number of the piece with glass.</param>
+  /// <param name="beyond">How far from the edge of the pane the frame is hit, meters.</param>
+  [Theory]
+  [InlineData(TestCatalogs.WindowKey, 0, 0.01f)]
+  [InlineData(TestCatalogs.CasementWindowKey, 1, -0.01f)]
+  public void Of_Window_GlassIsFree(string key, int part, float beyond)
   {
     // Arrange: A window in the plane y = 0 above cell (0, 0, 0), with a frame of 5 cm or more around.
     var map = new OpeningMap();
-    int[] pieces = map.AddOpening(TestCatalogs.WindowKey, new LilPoint(0, 0, 0), kind: EnOpeningKind.Window).Pieces;
-    Assert.True(BoxLayout.TryLayout(map.Map, map.Index(), pieces[0], map.AssetOf(pieces[0]), out PieceShape? shape, out _));
-    LevelBox glass = shape.Glass!.ToStride(map.Map.Pieces[pieces[0]]);
+    int index = map.AddOpening(key, new LilPoint(0, 0, 0), kind: EnOpeningKind.Window).Pieces[part];
+    Assert.True(BoxLayout.TryLayout(map.Map, map.Index(), index, map.AssetOf(index), out PieceShape? shape, out _));
+    LevelBox glass = shape.Glass!.ToStride(map.Map.Pieces[index]);
 
     // Act
-    SightBox[] boxes = PieceBoxes.Of(map.Map, map.Catalog, map.Index(), pieces[0]).Select(box => new SightBox(box)).ToArray();
+    SightBox[] boxes = PieceBoxes.Of(map.Map, map.Catalog, map.Index(), index).Select(box => new SightBox(box)).ToArray();
 
     // Assert: A line through the middle of the glass is free, one through the frame isn't.
-    Vector3 across = Vector3.Transform(Vector3.UnitZ, glass.Rotation), beside = Vector3.Transform(Vector3.UnitX, glass.Rotation) * (glass.Scale.X / 2 + 0.01f);
+    Vector3 across = Vector3.Transform(Vector3.UnitZ, glass.Rotation), beside = Vector3.Transform(Vector3.UnitX, glass.Rotation) * (glass.Scale.X / 2 + beyond);
     Assert.NotEmpty(boxes);
     Assert.DoesNotContain(boxes, box => box.EntryOf(glass.Center - across, glass.Center + across) != null);
     Assert.Contains(boxes, box => box.EntryOf(glass.Center + beside - across, glass.Center + beside + across) != null);

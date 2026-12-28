@@ -1,0 +1,6 @@
+!Texture
+Id: ece0c297-be4d-4780-bf77-1af84ce01aea
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/painted/painted_roughness.png
+Type: !GrayscaleTextureType {}

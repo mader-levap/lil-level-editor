@@ -113,6 +113,29 @@ public class BriefBuilderTests
 
   #region Shape and relations
 
+  /// <summary>
+  /// Glass of a window or its part is no slot of the model, because the editor draws it, and a note says so. A thing may have a slot
+  /// of that name.
+  /// </summary>
+  /// <param name="kind">Kind of the asset.</param>
+  /// <param name="slots">Slots its model has.</param>
+  [Theory]
+  [InlineData(EnThmAssetKind.Opening, "frame")]
+  [InlineData(EnThmAssetKind.OpeningPart, "frame")]
+  [InlineData(EnThmAssetKind.Entity, "glass, frame")]
+  public void Glass_OfWindows_IsNoSlotOfTheModel(EnThmAssetKind kind, string slots)
+  {
+    // Arrange
+    ThmAsset asset = TestCatalogs.ChairAsset("glass", "frame") with { Kind = kind };
+
+    // Act
+    AssetBrief brief = Catalog(null, (TestCatalogs.Chair, asset)).Brief(TestCatalogs.Chair);
+
+    // Assert
+    Assert.Equal(slots, string.Join(", ", brief.Slots.Select(slot => slot.Name)));
+    Assert.Equal(kind != EnThmAssetKind.Entity, brief.Notes.Any(note => note.Contains("glass")));
+  }
+
   /// <summary>Everything else that helps to model a lamp is there, in the text and for the Blender scripts.</summary>
   [Fact]
   public void Brief_HasHintsForShape()

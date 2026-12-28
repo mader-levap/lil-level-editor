@@ -305,10 +305,26 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   {
     // A flat two-sided pane (not a cube): no end faces, so the panes of a wide window meet without a seam.
     // The glass box's across-plane axis is Stride local Z, the pane's normal.
-    Entity entity = context.SpawnMesh(parent, name, context.Meshes.UnitPane, LevelEntities.UnitHalfExtent, glass.ToStride(piece),
-                                      context.Materials.Get(EnMaterialKind.Glass, MaterialColors.Of(context.Catalog, glass.Material)));
+    Entity entity = context.SpawnMesh(parent, name, context.Meshes.UnitPane, LevelEntities.UnitHalfExtent, glass.ToStride(piece), GlassOf(context, glass));
     entity.Get<ModelComponent>().IsShadowCaster = false;
   }
+
+  /// <summary>
+  /// Spawns a pane of glass on the entity of its piece's model, so that it moves along with a casement.
+  /// </summary>
+  /// <param name="context">The layer's context.</param>
+  /// <param name="model">Entity of the model, with the position, rotation and scale of the piece.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="glass">Its box.</param>
+  internal static void SpawnGlassOn(RealizerContext context, Entity model, LilPiece piece, ShapeBox glass)
+  {
+    Entity entity = context.SpawnAttachedMesh(model, "Glass", context.Meshes.UnitPane, glass.ToStrideOn(piece), GlassOf(context, glass));
+    entity.Get<ModelComponent>().IsShadowCaster = false;
+  }
+
+  /// <summary>Translucent material in the color of a pane's glass.</summary>
+  private static Material GlassOf(RealizerContext context, ShapeBox glass) =>
+    context.Materials.Get(EnMaterialKind.Glass, MaterialColors.Of(context.Catalog, glass.Material));
 
   /// <summary>
   /// Spawns a sphere.

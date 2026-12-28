@@ -1,0 +1,6 @@
+!Texture
+Id: 40736258-000b-4262-bbb0-d7c7ac94f3d5
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/brushed/brushed_metal.png
+Type: !GrayscaleTextureType {}

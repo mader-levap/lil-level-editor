@@ -91,11 +91,12 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   /// <returns>False, with nothing spawned, when the piece has to be drawn without its model, or is broken.</returns>
   private bool TrySpawnModel(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key, ThmAsset asset, bool givesLight)
   {
-    if (!ModelLook.IsUsedFor(asset)) return Refuse(asset.Kind == EnThmAssetKind.Opening ? "windows are not drawn as models yet" : "such pieces are drawn in code");
+    if (!ModelLook.IsUsedFor(asset)) return Refuse("such pieces are drawn in code");
     // A broken piece is reported by the code that draws it without a model.
+    PieceShape? shape = null;
     bool isSound = asset.Kind == EnThmAssetKind.Entity
       ? EntityPieceReader.TryRead(map, piece, out _, out _)
-      : BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out _, out _);
+      : BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out shape, out _);
     if (!isSound) return false;
 
     if (!ModelLook.TryRead(map, context.Catalog!, piece, asset, givesLight, out ModelLook? look, out string? problem)) return Refuse(problem); // drawn worlds have a catalog, see RealizePiece
@@ -112,8 +113,9 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     // The size of an entity is fixed, whatever its piece says.
     Vector3 scale = asset.Kind == EnThmAssetKind.Entity ? Vector3.One : LevelCoordinates.ToStrideScale(piece.Scale);
     // The light of a lamp lies inside or close to it.
-    context.SpawnModel(context.LayerEntity, PlaceholderRealizer.NameOf(key, piece), model, LevelCoordinates.ToStridePosition(piece.Position),
-                       LevelCoordinates.ToStrideRotation(piece.Rotation), scale, materials, castsShadow: !givesLight);
+    Entity entity = context.SpawnModel(context.LayerEntity, PlaceholderRealizer.NameOf(key, piece), model, LevelCoordinates.ToStridePosition(piece.Position),
+                                       LevelCoordinates.ToStrideRotation(piece.Rotation), scale, materials, castsShadow: !givesLight);
+    if (shape?.Glass != null) PlaceholderRealizer.SpawnGlassOn(context, entity, piece, shape.Glass);
     return true;
 
     bool Refuse(string reason)

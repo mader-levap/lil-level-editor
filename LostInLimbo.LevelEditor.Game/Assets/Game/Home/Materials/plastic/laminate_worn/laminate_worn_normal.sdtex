@@ -1,0 +1,7 @@
+!Texture
+Id: 87adf969-ed77-45f5-af0c-64cd72c51095
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/plastic/laminate_worn/laminate_worn_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

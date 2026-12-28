@@ -1,0 +1,6 @@
+!Texture
+Id: 06435f7b-6e7c-4718-a4dd-68edfa6a3eba
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/varnished/varnished_specular.png
+Type: !GrayscaleTextureType {}

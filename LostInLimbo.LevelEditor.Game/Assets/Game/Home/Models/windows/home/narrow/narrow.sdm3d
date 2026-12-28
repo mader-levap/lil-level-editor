@@ -1,0 +1,13 @@
+!Model
+Id: d08d10ff-a428-409a-995a-a29da0bb010f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/windows/home/narrow/narrow.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    adc5fa5af7d8835135d3f77a28312c91:
+        Name: frame
+        MaterialInstance:
+            Material: 5a93504b-4975-4f03-ba28-ec99a3049342:Game/Home/Materials/wood/painted/painted
+Modifiers: {}

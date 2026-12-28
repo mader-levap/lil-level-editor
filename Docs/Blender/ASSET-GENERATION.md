@@ -33,7 +33,7 @@ Read before the first asset:
 | Field | What it means for the model |
 |---|---|
 | `description` of the catalog | Style of the whole theme. |
-| `meta` of the catalog | `triangleBudget`: most triangles a model should have, by tag; tags match exactly, and the highest number counts. `textureRes`: pixels per meter of all textures, along each side; the size of an image follows from that of the model. |
+| `meta` of the catalog | `triangleBudget`: most triangles a model should have, by tag; tags match exactly, and the highest number counts. It is a limit, not a target (see "Rules"). `textureRes`: pixels per meter of all textures, along each side; the size of an image follows from that of the model. |
 | `meta` of an asset | Exceptions for this asset. `triangles`: comes before the budget of the tags. `textureSize`: longest side of its color images in pixels, for all slots and looks; `textureRes` of the catalog doesn't count then. When assets share a model, the highest number counts. `brief` has worked it all out and says where it comes from. |
 | `description` of asset and material | What it looks like. When it contradicts a number, the number is right; report it. |
 | `kind` | Which rules apply: "What each kind of asset demands" in `BLENDER-PIPELINE.md`. |
@@ -56,7 +56,12 @@ Read before the first asset:
 
 Only an entry that names a `model`. When it is missing, look at the description first: walls, floors, fillers, seams, stairs and ladders are drawn in code and get none. For anything else, propose an id.
 
-**Windows** (openings with a slot `glass`) are drawn in code even when they name a model. Ask before making one: it wouldn't be visible.
+**Windows** consist of several models, one for each size in the catalog:
+
+- **Glass is never modelled.** The editor draws a flat pane for the slot `glass` of an opening or its part, and `brief` leaves that slot out. Leave a hole, and let the bars around it hide the edges of the pane.
+- **What opens is a part of its own** (casement, tag `t.window.leaf`), with its pivot at the hinge, and so is its handle. A casement stays in the outer half of the frame, and its edges narrow a little toward the front. So it doesn't cut into the frame when it opens inwards.
+- **An inner sill** is stretched along Y to the thickness of the wall (`Through`, `stretch: "Y"`). Give it its real proportions for a wall of 0.3 m.
+- All of them are made by one script, `Art/Common/window_parts.py`, from the sizes in the catalog. A new size needs an entry there, `new`, a run of the script and `export`.
 
 ## Choosing materials
 
@@ -109,6 +114,7 @@ In `Art/AdvPlaceholder/`, below `Models/` unless said otherwise. Most folders al
 | Glowing parts | `props/debug/lamps` |
 | Cloth that is stretched | `props/debug/curtain` |
 | Parts of a door, with the pivot at the hinge | `doors/debug/leaf`, `doors/debug/handle` |
+| Windows | `windows/debug`; with casement, handle and sill in `Art/Home/Models/windows/home` |
 | Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain` |
 
 `props/debug/parts.py` has helpers for such scripts: turned parts, bars, finishing and storing.
@@ -117,6 +123,7 @@ Take the way of working from these examples, not their style. The style is in th
 
 ## Rules
 
+- **The triangle budget is a limit, not a target.** Use as many triangles as the shape needs and no more: a tag covers simple and complex things alike, so a plain board stays far below the number that a towel rail with the same tag may need. Never add triangles only because the budget has room for them.
 - Never write or edit `.sdm3d`, `.sdmat` and `.sdtex` files by hand; see "Assets and Game Studio" in `AGENTS.md`.
 - Never change a size in the catalog to make a model fit. If the size itself is wrong, ask.
 - **The `.blend` is the source.** Scripts that build a model are kept next to it, but once the `.blend` was changed by hand, don't run its script again: the changes would be lost.

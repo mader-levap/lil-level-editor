@@ -1,0 +1,7 @@
+!Texture
+Id: 3142e6a1-d751-47da-b59c-1b421fa86c38
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/brushed/brushed_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

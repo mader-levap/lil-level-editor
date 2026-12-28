@@ -1,0 +1,7 @@
+!Texture
+Id: b64b67b0-d30f-466e-bb49-8b01c3295b32
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/painted/painted_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

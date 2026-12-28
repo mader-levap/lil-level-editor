@@ -194,6 +194,7 @@ public sealed class AssetPlanner(RepoPaths paths)
       // The tint is on the right side; the editor finds it by the key of the color (see BLENDER-NOTES.md).
       color = new ComputeBinaryColor(map, color, BinaryOperator.Multiply);
     }
+    IMaterialSpecularFeature reflection = ReflectionOf(place, changes);
     var asset = new MaterialAsset
     {
       Attributes = new MaterialAttributes
@@ -202,8 +203,8 @@ public sealed class AssetPlanner(RepoPaths paths)
         Diffuse = new MaterialDiffuseMapFeature(color),
         DiffuseModel = new MaterialDiffuseLambertModelFeature(),
         MicroSurface = MicroSurfaceOf(place, changes),
-        Specular = ReflectionOf(place, changes),
-        SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
+        Specular = reflection,
+        SpecularModel = SurfaceMaps.CreateSpecularModel(reflection),
         Occlusion = OcclusionOf(place, changes),
         Emissive = GlowOf(place, changes),
       },
@@ -247,7 +248,7 @@ public sealed class AssetPlanner(RepoPaths paths)
     {
       // Nothing reflects without all three.
       attributes.Specular ??= reflection;
-      attributes.SpecularModel ??= new MaterialSpecularMicrofacetModelFeature();
+      attributes.SpecularModel ??= SurfaceMaps.CreateSpecularModel(attributes.Specular);
       attributes.MicroSurface ??= microSurface;
     }
     if (OcclusionOf(place, changes) is { } occlusion && attributes.Occlusion == null)

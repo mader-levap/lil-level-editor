@@ -1,0 +1,7 @@
+!Texture
+Id: ce66ce9f-cfc3-4fec-8c45-65b5adf1d697
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/plastic/laminate_worn/laminate_worn_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

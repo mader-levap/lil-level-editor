@@ -1,0 +1,13 @@
+!Model
+Id: f8c34244-682f-4be4-b0dd-ae2603d096c4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/windows/home/narrow_casement/narrow_casement.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    fc7a0b724e7c51498baedb1de8a9fa1e:
+        Name: frame
+        MaterialInstance:
+            Material: 5a93504b-4975-4f03-ba28-ec99a3049342:Game/Home/Materials/wood/painted/painted
+Modifiers: {}

@@ -27,8 +27,9 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="Glass">Key of the material of its glass; null when it has no glass.</param>
 /// <param name="Moves">Whether the game may move it.</param>
 /// <param name="Drop">How far the sides of its frame reach below the outline, down to the floor; 0 when they end at the outline.</param>
+/// <param name="IsPart">Whether it is a further part of the opening, not the opening's own model.</param>
 public sealed record OpeningPieceData(int OpeningId, ThmClear Clear, LilInset Frame, float MinY, float MaxY, NumVector2? Anchor, EnOpeningEdges Closes,
-                                      PieceBox? Box, string Material, string? Glass, bool Moves, float Drop = 0.0f);
+                                      PieceBox? Box, string Material, string? Glass, bool Moves, float Drop = 0.0f, bool IsPart = false);
 
 /// <summary>
 /// Reads the pieces of doors and windows. Engine-free; a broken piece is reported with a reason, never guessed.
@@ -39,8 +40,22 @@ public sealed record OpeningPieceData(int OpeningId, ThmClear Clear, LilInset Fr
 /// </remarks>
 public static class OpeningPieceReader
 {
-  /// <summary>Name of the slot whose material is the glass in the clear area.</summary>
+  /// <summary>Name of the slot whose material is the glass: that in the clear area of an opening, or that of a part such as a casement.</summary>
   public const string GlassSlot = "glass";
+
+  /// <summary>
+  /// Whether a slot is the glass of a door, window or part of one. The editor draws it as a pane, so it is no slot of the model.
+  /// </summary>
+  /// <param name="asset">The asset.</param>
+  /// <param name="slot">One of its slots.</param>
+  /// <returns>True for glass. Assets of other kinds have none: there a slot of that name is one like the others.</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static bool IsGlass(ThmAsset asset, ThmMaterialSlot slot)
+  {
+    ArgumentNullException.ThrowIfNull(asset);
+    ArgumentNullException.ThrowIfNull(slot);
+    return asset.Kind is EnThmAssetKind.Opening or EnThmAssetKind.OpeningPart && slot.Slot == GlassSlot;
+  }
 
   /// <summary>
   /// Reads the data of a piece.
@@ -84,7 +99,7 @@ public static class OpeningPieceReader
     ThmMaterialSlot? body = null, glass = null;
     foreach (ThmMaterialSlot slot in asset.MaterialSlots)
     {
-      if (component == null && slot.Slot == GlassSlot) glass ??= slot;
+      if (IsGlass(asset, slot)) glass ??= slot;
       else body ??= slot;
     }
 
@@ -95,7 +110,7 @@ public static class OpeningPieceReader
       // The scale stretches it to the thickness of the wall.
       (minY, maxY) = (-0.5f, 0.5f);
     }
-    else if (box == null || glass != null)
+    else if (box == null || (glass != null && component == null))
     {
       if (asset.Depth is not { } depth || !PieceBoxReader.IsPositive(depth) || !float.IsFinite(model.FrameProtrusion))
       {
@@ -118,7 +133,8 @@ public static class OpeningPieceReader
     // The frame is given as seen from the opening's front, and the back is seen from the other side.
     if (place == EnOpeningPlace.Back) frame = frame with { MinU = frame.MaxU, MaxU = frame.MinU };
     data = new OpeningPieceData(piece.Source.Id, clear, frame, minY, maxY, component?.Anchor, component?.Closes ?? EnOpeningEdges.None, box, material, glassMaterial,
-                                component?.Moves ?? false, box == null && component?.Anchor == null ? DropOf(piece, openings, place, frame, maxY) : 0.0f);
+                                component?.Moves ?? false, box == null && component?.Anchor == null ? DropOf(piece, openings, place, frame, maxY) : 0.0f,
+                                component != null);
     problem = null;
     return true;
   }

@@ -1,0 +1,7 @@
+!Texture
+Id: 55654d99-548a-4b1f-b628-0382870e7b92
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/plastic/laminate/laminate_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

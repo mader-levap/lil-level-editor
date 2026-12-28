@@ -1,0 +1,6 @@
+!Texture
+Id: 9dd379d8-6f9c-41b4-8510-c1335396548e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/plastic/laminate/laminate_roughness.png
+Type: !GrayscaleTextureType {}

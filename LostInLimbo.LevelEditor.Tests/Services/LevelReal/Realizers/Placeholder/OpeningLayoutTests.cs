@@ -270,5 +270,93 @@ public sealed class OpeningLayoutTests
     Assert.Equal(hasBox ? 1 : 4, shape.Boxes.Count);
   }
 
+  /// <summary>
+  /// A part with glass is a frame around a pane, not a solid box, whether its size comes from its box or from the clear area. The
+  /// pane lies in the middle of its depth and reaches a little into the frame. On a small part the frame gets narrower.
+  /// </summary>
+  /// <param name="hasBox">Whether the asset has a box; the clear area is as large.</param>
+  /// <param name="height">Its height, meters.</param>
+  /// <param name="frame">Expected width of the frame.</param>
+  [Theory]
+  [InlineData(true, 2.0f, OpeningLayout.SashWidth)]
+  [InlineData(false, 2.0f, OpeningLayout.SashWidth)]
+  [InlineData(true, 0.12f, 0.03f)]
+  public void Layout_GlazedPart_IsAFrameAroundAPane(bool hasBox, float height, float frame)
+  {
+    // Arrange: Its hinge is at the lower left.
+    OpeningPieceData data = Frame with
+    {
+      Clear = new ThmClear(1, height), Anchor = NumVector2.Zero, IsPart = true, Glass = TestCatalogs.Wallpaper,
+      Box = hasBox ? new PieceBox(new NumVector3(0, -0.02f, 0), new NumVector3(1, 0.03f, height)) : null,
+    };
+
+    // Act
+    PieceShape shape = OpeningLayout.Layout(data, NumVector3.One);
+
+    // Assert: The sides over the full height, the lower and the upper bar between them.
+    AssertBoxes(
+    [
+      (new NumVector3(0, -0.02f, 0), new NumVector3(frame, 0.03f, height)),
+      (new NumVector3(1 - frame, -0.02f, 0), new NumVector3(1, 0.03f, height)),
+      (new NumVector3(frame, -0.02f, 0), new NumVector3(1 - frame, 0.03f, frame)),
+      (new NumVector3(frame, -0.02f, height - frame), new NumVector3(1 - frame, 0.03f, height)),
+    ], shape.Boxes);
+    Assert.NotNull(shape.Glass);
+    const float half = OpeningLayout.GlassThickness / 2, inset = OpeningLayout.PaneInset;
+    AssertBoxes([(new NumVector3(inset, 0.005f - half, inset), new NumVector3(1 - inset, 0.005f + half, height - inset))], [shape.Glass]);
+  }
+
+  /// <summary>
+  /// The pane is placed the same whether it hangs on its piece's entity or stands in the level, so it moves along with a casement.
+  /// </summary>
+  /// <param name="scale">Scale of the piece along the wall's normal.</param>
+  [Theory]
+  [InlineData(1.0f)]
+  [InlineData(0.3f)]
+  public void ShapeBox_OnThePiece_IsWhereItIsInTheLevel(float scale)
+  {
+    // Arrange
+    var piece = new LilPiece
+    {
+      Position = new NumVector3(1, 2, 3), Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, 0.7f), Scale = new NumVector3(1, scale, 1),
+    };
+    var box = new ShapeBox(TestCatalogs.Wallpaper, new NumVector3(0.1f, 0.01f, 0.2f), new NumVector3(0.6f, 0.03f, 0.9f));
+    static Matrix Transform(Vector3 position, Quaternion rotation, Vector3 size) => Matrix.Scaling(size) * Matrix.RotationQuaternion(rotation) * Matrix.Translation(position);
+
+    // Act
+    LevelBox onPiece = box.ToStrideOn(piece), inLevel = box.ToStride(piece);
+
+    // Assert: The same corners.
+    Matrix entity = Transform(LevelCoordinates.ToStridePosition(piece.Position), LevelCoordinates.ToStrideRotation(piece.Rotation), LevelCoordinates.ToStrideScale(piece.Scale));
+    Matrix actual = Transform(onPiece.Center, onPiece.Rotation, onPiece.Scale) * entity, expected = Transform(inLevel.Center, inLevel.Rotation, inLevel.Scale);
+    foreach (Vector3 corner in new[] { new Vector3(-0.5f), new Vector3(0.5f), new Vector3(0.5f, -0.5f, 0.5f) })
+      Assert.True((Vector3.TransformCoordinate(corner, actual) - Vector3.TransformCoordinate(corner, expected)).Length() < Tolerance, $"Corner {corner} is elsewhere.");
+  }
+
+  /// <summary>
+  /// A sill that goes through the wall starts in its middle, where the frame hides it, and ends in front of the back, however
+  /// thick the wall is.
+  /// </summary>
+  /// <param name="thickness">Thickness of the wall, meters.</param>
+  [Theory]
+  [InlineData(0.2f)]
+  [InlineData(0.3f)]
+  [InlineData(0.5f)]
+  public void TryLayout_SillThroughTheWall_FollowsItsThickness(float thickness)
+  {
+    // Arrange: The front looks toward −Y, so the back of the wall is at half its thickness.
+    var map = new OpeningMap();
+    int sill = map.AddOpening(TestCatalogs.CasementWindowKey, new LilPoint(0, 0, 0), thickness: thickness, kind: EnOpeningKind.Window).Pieces[2];
+
+    // Act
+    Assert.True(BoxLayout.TryLayout(map.Map, map.Index(), sill, map.AssetOf(sill), out PieceShape? shape, out string? problem), problem);
+
+    // Assert
+    LevelBox box = Assert.Single(shape.Boxes).ToStride(map.Map.Pieces[sill]);
+    float middle = LevelCoordinates.ToLevelPosition(box.Center).Y, half = box.Scale.Z / 2;
+    Assert.Equal(0.0f, middle - half, Tolerance);
+    Assert.Equal(0.6f * thickness, middle + half, Tolerance);
+  }
+
   #endregion
 }

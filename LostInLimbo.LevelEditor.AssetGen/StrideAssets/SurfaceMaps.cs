@@ -1,3 +1,4 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using Stride.Assets.Textures;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
@@ -43,6 +44,19 @@ public static class SurfaceMaps
   /// <param name="type">Settings of a texture.</param>
   /// <returns>True when it is.</returns>
   public static bool IsRight(ITextureType? type) => type != null && !type.IsSRgb(ColorSpace.Linear);
+
+  /// <summary>
+  /// Makes the part of a material that says how light is reflected. Metal reflects its surroundings in its own color at flat angles too
+  /// (<see cref="TintedEnvironment"/>), or round parts would get a pale outline from the sky.
+  /// </summary>
+  /// <param name="reflection">Reflection of the material.</param>
+  /// <returns>Feature.</returns>
+  public static MaterialSpecularMicrofacetModelFeature CreateSpecularModel(IMaterialSpecularFeature? reflection)
+  {
+    var model = new MaterialSpecularMicrofacetModelFeature();
+    if (HasMetalMap(reflection)) model.Environment = new TintedEnvironment();
+    return model;
+  }
 
   /// <summary>
   /// Makes the reflection of a material.

@@ -95,6 +95,12 @@ internal static class TestCatalogs
   public const string BlindKey = "test.window.blind";
 
   /// <summary>
+  /// Window that opens: only a frame, with a glazed casement at its lower left, whose glass is named before its frame, and a sill
+  /// that goes from the middle of the wall through its back and a tenth of the wall's thickness beyond.
+  /// </summary>
+  public const string CasementWindowKey = "test.casementwindow", CasementKey = "test.casementwindow.casement", SillKey = "test.casementwindow.sill";
+
+  /// <summary>
   /// Seams that serve as thresholds: with the materials of both floors, with one floor's only, and of concrete without a box.
   /// </summary>
   public const string ThresholdKey = "test.threshold", FrontThresholdKey = "test.threshold.front", ConcreteThresholdKey = "test.threshold.concrete";
@@ -194,6 +200,24 @@ internal static class TestCatalogs
         [WindowLeftKey] = Window(0.9f, new Vector2(0.5f, 0.5f)),
         [WindowMirroredKey] = Window(0.9f, Vector2.One) with { Mirror = WindowKey },
         [BlindKey] = new() { Kind = EnThmAssetKind.OpeningPart, Depth = 0.01f, MaterialSlots = [Fixed("body", Facade)] },
+        [CasementWindowKey] = Window(0.9f, Vector2.Zero) with
+        {
+          MaterialSlots = [Fixed("frame", Concrete)],
+          Components =
+          [
+            new ThmOpeningComponent { Asset = CasementKey, Place = EnOpeningPlace.Middle, Anchor = Vector2.Zero, Moves = true },
+            new ThmOpeningComponent { Asset = SillKey, Place = EnOpeningPlace.Through },
+          ],
+        },
+        [CasementKey] = new()
+        {
+          Kind = EnThmAssetKind.OpeningPart, Depth = 0.03f, MaterialSlots = [Fixed("glass", Wallpaper), Fixed("frame", Wood)],
+          Box = new(Vector3.Zero, new Vector3(0.9f, 0.03f, 0.9f)),
+        },
+        [SillKey] = new()
+        {
+          Kind = EnThmAssetKind.OpeningPart, Stretch = EnThmAxes.Y, MaterialSlots = [Fixed("body", Wood)], Box = new(new Vector3(0, -0.6f, 0), new Vector3(1, 0, 0.03f)),
+        },
         [ThresholdKey] = Threshold(FromPiece("back", 0), FromPiece("front", 1)),
         [FrontThresholdKey] = Threshold(FromPiece("front", 1)),
         [ConcreteThresholdKey] = Threshold(Fixed("body", Concrete)) with { Box = null },

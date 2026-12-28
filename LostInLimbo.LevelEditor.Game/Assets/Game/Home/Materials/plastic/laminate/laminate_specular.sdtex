@@ -1,0 +1,6 @@
+!Texture
+Id: a0347ce2-6282-4412-9e24-d01a4b95b1b4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/plastic/laminate/laminate_specular.png
+Type: !GrayscaleTextureType {}

@@ -1,0 +1,7 @@
+!Texture
+Id: c61232bd-9bf8-48f8-a4ed-fc03c8e68083
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/plastic/laminate/laminate_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

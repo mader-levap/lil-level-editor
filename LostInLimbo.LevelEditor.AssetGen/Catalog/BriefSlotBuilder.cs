@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
 
@@ -15,13 +16,26 @@ internal sealed class BriefSlotBuilder(IReadOnlyDictionary<string, ThmAsset> ass
   /// <summary>Parameter of a material with its color.</summary>
   private const string ColorParameter = "color";
 
+  /// <summary>Slot of an opening or its part that is a pane of glass. The editor has the same name in <c>OpeningPieceReader</c>.</summary>
+  private const string GlassSlot = "glass";
+
   /// <summary>
-  /// Describes the slots of an asset.
+  /// Whether a slot is glass that the editor draws itself, so that no model has it.
+  /// </summary>
+  /// <param name="asset">Asset.</param>
+  /// <param name="slot">One of its slots.</param>
+  /// <returns>True for the glass of openings and their parts. In a thing, a slot of that name is one like the others.</returns>
+  public static bool IsGlass(ThmAsset asset, ThmMaterialSlot slot) =>
+    asset.Kind is EnThmAssetKind.Opening or EnThmAssetKind.OpeningPart && slot.Slot == GlassSlot;
+
+  /// <summary>
+  /// Describes the slots of an asset's model.
   /// </summary>
   /// <param name="asset">Asset.</param>
   /// <param name="sharing">Keys of the other assets with the same model.</param>
-  /// <returns>Slots in the order of the catalog.</returns>
-  public IReadOnlyList<BriefSlot> Build(ThmAsset asset, IReadOnlyList<string> sharing) => [.. asset.MaterialSlots.Select(slot => Build(asset, slot, sharing))];
+  /// <returns>Slots in the order of the catalog, without glass that the editor draws.</returns>
+  public IReadOnlyList<BriefSlot> Build(ThmAsset asset, IReadOnlyList<string> sharing) =>
+    [.. asset.MaterialSlots.Where(slot => !IsGlass(asset, slot)).Select(slot => Build(asset, slot, sharing))];
 
   /// <summary>
   /// Describes a slot with all its materials.

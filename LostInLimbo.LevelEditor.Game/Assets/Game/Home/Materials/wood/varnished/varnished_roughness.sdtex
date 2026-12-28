@@ -1,0 +1,6 @@
+!Texture
+Id: ab52635a-c29b-4d71-8154-69047b099eb4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/varnished/varnished_roughness.png
+Type: !GrayscaleTextureType {}

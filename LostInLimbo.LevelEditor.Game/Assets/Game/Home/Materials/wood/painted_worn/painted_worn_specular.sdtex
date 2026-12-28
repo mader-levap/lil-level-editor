@@ -1,0 +1,6 @@
+!Texture
+Id: 83da56a0-380b-4c94-95f9-71d3dafd1d5c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/painted_worn/painted_worn_specular.png
+Type: !GrayscaleTextureType {}

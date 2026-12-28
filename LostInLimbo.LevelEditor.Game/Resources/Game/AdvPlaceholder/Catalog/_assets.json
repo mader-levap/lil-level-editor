@@ -373,7 +373,8 @@
       ],
       "params": {
         "color": "#C8C8C8",
-        "pattern": "wood.painted"
+        "pattern": "wood.painted",
+        "material": "wood/painted"
       }
     }
   },
@@ -2080,6 +2081,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "windows/debug/single",
       "occupancy": "None",
       "mount": "None",
       "fits": {
@@ -2132,6 +2134,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "windows/debug/left",
       "occupancy": "None",
       "mount": "None",
       "fits": {
@@ -2179,6 +2182,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "windows/debug/middle",
       "occupancy": "None",
       "mount": "None",
       "fits": {
@@ -2226,6 +2230,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "windows/debug/narrow",
       "occupancy": "None",
       "mount": "None",
       "fits": {
@@ -2273,6 +2278,7 @@
         }
       ],
       "variantScope": "Area",
+      "model": "windows/debug/right",
       "occupancy": "None",
       "mount": "None",
       "fits": {

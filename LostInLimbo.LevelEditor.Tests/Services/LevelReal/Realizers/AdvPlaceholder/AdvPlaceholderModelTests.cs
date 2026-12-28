@@ -296,19 +296,50 @@ public sealed class AdvPlaceholderModelTests
   }
 
   /// <summary>
-  /// A window with a model is drawn as before, and it is told that the model isn't used.
+  /// The frame of a window or casement is a model without glass, and the editor adds the pane, which needs a unit mesh.
   /// </summary>
-  [Fact]
-  public void RealizePiece_WindowWithModel_DrawnAsBefore()
+  /// <param name="windowKey">Asset of the window.</param>
+  /// <param name="part">Number of the piece with glass.</param>
+  [Theory]
+  [InlineData(TestCatalogs.WindowKey, 0)]
+  [InlineData(TestCatalogs.CasementWindowKey, 1)]
+  public void RealizePiece_GlazedModel_SpawnsItAndAsksForThePane(string windowKey, int part)
   {
     // Arrange
     var windows = new OpeningMap();
-    windows.AddOpening(TestCatalogs.WindowKey, new LilPoint(0, 0, 0));
-    AddModel(slots: 2);
+    int index = windows.AddOpening(windowKey, new LilPoint(0, 0, 0)).Pieces[part];
+    string key = windows.KeyOf(index);
+    Model model = AddModel(slots: 1);
+    model.BoundingBox = new BoundingBox(new Vector3(0, 0, -0.03f), new Vector3(0.9f, 0.9f, 0));
 
-    // Act + Assert
-    AssertDrawnAsBefore(WithModel(TestCatalogs.WindowKey), windows.Map, TestCatalogs.WindowKey);
-    Assert.Contains("windows", Assert.Single(_warnings));
+    // Act
+    var exception = Assert.Throws<InvalidOperationException>(
+      () => _realizer.RealizePiece(Context(WithModel(key), windows.Map), windows.Map, index, windows.Map.Pieces[index], key));
+
+    // Assert
+    Assert.Equal(Spawned, exception.Message);
+    Assert.Same(model, Assert.Single(_chunk.GetChildren()).Get<ModelComponent>().Model);
+    Assert.Empty(_warnings);
+  }
+
+  /// <summary>
+  /// The frame of a window that opens has no glass of its own, so nothing but the model is spawned.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_FrameWithoutGlass_OnlyTheModel()
+  {
+    // Arrange
+    var windows = new OpeningMap();
+    int index = windows.AddOpening(TestCatalogs.CasementWindowKey, new LilPoint(0, 0, 0)).Pieces[0];
+    AddModel(slots: 1);
+
+    // Act
+    PieceRealization result = _realizer.RealizePiece(Context(WithModel(TestCatalogs.CasementWindowKey), windows.Map), windows.Map, index, windows.Map.Pieces[index],
+                                                    TestCatalogs.CasementWindowKey);
+
+    // Assert
+    Assert.Equal(PieceRealization.Drawn("opening (model)"), result);
+    Assert.Empty(Assert.Single(_chunk.GetChildren()).GetChildren());
   }
 
   /// <summary>

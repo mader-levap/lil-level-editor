@@ -1,15 +1,15 @@
 {
   "catalogVersion": 1,
   "id": "home",
-  "description": "Ordinary homes in blocks of flats: believable, lived-in and a little shabby, never clean showrooms and never caricatures. Low poly with a clear outline. Low-res textures without baked light or shadow in the colour. No brands and no readable text. The other fields say size, pivot, front and material slots; where a description contradicts them, they are right. Everything stays inside the box. Z is up and the front of a model faces +Y, so to somebody looking at the front, +X is on the left. Colours are in the parameters of the materials.",
+  "description": "Ordinary homes in blocks of flats: believable, lived-in and a little shabby, never clean showrooms and never caricatures. Medium poly with a clear outline. Medium-res textures without baked light or shadow in the colour. No brands and no readable text. The other fields say size, pivot, front and material slots; where a description contradicts them, they are right. Everything stays inside the box. Z is up and the front of a model faces +Y, so to somebody looking at the front, +X is on the left. Colours are in the parameters of the materials.",
   "meta": {
-    "textureRes": 128,
+    "textureRes": 1024,
     "triangleBudget": {
       "t.stairs": 3000,
-      "t.door": 1000, "t.door.leaf": 1000, "t.window": 1000, "t.curtains": 1000,
-      "t.furniture": 1000, "t.sanitary": 1000, "t.appliance": 1000, "t.radiator": 1000, "t.radiator.bath": 1000,
-      "t.lamp": 300, "t.mirror": 300, "t.mirror.large": 300, "t.mat": 300, "t.blinds": 300,
-      "t.small": 300
+      "t.door": 1000, "t.door.leaf": 1000, "t.window": 1000, "t.window.leaf": 1000, "t.curtains": 2000,
+      "t.furniture": 1500, "t.sanitary": 4000, "t.appliance": 2500, "t.radiator": 2500, "t.radiator.bath": 1500,
+      "t.lamp": 1000, "t.mirror": 300, "t.mirror.large": 300, "t.mat": 300, "t.blinds": 1500,
+      "t.small": 800
     }
   },
   "boundaryTypes": {
@@ -297,12 +297,12 @@
       "params": { "color": "#6E7276", "pattern": "metal.smooth" }
     },
     "home.mat.door.white": {
-      "description": "Smooth white paint on doors and their frames, satin.",
+      "description": "Smooth white paint on doors and their frames, satin, with a very fine roller grain that shows only close up.",
       "tags": ["o.home"],
       "params": { "color": "#E6E4DD", "pattern": "wood.painted" }
     },
     "home.mat.door.oak": {
-      "description": "Oak veneer on doors and their frames: straight grain along the boards, satin varnish.",
+      "description": "Oak veneer on doors and their frames: fine straight grain along the boards with short dark pores, satin varnish.",
       "tags": ["o.home"],
       "params": { "color": "#B0834D", "pattern": "wood" }
     },
@@ -327,9 +327,9 @@
       "params": { "color": "#C9C9C4" }
     },
     "home.mat.handle.metal": {
-      "description": "Brushed metal of door handles, light grey, slightly shiny.",
+      "description": "Brushed metal of door and window handles, light grey, slightly shiny, with fine brush marks along the lever.",
       "tags": ["o.home"],
-      "params": { "color": "#A9A9A6", "pattern": "metal.smooth" }
+      "params": { "color": "#A9A9A6", "pattern": "metal.smooth", "material": "metal/brushed" }
     },
     "home.mat.threshold.wood": {
       "description": "Hardwood threshold under a door: plain, varnished, darker along the middle where people step.",
@@ -337,19 +337,19 @@
       "params": { "color": "#7D5A3A", "pattern": "wood" }
     },
     "home.mat.window.white": {
-      "description": "White plastic or painted wood of window frames, satin.",
+      "description": "White painted wood of window frames, satin, with faint brush marks along the boards.",
       "tags": ["o.home"],
-      "params": { "color": "#E9E9E6", "pattern": "wood.painted" }
+      "params": { "color": "#E9E9E6", "pattern": "wood.painted", "material": "wood/painted" }
     },
     "home.mat.window.brown": {
-      "description": "Brown varnished wood of window frames, satin, with a faint grain.",
+      "description": "Brown varnished wood of window frames, satin: fine straight grain along the boards with short dark pores.",
       "tags": ["o.home"],
-      "params": { "color": "#6A472C", "pattern": "wood" }
+      "params": { "color": "#6A472C", "pattern": "wood", "material": "wood/varnished" }
     },
     "home.mat.window.white.worn": {
-      "description": "White paint of old window frames: yellowed, cracked along the grain, dirt in the corners.",
+      "description": "White paint of old window frames: yellowed in patches, with thin dirty cracks along the grain and small chips down to bare grey wood.",
       "tags": ["o.home"],
-      "params": { "color": "#CBC4B0", "pattern": "wood.painted" }
+      "params": { "color": "#CBC4B0", "pattern": "wood.painted", "material": "wood/painted_worn" }
     },
     "home.mat.glass": {
       "description": "Clear window glass with a light tint, mostly transparent, clean.",
@@ -367,27 +367,27 @@
       "params": { "color": "#86A2B4" }
     },
     "home.mat.sill.white": {
-      "description": "Inner window sill of white laminate, satin.",
+      "description": "Inner window sill of white laminate, satin, with a very fine, even grain.",
       "tags": ["o.home"],
-      "params": { "color": "#E4E2DB" }
+      "params": { "color": "#E4E2DB", "material": "plastic/laminate" }
     },
     "home.mat.sill.wood": {
-      "description": "Inner window sill of brown varnished wood, satin.",
+      "description": "Inner window sill of brown varnished wood, satin: fine straight grain along the sill with short dark pores.",
       "tags": ["o.home"],
-      "params": { "color": "#73502F", "pattern": "wood" }
+      "params": { "color": "#73502F", "pattern": "wood", "material": "wood/varnished" }
     },
     "home.mat.sill.worn": {
-      "description": "White window sill with rings of flower pots, scratches and yellowed edges.",
+      "description": "White window sill with brownish rings of flower pots, fine scratches in all directions and a yellowed front edge.",
       "tags": ["o.home"],
-      "params": { "color": "#C8BFA9" }
+      "params": { "color": "#C8BFA9", "material": "plastic/laminate_worn" }
     },
     "home.mat.cloth.beige": {
-      "description": "Heavy, plain beige curtain cloth, matte. The folds are part of the model.",
+      "description": "Heavy, plain beige curtain cloth, matte, with a coarse, slightly uneven weave. The folds are part of the model.",
       "tags": ["o.home"],
       "params": { "color": "#CDBB9A" }
     },
     "home.mat.cloth.green": {
-      "description": "Heavy, plain dull green curtain cloth, matte.",
+      "description": "Heavy, plain dull green curtain cloth, matte, with the same coarse weave as the beige one.",
       "tags": ["o.home"],
       "params": { "color": "#7D8F6E" }
     },
@@ -397,7 +397,7 @@
       "params": { "color": "#9A9DA1" }
     },
     "home.mat.cloth.patterned": {
-      "description": "Curtain cloth with large orange and brown flowers of the seventies, matte.",
+      "description": "Curtain cloth with large orange and brown flowers of the seventies, printed on a visible weave, matte.",
       "tags": ["o.home"],
       "params": { "color": "#B5723C" }
     },
@@ -442,7 +442,7 @@
       "params": { "color": "#E3E3DE" }
     },
     "home.mat.blind.wood": {
-      "description": "Wooden slats of a venetian blind, light brown, satin.",
+      "description": "Wooden slats of a venetian blind, light brown, satin, with a fine grain along the slats.",
       "tags": ["o.home"],
       "params": { "color": "#A97F50", "pattern": "wood" }
     },
@@ -452,12 +452,12 @@
       "params": { "color": "#C2BCA9" }
     },
     "home.mat.roller.beige": {
-      "description": "Coated fabric of a roller blind, plain beige, matte.",
+      "description": "Coated fabric of a roller blind, plain beige, matte, with a fine, even weave under the coating.",
       "tags": ["o.home"],
       "params": { "color": "#D6C8AA" }
     },
     "home.mat.roller.blue": {
-      "description": "Coated fabric of a roller blind, plain grey blue, matte.",
+      "description": "Coated fabric of a roller blind, plain grey blue, matte, with a fine, even weave under the coating.",
       "tags": ["o.home"],
       "params": { "color": "#7F97AD" }
     },
@@ -527,7 +527,7 @@
       "params": { "color": "#CFC8B8" }
     },
     "home.mat.furniture.brown": {
-      "description": "Brown wood veneer of old furniture, half glossy.",
+      "description": "Brown wood veneer of old furniture, half glossy, with a fine straight grain.",
       "tags": ["o.home"],
       "params": { "color": "#6E4A2E" }
     },
@@ -592,7 +592,7 @@
       "params": { "color": "#BFA988" }
     },
     "home.mat.wicker": {
-      "description": "Light brown wicker, woven.",
+      "description": "Light brown wicker, woven of thin round strands.",
       "tags": ["o.home"],
       "params": { "color": "#B08D5B" }
     },
@@ -958,13 +958,13 @@
     },
     "home.window.1x2": {
       "kind": "Opening",
-      "description": "Narrow window with one casement: a frame around a single high pane, with a small handle on the inside.",
+      "description": "Fixed frame of a narrow window with one casement: a plain frame around it. Casement, handle and sill are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.narrow"],
-      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
-        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
-        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn" } }
       ],
       "model": "windows/home/narrow",
       "fits": { "openings": { "Window": ["Wall"] } },
@@ -973,12 +973,39 @@
       "frameProtrusion": 0.02,
       "depth": 0.07,
       "place": "Middle",
-      "components": [{ "asset": "home.window.1x2.sill", "place": "Back" }],
+      "components": [
+        { "asset": "home.window.1x2.casement", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.1x2.handle", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.1x2.sill", "place": "Through" }
+      ],
       "parts": { "left": "home.window.1x2.left", "middle": "home.window.1x2.middle", "right": "home.window.1x2.right" }
+    },
+    "home.window.1x2.casement": {
+      "kind": "OpeningPart",
+      "description": "Casement of the narrow window, opened inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The origin is at the hinges, at its -X side. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [0, 0, 0], "max": [0.7, 0.035, 1.4] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "windows/home/narrow_casement",
+      "depth": 0.035
+    },
+    "home.window.1x2.handle": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.6625, -0.045, 0.6], "max": [0.6875, 0, 0.72] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "windows/home/narrow_handle",
+      "depth": 0.045
     },
     "home.window.1x2.left": {
       "kind": "Opening",
-      "description": "End of a row of joined windows, at its -X side: like the narrow window, but without a frame at its +X side, where the pane reaches the edge.",
+      "description": "End of a row of joined windows, at its -X side: like the frame of the narrow window, but without a frame at its +X side, where the fixed pane reaches the edge.",
       "tags": ["o.home", "t.window", "t.window.narrow"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
@@ -993,7 +1020,7 @@
       "frameProtrusion": 0.02,
       "depth": 0.07,
       "place": "Middle",
-      "components": [{ "asset": "home.window.1x2.sill", "place": "Back" }]
+      "components": [{ "asset": "home.window.1x2.sill", "place": "Through" }]
     },
     "home.window.1x2.middle": {
       "kind": "Opening",
@@ -1012,7 +1039,7 @@
       "frameProtrusion": 0.02,
       "depth": 0.07,
       "place": "Middle",
-      "components": [{ "asset": "home.window.1x2.middle.sill", "place": "Back" }]
+      "components": [{ "asset": "home.window.1x2.middle.sill", "place": "Through" }]
     },
     "home.window.1x2.right": {
       "kind": "Opening",
@@ -1031,45 +1058,45 @@
       "frameProtrusion": 0.02,
       "depth": 0.07,
       "place": "Middle",
-      "components": [{ "asset": "home.window.1x2.sill", "place": "Back" }]
+      "components": [{ "asset": "home.window.1x2.sill", "place": "Through" }]
     },
     "home.window.1x2.sill": {
       "kind": "OpeningPart",
-      "description": "Inner window sill of the narrow window and of the ends of a joined row: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
+      "description": "Inner window sill of the narrow window and of the ends of a joined row: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0, -0.1, 0], "max": [0.84, 0.02, 0.03] },
+      "box": { "min": [0, -0.54, 0], "max": [0.84, 0, 0.03] },
+      "stretch": "Y",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
         { "tags": ["w.worn"], "materials": { "body": "home.mat.sill.worn" } },
         { "tags": ["w.broken"], "materials": { "body": "home.mat.sill.worn" } }
       ],
-      "model": "windows/home/sill_narrow",
-      "depth": 0.12
+      "model": "windows/home/sill_narrow"
     },
     "home.window.1x2.middle.sill": {
       "kind": "OpeningPart",
-      "description": "Inner window sill of the middle of a joined row; its ends are cut flat, so that sills side by side look like one: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
+      "description": "Inner window sill of the middle of a joined row; its ends are cut flat, so that sills side by side look like one: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0, -0.1, 0], "max": [1.0, 0.02, 0.03] },
+      "box": { "min": [0, -0.54, 0], "max": [1.0, 0, 0.03] },
+      "stretch": "Y",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
         { "tags": ["w.worn"], "materials": { "body": "home.mat.sill.worn" } },
         { "tags": ["w.broken"], "materials": { "body": "home.mat.sill.worn" } }
       ],
-      "model": "windows/home/sill_middle",
-      "depth": 0.12
+      "model": "windows/home/sill_middle"
     },
     "home.window.2x2": {
       "kind": "Opening",
-      "description": "Large window of a living room with two casements side by side and an upright post between them.",
+      "description": "Fixed frame of a large window of a living room with two casements side by side: a plain frame with an upright post, 6 cm wide, in the middle. Casements, handles and sill are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.large", "f.living", "f.dining"],
-      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
-        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
-        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn" } }
       ],
       "model": "windows/home/large",
       "fits": { "openings": { "Window": ["Wall"] } },
@@ -1078,31 +1105,83 @@
       "frameProtrusion": 0.02,
       "depth": 0.07,
       "place": "Middle",
-      "components": [{ "asset": "home.window.2x2.sill", "place": "Back" }]
+      "components": [
+        { "asset": "home.window.2x2.casement.left", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.2x2.handle.left", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.2x2.casement.right", "place": "Middle", "anchor": [1, 0], "moves": true },
+        { "asset": "home.window.2x2.handle.right", "place": "Middle", "anchor": [1, 0], "moves": true },
+        { "asset": "home.window.2x2.sill", "place": "Through" }
+      ]
+    },
+    "home.window.2x2.casement.left": {
+      "kind": "OpeningPart",
+      "description": "Casement of the large window at its -X side, opened inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The origin is at the hinges, at its -X side. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [0, 0, 0], "max": [0.72, 0.035, 1.4] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "windows/home/large_casement_left",
+      "depth": 0.035
+    },
+    "home.window.2x2.handle.left": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.6825, -0.045, 0.6], "max": [0.7075, 0, 0.72] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "windows/home/large_handle_left",
+      "depth": 0.045
+    },
+    "home.window.2x2.casement.right": {
+      "kind": "OpeningPart",
+      "description": "Casement of the large window at its +X side, opened inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The origin is at the hinges, at its +X side. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [-0.72, 0, 0], "max": [0, 0.035, 1.4] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "windows/home/large_casement_right",
+      "depth": 0.035
+    },
+    "home.window.2x2.handle.right": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [-0.7075, -0.045, 0.6], "max": [-0.6825, 0, 0.72] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "windows/home/large_handle_right",
+      "depth": 0.045
     },
     "home.window.2x2.sill": {
       "kind": "OpeningPart",
-      "description": "Inner window sill of the large window: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
+      "description": "Inner window sill of the large window: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0, -0.1, 0], "max": [1.7, 0.02, 0.03] },
+      "box": { "min": [0, -0.54, 0], "max": [1.7, 0, 0.03] },
+      "stretch": "Y",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
         { "tags": ["w.worn"], "materials": { "body": "home.mat.sill.worn" } },
         { "tags": ["w.broken"], "materials": { "body": "home.mat.sill.worn" } }
       ],
-      "model": "windows/home/sill_large",
-      "depth": 0.12
+      "model": "windows/home/sill_large"
     },
     "home.window.small": {
       "kind": "Opening",
-      "description": "Small square window for places where no larger one fits: one pane of frosted glass that tilts.",
+      "description": "Fixed frame of a small square window for places where no larger one fits. Its one casement with frosted glass tilts. Casement and handle are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.small"],
-      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
-        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
-        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn" } }
       ],
       "model": "windows/home/small",
       "fits": { "openings": { "Window": ["Wall"] } },
@@ -1110,17 +1189,44 @@
       "frame": { "minU": 0.08, "minV": 0.08, "maxU": 0.08, "maxV": 0.08 },
       "frameProtrusion": 0.02,
       "depth": 0.07,
-      "place": "Middle"
+      "place": "Middle",
+      "components": [
+        { "asset": "home.window.small.casement", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.small.handle", "place": "Middle", "anchor": [0, 0], "moves": true }
+      ]
     },
-    "home.window.high": {
-      "kind": "Opening",
-      "description": "Low, wide window of a bathroom, right under the ceiling: one long pane of frosted glass that tilts.",
-      "tags": ["o.home", "t.window", "t.window.high", "f.bathroom"],
+    "home.window.small.casement": {
+      "kind": "OpeningPart",
+      "description": "Casement of the small window, tilted inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The hinges are along its lower edge, and the origin is at their -X end. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf", "g.tilt"],
+      "box": { "min": [0, 0, 0], "max": [0.6, 0.035, 0.6] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
         { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
         { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "windows/home/small_casement",
+      "depth": 0.035
+    },
+    "home.window.small.handle": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a small base plate, a short neck and a straight lever that lies along the bar when the window is closed. The origin is that of the casement, so that both tilt together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.24, -0.045, 0.5625], "max": [0.36, 0, 0.5875] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "windows/home/small_handle",
+      "depth": 0.045
+    },
+    "home.window.high": {
+      "kind": "Opening",
+      "description": "Fixed frame of a low, wide window of a bathroom, right under the ceiling. Its one long casement with frosted glass tilts. Casement and handle are assets of their own.",
+      "tags": ["o.home", "t.window", "t.window.high", "f.bathroom"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn" } }
       ],
       "model": "windows/home/high",
       "fits": { "openings": { "Window": ["Wall"] } },
@@ -1128,7 +1234,34 @@
       "frame": { "minU": 0.06, "minV": 0.06, "maxU": 0.06, "maxV": 0.06 },
       "frameProtrusion": 0.02,
       "depth": 0.07,
-      "place": "Middle"
+      "place": "Middle",
+      "components": [
+        { "asset": "home.window.high.casement", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.high.handle", "place": "Middle", "anchor": [0, 0], "moves": true }
+      ]
+    },
+    "home.window.high.casement": {
+      "kind": "OpeningPart",
+      "description": "Casement of the window under the ceiling, tilted inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The hinges are along its lower edge, and the origin is at their -X end. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf", "g.tilt"],
+      "box": { "min": [0, 0, 0], "max": [1.2, 0.035, 0.35] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
+        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
+        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "windows/home/high_casement",
+      "depth": 0.035
+    },
+    "home.window.high.handle": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a small base plate, a short neck and a straight lever that lies along the bar when the window is closed. The origin is that of the casement, so that both tilt together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.54, -0.045, 0.3125], "max": [0.66, 0, 0.3375] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "windows/home/high_handle",
+      "depth": 0.045
     },
     "home.dress.curtains": {
       "kind": "Dressing",

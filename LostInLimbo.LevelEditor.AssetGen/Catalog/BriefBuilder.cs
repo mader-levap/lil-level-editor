@@ -172,6 +172,10 @@ public static class BriefBuilder
     if (asset.Variants.Count > 0) notes.Add($"It has {asset.Variants.Count} further look(s) with other materials on the same model.");
     if (asset.InnerBox is { } inner && inner != asset.Box) notes.Add("What is outside of the inner box may be hidden in a wall or slab.");
     if (asset.Light != null) notes.Add("The light isn't part of the model, and may be outside of it. What glows should look as if the light came from it.");
+    if (asset.MaterialSlots.Any(slot => BriefSlotBuilder.IsGlass(asset, slot)))
+      notes.Add(asset.Kind == EnThmAssetKind.Opening
+        ? "The glass isn't part of the model: the editor draws a pane over the clear area, in the middle of the depth."
+        : "The glass isn't part of the model: the editor draws a pane in the middle of the depth, up to 1 cm before the edge of the box. The frame has to hide its edges.");
     if (asset.Kind == EnThmAssetKind.Opening) notes.Add("The model is never scaled. Its outer edge has to be solid, or a gap to the wall shows.");
     return notes;
   }

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
@@ -27,7 +26,7 @@ public sealed record ModelSlotLook(string? SharedUrl, bool MayBeOwn, EnMaterialK
 /// How the model of a piece is drawn. Engine-free: the model itself isn't looked at.
 /// </summary>
 /// <param name="Url">URL of the model.</param>
-/// <param name="Slots">Its slots, in the order of the asset, which is that of the model.</param>
+/// <param name="Slots">Its slots, in the order of the asset, which is that of the model; without glass, which the editor draws itself.</param>
 /// <param name="Box">Box the model has to keep to, before the piece's scale, library axes; null when the catalog doesn't say it, as for a door's frame. Only the asset tool checks the size then.</param>
 public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, PieceBox? Box)
 {
@@ -38,17 +37,15 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
   public const float Tolerance = 0.005f;
 
   /// <summary>
-  /// Whether models are used for an asset. Walls, seams, stairs and ladders are drawn in code, and windows too as long as
-  /// there is no model with glass.
+  /// Whether models are used for an asset. Walls, seams, stairs and ladders are drawn in code.
   /// </summary>
   /// <param name="asset">The asset.</param>
-  /// <returns>True for entities, dressings, and doors with their parts.</returns>
+  /// <returns>True for entities, dressings, and doors and windows with their parts.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="asset"/> is null.</exception>
   public static bool IsUsedFor(ThmAsset asset)
   {
     ArgumentNullException.ThrowIfNull(asset);
-    return asset.Kind is EnThmAssetKind.Entity or EnThmAssetKind.OpeningPart or EnThmAssetKind.Dressing
-      || (asset.Kind == EnThmAssetKind.Opening && asset.MaterialSlots.All(slot => slot.Slot != OpeningPieceReader.GlassSlot));
+    return asset.Kind is EnThmAssetKind.Entity or EnThmAssetKind.Opening or EnThmAssetKind.OpeningPart or EnThmAssetKind.Dressing;
   }
 
   /// <summary>
@@ -85,6 +82,7 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
     var slots = new List<ModelSlotLook>();
     foreach (ThmMaterialSlot slot in asset.MaterialSlots)
     {
+      if (OpeningPieceReader.IsGlass(asset, slot)) continue;
       if (!SlotMaterials.TryResolveSlot(map, piece, asset, slot, out string? key, out problem)) return false;
       string? sharedUrl = null;
       if (catalog.Assets.Materials.TryGetValue(key, out ThmMaterial? material) && material.Params.TryGetValue(MaterialParameter, out string? id)

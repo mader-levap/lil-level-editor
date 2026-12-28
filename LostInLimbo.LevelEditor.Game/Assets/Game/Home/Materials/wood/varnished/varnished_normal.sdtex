@@ -1,0 +1,7 @@
+!Texture
+Id: b92fc10d-b35b-4a5f-bd60-e827ff7ec9c4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/varnished/varnished_normal.png
+Type: !NormalMapTextureType
+    InvertY: false
