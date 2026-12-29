@@ -104,13 +104,14 @@ public sealed class LostInLimboEditor : Game
   }
 
   /// <summary>
-  /// Sets up the window once the game runs, while it is still hidden: title from <see cref="ISystemInfoService"/>,
+  /// Sets up the threads that work on frames, and the window once the game runs, while it is still hidden: title from <see cref="ISystemInfoService"/>,
   /// fixed size (only the Graphics options change it), saved position and window mode. Then shows it; from now on the
   /// window service and the frame rate limiter apply graphics options.
   /// </summary>
   protected override void BeginRun()
   {
     base.BeginRun();
+    FrameThreads.Apply();
     try
     {
       Window.Title = Services.GetService<ISystemInfoService>()?.GetName() ?? SystemInfoService.UnknownValue;

@@ -458,6 +458,46 @@ Starts differ by up to 0.1 ms, and one of them was far off (5.3 ms) without a kn
 - Panes that the editor draws itself, where a model is missing, are only transparent, not blurred.
 - Game Studio opens these materials without problems (checked 2026-12-29), but draws its previews without the blurred image, so frosted glass can't look right there.
 
+## 12. Frozen frames: Stride's threads wait for each other
+
+Draft of an issue for Stride: [STRIDE-ISSUE-THREAD-FREEZE.md](Issues/STRIDE-ISSUE-THREAD-FREEZE.md). Workaround: `Main/FrameThreads.cs`.
+
+- **Symptom:** single frames of about 40 ms while the camera moves, sometimes a freeze of 1 to 7 s. No garbage collection and no new shader in these frames.
+- **Cause:** `RootRenderFeature.GetOrCreateObjectNode` waits in an empty loop for another thread. Stride's workers have the highest priority and the main thread, which does the same work, a normal one. When the main thread is interrupted at the wrong moment, the workers use up the processors and it can't go on.
+- **Workaround, both at startup:** the main thread gets the priority of the workers, and at most 8 threads, or half of the processors, share the work (`Dispatcher.MaxDegreeOfParallelism`).
+
+Measured 2026-12-29 on 16 logical processors, with a fixed camera route through a bathroom with a frosted window, without a frame rate limit, and with three busy programs beside the editor so that the fault shows more often:
+
+| Setup | Flights of 10 to 12 s | Flights with a freeze over 250 ms | Longest frame |
+|---|---|---|---|
+| Stride's defaults | 25 | 12 | 7.0 s |
+| Main thread with the workers' priority | 4 | 0 | 43 ms |
+| At most 8 threads | 5 | 1 | 0.67 s |
+| Both | 5 | 0 | 18 ms |
+
+The usual frame took 8 to 9 ms in all of them. Without the busy programs it is much rarer: mostly single frames of 35 to 70 ms, once 4.8 s.
+
+The editor with the workaround built in, also with the busy programs:
+
+| Settings | Flights of 11 to 16 s | Longest frame |
+|---|---|---|
+| No frame rate limit, shaders loaded | 6 | 18 ms, but one single frame of 100 ms for an unknown reason |
+| 60 fps and vertical sync | 3 | 29 ms |
+
+### Has frosted glass to do with it?
+
+The user noticed the hitches only after frosted glass was added. Measured with the frosted panes hidden, so that the blur didn't run either:
+
+- In turn within one start of the editor, last two starts: 4 of 6 flights froze without frosted glass, 3 of 6 with it. So it freezes without it too.
+- **How often it freezes differs much between starts of the editor**, for an unknown reason: in two starts there was no freeze at all, in others nearly every second flight had one. So compare only within one start, in turn.
+- Not checked: whether lamps make it more likely. The same day, every room of that test level got one. Threads wait for objects that are seen by several views (camera, shadow maps), so more shadow maps could matter.
+
+If hitches return, look first at Stride's profiler (`Profiler.EnableAll()`, `Profiler.Subscribe()`): long `GetOrCreateObjectNode` events on all threads at once are this fault, anything else is a new one.
+
+### Another hitch: new shaders
+
+The first time a combination of lights and material is seen, its shader is compiled: 1.7 s in one case. It is then kept in `Bin/Windows/<Configuration>/cache/`. After each start of the editor, shaders are loaded from there when they are first needed. When several come at once, for example on first sight of a room, a frame takes up to 50 ms. Not checked: how many of them belong to frosted glass.
+
 ## Links
 
 - Stride manual, materials for developers: https://doc.stride3d.net/latest/en/manual/graphics/materials/materials-for-developers.html
