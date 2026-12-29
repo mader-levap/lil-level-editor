@@ -98,12 +98,14 @@ Decide this for each slot before modelling, because texture coordinates depend o
 
 Making a shared material: put the images into its folder in `Resources/`, run `material <material id>`, set `material` in the catalog, and `wear` if one fits (see "How a material wears out"), then run `assets`. In this order, because `check` reports a catalog that names a missing material as an error.
 
-**Glass and other transparent materials** need no images, only numbers in the `params` of the catalog. Here `material` and these numbers have to be in the catalog before you run the command `material`, because it reads them from there:
+**Glass and other transparent materials** need only numbers in the `params` of the catalog, and a normal map if their surface isn't even. Here `material` and these numbers have to be in the catalog before you run the command `material`, because it reads them from there:
 
-- `opacity` says how little shows through, from 0 to 1: 0.3 for clear glass, 0.85 for frosted glass. A material that has it is transparent, casts no shadow and can't be damaged.
+- `opacity` says how little shows through, from 0 to 1: 0.3 for clear glass, 0.7 for frosted glass. A material that has it is transparent, casts no shadow and can't be damaged.
+- `frost` blurs what is behind the glass, from 0 to 1: 0.5 for frosted glass, 0.2 for glass with a pressed pattern. It needs `opacity`. How it works: section 11 of `Docs/Stride/STRIDE-RENDERING.md`.
+- **The normal map of frosted glass also bends what is behind it.** `glass/frosted` has a fine grain (slopes of about 3°), `glass/rippled` has dimples of 1 cm (about 6°, 18° at most). Both are made by `Art/Home/Materials/build-glass-materials.py`. No window uses `glass/rippled` yet.
 - `roughness` is one number from 0 (mirror) to 1, for an even surface without a roughness image. It works for opaque materials too.
 - Materials that share one Stride material can only differ in `color`. Glass with another opacity needs a shared material of its own, such as `glass/clear` and `glass/frosted`.
-- `check` reports wrong numbers, and a material that is transparent although the catalog doesn't say so, or the other way round.
+- `check` reports wrong numbers, a material that is transparent or frosted although the catalog doesn't say so, or the other way round, and an `opacity` or `frost` that differs between material and catalog. Change such a number in both places: the tool sets it only when it creates the material.
 
 ## Wear and degeneration
 

@@ -39,7 +39,7 @@ public sealed class AssetsCommand : ICommand
     // One catalog after the other: each may add lines to the same package file.
     foreach (AssetCatalog catalog in context.Catalogs())
     {
-      IReadOnlyList<AssetChange> changes = planner.Plan(catalog.Models, catalog.SharedMaterials.Select(material => material.Location));
+      IReadOnlyList<AssetChange> changes = planner.Plan(catalog.Models, catalog.WithNumbers(catalog.SharedMaterials.Select(material => material.Location)));
       context.Apply(changes, line.Has(DryRun));
       count += changes.Count;
     }

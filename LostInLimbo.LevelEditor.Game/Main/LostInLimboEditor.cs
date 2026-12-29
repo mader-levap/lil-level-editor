@@ -60,6 +60,9 @@ public sealed class LostInLimboEditor : Game
   /// <summary>Whether Gum has been initialized against the live compositor.</summary>
   private bool _gumInitialized;
 
+  /// <summary>Ambient occlusion of the 3D view; null until the compositor is loaded, which also releases it.</summary>
+  private OcclusionFeature? _occlusion;
+
   /// <summary>Level realization service; holds GPU resources, disposed in <see cref="Destroy"/>.</summary>
   private LevelRealService? _levelRealService;
 
@@ -198,8 +201,8 @@ public sealed class LostInLimboEditor : Game
     // Resolves the scene system, graphics device and content manager itself on first use (not registered yet here).
     _levelRealService = new LevelRealService(Services);
     Services.AddService<ILevelRealService>(_levelRealService);
-    // Post effects of the 3D view. The compositor isn't loaded yet; UiMain sets the saved effects once the UI is built.
-    var renderingEffects = new RenderingEffectsService(() => SceneSystem.GraphicsCompositor?.Game);
+    // Effects of the 3D view. The compositor isn't loaded yet; UiMain sets the saved effects once the UI is built.
+    var renderingEffects = new RenderingEffectsService(() => _occlusion?.Effect);
     Services.AddService<IRenderingEffectsService>(renderingEffects);
     // Daylight, darkbox or bloodbox; UiMain sets the saved choice, too.
     var sceneLighting = new SceneLightingService(() => SceneSystem.SceneInstance?.RootScene, () => SceneSystem.GraphicsCompositor?.Game);
@@ -306,6 +309,14 @@ public sealed class LostInLimboEditor : Game
   {
     if (_gumInitialized) return;
     if (SceneSystem.GraphicsCompositor?.Game is null) return;
+
+    // In this order: frosted glass shows a blurred image that has the ambient occlusion already.
+    if (PostEffectsFinder.FindTransparentStage(SceneSystem.GraphicsCompositor.Game) is { } transparentStage)
+    {
+      _occlusion = new OcclusionFeature(transparentStage);
+      SceneSystem.GraphicsCompositor.RenderFeatures.Add(_occlusion);
+      SceneSystem.GraphicsCompositor.RenderFeatures.Add(new BackdropBlurFeature(transparentStage));
+    }
 
 #if DEBUG
     // Pictures for the world inspection, with and without the UI: one copy before Gum's renderer, one after it.

@@ -100,7 +100,7 @@ internal sealed class TestRepo : IDisposable
   public IReadOnlyList<AssetChange> PlanAssets()
   {
     AssetCatalog catalog = Catalog();
-    return new AssetPlanner(Paths).Plan(catalog.Models, catalog.SharedMaterials.Select(material => material.Location));
+    return new AssetPlanner(Paths).Plan(catalog.Models, catalog.WithNumbers(catalog.SharedMaterials.Select(material => material.Location)));
   }
 
   /// <summary>

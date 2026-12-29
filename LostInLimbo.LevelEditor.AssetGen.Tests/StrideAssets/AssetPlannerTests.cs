@@ -297,13 +297,46 @@ public class AssetPlannerTests
     Assert.Contains("GlossinessMap: !ComputeFloat Value: 0.4 ", text);
     Assert.DoesNotContain(WearLine, text);
     MaterialAssetInfo info = AssetReader.ReadMaterial(place.AssetFile);
-    Assert.Equal((true, true, false), (info.IsTransparent, info.IsTintable, info.LacksWear));
+    Assert.Equal((true, 0.85f, false, true, false), (info.IsTransparent, info.Opacity, info.IsFrosted, info.IsTintable, info.LacksWear));
 
     // Assert: The slots.
     string[] slots = Squeezed(repo.Paths.AssetFile(TestRepo.Chair)).Split("Name: ")[1..];
     Assert.Equal(["frame", "glass"], slots.Select(slot => slot.Split(' ')[0]));
     Assert.Equal([false, true], slots.Select(slot => slot.Contains("IsShadowCaster: false")));
     Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>
+  /// Frosted glass blurs with the number of the catalog, also when the catalog says so only after the material was made. A number that
+  /// was set in Game Studio stays.
+  /// </summary>
+  /// <param name="isNewMaterial">Whether the catalog says so before the material is made.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Plan_MaterialWithFrost_Blurs(bool isNewMaterial)
+  {
+    // Arrange
+    ThmAssets clear = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("glass"))).With((MaterialNumbers.OpacityParameter, "0.7"));
+    ThmAssets frosted = clear.With((MaterialNumbers.FrostParameter, "0.4"));
+    using var repo = new TestRepo(isNewMaterial ? frosted : clear);
+    string file = repo.Paths.SharedMaterial(TestRepo.Wood).AssetFile;
+    CreateWood(repo);
+    MaterialAssetInfo before = AssetReader.ReadMaterial(file);
+
+    // Act
+    repo.SetCatalog(frosted);
+    repo.UpdateAssets();
+
+    // Assert: It blurs, and is the same material otherwise.
+    Assert.Equal(isNewMaterial, before.IsFrosted);
+    Assert.Equal(before with { IsFrosted = true, Frost = 0.4f }, AssetReader.ReadMaterial(file));
+    Assert.Contains("Emissive: !FrostFeature Frost: !ComputeFloat Value: 0.4 ", Squeezed(file));
+
+    // Act, Assert: Another number stays.
+    TestRepo.Replace(file, "Value: 0.4", "Value: 0.6");
+    Assert.Empty(repo.PlanAssets());
+    Assert.Equal(0.6f, AssetReader.ReadMaterial(file).Frost);
   }
 
   /// <summary>Glow and damage take the same place in a material. An image for glow wins, also when it is added later.</summary>

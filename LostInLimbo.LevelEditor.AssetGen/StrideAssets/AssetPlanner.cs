@@ -33,19 +33,19 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// Works out what models need.
   /// </summary>
   /// <param name="models">Models that the catalog names; those without an exported file are left out.</param>
-  /// <param name="materials">Shared materials that the catalog names; those without a Stride material are left out.</param>
+  /// <param name="materials">Shared materials that the catalog names, with what it says about them in numbers; those without a Stride material are left out.</param>
   /// <returns>Changes; empty when everything is as it should be.</returns>
   /// <exception cref="AssetGenException">A file can't be read.</exception>
-  public IReadOnlyList<AssetChange> Plan(IEnumerable<CatalogModel> models, IEnumerable<AssetLocation> materials)
+  public IReadOnlyList<AssetChange> Plan(IEnumerable<CatalogModel> models, IEnumerable<(AssetLocation Location, MaterialNumbers Numbers)> materials)
   {
     ArgumentNullException.ThrowIfNull(models);
     ArgumentNullException.ThrowIfNull(materials);
 
     var changes = new List<AssetChange>();
     var roots = new List<AssetReference>();
-    foreach (AssetLocation material in materials)
+    foreach ((AssetLocation material, MaterialNumbers numbers) in materials)
     {
-      if (File.Exists(paths.AssetFile(material))) roots.Add(new AssetReference(CompleteMaterial(paths.SharedMaterial(material), changes), material.Url));
+      if (File.Exists(paths.AssetFile(material))) roots.Add(new AssetReference(CompleteMaterial(paths.SharedMaterial(material), numbers, changes), material.Url));
     }
     foreach (CatalogModel model in models)
     {
@@ -59,7 +59,7 @@ public sealed class AssetPlanner(RepoPaths paths)
 
   /// <summary>
   /// Makes the first version of a shared material: rather matt, not metal, with the images that are there for it, tintable, and able to
-  /// be damaged unless it glows or is transparent.
+  /// be damaged unless it glows or is transparent. Frosted glass blurs what is behind it.
   /// </summary>
   /// <param name="material">Material.</param>
   /// <param name="numbers">What the catalog says about it in numbers.</param>
@@ -180,7 +180,7 @@ public sealed class AssetPlanner(RepoPaths paths)
     if (File.Exists(place.AssetFile))
     {
       // Shared materials are completed on their own, and only once.
-      id = place.IsShared ? Read<MaterialAsset>(place.AssetFile).Asset.Id : CompleteMaterial(place, changes);
+      id = place.IsShared ? Read<MaterialAsset>(place.AssetFile).Asset.Id : CompleteMaterial(place, slot.Numbers, changes);
     }
     else if (!place.IsShared && place.Images.Any(image => File.Exists(image.File))) id = CreateMaterial(place, slot.Numbers, changes);
     else return null;
@@ -215,7 +215,7 @@ public sealed class AssetPlanner(RepoPaths paths)
         Specular = reflection,
         SpecularModel = SurfaceMaps.CreateSpecularModel(reflection),
         Occlusion = OcclusionOf(place, changes),
-        Emissive = GlowOf(place, changes) ?? (numbers.IsTransparent ? null : WearOf(place)),
+        Emissive = GlowOf(place, changes) ?? (numbers.IsTransparent ? FrostOf(numbers) : WearOf(place)),
         Transparency = numbers.Opacity is { } opacity ? SurfaceMaps.CreateTransparency(opacity) : null,
       },
     };
@@ -224,13 +224,15 @@ public sealed class AssetPlanner(RepoPaths paths)
   }
 
   /// <summary>
-  /// Adds what an existing material lacks: textures of its images, its maps, and that it can be damaged, if it is shared and opaque.
+  /// Adds what an existing material lacks: textures of its images, its maps, and that it can be damaged, if it is shared and opaque,
+  /// or that it blurs what is behind it, if the catalog says so.
   /// What was set in Game Studio stays; only numbers for metalness and roughness give way to a map.
   /// </summary>
   /// <param name="place">Its files.</param>
+  /// <param name="numbers">What the catalog says about it in numbers.</param>
   /// <param name="changes">Gets the changes, if there are any.</param>
   /// <returns>Id of the material.</returns>
-  private AssetId CompleteMaterial(MaterialPlace place, List<AssetChange> changes)
+  private AssetId CompleteMaterial(MaterialPlace place, MaterialNumbers numbers, List<AssetChange> changes)
   {
     AssetLoadResult<MaterialAsset> loaded = Read<MaterialAsset>(place.AssetFile);
     if (PlanTexture(place.Color, new ColorTextureType()) is { } color) changes.Add(color.Change);
@@ -275,6 +277,11 @@ public sealed class AssetPlanner(RepoPaths paths)
     {
       attributes.Emissive = wear;
       added.Add("wear and corruption");
+    }
+    if (attributes.Emissive == null && attributes.Transparency != null && FrostOf(numbers) is { } frost)
+    {
+      attributes.Emissive = frost;
+      added.Add(MaterialNumbers.FrostParameter);
     }
     if (added.Count > 0)
       changes.Add(new AssetChange(place.AssetFile, $"gets {string.Join(", ", added)}", StrideFiles.Write(place.AssetFile, loaded.Asset, loaded.YamlMetadata)));
@@ -333,6 +340,13 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// <param name="place">Files of the material.</param>
   /// <returns>Part; null for the material of a single model: its images are laid out for that model, and damage needs coordinates in meters.</returns>
   private static WearFeature? WearOf(MaterialPlace place) => place.IsShared ? new WearFeature() : null;
+
+  /// <summary>
+  /// Makes the part of a transparent material that blurs what is behind it. It takes the place of the glow, too.
+  /// </summary>
+  /// <param name="numbers">What the catalog says about it in numbers.</param>
+  /// <returns>Part; null when the catalog wants no blur.</returns>
+  private static FrostFeature? FrostOf(MaterialNumbers numbers) => numbers.Frost is { } frost ? new FrostFeature { Frost = new ComputeFloat(frost) } : null;
 
   #endregion
 

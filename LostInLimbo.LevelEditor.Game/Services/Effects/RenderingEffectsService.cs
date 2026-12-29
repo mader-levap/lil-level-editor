@@ -1,11 +1,10 @@
 using System;
-using Stride.Rendering.Compositing;
 using Stride.Rendering.Images;
 
 namespace LostInLimbo.LevelEditor.Services.Effects;
 
 /// <summary>
-/// Switches the effects applied to the finished image of the 3D view.
+/// Switches the effects applied to the image of the 3D view.
 /// </summary>
 public interface IRenderingEffectsService
 {
@@ -17,11 +16,11 @@ public interface IRenderingEffectsService
 }
 
 /// <summary>
-/// Default <see cref="IRenderingEffectsService"/>: sets the post effects of the graphics compositor.
+/// Default <see cref="IRenderingEffectsService"/>: sets the effect of <see cref="OcclusionFeature"/>.
 /// </summary>
 /// <remarks>
-/// The compositor asset stays as it is, so nothing is applied before <see cref="Effects"/> is set for the first time. Values not set
-/// here are those of the asset, which are Stride's defaults. Game thread only.
+/// Nothing is applied before <see cref="Effects"/> is set for the first time. Values not set here are Stride's defaults. The ambient
+/// occlusion among the compositor's post effects stays off: it would come after glass is drawn. Game thread only.
 /// </remarks>
 public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffectsService
 {
@@ -31,26 +30,26 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
   /// </summary>
   private const float OcclusionIntensity = 0.1f;
 
-  /// <summary>Returns the compositor's root renderer; null while there is none.</summary>
-  private readonly Func<ISceneRenderer?> _getRenderer;
+  /// <summary>Returns the ambient occlusion of the 3D view; null while there is none.</summary>
+  private readonly Func<AmbientOcclusion?> _getOcclusion;
 
   /// <summary>Backing field of <see cref="Effects"/>.</summary>
   private RenderingEffects _effects = RenderingEffects.Default;
 
-  /// <summary>Whether <see cref="_effects"/> was applied to the compositor.</summary>
+  /// <summary>Whether <see cref="_effects"/> was applied.</summary>
   private bool _isApplied;
 
-  /// <summary>Whether missing post effects were reported.</summary>
+  /// <summary>Whether a missing effect was reported.</summary>
   private bool _isMissingReported;
 
   /// <summary>
   /// Creates the service.
   /// </summary>
-  /// <param name="getRenderer">Returns the compositor's root renderer, null while there is none. Called when effects are set.</param>
-  /// <exception cref="ArgumentNullException"><paramref name="getRenderer"/> is null.</exception>
-  public RenderingEffectsService(Func<ISceneRenderer?> getRenderer)
+  /// <param name="getOcclusion">Returns the ambient occlusion of the 3D view, null while there is none. Called when effects are set.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="getOcclusion"/> is null.</exception>
+  public RenderingEffectsService(Func<AmbientOcclusion?> getOcclusion)
   {
-    _getRenderer = getRenderer ?? throw new ArgumentNullException(nameof(getRenderer));
+    _getOcclusion = getOcclusion ?? throw new ArgumentNullException(nameof(getOcclusion));
   }
 
   /// <inheritdoc />
@@ -67,18 +66,18 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
   }
 
   /// <summary>
-  /// Passes the effects on to the compositor. Without post effects only the first attempt is reported; the next change tries again.
+  /// Passes the effects on. Without an effect to set, only the first attempt is reported; the next change tries again.
   /// </summary>
   private void Apply()
   {
-    if (PostEffectsFinder.Find(_getRenderer()) is not { } postEffects)
+    if (_getOcclusion() is not { } occlusion)
     {
-      if (!_isMissingReported) Log.Warning("The graphics compositor has no post effects, so rendering effects can't be switched.");
+      if (!_isMissingReported) Log.Warning("The graphics compositor draws no transparent things, so rendering effects can't be switched.");
       _isMissingReported = true;
       return;
     }
-    postEffects.AmbientOcclusion.ParamIntensity = OcclusionIntensity;
-    postEffects.AmbientOcclusion.Enabled = _effects.ScreenSpaceAmbientOcclusion;
+    occlusion.ParamIntensity = OcclusionIntensity;
+    occlusion.Enabled = _effects.ScreenSpaceAmbientOcclusion;
     _isApplied = true;
   }
 }

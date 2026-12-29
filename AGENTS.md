@@ -44,7 +44,7 @@ lil-level-editor/
 │  └ Resources/                           - Raw imported files, usually binary (textures, sounds, meshes etc).
 │     └ Game/                             - Images drawn in the 3D level and the theme catalogs (`<folder>/Catalog/`), loaded directly as PNG and JSON files (not Stride assets).
 │  └ Services/                            - Services.
-│     ├ Effects/                          - Effects on the finished 3D image (screen-space ambient occlusion), set on the compositor from code.
+│     ├ Effects/                          - Effects on the 3D image before glass is drawn (screen-space ambient occlusion, blur for frosted glass), added to the compositor from code.
 │     ├ LevelGen/                         - Generation runs, what they start with (StartForm), and the theme catalogs for new levels (ThemeCatalogs lists them with their builders, the first is the default).
 │     ├ LevelReal/                        - Level realization: turns the generated world into entities.
 │     │  ├ General/                       - The service: syncing, partial redraws, debug overlay, camera framing, choice of realizer.

@@ -1,0 +1,91 @@
+/// <summary>
+/// Shows what is behind a transparent surface blurred, the more the farther away it is. Runs after the lighting (see FrostFeature).
+/// </summary>
+/// <remarks>
+/// It draws the finished pixel, also what is behind the glass, and makes the surface opaque. So other transparent things behind it
+/// don't show: the blurred image has only opaque ones.
+/// </remarks>
+shader FrostedGlass : IMaterialSurfacePixel, MaterialPixelShadingStream, PositionStream4, Transformation
+{
+    // How much it blurs, 0 to 1.
+    compose ComputeColor frostMap;
+
+    // Image of everything opaque: each level half as large and twice as blurred, with the distance from the camera (m) in alpha.
+    rgroup PerView.Backdrop
+    {
+        stage Texture2D BackdropImage;
+    }
+
+    stage SamplerState BackdropSampler
+    {
+        Filter = MIN_MAG_MIP_LINEAR;
+        AddressU = Clamp;
+        AddressV = Clamp;
+    };
+
+    // How far light spreads at the highest frost: tangent of the angle.
+    static const float WidestSpread = 0.35f;
+
+    // How far relief bends the view, as a share of its slope. That of glass is its refraction, 1.5, less 1.
+    static const float Bending = 0.5f;
+
+    // Width of the blur in the first level, in pixels of the screen; twice as much in each further one.
+    static const float FirstBlur = 2.6f;
+
+    // Level from which the distance is read: soft enough that no outlines show, and still close to the place.
+    static const float DistanceLevel = 3.0f;
+
+    // Place on the image of a point in the world.
+    float2 PlaceOf(float3 position)
+    {
+        float4 projected = mul(float4(position, 1.0f), ViewProjection);
+        return projected.xy / projected.w * float2(0.5f, -0.5f) + 0.5f;
+    }
+
+    // One level, without the edges of its pixels: sixteen of them in four samples (cubic B-spline).
+    float4 SmoothLevel(float2 place, float level)
+    {
+        float width, height, levels;
+        BackdropImage.GetDimensions((uint)level, width, height, levels);
+        float2 size = float2(width, height);
+        float2 at = place * size - 0.5f;
+        float2 first = floor(at);
+        float2 t = at - first;
+        float2 w0 = (1.0f - t) * (1.0f - t) * (1.0f - t) / 6.0f;
+        float2 w1 = (4.0f - 6.0f * t * t + 3.0f * t * t * t) / 6.0f;
+        float2 w3 = t * t * t / 6.0f;
+        float2 w2 = 1.0f - w0 - w1 - w3;
+        float2 low = (first - 0.5f + w1 / (w0 + w1)) / size;
+        float2 high = (first + 1.5f + w3 / (w2 + w3)) / size;
+        float2 share = w2 + w3;
+        return lerp(lerp(BackdropImage.SampleLevel(BackdropSampler, low, level), BackdropImage.SampleLevel(BackdropSampler, float2(high.x, low.y), level), share.x),
+                    lerp(BackdropImage.SampleLevel(BackdropSampler, float2(low.x, high.y), level), BackdropImage.SampleLevel(BackdropSampler, high, level), share.x), share.y);
+    }
+
+    override void Compute()
+    {
+        float3 position = streams.PositionWS.xyz;
+        float distance = max(-mul(float4(position, 1.0f), View).z, 0.001f);
+        float behind = max(SmoothLevel(PlaceOf(position), DistanceLevel).a - distance, 0.0f);
+
+        // Where the view goes on behind the glass.
+        float3 toSurface = position - Eye.xyz;
+        float3 flat = normalize(streams.meshNormalWS);
+        if (dot(flat, toSurface) > 0.0f) flat = -flat;
+        float3 beyond = position + behind * (toSurface / distance + Bending * (streams.normalWS - flat));
+
+        float width, height, levels;
+        BackdropImage.GetDimensions(0, width, height, levels);
+        float spread = WidestSpread * saturate(frostMap.Compute().r) * behind / (distance + behind);
+        float blur = spread * Projection[1][1] * height; // The image is half as high as the screen, and so is the unit of the projection.
+        float level = clamp(log2(max(blur, 0.001f) / FirstBlur), 0.0f, levels - 1.0f);
+        float2 place = PlaceOf(beyond);
+        float lower = floor(level);
+        float3 color = lerp(SmoothLevel(place, lower), SmoothLevel(place, min(lower + 1.0f, levels - 1.0f)), level - lower).rgb;
+
+        float opacity = streams.matDiffuseSpecularAlphaBlend.r;
+        streams.shadingColor += color * streams.matAlphaBlendColor * (1.0f - opacity);
+        // Read before; what comes after makes the transparency of the pixel from it.
+        streams.matDiffuseSpecularAlphaBlend = 1.0f;
+    }
+};

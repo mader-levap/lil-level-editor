@@ -123,7 +123,7 @@ public static class BriefText
   /// <param name="color">Color; null when it has none.</param>
   /// <param name="shared">Id of its shared material; null when it names none.</param>
   /// <param name="wear">How it wears out; null when it doesn't say.</param>
-  /// <param name="numbers">Opacity and roughness, as far as it has them.</param>
+  /// <param name="numbers">Opacity, roughness and frost, as far as it has them.</param>
   /// <param name="description">What it looks like; null when nobody wrote it.</param>
   /// <returns>Text.</returns>
   private static string Material(string key, string? color, string? shared, string? wear, MaterialNumbers numbers, string? description) =>
@@ -131,6 +131,7 @@ public static class BriefText
     + (wear != null ? $", wears out as {wear}" : string.Empty)
     + (numbers.Opacity is { } opacity ? FormattableString.Invariant($", opacity {opacity}") : string.Empty)
     + (numbers.Roughness is { } roughness ? FormattableString.Invariant($", roughness {roughness}") : string.Empty)
+    + (numbers.Frost is { } frost ? FormattableString.Invariant($", frost {frost}") : string.Empty)
     + (description != null ? $": {description}" : string.Empty);
 
   /// <summary>

@@ -3,6 +3,14 @@ Id: f277717e-ea3a-41e8-bcee-61c91ba7f262
 SerializedVersion: {Stride: 2.0.0.0}
 Tags: []
 Attributes:
+    Surface: !MaterialNormalMapFeature
+        NormalMap: !ComputeTextureColor
+            Texture: 4d791300-35a4-46c7-afe5-af5e36c3bf9c:Game/Home/Materials/glass/frosted/frosted_normal
+            FallbackValue:
+                Value: {R: 1.0, G: 1.0, B: 1.0, A: 1.0}
+            Scale: {X: 1.0, Y: 1.0}
+            Offset: {X: 0.0, Y: 0.0}
+            Swizzle: null
     MicroSurface: !MaterialGlossinessMapFeature
         GlossinessMap: !ComputeFloat
             Value: 0.4
@@ -18,9 +26,12 @@ Attributes:
         Visibility: !MaterialSpecularMicrofacetVisibilitySmithSchlickGGX {}
         NormalDistribution: !MaterialSpecularMicrofacetNormalDistributionGGX {}
         Environment: !MaterialSpecularMicrofacetEnvironmentGGXLUT {}
+    Emissive: !FrostFeature
+        Frost: !ComputeFloat
+            Value: 0.5
     Transparency: !MaterialTransparencyBlendFeature
         Alpha: !ComputeFloat
-            Value: 0.85
+            Value: 0.7
         Tint: !ComputeColor
             Value: {R: 1.0, G: 1.0, B: 1.0, A: 1.0}
         DitheredShadows: true

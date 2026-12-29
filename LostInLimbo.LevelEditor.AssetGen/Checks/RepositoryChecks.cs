@@ -206,7 +206,7 @@ public sealed class RepositoryChecks
           if (Try(() => AssetReader.ReadMaterial(place.AssetFile), out string? problem) is { } material)
           {
             CheckHasMaps(place, material);
-            CheckTransparency(place.AssetFile, material, slot.Numbers);
+            CheckGlass(place.AssetFile, material, slot.Numbers);
           }
           else Error(place.AssetFile, problem!);
         }
@@ -252,7 +252,7 @@ public sealed class RepositoryChecks
       if (!asset.IsTintable) Error(file, "It can't be tinted. Its diffuse color has to be a plain color, or a texture times a plain color.");
       if (asset.LacksWear) Error(file, "The editor can't damage it. The command \"assets\" adds what it needs for that.");
       CheckHasMaps(_paths.SharedMaterial(material), asset);
-      CheckTransparency(file, asset, _catalog.NumbersOf(material));
+      CheckGlass(file, asset, _catalog.NumbersOf(material));
       CheckIsRoot(file, asset.Id, material);
     }
 
@@ -260,17 +260,39 @@ public sealed class RepositoryChecks
   }
 
   /// <summary>
-  /// Checks that a material is transparent exactly if the catalog says so. Otherwise simple shapes would look different from models.
+  /// Checks that a material is transparent and frosted exactly as the catalog says. Otherwise simple shapes would look different from
+  /// models, and nobody would notice that a number was changed in only one place.
   /// </summary>
   /// <param name="file">File of the material.</param>
   /// <param name="material">Material.</param>
   /// <param name="numbers">What the catalog says about it.</param>
-  private void CheckTransparency(string file, MaterialAssetInfo material, MaterialNumbers numbers)
+  private void CheckGlass(string file, MaterialAssetInfo material, MaterialNumbers numbers)
   {
     if (numbers.IsTransparent && !material.IsTransparent)
       Error(file, $"It is opaque, but the catalog gives it an {MaterialNumbers.OpacityParameter}. Set its transparency in Game Studio, or delete it and let the tool create it again.");
     if (!numbers.IsTransparent && material.IsTransparent)
       Error(file, $"It is transparent, but the catalog gives it no {MaterialNumbers.OpacityParameter}.");
+    CheckNumber(file, MaterialNumbers.OpacityParameter, numbers.Opacity, material.Opacity);
+    // The rest makes no sense before it is transparent.
+    if (!numbers.IsTransparent || !material.IsTransparent) return;
+    if (numbers.Frost != null && !material.IsFrosted)
+      Error(file, $"It shows sharply what is behind it, but the catalog gives it {MaterialNumbers.FrostParameter}. The command \"assets\" corrects it if the material doesn't glow.");
+    if (numbers.Frost == null && material.IsFrosted) Error(file, $"It blurs what is behind it, but the catalog gives it no {MaterialNumbers.FrostParameter}.");
+    CheckNumber(file, MaterialNumbers.FrostParameter, numbers.Frost, material.Frost);
+  }
+
+  /// <summary>
+  /// Checks that a material has the number that the catalog says.
+  /// </summary>
+  /// <param name="file">File of the material.</param>
+  /// <param name="name">What the number is.</param>
+  /// <param name="wanted">Number of the catalog; null when it has none.</param>
+  /// <param name="actual">Number of the material; null when it has none, or something else instead of a number.</param>
+  private void CheckNumber(string file, string name, float? wanted, float? actual)
+  {
+    const float tolerance = 0.001f;
+    if (wanted is { } right && actual is { } number && MathF.Abs(right - number) > tolerance)
+      Error(file, FormattableString.Invariant($"Its {name} is {number:0.###}, but the catalog says {right:0.###}. Change one of them; Game Studio can change the material."));
   }
 
   /// <summary>

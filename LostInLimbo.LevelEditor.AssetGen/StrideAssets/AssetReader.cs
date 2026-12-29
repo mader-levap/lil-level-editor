@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using Stride.Assets.Materials;
 using Stride.Assets.Models;
 using Stride.Assets.Textures;
@@ -56,11 +57,15 @@ public static class AssetReader
     bool hasNormalMap = attributes.Surface is MaterialNormalMapFeature, hasOcclusionMap = SurfaceMaps.HasOcclusionMap(attributes.Occlusion);
     bool hasSpecularMap = SurfaceMaps.HasSpecularMap(attributes.Specular), hasMetalMap = SurfaceMaps.HasMetalMap(attributes.Specular);
     bool hasRoughnessMap = SurfaceMaps.HasRoughnessMap(attributes.MicroSurface), hasEmissiveMap = SurfaceMaps.HasEmissiveMap(attributes.Emissive);
+    var frost = attributes.Emissive as FrostFeature;
     return new MaterialAssetInfo(
       asset.Id.ToString(), isTintable,
       isTextured || hasNormalMap || hasSpecularMap || hasMetalMap || hasRoughnessMap || hasOcclusionMap || hasEmissiveMap,
       hasNormalMap, hasSpecularMap, hasMetalMap, hasRoughnessMap, hasOcclusionMap, hasEmissiveMap, isTransparent,
+      Number((attributes.Transparency as MaterialTransparencyBlendFeature)?.Alpha), frost != null, Number(frost?.Frost),
       attributes.Emissive == null && !isTransparent);
+
+    static float? Number(IComputeScalar? value) => (value as ComputeFloat)?.Value;
   }
 
   /// <summary>

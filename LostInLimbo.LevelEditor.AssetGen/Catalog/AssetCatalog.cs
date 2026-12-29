@@ -142,7 +142,15 @@ public sealed class AssetCatalog
     SharedMaterials.Where(entry => entry.Location == material).Select(entry => MaterialNumbers.Read(_materials[entry.Keys[0]]).Numbers).FirstOrDefault() ?? MaterialNumbers.None;
 
   /// <summary>
-  /// Finds opacity and roughness that are no numbers, or that differ although the Stride material is the same: only the color can.
+  /// Adds to shared materials what the catalog says about them in numbers.
+  /// </summary>
+  /// <param name="materials">Shared materials.</param>
+  /// <returns>The same materials with their numbers.</returns>
+  public IEnumerable<(AssetLocation Location, MaterialNumbers Numbers)> WithNumbers(IEnumerable<AssetLocation> materials) =>
+    materials.Select(material => (material, NumbersOf(material)));
+
+  /// <summary>
+  /// Finds opacity, roughness and frost that are wrong, or that differ although the Stride material is the same: only the color can.
   /// </summary>
   /// <returns>Problems.</returns>
   private IEnumerable<string> FindWrongNumbers()
@@ -151,7 +159,7 @@ public sealed class AssetCatalog
       foreach (string problem in MaterialNumbers.Read(_materials[key]).Problems) yield return $"materials/{key}: {problem}";
     foreach ((AssetLocation location, IReadOnlyList<string> keys) in SharedMaterials)
       if (keys.Select(key => MaterialNumbers.Read(_materials[key]).Numbers).Distinct().Count() > 1)
-        yield return $"{string.Join(", ", keys)} name the same material \"{location.Id}\", but have different numbers for {MaterialNumbers.OpacityParameter} or {MaterialNumbers.RoughnessParameter}.";
+        yield return $"{string.Join(", ", keys)} name the same material \"{location.Id}\", but have different numbers for {MaterialNumbers.OpacityParameter}, {MaterialNumbers.RoughnessParameter} or {MaterialNumbers.FrostParameter}.";
   }
 
   /// <summary>

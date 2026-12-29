@@ -25,6 +25,7 @@
   <ItemGroup>
     <Compile Include="..\LostInLimbo.LevelEditor.Game\Services\LevelReal\Shell\TintedEnvironment.cs" Link="StrideAssets\Shared\TintedEnvironment.cs" />
     <Compile Include="..\LostInLimbo.LevelEditor.Game\Services\LevelReal\Shell\WearFeature.cs" Link="StrideAssets\Shared\WearFeature.cs" />
+    <Compile Include="..\LostInLimbo.LevelEditor.Game\Services\LevelReal\Shell\FrostFeature.cs" Link="StrideAssets\Shared\FrostFeature.cs" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,7 @@
+!Texture
+Id: dbe2bbbf-8258-4a5f-a56e-13b24c905beb
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/glass/rippled/rippled_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

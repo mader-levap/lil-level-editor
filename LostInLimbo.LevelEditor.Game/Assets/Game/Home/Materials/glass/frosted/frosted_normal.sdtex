@@ -1,0 +1,7 @@
+!Texture
+Id: 4d791300-35a4-46c7-afe5-af5e36c3bf9c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/glass/frosted/frosted_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

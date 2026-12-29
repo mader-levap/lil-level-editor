@@ -53,7 +53,7 @@ public sealed class ExportCommand : ICommand
       if (Export(context, model)) exported.Add(model);
     if (exported.Count == 0) return false;
 
-    context.Apply(new AssetPlanner(context.Paths).Plan(exported, SharedMaterialsOf(catalog, exported)));
+    context.Apply(new AssetPlanner(context.Paths).Plan(exported, catalog.WithNumbers(SharedMaterialsOf(catalog, exported))));
     bool isClean = context.Show(RepositoryChecks.CheckModels(context.Paths, catalog, exported));
     return isClean && exported.Count == models.Count;
   }

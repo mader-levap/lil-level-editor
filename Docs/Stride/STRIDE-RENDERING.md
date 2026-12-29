@@ -338,7 +338,7 @@ All of it is real code since P7: `LevelMaterials.GetTextured` builds the materia
 ### Ambient occlusion
 
 - **Map:** `MaterialOcclusionMapFeature`, with `CavityMap = null`. It dims the ambient light and the skybox, and lamps and the sun only with `DirectLightingFactor` above 0.
-- **Screen space:** `PostProcessingEffects.AmbientOcclusion.Enabled`, in the forward renderer's post effects. It can be set from code at run time, without touching the compositor asset. Gum wraps the asset's renderer in a collection of its own, so search for the `ForwardRenderer`.
+- **Screen space:** we draw it ourselves before the glass, with Stride's effect (`OcclusionFeature`, section 11). Stride's own switch is `PostProcessingEffects.AmbientOcclusion.Enabled`, in the forward renderer's post effects. That comes after the glass, so we leave it off. It can be set from code at run time, without touching the compositor asset. Gum wraps the asset's renderer in a collection of its own, so search for the `ForwardRenderer`.
 - Its default values fit rooms (intensity 0.2, radius 1, projection scale 0.5). An intensity of 0.6 gives black bands along edges.
 - **It is stronger around vertical edges than around horizontal ones** on wide images, so corners between walls get darker than those at floors and ceilings. This is a bug in Stride: the shader measures its sampling disc as a share of the image's width and height. We wait for a fix ([draft of the issue](Issues/STRIDE-ISSUE-SSAO-ASPECT.md)) and use an intensity of 0.1 meanwhile (`RenderingEffectsService`). None of the effect's settings helps, since they scale both directions alike.
 - It costs 0.4 to 1 ms and 20 MB at 1920 × 1080, and 0.1 ms with `TempSize = Size0612`, which is a little softer.
@@ -412,6 +412,51 @@ At first the patterns showed as rows on a wall 5 m away. Three things were tried
 ### Known weak points
 
 - Wet flesh reflects the sky indoors and gets pale at flat angles, as section 9 says about floors.
+
+## 11. Drawing between opaque and transparent things: frosted glass
+
+Frosted glass shows a blurred image of what is behind it. Shaders `BackdropStart`, `BackdropBlur` and `FrostedGlass` (`Assets/Shaders/`), classes `BeforeGlassFeature`, `OcclusionFeature`, `BackdropBlurFeature` and `BackdropLevels` (`Services/Effects/`) and `FrostFeature` (`Services/LevelReal/Shell/`).
+
+### The hook
+
+- **`RootRenderFeature.Draw(context, view, viewStage)` is called for every render feature before the objects of a stage are drawn**, whether it has objects or not. So a feature without objects can work on the image right before the transparent stage. It is added from code (`GraphicsCompositor.RenderFeatures.Add`), and the compositor asset stays as it is. Features run in the order in which they were added.
+- The depth of everything opaque comes through `BindPerViewShaderResource("Depth", view, texture)`, which Stride calls right before.
+- **A texture gets into the mesh shaders the same way:** declare it in the shader as `rgroup PerView.Backdrop { stage Texture2D BackdropImage; }`, and call `BindPerViewShaderResource("Backdrop", view, texture)` on the other render features.
+- Afterwards the image has to go back to `BarrierLayout.RenderTarget`, and the depth to `DepthStencilRead`, because Stride binds it read-only for glass.
+- **An image can't be read and written at once, not even different levels of it.** So the blur goes back and forth between two textures, as in Stride's `LocalReflections`.
+
+### The glass
+
+- **`context.AddShading(this)` runs a feature after the lighting.** `FrostFeature` sits in the `Emissive` slot like `WearFeature`, but adds the blurred image to the lit color and sets the alpha to 1. The sharp image behind it is then gone.
+- The images have the distance from the camera in alpha. The blur grows with `frost` and with the distance between the pane and what is behind it. The distance is blurred too, or outlines of near things would show.
+- The normal map bends the view, so relief distorts what is behind the pane. It needs no refraction pass.
+- Enlarging a small image with bilinear samples shows its pixels. A cubic B-spline (four samples) doesn't.
+- `FrostFeature.IsIn` recognizes such a material by its parameters. `BackdropBlurFeature` does nothing while none is in view.
+
+### Ambient occlusion comes before the glass
+
+Stride draws it among the post effects, from the depth of the opaque things. So sharp dark corners of the room showed on top of the frosted pane. `OcclusionFeature` draws the same effect earlier. The blur then contains it, and clear glass shows it only as strongly as the rest of what is behind.
+
+### Cost
+
+Measured at 1920 × 1080, no FPS cap. Three starts of the editor with and without all of the above, in turn; median of each:
+
+| Camera | before | after |
+|---|---|---|
+| window not in view | 3.47 ms | 3.55 ms |
+| 3.4 m from the pane | 3.43 ms | 3.56 ms |
+| 0.7 m from the pane | 3.05 ms | 3.24 ms |
+| the pane fills the image | 2.51 ms | 2.84 ms |
+
+Starts differ by up to 0.1 ms, and one of them was far off (5.3 ms) without a known reason.
+
+### Limits
+
+- **Other transparent things behind frosted glass disappear**, such as clear panes, a second frosted pane and boxes of the debug overlay: the blurred image has only opaque things.
+- Things in front of the pane can leave a soft halo on it, because the blur doesn't know that they are in front.
+- Sunlight still passes unscattered, and glass casts no shadow.
+- Panes that the editor draws itself, where a model is missing, are only transparent, not blurred.
+- Game Studio opens these materials without problems (checked 2026-12-29), but draws its previews without the blurred image, so frosted glass can't look right there.
 
 ## Links
 

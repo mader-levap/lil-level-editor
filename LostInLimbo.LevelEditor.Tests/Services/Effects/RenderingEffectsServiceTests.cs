@@ -1,12 +1,11 @@
 using LostInLimbo.LevelEditor.Services.Effects;
 using Stride.Core.Diagnostics;
-using Stride.Rendering.Compositing;
 using Stride.Rendering.Images;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.Effects;
 
 /// <summary>
-/// Headless tests for <see cref="RenderingEffectsService"/>, with a compositor's renderers that never draw.
+/// Headless tests for <see cref="RenderingEffectsService"/>, with an effect that never draws.
 /// </summary>
 public sealed class RenderingEffectsServiceTests
 {
@@ -14,12 +13,12 @@ public sealed class RenderingEffectsServiceTests
   private static readonly RenderingEffects OcclusionOff = new() { ScreenSpaceAmbientOcclusion = false };
 
   /// <summary>
-  /// A new service has every effect on, but doesn't touch the compositor yet, which may not be loaded.
+  /// A new service has every effect on, but doesn't ask for the effect yet: the compositor may not be loaded.
   /// </summary>
   [Fact]
-  public void NewService_AllOn_DoesNotAskForRenderer()
+  public void NewService_AllOn_DoesNotAskForEffect()
   {
-    // Arrange + Act: A service that counts how often it asks for the renderer.
+    // Arrange + Act: A service that counts how often it asks for the effect.
     int calls = 0;
     var service = new RenderingEffectsService(() => { calls++; return null; });
 
@@ -30,20 +29,20 @@ public sealed class RenderingEffectsServiceTests
   }
 
   /// <summary>
-  /// The first value is applied even if it equals the default, since the compositor asset has the effect off.
+  /// The first value is applied even if it equals the default, since the effect is off at first.
   /// </summary>
   [Fact]
   public void Effects_SetToDefaultFirst_IsApplied()
   {
-    // Arrange: Post effects with the effect off, as in the asset.
-    PostProcessingEffects postEffects = CreatePostEffects();
-    var service = new RenderingEffectsService(() => new ForwardRenderer { PostEffects = postEffects });
+    // Arrange: The effect is off, as in OcclusionFeature.
+    var occlusion = new AmbientOcclusion { Enabled = false };
+    var service = new RenderingEffectsService(() => occlusion);
 
     // Act: Set the value the service already has.
     service.Effects = RenderingEffects.Default;
 
     // Assert: Switched on.
-    Assert.True(postEffects.AmbientOcclusion.Enabled, "The first value must reach the post effects.");
+    Assert.True(occlusion.Enabled, "The first value must reach the effect.");
   }
 
   /// <summary>
@@ -52,10 +51,10 @@ public sealed class RenderingEffectsServiceTests
   [Fact]
   public void Effects_Set_HalvesOcclusionStrength()
   {
-    // Arrange: Post effects with Stride's default strength.
-    PostProcessingEffects postEffects = CreatePostEffects();
+    // Arrange: An effect with Stride's default strength.
+    var occlusion = new AmbientOcclusion { Enabled = false };
     float defaultStrength = new AmbientOcclusion().ParamIntensity;
-    var service = new RenderingEffectsService(() => new ForwardRenderer { PostEffects = postEffects });
+    var service = new RenderingEffectsService(() => occlusion);
 
     // Act: Apply, change, apply again, so repeated changes can't halve it again.
     service.Effects = RenderingEffects.Default;
@@ -63,24 +62,24 @@ public sealed class RenderingEffectsServiceTests
     service.Effects = RenderingEffects.Default;
 
     // Assert: Half of the default, although the effect was applied more than once.
-    Assert.Equal(defaultStrength / 2, postEffects.AmbientOcclusion.ParamIntensity, precision: 4);
+    Assert.Equal(defaultStrength / 2, occlusion.ParamIntensity, precision: 4);
   }
 
   /// <summary>
-  /// Every change reaches the post effects; setting an equal value again does nothing.
+  /// Every change reaches the effect; setting an equal value again does nothing.
   /// </summary>
   [Fact]
-  public void Effects_Changed_ReachPostEffectsOncePerChange()
+  public void Effects_Changed_ReachEffectOncePerChange()
   {
     // Arrange: A service that counts how often it applies.
-    PostProcessingEffects postEffects = CreatePostEffects();
+    var occlusion = new AmbientOcclusion { Enabled = false };
     int calls = 0;
-    var service = new RenderingEffectsService(() => { calls++; return new ForwardRenderer { PostEffects = postEffects }; });
+    var service = new RenderingEffectsService(() => { calls++; return occlusion; });
     service.Effects = RenderingEffects.Default;
 
     // Act + Assert: Off.
     service.Effects = OcclusionOff;
-    Assert.False(postEffects.AmbientOcclusion.Enabled, "Off must reach the post effects.");
+    Assert.False(occlusion.Enabled, "Off must reach the effect.");
     Assert.Equal(OcclusionOff, service.Effects);
 
     // Act + Assert: An equal value isn't applied again.
@@ -89,7 +88,7 @@ public sealed class RenderingEffectsServiceTests
 
     // Act + Assert: On again.
     service.Effects = RenderingEffects.Default;
-    Assert.True(postEffects.AmbientOcclusion.Enabled, "On must reach the post effects.");
+    Assert.True(occlusion.Enabled, "On must reach the effect.");
     Assert.Equal(3, calls);
   }
 
@@ -108,25 +107,15 @@ public sealed class RenderingEffectsServiceTests
   }
 
   /// <summary>
-  /// Without post effects the value is kept and one warning is logged, however often it changes. Once there are post effects,
-  /// setting the same value applies it.
+  /// Without the ambient occlusion the value is kept and one warning is logged, however often it changes. Once it is there, setting the
+  /// same value applies it.
   /// </summary>
-  /// <param name="hasRenderers">Whether there are renderers, but none with post effects; false for no renderer at all.</param>
-  [Theory]
-  [InlineData(false)]
-  [InlineData(true)]
-  public void Effects_WithoutPostEffects_KeepsValueWarnsOnceAndTriesAgain(bool hasRenderers)
+  [Fact]
+  public void Effects_WithoutOcclusion_KeepsValueWarnsOnceAndTriesAgain()
   {
-    // Arrange: No post effects at first; count this service's warnings.
-    ISceneRenderer? renderer = null;
-    if (hasRenderers)
-    {
-      var list = new SceneRendererCollection();
-      list.Children.Add(new SceneCameraRenderer());
-      list.Children.Add(new ForwardRenderer { PostEffects = null });
-      renderer = list;
-    }
-    var service = new RenderingEffectsService(() => renderer);
+    // Arrange: No effect at first; count this service's warnings.
+    AmbientOcclusion? occlusion = null;
+    var service = new RenderingEffectsService(() => occlusion);
     int warnings = 0;
     void OnLogged(ILogMessage message)
     {
@@ -149,46 +138,11 @@ public sealed class RenderingEffectsServiceTests
     Assert.Equal(RenderingEffects.Default, service.Effects);
     Assert.Equal(1, warnings);
 
-    // Act: The same value again, now with post effects.
-    PostProcessingEffects postEffects = CreatePostEffects();
-    renderer = new ForwardRenderer { PostEffects = postEffects };
+    // Act: The same value again, now with the effect.
+    occlusion = new AmbientOcclusion { Enabled = false };
     service.Effects = RenderingEffects.Default;
 
     // Assert: Applied.
-    Assert.True(postEffects.AmbientOcclusion.Enabled, "A value that couldn't be applied must be applied when set again.");
-  }
-
-  /// <summary>
-  /// The post effects are found below a camera renderer and in nested collections (as Gum makes them), past renderers without any.
-  /// </summary>
-  [Fact]
-  public void Effects_NestedRenderers_ReachPostEffects()
-  {
-    // Arrange: Collection > [no post effects, camera > collection > forward renderer].
-    PostProcessingEffects postEffects = CreatePostEffects();
-    var inner = new SceneRendererCollection();
-    inner.Children.Add(new ForwardRenderer { PostEffects = postEffects });
-    var outer = new SceneRendererCollection();
-    outer.Children.Add(new ForwardRenderer { PostEffects = null });
-    outer.Children.Add(new SceneCameraRenderer { Child = inner });
-
-    var service = new RenderingEffectsService(() => outer);
-
-    // Act
-    service.Effects = RenderingEffects.Default;
-
-    // Assert: Found and switched on.
-    Assert.True(postEffects.AmbientOcclusion.Enabled, "The nested post effects must be found.");
-  }
-
-  /// <summary>
-  /// Creates post effects with screen-space ambient occlusion off, as in the compositor asset.
-  /// </summary>
-  /// <returns>Post effects.</returns>
-  private static PostProcessingEffects CreatePostEffects()
-  {
-    var postEffects = new PostProcessingEffects();
-    postEffects.AmbientOcclusion.Enabled = false;
-    return postEffects;
+    Assert.True(occlusion.Enabled, "A value that couldn't be applied must be applied when set again.");
   }
 }

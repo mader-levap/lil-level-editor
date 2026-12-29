@@ -1,0 +1,33 @@
+/// <summary>
+/// First step of the blurred image behind frosted glass: halves the finished image of everything opaque, and puts the distance from
+/// the camera into alpha (see BackdropBlurFeature).
+/// </summary>
+/// <remarks>
+/// Texture0: the image (linear, not tone mapped). Texture1: its depth.
+/// </remarks>
+shader BackdropStart : ImageEffectShader
+{
+    // Turns depth into meters (CameraKeys.ZProjectionACalculate).
+    stage float2 DepthToMeters;
+
+    // Distances above this count as this (m). Farther away nothing gets blurrier, and the sky would outweigh everything else.
+    stage float FarthestDistance;
+
+    stage override float4 Shading()
+    {
+        // Brightness counts less the brighter it is, or a lamp a few pixels wide would flicker while the camera moves.
+        float4 sum = 0.0f;
+        float weights = 0.0f;
+        for (int i = 0; i < 4; i++)
+        {
+            float2 at = streams.TexCoord + float2(i % 2 == 0 ? -0.5f : 0.5f, i < 2 ? -0.5f : 0.5f) * Texture0TexelSize;
+            float3 color = Texture0.SampleLevel(PointSampler, at, 0.0f).rgb;
+            float depth = Texture1.SampleLevel(PointSampler, at, 0.0f).x;
+            float distance = min(DepthToMeters.y / (depth - DepthToMeters.x), FarthestDistance);
+            float weight = 1.0f / (1.0f + max(color.r, max(color.g, color.b)));
+            sum += float4(color, distance) * weight;
+            weights += weight;
+        }
+        return sum / weights;
+    }
+};

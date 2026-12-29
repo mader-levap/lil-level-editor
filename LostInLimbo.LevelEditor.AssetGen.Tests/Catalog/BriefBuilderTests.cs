@@ -159,7 +159,7 @@ public class BriefBuilderTests
     Assert.Equal(hasNote, brief.Notes.Any(note => note.Contains("The glass is a flat pane")));
   }
 
-  /// <summary>Opacity and roughness of a material are told, in the text and for the Blender scripts.</summary>
+  /// <summary>Opacity, roughness and frost of a material are told, in the text and for the Blender scripts.</summary>
   [Fact]
   public void Numbers_OfMaterial_AreTold()
   {
@@ -167,12 +167,12 @@ public class BriefBuilderTests
     ThmAssets data = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("glass")));
 
     // Act
-    AssetBrief brief = new AssetCatalog(TestCatalogs.Theme, data.With((MaterialNumbers.OpacityParameter, "0.3"), (MaterialNumbers.RoughnessParameter, "0.1"))).Brief(TestCatalogs.Chair);
+    AssetBrief brief = new AssetCatalog(TestCatalogs.Theme, data.With((MaterialNumbers.OpacityParameter, "0.3"), (MaterialNumbers.RoughnessParameter, "0.1"), (MaterialNumbers.FrostParameter, "0.5"))).Brief(TestCatalogs.Chair);
     AssetBrief opaque = new AssetCatalog(TestCatalogs.Theme, data).Brief(TestCatalogs.Chair);
 
     // Assert
-    Assert.Equal(new MaterialNumbers(0.3f, 0.1f), Assert.Single(brief.Slots).Numbers);
-    Assert.Contains(BriefText.Lines(brief), line => line.Contains("opacity 0.3, roughness 0.1"));
+    Assert.Equal(new MaterialNumbers(0.3f, 0.1f, 0.5f), Assert.Single(brief.Slots).Numbers);
+    Assert.Contains(BriefText.Lines(brief), line => line.Contains("opacity 0.3, roughness 0.1, frost 0.5"));
     Assert.Contains("\"opacity\": 0.3", BriefJson.Write(brief));
     Assert.False(Assert.Single(opaque.Slots).Numbers.IsTransparent);
     Assert.DoesNotContain(BriefText.Lines(opaque), line => line.Contains("opacity"));

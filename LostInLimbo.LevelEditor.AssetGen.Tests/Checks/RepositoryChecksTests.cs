@@ -400,6 +400,40 @@ public class RepositoryChecksTests
     AssertFound(repo, true, Path.GetFileName(file), "It is transparent");
   }
 
+  /// <summary>Frost and opacity have to be those of the catalog, whether the material is shared or not.</summary>
+  /// <param name="isShared">Whether it is shared.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void FrostAndNumbers_AreChecked(bool isShared)
+  {
+    // Arrange: Clear glass.
+    string? shared = isShared ? TestCatalogs.Wood : null;
+    ThmAssets opaque = TestCatalogs.Data(shared, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+    using TestRepo repo = isShared ? Good() : GoodWithOwnMaterial().Repo;
+    string file = repo.Paths.MaterialOf(TestRepo.Chair, "body", shared)!.AssetFile, name = Path.GetFileName(file);
+    repo.SetCatalog(opaque.With((MaterialNumbers.OpacityParameter, "0.3")));
+    File.Delete(file);
+    if (isShared) AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood, repo.Catalog().NumbersOf(TestRepo.Wood)));
+    repo.UpdateAssets();
+
+    // Act, Assert: The catalog has another opacity.
+    repo.SetCatalog(opaque.With((MaterialNumbers.OpacityParameter, "0.7")));
+    AssertFound(repo, true, name, "Its opacity is 0.3, but the catalog says 0.7");
+
+    // Act, Assert: The catalog wants frost, and the command adds it.
+    repo.SetCatalog(opaque.With((MaterialNumbers.OpacityParameter, "0.3"), (MaterialNumbers.FrostParameter, "0.5")));
+    AssertFound(repo, true, name, "shows sharply");
+    repo.UpdateAssets();
+    Assert.DoesNotContain(Check(repo), finding => finding.Subject.EndsWith(".sdmat"));
+
+    // Act, Assert: Another frost, then none.
+    repo.SetCatalog(opaque.With((MaterialNumbers.OpacityParameter, "0.3"), (MaterialNumbers.FrostParameter, "0.8")));
+    AssertFound(repo, true, name, "Its frost is 0.5, but the catalog says 0.8");
+    repo.SetCatalog(opaque.With((MaterialNumbers.OpacityParameter, "0.3")));
+    AssertFound(repo, true, name, "It blurs what is behind it");
+  }
+
   /// <summary>An emissive map that isn't used, or imported in a wrong way.</summary>
   [Fact]
   public void EmissiveMap_IsChecked()

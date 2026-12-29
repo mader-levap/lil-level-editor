@@ -135,6 +135,29 @@ public class AssetCatalogTests
     }
   }
 
+  /// <summary>Frost has to be a number from 0 to 1, and only makes sense for something transparent.</summary>
+  /// <param name="opacity">Opacity; null for none.</param>
+  /// <param name="frost">Frost.</param>
+  /// <param name="problem">Part of the only problem; null for none.</param>
+  [Theory]
+  [InlineData("0.7", "0.5", null)]
+  [InlineData("0.7", "2", "the frost \"2\"")]
+  [InlineData("much", "0.5", "the opacity \"much\"")]
+  [InlineData(null, "0.5", "frost but no opacity")]
+  public void WrongFrost_IsTold(string? opacity, string frost, string? problem)
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).With((MaterialNumbers.FrostParameter, frost));
+    if (opacity != null) data = data.With((MaterialNumbers.OpacityParameter, opacity));
+
+    // Act
+    var catalog = new AssetCatalog(TestCatalogs.Theme, data);
+
+    // Assert
+    if (problem == null) Assert.Empty(catalog.Problems);
+    else Assert.Contains(problem, Assert.Single(catalog.Problems));
+  }
+
   /// <summary>Materials with the same Stride material can only differ in color.</summary>
   [Fact]
   public void DifferentNumbers_OfOneSharedMaterial_AreTold()

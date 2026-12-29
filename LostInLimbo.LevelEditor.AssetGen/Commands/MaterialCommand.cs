@@ -36,7 +36,7 @@ public sealed class MaterialCommand : ICommand
     var material = new AssetLocation(catalog.Theme, EnAssetGroup.Materials, line.Arguments[0]);
     var planner = new AssetPlanner(context.Paths);
     context.Apply(planner.PlanMaterial(material, catalog.NumbersOf(material)));
-    if (catalog.SharedMaterials.Any(entry => entry.Location == material)) context.Apply(planner.Plan([], [material]));
+    if (catalog.SharedMaterials.Any(entry => entry.Location == material)) context.Apply(planner.Plan([], catalog.WithNumbers([material])));
     else context.Output.WriteLine($"No material of the catalog names it yet: set the parameter \"{AssetCatalog.SharedMaterialParameter}\" to \"{material.Id}\", then run \"assets\".");
     return true;
   }

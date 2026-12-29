@@ -44,6 +44,7 @@ RootAssets:
     - 838ee9da-49a8-4e9d-83f7-07b5418620e5:Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing
     - 90a299a1-b8b0-4cb9-bd83-a027d48568b0:Game/Home/Models/windows/home/small/small
     - 9a2a6bd2-9d87-4b05-b968-a1b7136e6e32:Game/Home/Materials/glass/clear/clear
+    - 9d4d6a01-cf2f-4079-8eea-f819235343d5:Game/Home/Materials/glass/rippled/rippled
     - a45f1a08-835e-4453-8d93-e4e161888e21:Game/Home/Models/windows/home/large/large
     - b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
     - b391b35e-7ad9-434f-b0ad-39dd8db9bd14:Game/AdvPlaceholder/Models/windows/debug/middle/middle

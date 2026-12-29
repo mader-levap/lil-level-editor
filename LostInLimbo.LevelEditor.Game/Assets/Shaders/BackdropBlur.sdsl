@@ -1,0 +1,19 @@
+/// <summary>
+/// Blurs an image along one axis, all four channels alike (see BackdropBlurFeature).
+/// </summary>
+shader BackdropBlur : ImageEffectShader
+{
+    // From one sample to the next, in texture coordinates.
+    stage float2 Step;
+
+    stage override float4 Shading()
+    {
+        // Nine values of a bell curve in five samples: the ones between two pixels read both.
+        float4 color = Texture0.SampleLevel(LinearSampler, streams.TexCoord, 0.0f) * 0.2270270270f;
+        color += (Texture0.SampleLevel(LinearSampler, streams.TexCoord + 1.3846153846f * Step, 0.0f)
+                + Texture0.SampleLevel(LinearSampler, streams.TexCoord - 1.3846153846f * Step, 0.0f)) * 0.3162162162f;
+        color += (Texture0.SampleLevel(LinearSampler, streams.TexCoord + 3.2307692308f * Step, 0.0f)
+                + Texture0.SampleLevel(LinearSampler, streams.TexCoord - 3.2307692308f * Step, 0.0f)) * 0.0702702703f;
+        return color;
+    }
+};
