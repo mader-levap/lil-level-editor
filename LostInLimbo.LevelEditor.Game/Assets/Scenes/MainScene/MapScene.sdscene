@@ -89,6 +89,12 @@ Hierarchy:
                         Id: fb74b26d-ed6d-4fd8-8bfe-3026a97f12cb
                         Enabled: false
                         Texture: 358b9c91-2880-4b7a-812a-a97701833981:Scenes/MainScene/Bloodbox texture
+                    fcade586d6ee460f9d77b15405ae5b59: !LightComponent
+                        Id: 89de47f4-666a-4fb5-9b07-01bcaa758d7e
+                        Enabled: false
+                        Type: !LightSkybox
+                            Skybox: 59f78897-f823-409e-8bd4-7068a2305ede:Scenes/MainScene/Bloodbox
+                        Intensity: 0.5
         -   Folder: Extra
             Entity:
                 Id: 7bd4acb7-eb23-4227-8948-9d002f9c7e80

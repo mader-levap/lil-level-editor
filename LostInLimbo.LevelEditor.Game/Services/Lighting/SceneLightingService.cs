@@ -36,7 +36,7 @@ public sealed class SceneLightingService : GameServiceBase, ISceneLightingServic
   /// <summary>Entity with the background of the dark void.</summary>
   public const string DarkEntityName = "Darkbox";
 
-  /// <summary>Entity with the background of the bloody red sky.</summary>
+  /// <summary>Entity with the background of the bloody red sky and its weak red light.</summary>
   public const string BloodEntityName = "Bloodbox";
 
   /// <summary>

@@ -9,6 +9,6 @@ public enum EnSceneLighting
   Daylight,
   /// <summary>Dark void: only the level's own lights, with a fixed exposure.</summary>
   Darkbox,
-  /// <summary>Like <see cref="Darkbox"/>, but under a bloody red sky, which sheds no light.</summary>
+  /// <summary>Like <see cref="Darkbox"/>, but under a bloody red sky, whose weak light tints the level red.</summary>
   Bloodbox,
 }

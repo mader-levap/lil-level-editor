@@ -36,6 +36,9 @@ public sealed class SceneLightingServiceTests
     /// <summary>Background of the bloody red sky, off as in the scene asset.</summary>
     public BackgroundComponent Blood { get; } = new() { Enabled = false };
 
+    /// <summary>Light of the bloody red sky, off as in the scene asset.</summary>
+    public LightComponent BloodLight { get; } = new() { Type = new LightSkybox(), Enabled = false };
+
     /// <summary>A lamp of the level.</summary>
     public LightComponent Lamp { get; } = new() { Type = new LightPoint() };
 
@@ -67,7 +70,7 @@ public sealed class SceneLightingServiceTests
       Scene.Entities.Add(new Entity(SceneLightingService.SkyEntityName) { Sky, SkyLight });
       Scene.Entities.Add(new Entity(SceneLightingService.SunEntityName) { Sun });
       Scene.Entities.Add(new Entity(SceneLightingService.DarkEntityName) { Dark });
-      Scene.Entities.Add(new Entity(SceneLightingService.BloodEntityName) { Blood });
+      Scene.Entities.Add(new Entity(SceneLightingService.BloodEntityName) { Blood, BloodLight });
       var level = new Entity("Level");
       level.AddChild(new Entity("Light") { Lamp });
       Scene.Entities.Add(level);
@@ -228,7 +231,7 @@ public sealed class SceneLightingServiceTests
   }
 
   /// <summary>
-  /// Every scene lighting has exactly its own background, sky light and sun only in daylight, and its exposure, whichever one was
+  /// Every scene lighting has exactly its own background, sky light and sun only in daylight, red light only under the red sky, and its exposure, whichever one was
   /// there before. The lamp stays on.
   /// </summary>
   [Fact]
@@ -256,6 +259,7 @@ public sealed class SceneLightingServiceTests
         // Assert: Backgrounds, lights and exposure of the second one.
         Assert.Equal(to, view.Service.Lighting);
         Assert.Equal(expected[to].Enabled, view.Enabled);
+        Assert.Equal(to == EnSceneLighting.Bloodbox, view.BloodLight.Enabled);
         Assert.Equal(expected[to].Exposure == null, view.Current.AutoExposure);
         if (expected[to].Exposure is { } exposure) Assert.Equal(exposure, view.Current.Exposure);
         else Assert.Same(view.ToneMap, view.Current);

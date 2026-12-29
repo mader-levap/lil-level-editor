@@ -73,8 +73,8 @@ public sealed class ViewTools
     [Description("Name of the realizer that draws the level, one of 'realizers' in view. The level is drawn again. The choice " +
                  "is remembered for the level's theme catalog.")] string? realizer = null,
     [Description("Whether screen-space ambient occlusion darkens corners.")] bool? screenSpaceAo = null,
-    [Description("What surrounds the level: Daylight (sky and sun), Darkbox (a dark void) or Bloodbox (a bloody red sky). In the last two " +
-                 "only the level's own lights shine.")] string? sceneLighting = null,
+    [Description("What surrounds the level: Daylight (sky and sun), Darkbox (a dark void, where only the level's own lights " +
+                 "shine) or Bloodbox (like Darkbox, but a bloody red sky tints everything slightly red).")] string? sceneLighting = null,
     [Description("Hides everything of the level from this height up, for example to look into a room from above: a Z cell coordinate within " +
                  "'heightRange' in view, or 'all' to hide nothing. What starts below it is shown whole, such as a door. A room with its floor at 0 " +
                  "and 3 cells high loses its ceiling at 3, and at 2 the upper third of its walls as well. Hidden lamps give no light. The " +
