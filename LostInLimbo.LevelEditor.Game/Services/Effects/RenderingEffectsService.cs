@@ -1,10 +1,11 @@
 using System;
+using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 using Stride.Rendering.Images;
 
 namespace LostInLimbo.LevelEditor.Services.Effects;
 
 /// <summary>
-/// Switches the effects applied to the image of the 3D view.
+/// Switches the effects with which the 3D view is drawn.
 /// </summary>
 public interface IRenderingEffectsService
 {
@@ -16,7 +17,7 @@ public interface IRenderingEffectsService
 }
 
 /// <summary>
-/// Default <see cref="IRenderingEffectsService"/>: sets the effect of <see cref="OcclusionFeature"/>.
+/// Default <see cref="IRenderingEffectsService"/>: switches <see cref="OcclusionFeature"/> and <see cref="LampShadowMaps"/>.
 /// </summary>
 /// <remarks>
 /// Nothing is applied before <see cref="Effects"/> is set for the first time. Values not set here are Stride's defaults. The ambient
@@ -33,6 +34,9 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
   /// <summary>Returns the ambient occlusion of the 3D view; null while there is none.</summary>
   private readonly Func<AmbientOcclusion?> _getOcclusion;
 
+  /// <summary>Returns what shares out the room for the shadows of lamps; null while there is none.</summary>
+  private readonly Func<LampShadowMaps?> _getLampShadows;
+
   /// <summary>Backing field of <see cref="Effects"/>.</summary>
   private RenderingEffects _effects = RenderingEffects.Default;
 
@@ -46,10 +50,12 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
   /// Creates the service.
   /// </summary>
   /// <param name="getOcclusion">Returns the ambient occlusion of the 3D view, null while there is none. Called when effects are set.</param>
-  /// <exception cref="ArgumentNullException"><paramref name="getOcclusion"/> is null.</exception>
-  public RenderingEffectsService(Func<AmbientOcclusion?> getOcclusion)
+  /// <param name="getLampShadows">Returns what shares out the room for the shadows of lamps, null while there is none. Called when effects are set.</param>
+  /// <exception cref="ArgumentNullException">A function is null.</exception>
+  public RenderingEffectsService(Func<AmbientOcclusion?> getOcclusion, Func<LampShadowMaps?> getLampShadows)
   {
     _getOcclusion = getOcclusion ?? throw new ArgumentNullException(nameof(getOcclusion));
+    _getLampShadows = getLampShadows ?? throw new ArgumentNullException(nameof(getLampShadows));
   }
 
   /// <inheritdoc />
@@ -66,18 +72,24 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
   }
 
   /// <summary>
-  /// Passes the effects on. Without an effect to set, only the first attempt is reported; the next change tries again.
+  /// Passes the effects on. Those that are there are set, whatever else is missing; the next change tries again.
+  /// Only the first attempt without one is reported.
   /// </summary>
   private void Apply()
   {
-    if (_getOcclusion() is not { } occlusion)
+    AmbientOcclusion? occlusion = _getOcclusion();
+    if (occlusion != null)
     {
-      if (!_isMissingReported) Log.Warning("The graphics compositor draws no transparent things, so rendering effects can't be switched.");
-      _isMissingReported = true;
-      return;
+      occlusion.ParamIntensity = OcclusionIntensity;
+      occlusion.Enabled = _effects.ScreenSpaceAmbientOcclusion;
     }
-    occlusion.ParamIntensity = OcclusionIntensity;
-    occlusion.Enabled = _effects.ScreenSpaceAmbientOcclusion;
-    _isApplied = true;
+
+    LampShadowMaps? lampShadows = _getLampShadows();
+    if (lampShadows != null) lampShadows.IsOn = _effects.NearLampShadowsFirst;
+
+    _isApplied = occlusion != null && lampShadows != null;
+    if (_isApplied || _isMissingReported) return;
+    Log.Warning("The graphics compositor draws no transparent things or no shadows of lamps, so not all rendering effects can be switched.");
+    _isMissingReported = true;
   }
 }

@@ -97,13 +97,14 @@ public sealed class UiStateSettingsTests
   /// Rendering effects survive capture and restore, on and off.
   /// </summary>
   /// <param name="occlusion">Screen-space ambient occlusion.</param>
+  /// <param name="nearLamps">Shadows of near lamps first.</param>
   [Theory]
-  [InlineData(true)]
-  [InlineData(false)]
-  public void CaptureThenRestore_KeepsRenderingEffects(bool occlusion)
+  [InlineData(true, false)]
+  [InlineData(false, true)]
+  public void CaptureThenRestore_KeepsRenderingEffects(bool occlusion, bool nearLamps)
   {
     // Arrange: Effects to save.
-    var effects = new RenderingEffects { ScreenSpaceAmbientOcclusion = occlusion };
+    var effects = new RenderingEffects { ScreenSpaceAmbientOcclusion = occlusion, NearLampShadowsFirst = nearLamps };
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default,

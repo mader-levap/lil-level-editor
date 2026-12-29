@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using LostInLimbo.LevelEditor.Extra.Inspect.Data;
+using LostInLimbo.LevelEditor.Services.Effects;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Lighting;
@@ -27,11 +28,11 @@ public sealed class InspectView : IInspectArea
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
     InspectRoute.Read(ViewRoute, "What the 3D view shows: debug overlay and its parts, theme catalog of the level, realizer and those to choose from, " +
-                                 "screen-space AO, scene lighting, height above which the level is hidden, how damaged the level is shown (wear, corruption, 0 to 1, and whether they are the level's own; their unevenness and the sizes of their patterns), " +
+                                 "screen-space AO, whether near lamps get shadows first, scene lighting, height above which the level is hidden, how damaged the level is shown (wear, corruption, 0 to 1, and whether they are the level's own; their unevenness and the sizes of their patterns), " +
                                  "and why no level is shown (problem), if so."),
     InspectRoute.Change(SetViewRoute, $"Changes what the 3D view shows. What isn't given stays. Answers like '{ViewRoute}'.",
                         EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "collisions", "pois",
-                        "realizer", "screenSpaceAo", "sceneLighting", "height", "wearFromLevel", "wear", "corruption", "corruptionSet",
+                        "realizer", "screenSpaceAo", "nearLampShadowsFirst", "sceneLighting", "height", "wearFromLevel", "wear", "corruption", "corruptionSet",
                         "wearUnevenness", "wearScaleWalls", "wearScaleModels"),
   ];
 
@@ -95,7 +96,12 @@ public sealed class InspectView : IInspectArea
       Pois = request.Bool("pois", parts.Pois),
     };
     string realizer = ReadRealizer(request);
-    bool screenSpaceAo = request.Bool("screenSpaceAo", _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion);
+    RenderingEffects effects = _host.RenderingEffects.Effects;
+    effects = effects with
+    {
+      ScreenSpaceAmbientOcclusion = request.Bool("screenSpaceAo", effects.ScreenSpaceAmbientOcclusion),
+      NearLampShadowsFirst = request.Bool("nearLampShadowsFirst", effects.NearLampShadowsFirst),
+    };
     EnSceneLighting sceneLighting = request.Choice<EnSceneLighting>("sceneLighting") ?? _host.SceneLighting.Lighting;
     int? height = ReadHeight(request);
     LevelWear wear = ReadWear(request);
@@ -103,7 +109,7 @@ public sealed class InspectView : IInspectArea
     level.DebugOverlayVisible = debugOverlay;
     level.DebugOverlayParts = parts;
     level.SelectedRealizer = realizer;
-    _host.RenderingEffects.Effects = _host.RenderingEffects.Effects with { ScreenSpaceAmbientOcclusion = screenSpaceAo };
+    _host.RenderingEffects.Effects = effects;
     _host.SceneLighting.Lighting = sceneLighting;
     level.HeightLimit = height;
     level.Wear = wear;
@@ -189,7 +195,7 @@ public sealed class InspectView : IInspectArea
     return new DatInspectView(
       level.DebugOverlayVisible, level.DebugOverlayParts.ChunkBorders, level.DebugOverlayParts.Areas, level.DebugOverlayParts.Reservations,
       level.DebugOverlayParts.Collisions, level.DebugOverlayParts.Pois, level.SelectedRealizer,
-      _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.SceneLighting.Lighting,
+      _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.RenderingEffects.Effects.NearLampShadowsFirst, _host.SceneLighting.Lighting,
       HeightText(level.HeightLimit), HeightText(level.ShownHeightLimit),
       level.Heights is { } heights ? new DatInspectHeightRange(heights.LowestLimit, heights.HighestLimit) : null,
       wear.IsFromLevel, wear.Wear, wear.Corruption, wear.CorruptionSet, [.. WearSets.Corruptions.Select(set => set.Name)],

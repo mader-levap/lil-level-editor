@@ -504,7 +504,8 @@ public sealed class EditorSettingsSerializerTests
     const string json = """{ "settingsVersion": 1, "ui": { "debugOverlayVisible": true } }""";
 
     // Act + Assert: On.
-    Assert.True(EditorSettingsSerializer.Deserialize(json).Ui.ScreenSpaceAmbientOcclusion);
+    DatUiSettings ui = EditorSettingsSerializer.Deserialize(json).Ui;
+    Assert.Equal((true, true), (ui.ScreenSpaceAmbientOcclusion, ui.NearLampShadowsFirst));
   }
 
   /// <summary>
@@ -514,13 +515,13 @@ public sealed class EditorSettingsSerializerTests
   public void SerializeThenDeserialize_RenderingEffectsOff_Kept()
   {
     // Arrange
-    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { ScreenSpaceAmbientOcclusion = false } };
+    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { ScreenSpaceAmbientOcclusion = false, NearLampShadowsFirst = false } };
 
     // Act: Write, then read.
     DatEditorSettings result = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(settings));
 
     // Assert: Still off.
-    Assert.False(result.Ui.ScreenSpaceAmbientOcclusion);
+    Assert.Equal((false, false), (result.Ui.ScreenSpaceAmbientOcclusion, result.Ui.NearLampShadowsFirst));
   }
 
   /// <summary>

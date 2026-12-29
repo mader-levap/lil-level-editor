@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
@@ -37,27 +38,6 @@ public sealed class PlaceholderRealizer : ILevelRealizer
 
   /// <summary>Part of a spot light's cone, from its middle, that is fully lit; the light fades toward the edge.</summary>
   private const float FullyLitShare = 0.8f;
-
-  /// <summary>
-  /// Largest size of a lamp's shadow map. Stride makes it smaller when the light covers little of the screen.
-  /// </summary>
-  private const LightShadowMapSize ShadowSize = LightShadowMapSize.Medium;
-
-  /// <summary>
-  /// How far a surface is moved along its normal before it is compared with a lamp's shadow map, in units of about 0.5 mm and
-  /// less the straighter the light falls on it. Stride's default of 10 leaves stripes on walls a lamp shines along; much more
-  /// draws thin lines where two sides of a cube map meet.
-  /// </summary>
-  private const float ShadowNormalOffset = 40.0f;
-
-  /// <summary>How far a surface is moved toward a point light before it is compared with its shadow map, meters.</summary>
-  private const float PointShadowBias = 0.03f;
-
-  /// <summary>
-  /// The same for a spot light, where Stride takes it from the projected depth: in units of its near plane, 1 cm. So this
-  /// moves a surface by 1 % of its distance; Stride's default of 0.01 loses the shadows of things past half the way.
-  /// </summary>
-  private const float SpotShadowBias = 0.0001f;
 
   /// <summary>Problems with shapes already reported for the level shown, so each is logged once and not for every piece.</summary>
   private readonly HashSet<string> _reportedProblems = [];
@@ -445,14 +425,9 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   {
     var color = new ColorRgbProvider(light.Color.ToColor3());
     ILight type = light.Cone is { } cone
-      ? new LightSpot { Range = light.Range, AngleInner = cone.Angle * FullyLitShare, AngleOuter = cone.Angle, Color = color, Shadow = new LightStandardShadowMap() }
-      : new LightPoint { Radius = light.Range, Color = color, Shadow = new LightPointShadowMap { Type = LightPointShadowMapType.CubeMap } };
-    LightShadowMap shadow = ((IDirectLight)type).Shadow;
-    shadow.Enabled = light.CastsShadows;
-    shadow.Size = ShadowSize;
-    shadow.Filter = new LightShadowMapFilterTypePcf { FilterSize = LightShadowMapFilterTypePcfSize.Filter3x3 };
-    shadow.BiasParameters.DepthBias = light.Cone == null ? PointShadowBias : SpotShadowBias;
-    shadow.BiasParameters.NormalOffsetScale = ShadowNormalOffset;
+      ? new LightSpot { Range = light.Range, AngleInner = cone.Angle * FullyLitShare, AngleOuter = cone.Angle, Color = color, Shadow = LampShadows.OfSpot() }
+      : new LightPoint { Radius = light.Range, Color = color, Shadow = LampShadows.OfPoint() };
+    ((IDirectLight)type).Shadow.Enabled = light.CastsShadows;
     var entity = new Entity(name) { new LightComponent { Type = type, Intensity = light.Intensity } };
     entity.Transform.Position = light.Position;
     if (light.Cone != null) entity.Transform.Rotation = Orientation.FromTo(LightProcessor.DefaultDirection, light.Cone.Direction);

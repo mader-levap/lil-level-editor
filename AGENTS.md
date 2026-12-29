@@ -51,6 +51,7 @@ lil-level-editor/
 │     │  ├ Conversion/                    - Level data to Stride coordinates and layouts; no graphics device needed.
 │     │  ├ Realizers/                     - What each piece looks like, one folder per realizer; LevelRealizers lists them (the first that draws the level's catalog is the default).
 │     │  └ Shell/                         - Shared meshes, materials, textures and instance buffers, and models that are Stride assets.
+│     ├ Lighting/                         - What surrounds and lights the level (scene lighting), and the lamps' shadows with a fixed number of places in the shaders (`Lamps/`), added to the compositor from code.
 │     └ Maps/                             - Map files (`.lilmap`, the library's binary world format): import and export.
 │  └ Ui/                                  - All scripts related to user interface.
 ├ LostInLimbo.LevelEditor.Mcp/            - MCP server (stdio) forwarding tool calls to the editor's inspection endpoint.

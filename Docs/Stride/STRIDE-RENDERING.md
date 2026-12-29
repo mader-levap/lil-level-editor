@@ -114,9 +114,11 @@ new LightComponent { Type = new LightAmbient { Color = new ColorRgbProvider(Colo
   - Point lights need `LightPointShadowMapType.CubeMap`. The other type, `DualParaboloid`, bends straight edges, which shows on large walls with few vertices.
   - **`NormalOffsetScale` 40** instead of 10. The unit is 2 / 4096 m, so the default moves a surface by 5 mm at most, while a texel of the map covers about 12 mm at 3 m: walls that a lamp shines along get stripes. From about 60 on, thin dark lines appear where two sides of the cube meet. The wider filters (5×5, 7×7) need more offset, so the filter is 3×3.
   - **`DepthBias` has another unit for each kind of light.** For a cube map it is in meters (0.03 is used). For a spot light it is subtracted from the projected depth, whose near plane is fixed at 1 cm: a bias `b` makes a surface at distance `d` lit unless something is closer to the light than `d · 0.01 / (0.01 + b)`. The default of 0.01 thus loses all shadows of things past half the way. 0.0001 is used, which is 1 % of the distance.
-  - **All shadow maps share one texture of 4096².** At `Medium`, a side has at most 512², less when the light covers little of the screen. Besides the sun's cascades, about 8 point lights in view fit at full size. Lights that find no room shine without shadows. Lights out of view take none.
+  - **All shadow maps share one texture of 4096².** At `Medium`, a side has at most 512², less when the light covers little of the screen. Besides the sun's cascades, about 8 point lights in view fit at full size. Lights that find no room shine without shadows, so through walls. Lights out of view take none.
+  - **The nearest lamps get room first** (`Services/Lighting/Lamps/`: `LampShadowMaps`, `ShadowRoom`). Stride goes by the order of the lights in the scene, so the lamp in front of the camera could be without a shadow. Now lamps are sorted by distance; when the room runs out, shadow maps are halved from the farthest lamp on, at most to 128², while the nearest lamps keep full size in half of the room. At most 64 maps are drawn for lamps (6 for a ceiling lamp, 1 for a halogen); lamps past that have no shadows. It can be switched off at any time in the list of the ball button ("Near lamp shadows first"), and then all is as Stride does it.
   - A lamp's body casts no shadows, as its bulb often lies inside it. Pieces that aren't entities keep casting them; a light inside the box of such an asset casts none (`LightReader`).
-  - Cost, measured at 1920 × 1080 in one room: 0.4 to 0.8 ms per frame for each lamp. Size, filter and bias make no difference.
+  - Cost, measured at 1920 × 1080 in one room: 0.4 to 0.8 ms per frame for each lamp. Size, filter and bias make no difference. Measured again on 2026-12-29 with 32 ceiling lamps and 20 halogens: the usual frame takes 4.8 ms with 1 shadow map, 9.5 with 48, 14.6 with 96 and 28 with all 212, so about 0.1 ms for each map. That is why their number is limited.
+  - In `Home_tests` (about 29 lamps in view), the usual frame takes 11.8 instead of 9.9 ms in daylight, as more lamps have shadows, and 11.2 instead of 10.8 ms in the dark void. At most 3 of the farthest lamps have none.
 - The compositor already has `LightClusteredPointSpotGroupRenderer` and the point, spot and ambient renderers. A room-sized number of lamps needs no change.
 - **Scene lighting:** the scene's sky light and sun are on in daylight and off in the dark void (Darkbox) and under the bloody red sky (Bloodbox). In the void only the level's lamps and its weak ambient light are left; the red sky has a weak sky light of its own. `SceneLightingService` (`Services/Lighting/`) switches them, together with the background and the exposure.
 - **Switching a background:** Stride draws the first enabled `BackgroundComponent` it finds, so of several in a scene only one may be enabled.
@@ -528,7 +530,32 @@ If hitches return, look first at Stride's profiler (`Profiler.EnableAll()`, `Pro
 
 ### Another hitch: new shaders
 
-The first time a combination of lights and material is seen, its shader is compiled: 1.7 s in one case. It is then kept in `Bin/Windows/<Configuration>/cache/`. After each start of the editor, shaders are loaded from there when they are first needed. When several come at once, for example on first sight of a room, a frame takes up to 50 ms. Not checked: how many of them belong to frosted glass.
+The first time a material is seen, its shader is compiled: 1.7 s in one case. It is then kept in `Bin/Windows/<Configuration>/cache/`. After each start of the editor, shaders are loaded from there when they are first needed. When several come at once, a frame takes longer.
+
+**Each number of lamps in view had shaders of its own.** Found after the first halogen lamps, the first spot lights at all, were added: freezes of 0.7 to 2.5 s, each in a frame in which about ten new shaders arrived, one for every material in view.
+
+- **Cause:** Stride writes the number of lights with shadows in view into the shader (`LightShaderGroupDynamic.ComputeLightCount`): the exact number, not rounded as for lights without shadows. Point and spot lights are counted apart, so every pair of numbers is another set of shaders for all materials. Walls don't matter, as every lamp in the camera's cone counts.
+- **Fix:** `Services/Lighting/Lamps/`. `LampLightRenderer` takes the lamps before Stride's own renderers do and always gives the shader 16 places for point and 32 for spot lights, also when there is no lamp in view. The shader stops at the real number, so empty places cost little. When more lamps reach one object, those farthest from the camera are left out.
+- **All lamps of a kind need the same shadow filter** (`LampShadows`), or they fall back to Stride's own groups and their changing numbers.
+- **No room for a shadow map:** all shadow maps share one texture of 4096 × 4096, of which the sun takes a quarter in daylight. Lamps that get no room formed one more group with changing numbers. They now go to the clustered renderer, whose shaders don't depend on the number. Which lamps get room: see section 3.
+
+Two traps:
+
+- **The lamps must come after the sun in the list of light renderers.** With them before it, a wall lost light that doesn't come from the lamps. The reason was not looked for.
+- **A group of point lights without shadows must not be the last one in the shader.** Stride then writes 4 bytes past the end of its buffer (the size in C# has padding that the one in the shader lacks) and crashes in `ParameterCollection.UpdateLayout`.
+
+Measured 2026-12-29, without a frame rate limit, all with the same route through the test level (10 rooms, 20 halogens). Shaders were compiled already in the flights with the fix:
+
+| | Flights of 20 to 25 s | Usual frame | Longest frame | Frozen in all, per flight | New shaders, per flight |
+|---|---|---|---|---|---|
+| Before, daylight | 4 | 9.9 to 10.4 ms | 1.0 to 2.5 s | 2.0 to 4.7 s | 17 to 157 |
+| Before, dark void | 1 | 10.8 ms | 1.3 s | 2.2 s | 20 |
+| Fixed, daylight | 1 | 9.8 ms | 25 ms | 0 | 0 |
+| Fixed, dark void | 1 | 10.9 ms | 14 ms | 0 | 0 |
+
+Pictures from 7 places in all three scene lightings are the same as before.
+
+What is left: the first sight of a material still loads its shader, and the first start after a change of shaders compiles them all.
 
 ## Links
 

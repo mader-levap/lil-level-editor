@@ -345,5 +345,7 @@ public sealed class GumViewToolbar
   [
     new("Screen-space AO", () => _renderingEffects.Effects.ScreenSpaceAmbientOcclusion,
         on => _renderingEffects.Effects = _renderingEffects.Effects with { ScreenSpaceAmbientOcclusion = on }),
+    new("Near lamp shadows first", () => _renderingEffects.Effects.NearLampShadowsFirst,
+        on => _renderingEffects.Effects = _renderingEffects.Effects with { NearLampShadowsFirst = on }),
   ];
 }

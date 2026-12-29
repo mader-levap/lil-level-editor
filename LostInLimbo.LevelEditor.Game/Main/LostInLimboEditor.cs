@@ -15,6 +15,7 @@ using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Lighting;
+using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Options;
 using LostInLimbo.LevelEditor.Services.Options.Data;
@@ -62,6 +63,9 @@ public sealed class LostInLimboEditor : Game
 
   /// <summary>Ambient occlusion of the 3D view; null until the compositor is loaded, which also releases it.</summary>
   private OcclusionFeature? _occlusion;
+
+  /// <summary>Shares out the room for the shadows of lamps; null until the compositor is loaded.</summary>
+  private LampShadowMaps? _lampShadows;
 
   /// <summary>Level realization service; holds GPU resources, disposed in <see cref="Destroy"/>.</summary>
   private LevelRealService? _levelRealService;
@@ -203,7 +207,7 @@ public sealed class LostInLimboEditor : Game
     _levelRealService = new LevelRealService(Services);
     Services.AddService<ILevelRealService>(_levelRealService);
     // Effects of the 3D view. The compositor isn't loaded yet; UiMain sets the saved effects once the UI is built.
-    var renderingEffects = new RenderingEffectsService(() => _occlusion?.Effect);
+    var renderingEffects = new RenderingEffectsService(() => _occlusion?.Effect, () => _lampShadows);
     Services.AddService<IRenderingEffectsService>(renderingEffects);
     // Daylight, darkbox or bloodbox; UiMain sets the saved choice, too.
     var sceneLighting = new SceneLightingService(() => SceneSystem.SceneInstance?.RootScene, () => SceneSystem.GraphicsCompositor?.Game);
@@ -310,6 +314,9 @@ public sealed class LostInLimboEditor : Game
   {
     if (_gumInitialized) return;
     if (SceneSystem.GraphicsCompositor?.Game is null) return;
+
+    // Before anything is drawn, so that all shaders are made for it.
+    _lampShadows = LampLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
 
     // In this order: frosted glass shows a blurred image that has the ambient occlusion already.
     if (PostEffectsFinder.FindTransparentStage(SceneSystem.GraphicsCompositor.Game) is { } transparentStage)

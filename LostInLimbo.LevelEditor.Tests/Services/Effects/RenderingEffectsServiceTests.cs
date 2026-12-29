@@ -1,6 +1,8 @@
 using LostInLimbo.LevelEditor.Services.Effects;
+using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 using Stride.Core.Diagnostics;
 using Stride.Rendering.Images;
+using Stride.Rendering.Shadows;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.Effects;
 
@@ -12,6 +14,9 @@ public sealed class RenderingEffectsServiceTests
   /// <summary>Effects with screen-space ambient occlusion switched off.</summary>
   private static readonly RenderingEffects OcclusionOff = new() { ScreenSpaceAmbientOcclusion = false };
 
+  /// <summary>Shadows of lamps, which are never drawn.</summary>
+  private static LampShadowMaps LampShadows => new(new ShadowMapRenderer());
+
   /// <summary>
   /// A new service has every effect on, but doesn't ask for the effect yet: the compositor may not be loaded.
   /// </summary>
@@ -20,7 +25,7 @@ public sealed class RenderingEffectsServiceTests
   {
     // Arrange + Act: A service that counts how often it asks for the effect.
     int calls = 0;
-    var service = new RenderingEffectsService(() => { calls++; return null; });
+    var service = new RenderingEffectsService(() => { calls++; return null; }, () => { calls++; return null; });
 
     // Assert: On, and nothing asked for.
     Assert.True(service.Effects.ScreenSpaceAmbientOcclusion, "Screen-space ambient occlusion must be on by default.");
@@ -36,7 +41,7 @@ public sealed class RenderingEffectsServiceTests
   {
     // Arrange: The effect is off, as in OcclusionFeature.
     var occlusion = new AmbientOcclusion { Enabled = false };
-    var service = new RenderingEffectsService(() => occlusion);
+    var service = new RenderingEffectsService(() => occlusion, () => LampShadows);
 
     // Act: Set the value the service already has.
     service.Effects = RenderingEffects.Default;
@@ -54,7 +59,7 @@ public sealed class RenderingEffectsServiceTests
     // Arrange: An effect with Stride's default strength.
     var occlusion = new AmbientOcclusion { Enabled = false };
     float defaultStrength = new AmbientOcclusion().ParamIntensity;
-    var service = new RenderingEffectsService(() => occlusion);
+    var service = new RenderingEffectsService(() => occlusion, () => LampShadows);
 
     // Act: Apply, change, apply again, so repeated changes can't halve it again.
     service.Effects = RenderingEffects.Default;
@@ -74,7 +79,7 @@ public sealed class RenderingEffectsServiceTests
     // Arrange: A service that counts how often it applies.
     var occlusion = new AmbientOcclusion { Enabled = false };
     int calls = 0;
-    var service = new RenderingEffectsService(() => { calls++; return occlusion; });
+    var service = new RenderingEffectsService(() => { calls++; return occlusion; }, () => LampShadows);
     service.Effects = RenderingEffects.Default;
 
     // Act + Assert: Off.
@@ -93,17 +98,41 @@ public sealed class RenderingEffectsServiceTests
   }
 
   /// <summary>
-  /// Null is rejected, for the effects and for the constructor's function.
+  /// Each effect is switched on its own, also when the other one is missing.
+  /// </summary>
+  [Fact]
+  public void Effects_OtherOneMissing_StillSwitched()
+  {
+    // Arrange: One service without ambient occlusion, one without shadows of lamps.
+    LampShadowMaps shadows = LampShadows;
+    var occlusion = new AmbientOcclusion { Enabled = true };
+    var withShadows = new RenderingEffectsService(() => null, () => shadows);
+    var withOcclusion = new RenderingEffectsService(() => occlusion, () => null);
+
+    // Act + Assert: Off.
+    var off = new RenderingEffects { ScreenSpaceAmbientOcclusion = false, NearLampShadowsFirst = false };
+    withShadows.Effects = off;
+    withOcclusion.Effects = off;
+    Assert.Equal((false, false), (shadows.IsOn, occlusion.Enabled));
+
+    // Act + Assert: Only the shadows on again.
+    withShadows.Effects = OcclusionOff;
+    Assert.True(shadows.IsOn, "On must reach the shadows.");
+  }
+
+  /// <summary>
+  /// Null is rejected, for the effects and for the constructor's functions.
   /// </summary>
   [Fact]
   public void Null_Throws()
   {
     // Arrange
-    var service = new RenderingEffectsService(() => null);
+    var service = new RenderingEffectsService(() => null, () => null);
 
-    // Act + Assert: Both refuse null.
+    // Act + Assert: All refuse null.
     Assert.Throws<ArgumentNullException>(() => service.Effects = null!);
-    Assert.Throws<ArgumentNullException>(() => new RenderingEffectsService(null!));
+    Assert.Throws<ArgumentNullException>(() => new RenderingEffectsService(null!, () => null));
+    Assert.Throws<ArgumentNullException>(() => new RenderingEffectsService(() => null, null!));
   }
 
   /// <summary>
@@ -115,7 +144,7 @@ public sealed class RenderingEffectsServiceTests
   {
     // Arrange: No effect at first; count this service's warnings.
     AmbientOcclusion? occlusion = null;
-    var service = new RenderingEffectsService(() => occlusion);
+    var service = new RenderingEffectsService(() => occlusion, () => LampShadows);
     int warnings = 0;
     void OnLogged(ILogMessage message)
     {

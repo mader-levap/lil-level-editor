@@ -44,6 +44,7 @@ public static class UiStateSettings
       DebugOverlayPois = debugOverlayParts.Pois,
       Realizers = realizers,
       ScreenSpaceAmbientOcclusion = renderingEffects.ScreenSpaceAmbientOcclusion,
+      NearLampShadowsFirst = renderingEffects.NearLampShadowsFirst,
       SceneLighting = sceneLighting.ToString(),
       HeightLimit = heightLimit,
     };
@@ -89,7 +90,11 @@ public static class UiStateSettings
   public static RenderingEffects RestoreRenderingEffects(DatUiSettings settings)
   {
     ArgumentNullException.ThrowIfNull(settings);
-    return new RenderingEffects { ScreenSpaceAmbientOcclusion = settings.ScreenSpaceAmbientOcclusion };
+    return new RenderingEffects
+    {
+      ScreenSpaceAmbientOcclusion = settings.ScreenSpaceAmbientOcclusion,
+      NearLampShadowsFirst = settings.NearLampShadowsFirst,
+    };
   }
 
   /// <summary>

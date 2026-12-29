@@ -1,7 +1,7 @@
 namespace LostInLimbo.LevelEditor.Services.Effects;
 
 /// <summary>
-/// Which effects are applied to the finished image of the 3D view. Engine-free.
+/// Which effects the 3D view is drawn with. Engine-free.
 /// </summary>
 public sealed record RenderingEffects
 {
@@ -13,4 +13,10 @@ public sealed record RenderingEffects
   /// of the ambient occlusion images of patterns.
   /// </summary>
   public bool ScreenSpaceAmbientOcclusion { get; init; } = true;
+
+  /// <summary>
+  /// Whether the lamps nearest to the camera get room for their shadows first, and those farther away smaller shadow maps. Otherwise
+  /// the room goes by the order of the lamps in the level.
+  /// </summary>
+  public bool NearLampShadowsFirst { get; init; } = true;
 }
