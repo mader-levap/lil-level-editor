@@ -6,6 +6,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelEditor.Services.Lighting.Sky;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
@@ -398,6 +399,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// </summary>
   private readonly Dictionary<SpaceChunk, List<(int Base, Entity Entity)>> _layerEntities = new();
 
+  /// <summary>What lets the sky's light in through windows only; null when there is none, as in tests.</summary>
+  private ISkyLightService? SkyLight => _services.GetService<ISkyLightService>();
+
   /// <summary>
   /// Creates the service with all realizers of the editor (see <see cref="LevelRealizers"/>).
   /// </summary>
@@ -629,6 +633,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   {
     ObjectDisposedException.ThrowIf(_disposed, this);
     ILevelGenService levelGen = Require<ILevelGenService>();
+    SkyLight?.Update();
 
     // Cheap check first: a new world (copied once per published state) means a redraw.
     long version = levelGen.CommandVersion;
@@ -676,6 +681,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _edges = null;
     _world = null;
     Heights = null;
+    SkyLight?.Clear();
     _allOverlayLabels = [];
     if (_overlayLabels.Count > 0) OverlayLabels = [];
   }
@@ -784,6 +790,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="mayFrame">Whether a pending framing request may move the camera now.</param>
   private void DrawAll(LilWorld world, LilMap map, string kind, bool mayFrame)
   {
+    SkyLight?.Show(map); // calculated while the pieces are drawn
     Heights = LevelHeights.Of(map); // first, so nothing hidden gets into the scene
     var counts = new BuildCounts();
     Lazy<OpeningPieceIndex> openings = IndexOpenings(world, map);
@@ -805,6 +812,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <param name="plan">A partial plan.</param>
   private void RedrawChunks(LilWorld world, LilMap map, RedrawPlan plan)
   {
+    SkyLight?.Show(map); // the whole level: light from a new window goes on into other chunks
     Heights = LevelHeights.Of(map); // first, so nothing hidden gets into the scene
     foreach (int spaceId in plan.RemovedSpaces)
     {
@@ -859,6 +867,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     if (mayFrame) ApplyFramingRequest(map);
     _realizer.FinishDraw(_root, _chunkEntities.Count > 0);
     ShowWear(); // last: all materials exist now, and get their damage together
+    SkyLight?.Update(); // often there already, so a new level isn't shown too bright first
   }
 
   /// <summary>

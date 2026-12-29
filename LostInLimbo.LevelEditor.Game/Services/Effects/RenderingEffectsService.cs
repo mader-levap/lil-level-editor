@@ -1,5 +1,6 @@
 using System;
 using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
+using LostInLimbo.LevelEditor.Services.Lighting.Sky;
 using Stride.Rendering.Images;
 
 namespace LostInLimbo.LevelEditor.Services.Effects;
@@ -17,7 +18,8 @@ public interface IRenderingEffectsService
 }
 
 /// <summary>
-/// Default <see cref="IRenderingEffectsService"/>: switches <see cref="OcclusionFeature"/> and <see cref="LampShadowMaps"/>.
+/// Default <see cref="IRenderingEffectsService"/>: switches <see cref="OcclusionFeature"/>, <see cref="LampShadowMaps"/> and
+/// <see cref="SkyLightRenderer"/>.
 /// </summary>
 /// <remarks>
 /// Nothing is applied before <see cref="Effects"/> is set for the first time. Values not set here are Stride's defaults. The ambient
@@ -37,6 +39,9 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
   /// <summary>Returns what shares out the room for the shadows of lamps; null while there is none.</summary>
   private readonly Func<LampShadowMaps?> _getLampShadows;
 
+  /// <summary>Returns what dims the sky's light indoors; null while there is none.</summary>
+  private readonly Func<SkyLightRenderer?> _getSkyLight;
+
   /// <summary>Backing field of <see cref="Effects"/>.</summary>
   private RenderingEffects _effects = RenderingEffects.Default;
 
@@ -51,11 +56,13 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
   /// </summary>
   /// <param name="getOcclusion">Returns the ambient occlusion of the 3D view, null while there is none. Called when effects are set.</param>
   /// <param name="getLampShadows">Returns what shares out the room for the shadows of lamps, null while there is none. Called when effects are set.</param>
+  /// <param name="getSkyLight">Returns what dims the sky's light indoors, null while there is none. Called when effects are set.</param>
   /// <exception cref="ArgumentNullException">A function is null.</exception>
-  public RenderingEffectsService(Func<AmbientOcclusion?> getOcclusion, Func<LampShadowMaps?> getLampShadows)
+  public RenderingEffectsService(Func<AmbientOcclusion?> getOcclusion, Func<LampShadowMaps?> getLampShadows, Func<SkyLightRenderer?> getSkyLight)
   {
     _getOcclusion = getOcclusion ?? throw new ArgumentNullException(nameof(getOcclusion));
     _getLampShadows = getLampShadows ?? throw new ArgumentNullException(nameof(getLampShadows));
+    _getSkyLight = getSkyLight ?? throw new ArgumentNullException(nameof(getSkyLight));
   }
 
   /// <inheritdoc />
@@ -87,9 +94,12 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
     LampShadowMaps? lampShadows = _getLampShadows();
     if (lampShadows != null) lampShadows.IsOn = _effects.NearLampShadowsFirst;
 
-    _isApplied = occlusion != null && lampShadows != null;
+    SkyLightRenderer? skyLight = _getSkyLight();
+    if (skyLight != null) skyLight.IsOn = _effects.SkyLightThroughWindows;
+
+    _isApplied = occlusion != null && lampShadows != null && skyLight != null;
     if (_isApplied || _isMissingReported) return;
-    Log.Warning("The graphics compositor draws no transparent things or no shadows of lamps, so not all rendering effects can be switched.");
+    Log.Warning("The graphics compositor draws no transparent things, no shadows of lamps or no light of the sky, so not all rendering effects can be switched.");
     _isMissingReported = true;
   }
 }

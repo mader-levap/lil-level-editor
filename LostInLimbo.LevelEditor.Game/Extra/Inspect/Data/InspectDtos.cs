@@ -214,7 +214,8 @@ public sealed record DatInspectCell(
 /// <param name="Cell">Cell, with all six non-empty faces around it.</param>
 /// <param name="OwnerArea">Owning area; null when none.</param>
 /// <param name="Feature">Feature of a feature cell; null when none.</param>
-public sealed record DatInspectCellDetail(int SpaceId, DatInspectCell Cell, DatInspectArea? OwnerArea, LilFeature? Feature);
+/// <param name="SkyLight">Share of the sky's light that reaches the cell, 0 to 1; null when it can't be calculated.</param>
+public sealed record DatInspectCellDetail(int SpaceId, DatInspectCell Cell, DatInspectArea? OwnerArea, LilFeature? Feature, float? SkyLight);
 
 /// <summary>A face.</summary>
 /// <param name="Side">Side of the queried cell: <c>-X</c>, <c>+X</c>, <c>-Y</c>, ...</param>
@@ -365,6 +366,7 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="Realizer">Realizer that draws the level.</param>
 /// <param name="ScreenSpaceAo">Whether screen-space ambient occlusion is on.</param>
 /// <param name="NearLampShadowsFirst">Whether the lamps nearest to the camera get room for their shadows first.</param>
+/// <param name="SkyLightThroughWindows">Whether the sky's light comes into rooms through windows and doors only.</param>
 /// <param name="SceneLighting">Scene lighting.</param>
 /// <param name="Height">Chosen height above which the level is hidden, or <c>all</c>; kept over levels that don't have it.</param>
 /// <param name="HeightInEffect">Height above which this level is hidden, or <c>all</c> when nothing is.</param>
@@ -382,7 +384,7 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="Problem">Why no level is shown, although there may be one; null when levels are shown.</param>
 public sealed record DatInspectView(
   bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, bool Collisions, bool Pois, string Realizer,
-  bool ScreenSpaceAo, bool NearLampShadowsFirst, EnSceneLighting SceneLighting, string Height, string HeightInEffect, DatInspectHeightRange? HeightRange,
+  bool ScreenSpaceAo, bool NearLampShadowsFirst, bool SkyLightThroughWindows, EnSceneLighting SceneLighting, string Height, string HeightInEffect, DatInspectHeightRange? HeightRange,
   bool WearFromLevel, float Wear, float Corruption, string CorruptionSet, IReadOnlyList<string> CorruptionSets,
   float WearUnevenness, float WearScaleWalls, float WearScaleModels,
   IReadOnlyList<string> Realizers, string Catalog, string? Problem);

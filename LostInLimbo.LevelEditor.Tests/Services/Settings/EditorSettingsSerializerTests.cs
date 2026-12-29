@@ -505,7 +505,7 @@ public sealed class EditorSettingsSerializerTests
 
     // Act + Assert: On.
     DatUiSettings ui = EditorSettingsSerializer.Deserialize(json).Ui;
-    Assert.Equal((true, true), (ui.ScreenSpaceAmbientOcclusion, ui.NearLampShadowsFirst));
+    Assert.Equal((true, true, true), (ui.ScreenSpaceAmbientOcclusion, ui.NearLampShadowsFirst, ui.SkyLightThroughWindows));
   }
 
   /// <summary>
@@ -515,13 +515,16 @@ public sealed class EditorSettingsSerializerTests
   public void SerializeThenDeserialize_RenderingEffectsOff_Kept()
   {
     // Arrange
-    DatEditorSettings settings = DatEditorSettings.Default with { Ui = new DatUiSettings { ScreenSpaceAmbientOcclusion = false, NearLampShadowsFirst = false } };
+    DatEditorSettings settings = DatEditorSettings.Default with
+    {
+      Ui = new DatUiSettings { ScreenSpaceAmbientOcclusion = false, NearLampShadowsFirst = false, SkyLightThroughWindows = false },
+    };
 
     // Act: Write, then read.
     DatEditorSettings result = EditorSettingsSerializer.Deserialize(EditorSettingsSerializer.Serialize(settings));
 
     // Assert: Still off.
-    Assert.Equal((false, false), (result.Ui.ScreenSpaceAmbientOcclusion, result.Ui.NearLampShadowsFirst));
+    Assert.Equal((false, false, false), (result.Ui.ScreenSpaceAmbientOcclusion, result.Ui.NearLampShadowsFirst, result.Ui.SkyLightThroughWindows));
   }
 
   /// <summary>

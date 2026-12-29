@@ -19,4 +19,9 @@ public sealed record RenderingEffects
   /// the room goes by the order of the lamps in the level.
   /// </summary>
   public bool NearLampShadowsFirst { get; init; } = true;
+
+  /// <summary>
+  /// Whether the sky's light and its reflections come into rooms through windows and doors only. Otherwise they reach everything.
+  /// </summary>
+  public bool SkyLightThroughWindows { get; init; } = true;
 }

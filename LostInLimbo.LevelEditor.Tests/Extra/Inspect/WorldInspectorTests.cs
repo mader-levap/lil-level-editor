@@ -857,6 +857,20 @@ public sealed class WorldInspectorTests
   }
 
   /// <summary>
+  /// A cell tells how much of the sky's light reaches it: all under the open sky, none in solid mass.
+  /// </summary>
+  [Fact]
+  public void Cell_TellsLightOfTheSky()
+  {
+    // Act: The cell above the solid ones, and one of them.
+    JsonElement free = Ok(Ask(Snapshot(), "map/cell", ("space", "1"), ("cell", "0,0,1")));
+    JsonElement solid = Ok(Ask(Snapshot(), "map/cell", ("space", "1"), ("cell", "0,0,0")));
+
+    // Assert
+    Assert.Equal((1f, 0f), (free.GetProperty("skyLight").GetSingle(), solid.GetProperty("skyLight").GetSingle()));
+  }
+
+  /// <summary>
   /// Chunks are listed with the revision of their last change.
   /// </summary>
   [Fact]

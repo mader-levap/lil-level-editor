@@ -31,7 +31,7 @@ public sealed class ViewTools
     "What the 3D view of the running editor shows: debug overlay and its parts (chunk borders, areas with labels, reservations, collision boxes, " +
     "points of interest), " +
     "the id of the level's theme catalog, the realizer that draws the level and the realizers to choose from (only those that can draw " +
-    "levels of this catalog), screen-space ambient occlusion, and the scene lighting. 'height' is the chosen height, in cells, above which " +
+    "levels of this catalog), screen-space ambient occlusion, whether near lamps get shadows first, whether the light of the sky comes in through windows only, and the scene lighting. 'height' is the chosen height, in cells, above which " +
     "the level is hidden, or 'all'. It is kept over levels that don't have it; 'heightInEffect' is what it means for this one, and with 'all' " +
     "nothing is hidden. 'heightRange' has the lowest and highest number possible for this level. 'wear' and 'corruption' are how damaged the " +
     "level is shown, 0 to 1. With 'wearFromLevel' they are the level's own and follow each new one: its wear (see summary), and corruption made from its degeneration. 'corruptionSet' is what corruption looks like, one of 'corruptionSets'; 'wearUnevenness' is how much both differ from place to place, and 'wearScaleWalls' and 'wearScaleModels' are factors on the size of their patterns. 'problem' is there only when no level is shown " +
@@ -48,6 +48,7 @@ public sealed class ViewTools
   /// <param name="realizer">Realizer.</param>
   /// <param name="screenSpaceAo">Screen-space ambient occlusion.</param>
   /// <param name="nearLampShadowsFirst">Shadows of near lamps first.</param>
+  /// <param name="skyLightThroughWindows">Light of the sky through windows only.</param>
   /// <param name="sceneLighting">Scene lighting.</param>
   /// <param name="height">Height above which the level is hidden.</param>
   /// <param name="wearFromLevel">Whether wear and corruption are the level's own.</param>
@@ -76,6 +77,8 @@ public sealed class ViewTools
     [Description("Whether screen-space ambient occlusion darkens corners.")] bool? screenSpaceAo = null,
     [Description("Whether the lamps nearest to the camera get shadows first, and those farther away coarser ones. Otherwise the limited room for " +
                  "shadows goes by the order of the lamps in the level. Lamps without room shine through walls.")] bool? nearLampShadowsFirst = null,
+    [Description("Whether the light of the sky, and what is reflected of it, comes into rooms through windows and doors only. Otherwise it " +
+                 "reaches everything, also rooms without windows. For Daylight and Bloodbox; Darkbox has no sky.")] bool? skyLightThroughWindows = null,
     [Description("What surrounds the level: Daylight (sky and sun), Darkbox (a dark void, where only the level's own lights " +
                  "shine) or Bloodbox (like Darkbox, but a bloody red sky tints everything slightly red).")] string? sceneLighting = null,
     [Description("Hides everything of the level from this height up, for example to look into a room from above: a Z cell coordinate within " +
@@ -98,7 +101,8 @@ public sealed class ViewTools
     _client.Post("set-view", cancellationToken, ("debugOverlay", Text(debugOverlay)), ("chunkBorders", Text(chunkBorders)),
                  ("areas", Text(areas)), ("reservations", Text(reservations)), ("collisions", Text(collisions)), ("pois", Text(pois)),
                  ("realizer", realizer), ("screenSpaceAo", Text(screenSpaceAo)),
-                 ("nearLampShadowsFirst", Text(nearLampShadowsFirst)), ("sceneLighting", sceneLighting), ("height", height),
+                 ("nearLampShadowsFirst", Text(nearLampShadowsFirst)),
+                 ("skyLightThroughWindows", Text(skyLightThroughWindows)), ("sceneLighting", sceneLighting), ("height", height),
                  ("wearFromLevel", Text(wearFromLevel)), ("wear", Text(wear)), ("corruption", Text(corruption)), ("corruptionSet", corruptionSet),
                  ("wearUnevenness", Text(wearUnevenness)), ("wearScaleWalls", Text(wearScaleWalls)), ("wearScaleModels", Text(wearScaleModels)));
 }

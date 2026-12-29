@@ -45,6 +45,7 @@ public static class UiStateSettings
       Realizers = realizers,
       ScreenSpaceAmbientOcclusion = renderingEffects.ScreenSpaceAmbientOcclusion,
       NearLampShadowsFirst = renderingEffects.NearLampShadowsFirst,
+      SkyLightThroughWindows = renderingEffects.SkyLightThroughWindows,
       SceneLighting = sceneLighting.ToString(),
       HeightLimit = heightLimit,
     };
@@ -94,6 +95,7 @@ public static class UiStateSettings
     {
       ScreenSpaceAmbientOcclusion = settings.ScreenSpaceAmbientOcclusion,
       NearLampShadowsFirst = settings.NearLampShadowsFirst,
+      SkyLightThroughWindows = settings.SkyLightThroughWindows,
     };
   }
 

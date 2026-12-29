@@ -2,8 +2,8 @@
 /// Reflection of the surroundings that keeps the color of the metal at flat angles too, instead of turning white there.
 /// </summary>
 /// <remarks>
-/// Every real surface reflects like a white mirror at a flat angle. Here that would be the sky, which nothing blocks, not even
-/// indoors: a pale line along the outline of everything round. This uses the approximation of Stride's own
+/// Every real surface reflects like a white mirror at a flat angle. Here that would be the sky, also where walls are
+/// in the way: a pale line along the outline of everything round. This uses the approximation of Stride's own
 /// MaterialSpecularMicrofacetEnvironmentGGXPolynomial for a white metal, and tints the result.
 /// </remarks>
 shader TintedEnvironment : IMaterialSpecularMicrofacetEnvironmentFunction, BRDFMicrofacet

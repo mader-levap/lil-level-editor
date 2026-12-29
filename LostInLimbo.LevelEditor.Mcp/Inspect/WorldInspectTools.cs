@@ -206,7 +206,9 @@ public sealed class WorldInspectTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "map_cell", ReadOnly = true), Description(
-    "One cell with those of its six faces that are not empty (see 'faces' of map_cells), its owning area as in map_objects, and its feature.")]
+    "One cell with those of its six faces that are not empty (see 'faces' of map_cells), its owning area as in map_objects, its feature, " +
+    "and 'skyLight': how much of the sky's light reaches it, 0 to 1 (1 under the open sky; nothing blocks it but walls, floors and the frames of " +
+    "openings, and doors let a tenth through). It is missing when the level is too large or broken.")]
   public Task<string> MapCell(
     [Description("Space id.")] int space,
     [Description("Cell as 'x,y,z'.")] string cell,

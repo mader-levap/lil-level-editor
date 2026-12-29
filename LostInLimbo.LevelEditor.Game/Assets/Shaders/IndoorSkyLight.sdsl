@@ -1,0 +1,50 @@
+/// <summary>
+/// Lets only as much of the sky's light reach a place as comes in there through windows and doors. Gives no light itself.
+/// </summary>
+/// <remarks>
+/// Has to come right before Stride's LightSkyboxShader: that multiplies its light and its reflections by the ambient occlusion, which
+/// this one lowers. What came before, like the level's own ambient light, isn't changed.
+/// </remarks>
+shader IndoorSkyLight : EnvironmentLight, MaterialPixelShadingStream, PositionStream4, ShaderBaseStream, Texturing
+{
+    cbuffer PerView.Lighting
+    {
+        // First cell that has values, in the level's coordinates: Z is up.
+        float3 FirstCell;
+
+        // How much it counts, 0 to 1.
+        float Strength;
+
+        // Number of cells that have values.
+        float3 CellCount;
+    }
+
+    rgroup PerView.Lighting
+    {
+        // 2 x 2 x 2 values for each cell, one for each of its corners.
+        Texture3D CornerLight;
+    }
+
+    // How far in front of a surface its light is read (m): the two sides of a wall lie in different cells.
+    static const float InFront = 0.05f;
+
+    override void PrepareEnvironmentLight()
+    {
+        base.PrepareEnvironmentLight();
+
+        // The side of the surface that is seen; not the relief, which could point into the next cell.
+        float3 normal = normalize(streams.meshNormalWS);
+        if (!streams.IsFrontFace) normal = -normal;
+        float3 position = streams.PositionWS.xyz + InFront * normal;
+        float3 place = float3(position.x, -position.z, position.y) - FirstCell;
+
+        // From the middle of a cell's first value to the middle of its second, so that no other cell's values are mixed in.
+        float3 cell = clamp(floor(place), 0.0f, CellCount - 1.0f);
+        float3 texel = 2.0f * cell + 0.5f + saturate(place - cell);
+        float light = CornerLight.SampleLevel(LinearSampler, texel / (2.0f * CellCount), 0.0f).r;
+
+        // Outside of the level there is nothing between a place and the sky.
+        bool isInside = all(place >= 0.0f) && all(place < CellCount);
+        streams.matAmbientOcclusion *= lerp(1.0f, isInside ? light : 1.0f, Strength);
+    }
+};

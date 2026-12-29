@@ -14,8 +14,7 @@ public static class LampShadows
 
   /// <summary>
   /// How far a surface is moved along its normal before it is compared with a lamp's shadow map, in units of about 0.5 mm and
-  /// less the straighter the light falls on it. Stride's default of 10 leaves stripes on walls a lamp shines along; much more
-  /// draws thin lines where two sides of a cube map meet.
+  /// less the straighter the light falls on it. Stride's default of 10 leaves stripes on walls a lamp shines along.
   /// </summary>
   private const float NormalOffset = 40.0f;
 

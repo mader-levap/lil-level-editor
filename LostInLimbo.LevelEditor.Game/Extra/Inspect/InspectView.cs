@@ -28,11 +28,11 @@ public sealed class InspectView : IInspectArea
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
     InspectRoute.Read(ViewRoute, "What the 3D view shows: debug overlay and its parts, theme catalog of the level, realizer and those to choose from, " +
-                                 "screen-space AO, whether near lamps get shadows first, scene lighting, height above which the level is hidden, how damaged the level is shown (wear, corruption, 0 to 1, and whether they are the level's own; their unevenness and the sizes of their patterns), " +
+                                 "screen-space AO, whether near lamps get shadows first, whether the sky's light comes in through windows only, scene lighting, height above which the level is hidden, how damaged the level is shown (wear, corruption, 0 to 1, and whether they are the level's own; their unevenness and the sizes of their patterns), " +
                                  "and why no level is shown (problem), if so."),
     InspectRoute.Change(SetViewRoute, $"Changes what the 3D view shows. What isn't given stays. Answers like '{ViewRoute}'.",
                         EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "collisions", "pois",
-                        "realizer", "screenSpaceAo", "nearLampShadowsFirst", "sceneLighting", "height", "wearFromLevel", "wear", "corruption", "corruptionSet",
+                        "realizer", "screenSpaceAo", "nearLampShadowsFirst", "skyLightThroughWindows", "sceneLighting", "height", "wearFromLevel", "wear", "corruption", "corruptionSet",
                         "wearUnevenness", "wearScaleWalls", "wearScaleModels"),
   ];
 
@@ -101,6 +101,7 @@ public sealed class InspectView : IInspectArea
     {
       ScreenSpaceAmbientOcclusion = request.Bool("screenSpaceAo", effects.ScreenSpaceAmbientOcclusion),
       NearLampShadowsFirst = request.Bool("nearLampShadowsFirst", effects.NearLampShadowsFirst),
+      SkyLightThroughWindows = request.Bool("skyLightThroughWindows", effects.SkyLightThroughWindows),
     };
     EnSceneLighting sceneLighting = request.Choice<EnSceneLighting>("sceneLighting") ?? _host.SceneLighting.Lighting;
     int? height = ReadHeight(request);
@@ -195,7 +196,8 @@ public sealed class InspectView : IInspectArea
     return new DatInspectView(
       level.DebugOverlayVisible, level.DebugOverlayParts.ChunkBorders, level.DebugOverlayParts.Areas, level.DebugOverlayParts.Reservations,
       level.DebugOverlayParts.Collisions, level.DebugOverlayParts.Pois, level.SelectedRealizer,
-      _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.RenderingEffects.Effects.NearLampShadowsFirst, _host.SceneLighting.Lighting,
+      _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.RenderingEffects.Effects.NearLampShadowsFirst,
+      _host.RenderingEffects.Effects.SkyLightThroughWindows, _host.SceneLighting.Lighting,
       HeightText(level.HeightLimit), HeightText(level.ShownHeightLimit),
       level.Heights is { } heights ? new DatInspectHeightRange(heights.LowestLimit, heights.HighestLimit) : null,
       wear.IsFromLevel, wear.Wear, wear.Corruption, wear.CorruptionSet, [.. WearSets.Corruptions.Select(set => set.Name)],

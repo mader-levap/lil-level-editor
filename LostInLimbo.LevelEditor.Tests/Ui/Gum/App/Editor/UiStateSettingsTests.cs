@@ -98,13 +98,18 @@ public sealed class UiStateSettingsTests
   /// </summary>
   /// <param name="occlusion">Screen-space ambient occlusion.</param>
   /// <param name="nearLamps">Shadows of near lamps first.</param>
+  /// <param name="skyLight">Light of the sky through windows only.</param>
   [Theory]
-  [InlineData(true, false)]
-  [InlineData(false, true)]
-  public void CaptureThenRestore_KeepsRenderingEffects(bool occlusion, bool nearLamps)
+  [InlineData(true, false, false)]
+  [InlineData(false, true, false)]
+  [InlineData(false, false, true)]
+  public void CaptureThenRestore_KeepsRenderingEffects(bool occlusion, bool nearLamps, bool skyLight)
   {
     // Arrange: Effects to save.
-    var effects = new RenderingEffects { ScreenSpaceAmbientOcclusion = occlusion, NearLampShadowsFirst = nearLamps };
+    var effects = new RenderingEffects
+    {
+      ScreenSpaceAmbientOcclusion = occlusion, NearLampShadowsFirst = nearLamps, SkyLightThroughWindows = skyLight,
+    };
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default,

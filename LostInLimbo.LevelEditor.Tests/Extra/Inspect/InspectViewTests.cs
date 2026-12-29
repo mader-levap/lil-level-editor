@@ -48,7 +48,7 @@ public sealed class InspectViewTests
     // Assert: All settings as set, and the names of the realizers.
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
     Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true,"collisions":false,"pois":true""" +
-                 ""","realizer":"First","screenSpaceAo":true,"nearLampShadowsFirst":true""" +
+                 ""","realizer":"First","screenSpaceAo":true,"nearLampShadowsFirst":true,"skyLightThroughWindows":true""" +
                  ""","sceneLighting":"Daylight","height":"all","heightInEffect":"all","wearFromLevel":false,"wear":0,"corruption":0,"corruptionSet":"meat","corruptionSets":["meat","veins"],"wearUnevenness":0.7,"wearScaleWalls":2,"wearScaleModels":1""" +
                  ""","realizers":["First","Second one"],"catalog":"debug"}""", answer.Json);
   }
@@ -73,16 +73,17 @@ public sealed class InspectViewTests
   /// <summary>Each parameter with the state after the change (of the overlay and the effects: the names of what is on); all else is as before.</summary>
   public static TheoryData<string, string, bool, string, string, string, EnSceneLighting> SingleChanges => new()
   {
-    { "debugOverlay", "true", true, "chunkBorders areas reservations pois", "First", "ao shadows", EnSceneLighting.Daylight },
-    { "chunkBorders", "false", false, "areas reservations pois", "First", "ao shadows", EnSceneLighting.Daylight },
-    { "areas", "false", false, "chunkBorders reservations pois", "First", "ao shadows", EnSceneLighting.Daylight },
-    { "reservations", "false", false, "chunkBorders areas pois", "First", "ao shadows", EnSceneLighting.Daylight },
-    { "collisions", "true", false, "chunkBorders areas reservations collisions pois", "First", "ao shadows", EnSceneLighting.Daylight },
-    { "pois", "false", false, "chunkBorders areas reservations", "First", "ao shadows", EnSceneLighting.Daylight },
-    { "realizer", "second ONE", false, "chunkBorders areas reservations pois", "Second one", "ao shadows", EnSceneLighting.Daylight },
-    { "screenSpaceAo", "false", false, "chunkBorders areas reservations pois", "First", "shadows", EnSceneLighting.Daylight },
-    { "nearLampShadowsFirst", "false", false, "chunkBorders areas reservations pois", "First", "ao", EnSceneLighting.Daylight },
-    { "sceneLighting", "BLOODbox", false, "chunkBorders areas reservations pois", "First", "ao shadows", EnSceneLighting.Bloodbox },
+    { "debugOverlay", "true", true, "chunkBorders areas reservations pois", "First", "ao shadows sky", EnSceneLighting.Daylight },
+    { "chunkBorders", "false", false, "areas reservations pois", "First", "ao shadows sky", EnSceneLighting.Daylight },
+    { "areas", "false", false, "chunkBorders reservations pois", "First", "ao shadows sky", EnSceneLighting.Daylight },
+    { "reservations", "false", false, "chunkBorders areas pois", "First", "ao shadows sky", EnSceneLighting.Daylight },
+    { "collisions", "true", false, "chunkBorders areas reservations collisions pois", "First", "ao shadows sky", EnSceneLighting.Daylight },
+    { "pois", "false", false, "chunkBorders areas reservations", "First", "ao shadows sky", EnSceneLighting.Daylight },
+    { "realizer", "second ONE", false, "chunkBorders areas reservations pois", "Second one", "ao shadows sky", EnSceneLighting.Daylight },
+    { "screenSpaceAo", "false", false, "chunkBorders areas reservations pois", "First", "shadows sky", EnSceneLighting.Daylight },
+    { "nearLampShadowsFirst", "false", false, "chunkBorders areas reservations pois", "First", "ao sky", EnSceneLighting.Daylight },
+    { "skyLightThroughWindows", "false", false, "chunkBorders areas reservations pois", "First", "ao shadows", EnSceneLighting.Daylight },
+    { "sceneLighting", "BLOODbox", false, "chunkBorders areas reservations pois", "First", "ao shadows sky", EnSceneLighting.Bloodbox },
   };
 
   /// <summary>
@@ -108,7 +109,10 @@ public sealed class InspectViewTests
       Pois = shown.Contains("pois"),
     };
     string[] on = effectsOn.Split(' ');
-    var effects = new RenderingEffects { ScreenSpaceAmbientOcclusion = on.Contains("ao"), NearLampShadowsFirst = on.Contains("shadows") };
+    var effects = new RenderingEffects
+    {
+      ScreenSpaceAmbientOcclusion = on.Contains("ao"), NearLampShadowsFirst = on.Contains("shadows"), SkyLightThroughWindows = on.Contains("sky"),
+    };
     Assert.Equal((overlay, parts, realizer, effects, lighting, null, LevelWear.None), State);
     Assert.Equal(answer.Json, (await _editor.Send(_actions, "view")).Json);
   }
@@ -126,7 +130,10 @@ public sealed class InspectViewTests
       ChunkBorders = false, Areas = false, Reservations = false, Collisions = true, Pois = false,
     };
     _editor.LevelReal.SelectedRealizer = "Second one";
-    _editor.RenderingEffects.Effects = new RenderingEffects { ScreenSpaceAmbientOcclusion = false, NearLampShadowsFirst = false };
+    _editor.RenderingEffects.Effects = new RenderingEffects
+    {
+      ScreenSpaceAmbientOcclusion = false, NearLampShadowsFirst = false, SkyLightThroughWindows = false,
+    };
     _editor.SceneLighting.Lighting = EnSceneLighting.Darkbox;
     _editor.LevelReal.HeightLimit = 9; // none of the level's: there is no level
     _editor.LevelReal.Wear = new LevelWear(0.25f, 0.5f, WearSets.Veins.Name) { Unevenness = 0.1f, WallPatternScale = 3.0f, ModelPatternScale = 2.0f };

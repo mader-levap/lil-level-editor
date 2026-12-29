@@ -347,5 +347,7 @@ public sealed class GumViewToolbar
         on => _renderingEffects.Effects = _renderingEffects.Effects with { ScreenSpaceAmbientOcclusion = on }),
     new("Near lamp shadows first", () => _renderingEffects.Effects.NearLampShadowsFirst,
         on => _renderingEffects.Effects = _renderingEffects.Effects with { NearLampShadowsFirst = on }),
+    new("Sky light through windows", () => _renderingEffects.Effects.SkyLightThroughWindows,
+        on => _renderingEffects.Effects = _renderingEffects.Effects with { SkyLightThroughWindows = on }),
   ];
 }

@@ -16,6 +16,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
+using LostInLimbo.LevelEditor.Services.Lighting.Sky;
 using LostInLimbo.LevelEditor.Services.Maps;
 using LostInLimbo.LevelEditor.Services.Options;
 using LostInLimbo.LevelEditor.Services.Options.Data;
@@ -66,6 +67,9 @@ public sealed class LostInLimboEditor : Game
 
   /// <summary>Shares out the room for the shadows of lamps; null until the compositor is loaded.</summary>
   private LampShadowMaps? _lampShadows;
+
+  /// <summary>Dims the sky's light indoors; null until the compositor is loaded, which also releases it.</summary>
+  private SkyLightRenderer? _skyLight;
 
   /// <summary>Level realization service; holds GPU resources, disposed in <see cref="Destroy"/>.</summary>
   private LevelRealService? _levelRealService;
@@ -206,8 +210,11 @@ public sealed class LostInLimboEditor : Game
     // Resolves the scene system, graphics device and content manager itself on first use (not registered yet here).
     _levelRealService = new LevelRealService(Services);
     Services.AddService<ILevelRealService>(_levelRealService);
+    // Told by the level realization what is shown. The compositor is loaded before the first level is.
+    Services.AddService<ISkyLightService>(new SkyLightService(
+      light => { if (_skyLight != null) _skyLight.Light = light; }, new SkyLightCalculation()));
     // Effects of the 3D view. The compositor isn't loaded yet; UiMain sets the saved effects once the UI is built.
-    var renderingEffects = new RenderingEffectsService(() => _occlusion?.Effect, () => _lampShadows);
+    var renderingEffects = new RenderingEffectsService(() => _occlusion?.Effect, () => _lampShadows, () => _skyLight);
     Services.AddService<IRenderingEffectsService>(renderingEffects);
     // Daylight, darkbox or bloodbox; UiMain sets the saved choice, too.
     var sceneLighting = new SceneLightingService(() => SceneSystem.SceneInstance?.RootScene, () => SceneSystem.GraphicsCompositor?.Game);
@@ -317,6 +324,7 @@ public sealed class LostInLimboEditor : Game
 
     // Before anything is drawn, so that all shaders are made for it.
     _lampShadows = LampLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
+    _skyLight = SkyLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
 
     // In this order: frosted glass shows a blurred image that has the ambient occlusion already.
     if (PostEffectsFinder.FindTransparentStage(SceneSystem.GraphicsCompositor.Game) is { } transparentStage)

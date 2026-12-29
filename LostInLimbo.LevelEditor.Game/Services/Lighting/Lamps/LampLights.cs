@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 /// </summary>
 /// <remarks>
 /// Stride's own groups have exactly as many places as there are such lights in view, so each new number needs new shaders. Apart
-/// from that, this does the same as they do. See section 12 of <c>Docs/Stride/STRIDE-RENDERING.md</c>.
+/// from that, and from <see cref="LampShadowShader"/>, this does the same as they do. See section 12 of <c>Docs/Stride/STRIDE-RENDERING.md</c>.
 /// </remarks>
 /// <param name="context">Render context.</param>
 /// <param name="shadows">What the shader needs to know about the shadows.</param>
@@ -120,6 +120,13 @@ public sealed class PointLampLights(RenderContext context, ILightShadowMapShader
   {
     base.UpdateLayout(compositionName);
     _lampsKey = LightPointGroupKeys.Lights.ComposeWith(compositionName);
+  }
+
+  /// <inheritdoc />
+  protected override void UpdateLightCount()
+  {
+    base.UpdateLightCount();
+    LampShadowShader.UseIn((ShaderMixinSource)ShaderSource);
   }
 
   /// <inheritdoc />

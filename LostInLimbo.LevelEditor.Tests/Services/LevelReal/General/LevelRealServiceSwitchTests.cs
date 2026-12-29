@@ -3,6 +3,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelEditor.Services.Lighting.Sky;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelEditor.Tests.Services.LevelReal.Shell;
 using LostInLimbo.LevelGen.Api.Editor;
@@ -107,6 +108,30 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
   /// <summary>Third realizer.</summary>
   private readonly FakeRealizer _other = new("other");
 
+  /// <summary>
+  /// Writes down what the level's service tells about the sky's light.
+  /// </summary>
+  private sealed class FakeSkyLight : ISkyLightService
+  {
+    /// <summary>Maps shown, in order; null for each time it was cleared.</summary>
+    public List<LilMap?> Shown { get; } = [];
+
+    /// <summary>How often it was updated.</summary>
+    public int UpdateCount { get; private set; }
+
+    /// <inheritdoc />
+    public void Show(LilMap map) => Shown.Add(map);
+
+    /// <inheritdoc />
+    public void Clear() => Shown.Add(null);
+
+    /// <inheritdoc />
+    public void Update() => UpdateCount++;
+  }
+
+  /// <summary>Light of the sky.</summary>
+  private readonly FakeSkyLight _skyLight = new();
+
   /// <summary>Scripted generation.</summary>
   private readonly FakeLevelGenService _levelGen = new();
 
@@ -124,6 +149,7 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
   {
     var registry = new ServiceRegistry();
     registry.AddService<ILevelGenService>(_levelGen);
+    registry.AddService<ISkyLightService>(_skyLight);
     var compositor = new GraphicsCompositor();
     // While running, the engine puts the camera into its slot; there is no public way.
     var slot = new SceneCameraSlot();
@@ -230,6 +256,27 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     Assert.Equal(1, _advanced.DrawCount);
     Assert.Equal(0, _simple.DrawCount);
     Assert.Equal(0, _other.DrawCount);
+  }
+
+  /// <summary>
+  /// The sky's light is calculated for every level that is drawn, taken over every frame, and forgotten with the level.
+  /// </summary>
+  [Fact]
+  public void SkyLight_FollowsLevel()
+  {
+    // Act + Assert: A new level.
+    LilWorld world = World(1, 0);
+    PublishNew(world);
+    Assert.Same(world.Map, _skyLight.Shown[^1]);
+
+    // Act + Assert: A frame without changes only takes over what is done.
+    (int shown, int updates) = (_skyLight.Shown.Count, _skyLight.UpdateCount);
+    _service.Sync();
+    Assert.Equal((shown, updates + 1), (_skyLight.Shown.Count, _skyLight.UpdateCount));
+
+    // Act + Assert: The level is gone.
+    _service.Clear();
+    Assert.Null(_skyLight.Shown[^1]);
   }
 
   /// <summary>

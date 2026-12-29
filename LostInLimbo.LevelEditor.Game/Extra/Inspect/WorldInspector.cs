@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using LostInLimbo.LevelEditor.Extra.Inspect.Data;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.Lighting.Sky;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result;
@@ -78,7 +79,7 @@ public sealed class WorldInspector
     InspectRoute.Read("map/cells", $"Cells of a 'box' x,y,z,sizeX,sizeY,sizeZ (non-empty unless asked; at most {MaxCellsScanned} cells scanned). " +
                                    "'offset' skips cells that match.",
                       "space", "box", "includeEmpty", "faces", "offset", "limit"),
-    InspectRoute.Read("map/cell", "One 'cell' x,y,z with its six faces, owning area and feature.", "space", "cell"),
+    InspectRoute.Read("map/cell", "One 'cell' x,y,z with its six faces, owning area, feature and share of the sky's light.", "space", "cell"),
     InspectRoute.Read("map/chunks", "Chunks of a space with their revisions (paged).", "space", "offset", "limit"),
     InspectRoute.Read("catalog/entries", "Entries of one kind in the world's theme catalog, short form (paged). " +
                                          $"Kinds: {string.Join(", ", CatalogInspector.Kinds)}.", "kind", "offset", "limit"),
@@ -502,7 +503,7 @@ public sealed class WorldInspector
   /// </summary>
   /// <param name="request">Request (<c>space</c>, <c>cell</c>).</param>
   /// <param name="map">Map.</param>
-  /// <returns>Cell with its six faces, owning area and feature.</returns>
+  /// <returns>Cell with its six faces, owning area, feature and light of the sky.</returns>
   /// <exception cref="InspectException">Bad parameter, or no such space.</exception>
   private static DatInspectCellDetail Cell(InspectRequest request, LilMap map)
   {
@@ -520,7 +521,8 @@ public sealed class WorldInspector
 
     LilMapArea? owner = FindById(map.Areas, cell.Owner);
     LilFeature? feature = FindById(map.Features, cell.Feature);
-    return new DatInspectCellDetail(space.Id, cell, owner == null ? null : AreaDto(map, owner), feature);
+    return new DatInspectCellDetail(space.Id, cell, owner == null ? null : AreaDto(map, owner), feature,
+                                    SkyLightCalculation.Calculate(map, space).Light?.GetCell(position));
   }
 
   /// <summary>

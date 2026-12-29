@@ -61,6 +61,9 @@ public sealed record DatUiSettings
   /// <summary>Whether near lamps get shadows first, as checked in the rendering effects dropdown.</summary>
   public bool NearLampShadowsFirst { get; init; } = true;
 
+  /// <summary>Whether the sky's light comes into rooms through windows and doors only.</summary>
+  public bool SkyLightThroughWindows { get; init; } = true;
+
   /// <summary>
   /// Name of the scene lighting selected in the view toolbar, kept as text like <see cref="OpenOverlay"/>. Null, or a name that no
   /// scene lighting has (any more), restores as daylight.
