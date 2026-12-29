@@ -94,7 +94,10 @@ public sealed class LevelModels(ContentManager content, WearMaterials wear) : IL
     {
       var parameters = new ParameterCollection(pass.Parameters);
       // Stride converts colors only while it compiles a material; parameters are linear.
-      parameters.Set(MaterialKeys.DiffuseValue, tint.ToColor4().ToLinear());
+      Color4 linear = tint.ToColor4().ToLinear();
+      parameters.Set(MaterialKeys.DiffuseValue, linear);
+      // What glows does so in its own color. Glow from an image alone has no color to set.
+      if (parameters.ContainsKey(MaterialKeys.EmissiveValue)) parameters.Set(MaterialKeys.EmissiveValue, linear);
       copy.Passes.Add(new MaterialPass(parameters)
       {
         CullMode = pass.CullMode,

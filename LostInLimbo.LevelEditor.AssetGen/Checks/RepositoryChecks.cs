@@ -179,10 +179,10 @@ public sealed class RepositoryChecks
     var missing = new List<string>();
     if (!File.Exists(place.Color.File)) missing.Add("color");
     if (!File.Exists(place.Normal.File)) missing.Add("normal");
-    if (!File.Exists(place.Specular.File) && !File.Exists(place.Metal.File)) missing.Add("specular or metal");
+    if (!File.Exists(place.Specular.File) && !File.Exists(place.Metal.File) && slot.Numbers.Metal == null) missing.Add("specular or metal");
     if (!File.Exists(place.Roughness.File)) missing.Add("roughness");
     if (!File.Exists(place.Occlusion.File)) missing.Add("ao");
-    return missing.Count == 0 ? null : $"  {slot.Name}: no image for {string.Join(", ", missing)}. Right only if the description of {slot.Material} says so; an even surface needs none for roughness.";
+    return missing.Count == 0 ? null : $"  {slot.Name}: no image for {string.Join(", ", missing)}. Right only if the description of {slot.Material} says so; an even surface needs none for roughness and metalness.";
   }
 
   /// <summary>
@@ -206,7 +206,7 @@ public sealed class RepositoryChecks
           if (Try(() => AssetReader.ReadMaterial(place.AssetFile), out string? problem) is { } material)
           {
             CheckHasMaps(place, material);
-            CheckGlass(place.AssetFile, material, slot.Numbers);
+            CheckNumbers(place.AssetFile, material, slot.Numbers);
           }
           else Error(place.AssetFile, problem!);
         }
@@ -252,7 +252,7 @@ public sealed class RepositoryChecks
       if (!asset.IsTintable) Error(file, "It can't be tinted. Its diffuse color has to be a plain color, or a texture times a plain color.");
       if (asset.LacksWear) Error(file, "The editor can't damage it. The command \"assets\" adds what it needs for that.");
       CheckHasMaps(_paths.SharedMaterial(material), asset);
-      CheckGlass(file, asset, _catalog.NumbersOf(material));
+      CheckNumbers(file, asset, _catalog.NumbersOf(material));
       CheckIsRoot(file, asset.Id, material);
     }
 
@@ -260,14 +260,20 @@ public sealed class RepositoryChecks
   }
 
   /// <summary>
-  /// Checks that a material is transparent and frosted exactly as the catalog says. Otherwise simple shapes would look different from
+  /// Checks that a material glows, is metal, transparent and frosted exactly as the catalog says. Otherwise simple shapes would look different from
   /// models, and nobody would notice that a number was changed in only one place.
   /// </summary>
   /// <param name="file">File of the material.</param>
   /// <param name="material">Material.</param>
   /// <param name="numbers">What the catalog says about it.</param>
-  private void CheckGlass(string file, MaterialAssetInfo material, MaterialNumbers numbers)
+  private void CheckNumbers(string file, MaterialAssetInfo material, MaterialNumbers numbers)
   {
+    if (numbers.Glow != null && material.Glow == null)
+      Error(file, $"It doesn't glow in its own color, but the catalog gives it {MaterialNumbers.GlowParameter}. The command \"assets\" corrects it if nothing else is in the place for glow.");
+    if (numbers.Glow == null && material.Glow != null) Error(file, $"It glows in its own color, but the catalog gives it no {MaterialNumbers.GlowParameter}.");
+    CheckNumber(file, MaterialNumbers.GlowParameter, numbers.Glow, material.Glow);
+    CheckNumber(file, MaterialNumbers.MetalParameter, numbers.Metal, material.Metal);
+    if (numbers.Metal == null && material.Metal > 0f) Error(file, $"It is metal, but the catalog gives it no {MaterialNumbers.MetalParameter}.");
     if (numbers.IsTransparent && !material.IsTransparent)
       Error(file, $"It is opaque, but the catalog gives it an {MaterialNumbers.OpacityParameter}. Set its transparency in Game Studio, or delete it and let the tool create it again.");
     if (!numbers.IsTransparent && material.IsTransparent)

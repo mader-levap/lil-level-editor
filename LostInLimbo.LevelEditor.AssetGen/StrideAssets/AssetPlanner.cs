@@ -59,7 +59,7 @@ public sealed class AssetPlanner(RepoPaths paths)
 
   /// <summary>
   /// Makes the first version of a shared material: rather matt, not metal, with the images that are there for it, tintable, and able to
-  /// be damaged unless it is opaque and glows. Frosted glass blurs what is behind it.
+  /// be damaged unless it glows with an image. Frosted glass blurs what is behind it.
   /// </summary>
   /// <param name="material">Material.</param>
   /// <param name="numbers">What the catalog says about it in numbers.</param>
@@ -197,13 +197,14 @@ public sealed class AssetPlanner(RepoPaths paths)
   private AssetId CreateMaterial(MaterialPlace place, MaterialNumbers numbers, List<AssetChange> changes)
   {
     IComputeColor color = new ComputeColor(Color4.White);
-    if (TextureOf(place.Color, new ColorTextureType(), changes) is { } texture)
+    Texture? texture = TextureOf(place.Color, new ColorTextureType(), changes);
+    if (texture != null)
     {
       var map = new ComputeTextureColor(texture);
       // The tint is on the right side; the editor finds it by the key of the color (see BLENDER-NOTES.md).
       color = new ComputeBinaryColor(map, color, BinaryOperator.Multiply);
     }
-    IMaterialSpecularFeature reflection = ReflectionOf(place, changes);
+    IMaterialSpecularFeature reflection = ReflectionOf(place, numbers, changes);
     var asset = new MaterialAsset
     {
       Attributes = new MaterialAttributes
@@ -215,11 +216,12 @@ public sealed class AssetPlanner(RepoPaths paths)
         Specular = reflection,
         SpecularModel = SurfaceMaps.CreateSpecularModel(reflection),
         Occlusion = OcclusionOf(place, changes),
-        Emissive = GlowOf(place, changes) ?? (numbers.IsTransparent ? FrostOf(numbers) : WearOf(place)),
+        Emissive = OwnGlowOf(place, texture, numbers) ?? GlowOf(place, changes) ?? (numbers.IsTransparent ? FrostOf(numbers) : WearOf(place)),
         Transparency = numbers.Opacity is { } opacity ? SurfaceMaps.CreateTransparency(opacity) : null,
         ClearCoat = numbers.IsTransparent ? GlassWearOf(place) : null,
       },
     };
+    if (NormalMaps.IsMissing(asset.Attributes)) asset.Attributes.Surface = NormalMaps.CreateFlat();
     changes.Add(new AssetChange(place.AssetFile, "created", StrideFiles.Write(place.AssetFile, asset, null)));
     return asset.Id;
   }
@@ -236,15 +238,15 @@ public sealed class AssetPlanner(RepoPaths paths)
   private AssetId CompleteMaterial(MaterialPlace place, MaterialNumbers numbers, List<AssetChange> changes)
   {
     AssetLoadResult<MaterialAsset> loaded = Read<MaterialAsset>(place.AssetFile);
-    if (PlanTexture(place.Color, new ColorTextureType()) is { } color) changes.Add(color.Change);
+    Texture? color = TextureOf(place.Color, new ColorTextureType(), changes);
     MaterialAttributes attributes = loaded.Asset.Attributes;
     var added = new List<string>();
-    if (NormalMapOf(place, changes) is { } normalMap && attributes.Surface == null)
+    if (NormalMapOf(place, changes) is { } normalMap && !NormalMaps.HasMap(attributes.Surface))
     {
       attributes.Surface = normalMap;
       added.Add(place.Normal.Url);
     }
-    IMaterialSpecularFeature reflection = ReflectionOf(place, changes);
+    IMaterialSpecularFeature reflection = ReflectionOf(place, numbers, changes);
     bool hasMetalMap = SurfaceMaps.HasMetalMap(reflection);
     if ((hasMetalMap || SurfaceMaps.HasSpecularMap(reflection)) && attributes.Specular is null or MaterialMetalnessMapFeature { MetalnessMap: null or ComputeFloat })
     {
@@ -269,6 +271,11 @@ public sealed class AssetPlanner(RepoPaths paths)
       attributes.Occlusion = occlusion;
       added.Add(place.Occlusion.Url);
     }
+    if (OwnGlowOf(place, color, numbers) is { } ownGlow && attributes.Transparency == null && attributes.Emissive is null or WearFeature)
+    {
+      attributes.Emissive = ownGlow;
+      added.Add(MaterialNumbers.GlowParameter);
+    }
     if (GlowOf(place, changes) is { } glow && attributes.Emissive is null or WearFeature)
     {
       attributes.Emissive = glow;
@@ -289,6 +296,11 @@ public sealed class AssetPlanner(RepoPaths paths)
       attributes.Emissive = frost;
       added.Add(MaterialNumbers.FrostParameter);
     }
+    if (NormalMaps.IsMissing(attributes))
+    {
+      attributes.Surface = NormalMaps.CreateFlat();
+      added.Add("the relief that wear needs");
+    }
     if (added.Count > 0)
       changes.Add(new AssetChange(place.AssetFile, $"gets {string.Join(", ", added)}", StrideFiles.Write(place.AssetFile, loaded.Asset, loaded.YamlMetadata)));
     return loaded.Asset.Id;
@@ -307,10 +319,11 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// Makes the part of a material that says how it reflects.
   /// </summary>
   /// <param name="place">Files of the material.</param>
+  /// <param name="numbers">What the catalog says about it in numbers.</param>
   /// <param name="changes">Gets the changes if textures have to be created.</param>
   /// <returns>Part.</returns>
-  private IMaterialSpecularFeature ReflectionOf(MaterialPlace place, List<AssetChange> changes) =>
-    SurfaceMaps.CreateReflection(TextureOf(place.Specular, SurfaceMaps.CreateType(), changes), TextureOf(place.Metal, SurfaceMaps.CreateType(), changes));
+  private IMaterialSpecularFeature ReflectionOf(MaterialPlace place, MaterialNumbers numbers, List<AssetChange> changes) =>
+    SurfaceMaps.CreateReflection(TextureOf(place.Specular, SurfaceMaps.CreateType(), changes), TextureOf(place.Metal, SurfaceMaps.CreateType(), changes), numbers.Metal);
 
   /// <summary>
   /// Makes the part of a material that says how rough it is.
@@ -332,7 +345,17 @@ public sealed class AssetPlanner(RepoPaths paths)
     TextureOf(place.Occlusion, SurfaceMaps.CreateType(), changes) is { } texture ? SurfaceMaps.CreateOcclusion(texture) : null;
 
   /// <summary>
-  /// Makes the part of a material that lets it glow.
+  /// Makes the part of a material that lets it glow in its own color, as the catalog says. A shared one can be damaged all the same.
+  /// </summary>
+  /// <param name="place">Files of the material.</param>
+  /// <param name="color">Texture of its color; null for none.</param>
+  /// <param name="numbers">What the catalog says about it in numbers.</param>
+  /// <returns>Part; null when the catalog wants no glow.</returns>
+  private static IMaterialEmissiveFeature? OwnGlowOf(MaterialPlace place, Texture? color, MaterialNumbers numbers) =>
+    numbers is { Glow: { } glow, IsTransparent: false } ? SurfaceMaps.CreateOwnGlow(color, glow, canWear: place.IsShared) : null;
+
+  /// <summary>
+  /// Makes the part of a material that lets it glow with an image made for that.
   /// </summary>
   /// <param name="place">Files of the material.</param>
   /// <param name="changes">Gets the change if the texture has to be created.</param>

@@ -1,0 +1,17 @@
+!Model
+Id: 03bcc242-af2e-44c4-9f2f-82a3d8f58958
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/lamp_flush/lamp_flush.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    db1f2291f0763a4ded7a02331db0f2eb:
+        Name: base
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    ce4147ea3916ef3bd2c8d8cacd22d072:
+        Name: glass
+        MaterialInstance:
+            Material: b1755d2d-b010-415f-9441-e062398598e9:Game/Home/Materials/glass/milk/milk
+Modifiers: {}

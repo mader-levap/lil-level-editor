@@ -1,0 +1,7 @@
+!Texture
+Id: 869082ba-da4c-4941-b80f-4b000dbc7e79
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/chrome/chrome_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

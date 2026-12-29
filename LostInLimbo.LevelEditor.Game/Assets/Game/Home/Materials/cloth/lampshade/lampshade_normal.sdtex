@@ -1,0 +1,7 @@
+!Texture
+Id: 984762b0-7b08-4e8d-ba3e-3df52cf434cf
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/cloth/lampshade/lampshade_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

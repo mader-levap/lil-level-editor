@@ -443,6 +443,36 @@ public class RepositoryChecksTests
     AssertFound(repo, true, name, "It blurs what is behind it");
   }
 
+  /// <summary>Glow and metalness have to be those of the catalog.</summary>
+  [Fact]
+  public void GlowAndMetal_AreChecked()
+  {
+    // Arrange
+    ThmAssets dark = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+    using TestRepo repo = Good();
+    string file = repo.Paths.SharedMaterial(TestRepo.Wood).AssetFile, name = Path.GetFileName(file);
+
+    // Act, Assert: The catalog wants glow, and the command adds it.
+    repo.SetCatalog(dark.With((MaterialNumbers.GlowParameter, "0.5")));
+    AssertFound(repo, true, name, "doesn't glow in its own color");
+    repo.UpdateAssets();
+    Assert.Empty(Check(repo));
+
+    // Act, Assert: Another glow, then none.
+    repo.SetCatalog(dark.With((MaterialNumbers.GlowParameter, "0.8")));
+    AssertFound(repo, true, name, "Its glow is 0.5, but the catalog says 0.8");
+    repo.SetCatalog(dark);
+    AssertFound(repo, true, name, "It glows in its own color");
+
+    // Act, Assert: The catalog wants metal. The command doesn't change a number that is there.
+    repo.SetCatalog(dark.With((MaterialNumbers.GlowParameter, "0.5"), (MaterialNumbers.MetalParameter, "1")));
+    AssertFound(repo, true, name, "Its metal is 0, but the catalog says 1");
+    File.Delete(file);
+    AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood, repo.Catalog().NumbersOf(TestRepo.Wood)));
+    repo.SetCatalog(dark.With((MaterialNumbers.GlowParameter, "0.5")));
+    AssertFound(repo, true, name, "It is metal");
+  }
+
   /// <summary>An emissive map that isn't used, or imported in a wrong way.</summary>
   [Fact]
   public void EmissiveMap_IsChecked()

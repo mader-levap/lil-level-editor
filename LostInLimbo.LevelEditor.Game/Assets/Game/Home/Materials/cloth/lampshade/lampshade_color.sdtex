@@ -1,0 +1,7 @@
+!Texture
+Id: fa820430-f0f4-43e9-8334-e91964aa3a92
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/cloth/lampshade/lampshade_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

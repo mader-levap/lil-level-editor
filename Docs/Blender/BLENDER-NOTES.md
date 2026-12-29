@@ -120,6 +120,13 @@ Measured 2026-12-25 with Stride 4.4.4: the three lamps, in daylight and in Darkb
   2 looks gray where no lamp shines on it. With 5 it is at 238 of 255. Colors also get paler the stronger they glow.
 - The glow lights nothing around it. A model that gives light casts no shadow, or its shade would keep the light inside.
 
+Measured 2026-12-29 with the four lamps of `Home`, which glow by the number `glow` of the catalog instead of an image:
+
+- **An intensity of 5 is too weak for a lamp close to a wall.** The wall beside it is lit so brightly that the glass looks gray. With 10 it still does: in Daylight the globe is at 233 of 255, and the wall beside it at 255. With 20 both are white, so `glow` 1 stands for that, and milk glass has it. In Darkbox, a globe seen from the front then merges with the lit wall behind it, as glaring lamps do.
+- **Cloth needs far less:** 0.1, an intensity of 2. With more its weave and flowers fade.
+- The inside of a shade is bright anyway, because the lamp lights it.
+- Chrome needs a metalness of 1. With 0.8 it looks like white plastic beside a lamp.
+
 ## One material in several colors
 
 Tried 2026-12-25 with Stride 4.4.4: three chairs with one model and one wood material, each in another color.

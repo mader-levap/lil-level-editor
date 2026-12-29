@@ -10,7 +10,9 @@ namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
 /// <param name="Opacity">How little shows through, 0 to 1; null for an opaque material. The editor reads it too, in <c>MaterialOpacity</c>.</param>
 /// <param name="Roughness">Roughness of an even surface that has no image for it, 0 (mirror) to 1; null when it doesn't say.</param>
 /// <param name="Frost">How much what is behind it is blurred, 0 to 1; null when it isn't. Only transparent materials have it.</param>
-public sealed record MaterialNumbers(float? Opacity, float? Roughness, float? Frost = null)
+/// <param name="Glow">How strongly it glows in its own color, 0 to 1; null when it doesn't. Only opaque materials have it.</param>
+/// <param name="Metal">Metalness of an even surface that has no image for it, 0 to 1; null when it doesn't say.</param>
+public sealed record MaterialNumbers(float? Opacity, float? Roughness, float? Frost = null, float? Glow = null, float? Metal = null)
 {
   /// <summary>Parameter of a material with its opacity. A material that has it is transparent.</summary>
   public const string OpacityParameter = "opacity";
@@ -20,6 +22,12 @@ public sealed record MaterialNumbers(float? Opacity, float? Roughness, float? Fr
 
   /// <summary>Parameter of a transparent material that says how much it blurs what is behind it.</summary>
   public const string FrostParameter = "frost";
+
+  /// <summary>Parameter of an opaque material that says how strongly it glows in its own color.</summary>
+  public const string GlowParameter = "glow";
+
+  /// <summary>Parameter of a material with its metalness.</summary>
+  public const string MetalParameter = "metal";
 
   /// <summary>Numbers of an opaque material that says nothing.</summary>
   public static MaterialNumbers None { get; } = new(null, null);
@@ -35,9 +43,11 @@ public sealed record MaterialNumbers(float? Opacity, float? Roughness, float? Fr
   internal static (MaterialNumbers Numbers, IReadOnlyList<string> Problems) Read(ThmMaterial material)
   {
     var problems = new List<string>();
-    var numbers = new MaterialNumbers(Number(OpacityParameter), Number(RoughnessParameter), Number(FrostParameter));
+    var numbers = new MaterialNumbers(Number(OpacityParameter), Number(RoughnessParameter), Number(FrostParameter), Number(GlowParameter), Number(MetalParameter));
     if (numbers.Frost != null && !material.Params.ContainsKey(OpacityParameter))
       problems.Add($"it has {FrostParameter} but no {OpacityParameter}. Nothing shows through it that could be blurred.");
+    if (numbers.Glow != null && material.Params.ContainsKey(OpacityParameter))
+      problems.Add($"it has both {GlowParameter} and {OpacityParameter}. Only opaque materials can glow, like milk glass.");
     return (numbers, problems);
 
     float? Number(string parameter)

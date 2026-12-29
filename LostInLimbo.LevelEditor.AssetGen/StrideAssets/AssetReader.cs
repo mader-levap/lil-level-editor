@@ -54,7 +54,7 @@ public static class AssetReader
     };
     MaterialAttributes attributes = asset.Attributes;
     bool isTransparent = attributes.Transparency != null;
-    bool hasNormalMap = attributes.Surface is MaterialNormalMapFeature, hasOcclusionMap = SurfaceMaps.HasOcclusionMap(attributes.Occlusion);
+    bool hasNormalMap = NormalMaps.HasMap(attributes.Surface), hasOcclusionMap = SurfaceMaps.HasOcclusionMap(attributes.Occlusion);
     bool hasSpecularMap = SurfaceMaps.HasSpecularMap(attributes.Specular), hasMetalMap = SurfaceMaps.HasMetalMap(attributes.Specular);
     bool hasRoughnessMap = SurfaceMaps.HasRoughnessMap(attributes.MicroSurface), hasEmissiveMap = SurfaceMaps.HasEmissiveMap(attributes.Emissive);
     var frost = attributes.Emissive as FrostFeature;
@@ -63,7 +63,8 @@ public static class AssetReader
       isTextured || hasNormalMap || hasSpecularMap || hasMetalMap || hasRoughnessMap || hasOcclusionMap || hasEmissiveMap,
       hasNormalMap, hasSpecularMap, hasMetalMap, hasRoughnessMap, hasOcclusionMap, hasEmissiveMap, isTransparent,
       Number((attributes.Transparency as MaterialTransparencyBlendFeature)?.Alpha), frost != null, Number(frost?.Frost),
-      (isTransparent ? (object?)attributes.ClearCoat : attributes.Emissive) == null);
+      SurfaceMaps.OwnGlow(attributes.Emissive), Number((attributes.Specular as MaterialMetalnessMapFeature)?.MetalnessMap),
+      (isTransparent ? (object?)attributes.ClearCoat : attributes.Emissive) == null || NormalMaps.IsMissing(attributes));
 
     static float? Number(IComputeScalar? value) => (value as ComputeFloat)?.Value;
   }

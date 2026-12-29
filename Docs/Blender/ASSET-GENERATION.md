@@ -108,14 +108,16 @@ Decide this for each slot before modelling, because texture coordinates depend o
 
 Making a shared material: put the images into its folder in `Resources/`, run `material <material id>`, set `material` in the catalog, and `wear` if one fits (see "How a material wears out"), then run `assets`. In this order, because `check` reports a catalog that names a missing material as an error.
 
-**Glass and other transparent materials** need only numbers in the `params` of the catalog, and a normal map if their surface isn't even. Here `material` and these numbers have to be in the catalog before you run the command `material`, because it reads them from there:
+**Numbers instead of images:** what is even all over needs no image, only a number in the `params` of the catalog. Glass, metal and what glows are made this way. `material` and these numbers have to be in the catalog before you run the command `material`, because it reads them from there. All go from 0 to 1:
 
 - `opacity` says how little shows through, from 0 to 1: 0.3 for clear glass, 0.5 for frosted glass. A material that has it is transparent, casts no shadow, and can wear out but not be corrupted.
 - `frost` blurs what is behind the glass, from 0 to 1: 0.25 for frosted glass, 0.2 for glass with a pressed pattern. It needs `opacity`. How it works: section 11 of `Docs/Stride/STRIDE-RENDERING.md`.
 - **The normal map of frosted glass also bends what is behind it.** `glass/frosted` has a fine grain (slopes of about 3°), `glass/rippled` has dimples of 1 cm (about 6°, 18° at most). Both are made by `Art/Home/Materials/build-glass-materials.py`. No window uses `glass/rippled` yet.
 - `roughness` is one number from 0 (mirror) to 1, for an even surface without a roughness image. It works for opaque materials too.
+- `metal` is 1 for metal without an image of its metalness, such as `metal/chrome`. Values between look like plastic.
+- `glow` lets an opaque material glow in its own color, that is its color image times `color`: 1 for milk glass with a lamp in it, 0.1 for cloth that light shines through. Such a material can wear out and be corrupted, and glows less where it is damaged. For something that glows only in places, use an `_emissive` image instead; that can't be damaged. Never give a material both.
 - Materials that share one Stride material can only differ in `color`. Glass with another opacity needs a shared material of its own, such as `glass/clear` and `glass/frosted`.
-- `check` reports wrong numbers, a material that is transparent or frosted although the catalog doesn't say so, or the other way round, and an `opacity` or `frost` that differs between material and catalog. Change such a number in both places: the tool sets it only when it creates the material.
+- `check` reports wrong numbers, a material that is transparent or frosted although the catalog doesn't say so, or the other way round, and an `opacity`, `frost`, `glow` or `metal` that differs between material and catalog. Change such a number in both places: the tool sets it only when it creates the material.
 
 ## Wear and degeneration
 
@@ -142,7 +144,7 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
 | `brick` | Bricks, also whitewashed | Faces that burst off, damp |
 | `concrete` | Walls of concrete or stone | Cracks, pieces that broke off down to the pebbles, rust from inside, damp that ran down |
 | `concrete_flat` | The same for floors, ceilings and steps | As above, but with stains that don't run |
-| `ceramic` | Tiles on walls, sanitary ware, vases | A net of fine cracks, glaze that chipped off, limescale that ran down |
+| `ceramic` | Tiles on walls, sanitary ware, vases, milk glass of lamps | A net of fine cracks, glaze that chipped off, limescale that ran down |
 | `ceramic_flat` | Tiles on floors | As above, but with dirt that doesn't run |
 | `metal_paint` | Painted or enamelled metal: radiators, railings, ladders, enamel | Blisters, rust, brown water that ran down |
 | `metal` | Bare metal: handles, locks, chrome | Tarnish that takes the shine, pits of rust |
@@ -187,7 +189,8 @@ They tell the shader where wear begins: **red = edge** (chips first), **green = 
 - **The gain is small on something as narrow as a window**: somewhat more chips on the edges, darker corners. Mark large, plain things with prominent edges first.
 - **On glass, red means something else:** the pane goes on in the next window. Its dirt then follows the level instead of the object, so that it runs on across the joint. Mark the whole pane, and only of windows that can't be opened.
 - **Mark glass with green along its bars**, about 7 cm wide. Dirt gathers there.
-- Example: `Art/Common/window_parts.py`.
+- **On what glows, blue says how much weaker a place glows:** black glows fully, full blue not at all. It counts only with `glow` in the catalog. A lampshade is brightest near its bulb; without blue it is one flat patch.
+- Examples: `Art/Common/window_parts.py`, and with blue `Art/Common/lamp_parts.py`.
 
 ### Still open
 
@@ -196,7 +199,8 @@ They tell the shader where wear begins: **red = edge** (chips first), **green = 
 - **Joined windows of the placeholder theme** have no marks, so their dirt changes at the joints.
 - **No wear for wicker and paper**, which have no set yet.
 - **Natural wear on models with their own images** laid out from 0 to 1.
-- **An opaque material that glows can't be damaged:** both need the same place in Stride's material. Glass uses another one, which would be free there too (see section 10 of `Docs/Stride/STRIDE-RENDERING.md`).
+- **A material that glows by an `_emissive` image can't be damaged.** Only one with `glow` in the catalog can (see section 10 of `Docs/Stride/STRIDE-RENDERING.md`).
+- **The light of a damaged lamp stays as strong as before**, only its glass or shade gets darker.
 - **What it costs on a large level.** None can be generated yet; so far it was measured where damaged surfaces fill the screen.
 
 
@@ -232,12 +236,13 @@ In `Art/AdvPlaceholder/`, below `Models/` unless said otherwise. Most folders al
 | Compartments that match `surfaces` | `props/debug/bookcase` |
 | Similar things made by one script | `props/debug/books` |
 | Round parts | `props/debug/vase` |
-| Glowing parts | `props/debug/lamps` |
+| Glowing parts, with an image | `props/debug/lamps` |
+| Lamps that can be damaged, made of round parts by one script | `props/home/lamp_*` in `Art/Home/Models/`, with `Art/Common/lamp_parts.py` |
 | Cloth that is stretched | `props/debug/curtain` |
 | Parts of a door, with the pivot at the hinge | `doors/debug/leaf`, `doors/debug/handle` |
 | All parts of a door, made by one script | `doors/home` in `Art/Home/Models/`, with `Art/Common/door_parts.py` |
 | Windows | `windows/debug`; with casement, handle and sill in `Art/Home/Models/windows/home` |
-| Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain` |
+| Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain`; cloth with and without a pattern: `Art/Home/Materials/build-lamp-materials.py` |
 
 `props/debug/parts.py` has helpers for such scripts: turned parts, bars, finishing and storing.
 

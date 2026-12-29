@@ -355,7 +355,7 @@ Prototype of 2026-12-29, for the idea in "Wear and degeneration" of `Docs/Blende
 
 ### Changing a finished material
 
-- **A feature in the `Emissive` slot runs after color, normal, roughness and specular**, so it can change what they set: `streams.matDiffuse`, `matNormal`, `matGlossiness`, `matSpecular`, `matAmbientOcclusion`. That holds for materials made in code and for `.sdmat` files (`Emissive: !WearFeature {}`). Such a material can't glow in the usual way as well.
+- **A feature in the `Emissive` slot runs after color, normal, roughness and specular**, so it can change what they set: `streams.matDiffuse`, `matNormal`, `matGlossiness`, `matSpecular`, `matAmbientOcclusion`. That holds for materials made in code and for `.sdmat` files (`Emissive: !WearFeature {}`). Such a material can't glow in the usual way as well; see "What glows" below.
 - `IMaterialEmissiveFeature` counts as a shading model, so the class needs `Equals`. Its shader is added as in `SpecularMetalnessFeature`.
 - **Textures and numbers set with `Parameters.Set` show in the next frame**, also on copies of a loaded material, without a new shader. Textures that were never set do no harm while their number is 0.
 - With both numbers at 0 the pictures are those from before the change (difference at most 2/255). With the cuts for vertex colors in the models, single pixels differ by up to 9.
@@ -387,6 +387,15 @@ Shader `WearGlass`, class `GlassWearFeature` (2026-12-29). Dirt has to hide what
 - **`tangentToWorld` exists only in materials with a normal map**, which clear glass doesn't have. Reading it ends the editor with "read … before any stage writes it".
 - **Panes of joined windows** take their dirt from the position in the level, or it would jump at the joints. Red in the vertex colors marks them. The noise that hides repeats on walls changes too slowly for a window, so the images are laid anew every 0.9 m.
 - **Cost**, measured as below, but over two starts, wear 0 and 1 in turn, one pane that fills the image: 0.15 to 0.2 ms, whether clear, joined or frosted. With the lamps of the test level the processor is the limit, and no difference shows.
+
+### What glows
+
+Shader `WearGlow`, class `GlowingWearFeature` (2026-12-29), for lamps.
+
+- **One feature does both,** because glow and damage need the same slot. The class derives from `MaterialEmissiveMapFeature`: it lets that write the glow, then adds its shader, which extends `WearModel`. So `streams.matEmissive` is there to be changed.
+- The glow gets darker by as much as the damage darkens the color of the surface, never brighter. Blue in the vertex colors makes it weaker as well.
+- **`WearModel` reads `tangentToWorld`, so every material with it needs a normal feature**, even one without a relief. Milk glass had none, and the editor ended with SDSL0194 when the first level was drawn. The asset tool gives such a material a flat one: `MaterialNormalMapFeature` with the color (0, 0, 1) and `ScaleAndBias` off.
+- `LevelModels` tints the glow too: it sets `MaterialKeys.EmissiveValue`, where the material has that key. Glow from an image alone has none.
 
 ### Vertex colors
 
@@ -444,6 +453,16 @@ Frosted glass shows a blurred image of what is behind it. Shaders `BackdropStart
 - The normal map bends the view, so relief distorts what is behind the pane. It needs no refraction pass.
 - Enlarging a small image with bilinear samples shows its pixels. A cubic B-spline (four samples) doesn't.
 - `FrostFeature.IsIn` recognizes such a material by its parameters. `BackdropBlurFeature` does nothing while none is in view.
+
+### Black rectangles in the glass
+
+Found 2026-12-29: black rectangles flashed in frosted panes, most of all in the high window of bathrooms.
+
+- **One pixel that is no valid number (NaN) is enough.** Each blurred image spreads it further, down to a block that covers the pane. Without blur it is one dark pixel that nobody notices.
+- **They come from Stride's shadows of spot lights.** `ShadowMapReceiverBase` divides by the depth of a point as seen from the lamp, which is 0 for a point level with it. Halogens shine straight down from 3 cm below the ceiling, so some pixels along the top of the walls are hit, others with every movement of the camera; the high window lies right there. Walls of other rooms get them too, although the lamp doesn't reach them.
+- Measured with the view on that window, before the fix: 38 of 40 pictures had black blocks. Without shadows of spot lights, or in a level without halogens: none of 40.
+- **`BackdropStart` leaves such pixels out.** Any other effect that blurs or averages the image has to do the same. It tests the bits of the number, because compilers may drop `isnan`.
+- The single pixels are still in the image. Getting rid of them would take a changed copy of Stride's shader.
 
 ### Ambient occlusion comes before the glass
 

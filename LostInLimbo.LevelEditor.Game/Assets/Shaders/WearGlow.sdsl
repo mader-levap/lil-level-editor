@@ -1,0 +1,19 @@
+/// <summary>
+/// Damage of a model that glows, such as milk glass or the cloth of a lampshade (see GlowingWearFeature). Where the damage darkens the
+/// surface, less light comes through it as well. Runs after the glow was set.
+/// </summary>
+/// <remarks>
+/// Vertex colors: red and green as in WearModel. Blue is how much weaker a place glows: black glows fully, and that is what models
+/// without vertex colors give.
+/// </remarks>
+shader WearGlow : WearModel
+{
+    override void Compute()
+    {
+        // Black stays black, so what divides by it doesn't matter.
+        float3 clean = max(streams.matDiffuse.rgb, 0.001f);
+        base.Compute();
+        // Damage can only take light away: what is brighter beneath, such as bare threads, lets no more through.
+        streams.matEmissive.rgb *= saturate(streams.matDiffuse.rgb / clean) * saturate(1.0f - streams.Color.b);
+    }
+};

@@ -374,6 +374,117 @@ public class AssetPlannerTests
     Assert.Equal(0.6f, AssetReader.ReadMaterial(file).Frost);
   }
 
+  /// <summary>
+  /// A material with glow in the catalog glows in its own color, also when the catalog says so only after the material was made. Its glow
+  /// has the picture of its color map. A shared one can be damaged, that of a single model can't. A number set in Game Studio stays.
+  /// </summary>
+  /// <param name="isNewMaterial">Whether the catalog says so before the material is made.</param>
+  /// <param name="isShared">Whether the material is shared.</param>
+  /// <param name="hasColorMap">Whether it has a color map. The own material of a model always has one here, or it would not be made.</param>
+  [Theory]
+  [InlineData(true, true, true)]
+  [InlineData(true, true, false)]
+  [InlineData(false, true, true)]
+  [InlineData(false, true, false)]
+  [InlineData(true, false, true)]
+  [InlineData(false, false, true)]
+  public void Plan_MaterialWithGlow_GlowsInItsColor(bool isNewMaterial, bool isShared, bool hasColorMap)
+  {
+    // Arrange
+    ThmAssets dark = TestCatalogs.Data(isShared ? TestCatalogs.Wood : null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+    ThmAssets glowing = dark.With((MaterialNumbers.GlowParameter, "0.6"));
+    using var repo = new TestRepo(isNewMaterial ? glowing : dark);
+    MaterialPlace place = isShared ? repo.Paths.SharedMaterial(TestRepo.Wood) : repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    repo.ExportChair("body");
+    if (hasColorMap) TestRepo.Write(place.Color.File, [0]);
+    if (isShared) CreateWood(repo);
+    repo.UpdateAssets();
+    MaterialAssetInfo before = AssetReader.ReadMaterial(place.AssetFile);
+
+    // Act
+    repo.SetCatalog(glowing);
+    repo.UpdateAssets();
+
+    // Assert: It glows, and is the same material otherwise.
+    MaterialAssetInfo after = AssetReader.ReadMaterial(place.AssetFile);
+    Assert.Equal(isNewMaterial, before.Glow != null);
+    Assert.Equal(before with { Glow = 0.6f, LacksWear = false }, after);
+    Assert.False(after.HasEmissiveMap);
+    string text = Squeezed(place.AssetFile);
+    string feature = isShared ? "!GlowingWearFeature" : "!MaterialEmissiveMapFeature";
+    Assert.Contains($"Emissive: {feature} EmissiveMap: {(hasColorMap ? "!ComputeBinaryColor Operator: Multiply" : "!ComputeColor")}", text);
+    Assert.Contains("Intensity: !ComputeFloat Value: 12.0", text);
+    if (hasColorMap) Assert.Equal(2, text.Split($"{AssetReader.ReadTexture(place.Color.TextureFile).Id}:{place.Color.Url}").Length - 1);
+    Assert.DoesNotContain(WearLine, text);
+    Assert.Empty(repo.PlanAssets());
+
+    // Act, Assert: Another number stays.
+    TestRepo.Replace(place.AssetFile, "Value: 12.0", "Value: 16.0");
+    Assert.Empty(repo.PlanAssets());
+    Assert.Equal(0.8f, AssetReader.ReadMaterial(place.AssetFile).Glow);
+  }
+
+  /// <summary>
+  /// The editor couldn't draw a material that can be damaged and has no relief at all, so an even one gets a flat relief, also when it
+  /// exists already. That is no normal map, and one that is added later takes its place.
+  /// </summary>
+  [Fact]
+  public void Plan_EvenSharedMaterial_GetsFlatRelief()
+  {
+    // Arrange, Act: A new one.
+    using var repo = new TestRepo();
+    SetSlots(repo, "body");
+    MaterialPlace place = repo.Paths.SharedMaterial(TestRepo.Wood);
+    repo.ExportChair("body");
+    CreateWood(repo);
+    repo.UpdateAssets();
+
+    // Assert
+    const string relief = "Surface: !MaterialNormalMapFeature NormalMap: !ComputeColor Value: {R: 0.0, G: 0.0, B: 1.0, A: 1.0} ScaleAndBias: false";
+    Assert.Contains(relief, Squeezed(place.AssetFile));
+    MaterialAssetInfo even = AssetReader.ReadMaterial(place.AssetFile);
+    Assert.Equal((false, false), (even.HasNormalMap, even.LacksWear));
+
+    // Act, Assert: An older one without it can't be damaged, until it gets it.
+    string text = File.ReadAllText(place.AssetFile);
+    int start = text.IndexOf("    Surface:", StringComparison.Ordinal), end = text.IndexOf("    MicroSurface:", StringComparison.Ordinal);
+    File.WriteAllText(place.AssetFile, text.Remove(start, end - start));
+    Assert.True(AssetReader.ReadMaterial(place.AssetFile).LacksWear);
+    repo.UpdateAssets();
+    Assert.Equal(text, File.ReadAllText(place.AssetFile));
+    Assert.Empty(repo.PlanAssets());
+
+    // Act, Assert: A normal map is added.
+    TestRepo.Write(place.Normal.File, [0]);
+    repo.UpdateAssets();
+    Assert.True(AssetReader.ReadMaterial(place.AssetFile).HasNormalMap);
+    Assert.DoesNotContain(relief, Squeezed(place.AssetFile));
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>A material that is metal by a number reflects its surroundings in its own color, like one with an image for that.</summary>
+  /// <param name="metal">Metalness; null for none.</param>
+  /// <param name="isTinted">Whether its reflection has its own color.</param>
+  [Theory]
+  [InlineData("1", true)]
+  [InlineData("0", false)]
+  [InlineData(null, false)]
+  public void Plan_MaterialWithMetalNumber_IsMetal(string? metal, bool isTinted)
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+    using var repo = new TestRepo(metal == null ? data : data.With((MaterialNumbers.MetalParameter, metal)));
+    string file = repo.Paths.SharedMaterial(TestRepo.Wood).AssetFile;
+
+    // Act
+    CreateWood(repo);
+
+    // Assert
+    MaterialAssetInfo info = AssetReader.ReadMaterial(file);
+    Assert.Equal((float.Parse(metal ?? "0"), false), (info.Metal, info.HasMetalMap));
+    Assert.Equal(isTinted, File.ReadAllText(file).Contains("!TintedEnvironment"));
+  }
+
   /// <summary>Glow and damage take the same place in a material. An image for glow wins, also when it is added later.</summary>
   /// <param name="isNewMaterial">Whether the image is there before the material.</param>
   [Theory]

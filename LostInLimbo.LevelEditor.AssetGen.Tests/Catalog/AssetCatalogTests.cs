@@ -124,7 +124,7 @@ public class AssetCatalogTests
   [InlineData("", false)]
   public void WrongNumbers_AreTold(string text, bool isRight)
   {
-    foreach (string parameter in new[] { MaterialNumbers.OpacityParameter, MaterialNumbers.RoughnessParameter })
+    foreach (string parameter in new[] { MaterialNumbers.OpacityParameter, MaterialNumbers.RoughnessParameter, MaterialNumbers.GlowParameter, MaterialNumbers.MetalParameter })
     {
       // Arrange, Act
       var catalog = new AssetCatalog(TestCatalogs.Theme, TestCatalogs.Data(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).With((parameter, text)));
@@ -156,6 +156,20 @@ public class AssetCatalogTests
     // Assert
     if (problem == null) Assert.Empty(catalog.Problems);
     else Assert.Contains(problem, Assert.Single(catalog.Problems));
+  }
+
+  /// <summary>Something transparent can't glow in its own color.</summary>
+  [Fact]
+  public void GlowingGlass_IsTold()
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+
+    // Act
+    var catalog = new AssetCatalog(TestCatalogs.Theme, data.With((MaterialNumbers.GlowParameter, "0.5"), (MaterialNumbers.OpacityParameter, "0.7")));
+
+    // Assert
+    Assert.Contains("both glow and opacity", Assert.Single(catalog.Problems));
   }
 
   /// <summary>Materials with the same Stride material can only differ in color.</summary>

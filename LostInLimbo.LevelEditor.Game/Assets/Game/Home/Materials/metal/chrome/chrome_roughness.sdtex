@@ -1,0 +1,6 @@
+!Texture
+Id: 49619f19-3417-4c76-8e69-238eece1e383
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/chrome/chrome_roughness.png
+Type: !GrayscaleTextureType {}

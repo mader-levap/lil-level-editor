@@ -4,6 +4,8 @@
 /// </summary>
 /// <remarks>
 /// Texture0: the image (linear, not tone mapped). Texture1: its depth.
+/// The image can hold single pixels that are no valid number: Stride's shadows of spot lights divide by zero where a surface is level with
+/// the lamp. They are left out here, or each would grow into a black rectangle in the blurred images.
 /// </remarks>
 shader BackdropStart : ImageEffectShader
 {
@@ -12,6 +14,15 @@ shader BackdropStart : ImageEffectShader
 
     // Distances above this count as this (m). Farther away nothing gets blurrier, and the sky would outweigh everything else.
     stage float FarthestDistance;
+
+    // Weight of a pixel that is left out: too little to show, but enough when all four are.
+    static const float InvalidWeight = 0.0001f;
+
+    // Whether a color holds infinity or no number at all. From its bits, because compilers may drop isnan.
+    bool IsInvalid(float3 color)
+    {
+        return any((asuint(color) & 0x7f800000) == 0x7f800000);
+    }
 
     stage override float4 Shading()
     {
@@ -22,9 +33,11 @@ shader BackdropStart : ImageEffectShader
         {
             float2 at = streams.TexCoord + float2(i % 2 == 0 ? -0.5f : 0.5f, i < 2 ? -0.5f : 0.5f) * Texture0TexelSize;
             float3 color = Texture0.SampleLevel(PointSampler, at, 0.0f).rgb;
+            bool isInvalid = IsInvalid(color);
+            if (isInvalid) color = 0.0f;
             float depth = Texture1.SampleLevel(PointSampler, at, 0.0f).x;
             float distance = min(DepthToMeters.y / (depth - DepthToMeters.x), FarthestDistance);
-            float weight = 1.0f / (1.0f + max(color.r, max(color.g, color.b)));
+            float weight = isInvalid ? InvalidWeight : 1.0f / (1.0f + max(color.r, max(color.g, color.b)));
             sum += float4(color, distance) * weight;
             weights += weight;
         }

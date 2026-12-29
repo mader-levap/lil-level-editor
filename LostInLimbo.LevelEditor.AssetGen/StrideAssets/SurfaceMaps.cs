@@ -27,14 +27,20 @@ public static class SurfaceMaps
   /// <summary>Roughness without a map or a number of the catalog, 0 (mirror) to 1.</summary>
   private const float Roughness = 0.7f;
 
-  /// <summary>Digits of a glossiness that is worked out, so that no rounding error gets into the file.</summary>
-  private const int GlossinessDigits = 4;
+  /// <summary>Digits of a number that is worked out, so that no rounding error gets into the file.</summary>
+  private const int Digits = 4;
 
   /// <summary>How much occlusion also dims lamps and the sun. The normal map shades what faces away from them.</summary>
   private const float DirectOcclusion = 0f;
 
   /// <summary>How strongly a white pixel of an emissive map glows. More than the editor's flat glowing colors, because an image can only make it weaker.</summary>
   private const float EmissiveIntensity = 5f;
+
+  /// <summary>
+  /// How strongly a white material glows whose glow is 1. Stronger than an emissive map, because what stands beside a lamp is lit so
+  /// brightly that milk glass would look gray next to it.
+  /// </summary>
+  private const float OwnGlowIntensity = 20f;
 
   /// <summary>
   /// Makes the import settings of all these maps except the emissive one, which is a color image: one channel of plain numbers.
@@ -58,7 +64,7 @@ public static class SurfaceMaps
   public static MaterialSpecularMicrofacetModelFeature CreateSpecularModel(IMaterialSpecularFeature? reflection)
   {
     var model = new MaterialSpecularMicrofacetModelFeature();
-    if (HasMetalMap(reflection)) model.Environment = new TintedEnvironment();
+    if (HasMetalMap(reflection) || reflection is MaterialMetalnessMapFeature { MetalnessMap: ComputeFloat { Value: > 0f } }) model.Environment = new TintedEnvironment();
     return model;
   }
 
@@ -67,11 +73,12 @@ public static class SurfaceMaps
   /// </summary>
   /// <param name="specular">Specular map; null for none.</param>
   /// <param name="metal">Metalness map, which is used instead of a specular map; null for none.</param>
+  /// <param name="number">Metalness without any map; null for something that isn't metal.</param>
   /// <returns>Feature; without any map it has the number for metalness.</returns>
-  public static IMaterialSpecularFeature CreateReflection(Texture? specular, Texture? metal)
+  public static IMaterialSpecularFeature CreateReflection(Texture? specular, Texture? metal, float? number = null)
   {
     if (metal != null) return new MaterialMetalnessMapFeature(Values(metal));
-    if (specular == null) return new MaterialMetalnessMapFeature(new ComputeFloat(Metalness));
+    if (specular == null) return new MaterialMetalnessMapFeature(new ComputeFloat(number ?? Metalness));
     return new MaterialSpecularMapFeature
     {
       // The map is the intensity: as the color it would be red, since its texture has only that channel.
@@ -87,7 +94,7 @@ public static class SurfaceMaps
   /// <param name="number">Roughness without a map; null for that of an ordinary, rather matt surface.</param>
   /// <returns>Feature; without a map it has a number, as glossiness.</returns>
   public static IMaterialMicroSurfaceFeature CreateMicroSurface(Texture? roughness, float? number = null) => roughness == null
-    ? new MaterialGlossinessMapFeature(new ComputeFloat(MathF.Round(1f - (number ?? Roughness), GlossinessDigits)))
+    ? new MaterialGlossinessMapFeature(new ComputeFloat(MathF.Round(1f - (number ?? Roughness), Digits)))
     // Stride wants glossiness, the opposite of roughness.
     : new MaterialGlossinessMapFeature(Values(roughness)) { Invert = true };
 
@@ -110,6 +117,22 @@ public static class SurfaceMaps
   /// <returns>Feature.</returns>
   public static IMaterialEmissiveFeature CreateGlow(Texture emissive) =>
     new MaterialEmissiveMapFeature(new ComputeTextureColor(emissive)) { Intensity = new ComputeFloat(EmissiveIntensity) };
+
+  /// <summary>
+  /// Makes the glow of a material that glows in its own color.
+  /// </summary>
+  /// <param name="color">Its color map; null for none. The glow has the same picture, for example the weave of a lampshade.</param>
+  /// <param name="glow">How strongly, as the catalog says it, 0 to 1.</param>
+  /// <param name="canWear">Whether the editor can damage it.</param>
+  /// <returns>Feature, whose color the editor can tint.</returns>
+  public static IMaterialEmissiveFeature CreateOwnGlow(Texture? color, float glow, bool canWear)
+  {
+    MaterialEmissiveMapFeature feature = canWear ? new GlowingWearFeature() : new MaterialEmissiveMapFeature();
+    IComputeColor tint = new ComputeColor(Color4.White);
+    feature.EmissiveMap = color == null ? tint : new ComputeBinaryColor(new ComputeTextureColor(color), tint, BinaryOperator.Multiply);
+    feature.Intensity = new ComputeFloat(MathF.Round(OwnGlowIntensity * glow, Digits));
+    return feature;
+  }
 
   /// <summary>
   /// Makes a material transparent, in the same way as the glass that the editor draws on simple shapes. Reflections stay as strong as they are.
@@ -155,7 +178,25 @@ public static class SurfaceMaps
   /// <param name="feature">Its glow.</param>
   /// <returns>True when it has.</returns>
   public static bool HasEmissiveMap(IMaterialEmissiveFeature? feature) =>
-    feature is MaterialEmissiveMapFeature { EmissiveMap: not (null or ComputeColor) };
+    feature is MaterialEmissiveMapFeature { EmissiveMap: { } map } && !IsOwnGlow(map);
+
+  /// <summary>
+  /// Reads how strongly a material glows in its own color.
+  /// </summary>
+  /// <param name="feature">Its glow.</param>
+  /// <returns>Glow, as the catalog says it; null when it doesn't glow so, or when that is no plain number.</returns>
+  public static float? OwnGlow(IMaterialEmissiveFeature? feature) =>
+    feature is MaterialEmissiveMapFeature { EmissiveMap: { } map, Intensity: ComputeFloat intensity } && IsOwnGlow(map)
+      ? MathF.Round(intensity.Value / OwnGlowIntensity, Digits)
+      : null;
+
+  /// <summary>
+  /// Whether something glows in a color that the editor can tint, instead of with an image alone.
+  /// </summary>
+  /// <param name="map">Color of the glow.</param>
+  /// <returns>True when it does.</returns>
+  private static bool IsOwnGlow(IComputeColor map) =>
+    map is ComputeColor or ComputeBinaryColor { Operator: BinaryOperator.Multiply, LeftChild: ComputeTextureColor, RightChild: ComputeColor };
 
   /// <summary>
   /// Whether a value comes from more than a number.

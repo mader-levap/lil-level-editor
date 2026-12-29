@@ -12,6 +12,7 @@ ResourceFolders:
     - !dir Resources
 RootAssets:
     - 0040cf40-2340-4699-b8b4-f953e486353a:Game/Home/Materials/wood/glossy/glossy
+    - 03bcc242-af2e-44c4-9f2f-82a3d8f58958:Game/Home/Models/props/home/lamp_flush/lamp_flush
     - 07db8c29-9e1b-484d-b082-42e192af35f7:Game/Home/Models/windows/home/high_handle/high_handle
     - 0aab1141-f466-440e-a162-841612b50316:Game/Home/Models/doors/home/leaf_mirrored/leaf_mirrored
     - 0c7483e7-d8f9-45c6-a6dd-025ed959dc69:Game/AdvPlaceholder/Models/props/debug/books/paperback/paperback
@@ -29,7 +30,9 @@ RootAssets:
     - 2198c477-b280-4888-91de-1e5b8d340b41:Game/Home/Models/doors/home/leaf_glass_mirrored/leaf_glass_mirrored
     - 22339049-51c5-4295-900b-1c5a4ebe7d61:Game/AdvPlaceholder/Models/windows/debug/narrow/narrow
     - 23e1c9f4-64ae-4f17-8da4-83e1b11e4475:Game/AdvPlaceholder/Models/props/debug/pictures/picture/picture
+    - 24169aab-587e-4169-93c6-037dff422c59:Game/Home/Models/props/home/lamp_pendant/lamp_pendant
     - 258bfdef-5d92-47b3-9362-ba0a9f8ebeb0:Game/AdvPlaceholder/Models/props/debug/carpet/carpet
+    - 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
     - 30dfc3d6-2638-4b0a-9194-e83590d73361:Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia
     - 35560066-25c0-4ac4-8a04-2d54b210fdc4:Game/Home/Models/windows/home/narrow_right/narrow_right
     - 3d6e99a4-a4e4-4372-ab6b-9f5c0dbc8db9:Game/Home/Models/doors/home/leaf_bathroom_glass/leaf_bathroom_glass
@@ -38,6 +41,7 @@ RootAssets:
     - 462d1afc-b51c-4364-a1da-99e18dccc980:Game/Home/Models/doors/home/lining/lining
     - 4a562b24-50db-419e-a730-2cf870b034a4:Game/Home/Models/windows/home/small_handle/small_handle
     - 4ca597d3-62bc-4ce2-89e1-129a705f075e:Game/Home/Models/doors/home/leaf_bathroom_glass_mirrored/leaf_bathroom_glass_mirrored
+    - 4e8c07dd-a104-408f-9c7f-5d982bf29751:Game/Home/Models/props/home/lamp_halogen/lamp_halogen
     - 5010b4b5-57e4-47fe-a1c4-61b26582c3fa:Game/Home/Models/windows/home/large_casement_left/large_casement_left
     - 5a93504b-4975-4f03-ba28-ec99a3049342:Game/Home/Materials/wood/painted/painted
     - 5b6d5cbd-73eb-4005-8a25-202414be721e:Game/AdvPlaceholder/Models/windows/debug/right/right
@@ -54,6 +58,7 @@ RootAssets:
     - 81217826-8263-4901-8134-9da5ced5da77:Game/AdvPlaceholder/Materials/wood/painted/painted
     - 8218c406-1678-4775-9007-1fa54fdb0053:Game/Home/Models/windows/home/high/high
     - 838ee9da-49a8-4e9d-83f7-07b5418620e5:Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing
+    - 84412337-8e4c-4ea2-8834-01559b268fd4:Game/Home/Materials/cloth/lampshade/lampshade
     - 8a6a7e5e-2b17-498c-843f-06d7f0c1bea7:Game/Home/Models/doors/home/threshold/threshold
     - 90a299a1-b8b0-4cb9-bd83-a027d48568b0:Game/Home/Models/windows/home/small/small
     - 9a2a6bd2-9d87-4b05-b968-a1b7136e6e32:Game/Home/Materials/glass/clear/clear
@@ -61,8 +66,11 @@ RootAssets:
     - 9d4d6a01-cf2f-4079-8eea-f819235343d5:Game/Home/Materials/glass/rippled/rippled
     - a45f1a08-835e-4453-8d93-e4e161888e21:Game/Home/Models/windows/home/large/large
     - a752ce65-6678-4c84-a1cf-2c3c260fff9b:Game/Home/Models/doors/home/handle_mirrored/handle_mirrored
+    - aa0fb825-349d-4264-91c6-b71a53b89709:Game/Home/Models/props/home/lamp_wall/lamp_wall
     - b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    - b1755d2d-b010-415f-9441-e062398598e9:Game/Home/Materials/glass/milk/milk
     - b391b35e-7ad9-434f-b0ad-39dd8db9bd14:Game/AdvPlaceholder/Models/windows/debug/middle/middle
+    - b4b7b6ca-abee-4d56-a1eb-0ef749fab719:Game/Home/Materials/cloth/lampshade_flowers/lampshade_flowers
     - b621d6c0-5969-4f0f-8f76-b000018b5199:Game/AdvPlaceholder/Models/props/debug/vase/vase
     - badba786-17a1-4d8b-b433-988df6f04807:Game/AdvPlaceholder/Materials/glass/clear/clear
     - bc135f1d-3213-4a40-b839-3f59b9fdc452:Game/Home/Models/windows/home/high_casement/high_casement

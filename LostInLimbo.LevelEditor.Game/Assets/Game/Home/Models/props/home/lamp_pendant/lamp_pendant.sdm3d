@@ -1,0 +1,21 @@
+!Model
+Id: 24169aab-587e-4169-93c6-037dff422c59
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/lamp_pendant/lamp_pendant.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    d45f3d44a445f4a2ee8e65125c47ab6f:
+        Name: shade
+        MaterialInstance:
+            Material: 84412337-8e4c-4ea2-8834-01559b268fd4:Game/Home/Materials/cloth/lampshade/lampshade
+    74b9261471312ba365ce926d688cbb3e:
+        Name: cable
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    baa0446b25cadab36ccb677bd7b8970d:
+        Name: bulb
+        MaterialInstance:
+            Material: b1755d2d-b010-415f-9441-e062398598e9:Game/Home/Materials/glass/milk/milk
+Modifiers: {}

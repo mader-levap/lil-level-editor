@@ -23,15 +23,17 @@ public sealed record ModelAssetInfo(string Id, string? Source, IReadOnlyList<str
 /// <param name="HasMetalMap">Whether it has a metalness map.</param>
 /// <param name="HasRoughnessMap">Whether it has a roughness map.</param>
 /// <param name="HasOcclusionMap">Whether it has an ambient occlusion map.</param>
-/// <param name="HasEmissiveMap">Whether it glows with the colors of an image.</param>
+/// <param name="HasEmissiveMap">Whether it glows with the colors of an image made for that.</param>
 /// <param name="IsTransparent">Whether something shows through.</param>
 /// <param name="Opacity">How little shows through, 0 to 1; null when it is opaque, or when that is no plain number.</param>
 /// <param name="IsFrosted">Whether what is behind it is blurred.</param>
 /// <param name="Frost">How much, 0 to 1; null when it isn't, or when that is no plain number.</param>
-/// <param name="LacksWear">Whether the editor can't damage it although nothing speaks against that: it neither has the setting for it, nor something else in its place (glow, or a clear coat on glass).</param>
+/// <param name="Glow">How strongly it glows in its own color, as the catalog says it; null when it doesn't, or when that is no plain number.</param>
+/// <param name="Metal">Its metalness, 0 to 1; null when that is no plain number, or it has a specular map.</param>
+/// <param name="LacksWear">Whether the editor can't damage it although nothing speaks against that: it neither has the setting for it, nor something else in its place (glow, or a clear coat on glass), or it lacks the relief that this needs.</param>
 public sealed record MaterialAssetInfo(
   string Id, bool IsTintable, bool IsTextured, bool HasNormalMap, bool HasSpecularMap, bool HasMetalMap, bool HasRoughnessMap,
-  bool HasOcclusionMap, bool HasEmissiveMap, bool IsTransparent, float? Opacity, bool IsFrosted, float? Frost, bool LacksWear);
+  bool HasOcclusionMap, bool HasEmissiveMap, bool IsTransparent, float? Opacity, bool IsFrosted, float? Frost, float? Glow, float? Metal, bool LacksWear);
 
 /// <summary>
 /// What the checks need to know about a Stride texture asset.

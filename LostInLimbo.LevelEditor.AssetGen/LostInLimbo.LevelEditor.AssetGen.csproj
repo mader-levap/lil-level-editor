@@ -27,6 +27,7 @@
     <Compile Include="..\LostInLimbo.LevelEditor.Game\Services\LevelReal\Shell\WearFeature.cs" Link="StrideAssets\Shared\WearFeature.cs" />
     <Compile Include="..\LostInLimbo.LevelEditor.Game\Services\LevelReal\Shell\FrostFeature.cs" Link="StrideAssets\Shared\FrostFeature.cs" />
     <Compile Include="..\LostInLimbo.LevelEditor.Game\Services\LevelReal\Shell\GlassWearFeature.cs" Link="StrideAssets\Shared\GlassWearFeature.cs" />
+    <Compile Include="..\LostInLimbo.LevelEditor.Game\Services\LevelReal\Shell\GlowingWearFeature.cs" Link="StrideAssets\Shared\GlowingWearFeature.cs" />
   </ItemGroup>
 
 </Project>

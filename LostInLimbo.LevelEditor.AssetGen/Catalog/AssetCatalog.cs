@@ -150,7 +150,7 @@ public sealed class AssetCatalog
     materials.Select(material => (material, NumbersOf(material)));
 
   /// <summary>
-  /// Finds opacity, roughness and frost that are wrong, or that differ although the Stride material is the same: only the color can.
+  /// Finds numbers that are wrong, or that differ although the Stride material is the same: only the color can.
   /// </summary>
   /// <returns>Problems.</returns>
   private IEnumerable<string> FindWrongNumbers()
@@ -159,7 +159,7 @@ public sealed class AssetCatalog
       foreach (string problem in MaterialNumbers.Read(_materials[key]).Problems) yield return $"materials/{key}: {problem}";
     foreach ((AssetLocation location, IReadOnlyList<string> keys) in SharedMaterials)
       if (keys.Select(key => MaterialNumbers.Read(_materials[key]).Numbers).Distinct().Count() > 1)
-        yield return $"{string.Join(", ", keys)} name the same material \"{location.Id}\", but have different numbers for {MaterialNumbers.OpacityParameter}, {MaterialNumbers.RoughnessParameter} or {MaterialNumbers.FrostParameter}.";
+        yield return $"{string.Join(", ", keys)} name the same material \"{location.Id}\", but have different numbers for {MaterialNumbers.OpacityParameter}, {MaterialNumbers.RoughnessParameter}, {MaterialNumbers.FrostParameter}, {MaterialNumbers.GlowParameter} or {MaterialNumbers.MetalParameter}.";
   }
 
   /// <summary>

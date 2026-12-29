@@ -14,7 +14,7 @@ dotnet run --project LostInLimbo.LevelEditor.AssetGen -- <command>
 | `new <asset key>` | Creates the `.blend` in `Art/`, with one material for each slot and with guides: lines that show box, pivot, front, surfaces, clear area, outline from above and light. The asset has to name its `model` in the catalog. An existing file is never overwritten. |
 | `export <model id>` or `export --all` | Exports the saved `.blend` to a `.glb`, then runs `assets` and `check` for it. A model with errors isn't exported, and the old `.glb` stays. |
 | `look <model id> [--out <file.png>]` | Renders the exported `.glb` from four sides into one picture, with its textures, or the colors of the catalog where it has none: `<name>_look.png` next to the `.blend`, or where `--out` says. Flipped faces show as holes, as in Stride. Only the color images are shown, no relief, reflection or occlusion. |
-| `material <material id>` | Creates the first version of a shared material, with the images that are in its folder in `Resources/`: `<name>_color.png` and those of the table below. With an `opacity` in the catalog it is transparent, with `frost` it also blurs what is behind it, and `roughness` there stands in for a missing image. From then on it belongs to Game Studio. |
+| `material <material id>` | Creates the first version of a shared material, with the images that are in its folder in `Resources/`: `<name>_color.png` and those of the table below. With an `opacity` in the catalog it is transparent, with `frost` it also blurs what is behind it, and `roughness` and `metal` there stand in for missing images. With `glow` it glows in its own color. From then on it belongs to Game Studio. |
 | `assets [--dry-run]` | Creates missing Stride assets, adjusts the slots of models, gives empty slots their material and adds lines to `RootAssets` of the `.sdpkg`. `--dry-run` only lists the changes. |
 | `check` | Checks whether catalog, exported models and Stride assets fit together, and lists the color images with their size and pixels per meter, and the images that materials lack. Warns about too many triangles, a missing triangle budget, and textures that have the wrong size or are much too fine or coarse. Changes nothing. A test runs it too. |
 
@@ -46,16 +46,18 @@ The other images have the same name with another ending. Which ones are expected
 |---|---|---|
 | `_normal` | Normal map, with green up as Blender makes it | flat |
 | `_specular` | Reflection of what isn't metal, 0 to 1 for 0 to 8 % | 2 % |
-| `_metal` | Metalness, 0 to 1; not together with `_specular`, since Stride takes only one of them | the number 0, not metal |
+| `_metal` | Metalness, 0 to 1; not together with `_specular`, since Stride takes only one of them | the number 0, not metal, or `metal` of the catalog |
 | `_roughness` | Roughness, 0 (mirror) to 1 (matt) | the number 0.7, in Game Studio a gloss of 0.3 |
 | `_ao` | Ambient occlusion, 1 for no shadow | none |
-| `_emissive` | The color it glows in, black where it doesn't. Only for what glows, such as lamps | no glow |
+| `_emissive` | The color it glows in, black where it doesn't. Only for what glows, such as lamps | no glow, or `glow` of the catalog |
 
 They get into the material too, also when that exists already without them; what was set there in Game Studio stays. Shared materials take `<name>_normal.png` and so on in the same way.
 
-A new material with a `_metal` image also gets `TintedEnvironment`, so that round metal has no pale outline from the sky. One that exists already keeps what it has.
+A new material with a `_metal` image or a `metal` above 0 in the catalog also gets `TintedEnvironment`, so that round metal has no pale outline from the sky. One that exists already keeps what it has.
 
-Every shared material also gets `WearFeature`, which lets the editor damage it, also when it exists already. Transparent ones get `GlassWearFeature` instead, because dirt also has to change how much shows through. An opaque one that glows gets neither: glow and `WearFeature` need the same place in the material. If an `_emissive` image is added later, the glow takes that place.
+Every shared material also gets `WearFeature`, which lets the editor damage it, also when it exists already. Transparent ones get `GlassWearFeature` instead, because dirt also has to change how much shows through. One with `glow` in the catalog gets `GlowingWearFeature`, which does both. One that glows by an `_emissive` image gets none of them: that glow and `WearFeature` need the same place in the material. If such an image is added later, the glow takes that place.
+
+An opaque shared material without a normal map gets a flat relief instead, also when it exists already: the shader of the damage needs one, and the editor would end without it.
 
 Transparent materials with `frost` in the catalog get `FrostFeature` in the same place, also when they exist already.
 
@@ -70,7 +72,7 @@ No surface with a normal map may be mirrored on the image, because Stride would 
 
 ## Rules
 
-- Ids of assets never change, and neither does anything set in Game Studio, except the slots of a model, and `WearFeature` where glow takes its place. A slot that has a material keeps it; only an empty one is filled. New and empty slots with a transparent material cast no shadow.
+- Ids of assets never change, and neither does anything set in Game Studio, except the slots of a model, `WearFeature` where glow takes its place, and a flat relief where a material that can be damaged has none. A slot that has a material keeps it; only an empty one is filled. New and empty slots with a transparent material cast no shadow.
 - Files that Stride can't read completely are refused, because saving them would lose something.
 - Don't run it while the editor is being built: Stride may take the new files for already compiled ones (`BLENDER-NOTES.md`).
 
@@ -86,4 +88,4 @@ No surface with a normal map may be mirrored on the image, because Stride would 
 | `Checks/` | Checks of a model file and of the whole repository |
 | `Blender/` | The scripts, and how Blender is started |
 
-The project has no reference to the Game project, so it also works while that has wrong assets. Materials can hold settings that are classes of the editor, so far `TintedEnvironment`, `WearFeature`, `GlassWearFeature` and `FrostFeature`. The tool has to know them to read such a material: their files are linked in the `.csproj`. Without that, `check` says "Could not deserialize object of type …".
+The project has no reference to the Game project, so it also works while that has wrong assets. Materials can hold settings that are classes of the editor, so far `TintedEnvironment`, `WearFeature`, `GlowingWearFeature`, `GlassWearFeature` and `FrostFeature`. The tool has to know them to read such a material: their files are linked in the `.csproj`. Without that, `check` says "Could not deserialize object of type …".

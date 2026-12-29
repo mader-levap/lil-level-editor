@@ -1,0 +1,17 @@
+!Model
+Id: 4e8c07dd-a104-408f-9c7f-5d982bf29751
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/lamp_halogen/lamp_halogen.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    80e3add8898a9c36c4026c347463d37b:
+        Name: ring
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    dde3722fcdc7bb0fbe6cf8e97c93e7ac:
+        Name: glass
+        MaterialInstance:
+            Material: b1755d2d-b010-415f-9441-e062398598e9:Game/Home/Materials/glass/milk/milk
+Modifiers: {}

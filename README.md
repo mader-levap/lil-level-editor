@@ -188,6 +188,8 @@ For user interface we use **Gum**. It is open-source (MIT) game UI: WYSIWYG tool
     - `opacity` (optional), 0 to 1, makes the material transparent. Such a material can wear out, but not be corrupted. The asset tool makes the shared material from it, and the editor uses it for glass that it draws itself; a wrong number counts as 0.3 there and gives a warning in the log.
     - `frost` (optional), 0 to 1, blurs what is behind a transparent material. Only the asset tool reads it, so it works on models, not on glass that the editor draws itself.
     - `roughness` (optional), 0 to 1, is only read by the asset tool: the roughness of a shared material without an image for it.
+    - `metal` (optional), 0 to 1, is the same for metalness.
+    - `glow` (optional), 0 to 1, lets an opaque material glow in its own color, such as the glass of lamps. Only the asset tool reads it. A piece that gives light but has no model glows without it, all over and always equally strongly.
     - `wear` (optional) names how the material wears out, for example `wood_paint`, `ceramic` or `metal`. Transparent ones use `glass`. Without it, it can only be corrupted; with an unknown name too, and that gives a warning in the log. Step edges and rungs wear out like their material. See "Wear and degeneration" in `Docs/Blender/ASSET-GENERATION.md`.
     - Step edges and rungs have patterns of their own, whatever their material says.
   - A door's leaf is a model with a shared material of its own, `wood/door_panel`, in `Materials/`. Its images are made by a script of their own, next to the model's Blender file: `node Art/AdvPlaceholder/Models/doors/debug/leaf/render-door-panel.js`. Its wood is that of `DoorWood`, so change both or neither.

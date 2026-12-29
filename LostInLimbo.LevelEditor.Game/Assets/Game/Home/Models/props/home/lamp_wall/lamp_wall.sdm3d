@@ -1,0 +1,17 @@
+!Model
+Id: aa0fb825-349d-4264-91c6-b71a53b89709
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/lamp_wall/lamp_wall.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    d17fc1f8eedf75c9523c52a92cad9c85:
+        Name: arm
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    2c8f0e17d47272c3b3877e2b2dd0cca1:
+        Name: glass
+        MaterialInstance:
+            Material: b1755d2d-b010-415f-9441-e062398598e9:Game/Home/Materials/glass/milk/milk
+Modifiers: {}
