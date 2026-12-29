@@ -127,9 +127,10 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     // Null keeps the model's own material.
     Material? MaterialOf(ModelSlotLook slot, Material? own)
     {
+      if (slot.WearProblem != null) Report(context, slot.WearProblem);
       if (slot.SharedUrl != null)
       {
-        if (context.Models.GetMaterial(slot.SharedUrl, slot.Color) is { } shared) return shared;
+        if (context.Models.GetMaterial(slot.SharedUrl, slot.Color, slot.Wear) is { } shared) return shared;
         Report(context, $"there is no Stride asset {slot.SharedUrl}, a material of {key}.");
       }
       else if (slot.MayBeOwn && own != null) return null;
@@ -201,17 +202,19 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     foreach ((string surfaceKey, List<LevelRectangle> group) in rectangles.BySurface)
     {
       if (SurfacePatterns.ProblemOf(surfaceKey, context.Catalog) is { } problem) Report(context, problem);
+      (WearSet? wear, string? wearProblem) = WearSets.Of(context.Catalog, SurfacePatterns.MaterialOf(surfaceKey));
+      if (wearProblem != null) Report(context, wearProblem);
       string name = surfaceKey.Length > 0 ? surfaceKey : "(no finish)";
-      context.SpawnRectangles(context.LayerEntity, name, group, MaterialOf(context, surfaceKey));
+      context.SpawnRectangles(context.LayerEntity, name, group, MaterialOf(context, surfaceKey, wear));
     }
     _placeholder.FinishLayer(context);
   }
 
-  /// <summary>Gets the engine material of a surface: a tinted pattern.</summary>
-  private static Material MaterialOf(RealizerContext context, string surfaceKey)
+  /// <summary>Gets the engine material of a surface: a tinted pattern that wears out in the given way.</summary>
+  private static Material MaterialOf(RealizerContext context, string surfaceKey, WearSet? wear)
   {
     SurfacePattern pattern = SurfacePatterns.Of(surfaceKey, context.Catalog);
-    return context.Materials.GetTextured(pattern.File, pattern.SizeMetres, SurfacePatterns.TintOf(surfaceKey, context.Catalog), pattern.LineSpacing);
+    return context.Materials.GetTextured(pattern.File, pattern.SizeMetres, SurfacePatterns.TintOf(surfaceKey, context.Catalog), wear, pattern.LineSpacing);
   }
 
   /// <inheritdoc />

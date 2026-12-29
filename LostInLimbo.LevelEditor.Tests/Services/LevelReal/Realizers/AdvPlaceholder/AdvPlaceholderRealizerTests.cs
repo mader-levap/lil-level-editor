@@ -192,7 +192,7 @@ public sealed class AdvPlaceholderRealizerTests
     public Model? GetModel(string url) => null;
 
     /// <inheritdoc />
-    public Material? GetMaterial(string url, Color tint) => null;
+    public Material? GetMaterial(string url, Color tint, WearSet? wear) => null;
   }
 
   /// <summary>

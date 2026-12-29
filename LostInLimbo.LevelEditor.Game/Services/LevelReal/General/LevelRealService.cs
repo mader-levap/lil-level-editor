@@ -110,6 +110,14 @@ public interface ILevelRealService
   int? ShownHeightLimit { get; }
 
   /// <summary>
+  /// How damaged the level is shown: natural wear and corruption. None at the start.
+  /// </summary>
+  /// <remarks>Set by the view toolbar. Takes effect at once, without a redraw, and stays for every level shown afterwards.</remarks>
+  /// <exception cref="ArgumentNullException">The value set is null.</exception>
+  /// <exception cref="ArgumentException">The values set are wrong (<see cref="LevelWear.Problem"/>).</exception>
+  LevelWear Wear { get; set; }
+
+  /// <summary>
   /// Id of the theme catalog that the level was made from, also while the level is hidden (<see cref="Problems"/>); empty when it has
   /// none. Without a level, the one picked for new levels.
   /// </summary>
@@ -297,6 +305,12 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Models and materials that are assets; null until first used.</summary>
   private LevelModels? _models;
 
+  /// <summary>Damages the materials of both; null until one of them is needed.</summary>
+  private WearMaterials? _wearMaterials;
+
+  /// <summary>Backing field of <see cref="Wear"/>.</summary>
+  private LevelWear _wear = LevelWear.None;
+
   /// <summary>Pending camera framing (see <see cref="RequestFraming"/>); null when none.</summary>
   private FramingRequest? _framingRequest;
 
@@ -462,6 +476,19 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
       if (_debugOverlayParts == value) return;
       _debugOverlayParts = value;
       ApplyOverlayParts();
+    }
+  }
+
+  /// <inheritdoc />
+  public LevelWear Wear
+  {
+    get => _wear;
+    set
+    {
+      ArgumentNullException.ThrowIfNull(value);
+      if (value.Problem() is { } problem) throw new ArgumentException(problem, nameof(value));
+      _wear = value;
+      if (_wearMaterials != null) _wearMaterials.Wear = value;
     }
   }
 
@@ -676,6 +703,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _materials = null;
     _models?.Dispose();
     _models = null;
+    _wearMaterials?.Dispose();
+    _wearMaterials = null;
   }
 
   #endregion
@@ -1463,19 +1492,29 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
   private LevelMaterials Materials()
   {
-    if (_materials != null) return _materials;
-
-    var graphicsDevice = Require<IGraphicsDeviceService>().GraphicsDevice
-      ?? throw new InvalidOperationException("LevelReal: the graphics device does not exist yet.");
-    _materials = new LevelMaterials(graphicsDevice, Require<ContentManager>(), LogProblem);
-    return _materials;
+    return _materials ??= new LevelMaterials(Device(), Require<ContentManager>(), LogProblem, WearMaterials());
   }
+
+  /// <summary>
+  /// Gets what damages the materials, creating it on first use.
+  /// </summary>
+  /// <returns>The materials that can be damaged.</returns>
+  /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
+  private WearMaterials WearMaterials() => _wearMaterials ??= new WearMaterials(Device(), LogProblem) { Wear = _wear };
+
+  /// <summary>
+  /// Gets the graphics device.
+  /// </summary>
+  /// <returns>Graphics device.</returns>
+  /// <exception cref="InvalidOperationException">It does not exist yet.</exception>
+  private GraphicsDevice Device() =>
+    Require<IGraphicsDeviceService>().GraphicsDevice ?? throw new InvalidOperationException("LevelReal: the graphics device does not exist yet.");
 
   /// <summary>
   /// Gets the models and materials that are assets, creating their cache on first use.
   /// </summary>
   /// <returns>Models and materials.</returns>
-  private LevelModels Models() => _models ??= new LevelModels(Require<ContentManager>());
+  private LevelModels Models() => _models ??= new LevelModels(Require<ContentManager>(), WearMaterials());
 
   /// <summary>Logs a problem that doesn't keep the level from being drawn.</summary>
   /// <param name="problem">What is wrong.</param>

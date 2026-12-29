@@ -1,6 +1,0 @@
-!Texture
-Id: b6203790-9265-4cf8-84fc-99216e014b9b
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../../../Resources/Game/Home/Materials/plastic/laminate_worn/laminate_worn_specular.png
-Type: !GrayscaleTextureType {}

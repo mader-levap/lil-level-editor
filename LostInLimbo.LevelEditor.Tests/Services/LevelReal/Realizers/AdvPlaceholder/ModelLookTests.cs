@@ -71,7 +71,8 @@ public sealed class ModelLookTests
     Assert.Equal("Game/AdvPlaceholder/Models/props/chair/chair", look.Url);
     Assert.Equal(new[]
     {
-      new ModelSlotLook(null, true, EnMaterialKind.Standard, new Color(0x46, 0x50, 0x5A)), new ModelSlotLook(null, true, EnMaterialKind.Standard, new Color(0x0A, 0x14, 0x1E)),
+      new ModelSlotLook(null, true, EnMaterialKind.Standard, new Color(0x46, 0x50, 0x5A), null, null),
+      new ModelSlotLook(null, true, EnMaterialKind.Standard, new Color(0x0A, 0x14, 0x1E), null, null),
     }, look.Slots);
     Assert.Equal(new PieceBox(new NumVector3(-0.25f, -0.25f, 0.0f), new NumVector3(0.25f, 0.25f, 0.9f)), look.Box);
   }
@@ -121,6 +122,29 @@ public sealed class ModelLookTests
     // Assert
     Assert.Equal((false, new Color(0x64, 0x6E, 0x78)), (look.Slots[0].MayBeOwn, look.Slots[0].Color));
     Assert.True(look.Slots[1].MayBeOwn);
+  }
+
+  /// <summary>
+  /// A slot wears out like the material it has in the look of the piece, not like that of the asset. A wrong name is told, and the
+  /// model is used all the same.
+  /// </summary>
+  [Fact]
+  public void TryRead_Wear_IsThatOfTheMaterial()
+  {
+    // Arrange: The variant replaces the wood of the first slot by concrete.
+    ThmCatalog wood = TestCatalogs.WithParams(TestCatalogs.Wood, (WearSets.WearParameter, "wood_paint"));
+    ThmCatalog concrete = TestCatalogs.WithParams(TestCatalogs.Concrete, (WearSets.WearParameter, "plaster"));
+    ThmCatalog wrong = TestCatalogs.WithParams(TestCatalogs.Wood, (WearSets.WearParameter, "marble"));
+    var variant = new LilPiece { Variant = 1 };
+
+    // Act + Assert
+    Assert.Equal([WearSets.WoodPaint, null], Read(wood, Chair(wood)).Slots.Select(slot => slot.Wear));
+    Assert.Equal([null, null], Read(wood, Chair(wood), variant).Slots.Select(slot => slot.Wear));
+    Assert.Equal([null, null], Read(concrete, Chair(concrete)).Slots.Select(slot => slot.Wear));
+    Assert.Equal([WearSets.Plaster, null], Read(concrete, Chair(concrete), variant).Slots.Select(slot => slot.Wear));
+    ModelSlotLook told = Read(wrong, Chair(wrong)).Slots[0];
+    Assert.Null(told.Wear);
+    Assert.Contains("marble", told.WearProblem);
   }
 
   /// <summary>

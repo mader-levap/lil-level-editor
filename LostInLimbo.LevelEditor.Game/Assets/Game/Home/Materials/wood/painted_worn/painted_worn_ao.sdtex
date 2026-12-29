@@ -1,6 +1,0 @@
-!Texture
-Id: f4380dfc-1496-402c-8948-c182174a60ef
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../../../Resources/Game/Home/Materials/wood/painted_worn/painted_worn_ao.png
-Type: !GrayscaleTextureType {}

@@ -33,7 +33,8 @@ public sealed class ViewTools
     "the id of the level's theme catalog, the realizer that draws the level and the realizers to choose from (only those that can draw " +
     "levels of this catalog), screen-space ambient occlusion, and the scene lighting. 'height' is the chosen height, in cells, above which " +
     "the level is hidden, or 'all'. It is kept over levels that don't have it; 'heightInEffect' is what it means for this one, and with 'all' " +
-    "nothing is hidden. 'heightRange' has the lowest and highest number possible for this level. 'problem' is there only when no level is shown " +
+    "nothing is hidden. 'heightRange' has the lowest and highest number possible for this level. 'wear' and 'corruption' are how damaged the " +
+    "level is shown, 0 to 1, and 'corruptionSet' is what corruption looks like, one of 'corruptionSets'; 'wearUnevenness' is how much both differ from place to place, and 'wearScaleWalls' and 'wearScaleModels' are factors on the size of their patterns. 'problem' is there only when no level is shown " +
     "because the theme catalog picked in the forms can't be used; the level comes back when another one is picked with set_forms.")]
   public Task<string> View(CancellationToken cancellationToken = default) => _client.Get("view", cancellationToken);
 
@@ -48,6 +49,12 @@ public sealed class ViewTools
   /// <param name="screenSpaceAo">Screen-space ambient occlusion.</param>
   /// <param name="sceneLighting">Scene lighting.</param>
   /// <param name="height">Height above which the level is hidden.</param>
+  /// <param name="wear">Natural ageing.</param>
+  /// <param name="corruption">What should not be there.</param>
+  /// <param name="corruptionSet">Look of corruption.</param>
+  /// <param name="wearUnevenness">Unevenness of the damage.</param>
+  /// <param name="wearScaleWalls">Size of the patterns on walls.</param>
+  /// <param name="wearScaleModels">Size of the patterns on models.</param>
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "set_view", ReadOnly = false, Destructive = false, Idempotent = true), Description(
@@ -71,8 +78,19 @@ public sealed class ViewTools
                  "'heightRange' in view, or 'all' to hide nothing. What starts below it is shown whole, such as a door. A room with its floor at 0 " +
                  "and 3 cells high loses its ceiling at 3, and at 2 the upper third of its walls as well. Hidden lamps give no light. The " +
                  "level itself, the camera and camera_views don't change. Same as the slider at the right edge.")] string? height = null,
+    [Description("How much natural ageing is shown, 0 (new) to 1: chips, cracks, grime. Only a way of looking at the level, which has no such number " +
+                 "yet. So far only walls and the wood of some models show it.")] float? wear = null,
+    [Description("How much is shown of what should not be there, 0 (none) to 1. Otherwise like wear.")] float? corruption = null,
+    [Description("What corruption looks like, one of 'corruptionSets' in view.")] string? corruptionSet = null,
+    [Description("How much wear and corruption differ from place to place, 0 (the same everywhere) to 1. On average there is as much damage.")]
+    float? wearUnevenness = null,
+    [Description("Factor on the size of the patterns of wear and corruption on walls, floors and the like, 0.5 to 4. Above 1 they repeat less often, but the damage gets larger and " +
+                 "blurrier.")] float? wearScaleWalls = null,
+    [Description("The same for models, 0.5 to 4.")] float? wearScaleModels = null,
     CancellationToken cancellationToken = default) =>
     _client.Post("set-view", cancellationToken, ("debugOverlay", Text(debugOverlay)), ("chunkBorders", Text(chunkBorders)),
                  ("areas", Text(areas)), ("reservations", Text(reservations)), ("collisions", Text(collisions)), ("pois", Text(pois)),
-                 ("realizer", realizer), ("screenSpaceAo", Text(screenSpaceAo)), ("sceneLighting", sceneLighting), ("height", height));
+                 ("realizer", realizer), ("screenSpaceAo", Text(screenSpaceAo)), ("sceneLighting", sceneLighting), ("height", height),
+                 ("wear", Text(wear)), ("corruption", Text(corruption)), ("corruptionSet", corruptionSet),
+                 ("wearUnevenness", Text(wearUnevenness)), ("wearScaleWalls", Text(wearScaleWalls)), ("wearScaleModels", Text(wearScaleModels)));
 }

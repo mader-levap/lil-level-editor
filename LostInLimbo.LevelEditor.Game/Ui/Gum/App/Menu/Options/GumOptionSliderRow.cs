@@ -78,7 +78,11 @@ public sealed class GumOptionSliderRow
       WidthUnits = DimensionUnitType.Absolute,
     };
     _slider.Anchor(Anchor.CenterVertically);
-    _slider.ValueChanged += (_, _) => ShowValue();
+    _slider.ValueChanged += (_, _) =>
+    {
+      ShowValue();
+      ValueChanged?.Invoke(this, EventArgs.Empty);
+    };
 
     _valueLabel = GumUiFactory.CreateLabel(string.Empty, EditorTheme.Palette.TextPrimary);
     _valueLabel.Width = ValueLabelWidth;
@@ -96,6 +100,9 @@ public sealed class GumOptionSliderRow
     Root = GumUiFactory.CreateFormRow(labelText, control, LabelWidth);
     ShowValue();
   }
+
+  /// <summary>Raised when the value changed, by the user or by setting <see cref="Value"/>.</summary>
+  public event EventHandler? ValueChanged;
 
   /// <summary>Root of the row; add it to a parent.</summary>
   public StackPanel Root { get; }

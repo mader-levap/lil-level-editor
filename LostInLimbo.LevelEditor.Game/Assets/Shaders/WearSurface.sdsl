@@ -1,0 +1,246 @@
+/// <summary>
+/// Damages a finished surface: natural wear, then corruption, each as strong as a number from 0 to 1 says. Runs after everything
+/// else of the material (see WearFeature). At 0 the surface stays exactly as it is.
+/// </summary>
+/// <remarks>
+/// Each of the two has a set of images: mask, color and normal. Red of the mask says at which strength a pixel is lost and shows
+/// what is beneath, green when something settles on it, blue is the roughness of what is beneath. So damage grows instead of fading in.
+/// Where the images lie is up to WearModel and WearWorldTiled.
+/// </remarks>
+shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
+{
+    rgroup PerMaterial
+    {
+        stage Texture2D WearMask;
+        stage Texture2D WearColor;
+        stage Texture2D WearNormal;
+        stage Texture2D CorruptionMask;
+        stage Texture2D CorruptionColor;
+        stage Texture2D CorruptionNormal;
+    }
+
+    cbuffer PerMaterial
+    {
+        // Strength of both, 0 to 1.
+        stage float WearAmount = 0.0f;
+        stage float CorruptionAmount = 0.0f;
+
+        // How much the strengths differ from place to place, 0 to 1. On average they stay the same. At 0 the images also simply repeat.
+        stage float WearUnevenness = 0.0f;
+
+        // How much the marks of a model (edges, corners) count for wear, 0 to 1. Corruption spreads without regard to them.
+        stage float MarksAmount = 1.0f;
+
+        // Edge length of one repeat (m), depth of what is lost (m, below 0: it stands out), strength at which it starts, share lost at 1.
+        stage float4 WearLoss = float4(1.0f, 0.0f, 0.0f, 1.0f);
+        stage float4 CorruptionLoss = float4(1.0f, 0.0f, 0.0f, 1.0f);
+
+        // What settles on the surface: strength at which it starts, share covered at 1, softness of its edge, opacity.
+        stage float4 WearDeposit = float4(0.0f, 0.0f, 0.2f, 0.0f);
+        stage float4 CorruptionDeposit = float4(0.0f, 0.0f, 0.2f, 0.0f);
+
+        // Its color (linear) and roughness.
+        stage float4 WearDepositLook = float4(0.0f, 0.0f, 0.0f, 1.0f);
+        stage float4 CorruptionDepositLook = float4(0.0f, 0.0f, 0.0f, 1.0f);
+
+        // What becomes of the surface itself at 1: factor of its color (linear), and how much rougher it gets.
+        stage float4 WearAge = float4(1.0f, 1.0f, 1.0f, 0.0f);
+        stage float4 CorruptionAge = float4(1.0f, 1.0f, 1.0f, 0.0f);
+    }
+
+    stage SamplerState WearSampler
+    {
+        Filter = MIN_MAG_MIP_LINEAR;
+        AddressU = Wrap;
+        AddressV = Wrap;
+    };
+
+    // Pixels along each side of the images of a set.
+    static const float ImageSize = 1024.0f;
+
+    // Steepest relief at the edge of what is lost: 45 degrees.
+    static const float SteepestEdge = 1.0f;
+
+    // How much of the light from around the edge of what is lost keeps away.
+    static const float EdgeShade = 0.35f;
+
+    // Size of places that are worse or better than others (m). No multiple of the images' sizes.
+    static const float PlaceSize = 2.7f;
+
+    // How many times the images are laid anew between the lowest and the highest value of the noise.
+    static const float Layings = 4.0f;
+
+    // Place in the level (m) that decides how strong the damage is.
+    float3 WherePlaced()
+    {
+        return streams.PositionWS.xyz;
+    }
+
+    // Whether the images are laid anew from place to place. Only on large surfaces: small ones would show little but the borders.
+    bool IsScattered()
+    {
+        return false;
+    }
+
+    // Three numbers between 0 and 1 for a point with whole coordinates.
+    float3 HashAt(float3 corner)
+    {
+        float3 p = frac(corner * float3(0.1031f, 0.1030f, 0.0973f));
+        p += dot(p, p.yxz + 33.33f);
+        return frac((p.xxy + p.yxx) * p.zyx);
+    }
+
+    // Three independent soft noises between 0 and 1; their places are one unit large.
+    float3 SoftNoise(float3 position)
+    {
+        float3 corner = floor(position);
+        float3 t = position - corner;
+        t = t * t * (3.0f - 2.0f * t);
+        float3 low = lerp(lerp(HashAt(corner), HashAt(corner + float3(1, 0, 0)), t.x), lerp(HashAt(corner + float3(0, 1, 0)), HashAt(corner + float3(1, 1, 0)), t.x), t.y);
+        float3 high = lerp(lerp(HashAt(corner + float3(0, 0, 1)), HashAt(corner + float3(1, 0, 1)), t.x), lerp(HashAt(corner + float3(0, 1, 1)), HashAt(corner + float3(1, 1, 1)), t.x), t.y);
+        return lerp(low, high, t.z);
+    }
+
+    // Strength of wear (x) and corruption (y) at this pixel; above 1 at the worst places. The one place to change for a gradient.
+    // laying: which way the images are laid here (x), and how far the next way has taken over (y).
+    float2 WearAt(out float2 laying)
+    {
+        float2 amount = float2(WearAmount, CorruptionAmount);
+        laying = 0.0f;
+        [branch]
+        if (WearUnevenness > 0.0f && amount.x + amount.y > 0.0f)
+        {
+            float3 noise = SoftNoise(WherePlaced() / PlaceSize);
+            amount *= lerp(1.0f, 2.0f * smoothstep(0.15f, 0.85f, noise.xy), WearUnevenness);
+            if (IsScattered())
+            {
+                float way = noise.z * Layings;
+                laying = float2(floor(way), smoothstep(0.35f, 0.65f, frac(way)));
+            }
+        }
+        return amount;
+    }
+
+    // Shift of the images (in repeats) for one way to lay them.
+    float2 ShiftOf(float way)
+    {
+        return frac(way * float2(0.7549f, 0.5698f));
+    }
+
+    // Edges (x), where paint chips first, and corners (y), where dirt gathers; 0 to 1.
+    float2 MarksAt()
+    {
+        return 0.0f;
+    }
+
+    // Place on the images of the wear set in meters, image down is y; frame: image right, image up and normal in tangent space.
+    float2 WearPlace(out float2 stepX, out float2 stepY, out float3x3 frame)
+    {
+        stepX = 0.0f;
+        stepY = 0.0f;
+        frame = float3x3(1, 0, 0, 0, 1, 0, 0, 0, 1);
+        return 0.0f;
+    }
+
+    // The same for the corruption set.
+    float2 CorruptionPlace(out float2 stepX, out float2 stepY, out float3x3 frame)
+    {
+        return WearPlace(stepX, stepY, frame);
+    }
+
+    // Share of the range from start to 1 that a strength has reached; above 1 for strengths above 1.
+    float Reached(float amount, float start)
+    {
+        return max((amount - start) / max(1.0f - start, 0.001f), 0.0f);
+    }
+
+    // Whether a pixel with this order is reached; soft over the given width, and never at a level of 0.
+    float Covered(float order, float level, float softness)
+    {
+        return smoothstep(order, order + softness, level);
+    }
+
+    // Red of the mask, blended between both ways to lay it. Blending the order lets lines taper off where one way ends.
+    float OrderAt(Texture2D mask, float2 at, float2 other, float next, float2 stepX, float2 stepY)
+    {
+        float order = mask.SampleGrad(WearSampler, at, stepX, stepY).r;
+        [branch]
+        if (next > 0.0f) order = lerp(order, mask.SampleGrad(WearSampler, other, stepX, stepY).r, next);
+        return order;
+    }
+
+    void Damage(Texture2D mask, Texture2D color, Texture2D normal, float amount, float4 loss, float4 deposit, float4 depositLook, float4 age, float2 place,
+                float2 stepX, float2 stepY, float3x3 frame, float2 marks, float2 laying)
+    {
+        float2 at = place / loss.x + ShiftOf(laying.x);
+        float2 other = place / loss.x + ShiftOf(laying.x + 1.0f);
+        float next = laying.y;
+        stepX /= loss.x;
+        stepY /= loss.x;
+        float3 order = mask.SampleGrad(WearSampler, at, stepX, stepY).rgb;
+        float3 beneath = normal.SampleGrad(WearSampler, at, stepX, stepY).xyz;
+        float3 colorBeneath = color.SampleGrad(WearSampler, at, stepX, stepY).rgb;
+        [branch]
+        if (next > 0.0f)
+        {
+            order = lerp(order, mask.SampleGrad(WearSampler, other, stepX, stepY).rgb, next);
+            beneath = lerp(beneath, normal.SampleGrad(WearSampler, other, stepX, stepY).xyz, next);
+            colorBeneath = lerp(colorBeneath, color.SampleGrad(WearSampler, other, stepX, stepY).rgb, next);
+        }
+
+        // The surface itself. The color of bare metal is that of its reflection.
+        float3 aged = lerp(1.0f, age.rgb, saturate(amount) * (0.5f + 0.5f * order.g));
+        streams.matDiffuse.rgb *= aged;
+        streams.matSpecular *= aged;
+        streams.matGlossiness = saturate(streams.matGlossiness - age.a * amount);
+
+        // What settles on it, first in corners and on top of things.
+        float above = saturate(streams.meshNormalWS.y / max(length(streams.meshNormalWS), 0.0001f));
+        float depositLevel = Reached(amount, deposit.x) * (deposit.y + 0.5f * marks.y + 0.15f * above);
+        float settled = Covered(order.g, depositLevel, deposit.z) * deposit.w;
+        streams.matDiffuse.rgb = lerp(streams.matDiffuse.rgb, depositLook.rgb, settled);
+        streams.matSpecular = lerp(streams.matSpecular, 0.04f, settled);
+        streams.matGlossiness = lerp(streams.matGlossiness, 1.0f - depositLook.a, settled);
+
+        // What is lost, first at edges. Far away, one pixel covers many of the image, so the change gets softer.
+        float reached = Reached(amount, loss.z);
+        float level = reached * (loss.w + 0.45f * marks.x);
+        float detail = max(length(stepX), length(stepY)) * ImageSize;
+        float softness = 0.02f + 0.05f * saturate(log2(max(detail, 1.0f)) / 4.0f);
+        float lost = Covered(order.r, level, softness);
+
+        // Its edge moves, so its relief can't be in an image.
+        float texel = 1.0f / ImageSize;
+        float right = Covered(OrderAt(mask, at + float2(texel, 0.0f), other + float2(texel, 0.0f), next, stepX, stepY), level, softness);
+        float up = Covered(OrderAt(mask, at - float2(0.0f, texel), other - float2(0.0f, texel), next, stepX, stepY), level, softness);
+        float2 slope = clamp(float2(right - lost, up - lost) * loss.y / (texel * loss.x), -SteepestEdge, SteepestEdge);
+        float edge = saturate(length(slope));
+
+        beneath = beneath * 2.0f - 1.0f;
+        streams.matNormal = lerp(streams.matNormal, mul(beneath, frame), lost) + mul(float3(slope, 0.0f), frame);
+        streams.matDiffuse.rgb = lerp(streams.matDiffuse.rgb, colorBeneath, lost);
+        streams.matSpecular = lerp(streams.matSpecular, 0.04f, lost);
+        streams.matSpecularIntensity = lerp(streams.matSpecularIntensity, 1.0f, lost);
+        streams.matGlossiness = lerp(streams.matGlossiness, 1.0f - order.b, lost);
+        streams.matAmbientOcclusion *= 1.0f - EdgeShade * edge;
+    }
+
+    override void Compute()
+    {
+        float2 laying;
+        float2 amount = WearAt(laying);
+        float2 marks = MarksAt() * MarksAmount;
+        float2 stepX, stepY;
+        float3x3 frame;
+        float2 place = WearPlace(stepX, stepY, frame);
+        [branch]
+        if (amount.x > 0.0f)
+            Damage(WearMask, WearColor, WearNormal, amount.x, WearLoss, WearDeposit, WearDepositLook, WearAge, place, stepX, stepY, frame, marks, laying);
+
+        place = CorruptionPlace(stepX, stepY, frame);
+        [branch]
+        if (amount.y > 0.0f)
+            Damage(CorruptionMask, CorruptionColor, CorruptionNormal, amount.y, CorruptionLoss, CorruptionDeposit, CorruptionDepositLook, CorruptionAge,
+                   place, stepX, stepY, frame, 0.0f, laying);
+    }
+};

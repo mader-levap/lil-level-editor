@@ -1,0 +1,27 @@
+/// <summary>
+/// Damage of walls, floors and other instanced rectangles: it follows the world position (see WorldTiling), so it runs on across
+/// neighboring ones.
+/// </summary>
+shader WearWorldTiled : WearSurface, WorldTiling
+{
+    override bool IsScattered()
+    {
+        return true;
+    }
+
+    override float2 WearPlace(out float2 stepX, out float2 stepY, out float3x3 frame)
+    {
+        float2 place = TiledCoordinates() * TextureSize;
+        bool isStrip = LineSpacing > 0.0f;
+        // The grain of a strip runs to the right of its own image, but up in those of damage, as on models.
+        if (isStrip) place = float2(place.y, -place.x);
+        stepX = ddx(place);
+        stepY = ddy(place);
+        // As in ComputeNormalWorldTiled: the axes that turn the normal into the world are 1 / width and 1 / height long.
+        float2 size = RectangleSize();
+        frame = float3x3(size.x, 0, 0, 0, size.y, 0, 0, 0, 1);
+        if (IsImageTurned()) frame = float3x3(0, -size.y, 0, size.x, 0, 0, 0, 0, 1);
+        if (isStrip) frame = float3x3(-frame[1], frame[0], frame[2]);
+        return place;
+    }
+};

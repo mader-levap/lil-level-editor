@@ -20,7 +20,9 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <param name="MayBeOwn">Whether the model's own material may be used. It isn't tinted.</param>
 /// <param name="FlatKind">Kind of the flat material.</param>
 /// <param name="Color">Color (sRGB) of the catalog's material.</param>
-public sealed record ModelSlotLook(string? SharedUrl, bool MayBeOwn, EnMaterialKind FlatKind, Color Color);
+/// <param name="Wear">How the shared material wears out; null when it can only be corrupted.</param>
+/// <param name="WearProblem">What is wrong with the wear that the catalog's material names, for the log; null when nothing is.</param>
+public sealed record ModelSlotLook(string? SharedUrl, bool MayBeOwn, EnMaterialKind FlatKind, Color Color, WearSet? Wear, string? WearProblem);
 
 /// <summary>
 /// How the model of a piece is drawn. Engine-free: the model itself isn't looked at.
@@ -93,7 +95,8 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
       }
       // The model's own material was made for the material that the asset itself names, not for that of a variant or the piece.
       bool mayBeOwn = slot.From == EnThmMaterialSource.Fixed && slot.Material == key;
-      slots.Add(new ModelSlotLook(sharedUrl, mayBeOwn, givesLight ? EnMaterialKind.Emissive : EnMaterialKind.Standard, MaterialColors.Of(catalog, key)));
+      (WearSet? wear, string? wearProblem) = WearSets.Of(catalog, key);
+      slots.Add(new ModelSlotLook(sharedUrl, mayBeOwn, givesLight ? EnMaterialKind.Emissive : EnMaterialKind.Standard, MaterialColors.Of(catalog, key), wear, wearProblem));
     }
 
     look = new ModelLook(url, slots, box);

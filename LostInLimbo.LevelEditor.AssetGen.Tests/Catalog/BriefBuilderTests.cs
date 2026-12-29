@@ -97,6 +97,29 @@ public class BriefBuilderTests
       BriefText.Lines(Catalog(shared, (TestCatalogs.Chair, asset)).Brief(TestCatalogs.Chair));
   }
 
+  /// <summary>The brief says how materials wear out, those of other looks too.</summary>
+  [Fact]
+  public void Slot_SaysHowItWearsOut()
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("seat") with { Variants = [Look("test.red", "c.red")] }));
+    data = data with
+    {
+      Materials = new Dictionary<string, ThmMaterial>(data.Materials)
+      {
+        ["test.red"] = new() { Params = new Dictionary<string, string> { [AssetCatalog.WearParameter] = "bark" } },
+      },
+    };
+
+    // Act
+    AssetBrief brief = new AssetCatalog(TestCatalogs.Theme, data).Brief(TestCatalogs.Chair);
+
+    // Assert
+    Assert.Null(brief.Slots[0].Wear);
+    Assert.Equal("bark", brief.Slots[0].Replacements[0].Wear);
+    Assert.Single(BriefText.Lines(brief), line => line.Contains("test.red, wears out as bark"));
+  }
+
   /// <summary>The text lists only some of many models.</summary>
   [Fact]
   public void Text_ShortensManyModels()

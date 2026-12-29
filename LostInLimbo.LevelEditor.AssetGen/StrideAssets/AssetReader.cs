@@ -58,7 +58,7 @@ public static class AssetReader
     return new MaterialAssetInfo(
       asset.Id.ToString(), isTintable,
       isTextured || hasNormalMap || hasSpecularMap || hasMetalMap || hasRoughnessMap || hasOcclusionMap || hasEmissiveMap,
-      hasNormalMap, hasSpecularMap, hasMetalMap, hasRoughnessMap, hasOcclusionMap, hasEmissiveMap);
+      hasNormalMap, hasSpecularMap, hasMetalMap, hasRoughnessMap, hasOcclusionMap, hasEmissiveMap, attributes.Emissive == null);
   }
 
   /// <summary>

@@ -156,6 +156,9 @@ public sealed class SurfacePatternsTests
 
     // Act + Assert: The keys of the other tests.
     Assert.Equal((Edge, Rung), (SurfacePatterns.EdgeOf(Material), SurfacePatterns.RungOf(Material)));
+    // Assert: They wear out like it, too.
+    Assert.All([Material, Edge, Rung], key => Assert.Equal(Material, SurfacePatterns.MaterialOf(key)));
+    Assert.All(["", SurfacePatterns.EdgeOf("")], key => Assert.Empty(SurfacePatterns.MaterialOf(key)));
     // Assert: The same patterns for any material, also for none.
     Assert.All([TestCatalogs.Concrete, ""], key => Assert.Same(SurfacePatterns.Of(Edge, null), SurfacePatterns.Of(SurfacePatterns.EdgeOf(key), null)));
     Assert.All([TestCatalogs.Concrete, ""], key => Assert.Same(SurfacePatterns.Of(Rung, null), SurfacePatterns.Of(SurfacePatterns.RungOf(key), null)));

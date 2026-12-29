@@ -17,6 +17,9 @@ public sealed class AssetCatalog
   /// <summary>Parameter of a material that names its shared Stride material.</summary>
   public const string SharedMaterialParameter = "material";
 
+  /// <summary>Parameter of a material that names how it wears out. The editor has the same name in <c>WearSets</c>.</summary>
+  public const string WearParameter = "wear";
+
   /// <summary>All assets; upper and lower case make no difference.</summary>
   private readonly Dictionary<string, ThmAsset> _assets;
 
@@ -53,6 +56,12 @@ public sealed class AssetCatalog
     }
     (Models, Problems) = FindModels();
     SharedMaterials = FindSharedMaterials();
+    Wears =
+    [
+      .. _materials.Select(entry => (entry.Key, Name: Wear(entry.Value))).Where(entry => entry.Name != null)
+        .GroupBy(entry => entry.Name!, entry => entry.Key, StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal)
+        .Select(group => (group.Key, (IReadOnlyList<string>)[.. group.Order(StringComparer.Ordinal)])),
+    ];
   }
 
   /// <summary>Folder of the theme.</summary>
@@ -66,6 +75,9 @@ public sealed class AssetCatalog
 
   /// <summary>Shared materials that materials of the catalog name, sorted by id, with the keys of those materials.</summary>
   public IReadOnlyList<(AssetLocation Location, IReadOnlyList<string> Keys)> SharedMaterials { get; }
+
+  /// <summary>Ways to wear out that materials name, sorted, with the keys of those materials.</summary>
+  public IReadOnlyList<(string Name, IReadOnlyList<string> Keys)> Wears { get; }
 
   /// <summary>Models and materials that aren't written like ids.</summary>
   public IReadOnlyList<string> Problems { get; }
@@ -185,6 +197,13 @@ public sealed class AssetCatalog
   /// <param name="material">Material of the catalog.</param>
   /// <returns>Id as written; null for none.</returns>
   internal static string? Shared(ThmMaterial material) => Text(material.Params.GetValueOrDefault(SharedMaterialParameter));
+
+  /// <summary>
+  /// Name of the way in which a material wears out.
+  /// </summary>
+  /// <param name="material">Material of the catalog.</param>
+  /// <returns>Name as written; null for none.</returns>
+  internal static string? Wear(ThmMaterial material) => Text(material.Params.GetValueOrDefault(WearParameter));
 
   /// <summary>
   /// Text without the difference between empty and missing.

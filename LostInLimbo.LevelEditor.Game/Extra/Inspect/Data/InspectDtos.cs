@@ -361,12 +361,21 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="Height">Chosen height above which the level is hidden, or <c>all</c>; kept over levels that don't have it.</param>
 /// <param name="HeightInEffect">Height above which this level is hidden, or <c>all</c> when nothing is.</param>
 /// <param name="HeightRange">Heights to choose from besides <c>all</c>; null without a level.</param>
+/// <param name="Wear">How much natural ageing is shown, 0 to 1.</param>
+/// <param name="Corruption">How much is shown of what should not be there, 0 to 1.</param>
+/// <param name="CorruptionSet">What corruption looks like.</param>
+/// <param name="CorruptionSets">Looks of corruption to choose from.</param>
+/// <param name="WearUnevenness">How much both differ from place to place, 0 to 1.</param>
+/// <param name="WearScaleWalls">Factor on the size of the patterns of both on walls, floors and the like.</param>
+/// <param name="WearScaleModels">Factor on the size of the patterns of both on models.</param>
 /// <param name="Realizers">Realizers to choose from: those that draw levels of <paramref name="Catalog"/>.</param>
 /// <param name="Catalog">Id of the level's theme catalog, empty when it has none; without a level, the one picked in the forms.</param>
 /// <param name="Problem">Why no level is shown, although there may be one; null when levels are shown.</param>
 public sealed record DatInspectView(
   bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, bool Collisions, bool Pois, string Realizer,
   bool ScreenSpaceAo, EnSceneLighting SceneLighting, string Height, string HeightInEffect, DatInspectHeightRange? HeightRange,
+  float Wear, float Corruption, string CorruptionSet, IReadOnlyList<string> CorruptionSets,
+  float WearUnevenness, float WearScaleWalls, float WearScaleModels,
   IReadOnlyList<string> Realizers, string Catalog, string? Problem);
 
 /// <summary>Heights above which a level can be hidden, Z cell coordinates.</summary>

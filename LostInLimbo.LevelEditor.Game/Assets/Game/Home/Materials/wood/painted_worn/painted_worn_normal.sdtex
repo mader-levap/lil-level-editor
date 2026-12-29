@@ -1,7 +1,0 @@
-!Texture
-Id: 531d7fda-52eb-459f-8f5c-3ecf88697bfe
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../../../Resources/Game/Home/Materials/wood/painted_worn/painted_worn_normal.png
-Type: !NormalMapTextureType
-    InvertY: false

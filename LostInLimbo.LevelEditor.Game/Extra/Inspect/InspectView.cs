@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using LostInLimbo.LevelEditor.Extra.Inspect.Data;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Helpers;
@@ -26,10 +27,12 @@ public sealed class InspectView : IInspectArea
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
     InspectRoute.Read(ViewRoute, "What the 3D view shows: debug overlay and its parts, theme catalog of the level, realizer and those to choose from, " +
-                                 "screen-space AO, scene lighting, height above which the level is hidden, and why no level is shown (problem), if so."),
+                                 "screen-space AO, scene lighting, height above which the level is hidden, how damaged the level is shown (wear, corruption, 0 to 1; their unevenness and the sizes of their patterns), " +
+                                 "and why no level is shown (problem), if so."),
     InspectRoute.Change(SetViewRoute, $"Changes what the 3D view shows. What isn't given stays. Answers like '{ViewRoute}'.",
                         EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "collisions", "pois",
-                        "realizer", "screenSpaceAo", "sceneLighting", "height"),
+                        "realizer", "screenSpaceAo", "sceneLighting", "height", "wear", "corruption", "corruptionSet",
+                        "wearUnevenness", "wearScaleWalls", "wearScaleModels"),
   ];
 
   /// <summary>Height that hides nothing.</summary>
@@ -95,6 +98,7 @@ public sealed class InspectView : IInspectArea
     bool screenSpaceAo = request.Bool("screenSpaceAo", _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion);
     EnSceneLighting sceneLighting = request.Choice<EnSceneLighting>("sceneLighting") ?? _host.SceneLighting.Lighting;
     int? height = ReadHeight(request);
+    LevelWear wear = ReadWear(request);
 
     level.DebugOverlayVisible = debugOverlay;
     level.DebugOverlayParts = parts;
@@ -102,6 +106,7 @@ public sealed class InspectView : IInspectArea
     _host.RenderingEffects.Effects = _host.RenderingEffects.Effects with { ScreenSpaceAmbientOcclusion = screenSpaceAo };
     _host.SceneLighting.Lighting = sceneLighting;
     level.HeightLimit = height;
+    level.Wear = wear;
   }
 
   /// <summary>
@@ -117,6 +122,30 @@ public sealed class InspectView : IInspectArea
       ?? throw new InspectException(
         $"No realizer '{name}' draws levels of the theme catalog '{_host.LevelReal.CatalogId}'. " +
         $"Possible: {string.Join(", ", _host.LevelReal.RealizerNames)}.");
+  }
+
+  /// <summary>
+  /// Reads how damaged the level is shown.
+  /// </summary>
+  /// <param name="request">Request.</param>
+  /// <returns>The values; what isn't given is as now.</returns>
+  /// <exception cref="InspectException">A number is not from 0 to 1, or there is no such look of corruption.</exception>
+  private LevelWear ReadWear(InspectRequest request)
+  {
+    LevelWear current = _host.LevelReal.Wear;
+    string set = current.CorruptionSet;
+    if (request.Text("corruptionSet") is { } name)
+    {
+      set = WearSets.FindCorruption(name)?.Name
+        ?? throw new InspectException($"There is no corruptionSet '{name}'. Possible: {string.Join(", ", WearSets.Corruptions.Select(known => known.Name))}.");
+    }
+    var wear = new LevelWear(request.Float("wear", current.Wear), request.Float("corruption", current.Corruption), set)
+    {
+      Unevenness = request.Float("wearUnevenness", current.Unevenness),
+      WallPatternScale = request.Float("wearScaleWalls", current.WallPatternScale),
+      ModelPatternScale = request.Float("wearScaleModels", current.ModelPatternScale),
+    };
+    return wear.Problem() is { } problem ? throw new InspectException(problem) : wear;
   }
 
   /// <summary>
@@ -154,6 +183,8 @@ public sealed class InspectView : IInspectArea
       _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.SceneLighting.Lighting,
       HeightText(level.HeightLimit), HeightText(level.ShownHeightLimit),
       level.Heights is { } heights ? new DatInspectHeightRange(heights.LowestLimit, heights.HighestLimit) : null,
+      level.Wear.Wear, level.Wear.Corruption, level.Wear.CorruptionSet, [.. WearSets.Corruptions.Select(set => set.Name)],
+      level.Wear.Unevenness, level.Wear.WallPatternScale, level.Wear.ModelPatternScale,
       level.RealizerNames, level.CatalogId, LevelGenStatusMessages.CatalogReason(level.Problems));
   }
 }

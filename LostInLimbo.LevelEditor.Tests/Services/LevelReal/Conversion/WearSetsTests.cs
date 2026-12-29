@@ -1,0 +1,175 @@
+using LostInLimbo.LevelEditor.Services.LevelGen;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+
+namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
+
+/// <summary>
+/// Tests for <see cref="WearSets"/>: what wears out in which way.
+/// </summary>
+public sealed class WearSetsTests
+{
+  /// <summary>Key of the material that the tests give a wear.</summary>
+  private const string Material = "test.material";
+
+  /// <summary>Gets the names of all sets that a material can name.</summary>
+  public static TheoryData<string> NaturalNames => new(WearSets.Natural.Select(set => set.Name));
+
+  /// <summary>
+  /// A material gets the set that it names.
+  /// </summary>
+  /// <param name="name">Name of the set.</param>
+  [Theory]
+  [MemberData(nameof(NaturalNames))]
+  public void Of_NamedSet_IsFound(string name)
+  {
+    // Act
+    (WearSet? set, string? problem) = WearSets.Of(TestCatalogs.WithParams(Material, (WearSets.WearParameter, name)), Material);
+
+    // Assert
+    Assert.Equal(name, set?.Name);
+    Assert.Null(problem);
+  }
+
+  /// <summary>
+  /// Nothing wears out without saying so: a material that names no set, an unknown one, none, and any without a catalog. That is no
+  /// problem.
+  /// </summary>
+  [Fact]
+  public void Of_NothingNamed_StaysNew()
+  {
+    // Arrange: The pattern doesn't matter.
+    ThmCatalog catalog = TestCatalogs.WithParams(Material, (SurfacePatterns.PatternParameter, "wallpaper"));
+
+    // Act + Assert
+    Assert.All([Material, "test.unknown", ""], key => Assert.Equal((null, null), WearSets.Of(catalog, key)));
+    Assert.Equal((null, null), WearSets.Of(null, Material));
+  }
+
+  /// <summary>
+  /// A name that isn't one of natural wear, written exactly so, is told along with the material. Corruption is no natural wear.
+  /// </summary>
+  /// <param name="name">Name.</param>
+  [Theory]
+  [InlineData("marble")]
+  [InlineData("Plaster")]
+  [InlineData("meat")]
+  [InlineData("")]
+  public void Of_UnknownName_IsReported(string name)
+  {
+    // Act
+    (WearSet? set, string? problem) = WearSets.Of(TestCatalogs.WithParams(Material, (WearSets.WearParameter, name)), Material);
+
+    // Assert
+    Assert.Null(set);
+    Assert.Contains($"{Material}: unknown wear '{name}'", problem);
+  }
+
+  /// <summary>
+  /// The editor's own catalogs name only sets that exist.
+  /// </summary>
+  /// <param name="id">Id of the catalog.</param>
+  [Theory]
+  [InlineData(ThemeCatalogs.PlaceholderId)]
+  [InlineData(ThemeCatalogs.HomeId)]
+  public void Of_OwnCatalog_NoProblem(string id)
+  {
+    // Arrange
+    ThmCatalog? catalog = CatalogFiles.Load(ThemeCatalogs.Find(id)!).Catalog;
+    Assert.NotNull(catalog);
+
+    // Act + Assert
+    Assert.All(catalog.Assets.Materials.Keys, key => Assert.Null(WearSets.Of(catalog, key).Problem));
+    Assert.Contains(catalog.Assets.Materials.Keys, key => WearSets.Of(catalog, key).Set != null);
+  }
+
+  /// <summary>
+  /// No set is there for nothing: a material of one of the editor's own catalogs names it.
+  /// </summary>
+  /// <param name="name">Name of the set.</param>
+  [Theory]
+  [MemberData(nameof(NaturalNames))]
+  public void Natural_IsUsedByOwnCatalog(string name)
+  {
+    // Arrange
+    string[] ids = [ThemeCatalogs.PlaceholderId, ThemeCatalogs.HomeId];
+    IEnumerable<ThmMaterial> materials = ids.SelectMany(id => CatalogFiles.Load(ThemeCatalogs.Find(id)!).Catalog!.Assets.Materials.Values);
+
+    // Act + Assert
+    Assert.Contains(materials, material => material.Params.GetValueOrDefault(WearSets.WearParameter) == name);
+  }
+
+  /// <summary>
+  /// Looks of corruption are found by name in any case; sets for natural wear are none of them.
+  /// </summary>
+  [Fact]
+  public void FindCorruption_ByName()
+  {
+    // Act + Assert
+    Assert.Same(WearSets.Veins, WearSets.FindCorruption("VEINS"));
+    Assert.Null(WearSets.FindCorruption(WearSets.Plaster.Name));
+    Assert.Null(WearSets.FindCorruption(null));
+  }
+
+  /// <summary>
+  /// The numbers of every set are ones the shader can use.
+  /// </summary>
+  [Fact]
+  public void All_HaveUsableNumbers()
+  {
+    // Assert: Names differ, and nothing divides by zero in the shader.
+    Assert.Distinct(WearSets.All.Select(set => set.Name));
+    Assert.All(WearSets.All, set =>
+    {
+      Assert.True(set.SizeMetres > 0.0f);
+      Assert.True(set.DepositSoftness > 0.0f);
+      Assert.InRange(set.LossStart, 0.0f, 0.99f);
+      Assert.InRange(set.DepositStart, 0.0f, 0.99f);
+      Assert.InRange(set.LossShare, 0.0f, 1.0f);
+    });
+  }
+
+  /// <summary>
+  /// The sizes of the pattern have limits, both included.
+  /// </summary>
+  /// <param name="scale">Size.</param>
+  /// <param name="isRight">Whether it is allowed.</param>
+  [Theory]
+  [InlineData(LevelWear.MinPatternScale, true)]
+  [InlineData(LevelWear.MaxPatternScale, true)]
+  [InlineData(0.0f, false)]
+  [InlineData(4.5f, false)]
+  [InlineData(float.NaN, false)]
+  public void LevelWear_PatternScale_HasLimits(float scale, bool isRight)
+  {
+    // Act + Assert
+    Assert.Equal(isRight, (LevelWear.None with { WallPatternScale = scale }).Problem() == null);
+    Assert.Equal(isRight, (LevelWear.None with { ModelPatternScale = scale }).Problem() == null);
+  }
+
+  /// <summary>
+  /// Values outside of 0 to 1 and unknown looks are a problem.
+  /// </summary>
+  /// <param name="wear">Wear.</param>
+  /// <param name="corruption">Corruption.</param>
+  /// <param name="set">Look of corruption.</param>
+  /// <param name="expected">Part of the problem; null when there is none.</param>
+  [Theory]
+  [InlineData(0.0f, 1.0f, "meat", null)]
+  [InlineData(-0.1f, 0.0f, "meat", "Wear")]
+  [InlineData(float.NaN, 0.0f, "meat", "Wear")]
+  [InlineData(0.0f, 1.1f, "meat", "Corruption")]
+  [InlineData(0.0f, 0.0f, "plaster", "plaster")]
+  public void LevelWear_Problem(float wear, float corruption, string set, string? expected)
+  {
+    // Act
+    string? problem = new LevelWear(wear, corruption, set).Problem();
+
+    // Assert
+    if (expected == null) Assert.Null(problem);
+    else Assert.Contains(expected, problem);
+  }
+}

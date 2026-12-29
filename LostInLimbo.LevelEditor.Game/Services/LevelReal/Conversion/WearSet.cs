@@ -1,0 +1,46 @@
+using System;
+using Stride.Core.Mathematics;
+
+namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+
+/// <summary>
+/// A way in which surfaces are damaged: three seamless images (see <see cref="Shell.WearTextures"/>) and the numbers that go with them.
+/// How strong the damage is comes from <see cref="LevelWear"/>. "Share" is how much of the surface is affected at full strength.
+/// </summary>
+/// <param name="Name">Name, also of the folder with its images.</param>
+/// <param name="SizeMetres">Edge length of one repeat of the images, meters.</param>
+public sealed record WearSet(string Name, float SizeMetres)
+{
+  /// <summary>How deep the surface is lost, meters; below 0 it stands out instead.</summary>
+  public float LossDepth { get; init; }
+
+  /// <summary>Strength from which on something is lost, 0 to 1.</summary>
+  public float LossStart { get; init; }
+
+  /// <summary>Share that is lost at full strength, 0 to 1.</summary>
+  public float LossShare { get; init; }
+
+  /// <summary>Strength from which on something settles on the surface, 0 to 1.</summary>
+  public float DepositStart { get; init; }
+
+  /// <summary>Share that is covered at full strength, 0 to 1.</summary>
+  public float DepositShare { get; init; }
+
+  /// <summary>How soft the edges of what settles are, above 0: 0.01 for sharp ones, 1 for a mere tinge.</summary>
+  public float DepositSoftness { get; init; } = 0.3f;
+
+  /// <summary>How much what settles hides the surface, 0 to 1.</summary>
+  public float DepositOpacity { get; init; }
+
+  /// <summary>Color (sRGB) of what settles.</summary>
+  public Color DepositColor { get; init; } = Color.Black;
+
+  /// <summary>Roughness of what settles, 0 to 1.</summary>
+  public float DepositRoughness { get; init; } = 1.0f;
+
+  /// <summary>Color (sRGB) that the surface itself is multiplied by at full strength.</summary>
+  public Color AgeTint { get; init; } = Color.White;
+
+  /// <summary>How much rougher the surface itself gets at full strength.</summary>
+  public float AgeRoughness { get; init; }
+}

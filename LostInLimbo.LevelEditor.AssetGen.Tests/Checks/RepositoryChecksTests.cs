@@ -339,6 +339,38 @@ public class RepositoryChecksTests
     }
   }
 
+  /// <summary>A shared material that can't be damaged, and a wear without images, also when only its case is wrong.</summary>
+  [Fact]
+  public void Wear_IsChecked()
+  {
+    // Arrange
+    using TestRepo repo = Good();
+
+    // Act, Assert: The material lacks what the editor needs.
+    TestRepo.Replace(repo.Paths.SharedMaterial(TestRepo.Wood).AssetFile, "Emissive: !WearFeature {}", string.Empty);
+    AssertFound(repo, true, "plain.sdmat", "can't damage it");
+    repo.UpdateAssets();
+    Assert.Empty(Check(repo));
+
+    // Act, Assert: The catalog names a wear that has no images yet.
+    ThmAssets data = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+    ThmMaterial wood = data.Materials["test.wood"];
+    repo.SetCatalog(data with
+    {
+      Materials = new Dictionary<string, ThmMaterial>
+      {
+        ["test.wood"] = wood with { Params = new Dictionary<string, string>(wood.Params) { [AssetCatalog.WearParameter] = "bark" } },
+      },
+    });
+    string wear = Path.Combine(repo.Paths.ResourcesRoot, "Wear");
+    AssertFound(repo, true, RepoPaths.AssetsFile, "test.wood name(s) the wear \"bark\"");
+    TestRepo.Write(Path.Combine(wear, "Bark", "Bark_mask.png"), [0]);
+    AssertFound(repo, true, RepoPaths.AssetsFile, "\"bark\"");
+    Directory.Delete(wear, recursive: true);
+    TestRepo.Write(Path.Combine(wear, "bark", "bark_mask.png"), [0]);
+    Assert.Empty(Check(repo));
+  }
+
   /// <summary>An emissive map that isn't used, or imported in a wrong way.</summary>
   [Fact]
   public void EmissiveMap_IsChecked()

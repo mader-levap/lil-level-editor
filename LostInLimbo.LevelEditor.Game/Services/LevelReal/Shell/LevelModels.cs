@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core.Mathematics;
 using Stride.Core.Serialization.Contents;
 using Stride.Rendering;
@@ -11,10 +12,14 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 /// Loads models and materials that are Stride assets and keeps them until it is disposed, so only the first request reads files.
 /// </summary>
 /// <param name="content">Content manager.</param>
-public sealed class LevelModels(ContentManager content) : ILevelModels, IDisposable
+/// <param name="wear">Damages the copies of materials; not owned.</param>
+public sealed class LevelModels(ContentManager content, WearMaterials wear) : ILevelModels, IDisposable
 {
   /// <summary>Content manager.</summary>
   private readonly ContentManager _content = content ?? throw new ArgumentNullException(nameof(content));
+
+  /// <summary>Damages the copies of materials.</summary>
+  private readonly WearMaterials _wear = wear ?? throw new ArgumentNullException(nameof(wear));
 
   /// <summary>Requested models by URL; null for one that doesn't exist.</summary>
   private readonly Dictionary<string, Model?> _models = [];
@@ -22,8 +27,8 @@ public sealed class LevelModels(ContentManager content) : ILevelModels, IDisposa
   /// <summary>Requested materials by URL, as they were loaded; null for one that doesn't exist.</summary>
   private readonly Dictionary<string, Material?> _materials = [];
 
-  /// <summary>Copies of materials by URL and color.</summary>
-  private readonly Dictionary<(string Url, Color Tint), Material> _tinted = [];
+  /// <summary>Copies of materials by URL, color and wear.</summary>
+  private readonly Dictionary<(string Url, Color Tint, WearSet? Wear), Material> _tinted = [];
 
   /// <summary>Whether <see cref="Dispose"/> has run.</summary>
   private bool _disposed;
@@ -34,11 +39,14 @@ public sealed class LevelModels(ContentManager content) : ILevelModels, IDisposa
 
   /// <inheritdoc />
   /// <exception cref="ObjectDisposedException">This was disposed.</exception>
-  public Material? GetMaterial(string url, Color tint)
+  public Material? GetMaterial(string url, Color tint, WearSet? wear)
   {
     if (Load(_materials, url) is not { } material) return null;
-    if (!_tinted.TryGetValue((url, tint), out Material? copy)) _tinted[(url, tint)] = copy = Tint(material, tint);
-    return copy;
+    if (_tinted.TryGetValue((url, tint, wear), out Material? copy)) return copy;
+    copy = Tint(material, tint);
+    // One without a WearFeature has no use for these parameters; the asset tool reports it.
+    _wear.Add(copy, wear, isWorldTiled: false);
+    return _tinted[(url, tint, wear)] = copy;
   }
 
   /// <summary>

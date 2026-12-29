@@ -1,6 +1,0 @@
-!Texture
-Id: bd8a493f-974b-4329-af9e-edd0de5d98d0
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../../../Resources/Game/Home/Materials/wood/painted_worn/painted_worn_roughness.png
-Type: !GrayscaleTextureType {}

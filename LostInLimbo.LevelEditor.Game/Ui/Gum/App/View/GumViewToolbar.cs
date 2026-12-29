@@ -55,6 +55,9 @@ public sealed class GumViewToolbar
   /// <summary>Tooltip of the rendering effects button.</summary>
   private const string EffectsToolTip = "Rendering effects";
 
+  /// <summary>Tooltip of the wear button; its text when the icon file is missing.</summary>
+  private const string WearToolTip = "Wear and corruption";
+
   /// <summary>Start of the scene lighting button's tooltip, before the current lighting; its text when the icon file is missing.</summary>
   private const string SceneLightingPrefix = "Scene lighting";
 
@@ -146,6 +149,9 @@ public sealed class GumViewToolbar
     sceneLightingButton.Click += (_, _) => PickSceneLighting(ChoiceCycle.Next(SceneLightingNames, SceneLightingName));
     Button sceneLightingArrow = AddSplitButton(stack, sceneLightingButton, "Scene lightings");
 
+    Button wearButton = GumUiFactory.CreateIconButton(GumIcons.Wear, WearToolTip, ButtonScale);
+    stack.AddChild(wearButton);
+
     stack.AddToRoot();
     Root = stack;
 
@@ -155,6 +161,7 @@ public sealed class GumViewToolbar
     AddDropDown(effectsButton, new GumCheckListPanel(CreateEffectEntries()), EffectsToolTip);
     AddDropDown(realizersArrow, new GumChoiceListPanel(() => _levelReal.RealizerNames, () => _levelReal.SelectedRealizer, PickRealizer), null);
     AddDropDown(sceneLightingArrow, new GumChoiceListPanel(() => SceneLightingNames, () => SceneLightingName, PickSceneLighting), null);
+    AddDropDown(wearButton, new GumWearPanel(_levelReal), WearToolTip);
   }
 
   /// <summary>

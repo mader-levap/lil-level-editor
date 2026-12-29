@@ -55,6 +55,8 @@ They get into the material too, also when that exists already without them; what
 
 A new material with a `_metal` image also gets `TintedEnvironment`, so that round metal has no pale outline from the sky. One that exists already keeps what it has.
 
+Every shared material also gets `WearFeature`, which lets the editor damage it, also when it exists already. One that glows doesn't: both need the same place in the material. If an `_emissive` image is added later, the glow takes that place.
+
 No surface with a normal map may be mirrored on the image, because Stride would turn its relief around; `check` finds such surfaces.
 
 ## Blender
@@ -66,7 +68,7 @@ No surface with a normal map may be mirrored on the image, because Stride would 
 
 ## Rules
 
-- Ids of assets never change, and neither does anything set in Game Studio, except the slots of a model. A slot that has a material keeps it; only an empty one is filled.
+- Ids of assets never change, and neither does anything set in Game Studio, except the slots of a model, and `WearFeature` where glow takes its place. A slot that has a material keeps it; only an empty one is filled.
 - Files that Stride can't read completely are refused, because saving them would lose something.
 - Don't run it while the editor is being built: Stride may take the new files for already compiled ones (`BLENDER-NOTES.md`).
 
@@ -82,4 +84,4 @@ No surface with a normal map may be mirrored on the image, because Stride would 
 | `Checks/` | Checks of a model file and of the whole repository |
 | `Blender/` | The scripts, and how Blender is started |
 
-The project has no reference to the Game project, so it also works while that has wrong assets. Materials can hold settings that are classes of the editor, so far `TintedEnvironment`. The tool has to know them to read such a material: their files are linked in the `.csproj`. Without that, `check` says "Could not deserialize object of type …".
+The project has no reference to the Game project, so it also works while that has wrong assets. Materials can hold settings that are classes of the editor, so far `TintedEnvironment` and `WearFeature`. The tool has to know them to read such a material: their files are linked in the `.csproj`. Without that, `check` says "Could not deserialize object of type …".

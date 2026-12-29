@@ -11,6 +11,9 @@ public class AssetPlannerTests
   /// <summary>Names of environment reflections in material files: the editor's own for metal, and that of Stride.</summary>
   private const string TintedEnvironmentTag = "TintedEnvironment", StrideEnvironmentTag = "MaterialSpecularMicrofacetEnvironmentGGXLUT";
 
+  /// <summary>Line of a material file that lets the editor damage it.</summary>
+  private const string WearLine = "Emissive: !WearFeature {}";
+
   /// <summary>A shared material, with a texture if there is an image.</summary>
   /// <param name="repo">Repository.</param>
   private static void CreateWood(TestRepo repo) => AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood));
@@ -220,6 +223,82 @@ public class AssetPlannerTests
       Assert.Contains($"{texture.Id}:{image.Url}", text);
     }
     Assert.False(AssetReader.ReadTexture(own.Color.TextureFile).HasPlainNumbers);
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>A shared material can be damaged, whether it is new or lacked that. It is added once, and changes nothing else.</summary>
+  [Fact]
+  public void Plan_SharedMaterial_CanBeDamaged()
+  {
+    // Arrange, Act: A new one.
+    using var repo = new TestRepo();
+    SetSlots(repo, "body");
+    MaterialPlace place = repo.Paths.SharedMaterial(TestRepo.Wood);
+    repo.ExportChair("body");
+    TestRepo.Write(place.Color.File, [0]);
+    CreateWood(repo);
+    repo.UpdateAssets();
+
+    // Assert
+    string expected = File.ReadAllText(place.AssetFile);
+    Assert.Contains(WearLine, expected);
+    Assert.False(AssetReader.ReadMaterial(place.AssetFile).LacksWear);
+    Assert.Empty(repo.PlanAssets());
+
+    // Arrange: An older one without it.
+    TestRepo.Replace(place.AssetFile, WearLine, string.Empty);
+    Assert.True(AssetReader.ReadMaterial(place.AssetFile).LacksWear);
+
+    // Act
+    AssetChange change = Assert.Single(repo.UpdateAssets());
+
+    // Assert
+    Assert.Equal((place.AssetFile, "gets wear and corruption"), (change.File, change.What));
+    Assert.Equal(expected, File.ReadAllText(place.AssetFile));
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>Glow and damage take the same place in a material. An image for glow wins, also when it is added later.</summary>
+  /// <param name="isNewMaterial">Whether the image is there before the material.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Plan_SharedMaterialThatGlows_CannotBeDamaged(bool isNewMaterial)
+  {
+    // Arrange
+    using var repo = new TestRepo();
+    SetSlots(repo, "body");
+    MaterialPlace place = repo.Paths.SharedMaterial(TestRepo.Wood);
+    repo.ExportChair("body");
+    if (!isNewMaterial) CreateWood(repo);
+
+    // Act
+    TestRepo.Write(place.Emissive.File, [0]);
+    if (isNewMaterial) CreateWood(repo);
+    repo.UpdateAssets();
+
+    // Assert
+    MaterialAssetInfo material = AssetReader.ReadMaterial(place.AssetFile);
+    Assert.Equal((true, false), (material.HasEmissiveMap, material.LacksWear));
+    Assert.DoesNotContain(WearLine, File.ReadAllText(place.AssetFile));
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>The material of a single model can't be damaged: its images aren't laid out in meters.</summary>
+  [Fact]
+  public void Plan_OwnMaterial_CannotBeDamaged()
+  {
+    // Arrange
+    using var repo = new TestRepo();
+    MaterialPlace own = repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    repo.ExportChair("body");
+    TestRepo.Write(own.Color.File, [0]);
+
+    // Act
+    repo.UpdateAssets();
+
+    // Assert
+    Assert.DoesNotContain(WearLine, File.ReadAllText(own.AssetFile));
     Assert.Empty(repo.PlanAssets());
   }
 

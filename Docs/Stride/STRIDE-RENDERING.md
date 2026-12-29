@@ -349,6 +349,69 @@ All of it is real code since P7: `LevelMaterials.GetTextured` builds the materia
 - Several maps can use the same tiling shader in one material. Put the coordinates and `TextureSize` into a base shader with a `stage` parameter: one key then sets it for all of them.
 - Averaging opposite normals can leave almost nothing, only rounding noise. `MipmapChain` makes such pixels flat instead of stretching the noise to length 1.
 
+## 10. Damage in the shader: wear and corruption
+
+Prototype of 2026-12-29, for the idea in "Wear and degeneration" of `Docs/Blender/ASSET-GENERATION.md`. Shaders `WearSurface`, `WearModel` and `WearWorldTiled` (`Assets/Shaders/`), classes `WearFeature`, `WearMaterials` and `WearTextures` (`Services/LevelReal/Shell/`).
+
+### Changing a finished material
+
+- **A feature in the `Emissive` slot runs after color, normal, roughness and specular**, so it can change what they set: `streams.matDiffuse`, `matNormal`, `matGlossiness`, `matSpecular`, `matAmbientOcclusion`. That holds for materials made in code and for `.sdmat` files (`Emissive: !WearFeature {}`). Such a material can't glow in the usual way as well.
+- `IMaterialEmissiveFeature` counts as a shading model, so the class needs `Equals`. Its shader is added as in `SpecularMetalnessFeature`.
+- **Textures and numbers set with `Parameters.Set` show in the next frame**, also on copies of a loaded material, without a new shader. Textures that were never set do no harm while their number is 0.
+- With both numbers at 0 the pictures are those from before the change (difference at most 2/255). With the cuts for vertex colors in the models, single pixels differ by up to 9.
+
+- **Wear is part of the key under which materials are cached** (`LevelMaterials`, `LevelModels`). Two materials of the catalog with the same image and color may wear out differently.
+- The catalog says how a material wears out (`wear` in its `Params`, read by `WearSets.Of`). Every shared `.sdmat` needs the `WearFeature`; the asset tool adds it. Without it the parameters are set but nothing reads them.
+
+### Writing it
+
+- **Shader errors show only when the first level is drawn**, not in the build, and end the editor. The message is in its error output.
+- **The compiler knows no `?:` for matrices** ("Unsupported ternary operand types"). Use `if`.
+- `SampleGrad`, textures as parameters of functions, `out` parameters, `[branch]`, `static const` and a `SamplerState` of the shader's own all work.
+- **Take `ddx`/`ddy` before the branch and sample with `SampleGrad`.** For a projection along the main axis of a face, take them from the position: the place on the image jumps where the axis changes, which would give a line of wrong mipmaps.
+- **The relief at the edge of a hole** can't be in an image, because the edge moves. Two more samples of the mask, one pixel to the right and one up, give its slope.
+- **Damage grows evenly when the mask holds ranks**, not raw noise: each value is the share of pixels that come before it.
+- **The color of bare metal is that of its reflection**: aging has to change `matSpecular` too, and what settles on it takes the reflection away (0.04). Otherwise metal stays shiny under dirt.
+- **Dirt that runs down needs an image of its own for floors** (`ceramic_flat`, `concrete_flat`): there the runs look like stripes.
+- Noise beneath a pattern of lines comes up as round spots. Let the order there follow the distance to the lines.
+- **Images of damage have the grain upward**, as models do (only `wood_floor` has it to the right, because the pattern of floors is no strip pattern and isn't turned); the patterns of boards (`LineSpacing` above 0) have it to the right. So `WearWorldTiled` turns the damage by a quarter on boards, or chips would run across the grain.
+
+### Vertex colors
+
+- `ColorBase` gives them as `streams.Color`. They get through Blender, `.glb` (`export_vertex_color="ACTIVE"`) and Stride's importer.
+- **A mesh without vertex colors reads 0 in red and green**, and nothing fails. So black has to mean "nothing special", not white.
+
+### Cost
+
+Measured at 1920 × 1080 on an RTX 2060 SUPER, camera 1.6 m from a window, damaged surfaces nearly everywhere, no FPS cap, graphics card 95 % busy. Three starts of the editor with and without the feature, in turn; median of each:
+
+| | Frame time |
+|---|---|
+| without the feature | 3.23 ms |
+| wear 0, corruption 0 | 3.24 ms |
+| both 1 | 3.47 ms |
+
+- So full damage costs about 0.23 ms, and none costs less than can be measured.
+- One start differed from the next by up to 0.3 ms, more than the whole effect. Compare builds only over several starts in turn.
+- Not measured: a large level, because none can be generated yet, and several damaged surfaces behind each other.
+- Memory: each set has three images, 1024 × 1024 with mipmaps and not compressed, about 17 MB. A set is loaded when it is first shown, so a level only takes the sets its materials name; all 17 would take about 285 MB. For the game they should be compressed.
+- Loading: the first damage makes the editor hang while the images are read. Read one after another, the sets of a bathroom took 1.7 s; read in parallel (`WearTextures.Load`), 0.5 s.
+
+### Against repetition
+
+At first the patterns showed as rows on a wall 5 m away. Three things were tried, on a facade 10 m long and in a room:
+
+- **Larger patterns** (`LevelWear.WallPatternScale`, `ModelPatternScale`): the same images over a larger area, at no cost. 2 is the best for walls. From 3 on, hairline cracks get thick and break into dashes, and chips become smooth blobs. Models stay at 1: they are too small to show repeats, and at 3 or 4 a window frame is either wholly covered or not at all.
+- **Uneven strength** (`LevelWear.Unevenness`, 0.7): a soft noise with places of 2.7 m makes some worse and others nearly clean, with the same average. It looks much more natural in a room, but doesn't hide repeats of lines: the same veins are there, only thinner or thicker.
+- **Laying the images anew from place to place** is what hides them. A second soft noise is cut into 4 steps, and each step shifts the images differently. Where two steps meet, the *order* of the mask is blended, not the finished color, so lines taper off instead of showing double. With 6 steps veins break into short pieces; with 4 a thin one may still be seen twice within one place.
+  - Only on surfaces that follow the world position. A model has one strength and one shift for the whole object, from where its origin is, so nothing slides when it turns.
+  - It is on whenever the unevenness is above 0.
+- **All noises come from one lookup** with three numbers for each corner. Together, unevenness and laying cost 0.24 ms, about as much again as the damage without them.
+
+### Known weak points
+
+- Wet flesh reflects the sky indoors and gets pale at flat angles, as section 9 says about floors.
+
 ## Links
 
 - Stride manual, materials for developers: https://doc.stride3d.net/latest/en/manual/graphics/materials/materials-for-developers.html

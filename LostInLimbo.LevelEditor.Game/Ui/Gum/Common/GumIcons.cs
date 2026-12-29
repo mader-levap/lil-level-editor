@@ -53,6 +53,8 @@ public static class GumIcons
   public const string Effects = "Other/Effects.png";
   /// <summary>Lightbulb icon (goes to the next scene lighting).</summary>
   public const string Lightbulb = "Other/Lightbulb.png";
+  /// <summary>Wear and corruption: a cracked tile.</summary>
+  public const string Wear = "Other/Wear.png";
 
   /// <summary>
   /// Resolves the absolute path of an icon file in the given base directory.

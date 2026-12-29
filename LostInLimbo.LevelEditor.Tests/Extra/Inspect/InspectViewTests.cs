@@ -27,9 +27,10 @@ public sealed class InspectViewTests
   }
 
   /// <summary>Everything the area can change, as one comparable value.</summary>
-  private (bool, DebugOverlayParts, string, bool, EnSceneLighting, int?) State => (
+  private (bool, DebugOverlayParts, string, bool, EnSceneLighting, int?, LevelWear) State => (
     _editor.LevelReal.DebugOverlayVisible, _editor.LevelReal.DebugOverlayParts, _editor.LevelReal.SelectedRealizer,
-    _editor.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _editor.SceneLighting.Lighting, _editor.LevelReal.HeightLimit);
+    _editor.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _editor.SceneLighting.Lighting, _editor.LevelReal.HeightLimit,
+    _editor.LevelReal.Wear);
 
   /// <summary>
   /// The view settings are told together with the possible realizers.
@@ -48,7 +49,8 @@ public sealed class InspectViewTests
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
     Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true,"collisions":false,"pois":true""" +
                  ""","realizer":"First","screenSpaceAo":true""" +
-                 ""","sceneLighting":"Daylight","height":"all","heightInEffect":"all","realizers":["First","Second one"],"catalog":"debug"}""", answer.Json);
+                 ""","sceneLighting":"Daylight","height":"all","heightInEffect":"all","wear":0,"corruption":0,"corruptionSet":"meat","corruptionSets":["meat","veins"],"wearUnevenness":0.7,"wearScaleWalls":2,"wearScaleModels":1""" +
+                 ""","realizers":["First","Second one"],"catalog":"debug"}""", answer.Json);
   }
 
   /// <summary>
@@ -104,7 +106,7 @@ public sealed class InspectViewTests
       Collisions = shown.Contains("collisions"),
       Pois = shown.Contains("pois"),
     };
-    Assert.Equal((overlay, parts, realizer, ao, lighting, null), State);
+    Assert.Equal((overlay, parts, realizer, ao, lighting, null, LevelWear.None), State);
     Assert.Equal(answer.Json, (await _editor.Send(_actions, "view")).Json);
   }
 
@@ -124,6 +126,7 @@ public sealed class InspectViewTests
     _editor.RenderingEffects.Effects = new RenderingEffects { ScreenSpaceAmbientOcclusion = false };
     _editor.SceneLighting.Lighting = EnSceneLighting.Darkbox;
     _editor.LevelReal.HeightLimit = 9; // none of the level's: there is no level
+    _editor.LevelReal.Wear = new LevelWear(0.25f, 0.5f, WearSets.Veins.Name) { Unevenness = 0.1f, WallPatternScale = 3.0f, ModelPatternScale = 2.0f };
     var before = State;
 
     // Act: Two different values, so that each one is once not given.
@@ -145,6 +148,13 @@ public sealed class InspectViewTests
   [InlineData("sceneLighting", "2", "Bloodbox")]
   [InlineData("daylight", "true", "daylight")]
   [InlineData("areas", "", "areas")]
+  [InlineData("wear", "1.5", "0 to 1")]
+  [InlineData("wear", "much", "wear")]
+  [InlineData("corruption", "-0.1", "0 to 1")]
+  [InlineData("wearUnevenness", "2", "0 to 1")]
+  [InlineData("wearScaleWalls", "5", "0.5 to 4")]
+  [InlineData("wearScaleModels", "0", "0.5 to 4")]
+  [InlineData("corruptionSet", "plaster", "meat, veins")]
   public async Task SetView_BadValue_NothingChanged(string name, string value, string expectedInMessage)
   {
     // Arrange
@@ -157,6 +167,29 @@ public sealed class InspectViewTests
     Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
     Assert.Contains(expectedInMessage, JsonDocument.Parse(answer.Json).RootElement.GetProperty("error").GetString());
     Assert.Equal(before, State);
+  }
+
+  /// <summary>
+  /// The numbers for damage and the look of corruption are changed one by one; the others stay.
+  /// </summary>
+  [Fact]
+  public async Task SetView_Wear_ChangesOnlyWhatIsGiven()
+  {
+    // Act + Assert: Each on its own.
+    await _editor.Send(_actions, "set-view", ("wear", "0.25"));
+    Assert.Equal(new LevelWear(0.25f, 0.0f, "meat"), _editor.LevelReal.Wear);
+    await _editor.Send(_actions, "set-view", ("corruptionSet", "VEINS"));
+    Assert.Equal(new LevelWear(0.25f, 0.0f, "veins"), _editor.LevelReal.Wear);
+    InspectResponse answer = await _editor.Send(_actions, "set-view", ("corruption", "1"));
+    Assert.Equal(new LevelWear(0.25f, 1.0f, "veins"), _editor.LevelReal.Wear);
+
+    await _editor.Send(_actions, "set-view", ("wearScaleWalls", "2.5"));
+    await _editor.Send(_actions, "set-view", ("wearScaleModels", "1.5"));
+    await _editor.Send(_actions, "set-view", ("wearUnevenness", "0.5"));
+    Assert.Equal(new LevelWear(0.25f, 1.0f, "veins") { WallPatternScale = 2.5f, ModelPatternScale = 1.5f, Unevenness = 0.5f }, _editor.LevelReal.Wear);
+
+    // Assert: The answer tells them.
+    Assert.Contains("\"wear\":0.25,\"corruption\":1,\"corruptionSet\":\"veins\"", answer.Json);
   }
 
   /// <summary>

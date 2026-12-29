@@ -180,6 +180,36 @@ public sealed class LevelRealServiceHeightTests : IDisposable
   }
 
   /// <summary>
+  /// Damage is kept as set and draws nothing again; wrong values change nothing.
+  /// </summary>
+  [Fact]
+  public void Wear_IsKept_WithoutRedraw()
+  {
+    // Arrange
+    LilWorld world = World(0, 3);
+    AddWall(world, 0, 0);
+    Publish(world);
+    int groups = _realizer.Groups.Count;
+    var wear = new LevelWear(0.5f, 0.25f, WearSets.Veins.Name);
+
+    // Act
+    LevelWear atStart = _service.Wear;
+    _service.Wear = wear;
+    _service.Sync();
+
+    // Assert: No damage at the start; the same entities as before.
+    Assert.Equal((0.0f, 0.0f), (atStart.Wear, atStart.Corruption));
+    Assert.Equal(wear, _service.Wear);
+    Assert.Equal(groups, _realizer.Groups.Count);
+    Assert.All(_realizer.Groups, group => Assert.Equal(0, group.DisposeCount));
+
+    // Act + Assert: Refused.
+    Assert.Throws<ArgumentException>(() => _service.Wear = wear with { Wear = 1.5f });
+    Assert.Throws<ArgumentException>(() => _service.Wear = wear with { CorruptionSet = "nothing" });
+    Assert.Equal(wear, _service.Wear);
+  }
+
+  /// <summary>
   /// The limit holds for the next level, set before or after it is drawn. What it means there depends on the level; the chosen number
   /// itself never changes.
   /// </summary>

@@ -44,6 +44,7 @@ Attributes:
         Visibility: !MaterialSpecularMicrofacetVisibilitySmithSchlickGGX {}
         NormalDistribution: !MaterialSpecularMicrofacetNormalDistributionGGX {}
         Environment: !TintedEnvironment {}
+    Emissive: !WearFeature {}
     Overrides:
         UVScale: {X: 1.0, Y: 1.0}
 Layers: {}

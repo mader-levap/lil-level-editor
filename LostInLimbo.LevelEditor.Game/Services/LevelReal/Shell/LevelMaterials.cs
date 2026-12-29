@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core.Mathematics;
 using Stride.Core.Serialization.Contents;
 using Stride.Graphics;
@@ -11,7 +12,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 
 /// <summary>
 /// Builds the materials of the level realization in code and caches them: flat ones per kind and color, and textured ones
-/// per pattern, size, tint and line spacing.
+/// per pattern, size, tint, wear and line spacing.
 /// </summary>
 /// <remarks>
 /// A material's color is a parameter shared by every entity using it, so each color gets its own
@@ -60,11 +61,14 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>Created materials by kind and color.</summary>
   private readonly Dictionary<(EnMaterialKind Kind, Color Color), Material> _cache = [];
 
-  /// <summary>Created textured materials by image, size, tint and distance of its lines.</summary>
-  private readonly Dictionary<(string File, float SizeMetres, Color Tint, float LineSpacing), Material> _texturedCache = [];
+  /// <summary>Created textured materials by image, size, tint, wear and distance of its lines.</summary>
+  private readonly Dictionary<(string File, float SizeMetres, Color Tint, WearSet? Wear, float LineSpacing), Material> _texturedCache = [];
 
   /// <summary>Textures of the textured materials.</summary>
   private readonly PatternTextures _textures;
+
+  /// <summary>Damages the textured materials.</summary>
+  private readonly WearMaterials _wear;
 
   /// <summary>
   /// Creates the material cache.
@@ -72,11 +76,13 @@ public sealed class LevelMaterials : IDisposable
   /// <param name="graphicsDevice">Graphics device.</param>
   /// <param name="content">Content manager.</param>
   /// <param name="warn">Called once for each pattern image that can't be used.</param>
+  /// <param name="wear">Damages the textured materials; not owned.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public LevelMaterials(GraphicsDevice graphicsDevice, ContentManager content, Action<string> warn)
+  public LevelMaterials(GraphicsDevice graphicsDevice, ContentManager content, Action<string> warn, WearMaterials wear)
   {
     _graphicsDevice = graphicsDevice ?? throw new ArgumentNullException(nameof(graphicsDevice));
     _content = content ?? throw new ArgumentNullException(nameof(content));
+    _wear = wear ?? throw new ArgumentNullException(nameof(wear));
     _textures = new PatternTextures(graphicsDevice, warn);
   }
 
@@ -104,16 +110,17 @@ public sealed class LevelMaterials : IDisposable
   /// <param name="file">File name of the pattern's color image (see <see cref="PatternImages"/>).</param>
   /// <param name="sizeMetres">Edge length of one repeat, meters.</param>
   /// <param name="tint">Color (sRGB) the pattern is multiplied by.</param>
+  /// <param name="wear">How it wears out; null when it can only be corrupted.</param>
   /// <param name="lineSpacing">
   /// For strips with lines along them, the distance of the lines, meters: the pattern is moved so that one lies in the middle of
   /// every strip. The image's right runs along the longer side. 0 for any other surface.
   /// </param>
   /// <returns>Shared material, do not change its parameters; the flat one of the tint when the color image can't be used.</returns>
   /// <exception cref="ObjectDisposedException">The cache was disposed.</exception>
-  public Material GetTextured(string file, float sizeMetres, Color tint, float lineSpacing = 0.0f)
+  public Material GetTextured(string file, float sizeMetres, Color tint, WearSet? wear, float lineSpacing = 0.0f)
   {
     if (_textures.Get(file, EnPatternMap.Color) is not { } color) return Get(EnMaterialKind.Standard, tint);
-    if (_texturedCache.TryGetValue((file, sizeMetres, tint, lineSpacing), out Material? material)) return material;
+    if (_texturedCache.TryGetValue((file, sizeMetres, tint, wear, lineSpacing), out Material? material)) return material;
 
     var descriptor = new MaterialDescriptor { Attributes = PatternAttributes(file, color, tint) };
     material = Material.New(_graphicsDevice, descriptor, _content);
@@ -123,7 +130,8 @@ public sealed class LevelMaterials : IDisposable
       pass.Parameters.Set(WorldTilingKeys.TextureSize, sizeMetres);
       pass.Parameters.Set(WorldTilingKeys.LineSpacing, lineSpacing);
     }
-    _texturedCache[(file, sizeMetres, tint, lineSpacing)] = material;
+    _wear.Add(material, wear, isWorldTiled: true);
+    _texturedCache[(file, sizeMetres, tint, wear, lineSpacing)] = material;
     return material;
   }
 
@@ -157,6 +165,7 @@ public sealed class LevelMaterials : IDisposable
         DirectLightingFactor = new ComputeFloat(DirectOcclusion),
         CavityMap = null,
       },
+      Emissive = new WearFeature { IsWorldTiled = true },
     };
   }
 

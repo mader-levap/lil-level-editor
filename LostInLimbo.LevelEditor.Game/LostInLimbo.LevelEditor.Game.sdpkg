@@ -32,7 +32,6 @@ RootAssets:
     - 7d791816-5cb3-4f0d-b75c-0b2b1f9f4f13:Game/AdvPlaceholder/Models/props/debug/lamps/ceiling/ceiling
     - 81217826-8263-4901-8134-9da5ced5da77:Game/AdvPlaceholder/Materials/wood/painted/painted
     - 838ee9da-49a8-4e9d-83f7-07b5418620e5:Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing
-    - ae8f1b16-9915-4ee0-930d-0016192367d8:Game/Home/Materials/plastic/laminate_worn/laminate_worn
     - b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
     - b391b35e-7ad9-434f-b0ad-39dd8db9bd14:Game/AdvPlaceholder/Models/windows/debug/middle/middle
     - b621d6c0-5969-4f0f-8f76-b000018b5199:Game/AdvPlaceholder/Models/props/debug/vase/vase
@@ -43,7 +42,6 @@ RootAssets:
     - cfb9fe92-53ee-4662-bdd8-8a164126c8b8:Game/AdvPlaceholder/Materials/wood/door_panel/door_panel
     - d08d10ff-a428-409a-995a-a29da0bb010f:Game/Home/Models/windows/home/narrow/narrow
     - d1abcf7d-4777-45c2-9b2f-407e8cd3a850:Game/AdvPlaceholder/Models/props/debug/lamps/wall/wall
-    - d2e59848-0319-409b-8e8d-4bc5504fa113:Game/Home/Materials/wood/painted_worn/painted_worn
     - d7d3cf1f-8460-448d-ab57-7414fa17af3f:Game/AdvPlaceholder/Models/props/debug/chair/chair
     - da121c7c-b9ba-40df-99cb-d198748f42d9:Game/Home/Materials/metal/brushed/brushed
     - e3ffdc39-954c-4ec0-9dfb-678886601071:Game/AdvPlaceholder/Models/props/debug/books/children/children

@@ -53,7 +53,7 @@ public sealed class PatternTextures : IDisposable
     string file = PatternMaps.FileOf(colorFile, map);
     if (_textures.TryGetValue(file, out Texture? texture)) return texture;
 
-    if (PatternImages.ReadMap(PatternImages.ResolvePath(file), map, _warn) is { } levels) texture = Create(levels, PatternMaps.KindOf(map));
+    if (PatternImages.ReadMap(PatternImages.ResolvePath(file), map, _warn) is { } levels) texture = Create(_graphicsDevice, levels, PatternMaps.KindOf(map));
     _textures[file] = texture;
     return texture;
   }
@@ -73,10 +73,11 @@ public sealed class PatternTextures : IDisposable
   /// <summary>
   /// Creates a texture with all its mipmaps.
   /// </summary>
+  /// <param name="graphicsDevice">Graphics device.</param>
   /// <param name="levels">Levels from <see cref="MipmapChain"/>.</param>
   /// <param name="kind">What the pixels stand for: only colors are sRGB.</param>
   /// <returns>The texture.</returns>
-  private Texture Create(IReadOnlyList<MipmapLevel> levels, EnImageKind kind)
+  internal static Texture Create(GraphicsDevice graphicsDevice, IReadOnlyList<MipmapLevel> levels, EnImageKind kind)
   {
     PixelFormat format = kind == EnImageKind.Color ? PixelFormat.R8G8B8A8_UNorm_SRgb : PixelFormat.R8G8B8A8_UNorm;
     var handles = new GCHandle[levels.Count];
@@ -89,7 +90,7 @@ public sealed class PatternTextures : IDisposable
         handles[index] = GCHandle.Alloc(level.Pixels, GCHandleType.Pinned); // Stride reads the pixels through pointers
         boxes[index] = new DataBox(handles[index].AddrOfPinnedObject(), level.Width * PixelBytes, level.Pixels.Length * PixelBytes);
       }
-      return Texture.New2D(_graphicsDevice, levels[0].Width, levels[0].Height, boxes.Length, format, boxes,
+      return Texture.New2D(graphicsDevice, levels[0].Width, levels[0].Height, boxes.Length, format, boxes,
                            TextureFlags.ShaderResource, 1, GraphicsResourceUsage.Immutable);
     }
     finally

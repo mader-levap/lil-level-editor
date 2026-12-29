@@ -48,14 +48,14 @@ public sealed class AdvPlaceholderModelTests
     /// <summary>The models there are.</summary>
     public Dictionary<string, Model> Models { get; } = [];
 
-    /// <summary>The materials there are, by URL and color.</summary>
-    public Dictionary<(string Url, Color Tint), Material> Materials { get; } = [];
+    /// <summary>The materials there are, by URL, color and wear.</summary>
+    public Dictionary<(string Url, Color Tint, WearSet? Wear), Material> Materials { get; } = [];
 
     /// <inheritdoc />
     public Model? GetModel(string url) => Models.GetValueOrDefault(url);
 
     /// <inheritdoc />
-    public Material? GetMaterial(string url, Color tint) => Materials.GetValueOrDefault((url, tint));
+    public Material? GetMaterial(string url, Color tint, WearSet? wear) => Materials.GetValueOrDefault((url, tint, wear));
   }
 
   /// <summary>Adds the test model.</summary>
@@ -185,17 +185,18 @@ public sealed class AdvPlaceholderModelTests
   }
 
   /// <summary>
-  /// A shared material in the catalog's color takes the place of the model's own, for that slot only.
+  /// A shared material in the catalog's color and with its wear takes the place of the model's own, for that slot only.
   /// </summary>
   [Fact]
   public void RealizePiece_SharedMaterial_ReplacesOwn()
   {
     // Arrange
     LilMap map = EntityPieceReaderTests.BuildMap().Map;
-    ThmCatalog catalog = WithModel(TestCatalogs.ChairKey, TestCatalogs.WithParams(TestCatalogs.Wood, ("color", "#102030"), (ModelLook.MaterialParameter, "wood")));
+    ThmCatalog catalog = WithModel(TestCatalogs.ChairKey, TestCatalogs.WithParams(TestCatalogs.Wood, ("color", "#102030"), (ModelLook.MaterialParameter, "wood"),
+                                                                                      (WearSets.WearParameter, "wood_paint")));
     AddModel(slots: 2);
     var wood = new Material();
-    _models.Materials[("Game/AdvPlaceholder/Materials/wood/wood", new Color(0x10, 0x20, 0x30))] = wood;
+    _models.Materials[("Game/AdvPlaceholder/Materials/wood/wood", new Color(0x10, 0x20, 0x30), WearSets.WoodPaint)] = wood;
 
     // Act
     _realizer.RealizePiece(Context(catalog, map), map, 0, map.Pieces[0], TestCatalogs.ChairKey);
@@ -223,6 +224,27 @@ public sealed class AdvPlaceholderModelTests
 
     // Assert
     Assert.Contains("Materials/wood/wood", Assert.Single(_warnings));
+  }
+
+  /// <summary>
+  /// A wear that doesn't exist is told once per level, and the shared material is used without it.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_UnknownWear_OneWarningAndStaysNew()
+  {
+    // Arrange
+    LilMap map = EntityPieceReaderTests.BuildMap().Map;
+    ThmCatalog catalog = WithModel(TestCatalogs.ChairKey, TestCatalogs.WithParams(TestCatalogs.Wood, ("color", "#102030"), (ModelLook.MaterialParameter, "wood"),
+                                                                                      (WearSets.WearParameter, "marble")));
+    AddModel(slots: 2);
+    _models.Materials[("Game/AdvPlaceholder/Materials/wood/wood", new Color(0x10, 0x20, 0x30), null)] = new Material();
+
+    // Act: Two pieces of the level.
+    for (int i = 0; i < 2; i++)
+      Assert.Equal(EnPieceOutcome.Drawn, _realizer.RealizePiece(Context(catalog, map), map, 0, map.Pieces[0], TestCatalogs.ChairKey).Outcome);
+
+    // Assert
+    Assert.Contains("unknown wear 'marble'", Assert.Single(_warnings));
   }
 
   /// <summary>

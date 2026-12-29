@@ -110,6 +110,13 @@ public static class SurfacePatterns
   public static string RungOf(string materialKey) => materialKey + RungSuffix;
 
   /// <summary>
+  /// Gets the material of a surface.
+  /// </summary>
+  /// <param name="surfaceKey">Surface key; empty for no material.</param>
+  /// <returns>Material key: for a part, that of the whole; empty for none.</returns>
+  public static string MaterialOf(string surfaceKey) => Resolve(surfaceKey, null).Material;
+
+  /// <summary>
   /// Gets the pattern of a surface. That of a part, like a step's edge, is always the same. That of a material is the one the
   /// material names, otherwise <see cref="Plain"/>.
   /// </summary>

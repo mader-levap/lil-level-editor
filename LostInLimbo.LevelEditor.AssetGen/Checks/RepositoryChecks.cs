@@ -53,6 +53,9 @@ public sealed class RepositoryChecks
     var checks = new RepositoryChecks(paths, catalog);
     checks.ReadPackage();
     foreach (string problem in catalog.Problems) checks._findings.Add(Finding.Error(paths.Show(paths.CatalogFile(catalog.Theme)), problem));
+    foreach ((string wear, IReadOnlyList<string> keys) in catalog.Wears)
+      if (!paths.HasWear(wear))
+        checks._findings.Add(Finding.Error(paths.Show(paths.CatalogFile(catalog.Theme)), $"{string.Join(", ", keys)} name(s) the wear \"{wear}\", but the editor has no images for it."));
     foreach (CatalogModel model in catalog.Models) checks.CheckModel(model);
     foreach ((AssetLocation material, IReadOnlyList<string> keys) in catalog.SharedMaterials) checks.CheckMaterial(material, keys);
     checks.CheckLeftovers();
@@ -243,6 +246,7 @@ public sealed class RepositoryChecks
     else
     {
       if (!asset.IsTintable) Error(file, "It can't be tinted. Its diffuse color has to be a plain color, or a texture times a plain color.");
+      if (asset.LacksWear) Error(file, "The editor can't damage it. The command \"assets\" adds what it needs for that.");
       CheckHasMaps(_paths.SharedMaterial(material), asset);
       CheckIsRoot(file, asset.Id, material);
     }

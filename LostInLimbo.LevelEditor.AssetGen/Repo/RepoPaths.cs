@@ -20,6 +20,9 @@ public sealed class RepoPaths
   /// <summary>Folder of a theme catalog in the folder of its theme.</summary>
   private const string CatalogFolder = "Catalog";
 
+  /// <summary>Folder with the images of wear, next to the folders of the themes: all of them share it.</summary>
+  private const string WearFolder = "Wear";
+
   /// <summary>File of the materials and assets of a catalog.</summary>
   public const string AssetsFile = "_assets.json";
 
@@ -129,6 +132,18 @@ public sealed class RepoPaths
   /// <param name="theme">Folder of the theme.</param>
   /// <returns>Path.</returns>
   public string CatalogFile(string theme) => Path.Combine(ResourcesRoot, theme, CatalogFolder, AssetsFile);
+
+  /// <summary>
+  /// Whether the editor has images for a way to wear out.
+  /// </summary>
+  /// <param name="wear">Its name, in upper and lower case as the editor needs it.</param>
+  /// <returns>True when its folder has a mask.</returns>
+  public bool HasWear(string wear)
+  {
+    string folder = Path.Combine(ResourcesRoot, WearFolder);
+    return Directory.Exists(folder) && Directory.EnumerateDirectories(folder).Any(entry => Path.GetFileName(entry) == wear)
+      && File.Exists(Path.Combine(folder, wear, $"{wear}_mask{ImageExtension}"));
+  }
 
   /// <summary>The Blender file of a model.</summary>
   /// <param name="location">Model.</param>

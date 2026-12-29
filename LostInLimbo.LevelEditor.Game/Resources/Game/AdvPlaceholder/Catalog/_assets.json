@@ -40,7 +40,8 @@
       ],
       "params": {
         "color": "#EBEBE6",
-        "pattern": "ceiling"
+        "pattern": "ceiling",
+        "wear": "plaster"
       }
     },
     "debug.fin.facade": {
@@ -50,7 +51,8 @@
       ],
       "params": {
         "color": "#AAA091",
-        "pattern": "facade"
+        "pattern": "facade",
+        "wear": "brick"
       }
     },
     "debug.fin.floor.wood": {
@@ -60,7 +62,8 @@
       ],
       "params": {
         "color": "#966941",
-        "pattern": "wood.floor"
+        "pattern": "wood.floor",
+        "wear": "wood_floor"
       }
     },
     "debug.fin.fundament": {
@@ -70,7 +73,8 @@
       ],
       "params": {
         "color": "#3F8F7F",
-        "pattern": "fundament"
+        "pattern": "fundament",
+        "wear": "concrete"
       }
     },
     "debug.fin.mass": {
@@ -89,7 +93,8 @@
       ],
       "params": {
         "color": "#6E7887",
-        "pattern": "metal.smooth"
+        "pattern": "metal.smooth",
+        "wear": "metal_paint"
       }
     },
     "debug.fin.roof": {
@@ -99,7 +104,8 @@
       ],
       "params": {
         "color": "#8C3C2D",
-        "pattern": "roof"
+        "pattern": "roof",
+        "wear": "roof"
       }
     },
     "debug.fin.wallpaper": {
@@ -109,7 +115,8 @@
       ],
       "params": {
         "color": "#CDBE96",
-        "pattern": "wallpaper"
+        "pattern": "wallpaper",
+        "wear": "plaster"
       }
     },
     "debug.mat.book": {
@@ -155,7 +162,8 @@
       ],
       "params": {
         "color": "#F0EEE8",
-        "material": "wood/painted"
+        "material": "wood/painted",
+        "wear": "wood_paint"
       }
     },
     "debug.mat.carpet": {
@@ -192,7 +200,8 @@
       ],
       "params": {
         "color": "#5A3C23",
-        "pattern": "wood"
+        "pattern": "wood",
+        "wear": "wood_paint"
       }
     },
     "debug.mat.door.handle": {
@@ -212,7 +221,8 @@
       "params": {
         "color": "#704B2C",
         "pattern": "wood",
-        "material": "wood/door_panel"
+        "material": "wood/door_panel",
+        "wear": "wood_paint"
       }
     },
     "debug.mat.glass": {
@@ -231,7 +241,8 @@
       ],
       "params": {
         "color": "#6E7887",
-        "pattern": "steel.painted"
+        "pattern": "steel.painted",
+        "wear": "metal_paint"
       }
     },
     "debug.mat.lamp.ceiling": {
@@ -268,7 +279,8 @@
       ],
       "params": {
         "color": "#FFC800",
-        "material": "metal/plain"
+        "material": "metal/plain",
+        "wear": "metal"
       }
     },
     "debug.mat.painting": {
@@ -305,7 +317,8 @@
       ],
       "params": {
         "color": "#969696",
-        "pattern": "concrete"
+        "pattern": "concrete",
+        "wear": "concrete_flat"
       }
     },
     "debug.mat.table": {
@@ -315,7 +328,8 @@
       ],
       "params": {
         "color": "#966437",
-        "material": "wood/plain"
+        "material": "wood/plain",
+        "wear": "wood_paint"
       }
     },
     "debug.mat.threshold": {
@@ -325,7 +339,8 @@
       ],
       "params": {
         "color": "#7D5A3A",
-        "pattern": "wood"
+        "pattern": "wood",
+        "wear": "wood_paint"
       }
     },
     "debug.mat.vase": {
@@ -353,7 +368,8 @@
       ],
       "params": {
         "color": "#784C2A",
-        "material": "wood/plain"
+        "material": "wood/plain",
+        "wear": "wood_paint"
       }
     },
     "debug.mat.wardrobe.knob": {
@@ -363,7 +379,8 @@
       ],
       "params": {
         "color": "#C8A03C",
-        "material": "metal/plain"
+        "material": "metal/plain",
+        "wear": "metal"
       }
     },
     "debug.mat.window": {
@@ -374,7 +391,8 @@
       "params": {
         "color": "#C8C8C8",
         "pattern": "wood.painted",
-        "material": "wood/painted"
+        "material": "wood/painted",
+        "wear": "wood_paint"
       }
     }
   },

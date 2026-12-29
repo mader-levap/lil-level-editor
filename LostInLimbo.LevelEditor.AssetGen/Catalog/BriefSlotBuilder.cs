@@ -46,8 +46,8 @@ internal sealed class BriefSlotBuilder(IReadOnlyDictionary<string, ThmAsset> ass
   /// <returns>Slot of the brief.</returns>
   private BriefSlot Build(ThmAsset asset, ThmMaterialSlot slot, IReadOnlyList<string> sharing)
   {
-    (string? description, string? color, string? shared) = Look(slot.Material);
-    return new BriefSlot(slot.Slot, slot.Material, description, color, shared)
+    (string? description, string? color, string? shared, string? wear) = Look(slot.Material);
+    return new BriefSlot(slot.Slot, slot.Material, description, color, shared, wear)
     {
       Replacements = Replacements(asset, slot, sharing),
       OtherModels = slot.Material == null ? [] : ModelsWith(slot.Material, AssetCatalog.Text(asset.Model)),
@@ -77,8 +77,8 @@ internal sealed class BriefSlotBuilder(IReadOnlyDictionary<string, ThmAsset> ass
     [
       .. uses.Where(use => use.Material != slot.Material).GroupBy(use => use.Material, use => use.UsedBy, StringComparer.Ordinal).Select(group =>
       {
-        (string? description, string? color, string? shared) = Look(group.Key);
-        return new BriefReplacement(group.Key, [.. group], description, color, shared);
+        (string? description, string? color, string? shared, string? wear) = Look(group.Key);
+        return new BriefReplacement(group.Key, [.. group], description, color, shared, wear);
       }),
     ];
   }
@@ -115,9 +115,9 @@ internal sealed class BriefSlotBuilder(IReadOnlyDictionary<string, ThmAsset> ass
   /// Tells how a material looks.
   /// </summary>
   /// <param name="key">Its key; null for none.</param>
-  /// <returns>Description, color and id of the shared Stride material; null where the catalog doesn't say.</returns>
-  private (string? Description, string? Color, string? Shared) Look(string? key) =>
+  /// <returns>Description, color, id of the shared Stride material and way to wear out; null where the catalog doesn't say.</returns>
+  private (string? Description, string? Color, string? Shared, string? Wear) Look(string? key) =>
     key != null && materials.TryGetValue(key, out ThmMaterial? material)
-      ? (AssetCatalog.Text(material.Description), AssetCatalog.Text(material.Params.GetValueOrDefault(ColorParameter)), AssetCatalog.Shared(material))
-      : (null, null, null);
+      ? (AssetCatalog.Text(material.Description), AssetCatalog.Text(material.Params.GetValueOrDefault(ColorParameter)), AssetCatalog.Shared(material), AssetCatalog.Wear(material))
+      : (null, null, null, null);
 }

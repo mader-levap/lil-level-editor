@@ -6,6 +6,7 @@ As "AssetGen export" does it:
 - Modifiers, transforms and parents are applied, and all objects are joined, so the .glb has one object at the pivot.
 - Objects that are disabled for rendering are left out. That is the way to keep helpers, such as cutters of boolean modifiers.
 - Images are left out: a model brings only its shape and the names of its slots.
+- The active color attribute goes along as vertex colors: where wear begins. Black, or no attribute at all, means nowhere special.
 """
 
 import os
@@ -77,6 +78,8 @@ def export(path):
         export_yup=True,
         export_materials="EXPORT",
         export_image_format="NONE",
+        export_vertex_color="ACTIVE",
+        export_all_vertex_colors=False,
         export_animations=False,
         export_skins=False,
         export_morph=False,

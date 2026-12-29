@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using LostInLimbo.LevelEditor.AssetGen.Catalog;
 using LostInLimbo.LevelEditor.AssetGen.Repo;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using Stride.Assets.Materials;
 using Stride.Assets.Models;
 using Stride.Assets.Textures;
@@ -57,7 +58,8 @@ public sealed class AssetPlanner(RepoPaths paths)
   }
 
   /// <summary>
-  /// Makes the first version of a shared material: rather matt, not metal, with the images that are there for it, and tintable.
+  /// Makes the first version of a shared material: rather matt, not metal, with the images that are there for it, tintable, and able to
+  /// be damaged unless it glows.
   /// </summary>
   /// <param name="material">Material.</param>
   /// <returns>Changes.</returns>
@@ -206,7 +208,7 @@ public sealed class AssetPlanner(RepoPaths paths)
         Specular = reflection,
         SpecularModel = SurfaceMaps.CreateSpecularModel(reflection),
         Occlusion = OcclusionOf(place, changes),
-        Emissive = GlowOf(place, changes),
+        Emissive = GlowOf(place, changes) ?? WearOf(place),
       },
     };
     changes.Add(new AssetChange(place.AssetFile, "created", StrideFiles.Write(place.AssetFile, asset, null)));
@@ -214,7 +216,7 @@ public sealed class AssetPlanner(RepoPaths paths)
   }
 
   /// <summary>
-  /// Adds what an existing material lacks: textures of its images, and its maps. What was set in Game Studio stays; only numbers for
+  /// Adds what an existing material lacks: textures of its images, its maps, and for a shared one that it can be damaged. What was set in Game Studio stays; only numbers for
   /// metalness and roughness give way to a map.
   /// </summary>
   /// <param name="place">Its files.</param>
@@ -256,10 +258,15 @@ public sealed class AssetPlanner(RepoPaths paths)
       attributes.Occlusion = occlusion;
       added.Add(place.Occlusion.Url);
     }
-    if (GlowOf(place, changes) is { } glow && attributes.Emissive == null)
+    if (GlowOf(place, changes) is { } glow && attributes.Emissive is null or WearFeature)
     {
       attributes.Emissive = glow;
       added.Add(place.Emissive.Url);
+    }
+    if (attributes.Emissive == null && WearOf(place) is { } wear)
+    {
+      attributes.Emissive = wear;
+      added.Add("wear and corruption");
     }
     if (added.Count > 0)
       changes.Add(new AssetChange(place.AssetFile, $"gets {string.Join(", ", added)}", StrideFiles.Write(place.AssetFile, loaded.Asset, loaded.YamlMetadata)));
@@ -310,6 +317,13 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// <returns>Part; null when there is no emissive map.</returns>
   private IMaterialEmissiveFeature? GlowOf(MaterialPlace place, List<AssetChange> changes) =>
     TextureOf(place.Emissive, new ColorTextureType(), changes) is { } texture ? SurfaceMaps.CreateGlow(texture) : null;
+
+  /// <summary>
+  /// Makes the part of a material that lets the editor damage it. It takes the place of the glow, so a material has only one of them.
+  /// </summary>
+  /// <param name="place">Files of the material.</param>
+  /// <returns>Part; null for the material of a single model: its images are laid out for that model, and damage needs coordinates in meters.</returns>
+  private static WearFeature? WearOf(MaterialPlace place) => place.IsShared ? new WearFeature() : null;
 
   #endregion
 

@@ -1,7 +1,0 @@
-!Texture
-Id: d70f6ad5-6a12-4888-8fe6-8ae796cf1858
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../../../Resources/Game/Home/Materials/wood/painted_worn/painted_worn_color.png
-Type: !ColorTextureType
-    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

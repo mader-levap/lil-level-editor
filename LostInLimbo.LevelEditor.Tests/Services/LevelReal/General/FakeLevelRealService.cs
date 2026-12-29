@@ -30,6 +30,9 @@ internal sealed class FakeLevelRealService : ILevelRealService
   public int? HeightLimit { get; set; }
 
   /// <inheritdoc />
+  public LevelWear Wear { get; set; } = LevelWear.None;
+
+  /// <inheritdoc />
   public int? ShownHeightLimit => Heights?.Fit(HeightLimit);
 
   /// <inheritdoc />

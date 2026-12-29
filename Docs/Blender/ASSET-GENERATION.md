@@ -45,12 +45,12 @@ Read before the first asset:
 | `restFaces` | Sides on which it may lie. These have to look right and be flat enough. |
 | `stretch` | Axes along which the model is scaled. Nothing on them may look wrong when stretched. |
 | `materialSlots` | Names and order of the slots. Every face belongs to one of them. |
-| `variants` | Other looks: they only replace materials, by slot. So there is one shape for all looks, also for worn and broken ones. |
+| `variants` | Other looks: they only replace materials, by slot. So there is one shape for all looks. Worn and broken looks are no variants, see "Wear and degeneration". |
 | `components`, `parts`, `mirror` | Back, lining, leaf and handle of a door, joined openings and mirrored twins are assets of their own. Don't model them into this one. |
 | `light` | Position, color and direction of the light. It isn't part of the model and may be outside of it. What glows, such as a shade, should look as if the light came from it. |
 | `innerBox` | The part of the box that stays out of walls. What lies between it and `box` may disappear in a wall. |
 | `mapCollisions`, `clearance`, `occupancy`, `mount` | Only for placing things in a level. They aren't the size of the model, but `mount` tells which side nobody sees. |
-| `tags` | Hints for the look, such as `c.soviet` (style) or `w.worn` (wear). |
+| `tags` | Hints for the look, such as `c.soviet` (style). |
 
 ## What gets a model
 
@@ -74,10 +74,89 @@ Decide this for each slot before modelling, because texture coordinates depend o
 | The description says that it is plain or has no texture | None | The flat `color` of the catalog. |
 
 - **An own material is not used for a variant that replaces that slot:** it gets a flat color instead. So slots with variants need shared materials, in the base look and in every variant. In `Home` that is nearly every slot.
-- Materials that differ only in color share one. One that also differs in relief or pattern (worn, torn, cracked) needs images of its own, and so its own shared material.
+- Materials that differ only in color share one. One that also differs in relief or pattern needs images of its own, and so its own shared material. Wear is no such reason: see "Wear and degeneration".
 - `pattern` works only on walls and floors. On models it does nothing.
 
-Making a shared material: put the images into its folder in `Resources/`, run `material <material id>`, set `material` in the catalog, then run `assets`. In this order, because `check` reports a catalog that names a missing material as an error.
+Making a shared material: put the images into its folder in `Resources/`, run `material <material id>`, set `material` in the catalog, and `wear` if one fits (see "How a material wears out"), then run `assets`. In this order, because `check` reports a catalog that names a missing material as an error.
+
+## Wear and degeneration
+
+Decided on 2026-12-29. **So far it is only a way of looking at a level** (button "Wear and corruption" in the view toolbar); levels have no such numbers yet. Walls and all shared materials can show it. How it works: section 10 of `Docs/Stride/STRIDE-RENDERING.md`. Nearly everything in the game can be degraded, so a worn look is not a material or a model of its own. The shader adds it to the clean material, as strongly as a number says.
+
+### What to do now
+
+- **Make every material clean.** Its images show the thing as new: no chips, cracks, stains, dust, rust, yellowing or scratches. Whatever is baked in shows without any wear too, and twice with it. What belongs to the material itself stays: grain, pores, weave, brush marks.
+- **Make no worn materials and no worn variants.** The catalog had some until 2026-12-29 (`w.worn`, `w.broken`); the shader replaces them.
+- **Make a separate model only for damage that changes the shape:** a cup with a piece missing, a broken chair leg. Variants can't name a model yet, so propose it instead of making it.
+- **Lay texture coordinates in meters and along the grain** where the material is shared: wear follows them. It doesn't work on coordinates laid out from 0 to 1; corruption does.
+- **Marking edges is optional** (see "Vertex colors" below).
+- **Say in the catalog how each material wears out** (next section).
+- **Write descriptions the same way:** the one of a material says how it looks clean.
+
+### How a material wears out
+
+The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is about what the surface is made of, not its color or pattern. The names are the same for all catalogs:
+
+| `wear` | For | Shows |
+|---|---|---|
+| `wood_paint` | Painted or varnished wood: doors, window frames, furniture | Chips and cracks along the grain down to grey wood, grime |
+| `wood_floor` | Wooden floors: boards, parquet, laminate | Trodden off down to grey wood, black water stains. The grain runs to the right, as in the images of floors |
+| `plaster` | Plaster, painted or with wallpaper, inside and outside | Hairline cracks, patches that came off, stains |
+| `brick` | Bricks, also whitewashed | Faces that burst off, damp |
+| `concrete` | Walls of concrete or stone | Cracks, pieces that broke off down to the pebbles, rust from inside, damp that ran down |
+| `concrete_flat` | The same for floors, ceilings and steps | As above, but with stains that don't run |
+| `ceramic` | Tiles on walls, sanitary ware, vases | A net of fine cracks, glaze that chipped off, limescale that ran down |
+| `ceramic_flat` | Tiles on floors | As above, but with dirt that doesn't run |
+| `metal_paint` | Painted or enamelled metal: radiators, railings, ladders, enamel | Blisters, rust, brown water that ran down |
+| `metal` | Bare metal: handles, locks, chrome | Tarnish that takes the shine, pits of rust |
+| `plastic` | Plastic, laminate, shower curtains | Scratches, rubbed patches, yellowed, greasy |
+| `lino` | Linoleum | Cracks, pieces gone down to the felt, scuffs |
+| `cloth` | Cloth and carpet | Worn thin down to the threads, stains with dark rims |
+| `mirror` | Mirrors | Black spots where the silver is gone, dust |
+| `roof` | Roofs | Moss, lichen |
+
+- **If none fits, leave it out and report it.** The material then has no natural wear, and only corruption can damage it. That is the case for glass, wicker, paper and earth.
+- **A material whose images already show damage names none**, or it would show twice.
+- `check` reports a name without images, and a shared material that lacks the setting to be damaged; `assets` adds that setting. `brief` shows the `wear` of each slot.
+- It has no effect on a material that belongs to one model.
+
+### How it will work
+
+- **Two numbers, 0 to 1**, both fixed when the level is generated. They never change during play.
+
+  | Number | Shows | Comes from |
+  |---|---|---|
+  | Wear | Natural ageing: the same for a kind of material wherever it is | `Wear`, a planned value next to `Degeneration` in the library |
+  | Corruption | What should not be there, such as meat under the paint | `Degeneration` |
+
+- **Each number has its own set of images**, and the set is a parameter of the material. So corruption can be meat in one place and something else in another, or only an unnatural pattern of wear. A set has:
+  - a mask, which says for each pixel at which strength it changes;
+  - color, normal and roughness of what appears there.
+- **Damage grows, it doesn't fade in.** A pixel changes once the number passes its value in the mask, so chips appear, get larger and merge. The values of a mask are spread evenly: at 0.3, about 30 % of its pixels have changed.
+- **Three kinds of change**, each with its own range of the number: the surface itself (yellowed, faded, dull), what lies on it (dust, grime, limescale, mould, rust), and what is lost (scratches, cracks, chips that show what is beneath).
+- **Wear profiles:** the sets for natural wear are made once per kind of material (painted wood, varnished wood, painted metal, bare metal, plaster, ceramic, plastic, cloth and so on). A material only names its profile. All images of a set are seamless and shared.
+- **The pattern sticks to the object**, also when a door opens, and starts at another place on each one.
+- **Damage is uneven**: some places of a wall, and some objects, are worse than others. On walls the pattern is also laid anew from place to place, so that it doesn't show as rows.
+- **The numbers apply to a whole room at first.** The shader reads them in one place, so that a gradient, such as a corridor that gets worse along its way, can be added later.
+- **Single marks at a certain place** (a leak below a window, grease around a handle) can't come from a repeating mask. They need decals, which don't exist yet either.
+
+### Vertex colors
+
+They tell the shader where wear begins: **red = edge** (chips first), **green = corner** (dirt first), **black = neither**. `export` writes the active color attribute of the mesh; its name doesn't matter.
+
+- **A model without them works too.** It reads as black and wears out evenly.
+- **They need vertices close to the edge**, because a color runs evenly across a whole face. A face between two edges would count as an edge everywhere, so cut it about 12 mm from each. That took the window frame from 48 to 192 triangles.
+- **The gain is small on something as narrow as a window**: somewhat more chips on the edges, darker corners. Mark large, plain things with prominent edges first.
+- Example: `Art/Common/window_parts.py`.
+
+### Still open
+
+- **Transparent glass can't be damaged**, neither worn nor corrupted: the shader works on surfaces that hide what is behind them.
+- **No wear for wicker and paper**, which have no set yet.
+- **Natural wear on models with their own images** laid out from 0 to 1.
+- **A material that glows can't be damaged:** both need the same place in Stride's material.
+- **What it costs on a large level.** None can be generated yet; so far it was measured where damaged surfaces fill the screen.
+
 
 ## Steps for one asset
 
