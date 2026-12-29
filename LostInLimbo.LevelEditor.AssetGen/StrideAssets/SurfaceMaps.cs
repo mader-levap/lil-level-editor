@@ -40,7 +40,7 @@ public static class SurfaceMaps
   /// How strongly a white material glows whose glow is 1. Stronger than an emissive map, because what stands beside a lamp is lit so
   /// brightly that milk glass would look gray next to it.
   /// </summary>
-  private const float OwnGlowIntensity = 20f;
+  private const float OwnGlowIntensity = 40f;
 
   /// <summary>
   /// Makes the import settings of all these maps except the emissive one, which is a color image: one channel of plain numbers.

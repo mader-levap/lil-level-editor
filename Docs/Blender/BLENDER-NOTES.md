@@ -122,8 +122,8 @@ Measured 2026-12-25 with Stride 4.4.4: the three lamps, in daylight and in Darkb
 
 Measured 2026-12-29 with the four lamps of `Home`, which glow by the number `glow` of the catalog instead of an image:
 
-- **An intensity of 5 is too weak for a lamp close to a wall.** The wall beside it is lit so brightly that the glass looks gray. With 10 it still does: in Daylight the globe is at 233 of 255, and the wall beside it at 255. With 20 both are white, so `glow` 1 stands for that, and milk glass has it. In Darkbox, a globe seen from the front then merges with the lit wall behind it, as glaring lamps do.
-- **Cloth needs far less:** 0.1, an intensity of 2. With more its weave and flowers fade.
+- **An intensity of 5 is too weak for a lamp close to a wall.** The wall beside it is lit so brightly that the glass looks gray. With 10 it still does: in Daylight the globe is at 233 of 255, and the wall beside it at 255. With 20 both are nearly white, but the bulb inside a pendant lamp still looks gray (249, 247, 242), because the cloth around it is lit even more brightly. With 40 it is white, so `glow` 1 stands for that, and milk glass has it. More changes only the streaks and the lens flare around small lamps such as the halogen, which get stronger with it. In Darkbox, and with 40 on one side also in Daylight, a globe seen from the front then merges with the lit wall behind it, as glaring lamps do.
+- **Cloth needs far less:** 0.05, an intensity of 2. With more its weave and flowers fade.
 - The inside of a shade is bright anyway, because the lamp lights it.
 - Chrome needs a metalness of 1. With 0.8 it looks like white plastic beside a lamp.
 

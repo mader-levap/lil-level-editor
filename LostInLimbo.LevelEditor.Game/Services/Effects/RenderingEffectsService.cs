@@ -95,7 +95,7 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
     if (lampShadows != null) lampShadows.IsOn = _effects.NearLampShadowsFirst;
 
     SkyLightRenderer? skyLight = _getSkyLight();
-    if (skyLight != null) skyLight.IsOn = _effects.SkyLightThroughWindows;
+    if (skyLight != null) skyLight.IsOn = _effects.SkyLightProbe;
 
     _isApplied = occlusion != null && lampShadows != null && skyLight != null;
     if (_isApplied || _isMissingReported) return;

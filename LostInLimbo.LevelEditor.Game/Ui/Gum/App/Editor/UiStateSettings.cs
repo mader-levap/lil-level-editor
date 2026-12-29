@@ -44,8 +44,7 @@ public static class UiStateSettings
       DebugOverlayPois = debugOverlayParts.Pois,
       Realizers = realizers,
       ScreenSpaceAmbientOcclusion = renderingEffects.ScreenSpaceAmbientOcclusion,
-      NearLampShadowsFirst = renderingEffects.NearLampShadowsFirst,
-      SkyLightThroughWindows = renderingEffects.SkyLightThroughWindows,
+      SkyLightProbe = renderingEffects.SkyLightProbe,
       SceneLighting = sceneLighting.ToString(),
       HeightLimit = heightLimit,
     };
@@ -86,7 +85,7 @@ public static class UiStateSettings
   /// Reads the rendering effects from saved settings.
   /// </summary>
   /// <param name="settings">Settings section.</param>
-  /// <returns>The saved effects (an effect missing from the file is on).</returns>
+  /// <returns>The saved effects (an effect missing from the file is on). Shadows of near lamps first isn't saved, so it is always on.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
   public static RenderingEffects RestoreRenderingEffects(DatUiSettings settings)
   {
@@ -94,8 +93,7 @@ public static class UiStateSettings
     return new RenderingEffects
     {
       ScreenSpaceAmbientOcclusion = settings.ScreenSpaceAmbientOcclusion,
-      NearLampShadowsFirst = settings.NearLampShadowsFirst,
-      SkyLightThroughWindows = settings.SkyLightThroughWindows,
+      SkyLightProbe = settings.SkyLightProbe,
     };
   }
 

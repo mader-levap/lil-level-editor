@@ -117,7 +117,7 @@ public sealed class RenderingEffectsServiceTests
     var withSky = new RenderingEffectsService(() => null, () => null, () => sky);
 
     // Act + Assert: Off.
-    var off = new RenderingEffects { ScreenSpaceAmbientOcclusion = false, NearLampShadowsFirst = false, SkyLightThroughWindows = false };
+    var off = new RenderingEffects { ScreenSpaceAmbientOcclusion = false, NearLampShadowsFirst = false, SkyLightProbe = false };
     withShadows.Effects = off;
     withOcclusion.Effects = off;
     withSky.Effects = off;
@@ -125,7 +125,7 @@ public sealed class RenderingEffectsServiceTests
 
     // Act + Assert: Only the shadows and the sky's light on again.
     withShadows.Effects = off with { NearLampShadowsFirst = true };
-    withSky.Effects = off with { SkyLightThroughWindows = true };
+    withSky.Effects = off with { SkyLightProbe = true };
     Assert.Equal((true, true), (shadows.IsOn, sky.IsOn));
   }
 

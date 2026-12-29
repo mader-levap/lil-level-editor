@@ -338,16 +338,14 @@ public sealed class GumViewToolbar
   ];
 
   /// <summary>
-  /// Creates the entries of the rendering effects dropdown.
+  /// Creates the entries of the rendering effects dropdown. <see cref="RenderingEffects.NearLampShadowsFirst"/> has none on purpose.
   /// </summary>
   /// <returns>Entries, from top to bottom.</returns>
   private GumCheckListPanel.Entry[] CreateEffectEntries() =>
   [
     new("Screen-space AO", () => _renderingEffects.Effects.ScreenSpaceAmbientOcclusion,
         on => _renderingEffects.Effects = _renderingEffects.Effects with { ScreenSpaceAmbientOcclusion = on }),
-    new("Near lamp shadows first", () => _renderingEffects.Effects.NearLampShadowsFirst,
-        on => _renderingEffects.Effects = _renderingEffects.Effects with { NearLampShadowsFirst = on }),
-    new("Sky light through windows", () => _renderingEffects.Effects.SkyLightThroughWindows,
-        on => _renderingEffects.Effects = _renderingEffects.Effects with { SkyLightThroughWindows = on }),
+    new("Skylight probe", () => _renderingEffects.Effects.SkyLightProbe,
+        on => _renderingEffects.Effects = _renderingEffects.Effects with { SkyLightProbe = on }),
   ];
 }

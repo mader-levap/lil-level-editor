@@ -23,8 +23,8 @@ The repository root `.mcp.json` registers the server as `lil-editor`, so Claude 
   "mcpServers": {
     "lil-editor": {
       "type": "stdio",
-      "command": "dotnet",
-      "args": ["run", "--project", "LostInLimbo.LevelEditor.Mcp", "--artifacts-path", "Bin/McpServer", "--verbosity", "quiet"]
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "LostInLimbo.LevelEditor.Mcp/Start-McpServer.ps1"]
     }
   }
 }
@@ -34,7 +34,9 @@ The repository root `.mcp.json` registers the server as `lil-editor`, so Claude 
 |----------------------|---------------------------|---------------------------------|
 | `LIL_INSPECT_URL`    | `http://localhost:47811/` | Address of the editor endpoint. |
 
-`--artifacts-path` keeps the running server apart from the normal build output, so it never locks files that `dotnet build` writes.
+`Start-McpServer.ps1` builds the server into `Bin/McpServer/`, copies it to a folder of its own in `Bin/McpServer/run/` and runs that copy. Windows locks the files of a running program, so this way no running server keeps `dotnet build` or another session from building a changed one. Copies that no longer run are deleted at the next start.
+
+If Claude Code can't connect (`CONNECTION_CLOSED`), the reason is in its log, for example a build error: `%LOCALAPPDATA%\claude-cli-nodejs\Cache\<project>\mcp-logs-lil-editor\`. The very first build can take longer than Claude Code waits; `/mcp` then tries again.
 
 Logs go to stderr; stdout carries only the protocol.
 
@@ -152,4 +154,4 @@ Do not send `Connection: close`: on some computers such a request never gets its
 
 - How to add a route and its tool: "Developing endpoints" in the root `AGENTS.md`.
 - Tests: `LostInLimbo.LevelEditor.Mcp.Tests` (fake HTTP handler, no editor needed). `InspectActionsTests` in `LostInLimbo.LevelEditor.Tests` checks that every route has its tool and that both take the same parameters.
-- The running server is the old one until it is restarted (`/mcp`).
+- The running server is the old one until it is restarted (`/mcp`). Other sessions keep theirs.

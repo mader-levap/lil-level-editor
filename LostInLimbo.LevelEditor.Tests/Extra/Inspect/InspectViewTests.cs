@@ -48,7 +48,7 @@ public sealed class InspectViewTests
     // Assert: All settings as set, and the names of the realizers.
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
     Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true,"collisions":false,"pois":true""" +
-                 ""","realizer":"First","screenSpaceAo":true,"nearLampShadowsFirst":true,"skyLightThroughWindows":true""" +
+                 ""","realizer":"First","screenSpaceAo":true,"nearLampShadowsFirst":true,"skyLightProbe":true""" +
                  ""","sceneLighting":"Daylight","height":"all","heightInEffect":"all","wearFromLevel":false,"wear":0,"corruption":0,"corruptionSet":"meat","corruptionSets":["meat","veins"],"wearUnevenness":0.7,"wearScaleWalls":2,"wearScaleModels":1""" +
                  ""","realizers":["First","Second one"],"catalog":"debug"}""", answer.Json);
   }
@@ -82,7 +82,7 @@ public sealed class InspectViewTests
     { "realizer", "second ONE", false, "chunkBorders areas reservations pois", "Second one", "ao shadows sky", EnSceneLighting.Daylight },
     { "screenSpaceAo", "false", false, "chunkBorders areas reservations pois", "First", "shadows sky", EnSceneLighting.Daylight },
     { "nearLampShadowsFirst", "false", false, "chunkBorders areas reservations pois", "First", "ao sky", EnSceneLighting.Daylight },
-    { "skyLightThroughWindows", "false", false, "chunkBorders areas reservations pois", "First", "ao shadows", EnSceneLighting.Daylight },
+    { "skyLightProbe", "false", false, "chunkBorders areas reservations pois", "First", "ao shadows", EnSceneLighting.Daylight },
     { "sceneLighting", "BLOODbox", false, "chunkBorders areas reservations pois", "First", "ao shadows sky", EnSceneLighting.Bloodbox },
   };
 
@@ -111,7 +111,7 @@ public sealed class InspectViewTests
     string[] on = effectsOn.Split(' ');
     var effects = new RenderingEffects
     {
-      ScreenSpaceAmbientOcclusion = on.Contains("ao"), NearLampShadowsFirst = on.Contains("shadows"), SkyLightThroughWindows = on.Contains("sky"),
+      ScreenSpaceAmbientOcclusion = on.Contains("ao"), NearLampShadowsFirst = on.Contains("shadows"), SkyLightProbe = on.Contains("sky"),
     };
     Assert.Equal((overlay, parts, realizer, effects, lighting, null, LevelWear.None), State);
     Assert.Equal(answer.Json, (await _editor.Send(_actions, "view")).Json);
@@ -132,7 +132,7 @@ public sealed class InspectViewTests
     _editor.LevelReal.SelectedRealizer = "Second one";
     _editor.RenderingEffects.Effects = new RenderingEffects
     {
-      ScreenSpaceAmbientOcclusion = false, NearLampShadowsFirst = false, SkyLightThroughWindows = false,
+      ScreenSpaceAmbientOcclusion = false, NearLampShadowsFirst = false, SkyLightProbe = false,
     };
     _editor.SceneLighting.Lighting = EnSceneLighting.Darkbox;
     _editor.LevelReal.HeightLimit = 9; // none of the level's: there is no level

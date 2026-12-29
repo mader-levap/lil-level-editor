@@ -308,12 +308,13 @@ public sealed class InspectCommandsTests : IDisposable
   [Fact]
   public async Task Wait_AnswersOnceSettled_WithLaterLogLines()
   {
-    // Arrange: The run ends after a few frames.
+    // Arrange: The run ends after a few frames. The long wait keeps a busy computer from ending it first.
     Control.IsSettled = false;
+    InspectActions commands = Commands(Timing with { Settle = TimeSpan.FromSeconds(30) });
     int frames = 0;
 
     // Act
-    JsonElement answer = Ok(await Pump(Send("generation/start"), () =>
+    JsonElement answer = Ok(await Pump(commands.HandleAsync(InspectRequest.Create("generation/start"), _stopping.Token), () =>
     {
       if (++frames != 5) return;
       _levelGen.SetResult(EnGenResult.Finished);

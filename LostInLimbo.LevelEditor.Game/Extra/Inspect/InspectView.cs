@@ -32,7 +32,7 @@ public sealed class InspectView : IInspectArea
                                  "and why no level is shown (problem), if so."),
     InspectRoute.Change(SetViewRoute, $"Changes what the 3D view shows. What isn't given stays. Answers like '{ViewRoute}'.",
                         EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "collisions", "pois",
-                        "realizer", "screenSpaceAo", "nearLampShadowsFirst", "skyLightThroughWindows", "sceneLighting", "height", "wearFromLevel", "wear", "corruption", "corruptionSet",
+                        "realizer", "screenSpaceAo", "nearLampShadowsFirst", "skyLightProbe", "sceneLighting", "height", "wearFromLevel", "wear", "corruption", "corruptionSet",
                         "wearUnevenness", "wearScaleWalls", "wearScaleModels"),
   ];
 
@@ -101,7 +101,7 @@ public sealed class InspectView : IInspectArea
     {
       ScreenSpaceAmbientOcclusion = request.Bool("screenSpaceAo", effects.ScreenSpaceAmbientOcclusion),
       NearLampShadowsFirst = request.Bool("nearLampShadowsFirst", effects.NearLampShadowsFirst),
-      SkyLightThroughWindows = request.Bool("skyLightThroughWindows", effects.SkyLightThroughWindows),
+      SkyLightProbe = request.Bool("skyLightProbe", effects.SkyLightProbe),
     };
     EnSceneLighting sceneLighting = request.Choice<EnSceneLighting>("sceneLighting") ?? _host.SceneLighting.Lighting;
     int? height = ReadHeight(request);
@@ -197,7 +197,7 @@ public sealed class InspectView : IInspectArea
       level.DebugOverlayVisible, level.DebugOverlayParts.ChunkBorders, level.DebugOverlayParts.Areas, level.DebugOverlayParts.Reservations,
       level.DebugOverlayParts.Collisions, level.DebugOverlayParts.Pois, level.SelectedRealizer,
       _host.RenderingEffects.Effects.ScreenSpaceAmbientOcclusion, _host.RenderingEffects.Effects.NearLampShadowsFirst,
-      _host.RenderingEffects.Effects.SkyLightThroughWindows, _host.SceneLighting.Lighting,
+      _host.RenderingEffects.Effects.SkyLightProbe, _host.SceneLighting.Lighting,
       HeightText(level.HeightLimit), HeightText(level.ShownHeightLimit),
       level.Heights is { } heights ? new DatInspectHeightRange(heights.LowestLimit, heights.HighestLimit) : null,
       wear.IsFromLevel, wear.Wear, wear.Corruption, wear.CorruptionSet, [.. WearSets.Corruptions.Select(set => set.Name)],

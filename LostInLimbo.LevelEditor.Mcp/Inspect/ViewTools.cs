@@ -48,7 +48,7 @@ public sealed class ViewTools
   /// <param name="realizer">Realizer.</param>
   /// <param name="screenSpaceAo">Screen-space ambient occlusion.</param>
   /// <param name="nearLampShadowsFirst">Shadows of near lamps first.</param>
-  /// <param name="skyLightThroughWindows">Light of the sky through windows only.</param>
+  /// <param name="skyLightProbe">Light of the sky through windows only.</param>
   /// <param name="sceneLighting">Scene lighting.</param>
   /// <param name="height">Height above which the level is hidden.</param>
   /// <param name="wearFromLevel">Whether wear and corruption are the level's own.</param>
@@ -76,9 +76,10 @@ public sealed class ViewTools
                  "is remembered for the level's theme catalog.")] string? realizer = null,
     [Description("Whether screen-space ambient occlusion darkens corners.")] bool? screenSpaceAo = null,
     [Description("Whether the lamps nearest to the camera get shadows first, and those farther away coarser ones. Otherwise the limited room for " +
-                 "shadows goes by the order of the lamps in the level. Lamps without room shine through walls.")] bool? nearLampShadowsFirst = null,
+                 "shadows goes by the order of the lamps in the level. Lamps without room shine through walls. " +
+                 "On after each start; the user has no checkbox for it.")] bool? nearLampShadowsFirst = null,
     [Description("Whether the light of the sky, and what is reflected of it, comes into rooms through windows and doors only. Otherwise it " +
-                 "reaches everything, also rooms without windows. For Daylight and Bloodbox; Darkbox has no sky.")] bool? skyLightThroughWindows = null,
+                 "reaches everything, also rooms without windows. For Daylight and Bloodbox; Darkbox has no sky.")] bool? skyLightProbe = null,
     [Description("What surrounds the level: Daylight (sky and sun), Darkbox (a dark void, where only the level's own lights " +
                  "shine) or Bloodbox (like Darkbox, but a bloody red sky tints everything slightly red).")] string? sceneLighting = null,
     [Description("Hides everything of the level from this height up, for example to look into a room from above: a Z cell coordinate within " +
@@ -102,7 +103,7 @@ public sealed class ViewTools
                  ("areas", Text(areas)), ("reservations", Text(reservations)), ("collisions", Text(collisions)), ("pois", Text(pois)),
                  ("realizer", realizer), ("screenSpaceAo", Text(screenSpaceAo)),
                  ("nearLampShadowsFirst", Text(nearLampShadowsFirst)),
-                 ("skyLightThroughWindows", Text(skyLightThroughWindows)), ("sceneLighting", sceneLighting), ("height", height),
+                 ("skyLightProbe", Text(skyLightProbe)), ("sceneLighting", sceneLighting), ("height", height),
                  ("wearFromLevel", Text(wearFromLevel)), ("wear", Text(wear)), ("corruption", Text(corruption)), ("corruptionSet", corruptionSet),
                  ("wearUnevenness", Text(wearUnevenness)), ("wearScaleWalls", Text(wearScaleWalls)), ("wearScaleModels", Text(wearScaleModels)));
 }

@@ -413,13 +413,13 @@ public class AssetPlannerTests
     string text = Squeezed(place.AssetFile);
     string feature = isShared ? "!GlowingWearFeature" : "!MaterialEmissiveMapFeature";
     Assert.Contains($"Emissive: {feature} EmissiveMap: {(hasColorMap ? "!ComputeBinaryColor Operator: Multiply" : "!ComputeColor")}", text);
-    Assert.Contains("Intensity: !ComputeFloat Value: 12.0", text);
+    Assert.Contains("Intensity: !ComputeFloat Value: 24.0", text);
     if (hasColorMap) Assert.Equal(2, text.Split($"{AssetReader.ReadTexture(place.Color.TextureFile).Id}:{place.Color.Url}").Length - 1);
     Assert.DoesNotContain(WearLine, text);
     Assert.Empty(repo.PlanAssets());
 
     // Act, Assert: Another number stays.
-    TestRepo.Replace(place.AssetFile, "Value: 12.0", "Value: 16.0");
+    TestRepo.Replace(place.AssetFile, "Value: 24.0", "Value: 32.0");
     Assert.Empty(repo.PlanAssets());
     Assert.Equal(0.8f, AssetReader.ReadMaterial(place.AssetFile).Glow);
   }
