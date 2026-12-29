@@ -116,7 +116,7 @@ Hierarchy:
                     a3294146fd186c7e2c4ba3f89c23bda9: !TransformComponent
                         Id: fe1ac515-3707-491e-b222-2cba21efb07c
                         Position: {X: 0.0, Y: 20.0, Z: 0.0}
-                        Rotation: {X: -0.08852133, Y: 0.90767336, Z: 0.24321035, W: 0.3303661}
+                        Rotation: {X: -0.24321035, Y: 0.33036609, Z: 0.08852133, W: 0.90767337}
                         Scale: {X: 1.0, Y: 1.0, Z: 1.0}
                         Children: {}
                     1392ba253a6ff62041052ab2bd43f031: !LightComponent

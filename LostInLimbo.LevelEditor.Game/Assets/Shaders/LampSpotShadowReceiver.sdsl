@@ -1,0 +1,26 @@
+/// <summary>
+/// Shadow of a lamp that shines in a cone. Gets the same values as Stride's, but its shadows begin where they should.
+/// </summary>
+shader LampSpotShadowReceiver<int TLightCount, bool TCascadeDebug> : ShadowMapReceiverSpot<TLightCount, TCascadeDebug>, LampShadowPlane
+{
+    override float3 ComputeShadow(float3 positionWS, int lightIndex)
+    {
+        // Before the first way out: it compares neighboring pixels, so all of them have to get here.
+        float3 normal = GetSurfaceNormal(positionWS);
+        streams.thicknessWS = 0.0f;
+        [branch]
+        if (!IsReached()) return 0.0f;
+
+        float4x4 toMap = WorldToShadowCascadeUV[lightIndex];
+        float4 place = mul(float4(positionWS, 1.0f), toMap);
+
+        // W is the distance along the axis of the map, and Z grows evenly with it.
+        float3 axis = float3(mul(float4(1.0f, 0.0f, 0.0f, 0.0f), toMap).w, mul(float4(0.0f, 1.0f, 0.0f, 0.0f), toMap).w, mul(float4(0.0f, 0.0f, 1.0f, 0.0f), toMap).w);
+        float3 deeper = float3(mul(float4(1.0f, 0.0f, 0.0f, 0.0f), toMap).z, mul(float4(0.0f, 1.0f, 0.0f, 0.0f), toMap).z, mul(float4(0.0f, 0.0f, 1.0f, 0.0f), toMap).z);
+        float growth = dot(axis, deeper);
+        float2 depthOfDistance = float2(growth, place.z - growth * place.w);
+
+        float3 fromLight = positionWS - LightSpotGroup<TLightCount>.Lights[lightIndex].PositionWS.xyz;
+        return ShadowOnPlane(fromLight, normal, place.xy / place.w, toMap, depthOfDistance, DepthBiases[lightIndex]);
+    }
+};

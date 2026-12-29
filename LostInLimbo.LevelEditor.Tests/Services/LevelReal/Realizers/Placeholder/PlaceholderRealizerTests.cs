@@ -318,7 +318,7 @@ public sealed class PlaceholderRealizerTests
 
   /// <summary>
   /// A light casts shadows only when it says so. A point light uses a cube map, as the other kind bends the shadows of large
-  /// walls. A spot light needs a far smaller depth bias, as Stride counts it in another unit.
+  /// walls. Shadows begin close to what casts them, as our shaders need nearly no offset.
   /// </summary>
   /// <param name="isSpot">Spot light (true) or point light (false).</param>
   /// <param name="castsShadows">Whether the light says it casts shadows.</param>
@@ -340,7 +340,8 @@ public sealed class PlaceholderRealizerTests
     Assert.True(castsShadows == shadow.Enabled, $"Shadows are enabled: {shadow.Enabled}.");
     if (!isSpot) Assert.Equal(LightPointShadowMapType.CubeMap, Assert.IsType<LightPointShadowMap>(shadow).Type);
     float bias = shadow.BiasParameters.DepthBias;
-    Assert.True(isSpot ? bias is > 0.0f and < 0.001f : bias is >= 0.01f and < 0.1f, $"The depth bias is {bias}.");
+    Assert.True(bias is > 0.0f and < 0.005f, $"The depth bias is {bias} m.");
+    Assert.Equal(0.0f, shadow.BiasParameters.NormalOffsetScale);
   }
 
   /// <summary>

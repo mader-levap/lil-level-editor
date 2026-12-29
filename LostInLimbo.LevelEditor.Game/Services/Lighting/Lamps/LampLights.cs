@@ -16,7 +16,7 @@ namespace LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 /// </summary>
 /// <remarks>
 /// Stride's own groups have exactly as many places as there are such lights in view, so each new number needs new shaders. Apart
-/// from that, from <see cref="LampShadowShader"/> and from the light profiles (<see cref="LampProfiles"/>), this does the same as they do. See section 12 of <c>Docs/Stride/STRIDE-RENDERING.md</c>.
+/// from that, from <see cref="ShadowShaders"/> and from the light profiles (<see cref="LampProfiles"/>), this does the same as they do. See section 12 of <c>Docs/Stride/STRIDE-RENDERING.md</c>.
 /// </remarks>
 /// <param name="context">Render context.</param>
 /// <param name="shadows">What the shader needs to know about the shadows; null for lamps that cast none.</param>
@@ -152,7 +152,11 @@ public abstract class LampLights(RenderContext context, ILightShadowMapShaderGro
     base.UpdateLightCount();
     var mixin = new ShaderMixinSource();
     mixin.Mixins.Add(new ShaderClassSource(shader, places));
-    ShadowGroup?.ApplyShader(mixin);
+    if (ShadowGroup != null)
+    {
+      ShadowGroup.ApplyShader(mixin);
+      ShadowShaders.UseIn(mixin);
+    }
     ShaderSource = mixin;
   }
 }
@@ -181,13 +185,6 @@ public sealed class PointLampLights(RenderContext context, ILightShadowMapShader
   {
     base.UpdateLayout(compositionName);
     _lampsKey = LightPointGroupKeys.Lights.ComposeWith(compositionName);
-  }
-
-  /// <inheritdoc />
-  protected override void UpdateLightCount()
-  {
-    base.UpdateLightCount();
-    if (ShadowGroup != null) LampShadowShader.UseIn((ShaderMixinSource)ShaderSource);
   }
 
   /// <inheritdoc />

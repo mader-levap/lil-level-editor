@@ -1,0 +1,94 @@
+/// <summary>
+/// Shadow of the sun. Gets the same values as Stride's, but its shadows begin where they should: the surface is taken for flat, so its
+/// depth is known for the middle of each pixel of the shadow map (see <c>LampShadowPlane</c>). The bias settings of the light are not used.
+/// </summary>
+shader SunShadowReceiver<int TCascadeCount, int TLightCount, bool TBlendCascades, bool TDepthRangeAuto, bool TCascadeDebug, bool TComputeTransmittance> :
+    ShadowMapReceiverDirectional<TCascadeCount, TLightCount, TBlendCascades, TDepthRangeAuto, TCascadeDebug, TComputeTransmittance>,
+    ShadowSurface,
+    LightStream
+{
+    // How far a surface is moved toward the sun, meters.
+    static const float Offset = 0.003f;
+
+    // How the surface lies, of any length.
+    stream float3 SunSurfaceNormal;
+
+    override float3 ComputeShadow(float3 position, int lightIndex)
+    {
+        // Before the way out, see there.
+        streams.SunSurfaceNormal = GetSurfaceNormal(position);
+
+        // Stride makes NdotL at least 0.0001, also on the side that faces away.
+        streams.thicknessWS = 0.0f;
+        [branch]
+        if (streams.NdotL <= 0.0001f) return 0.0f;
+
+        return base.ComputeShadow(position, lightIndex);
+    }
+
+    // Stride moves the surface off itself with this.
+    override float3 GetShadowPositionOffset(float offsetScale, float nDotL, float3 normal)
+    {
+        return 0.0f;
+    }
+
+    override float ComputeShadowFromCascade(float3 shadowPositionWS, int cascadeIndex, int lightIndex)
+    {
+        float4x4 toMap = WorldToShadowCascadeUV[cascadeIndex + lightIndex * TCascadeCount];
+        float3 place = mul(float4(shadowPositionWS, 1.0f), toMap).xyz;
+
+        // How the place in the map, and the depth in it, change with the place in the world.
+        float3 x = mul(float4(1.0f, 0.0f, 0.0f, 0.0f), toMap).xyz;
+        float3 y = mul(float4(0.0f, 1.0f, 0.0f, 0.0f), toMap).xyz;
+        float3 z = mul(float4(0.0f, 0.0f, 1.0f, 0.0f), toMap).xyz;
+        float3 right = float3(x.x, y.x, z.x);
+        float3 down = float3(x.y, y.y, z.y);
+        float3 deeper = float3(x.z, y.z, z.z);
+
+        // On a plane the depth changes evenly across the map. This is by how much from pixel to pixel.
+        float3 normal = streams.SunSurfaceNormal;
+        float toPlane = dot(normal, deeper);
+        float least = 0.001f * length(normal) * length(deeper);
+        toPlane = toPlane < 0.0f ? min(toPlane, -least) : max(toPlane, least);
+        float2 slope = -dot(deeper, deeper) / toPlane * float2(dot(normal, right) / dot(right, right), dot(normal, down) / dot(down, down)) * ShadowMapTextureTexelSize;
+        float depth = place.z - Offset * length(deeper);
+
+        // 6 x 6 pixels with the weights of Stride's filter of 5 x 5.
+        float2 pixel = place.xy * ShadowMapTextureSize;
+        float2 middle = floor(pixel + 0.5f);
+        float2 part = pixel + 0.5f - middle;
+        float light = 0.0f;
+
+        [unroll]
+        for (int row = 0; row < 6; ++row)
+        {
+            [unroll]
+            for (int column = 0; column < 6; ++column)
+            {
+                float2 first = middle + float2(column - 3, row - 3);
+
+                // Never deeper than the place itself: in a corner the next wall lies there, not this one.
+                float nearer = min(dot(slope, first + 0.5f - pixel), 0.0f);
+                float inMap = ShadowMapTexture.Load(int3(int(first.x), int(first.y), 0)).r;
+                light += depth + nearer <= inMap ? GetWeight(column, part.x) * GetWeight(row, part.y) : 0.0f;
+            }
+        }
+
+        return light / 144.0f;
+    }
+
+    /// <summary>
+    /// Weight of a column or row of pixels in Stride's filter. All six together give 12.
+    /// </summary>
+    /// <param name="index">Which one, 0 to 5.</param>
+    /// <param name="part">Where the place lies between two pixels, 0 to 1.</param>
+    float GetWeight(int index, float part)
+    {
+        if (index == 0) return 1.0f - part;
+        if (index == 1) return 3.0f - 2.0f * part;
+        if (index == 2) return 4.0f - part;
+        if (index == 3) return 3.0f + part;
+        if (index == 4) return 1.0f + 2.0f * part;
+        return part;
+    }
+};

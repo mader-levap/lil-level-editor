@@ -1,51 +1,45 @@
 /// <summary>
-/// Shadow of a lamp that shines in all directions. The same as Stride's, but without dark marks on walls close to the lamp.
+/// Shadow of a lamp that shines in all directions. Gets the same values as Stride's, but its shadows begin where they should.
 /// </summary>
 /// <remarks>
-/// The shadow map has six sides, like a cube around the lamp. Against stripes, a point is moved off its surface before it is looked up.
-/// Stride chooses the side before that. Close to a lamp the move then leads past the edge of the side, into the shadow map of another
-/// lamp or of the sun that happens to lie next to it. Here the side is chosen for the place that is looked up.
+/// The shadow map has six sides, like a cube around the lamp. Each has a few pixels more than it needs, so the filter never leaves it.
 /// </remarks>
-shader LampShadowReceiver<int TLightCount> : ShadowMapReceiverPointCubeMap<TLightCount>
+shader LampShadowReceiver<int TLightCount> : ShadowMapReceiverPointCubeMap<TLightCount>, LampShadowPlane
 {
     override float3 ComputeShadow(float3 positionWS, int lightIndex)
     {
+        // Before the first way out: it compares neighboring pixels, so all of them have to get here.
+        float3 normal = GetSurfaceNormal(positionWS);
+        streams.thicknessWS = 0.0f;
+        [branch]
+        if (!IsReached()) return 0.0f;
+
         float3 fromLight = positionWS - LightPointGroup<TLightCount>.Lights[lightIndex].PositionWS.xyz;
-        float3 offset = GetShadowPositionOffset(OffsetScales[lightIndex], streams.NdotL, streams.normalWS);
-        float3 moved = fromLight + offset;
-        float3 distances = abs(moved);
+        float3 distances = abs(fromLight);
         float longest = max(distances.x, max(distances.y, distances.z));
 
-        // Sides in Stride's order: +Z, -Z, +X, -X, +Y, -Y. The depth is that of the surface itself, as in Stride's.
+        // Sides in Stride's order: +Z, -Z, +X, -X, +Y, -Y.
         int side;
-        float depthFromLight;
         [flatten]
         if (distances.x == longest)
         {
-            side = moved.x < 0.0f ? 3 : 2;
-            depthFromLight = fromLight.x;
+            side = fromLight.x < 0.0f ? 3 : 2;
         }
         else if (distances.y == longest)
         {
-            side = moved.y < 0.0f ? 5 : 4;
-            depthFromLight = fromLight.y;
+            side = fromLight.y < 0.0f ? 5 : 4;
         }
         else
         {
-            side = moved.z < 0.0f ? 1 : 0;
-            depthFromLight = fromLight.z;
+            side = fromLight.z < 0.0f ? 1 : 0;
         }
         int map = lightIndex * 6 + side;
 
-        streams.thicknessWS = ComputeThickness(positionWS, map);
+        // Past the lamp's reach the map has nothing.
+        float farthest = DepthParameters[lightIndex].x + DepthParameters[lightIndex].y / longest;
+        if (farthest < 0.0f || farthest > 1.0f) return 1.0f;
 
-        float4 place = mul(float4(positionWS + offset, 1.0f), WorldToShadow[map]);
-        place /= place.w;
-
-        // The depth as the shadow map has it.
-        float depth = DepthParameters[lightIndex].x + DepthParameters[lightIndex].y / (abs(depthFromLight) - DepthBiases[lightIndex]);
-        if (depth < 0.0f || depth > 1.0f) return 1.0f;
-
-        return FilterShadow(place.xy, depth);
+        float4 place = mul(float4(positionWS, 1.0f), WorldToShadow[map]);
+        return ShadowOnPlane(fromLight, normal, place.xy / place.w, WorldToShadow[map], DepthParameters[lightIndex], DepthBiases[lightIndex]);
     }
 };

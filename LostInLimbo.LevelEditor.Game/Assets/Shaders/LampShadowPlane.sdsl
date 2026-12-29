@@ -1,0 +1,74 @@
+/// <summary>
+/// Compares a surface with a lamp's shadow map in a way that needs nearly no offset, so that shadows begin where they should.
+/// </summary>
+/// <remarks>
+/// A pixel of a shadow map covers a piece of a wall whose parts are not equally far from the lamp, but the map has one distance for all of it. So
+/// a wall shadows itself in stripes. Stride moves surfaces toward the lamp until that is gone, and all shadows begin too late. Here the surface
+/// is taken for the flat thing it nearly always is, so its distance is known for the middle of each pixel, which is what the map has.
+/// </remarks>
+shader LampShadowPlane : ShadowMapCommon<PerDraw.Lighting>, ShadowSurface, LightStream
+{
+    /// <summary>
+    /// Tells whether the lamp shines on the surface at all. If not, looking for a shadow would be wasted time.
+    /// </summary>
+    bool IsReached()
+    {
+        // Stride makes NdotL at least 0.0001, also on the side that faces away.
+        return streams.lightAttenuation > 0.0f && streams.NdotL > 0.0001f;
+    }
+
+    /// <summary>
+    /// Tells how much of a lamp's light reaches a surface, 0 to 1. As soft as Stride's filter of 3 x 3 pixels.
+    /// </summary>
+    /// <param name="fromLight">Place on the surface, seen from the lamp.</param>
+    /// <param name="normal">How the surface lies, of any length.</param>
+    /// <param name="place">Where that place is in the shadow map's texture, 0 to 1.</param>
+    /// <param name="toMap">Leads from the world into that texture.</param>
+    /// <param name="depthOfDistance">What the map has for a distance d along its axis: X + Y / d.</param>
+    /// <param name="offset">How far the surface is moved toward the lamp, meters.</param>
+    float ShadowOnPlane(float3 fromLight, float3 normal, float2 place, float4x4 toMap, float2 depthOfDistance, float offset)
+    {
+        // Axis along which the map looks, and how the place in the map changes with the direction from the lamp.
+        float4 x = mul(float4(1.0f, 0.0f, 0.0f, 0.0f), toMap);
+        float4 y = mul(float4(0.0f, 1.0f, 0.0f, 0.0f), toMap);
+        float4 z = mul(float4(0.0f, 0.0f, 1.0f, 0.0f), toMap);
+        float3 axis = float3(x.w, y.w, z.w);
+        float3 right = float3(x.x, y.x, z.x);
+        float3 down = float3(x.y, y.y, z.y);
+        right -= axis * dot(right, axis);
+        down -= axis * dot(down, axis);
+
+        // On a plane, 1 / distance changes evenly across the map. This is by how much from pixel to pixel.
+        float toPlane = dot(normal, fromLight);
+        float least = 0.001f * length(normal) * length(fromLight);
+        toPlane = toPlane < 0.0f ? min(toPlane, -least) : max(toPlane, least);
+        float2 slope = float2(dot(normal, right) / dot(right, right), dot(normal, down) / dot(down, down)) * ShadowMapTextureTexelSize / toPlane;
+        float inverse = 1.0f / max(dot(fromLight, axis) - offset, 0.001f);
+
+        // 4 x 4 pixels with the weights of Stride's filter.
+        float2 pixel = place * ShadowMapTextureSize;
+        float2 middle = floor(pixel + 0.5f);
+        float2 part = pixel + 0.5f - middle;
+        float4 weightX = float4(1.0f - part.x, 2.0f - part.x, 1.0f + part.x, part.x);
+        float4 weightY = float4(1.0f - part.y, 2.0f - part.y, 1.0f + part.y, part.y);
+        float light = 0.0f;
+
+        [unroll]
+        for (int row = 0; row < 4; ++row)
+        {
+            [unroll]
+            for (int column = 0; column < 4; ++column)
+            {
+                float2 first = middle + float2(column - 2, row - 2);
+
+                // Never farther than the place itself: in a corner of the room the next wall lies there, not this one.
+                float nearer = max(dot(slope, first + 0.5f - pixel), 0.0f);
+                float depth = depthOfDistance.x + depthOfDistance.y * (inverse + nearer);
+                float inMap = ShadowMapTexture.Load(int3(int(first.x), int(first.y), 0)).r;
+                light += depth <= inMap ? weightX[column] * weightY[row] : 0.0f;
+            }
+        }
+
+        return light / 16.0f;
+    }
+};

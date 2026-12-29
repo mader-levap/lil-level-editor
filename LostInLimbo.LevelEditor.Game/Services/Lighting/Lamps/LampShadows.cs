@@ -13,46 +13,36 @@ public static class LampShadows
   private const LightShadowMapSize Size = LightShadowMapSize.Medium;
 
   /// <summary>
-  /// How far a surface is moved along its normal before it is compared with a lamp's shadow map, in units of about 0.5 mm and
-  /// less the straighter the light falls on it. Stride's default of 10 leaves stripes on walls a lamp shines along.
+  /// How far a surface is moved toward the lamp before it is compared with the shadow map, meters. Only for our shaders
+  /// (<see cref="ShadowShaders"/>), which use it for spot lights in the same way; Stride's need ten times as much, or walls get stripes.
   /// </summary>
-  private const float NormalOffset = 40.0f;
-
-  /// <summary>How far a surface is moved toward a point light before it is compared with its shadow map, meters.</summary>
-  private const float PointBias = 0.03f;
-
-  /// <summary>
-  /// The same for a spot light, where Stride takes it from the projected depth: in units of its near plane, 1 cm. So this
-  /// moves a surface by 1 % of its distance; Stride's default of 0.01 loses the shadows of things past half the way.
-  /// </summary>
-  private const float SpotBias = 0.0001f;
+  private const float Offset = 0.003f;
 
   /// <summary>
   /// Makes the shadow of a lamp that shines in all directions.
   /// </summary>
   /// <returns>New settings, switched on.</returns>
-  public static LightPointShadowMap OfPoint() => WithSettings(new LightPointShadowMap { Type = LightPointShadowMapType.CubeMap }, PointBias);
+  public static LightPointShadowMap OfPoint() => WithSettings(new LightPointShadowMap { Type = LightPointShadowMapType.CubeMap });
 
   /// <summary>
   /// Makes the shadow of a lamp that shines in a cone.
   /// </summary>
   /// <returns>New settings, switched on.</returns>
-  public static LightStandardShadowMap OfSpot() => WithSettings(new LightStandardShadowMap(), SpotBias);
+  public static LightStandardShadowMap OfSpot() => WithSettings(new LightStandardShadowMap());
 
   /// <summary>
   /// Sets what all lamps have in common.
   /// </summary>
   /// <typeparam name="T">Kind of shadow.</typeparam>
   /// <param name="shadow">The shadow to set.</param>
-  /// <param name="depthBias">Bias of its kind.</param>
   /// <returns>The same shadow.</returns>
-  private static T WithSettings<T>(T shadow, float depthBias) where T : LightShadowMap
+  private static T WithSettings<T>(T shadow) where T : LightShadowMap
   {
     shadow.Enabled = true;
     shadow.Size = Size;
     shadow.Filter = new LightShadowMapFilterTypePcf { FilterSize = LightShadowMapFilterTypePcfSize.Filter3x3 };
-    shadow.BiasParameters.DepthBias = depthBias;
-    shadow.BiasParameters.NormalOffsetScale = NormalOffset;
+    shadow.BiasParameters.DepthBias = Offset;
+    shadow.BiasParameters.NormalOffsetScale = 0.0f;
     return shadow;
   }
 }
