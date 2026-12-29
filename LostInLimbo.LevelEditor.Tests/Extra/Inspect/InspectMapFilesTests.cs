@@ -65,6 +65,22 @@ public sealed class InspectMapFilesTests
   }
 
   /// <summary>
+  /// The map that is loaded at the next start is told, also from another folder; without one there is no member.
+  /// </summary>
+  [Fact]
+  public async Task LastImported_ToldWhenThereIsOne()
+  {
+    // Act
+    JsonElement none = await List();
+    _editor.Ui.LastImportedMap = @"D:\other\last.lilmap";
+    JsonElement one = await List();
+
+    // Assert
+    Assert.False(none.TryGetProperty("lastImported", out _));
+    Assert.Equal(@"D:\other\last.lilmap", one.GetProperty("lastImported").GetString());
+  }
+
+  /// <summary>
   /// A given folder is listed in pages.
   /// </summary>
   [Fact]

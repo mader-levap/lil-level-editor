@@ -173,7 +173,8 @@ public sealed class WorldInspector
       snapshot.Control?.IsLooping,
       snapshot.Control?.IsSettled,
       snapshot.Control?.PossibleCommands.Select(command => JsonNamingPolicy.CamelCase.ConvertName(command.ToString())).ToArray(),
-      snapshot.CatalogProblems is { Count: > 0 } problems ? problems : null);
+      snapshot.CatalogProblems is { Count: > 0 } problems ? problems : null,
+      snapshot.Ui is { } ui && ui.BlocksChanges() ? ui : null);
   }
 
   /// <summary>

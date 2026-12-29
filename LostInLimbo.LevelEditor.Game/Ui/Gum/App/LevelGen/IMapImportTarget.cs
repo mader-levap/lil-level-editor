@@ -1,3 +1,4 @@
+using System;
 using LostInLimbo.LevelEditor.Services.Maps.Data;
 
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
@@ -9,6 +10,11 @@ namespace LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 /// </summary>
 public interface IMapImportTarget
 {
+  /// <summary>
+  /// Raised after a map was imported, in the Maps panel or by a tool; not for <see cref="Restore"/>.
+  /// </summary>
+  event EventHandler<ImportedMap>? Imported;
+
   /// <summary>Gets whether a map can be imported now: no run, pending request or loop. A paused run does not block.</summary>
   bool CanImport { get; }
 

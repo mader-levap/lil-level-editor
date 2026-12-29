@@ -408,6 +408,13 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
   #region Maps
 
   /// <inheritdoc />
+  public event EventHandler<ImportedMap>? Imported
+  {
+    add => _transport.Imported += value;
+    remove => _transport.Imported -= value;
+  }
+
+  /// <inheritdoc />
   public bool CanImport => _transport.CanImport;
 
   /// <inheritdoc />

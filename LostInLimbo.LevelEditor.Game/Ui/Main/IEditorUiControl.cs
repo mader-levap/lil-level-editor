@@ -11,7 +11,14 @@ namespace LostInLimbo.LevelEditor.Ui.Main;
 /// <param name="Dialog">Open dialog, which is above everything else; null when there is none.</param>
 /// <param name="Overlay">Open overlay: None, LevelGen, LevelInfo or Machinima.</param>
 /// <param name="MachinimaPlaying">Whether a machinima plays (the UI is hidden meanwhile).</param>
-public sealed record EditorUiState(string Menu, EditorDialog? Dialog, string Overlay, bool MachinimaPlaying);
+public sealed record EditorUiState(string Menu, EditorDialog? Dialog, string Overlay, bool MachinimaPlaying)
+{
+  /// <summary>
+  /// Tells whether something is open that keeps the user, and so tools, from changing anything else.
+  /// </summary>
+  /// <returns>True for an open menu or dialog and for a playing machinima; overlays don't block.</returns>
+  public bool BlocksChanges() => Menu != nameof(EnMenuPage.Closed) || Dialog != null || MachinimaPlaying;
+}
 
 /// <summary>
 /// An open dialog.
@@ -32,6 +39,9 @@ public interface IEditorUiControl
 {
   /// <summary>Gets what is open.</summary>
   EditorUiState State { get; }
+
+  /// <summary>Gets the full path of the map imported last, which is loaded at the next start; null when there is none.</summary>
+  string? LastImportedMap { get; }
 
   /// <summary>
   /// Presses a button of the open dialog.

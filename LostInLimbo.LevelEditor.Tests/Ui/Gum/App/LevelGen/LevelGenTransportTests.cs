@@ -1232,19 +1232,23 @@ public sealed class LevelGenTransportTests
   {
     // Arrange
     ImportedMap map = GeneratedMap("41", 5, EnPhase.Completed, "Complete.");
+    var imported = new List<ImportedMap>();
+    _transport.Imported += (_, importedMap) => imported.Add(importedMap);
 
     // Act + Assert: Refused while a run is running.
     Enter("Running");
     Assert.Equal(EnLevelGenCommandOutcome.Refused, _transport.ImportMap(map).Outcome);
     Assert.Empty(_levelGen.Calls);
+    Assert.Empty(imported);
 
-    // Act + Assert: Shown once it ended.
+    // Act + Assert: Shown once it ended, and told to whoever remembers it for the next start.
     EndRun(EnGenResult.Finished);
     _transport.Update();
     Assert.Equal(LevelGenCommandResult.Accepted, _transport.ImportMap(map));
     Assert.Same(map, _levelGen.CurrentImport);
     Assert.Equal("41", _view.Seed);
     Assert.Contains(LevelGenStatusMessages.ToolImport, _log.Entries);
+    Assert.Same(map, Assert.Single(imported));
   }
 
   #endregion
@@ -1293,6 +1297,7 @@ public sealed class LevelGenTransportTests
     // Arrange: A paused map with other properties than the forms.
     ImportedMap map = GeneratedMap("mordor", 7, EnPhase.Map, null);
     _levelGen.ImportedStatus = EnGenResult.Paused;
+    _transport.Imported += (_, _) => Assert.Fail("Restoring is no import.");
 
     // Act
     Assert.True(_transport.Restore(map));

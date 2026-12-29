@@ -21,7 +21,7 @@ public sealed class InspectMapFiles : IInspectArea
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
     InspectRoute.Read(ListRoute, "Subfolders and map files of a folder, folders first; the editor's own map folder by default. " +
-                                 "Other files are left out.", "folder", "offset", "limit"),
+                                 "Other files are left out. Also the map imported last, which is loaded at the next start.", "folder", "offset", "limit"),
   ];
 
   /// <summary>Way to the game thread.</summary>
@@ -51,13 +51,13 @@ public sealed class InspectMapFiles : IInspectArea
     ArgumentNullException.ThrowIfNull(route);
     ArgumentNullException.ThrowIfNull(request);
     string? folder = request.Query.ContainsKey("folder") ? request.AbsolutePath("folder") : null;
-    await _gate.RunAsync(route.BlockedBy, () => InspectGate.Require(_host.FindUi())).ConfigureAwait(false);
+    string? lastImported = await _gate.RunAsync(route.BlockedBy, () => InspectGate.Require(_host.FindUi()).LastImportedMap).ConfigureAwait(false);
 
     // Not on the game thread: a computer that does not answer would freeze the editor.
     MapDirectoryListing listing = List(folder);
     var entries = listing.Directories.Select(name => Describe(listing, name, isFolder: true))
       .Concat(listing.Files.Select(name => Describe(listing, name, isFolder: false))).ToArray();
-    return new DatInspectMapFiles(listing.Directory, listing.Parent, WorldInspector.Page(request, entries, entry => entry));
+    return new DatInspectMapFiles(listing.Directory, listing.Parent, WorldInspector.Page(request, entries, entry => entry), lastImported);
   }
 
   /// <summary>

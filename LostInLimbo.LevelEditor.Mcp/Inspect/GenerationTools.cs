@@ -283,7 +283,8 @@ public sealed class GenerationTools
   [McpServerTool(Name = "import_world", ReadOnly = false, Destructive = true), Description(
     "Shows a map file (.lilmap, for example one written by export_world) in the running editor instead of the current level. " +
     "The forms get the values it was generated with, if the file holds them, and its theme catalog, if the editor has it. A map that is not complete becomes a paused run if " +
-    "it can be continued and has no validation errors; otherwise it is only shown." + AnswerNote)]
+    "it can be continued and has no validation errors; otherwise it is only shown. " +
+    "As after an import by the user, the editor remembers the file and loads it at its next start (lastImported in map_files)." + AnswerNote)]
   public Task<string> ImportWorld(
     [Description("Absolute path of the file to read.")] string path,
     CancellationToken cancellationToken = default) =>

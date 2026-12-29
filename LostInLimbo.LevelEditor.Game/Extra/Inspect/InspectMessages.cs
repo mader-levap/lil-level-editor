@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading.Tasks;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
+using LostInLimbo.LevelEditor.Ui.Main;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Status;
 using Stride.Core.Mathematics;
@@ -23,9 +24,11 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 /// <param name="ImportedFrom">Path of the map file the world was imported from; null when it was generated.</param>
 /// <param name="Control">What goes on in the level generation panel; null while there is none.</param>
 /// <param name="CatalogProblems">Why the picked theme catalog can't be used; null or empty when it can.</param>
+/// <param name="Ui">What of the UI is open; null while there is none.</param>
 public sealed record InspectSnapshot(
   GenerationStatus Status, LilWorld? World, LevelGenRunInputs? RunInputs, long CommandVersion, InspectCamera? Camera = null,
-  string? ImportedFrom = null, LevelGenControlState? Control = null, IReadOnlyList<string>? CatalogProblems = null)
+  string? ImportedFrom = null, LevelGenControlState? Control = null, IReadOnlyList<string>? CatalogProblems = null,
+  EditorUiState? Ui = null)
 {
   /// <summary>
   /// Takes a snapshot from the level generation service. Call on the game thread.
@@ -33,14 +36,16 @@ public sealed record InspectSnapshot(
   /// <param name="levelGenService">Level generation service.</param>
   /// <param name="camera">Pose of the main camera, read by the caller; null when there is none.</param>
   /// <param name="control">State of the level generation panel, read by the caller; null when there is none.</param>
+  /// <param name="ui">What of the UI is open, read by the caller; null while there is none.</param>
   /// <returns>Snapshot.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="levelGenService"/> is null.</exception>
-  public static InspectSnapshot Take(ILevelGenService levelGenService, InspectCamera? camera, LevelGenControlState? control = null)
+  public static InspectSnapshot Take(ILevelGenService levelGenService, InspectCamera? camera, LevelGenControlState? control = null,
+                                     EditorUiState? ui = null)
   {
     ArgumentNullException.ThrowIfNull(levelGenService);
     return new InspectSnapshot(levelGenService.Status(), levelGenService.World(), levelGenService.RunInputs(),
                                levelGenService.CommandVersion, camera, levelGenService.Imported()?.FilePath, control,
-                               levelGenService.CatalogProblems);
+                               levelGenService.CatalogProblems, ui);
   }
 }
 

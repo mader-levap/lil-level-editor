@@ -339,7 +339,7 @@ public sealed class UiMain : SyncScript
     _mainMenu = mainMenu;
     // Lets tools (world inspection) see and answer what is open.
     Game.Services.AddService<IEditorUiControl>(new EditorUiControl(
-      mainMenu, confirmDialog.State, _overlaySwitcher, machinima, levelInfoPanel.FindGraphView));
+      mainMenu, confirmDialog.State, _overlaySwitcher, machinima, levelInfoPanel.FindGraphView, () => maps.LastImportedFile));
 
     // Keyboard shortcuts, once everything they drive exists.
     _keyboard = new UiKeyboardHandler(Input, gameInput, _overlaySwitcher, mainMenu, confirmDialog, levelGenPanel,

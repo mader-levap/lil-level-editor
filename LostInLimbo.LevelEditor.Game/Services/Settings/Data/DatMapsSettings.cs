@@ -18,7 +18,7 @@ public sealed record DatMapsSettings
   public string? Directory { get; init; }
 
   /// <summary>
-  /// Full path of the map imported last in the panel, loaded when the editor starts; null when there was none or when it
+  /// Full path of the map imported last, in the panel or by a tool, loaded when the editor starts; null when there was none or when it
   /// could not be loaded. It may no longer exist.
   /// </summary>
   public string? LastImportedFile { get; init; }

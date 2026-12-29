@@ -187,9 +187,6 @@ public sealed class MapsPanelModel
   /// <summary>Directory to show on open, as saved; null for the default.</summary>
   private string? _wantedDirectory;
 
-  /// <summary>Full path of the map imported last, also in earlier sessions; null when none. It may no longer exist.</summary>
-  private string? _lastImportedFile;
-
   /// <summary>Map being read at startup; null when none.</summary>
   private StartupLoad? _startupLoad;
 
@@ -233,6 +230,7 @@ public sealed class MapsPanelModel
     _dialog = dialog ?? throw new ArgumentNullException(nameof(dialog));
     _runWork = runWork ?? Task.Run;
     _time = time ?? TimeProvider.System;
+    _target.Imported += OnImported;
   }
 
   /// <summary>Raised on the game thread after an import or export succeeded and the panel closed.</summary>
@@ -243,6 +241,12 @@ public sealed class MapsPanelModel
   /// the settings then, so it isn't tried again even if the editor crashes.
   /// </summary>
   public event EventHandler? LastImportedForgotten;
+
+  /// <summary>
+  /// Gets the full path of the map imported last, in the panel or by a tool, also in earlier sessions; null when none. It is
+  /// loaded at the next start. It may no longer exist.
+  /// </summary>
+  public string? LastImportedFile { get; private set; }
 
   /// <summary>Gets whether the panel is open.</summary>
   public bool IsOpen { get; private set; }
@@ -311,7 +315,7 @@ public sealed class MapsPanelModel
     Tab = Enum.GetValues<EnMapsTab>()
       .FirstOrDefault(tab => string.Equals(tab.ToString(), settings.Tab?.Trim(), StringComparison.OrdinalIgnoreCase));
     _wantedDirectory = settings.Directory;
-    _lastImportedFile = settings.LastImportedFile;
+    LastImportedFile = settings.LastImportedFile;
     Changed();
   }
 
@@ -323,7 +327,7 @@ public sealed class MapsPanelModel
   {
     Tab = Tab.ToString(),
     Directory = Directory,
-    LastImportedFile = _lastImportedFile,
+    LastImportedFile = LastImportedFile,
   };
 
   #endregion
@@ -336,8 +340,8 @@ public sealed class MapsPanelModel
   /// </summary>
   public void LoadLastImported()
   {
-    if (_startupLoad != null || string.IsNullOrWhiteSpace(_lastImportedFile)) return;
-    var load = new StartupLoad(_lastImportedFile);
+    if (_startupLoad != null || string.IsNullOrWhiteSpace(LastImportedFile)) return;
+    var load = new StartupLoad(LastImportedFile);
     load.Work = _runWork(() => load.Map = _files.Read(load.Path));
     _startupLoad = load;
   }
@@ -359,6 +363,17 @@ public sealed class MapsPanelModel
     if (_startupNotice is not { } notice || _dialog.IsOpen) return;
     _startupNotice = null;
     Notice(notice);
+  }
+
+  /// <summary>
+  /// Remembers an imported map for the next start. One still being read from the last session is no longer of interest.
+  /// </summary>
+  /// <param name="sender">Import target.</param>
+  /// <param name="map">Imported map.</param>
+  private void OnImported(object? sender, ImportedMap map)
+  {
+    LastImportedFile = map.FilePath;
+    _startupLoad = null; // the work cannot be stopped; its result is ignored
   }
 
   /// <summary>
@@ -384,9 +399,7 @@ public sealed class MapsPanelModel
     {
       Message = $"The map of the last session cannot be loaded.\n\n{failure.Message}\n\nThe editor will not try to load it again at the next start.",
     };
-    // Another map may have been imported in the panel while this one was being read; that one stays remembered.
-    if (!string.Equals(_lastImportedFile, path, StringComparison.OrdinalIgnoreCase)) return;
-    _lastImportedFile = null;
+    LastImportedFile = null;
     LastImportedForgotten?.Invoke(this, EventArgs.Empty);
   }
 
@@ -644,7 +657,7 @@ public sealed class MapsPanelModel
     if (SelectedFile != null || Listing is not { } listing) return;
     // The listing tells whether the file exists, so the game thread needs no file access.
     SelectedFile = listing.Files.FirstOrDefault(
-      name => string.Equals(Path.Combine(listing.Directory, name), _lastImportedFile, StringComparison.OrdinalIgnoreCase));
+      name => string.Equals(Path.Combine(listing.Directory, name), LastImportedFile, StringComparison.OrdinalIgnoreCase));
   }
 
   /// <summary>
@@ -800,7 +813,7 @@ public sealed class MapsPanelModel
     new(ProblemTitle, $"The map could not be written to\n{Bold(path)}", exception.Message);
 
   /// <summary>
-  /// Puts a read map in place and remembers its file, unless generation started meanwhile.
+  /// Puts a read map in place, unless generation started meanwhile.
   /// </summary>
   /// <param name="map">Read map.</param>
   private void FinishImport(ImportedMap map)
@@ -811,7 +824,6 @@ public sealed class MapsPanelModel
       Changed();
       return;
     }
-    _lastImportedFile = map.FilePath;
     Complete();
   }
 

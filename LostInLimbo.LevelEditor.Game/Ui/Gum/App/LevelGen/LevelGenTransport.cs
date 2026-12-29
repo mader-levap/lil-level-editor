@@ -614,6 +614,9 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
   #region Maps
 
   /// <inheritdoc />
+  public event EventHandler<ImportedMap>? Imported;
+
+  /// <inheritdoc />
   public bool CanImport => !IsAwaitingResult && !_loop.IsActive && _levelGenService.Status().Result != EnGenResult.Running;
 
   /// <inheritdoc />
@@ -636,6 +639,7 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
 
     ShowImported(map);
     if (form is { GivesOtherMap: true }) _statusLog.Add(LevelGenStatusMessages.ImportedFormDiffers);
+    Imported?.Invoke(this, map);
     return true;
   }
 

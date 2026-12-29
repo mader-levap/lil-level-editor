@@ -347,6 +347,9 @@ internal sealed class FakeEditorUiControl : IEditorUiControl
 
   /// <inheritdoc />
   public IGraphViewControl? FindGraphView() => GraphView;
+
+  /// <inheritdoc />
+  public string? LastImportedMap { get; set; }
 }
 
 /// <summary>

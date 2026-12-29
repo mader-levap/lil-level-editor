@@ -127,7 +127,8 @@ public sealed class WorldInspectServer : GameServiceBase, IDisposable
   /// Takes a snapshot of the generation state. Game thread.
   /// </summary>
   /// <returns>Snapshot.</returns>
-  private InspectSnapshot TakeSnapshot() => InspectSnapshot.Take(_levelGenService, _readCamera(), _host.FindLevelGen()?.State);
+  private InspectSnapshot TakeSnapshot() =>
+    InspectSnapshot.Take(_levelGenService, _readCamera(), _host.FindLevelGen()?.State, _host.FindUi()?.State);
 
   /// <summary>
   /// Stops listening and fails the requests still waiting for the game thread.

@@ -2,6 +2,7 @@ using System.Text.Json;
 using LostInLimbo.LevelEditor.Extra.Inspect;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
+using LostInLimbo.LevelEditor.Ui.Main;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config;
@@ -262,6 +263,28 @@ public sealed class WorldInspectorTests
     // Act + Assert
     Assert.Equal(["First.", "Second."], Ok(Ask(broken, "status")).GetProperty("catalogProblems").EnumerateArray().Select(problem => problem.GetString()));
     Assert.False(Ok(Ask(Snapshot() with { CatalogProblems = [] }, "status")).TryGetProperty("catalogProblems", out _));
+  }
+
+  /// <summary>
+  /// The status tells what blocks changes, with all that is needed to answer a dialog; an open overlay blocks nothing.
+  /// </summary>
+  [Fact]
+  public void Status_TellsWhatBlocksChanges()
+  {
+    // Arrange
+    var dialog = new EditorDialog(7, "Maps", "Gone.", null, "OK", false);
+    var free = new EditorUiState("Closed", null, "LevelInfo", false);
+
+    // Act + Assert: A dialog with its id, the menu, a machinima.
+    JsonElement blocked = Ok(Ask(Snapshot() with { Ui = free with { Dialog = dialog } }, "status")).GetProperty("blockedBy");
+    Assert.Equal(7, blocked.GetProperty("dialog").GetProperty("id").GetInt32());
+    Assert.Equal("Gone.", blocked.GetProperty("dialog").GetProperty("message").GetString());
+    Assert.Equal("Maps", Ok(Ask(Snapshot() with { Ui = free with { Menu = "Maps" } }, "status")).GetProperty("blockedBy").GetProperty("menu").GetString());
+    Assert.True(Ok(Ask(Snapshot() with { Ui = free with { MachinimaPlaying = true } }, "status")).TryGetProperty("blockedBy", out _));
+
+    // Assert: Absent when nothing blocks, or while there is no UI.
+    Assert.False(Ok(Ask(Snapshot() with { Ui = free }, "status")).TryGetProperty("blockedBy", out _));
+    Assert.False(Ok(Ask(EmptySnapshot, "status")).TryGetProperty("blockedBy", out _));
   }
 
   /// <summary>

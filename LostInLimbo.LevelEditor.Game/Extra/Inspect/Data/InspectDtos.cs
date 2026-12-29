@@ -9,6 +9,7 @@ using LostInLimbo.LevelEditor.Services.SystemInfo.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.GraphVisualizer.Layouts;
+using LostInLimbo.LevelEditor.Ui.Main;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -62,10 +63,14 @@ public sealed record DatInspectRoute(
 /// Why the theme catalog picked in the forms can't be used, so no run can be started from scratch and no level is shown; null when
 /// all is well.
 /// </param>
+/// <param name="BlockedBy">
+/// What is open while it blocks everything that changes something: the main menu, a dialog or a machinima; null when nothing does.
+/// </param>
 public sealed record DatInspectStatus(
   string Result, long Seed, string? TextSeed, float Completion, double ElapsedMs, string? Error, int ErrorIssues,
   int WarningIssues, long CommandVersion, bool HasWorld, long? RunId, string? Phase, string? ImportedFrom,
-  bool? Looping, bool? Settled, IReadOnlyList<string>? PossibleCommands, IReadOnlyList<string>? CatalogProblems);
+  bool? Looping, bool? Settled, IReadOnlyList<string>? PossibleCommands, IReadOnlyList<string>? CatalogProblems,
+  EditorUiState? BlockedBy);
 
 /// <summary>Overview of a world.</summary>
 /// <param name="Phase">Generation phase.</param>
@@ -445,7 +450,10 @@ public sealed record DatInspectAnimation(
 /// <param name="Folder">Full path of the folder.</param>
 /// <param name="Parent">Full path of the folder above; null for a drive root.</param>
 /// <param name="Entries">Subfolders, then map files (<see cref="DatInspectMapEntry"/>), each sorted by name.</param>
-public sealed record DatInspectMapFiles(string Folder, string? Parent, DatInspectPage Entries);
+/// <param name="LastImported">
+/// Full path of the map imported last, in any folder, which is loaded at the next start; null when there is none.
+/// </param>
+public sealed record DatInspectMapFiles(string Folder, string? Parent, DatInspectPage Entries, string? LastImported);
 
 /// <summary>A subfolder or a map file.</summary>
 /// <param name="Name">Name.</param>

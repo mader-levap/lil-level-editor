@@ -55,6 +55,9 @@ public sealed class EditorUiControlTests
   /// <summary>Level graph; null while it is not shown.</summary>
   private IGraphViewControl? _graphView;
 
+  /// <summary>Path of the map imported last; null when there is none.</summary>
+  private string? _lastImportedMap;
+
   /// <summary>Control under test.</summary>
   private readonly EditorUiControl _ui;
 
@@ -63,7 +66,19 @@ public sealed class EditorUiControlTests
   /// </summary>
   public EditorUiControlTests()
   {
-    _ui = new EditorUiControl(_menu, _dialog, _overlays, _machinima, () => _graphView);
+    _ui = new EditorUiControl(_menu, _dialog, _overlays, _machinima, () => _graphView, () => _lastImportedMap);
+  }
+
+  /// <summary>
+  /// The map imported last is read anew each time, because it changes with every import.
+  /// </summary>
+  [Fact]
+  public void LastImportedMap_FollowsImports()
+  {
+    // Act + Assert
+    Assert.Null(_ui.LastImportedMap);
+    _lastImportedMap = @"C:\maps\a.lilmap";
+    Assert.Equal(@"C:\maps\a.lilmap", _ui.LastImportedMap);
   }
 
   /// <summary>

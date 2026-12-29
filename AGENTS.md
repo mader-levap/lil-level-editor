@@ -256,7 +256,7 @@ An imported map is held by `LevelGenService` (`Imported()`):
 - If it can be continued (`LevelGenSession.CanRestore`, checked when the file is read) and has no validation errors, it is put into the generation session as a paused run. Continuing it makes it an ordinary run, so `Imported()` is null from then on.
 - Any other map is shown next to the idle session, as finished or as a validation error.
 
-The map imported last in the panel (`maps.lastImportedFile` in the editor settings; imports by tools don't count) is loaded at startup by `MapsPanelModel.LoadLastImported`, on a worker. So a freshly started editor may show a level, or a dialog when the file can't be loaded; it is then removed from the settings. A run or import started before it was read wins. It goes through `IMapImportTarget.Restore`, which leaves camera and forms as restored from the settings.
+The map imported last, in the panel or by a tool (`maps.lastImportedFile` in the editor settings, `lastImported` in `map_files`), is loaded at startup by `MapsPanelModel.LoadLastImported`, on a worker. So a freshly started editor may show a level, or a dialog when the file can't be loaded; it is then removed from the settings. `status` tells about such a dialog (`blockedBy`), `dialog_answer` closes it. A run or import started before it was read wins. It goes through `IMapImportTarget.Restore`, which leaves camera and forms as restored from the settings.
 
 ## Debugging
 

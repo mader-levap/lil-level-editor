@@ -94,6 +94,9 @@ public sealed class MapsPanelModelTests
   private sealed class FakeTarget : IMapImportTarget
   {
     /// <inheritdoc />
+    public event EventHandler<ImportedMap>? Imported;
+
+    /// <inheritdoc />
     public bool CanImport { get; set; } = true;
 
     /// <summary>Result of <see cref="Import"/>.</summary>
@@ -112,6 +115,7 @@ public sealed class MapsPanelModelTests
     public bool Import(ImportedMap map)
     {
       Imports.Add(map);
+      if (ImportResult) Imported?.Invoke(this, map);
       return ImportResult;
     }
 
@@ -1276,6 +1280,21 @@ public sealed class MapsPanelModelTests
   }
 
   /// <summary>
+  /// An import by a tool, which goes past the panel, is remembered as well and offered when the panel opens.
+  /// </summary>
+  [Fact]
+  public void Capture_AfterToolImport_HasFile()
+  {
+    // Act
+    _target.Import(new ImportedMap(@"C:\maps\b.lilmap", new LilWorld(), [], null));
+    _model.Open();
+
+    // Assert
+    Assert.Equal(@"C:\maps\b.lilmap", _model.Capture().LastImportedFile);
+    Assert.Equal("b.lilmap", _model.SelectedFile);
+  }
+
+  /// <summary>
   /// An import that fails or is refused leaves the remembered map as it was.
   /// </summary>
   /// <param name="readFails">Whether reading fails; otherwise generation refuses the read map.</param>
@@ -1472,10 +1491,11 @@ public sealed class MapsPanelModelTests
   }
 
   /// <summary>
-  /// A map imported in the panel while the last one was still being read stays remembered when that one fails.
+  /// A map imported while the last one was still being read is the one for the next start; the last one is of no interest
+  /// anymore, so its failure isn't reported either.
   /// </summary>
   [Fact]
-  public void LoadLastImported_UnreadableAfterOtherImport_KeepsNewFile()
+  public void LoadLastImported_UnreadableAfterOtherImport_Ignored()
   {
     // Arrange: The first work (reading a.lilmap) waits while b.lilmap is imported.
     (MapsPanelModel model, ManualWork work) = CreateLoading();
@@ -1490,8 +1510,8 @@ public sealed class MapsPanelModelTests
     // Act
     Finish(model, work);
 
-    // Assert: Reported, but the newer map is the one for the next start.
-    Assert.True(_dialog.IsOpen);
+    // Assert: No notice; the newer map stays remembered.
+    Assert.False(_dialog.IsOpen);
     Assert.Equal(@"C:\maps\b.lilmap", model.Capture().LastImportedFile);
   }
 

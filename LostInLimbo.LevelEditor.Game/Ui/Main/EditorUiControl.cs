@@ -27,6 +27,9 @@ public sealed class EditorUiControl : IEditorUiControl
   /// <summary>Finds the control of the level graph; returns null while it is not shown.</summary>
   private readonly Func<IGraphViewControl?> _findGraphView;
 
+  /// <summary>Gets the path of the map imported last; returns null when there is none.</summary>
+  private readonly Func<string?> _lastImportedMap;
+
   /// <summary>
   /// Creates the control.
   /// </summary>
@@ -35,19 +38,24 @@ public sealed class EditorUiControl : IEditorUiControl
   /// <param name="overlays">Open overlay.</param>
   /// <param name="machinima">Machinima playback flag.</param>
   /// <param name="findGraphView">Finds the control of the level graph; returns null while it is not shown.</param>
+  /// <param name="lastImportedMap">Gets the path of the map imported last; returns null when there is none.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   public EditorUiControl(IMainMenu menu, ConfirmDialogState dialog, OverlaySwitcher overlays, MchPlaybackState machinima,
-                         Func<IGraphViewControl?> findGraphView)
+                         Func<IGraphViewControl?> findGraphView, Func<string?> lastImportedMap)
   {
     _menu = menu ?? throw new ArgumentNullException(nameof(menu));
     _dialog = dialog ?? throw new ArgumentNullException(nameof(dialog));
     _overlays = overlays ?? throw new ArgumentNullException(nameof(overlays));
     _machinima = machinima ?? throw new ArgumentNullException(nameof(machinima));
     _findGraphView = findGraphView ?? throw new ArgumentNullException(nameof(findGraphView));
+    _lastImportedMap = lastImportedMap ?? throw new ArgumentNullException(nameof(lastImportedMap));
   }
 
   /// <inheritdoc />
   public EditorUiState State => new(_menu.Page.ToString(), ReadDialog(), _overlays.Current.ToString(), _machinima.IsPlaying);
+
+  /// <inheritdoc />
+  public string? LastImportedMap => _lastImportedMap();
 
   /// <inheritdoc />
   public string? AnswerDialog(int id, bool confirm)
