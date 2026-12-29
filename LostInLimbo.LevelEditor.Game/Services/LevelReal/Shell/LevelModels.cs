@@ -45,8 +45,8 @@ public sealed class LevelModels(ContentManager content, WearMaterials wear) : IL
     if (Load(_materials, url) is not { } material) return null;
     if (_tinted.TryGetValue((url, tint, wear), out Material? copy)) return copy;
     copy = Tint(material, tint);
-    // Glass can't be damaged. An opaque one without a WearFeature has no use for these parameters; the asset tool reports it.
-    if (!copy.Passes.Any(pass => pass.HasTransparency)) _wear.Add(copy, wear, isWorldTiled: false);
+    // Glass can only wear out, not be corrupted. A material without the feature for wear has no use for these parameters; the asset tool reports it.
+    if (wear != null || !copy.Passes.Any(pass => pass.HasTransparency)) _wear.Add(copy, wear, isWorldTiled: false);
     return _tinted[(url, tint, wear)] = copy;
   }
 

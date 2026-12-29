@@ -56,6 +56,10 @@ public sealed record MapsEntry(EnMapsEntryKind Kind, string Name)
 /// directory can be entered (only the last one counts) and the tab can be switched; an import or export waits for it.
 /// </para>
 /// <para>
+/// The map imported last is loaded once at startup (<see cref="LoadLastImported"/>), without the panel and without blocking
+/// it.
+/// </para>
+/// <para>
 /// Views poll <see cref="Version"/>, which rises whenever something other than the typed export name changed.
 /// </para>
 /// </remarks>
@@ -121,6 +125,9 @@ public sealed class MapsPanelModel
     /// <summary>Whether a failure is shown as a notice.</summary>
     public bool ReportsFailure { get; init; }
 
+    /// <summary>Whether the map imported last is chosen if it is there.</summary>
+    public bool ChoosesLastImported { get; init; }
+
     /// <summary>Whether the message row is shown.</summary>
     public bool IsMessageShown { get; set; }
 
@@ -135,6 +142,22 @@ public sealed class MapsPanelModel
 
     /// <summary>Result: the directory that could not be listed and why; null when it could.</summary>
     public (string Directory, Exception Reason)? Failure { get; set; }
+  }
+
+  /// <summary>
+  /// The map imported last being read at startup. The worker fills in the map; it is read only after <see cref="Work"/> ended.
+  /// </summary>
+  /// <param name="path">Full path of the file.</param>
+  private sealed class StartupLoad(string path)
+  {
+    /// <summary>Full path of the file.</summary>
+    public string Path { get; } = path;
+
+    /// <summary>The background work.</summary>
+    public Task Work { get; set; } = Task.CompletedTask;
+
+    /// <summary>Result: the map; null when it could not be read.</summary>
+    public ImportedMap? Map { get; set; }
   }
 
   /// <summary>Notice when there is no map to export: not a failure, so it informs.</summary>
@@ -163,6 +186,15 @@ public sealed class MapsPanelModel
 
   /// <summary>Directory to show on open, as saved; null for the default.</summary>
   private string? _wantedDirectory;
+
+  /// <summary>Full path of the map imported last, also in earlier sessions; null when none. It may no longer exist.</summary>
+  private string? _lastImportedFile;
+
+  /// <summary>Map being read at startup; null when none.</summary>
+  private StartupLoad? _startupLoad;
+
+  /// <summary>Notice about the map that could not be loaded at startup, waiting for an open dialog to close; null for none.</summary>
+  private MapsNotice? _startupNotice;
 
   /// <summary>Typed directory that did not exist and was replaced on losing focus; reported before the next action.</summary>
   private string? _correctedFrom;
@@ -205,6 +237,12 @@ public sealed class MapsPanelModel
 
   /// <summary>Raised on the game thread after an import or export succeeded and the panel closed.</summary>
   public event EventHandler? Completed;
+
+  /// <summary>
+  /// Raised on the game thread when the map imported last could not be loaded at startup and is no longer remembered. Save
+  /// the settings then, so it isn't tried again even if the editor crashes.
+  /// </summary>
+  public event EventHandler? LastImportedForgotten;
 
   /// <summary>Gets whether the panel is open.</summary>
   public bool IsOpen { get; private set; }
@@ -262,7 +300,8 @@ public sealed class MapsPanelModel
   #region Settings
 
   /// <summary>
-  /// Restores the saved tab and directory. The directory is looked for when the panel opens.
+  /// Restores the saved tab, directory and map imported last. The directory and the map are looked for when the panel
+  /// opens.
   /// </summary>
   /// <param name="settings">Saved section.</param>
   /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
@@ -272,29 +311,99 @@ public sealed class MapsPanelModel
     Tab = Enum.GetValues<EnMapsTab>()
       .FirstOrDefault(tab => string.Equals(tab.ToString(), settings.Tab?.Trim(), StringComparison.OrdinalIgnoreCase));
     _wantedDirectory = settings.Directory;
+    _lastImportedFile = settings.LastImportedFile;
     Changed();
   }
 
   /// <summary>
-  /// Captures the tab and directory for saving.
+  /// Captures the tab, directory and map imported last for saving.
   /// </summary>
   /// <returns>Settings section.</returns>
-  public DatMapsSettings Capture() => new() { Tab = Tab.ToString(), Directory = Directory };
+  public DatMapsSettings Capture() => new()
+  {
+    Tab = Tab.ToString(),
+    Directory = Directory,
+    LastImportedFile = _lastImportedFile,
+  };
+
+  #endregion
+
+  #region Startup
+
+  /// <summary>
+  /// Starts loading the map imported last (see <see cref="Restore(DatMapsSettings)"/>); <see cref="Update"/> shows it. Does
+  /// nothing when none is remembered. Call once, after the settings were restored.
+  /// </summary>
+  public void LoadLastImported()
+  {
+    if (_startupLoad != null || string.IsNullOrWhiteSpace(_lastImportedFile)) return;
+    var load = new StartupLoad(_lastImportedFile);
+    load.Work = _runWork(() => load.Map = _files.Read(load.Path));
+    _startupLoad = load;
+  }
+
+  /// <summary>
+  /// Takes the map read at startup once its worker is done, and shows a notice about a failure as soon as no other dialog is
+  /// open (it would replace the one about the settings file).
+  /// </summary>
+  private void UpdateStartup()
+  {
+    if (_startupLoad is { Work.IsCompleted: true } load)
+    {
+      _startupLoad = null;
+      if (load.Map is { } map) ShowStartupMap(map);
+      else ForgetLastImported(load.Path, load.Work.Exception?.GetBaseException()
+                                         ?? new InvalidOperationException("Reading ended without a map."));
+    }
+
+    if (_startupNotice is not { } notice || _dialog.IsOpen) return;
+    _startupNotice = null;
+    Notice(notice);
+  }
+
+  /// <summary>
+  /// Shows the map read at startup, unless the user got or started another one meanwhile (reading may take long).
+  /// </summary>
+  /// <param name="map">Read map.</param>
+  private void ShowStartupMap(ImportedMap map)
+  {
+    if (_currentWorld() != null || !_target.Restore(map))
+      Log.Info($"Maps: \"{map.FilePath}\" of the last session is not shown, because another map was started or loaded meanwhile.");
+  }
+
+  /// <summary>
+  /// Forgets the map that could not be loaded at startup, so the next start doesn't try it again, and tells the user.
+  /// </summary>
+  /// <param name="path">Full path of the file.</param>
+  /// <param name="exception">Failure.</param>
+  private void ForgetLastImported(string path, Exception exception)
+  {
+    Log.Warning($"Maps: Could not load \"{path}\" of the last session - {exception}");
+    MapsNotice failure = ImportFailure(path, exception);
+    _startupNotice = failure with
+    {
+      Message = $"The map of the last session cannot be loaded.\n\n{failure.Message}\n\nThe editor will not try to load it again at the next start.",
+    };
+    // Another map may have been imported in the panel while this one was being read; that one stays remembered.
+    if (!string.Equals(_lastImportedFile, path, StringComparison.OrdinalIgnoreCase)) return;
+    _lastImportedFile = null;
+    LastImportedForgotten?.Invoke(this, EventArgs.Empty);
+  }
 
   #endregion
 
   #region Opening
 
   /// <summary>
-  /// Opens the panel on the remembered tab and starts opening the remembered directory (or the closest existing one). Does
-  /// nothing when open.
+  /// Opens the panel on the remembered tab and starts opening the remembered directory (or the closest existing one). If no
+  /// file is chosen yet, the map imported last is, provided it is in that directory. Does nothing when open.
   /// </summary>
   public void Open()
   {
     if (IsOpen) return;
     IsOpen = true;
     _correctedFrom = null;
-    StartBrowsing(Directory);
+    StartBrowsing(Directory, chooseLastImported: true);
   }
 
   /// <summary>
@@ -408,13 +517,20 @@ public sealed class MapsPanelModel
   /// <param name="directory">Directory, as typed or as a full path; null or blank for the default one.</param>
   /// <param name="reportCorrection">Whether a replaced directory is reported before the next import or export.</param>
   /// <param name="reportFailure">Whether to show a notice when it cannot be read.</param>
-  private void StartBrowsing(string? directory, bool reportCorrection = false, bool reportFailure = true)
+  /// <param name="chooseLastImported">Whether to choose the map imported last if it is there and no file is chosen.</param>
+  private void StartBrowsing(string? directory, bool reportCorrection = false, bool reportFailure = true,
+                             bool chooseLastImported = false)
   {
     string asked = directory?.Trim() ?? string.Empty;
     string text = asked.Length == 0 ? _files.DefaultDirectory : asked;
     bool hadMessage = _browsing is { IsMessageShown: true };
     bool needsListing = Listing == null;
-    var browsing = new Browsing(asked, text, _time.GetTimestamp()) { ReportsCorrection = reportCorrection, ReportsFailure = reportFailure };
+    var browsing = new Browsing(asked, text, _time.GetTimestamp())
+    {
+      ReportsCorrection = reportCorrection,
+      ReportsFailure = reportFailure,
+      ChoosesLastImported = chooseLastImported,
+    };
     _waitingAction = null;
     if (hadMessage) ShowRows(); // the message named the replaced directory
     browsing.Work = _runWork(() => Browse(browsing, needsListing));
@@ -490,6 +606,7 @@ public sealed class MapsPanelModel
     if (browsing.Listing != null) Show(browsing.Listing);
     else if (Listing == null) Show(new MapDirectoryListing(_files.DefaultDirectory, null, [], [])); // nothing readable: an empty view
     else ShowRows();
+    if (browsing.ChoosesLastImported) ChooseLastImported();
     Changed();
 
     if (failure is { } failed)
@@ -516,6 +633,18 @@ public sealed class MapsPanelModel
     if (!sameDirectory || (SelectedFile != null && !listing.Files.Contains(SelectedFile, StringComparer.OrdinalIgnoreCase)))
       SelectedFile = null;
     ShowRows();
+  }
+
+  /// <summary>
+  /// Chooses the map imported last if it is in the shown directory. Does nothing when it isn't (none remembered, deleted,
+  /// or somewhere else) or when a file is chosen already.
+  /// </summary>
+  private void ChooseLastImported()
+  {
+    if (SelectedFile != null || Listing is not { } listing) return;
+    // The listing tells whether the file exists, so the game thread needs no file access.
+    SelectedFile = listing.Files.FirstOrDefault(
+      name => string.Equals(Path.Combine(listing.Directory, name), _lastImportedFile, StringComparison.OrdinalIgnoreCase));
   }
 
   /// <summary>
@@ -605,11 +734,12 @@ public sealed class MapsPanelModel
   }
 
   /// <summary>
-  /// Takes the results of finished background work: a directory being opened, a running import or export. Call every frame
-  /// on the game thread; cheap when idle.
+  /// Takes the results of finished background work: the map loaded at startup, a directory being opened, a running import or
+  /// export. Call every frame on the game thread; cheap when idle.
   /// </summary>
   public void Update()
   {
+    UpdateStartup();
     UpdateBrowsing();
     FinishWork();
   }
@@ -670,7 +800,7 @@ public sealed class MapsPanelModel
     new(ProblemTitle, $"The map could not be written to\n{Bold(path)}", exception.Message);
 
   /// <summary>
-  /// Puts a read map in place, unless generation started meanwhile.
+  /// Puts a read map in place and remembers its file, unless generation started meanwhile.
   /// </summary>
   /// <param name="map">Read map.</param>
   private void FinishImport(ImportedMap map)
@@ -681,6 +811,7 @@ public sealed class MapsPanelModel
       Changed();
       return;
     }
+    _lastImportedFile = map.FilePath;
     Complete();
   }
 

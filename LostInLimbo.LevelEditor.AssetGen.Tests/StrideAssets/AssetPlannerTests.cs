@@ -16,6 +16,9 @@ public class AssetPlannerTests
   /// <summary>Line of a material file that lets the editor damage it.</summary>
   private const string WearLine = "Emissive: !WearFeature {}";
 
+  /// <summary>What a shared transparent material needs so that the editor can damage it.</summary>
+  private const string GlassWearLine = "ClearCoat: !GlassWearFeature {}";
+
   /// <summary>A shared material, with a texture if there is an image.</summary>
   /// <param name="repo">Repository.</param>
   private static void CreateWood(TestRepo repo) => AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood, repo.Catalog().NumbersOf(TestRepo.Wood)));
@@ -268,8 +271,8 @@ public class AssetPlannerTests
   }
 
   /// <summary>
-  /// A material with an opacity in the catalog is transparent, with the numbers of the catalog. It can't be damaged, also not when it is
-  /// completed later. The slots that get it cast no shadow, others do.
+  /// A material with an opacity in the catalog is transparent, with the numbers of the catalog. It gets the setting for wear on
+  /// glass instead of the one for opaque surfaces. The slots that get it cast no shadow, others do.
   /// </summary>
   /// <param name="isNewModel">Whether the model gets its asset after the material.</param>
   [Theory]
@@ -295,6 +298,7 @@ public class AssetPlannerTests
     string text = Squeezed(place.AssetFile);
     Assert.Contains("Transparency: !MaterialTransparencyBlendFeature Alpha: !ComputeFloat Value: 0.85 Tint: !ComputeColor Value: {R: 1.0, G: 1.0, B: 1.0, A: 1.0}", text);
     Assert.Contains("GlossinessMap: !ComputeFloat Value: 0.4 ", text);
+    Assert.Contains(GlassWearLine, text);
     Assert.DoesNotContain(WearLine, text);
     MaterialAssetInfo info = AssetReader.ReadMaterial(place.AssetFile);
     Assert.Equal((true, 0.85f, false, true, false), (info.IsTransparent, info.Opacity, info.IsFrosted, info.IsTintable, info.LacksWear));
@@ -303,6 +307,37 @@ public class AssetPlannerTests
     string[] slots = Squeezed(repo.Paths.AssetFile(TestRepo.Chair)).Split("Name: ")[1..];
     Assert.Equal(["frame", "glass"], slots.Select(slot => slot.Split(' ')[0]));
     Assert.Equal([false, true], slots.Select(slot => slot.Contains("IsShadowCaster: false")));
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>
+  /// Glass that was made before it could wear out gets the setting for it, once, frosted or not, and nothing else changes. Without it, the
+  /// material counts as one that can't be damaged.
+  /// </summary>
+  /// <param name="isFrosted">Whether it blurs what is behind it.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Plan_OlderGlass_CanWearOut(bool isFrosted)
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("glass"))).With((MaterialNumbers.OpacityParameter, "0.7"));
+    if (isFrosted) data = data.With((MaterialNumbers.FrostParameter, "0.4"));
+    using var repo = new TestRepo(data);
+    string file = repo.Paths.SharedMaterial(TestRepo.Wood).AssetFile;
+    CreateWood(repo);
+    repo.UpdateAssets();
+    string expected = File.ReadAllText(file);
+    TestRepo.Replace(file, GlassWearLine, string.Empty);
+    Assert.True(AssetReader.ReadMaterial(file).LacksWear);
+
+    // Act
+    AssetChange change = Assert.Single(repo.UpdateAssets());
+
+    // Assert
+    Assert.Equal((file, "gets wear"), (change.File, change.What));
+    Assert.Equal(expected, File.ReadAllText(file));
+    Assert.False(AssetReader.ReadMaterial(file).LacksWear);
     Assert.Empty(repo.PlanAssets());
   }
 

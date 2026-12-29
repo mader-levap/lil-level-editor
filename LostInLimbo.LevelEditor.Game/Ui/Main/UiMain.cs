@@ -105,7 +105,7 @@ public sealed class UiMain : SyncScript
   /// <summary>Main camera pose restore and capture; null until the Gum UI is built (the settings are loaded then).</summary>
   private UiCameraHandling? _camera;
 
-  /// <summary>Maps panel state (tab and directory are saved); null until the Gum UI is built.</summary>
+  /// <summary>Maps panel state (tab, directory and the map imported last are saved); null until the Gum UI is built.</summary>
   private MapsPanelModel? _maps;
 
   /// <summary>Settings loaded when the UI was built; sections are replaced with the current state on shutdown.</summary>
@@ -177,7 +177,7 @@ public sealed class UiMain : SyncScript
   /// <summary>
   /// Saves the editor settings once, with every section taken from the current state: the level generation forms,
   /// the basic UI state (open overlay, view toggles), the options in effect, the window placement, the camera pose,
-  /// the selected machinima animation and the Maps panel's tab and directory.
+  /// the selected machinima animation and the Maps panel's tab, directory and map imported last.
   /// Does nothing when the UI was never built.
   /// </summary>
   private void SaveSettings()
@@ -332,6 +332,7 @@ public sealed class UiMain : SyncScript
     // dialog asks before overwriting and shows problems.
     var maps = new MapsPanelModel(mapFiles, levelGenService.World, levelGenPanel, confirmDialog.State);
     maps.Restore(_loadedSettings.Maps);
+    maps.LastImportedForgotten += (_, _) => SaveSettings();
     _maps = maps;
     var mainMenu = new GumMainMenu(modalState, optionsService, windowService, maps, game.Exit);
     mainMenu.Build();
@@ -349,5 +350,8 @@ public sealed class UiMain : SyncScript
 
     // Last, over the finished UI: tell the user when the settings file could not be read completely.
     if (settingsService.LoadIssues is { } issues) SettingsIssuesNotice.Show(confirmDialog.State, issues);
+
+    // The level of the last session: read on a worker, shown by the Maps panel state in a later update.
+    maps.LoadLastImported();
   }
 }

@@ -122,7 +122,7 @@ public sealed class GumMapsTab
     _list.ItemClicked += (_, _) => OnRowClicked();
     stack.AddChild(_list);
 
-    _nameBox = new TextBox { IsReadOnly = _tab == EnMapsTab.Import };
+    _nameBox = new TextBox { Placeholder = "File name", IsReadOnly = _tab == EnMapsTab.Import };
     _nameBox.TextChanged += (_, _) => OnNameChanged();
     var bottom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Spacing };
     StretchWidth(bottom);

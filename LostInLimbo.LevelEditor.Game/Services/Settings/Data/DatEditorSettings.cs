@@ -49,7 +49,7 @@ public sealed record DatEditorSettings
   /// <summary>Machinima state (selected animation).</summary>
   public DatMachinimaSettings Machinima { get; init; } = DatMachinimaSettings.Default;
 
-  /// <summary>Maps panel state (tab, directory).</summary>
+  /// <summary>Maps panel state (tab, directory, map imported last).</summary>
   public DatMapsSettings Maps { get; init; } = DatMapsSettings.Default;
 
   #endregion

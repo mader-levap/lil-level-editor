@@ -9,7 +9,7 @@ using Stride.Rendering;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 
 /// <summary>
-/// Writes how damaged the level is into all materials that can show it (<see cref="WearFeature"/>). A change shows in the next frame,
+/// Writes how damaged the level is into all materials that can show it (<see cref="WearFeature"/>, <see cref="GlassWearFeature"/>). A change shows in the next frame,
 /// without a redraw of the level and without another shader.
 /// </summary>
 /// <remarks>Owns the images of the wear sets and disposes them. They are loaded when the first damage is shown.</remarks>
@@ -54,7 +54,7 @@ public sealed class WearMaterials(GraphicsDevice graphicsDevice, Action<string> 
   /// <summary>
   /// Adds a material that shows the damage as soon as <see cref="Wear"/> is set again.
   /// </summary>
-  /// <param name="material">Material, which needs a <see cref="WearFeature"/> to show anything; nobody else changes its parameters for wear.</param>
+  /// <param name="material">Material, which needs a <see cref="WearFeature"/> or <see cref="GlassWearFeature"/> to show anything; nobody else changes its parameters for wear.</param>
   /// <param name="wear">How it wears out; null when it has no natural wear and can only be corrupted.</param>
   /// <param name="isWorldTiled">Whether its images follow the world position (<see cref="WearFeature.IsWorldTiled"/>).</param>
   /// <exception cref="ArgumentNullException"><paramref name="material"/> is null.</exception>

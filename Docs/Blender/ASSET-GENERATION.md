@@ -103,7 +103,7 @@ Making a shared material: put the images into its folder in `Resources/`, run `m
 
 **Glass and other transparent materials** need only numbers in the `params` of the catalog, and a normal map if their surface isn't even. Here `material` and these numbers have to be in the catalog before you run the command `material`, because it reads them from there:
 
-- `opacity` says how little shows through, from 0 to 1: 0.3 for clear glass, 0.7 for frosted glass. A material that has it is transparent, casts no shadow and can't be damaged.
+- `opacity` says how little shows through, from 0 to 1: 0.3 for clear glass, 0.7 for frosted glass. A material that has it is transparent, casts no shadow, and can wear out but not be corrupted.
 - `frost` blurs what is behind the glass, from 0 to 1: 0.5 for frosted glass, 0.2 for glass with a pressed pattern. It needs `opacity`. How it works: section 11 of `Docs/Stride/STRIDE-RENDERING.md`.
 - **The normal map of frosted glass also bends what is behind it.** `glass/frosted` has a fine grain (slopes of about 3°), `glass/rippled` has dimples of 1 cm (about 6°, 18° at most). Both are made by `Art/Home/Materials/build-glass-materials.py`. No window uses `glass/rippled` yet.
 - `roughness` is one number from 0 (mirror) to 1, for an even surface without a roughness image. It works for opaque materials too.
@@ -143,9 +143,10 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
 | `lino` | Linoleum | Cracks, pieces gone down to the felt, scuffs |
 | `cloth` | Cloth and carpet | Worn thin down to the threads, stains with dark rims |
 | `mirror` | Mirrors | Black spots where the silver is gone, dust |
+| `glass` | Transparent glass: clear, frosted, patterned | Dust, smears, finger marks, dried drops, dirt that ran down, fine scratches |
 | `roof` | Roofs | Moss, lichen |
 
-- **If none fits, leave it out and report it.** The material then has no natural wear, and only corruption can damage it. That is the case for glass, wicker, paper and earth.
+- **If none fits, leave it out and report it.** The material then has no natural wear, and only corruption can damage it. That is the case for wicker, paper and earth.
 - **A material whose images already show damage names none**, or it would show twice.
 - `check` reports a name without images, and a shared material that lacks the setting to be damaged; `assets` adds that setting. `brief` shows the `wear` of each slot.
 - It has no effect on a material that belongs to one model.
@@ -177,14 +178,18 @@ They tell the shader where wear begins: **red = edge** (chips first), **green = 
 - **A model without them works too.** It reads as black and wears out evenly.
 - **They need vertices close to the edge**, because a color runs evenly across a whole face. A face between two edges would count as an edge everywhere, so cut it about 12 mm from each. That took the window frame from 48 to 192 triangles.
 - **The gain is small on something as narrow as a window**: somewhat more chips on the edges, darker corners. Mark large, plain things with prominent edges first.
+- **On glass, red means something else:** the pane goes on in the next window. Its dirt then follows the level instead of the object, so that it runs on across the joint. Mark the whole pane, and only of windows that can't be opened.
+- **Mark glass with green along its bars**, about 7 cm wide. Dirt gathers there.
 - Example: `Art/Common/window_parts.py`.
 
 ### Still open
 
-- **Transparent glass can't be damaged**, neither worn nor corrupted: the shader works on surfaces that hide what is behind them.
+- **Transparent glass can't be corrupted.** Cracks and broken panes would be models of their own.
+- **Glass that the editor draws itself**, where a model is missing, stays clean.
+- **Joined windows of the placeholder theme** have no marks, so their dirt changes at the joints.
 - **No wear for wicker and paper**, which have no set yet.
 - **Natural wear on models with their own images** laid out from 0 to 1.
-- **A material that glows can't be damaged:** both need the same place in Stride's material.
+- **An opaque material that glows can't be damaged:** both need the same place in Stride's material. Glass uses another one, which would be free there too (see section 10 of `Docs/Stride/STRIDE-RENDERING.md`).
 - **What it costs on a large level.** None can be generated yet; so far it was measured where damaged surfaces fill the screen.
 
 

@@ -414,6 +414,9 @@ public sealed class GumLevelGenPanel : IOverlayView, IDisposable, ILevelGenTrans
   public bool Import(ImportedMap map) => _transport.Import(map);
 
   /// <inheritdoc />
+  public bool Restore(ImportedMap map) => _transport.Restore(map);
+
+  /// <inheritdoc />
   public void ReportExport(string filePath) => _transport.ReportExport(filePath);
 
   #endregion

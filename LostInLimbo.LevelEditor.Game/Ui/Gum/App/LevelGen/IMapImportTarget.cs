@@ -20,6 +20,14 @@ public interface IMapImportTarget
   bool Import(ImportedMap map);
 
   /// <summary>
+  /// Shows the map of the last session at startup and logs it. Unlike <see cref="Import"/>, it leaves the camera and the
+  /// forms alone: they were restored from the settings, as the user left them.
+  /// </summary>
+  /// <param name="map">Map to show.</param>
+  /// <returns>True when shown; false when refused (see <see cref="CanImport"/>).</returns>
+  bool Restore(ImportedMap map);
+
+  /// <summary>
   /// Logs a successful export.
   /// </summary>
   /// <param name="filePath">Path of the written file.</param>

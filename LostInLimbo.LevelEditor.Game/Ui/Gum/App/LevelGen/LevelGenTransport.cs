@@ -634,14 +634,32 @@ public sealed class LevelGenTransport : IMapImportTarget, ILevelGenControl
     DatLevelGenSettings? settings = form?.Settings ?? (pickChanged ? _view.CaptureSettings() : null);
     if (settings != null) ShowSettings(settings with { Catalog = pick.Id });
 
+    ShowImported(map);
+    if (form is { GivesOtherMap: true }) _statusLog.Add(LevelGenStatusMessages.ImportedFormDiffers);
+    return true;
+  }
+
+  /// <inheritdoc />
+  public bool Restore(ImportedMap map)
+  {
+    ArgumentNullException.ThrowIfNull(map);
+    if (!CanImport || !_levelGenService.Import(map)) return false;
+    ShowImported(map);
+    return true;
+  }
+
+  /// <summary>
+  /// Makes the buttons follow an imported map and logs it.
+  /// </summary>
+  /// <param name="map">Map the service has taken.</param>
+  private void ShowImported(ImportedMap map)
+  {
     GenerationStatus status = _levelGenService.Status();
     ApplyUiState(LevelGenUiState.For(status.Result));
     (int errorCount, int warningCount) = CountIssues(status);
     _statusLog.Add(LevelGenStatusMessages.ForImport(
       map.FilePath, status.Result, map.World.Phase, map.World.Graph.Nodes.Count, map.World.Graph.Edges.Count, map.World.Stats.Steps,
       LevelMapCounts.Of(map.World.Map), errorCount, warningCount, map.ContinueProblem));
-    if (form is { GivesOtherMap: true }) _statusLog.Add(LevelGenStatusMessages.ImportedFormDiffers);
-    return true;
   }
 
   /// <inheritdoc />

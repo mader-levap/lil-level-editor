@@ -102,6 +102,9 @@ public sealed class MapsPanelModelTests
     /// <summary>Maps given to <see cref="Import"/>, in order.</summary>
     public List<ImportedMap> Imports { get; } = [];
 
+    /// <summary>Maps given to <see cref="Restore"/>, in order.</summary>
+    public List<ImportedMap> Restored { get; } = [];
+
     /// <summary>Exported paths, in order.</summary>
     public List<string> Exports { get; } = [];
 
@@ -109,6 +112,13 @@ public sealed class MapsPanelModelTests
     public bool Import(ImportedMap map)
     {
       Imports.Add(map);
+      return ImportResult;
+    }
+
+    /// <inheritdoc />
+    public bool Restore(ImportedMap map)
+    {
+      Restored.Add(map);
       return ImportResult;
     }
 
@@ -1164,6 +1174,133 @@ public sealed class MapsPanelModelTests
   }
 
   /// <summary>
+  /// The map imported last in an earlier session is chosen when the panel opens, ready to be imported again.
+  /// </summary>
+  [Fact]
+  public void Open_LastImportedFileListed_Chosen()
+  {
+    // Arrange: Saved in other letter case, which means the same file.
+    _model.Restore(new DatMapsSettings { LastImportedFile = @"C:\MAPS\B.lilmap" });
+
+    // Act
+    _model.Open();
+
+    // Assert: Chosen under its listed name; opening alone reads no map.
+    Assert.Equal("b.lilmap", _model.SelectedFile);
+    Assert.Equal("b.lilmap", _model.MarkedFile);
+    Assert.True(_model.CanAct);
+    Assert.Empty(_files.Reads);
+  }
+
+  /// <summary>
+  /// Without a usable last map nothing is chosen, and nothing is reported.
+  /// </summary>
+  /// <param name="lastImportedFile">Saved path.</param>
+  [Theory]
+  [InlineData(null)]
+  [InlineData("")]
+  [InlineData("   ")]
+  [InlineData(@"C:\maps\deleted.lilmap")]
+  [InlineData(@"D:\gone\a.lilmap")] // a file of the same name is listed, but it is another one
+  [InlineData("a.lilmap")] // not a full path
+  [InlineData("<|>\0")] // not a path at all
+  public void Open_LastImportedFileUnusable_DoesNothing(string? lastImportedFile)
+  {
+    // Arrange
+    _model.Restore(new DatMapsSettings { LastImportedFile = lastImportedFile });
+
+    // Act
+    _model.Open();
+
+    // Assert: The directory is shown as usual, without a chosen file or a notice.
+    Assert.Equal(Home, _model.Directory);
+    Assert.Null(_model.SelectedFile);
+    Assert.False(_model.CanAct);
+    Assert.False(_dialog.IsOpen);
+  }
+
+  /// <summary>
+  /// Opening the panel again keeps a file chosen meanwhile instead of going back to the map imported last.
+  /// </summary>
+  [Fact]
+  public void Open_OtherFileChosen_KeepsIt()
+  {
+    // Arrange: The last map is offered, the user picks another one and closes the panel.
+    _model.Restore(new DatMapsSettings { LastImportedFile = @"C:\maps\b.lilmap" });
+    _model.Open();
+    _model.Activate(Row("a.lilmap"));
+    Assert.True(_model.TryClose());
+
+    // Act
+    _model.Open();
+
+    // Assert: The user's choice.
+    Assert.Equal("a.lilmap", _model.SelectedFile);
+  }
+
+  /// <summary>
+  /// Opened on the Export tab, the map imported last does not touch the export name, but is chosen in the Import tab.
+  /// </summary>
+  [Fact]
+  public void Open_LastImportedFileOnExportTab_ChosenOnlyInImport()
+  {
+    // Arrange
+    _model.Restore(new DatMapsSettings { Tab = "Export", LastImportedFile = @"C:\maps\b.lilmap" });
+
+    // Act
+    _model.Open();
+
+    // Assert: Export starts empty as always; Import has the file.
+    Assert.Equal(string.Empty, _model.ExportName);
+    Assert.Null(_model.MarkedFile);
+    _model.SelectTab(EnMapsTab.Import);
+    Assert.Equal("b.lilmap", _model.MarkedFile);
+  }
+
+  /// <summary>
+  /// A successful import is remembered for the next session.
+  /// </summary>
+  [Fact]
+  public void Capture_AfterImport_HasFile()
+  {
+    // Arrange
+    OpenOn(EnMapsTab.Import);
+    _model.Activate(Row("a.lilmap"));
+
+    // Act
+    _model.Import();
+    _model.Update();
+
+    // Assert: Full path.
+    Assert.Equal(@"C:\maps\a.lilmap", _model.Capture().LastImportedFile);
+  }
+
+  /// <summary>
+  /// An import that fails or is refused leaves the remembered map as it was.
+  /// </summary>
+  /// <param name="readFails">Whether reading fails; otherwise generation refuses the read map.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Capture_AfterFailedImport_KeepsEarlierFile(bool readFails)
+  {
+    // Arrange
+    _model.Restore(new DatMapsSettings { LastImportedFile = @"C:\maps\b.lilmap" });
+    _model.Open();
+    _model.Activate(Row("a.lilmap"));
+    if (readFails) _files.ReadFailure = new InvalidDataException("Broken.");
+    else _target.ImportResult = false;
+
+    // Act
+    _model.Import();
+    _model.Update();
+
+    // Assert: The import was tried; the earlier map is still the last one.
+    Assert.Single(_files.Reads);
+    Assert.Equal(@"C:\maps\b.lilmap", _model.Capture().LastImportedFile);
+  }
+
+  /// <summary>
   /// An unknown or missing saved tab means Import; case is ignored.
   /// </summary>
   /// <param name="tab">Saved tab.</param>
@@ -1179,6 +1316,183 @@ public sealed class MapsPanelModelTests
 
     // Assert: The expected tab.
     Assert.Equal(expected, _model.Tab);
+  }
+
+  #endregion
+
+  #region Startup
+
+  /// <summary>
+  /// Creates a model with a remembered map and no current one, whose reading waits until the test runs it.
+  /// </summary>
+  /// <param name="lastImportedFile">Remembered path.</param>
+  /// <returns>Model that started loading, and its work.</returns>
+  private (MapsPanelModel Model, ManualWork Work) CreateLoading(string? lastImportedFile = @"C:\maps\a.lilmap")
+  {
+    _world = null;
+    var work = new ManualWork();
+    var model = new MapsPanelModel(_files, () => _world, _target, _dialog, work.Start);
+    model.Restore(new DatMapsSettings { LastImportedFile = lastImportedFile });
+    model.LoadLastImported();
+    return (model, work);
+  }
+
+  /// <summary>
+  /// The map imported last is read in the background and shown as the map of the last session; the panel stays closed.
+  /// </summary>
+  [Fact]
+  public void LoadLastImported_Readable_Shown()
+  {
+    // Arrange
+    (MapsPanelModel model, ManualWork work) = CreateLoading();
+    model.Update();
+    Assert.Empty(_target.Restored); // still being read
+
+    // Act
+    Finish(model, work);
+    model.Update();
+
+    // Assert: Restored once (not imported, which would move the camera), still remembered, nothing reported.
+    Assert.Equal(@"C:\maps\a.lilmap", Assert.Single(_target.Restored).FilePath);
+    Assert.Empty(_target.Imports);
+    Assert.False(model.IsOpen);
+    Assert.False(_dialog.IsOpen);
+    Assert.Equal(@"C:\maps\a.lilmap", model.Capture().LastImportedFile);
+  }
+
+  /// <summary>
+  /// Without a remembered map nothing is read or reported.
+  /// </summary>
+  /// <param name="lastImportedFile">Saved path.</param>
+  [Theory]
+  [InlineData(null)]
+  [InlineData("")]
+  [InlineData("   ")]
+  public void LoadLastImported_NoneRemembered_DoesNothing(string? lastImportedFile)
+  {
+    // Act
+    (MapsPanelModel model, ManualWork work) = CreateLoading(lastImportedFile);
+    model.Update();
+
+    // Assert: No work, no notice.
+    Assert.Equal(0, work.Count);
+    Assert.Empty(_target.Restored);
+    Assert.False(_dialog.IsOpen);
+  }
+
+  /// <summary>Failures of reading a map: missing file, missing directory, malformed file, no access.</summary>
+  public static TheoryData<Exception, string> ReadFailures => new()
+  {
+    { new FileNotFoundException("Gone."), "no longer exists" },
+    { new DirectoryNotFoundException("Gone."), "no longer exists" },
+    { new InvalidDataException("Broken."), "is not a valid map file" },
+    { new UnauthorizedAccessException("Denied."), "could not be imported" },
+  };
+
+  /// <summary>
+  /// A map that can't be loaded is reported once with its path and reason, and forgotten so the next start doesn't try it.
+  /// </summary>
+  /// <param name="failure">Failure of reading.</param>
+  /// <param name="expected">Part of the notice that tells what is wrong.</param>
+  [Theory]
+  [MemberData(nameof(ReadFailures))]
+  public void LoadLastImported_Unreadable_ReportedAndForgotten(Exception failure, string expected)
+  {
+    // Arrange: What would be saved is captured when the model asks for it.
+    _files.ReadFailure = failure;
+    (MapsPanelModel model, ManualWork work) = CreateLoading();
+    var saved = new List<DatMapsSettings>();
+    model.LastImportedForgotten += (_, _) => saved.Add(model.Capture());
+
+    // Act
+    Finish(model, work);
+
+    // Assert: A notice about this file; saved without it.
+    Assert.True(_dialog.IsOpen);
+    Assert.False(_dialog.HasCancel);
+    Assert.Contains("a.lilmap", _dialog.Message);
+    Assert.Contains(expected, _dialog.Message);
+    Assert.Null(Assert.Single(saved).LastImportedFile);
+    Assert.Empty(_target.Restored);
+
+    // Assert: Told only once, and the panel doesn't offer the file.
+    _dialog.Confirm();
+    model.Update();
+    Assert.False(_dialog.IsOpen);
+    model.Open();
+    Finish(model, work);
+    Assert.Null(model.SelectedFile);
+  }
+
+  /// <summary>
+  /// The notice waits until an open dialog (the one about the settings file) is closed, instead of replacing it.
+  /// </summary>
+  [Fact]
+  public void LoadLastImported_UnreadableWhileDialogOpen_NoticeWaits()
+  {
+    // Arrange
+    _files.ReadFailure = new FileNotFoundException("Gone.");
+    (MapsPanelModel model, ManualWork work) = CreateLoading();
+    _dialog.OpenNotice("Settings", "Some settings were reset.");
+
+    // Act
+    Finish(model, work);
+
+    // Assert: The other notice stays; forgotten already.
+    Assert.Equal("Settings", _dialog.Title);
+    Assert.Null(model.Capture().LastImportedFile);
+
+    // Assert: Shown once that is closed.
+    _dialog.Confirm();
+    model.Update();
+    Assert.Contains("a.lilmap", _dialog.Message);
+  }
+
+  /// <summary>
+  /// A map the user got or started while the last one was still being read is not replaced; the last one stays remembered.
+  /// </summary>
+  /// <param name="hasWorld">Whether there is another map already; otherwise a run refuses the import.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void LoadLastImported_OtherMapMeanwhile_NotReplaced(bool hasWorld)
+  {
+    // Arrange
+    (MapsPanelModel model, ManualWork work) = CreateLoading();
+    if (hasWorld) _world = new LilWorld();
+    else _target.ImportResult = false;
+
+    // Act
+    Finish(model, work);
+
+    // Assert: Not even offered over another map; no notice, because nothing is wrong with the file.
+    Assert.Equal(hasWorld ? 0 : 1, _target.Restored.Count);
+    Assert.False(_dialog.IsOpen);
+    Assert.Equal(@"C:\maps\a.lilmap", model.Capture().LastImportedFile);
+  }
+
+  /// <summary>
+  /// A map imported in the panel while the last one was still being read stays remembered when that one fails.
+  /// </summary>
+  [Fact]
+  public void LoadLastImported_UnreadableAfterOtherImport_KeepsNewFile()
+  {
+    // Arrange: The first work (reading a.lilmap) waits while b.lilmap is imported.
+    (MapsPanelModel model, ManualWork work) = CreateLoading();
+    model.Open();
+    Finish(model, work, 1);
+    model.Activate(model.Entries.ToList().FindIndex(entry => entry.Name == "b.lilmap"));
+    model.Import();
+    Finish(model, work, 1);
+    Assert.Single(_target.Imports);
+    _files.ReadFailure = new FileNotFoundException("Gone.");
+
+    // Act
+    Finish(model, work);
+
+    // Assert: Reported, but the newer map is the one for the next start.
+    Assert.True(_dialog.IsOpen);
+    Assert.Equal(@"C:\maps\b.lilmap", model.Capture().LastImportedFile);
   }
 
   #endregion

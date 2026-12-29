@@ -376,6 +376,18 @@ Prototype of 2026-12-29, for the idea in "Wear and degeneration" of `Docs/Blende
 - Noise beneath a pattern of lines comes up as round spots. Let the order there follow the distance to the lines.
 - **Images of damage have the grain upward**, as models do (only `wood_floor` has it to the right, because the pattern of floors is no strip pattern and isn't turned); the patterns of boards (`LineSpacing` above 0) have it to the right. So `WearWorldTiled` turns the damage by a quarter on boards, or chips would run across the grain.
 
+### Glass
+
+Shader `WearGlass`, class `GlassWearFeature` (2026-12-29). Dirt has to hide what is behind the pane, so the shader changes the opacity, too.
+
+- **The `Emissive` slot runs too early for that:** Stride sets the opacity after it. **The `ClearCoat` slot is the last one** and still runs before the lighting, so dirt is lit like any surface. `IMaterialClearCoatFeature` asks for nothing, and frost keeps the `Emissive` slot. A test checks the order (`GlassWearFeatureTests`).
+- `matDiffuseSpecularAlphaBlend` is the opacity: x for the color, y for the reflection. Frosted glass reads it after the lighting, so the blurred image fades where dirt lies, without a change to its shader.
+- **Mix colors by how much each layer covers:** `share / (share + (1 - share) * opacity)`. The color of a pixel counts only as much as the pixel is opaque, so a plain mix would darken the glass under thin dust.
+- **Dirt has to get thinner where it settles last**, or old glass is an even grey.
+- **`tangentToWorld` exists only in materials with a normal map**, which clear glass doesn't have. Reading it ends the editor with "read … before any stage writes it".
+- **Panes of joined windows** take their dirt from the position in the level, or it would jump at the joints. Red in the vertex colors marks them. The noise that hides repeats on walls changes too slowly for a window, so the images are laid anew every 0.9 m.
+- **Cost**, measured as below, but over two starts, wear 0 and 1 in turn, one pane that fills the image: 0.15 to 0.2 ms, whether clear, joined or frosted. With the lamps of the test level the processor is the limit, and no difference shows.
+
 ### Vertex colors
 
 - `ColorBase` gives them as `streams.Color`. They get through Blender, `.glb` (`export_vertex_color="ACTIVE"`) and Stride's importer.
@@ -455,7 +467,7 @@ Starts differ by up to 0.1 ms, and one of them was far off (5.3 ms) without a kn
 - **Other transparent things behind frosted glass disappear**, such as clear panes, a second frosted pane and boxes of the debug overlay: the blurred image has only opaque things.
 - Things in front of the pane can leave a soft halo on it, because the blur doesn't know that they are in front.
 - Sunlight still passes unscattered, and glass casts no shadow.
-- Panes that the editor draws itself, where a model is missing, are only transparent, not blurred.
+- Panes that the editor draws itself, where a model is missing, are only transparent, not blurred, and stay clean.
 - Game Studio opens these materials without problems (checked 2026-12-29), but draws its previews without the blurred image, so frosted glass can't look right there.
 
 ## 12. Frozen frames: Stride's threads wait for each other

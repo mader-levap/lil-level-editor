@@ -1,6 +1,5 @@
 # Current
 
-- Wear or dirt on glass.
 - In general we want to use models for as many assets as possible. Doors still have some parts done in code.
 
 # Later

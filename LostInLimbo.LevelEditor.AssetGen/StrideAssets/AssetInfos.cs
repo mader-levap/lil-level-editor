@@ -28,7 +28,7 @@ public sealed record ModelAssetInfo(string Id, string? Source, IReadOnlyList<str
 /// <param name="Opacity">How little shows through, 0 to 1; null when it is opaque, or when that is no plain number.</param>
 /// <param name="IsFrosted">Whether what is behind it is blurred.</param>
 /// <param name="Frost">How much, 0 to 1; null when it isn't, or when that is no plain number.</param>
-/// <param name="LacksWear">Whether the editor can't damage it although nothing speaks against that: it neither has the setting for it, nor glows, nor is transparent.</param>
+/// <param name="LacksWear">Whether the editor can't damage it although nothing speaks against that: it neither has the setting for it, nor something else in its place (glow, or a clear coat on glass).</param>
 public sealed record MaterialAssetInfo(
   string Id, bool IsTintable, bool IsTextured, bool HasNormalMap, bool HasSpecularMap, bool HasMetalMap, bool HasRoughnessMap,
   bool HasOcclusionMap, bool HasEmissiveMap, bool IsTransparent, float? Opacity, bool IsFrosted, float? Frost, bool LacksWear);

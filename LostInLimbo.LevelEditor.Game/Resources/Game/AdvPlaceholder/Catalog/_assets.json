@@ -234,7 +234,8 @@
         "color": "#A0C8EB",
         "material": "glass/clear",
         "opacity": "0.3",
-        "roughness": "0.1"
+        "roughness": "0.1",
+        "wear": "glass"
       }
     },
     "debug.mat.ladder": {

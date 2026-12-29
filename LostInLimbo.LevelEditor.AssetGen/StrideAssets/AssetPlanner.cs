@@ -59,7 +59,7 @@ public sealed class AssetPlanner(RepoPaths paths)
 
   /// <summary>
   /// Makes the first version of a shared material: rather matt, not metal, with the images that are there for it, tintable, and able to
-  /// be damaged unless it glows or is transparent. Frosted glass blurs what is behind it.
+  /// be damaged unless it is opaque and glows. Frosted glass blurs what is behind it.
   /// </summary>
   /// <param name="material">Material.</param>
   /// <param name="numbers">What the catalog says about it in numbers.</param>
@@ -217,6 +217,7 @@ public sealed class AssetPlanner(RepoPaths paths)
         Occlusion = OcclusionOf(place, changes),
         Emissive = GlowOf(place, changes) ?? (numbers.IsTransparent ? FrostOf(numbers) : WearOf(place)),
         Transparency = numbers.Opacity is { } opacity ? SurfaceMaps.CreateTransparency(opacity) : null,
+        ClearCoat = numbers.IsTransparent ? GlassWearOf(place) : null,
       },
     };
     changes.Add(new AssetChange(place.AssetFile, "created", StrideFiles.Write(place.AssetFile, asset, null)));
@@ -224,8 +225,8 @@ public sealed class AssetPlanner(RepoPaths paths)
   }
 
   /// <summary>
-  /// Adds what an existing material lacks: textures of its images, its maps, and that it can be damaged, if it is shared and opaque,
-  /// or that it blurs what is behind it, if the catalog says so.
+  /// Adds what an existing material lacks: textures of its images, its maps, that it can be damaged, if it is shared,
+  /// and that glass blurs what is behind it, if the catalog says so.
   /// What was set in Game Studio stays; only numbers for metalness and roughness give way to a map.
   /// </summary>
   /// <param name="place">Its files.</param>
@@ -277,6 +278,11 @@ public sealed class AssetPlanner(RepoPaths paths)
     {
       attributes.Emissive = wear;
       added.Add("wear and corruption");
+    }
+    if (attributes.ClearCoat == null && attributes.Transparency != null && GlassWearOf(place) is { } glassWear)
+    {
+      attributes.ClearCoat = glassWear;
+      added.Add("wear");
     }
     if (attributes.Emissive == null && attributes.Transparency != null && FrostOf(numbers) is { } frost)
     {
@@ -340,6 +346,13 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// <param name="place">Files of the material.</param>
   /// <returns>Part; null for the material of a single model: its images are laid out for that model, and damage needs coordinates in meters.</returns>
   private static WearFeature? WearOf(MaterialPlace place) => place.IsShared ? new WearFeature() : null;
+
+  /// <summary>
+  /// Makes the part of a transparent material that lets it get dirty and scratched. It takes the place of a clear coat.
+  /// </summary>
+  /// <param name="place">Files of the material.</param>
+  /// <returns>Part; null for the material of a single model, as in <see cref="WearOf"/>.</returns>
+  private static GlassWearFeature? GlassWearOf(MaterialPlace place) => place.IsShared ? new GlassWearFeature() : null;
 
   /// <summary>
   /// Makes the part of a transparent material that blurs what is behind it. It takes the place of the glow, too.

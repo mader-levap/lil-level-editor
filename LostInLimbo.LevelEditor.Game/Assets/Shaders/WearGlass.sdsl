@@ -1,0 +1,100 @@
+/// <summary>
+/// Dirt and scratches on glass. Both hide what is behind it, so they also change the opacity, which has to be set before this runs
+/// (see GlassWearFeature). Wear only: glass can't be corrupted.
+/// </summary>
+/// <remarks>
+/// The mask is read as on other surfaces: green is the order in which dirt settles, red the order of scratches.
+/// Vertex colors: green is where dirt gathers, as everywhere. Red has another meaning than on other surfaces: this pane and the one of
+/// the next window are one.
+/// </remarks>
+shader WearGlass : WearModel
+{
+    // How much a scratch hides of what is behind it.
+    static const float ScratchOpacity = 0.45f;
+
+    // How much thinner dirt stays where it settles last. Without that, old glass would be an even grey.
+    static const float Thinning = 0.75f;
+
+    // How much more dirt lies where it gathers.
+    static const float Gathering = 0.9f;
+
+    // Width of joined panes (m) after which the images are laid anew. They are wide enough to show that the images repeat, but too small
+    // for the slow changes that hide it on walls.
+    static const float LayingWidth = 0.9f;
+
+    // Whether this pane goes on in the next window. Its dirt then follows the level instead of the object, or it would jump at the joint.
+    // Such windows can't be opened, so nothing slides.
+    bool IsJoined()
+    {
+        return streams.Color.r > 0.5f;
+    }
+
+    override float3 WherePlaced()
+    {
+        return IsJoined() ? streams.PositionWS.xyz : base.WherePlaced();
+    }
+
+    // Place in the level along an upright pane, in meters. From the normal: clear glass has no tangents, because it has no normal map.
+    float2 PlaceInLevel()
+    {
+        float3 right = normalize(cross(float3(0.0f, 1.0f, 0.0f), streams.meshNormalWS));
+        return float2(dot(streams.PositionWS.xyz, right), -streams.PositionWS.y);
+    }
+
+    // Lays something over the glass that hides the given share of it. The color of a pixel counts only as much as the pixel is opaque,
+    // so colors are mixed by how much each of them covers. Otherwise a thin haze would darken the glass.
+    void Cover(float3 color, float roughness, float share)
+    {
+        float opacity = streams.matDiffuseSpecularAlphaBlend.r;
+        float covered = share + (1.0f - share) * opacity;
+        streams.matDiffuse.rgb = lerp(streams.matDiffuse.rgb, color, share / max(covered, 0.001f));
+        streams.matSpecular = lerp(streams.matSpecular, 0.04f, share);
+        streams.matGlossiness = lerp(streams.matGlossiness, 1.0f - roughness, share);
+        streams.matDiffuseSpecularAlphaBlend = lerp(streams.matDiffuseSpecularAlphaBlend, 1.0f, share);
+    }
+
+    override void Compute()
+    {
+        float2 laying;
+        float amount = WearAt(laying).x;
+        float gathered = MarksAt().y * MarksAmount;
+        float2 stepX, stepY;
+        float3x3 frame;
+        float2 place = WearPlace(stepX, stepY, frame);
+        if (IsJoined())
+        {
+            place = PlaceInLevel(); // Both are in meters, so the steps from pixel to pixel stay.
+            float way = place.x / LayingWidth;
+            laying = float2(floor(way), smoothstep(0.35f, 0.65f, frac(way)));
+        }
+        place /= WearLoss.x;
+        stepX /= WearLoss.x;
+        stepY /= WearLoss.x;
+        [branch]
+        if (amount > 0.0f)
+        {
+            float2 other = place + ShiftOf(laying.x + 1.0f);
+            place += ShiftOf(laying.x);
+            float3 order = WearMask.SampleGrad(WearSampler, place, stepX, stepY).rgb;
+            [branch]
+            if (laying.y > 0.0f) order = lerp(order, WearMask.SampleGrad(WearSampler, other, stepX, stepY).rgb, laying.y);
+            float3 relief = WearNormal.SampleGrad(WearSampler, place, stepX, stepY).xyz * 2.0f - 1.0f;
+            float3 scratch = WearColor.SampleGrad(WearSampler, place, stepX, stepY).rgb;
+
+            // The glass itself.
+            streams.matDiffuse.rgb *= lerp(1.0f, WearAge.rgb, saturate(amount));
+            streams.matGlossiness = saturate(streams.matGlossiness - WearAge.a * amount);
+
+            // Scratches are in the glass, so dirt lies on them. Far away, one pixel covers many of the image, so the change gets softer.
+            float detail = max(length(stepX), length(stepY)) * ImageSize;
+            float softness = 0.02f + 0.05f * saturate(log2(max(detail, 1.0f)) / 4.0f);
+            float lost = Covered(order.r, Reached(amount, WearLoss.z) * WearLoss.w, softness);
+            streams.matNormal = lerp(streams.matNormal, mul(relief, frame), lost);
+            Cover(scratch, order.b, lost * ScratchOpacity);
+
+            float depositLevel = Reached(amount, WearDeposit.x) * (WearDeposit.y + Gathering * gathered);
+            float thickness = 1.0f - Thinning * order.g * (1.0f - gathered);
+            Cover(WearDepositLook.rgb, WearDepositLook.a, Covered(order.g, depositLevel, WearDeposit.z) * WearDeposit.w * thickness);
+        }
+    }
+};

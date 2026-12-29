@@ -1285,6 +1285,50 @@ public sealed class LevelGenTransportTests
   }
 
   /// <summary>
+  /// The map of the last session is shown with its buttons and logged, but the camera and the forms stay as restored.
+  /// </summary>
+  [Fact]
+  public void Restore_Idle_KeepsCameraAndForms()
+  {
+    // Arrange: A paused map with other properties than the forms.
+    ImportedMap map = GeneratedMap("mordor", 7, EnPhase.Map, null);
+    _levelGen.ImportedStatus = EnGenResult.Paused;
+
+    // Act
+    Assert.True(_transport.Restore(map));
+
+    // Assert: Taken, with the buttons of a paused run and its line in the log.
+    Assert.Same(map, _levelGen.CurrentImport);
+    Assert.Equal(LevelGenUiState.For(EnGenResult.Paused), _view.LastState);
+    Assert.Equal(LevelGenStatusMessages.ForImport(map.FilePath, EnGenResult.Paused, EnPhase.Map, 0, 0, 0,
+                                                  LevelMapCounts.Of(map.World.Map), 0, 0, null), LastEntry);
+
+    // Assert: Nothing framed or filled in.
+    Assert.Empty(_levelReal.Framings);
+    Assert.Empty(_view.Shown);
+    Assert.Equal("5", _view.Seed);
+  }
+
+  /// <summary>
+  /// The map of the last session doesn't replace a run the user has started already.
+  /// </summary>
+  [Fact]
+  public void Restore_Busy_Refused()
+  {
+    // Arrange
+    _transport.Start();
+    int entries = _log.Entries.Count;
+
+    // Act
+    bool restored = _transport.Restore(GeneratedMap("mordor", 5, EnPhase.Map, null));
+
+    // Assert: Refused without asking the service or logging.
+    Assert.False(restored);
+    Assert.DoesNotContain(nameof(ILevelGenService.Import), _levelGen.Calls);
+    Assert.Equal(entries, _log.Entries.Count);
+  }
+
+  /// <summary>
   /// A paused map is imported with the buttons of a paused run and its settings in the (hidden) forms.
   /// </summary>
   [Fact]

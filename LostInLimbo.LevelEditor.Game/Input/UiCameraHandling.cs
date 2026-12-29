@@ -55,7 +55,8 @@ public sealed class UiCameraHandling
   /// Call every frame.
   /// </summary>
   /// <remarks>
-  /// Generation frames the camera only when the user starts a run, so nothing moves it away again at startup.
+  /// Generation frames the camera only when the user starts a run, and the map loaded at startup doesn't frame it
+  /// (<c>IMapImportTarget.Restore</c>), so nothing moves it away again at startup.
   /// </remarks>
   public void Update()
   {

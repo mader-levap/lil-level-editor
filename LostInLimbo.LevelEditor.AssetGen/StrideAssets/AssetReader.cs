@@ -63,7 +63,7 @@ public static class AssetReader
       isTextured || hasNormalMap || hasSpecularMap || hasMetalMap || hasRoughnessMap || hasOcclusionMap || hasEmissiveMap,
       hasNormalMap, hasSpecularMap, hasMetalMap, hasRoughnessMap, hasOcclusionMap, hasEmissiveMap, isTransparent,
       Number((attributes.Transparency as MaterialTransparencyBlendFeature)?.Alpha), frost != null, Number(frost?.Frost),
-      attributes.Emissive == null && !isTransparent);
+      (isTransparent ? (object?)attributes.ClearCoat : attributes.Emissive) == null);
 
     static float? Number(IComputeScalar? value) => (value as ComputeFloat)?.Value;
   }

@@ -38,7 +38,7 @@ public sealed class EditorSettingsSerializerTests
       Rotation = new DatQuaternion(0.1f, 0.2f, 0.3f, 0.9f),
     },
     Machinima = new DatMachinimaSettings { SelectedAnimation = "room-circle-loop.json" },
-    Maps = new DatMapsSettings { Tab = "Export", Directory = @"D:\Levels" },
+    Maps = new DatMapsSettings { Tab = "Export", Directory = @"D:\Levels", LastImportedFile = @"D:\Levels\last.lilmap" },
   };
 
   /// <summary>
@@ -674,6 +674,7 @@ public sealed class EditorSettingsSerializerTests
   [InlineData("camera.position.x", "\"left\"", "camera", "camera.position.x")]
   [InlineData("machinima.selectedAnimation", "5", "machinima", "machinima.selectedAnimation")]
   [InlineData("maps.directory", "[]", "maps", "maps.directory")]
+  [InlineData("maps.lastImportedFile", "5", "maps", "maps.lastImportedFile")]
   // Readable but unusable properties.
   [InlineData("levelGen.properties.configVersion", "99", "levelGen.properties", "levelGen.properties")]
   [InlineData("levelGen.properties.difficulty", "-1", "levelGen.properties", "levelGen.properties")]
@@ -781,7 +782,7 @@ public sealed class EditorSettingsSerializerTests
   /// Verifies that the maps section is written under "maps" and read back.
   /// </summary>
   [Fact]
-  public void Maps_TabAndDirectory_WrittenAndRead()
+  public void Maps_AllValues_WrittenAndRead()
   {
     // Act: Write, then read.
     string json = EditorSettingsSerializer.Serialize(Sample);
@@ -790,6 +791,7 @@ public sealed class EditorSettingsSerializerTests
     // Assert: Camel-case section; same values back.
     Assert.Contains("\"maps\"", json);
     Assert.Contains("\"tab\": \"Export\"", json);
+    Assert.Contains("\"lastImportedFile\"", json);
     Assert.Equal(Sample.Maps, result.Maps);
   }
 

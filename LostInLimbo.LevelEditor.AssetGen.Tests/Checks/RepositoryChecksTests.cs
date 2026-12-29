@@ -389,10 +389,19 @@ public class RepositoryChecksTests
     repo.SetCatalog(opaque.With((MaterialNumbers.OpacityParameter, "0.3")));
     AssertFound(repo, true, Path.GetFileName(file), "It is opaque");
 
-    // Act, Assert: Made again it is right. It can't be damaged, and needn't be.
+    // Act, Assert: Made again it is right.
     File.Delete(file);
     if (isShared) AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood, repo.Catalog().NumbersOf(TestRepo.Wood)));
     repo.UpdateAssets();
+    Assert.DoesNotContain(Check(repo), finding => finding.Subject.EndsWith(".sdmat"));
+
+    // Act, Assert: Shared glass needs the setting for wear, too. The material of a single model never has it.
+    if (isShared)
+    {
+      TestRepo.Replace(file, "ClearCoat: !GlassWearFeature {}", string.Empty);
+      AssertFound(repo, true, Path.GetFileName(file), "can't damage it");
+      repo.UpdateAssets();
+    }
     Assert.DoesNotContain(Check(repo), finding => finding.Subject.EndsWith(".sdmat"));
 
     // Act, Assert: The catalog wants no glass any more.

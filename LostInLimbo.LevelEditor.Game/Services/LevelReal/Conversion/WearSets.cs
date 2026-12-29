@@ -118,6 +118,14 @@ public static class WearSets
     AgeTint = new Color(214, 206, 186), AgeRoughness = 0.25f,
   };
 
+  /// <summary>Transparent glass: dust, smears, dried drops, streaks, fine scratches.</summary>
+  public static readonly WearSet Glass = new("glass", 1.0f)
+  {
+    LossDepth = 0.0f, LossStart = 0.15f, LossShare = 0.011f,
+    DepositStart = 0.0f, DepositShare = 1.0f, DepositSoftness = 1.0f, DepositOpacity = 0.85f, DepositColor = new Color(120, 108, 88), DepositRoughness = 0.9f,
+    AgeRoughness = 0.05f,
+  };
+
   /// <summary>Roofs: cushions of moss, dark lichen.</summary>
   public static readonly WearSet Roof = new("roof", 2.0f)
   {
@@ -144,7 +152,7 @@ public static class WearSets
 
   /// <summary>Sets for natural wear, which materials can name.</summary>
   public static IReadOnlyList<WearSet> Natural { get; } =
-    [WoodPaint, WoodFloor, Plaster, Brick, Concrete, ConcreteFlat, Ceramic, CeramicFlat, MetalPaint, Metal, Plastic, Lino, Cloth, Mirror, Roof];
+    [WoodPaint, WoodFloor, Plaster, Brick, Concrete, ConcreteFlat, Ceramic, CeramicFlat, MetalPaint, Metal, Plastic, Lino, Cloth, Mirror, Glass, Roof];
 
   /// <summary>Sets for what should not be there, in the order to show them; the first is the default.</summary>
   public static IReadOnlyList<WearSet> Corruptions { get; } = [Meat, Veins];
