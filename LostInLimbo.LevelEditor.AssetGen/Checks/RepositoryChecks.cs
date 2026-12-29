@@ -203,7 +203,11 @@ public sealed class RepositoryChecks
         materials.Add(place.AssetFile);
         if (File.Exists(place.AssetFile))
         {
-          if (Try(() => AssetReader.ReadMaterial(place.AssetFile), out string? problem) is { } material) CheckHasMaps(place, material);
+          if (Try(() => AssetReader.ReadMaterial(place.AssetFile), out string? problem) is { } material)
+          {
+            CheckHasMaps(place, material);
+            CheckTransparency(place.AssetFile, material, slot.Numbers);
+          }
           else Error(place.AssetFile, problem!);
         }
         else if (place.Images.Any(image => File.Exists(image.File)))
@@ -248,10 +252,25 @@ public sealed class RepositoryChecks
       if (!asset.IsTintable) Error(file, "It can't be tinted. Its diffuse color has to be a plain color, or a texture times a plain color.");
       if (asset.LacksWear) Error(file, "The editor can't damage it. The command \"assets\" adds what it needs for that.");
       CheckHasMaps(_paths.SharedMaterial(material), asset);
+      CheckTransparency(file, asset, _catalog.NumbersOf(material));
       CheckIsRoot(file, asset.Id, material);
     }
 
     CheckTextures(_paths.SharedMaterial(material));
+  }
+
+  /// <summary>
+  /// Checks that a material is transparent exactly if the catalog says so. Otherwise simple shapes would look different from models.
+  /// </summary>
+  /// <param name="file">File of the material.</param>
+  /// <param name="material">Material.</param>
+  /// <param name="numbers">What the catalog says about it.</param>
+  private void CheckTransparency(string file, MaterialAssetInfo material, MaterialNumbers numbers)
+  {
+    if (numbers.IsTransparent && !material.IsTransparent)
+      Error(file, $"It is opaque, but the catalog gives it an {MaterialNumbers.OpacityParameter}. Set its transparency in Game Studio, or delete it and let the tool create it again.");
+    if (!numbers.IsTransparent && material.IsTransparent)
+      Error(file, $"It is transparent, but the catalog gives it no {MaterialNumbers.OpacityParameter}.");
   }
 
   /// <summary>

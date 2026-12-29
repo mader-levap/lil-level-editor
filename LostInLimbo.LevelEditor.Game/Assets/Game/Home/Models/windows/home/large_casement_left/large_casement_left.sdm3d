@@ -1,0 +1,18 @@
+!Model
+Id: 5010b4b5-57e4-47fe-a1c4-61b26582c3fa
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/windows/home/large_casement_left/large_casement_left.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    ba1fbfe55e79590ba368a5cc228197c7:
+        Name: frame
+        MaterialInstance:
+            Material: 5a93504b-4975-4f03-ba28-ec99a3049342:Game/Home/Materials/wood/painted/painted
+    bc91e42748b32cd54acd9c3d2da71ac2:
+        Name: glass
+        MaterialInstance:
+            Material: 9a2a6bd2-9d87-4b05-b968-a1b7136e6e32:Game/Home/Materials/glass/clear/clear
+            IsShadowCaster: false
+Modifiers: {}

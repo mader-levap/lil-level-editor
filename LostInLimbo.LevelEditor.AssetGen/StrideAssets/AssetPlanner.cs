@@ -59,19 +59,21 @@ public sealed class AssetPlanner(RepoPaths paths)
 
   /// <summary>
   /// Makes the first version of a shared material: rather matt, not metal, with the images that are there for it, tintable, and able to
-  /// be damaged unless it glows.
+  /// be damaged unless it glows or is transparent.
   /// </summary>
   /// <param name="material">Material.</param>
+  /// <param name="numbers">What the catalog says about it in numbers.</param>
   /// <returns>Changes.</returns>
   /// <exception cref="AssetGenException">The material exists already.</exception>
-  public IReadOnlyList<AssetChange> PlanMaterial(AssetLocation material)
+  public IReadOnlyList<AssetChange> PlanMaterial(AssetLocation material, MaterialNumbers numbers)
   {
     ArgumentNullException.ThrowIfNull(material);
+    ArgumentNullException.ThrowIfNull(numbers);
     MaterialPlace place = paths.SharedMaterial(material);
     if (File.Exists(place.AssetFile)) throw new AssetGenException($"{paths.Show(place.AssetFile)} exists already. Change it in Game Studio.");
 
     var changes = new List<AssetChange>();
-    CreateMaterial(place, changes);
+    CreateMaterial(place, numbers, changes);
     return changes;
   }
 
@@ -104,11 +106,12 @@ public sealed class AssetPlanner(RepoPaths paths)
   private AssetId PlanModel(CatalogModel model, List<AssetChange> changes)
   {
     string file = paths.AssetFile(model.Location);
-    (string Name, Material? Material)[] wanted = [.. model.Main.Slots.Select(slot => (slot.Name, MaterialOf(model.Location, slot, changes)))];
+    (string Name, Material? Material, bool CastsShadow)[] wanted =
+      [.. model.Main.Slots.Select(slot => (slot.Name, MaterialOf(model.Location, slot, changes), !slot.Numbers.IsTransparent))];
     if (!File.Exists(file))
     {
       var created = new ModelAsset { Source = StrideFiles.RelativeSource(file, paths.GlbFile(model.Location)) };
-      foreach ((string name, Material? material) in wanted) created.Materials.Add(NewSlot(name, material));
+      foreach ((string name, Material? material, bool castsShadow) in wanted) created.Materials.Add(NewSlot(name, material, castsShadow));
       changes.Add(new AssetChange(file, "created", StrideFiles.Write(file, created, null)));
       return created.Id;
     }
@@ -123,7 +126,9 @@ public sealed class AssetPlanner(RepoPaths paths)
     for (int i = 0; i < planned.Count; i++)
       if (planned[i].Existing is { } index && slots[index].MaterialInstance?.Material == null && wanted[i].Material is { } material)
       {
-        (slots[index].MaterialInstance ??= new MaterialInstance()).Material = material;
+        MaterialInstance instance = slots[index].MaterialInstance ??= new MaterialInstance();
+        instance.Material = material;
+        instance.IsShadowCaster &= wanted[i].CastsShadow;
         what.Add($"slot \"{planned[i].Name}\" gets {AttachedReferenceManager.GetUrl(material)}");
       }
     if (what.Count == 0) return loaded.Asset.Id;
@@ -137,7 +142,7 @@ public sealed class AssetPlanner(RepoPaths paths)
     for (int i = 0; i < planned.Count; i++)
     {
       PlannedSlot slot = planned[i];
-      ModelMaterial entry = slot.Existing is { } index ? existingSlots[index] : NewSlot(slot.Name, wanted[i].Material);
+      ModelMaterial entry = slot.Existing is { } index ? existingSlots[index] : NewSlot(slot.Name, wanted[i].Material, wanted[i].CastsShadow);
       entry.Name = slot.Name;
       slots.Add(entry);
       ids[i] = slot.Existing is { } old ? existingIds[old] : ItemId.New();
@@ -151,9 +156,10 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// </summary>
   /// <param name="name">Name.</param>
   /// <param name="material">Its material; null for none.</param>
+  /// <param name="castsShadow">Whether it casts shadows. Glass doesn't: Stride would make its shadow as dark as that of a wall.</param>
   /// <returns>Slot.</returns>
-  private static ModelMaterial NewSlot(string name, Material? material) =>
-    new() { Name = name, MaterialInstance = new MaterialInstance { Material = material } };
+  private static ModelMaterial NewSlot(string name, Material? material, bool castsShadow) =>
+    new() { Name = name, MaterialInstance = new MaterialInstance { Material = material, IsShadowCaster = castsShadow } };
 
   #endregion
 
@@ -176,7 +182,7 @@ public sealed class AssetPlanner(RepoPaths paths)
       // Shared materials are completed on their own, and only once.
       id = place.IsShared ? Read<MaterialAsset>(place.AssetFile).Asset.Id : CompleteMaterial(place, changes);
     }
-    else if (!place.IsShared && place.Images.Any(image => File.Exists(image.File))) id = CreateMaterial(place, changes);
+    else if (!place.IsShared && place.Images.Any(image => File.Exists(image.File))) id = CreateMaterial(place, slot.Numbers, changes);
     else return null;
     return AttachedReferenceManager.CreateProxyObject<Material>(id, place.Url);
   }
@@ -185,9 +191,10 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// Makes the first version of a material.
   /// </summary>
   /// <param name="place">Its files.</param>
+  /// <param name="numbers">What the catalog says about it in numbers.</param>
   /// <param name="changes">Gets the changes.</param>
   /// <returns>Id of the material.</returns>
-  private AssetId CreateMaterial(MaterialPlace place, List<AssetChange> changes)
+  private AssetId CreateMaterial(MaterialPlace place, MaterialNumbers numbers, List<AssetChange> changes)
   {
     IComputeColor color = new ComputeColor(Color4.White);
     if (TextureOf(place.Color, new ColorTextureType(), changes) is { } texture)
@@ -204,11 +211,12 @@ public sealed class AssetPlanner(RepoPaths paths)
         Surface = NormalMapOf(place, changes),
         Diffuse = new MaterialDiffuseMapFeature(color),
         DiffuseModel = new MaterialDiffuseLambertModelFeature(),
-        MicroSurface = MicroSurfaceOf(place, changes),
+        MicroSurface = MicroSurfaceOf(place, numbers.Roughness, changes),
         Specular = reflection,
         SpecularModel = SurfaceMaps.CreateSpecularModel(reflection),
         Occlusion = OcclusionOf(place, changes),
-        Emissive = GlowOf(place, changes) ?? WearOf(place),
+        Emissive = GlowOf(place, changes) ?? (numbers.IsTransparent ? null : WearOf(place)),
+        Transparency = numbers.Opacity is { } opacity ? SurfaceMaps.CreateTransparency(opacity) : null,
       },
     };
     changes.Add(new AssetChange(place.AssetFile, "created", StrideFiles.Write(place.AssetFile, asset, null)));
@@ -216,8 +224,8 @@ public sealed class AssetPlanner(RepoPaths paths)
   }
 
   /// <summary>
-  /// Adds what an existing material lacks: textures of its images, its maps, and for a shared one that it can be damaged. What was set in Game Studio stays; only numbers for
-  /// metalness and roughness give way to a map.
+  /// Adds what an existing material lacks: textures of its images, its maps, and that it can be damaged, if it is shared and opaque.
+  /// What was set in Game Studio stays; only numbers for metalness and roughness give way to a map.
   /// </summary>
   /// <param name="place">Its files.</param>
   /// <param name="changes">Gets the changes, if there are any.</param>
@@ -240,7 +248,7 @@ public sealed class AssetPlanner(RepoPaths paths)
       attributes.Specular = reflection;
       added.Add(hasMetalMap ? place.Metal.Url : place.Specular.Url);
     }
-    IMaterialMicroSurfaceFeature microSurface = MicroSurfaceOf(place, changes);
+    IMaterialMicroSurfaceFeature microSurface = MicroSurfaceOf(place, null, changes);
     if (SurfaceMaps.HasRoughnessMap(microSurface) && attributes.MicroSurface is null or MaterialGlossinessMapFeature { GlossinessMap: null or ComputeFloat })
     {
       attributes.MicroSurface = microSurface;
@@ -263,7 +271,7 @@ public sealed class AssetPlanner(RepoPaths paths)
       attributes.Emissive = glow;
       added.Add(place.Emissive.Url);
     }
-    if (attributes.Emissive == null && WearOf(place) is { } wear)
+    if (attributes.Emissive == null && attributes.Transparency == null && WearOf(place) is { } wear)
     {
       attributes.Emissive = wear;
       added.Add("wear and corruption");
@@ -295,10 +303,11 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// Makes the part of a material that says how rough it is.
   /// </summary>
   /// <param name="place">Files of the material.</param>
+  /// <param name="number">Roughness without an image; null when the catalog has none.</param>
   /// <param name="changes">Gets the change if the texture has to be created.</param>
   /// <returns>Part.</returns>
-  private IMaterialMicroSurfaceFeature MicroSurfaceOf(MaterialPlace place, List<AssetChange> changes) =>
-    SurfaceMaps.CreateMicroSurface(TextureOf(place.Roughness, SurfaceMaps.CreateType(), changes));
+  private IMaterialMicroSurfaceFeature MicroSurfaceOf(MaterialPlace place, float? number, List<AssetChange> changes) =>
+    SurfaceMaps.CreateMicroSurface(TextureOf(place.Roughness, SurfaceMaps.CreateType(), changes), number);
 
   /// <summary>
   /// Makes the part of a material that has the occlusion map.

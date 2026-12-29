@@ -109,6 +109,57 @@ public class AssetCatalogTests
     Assert.Empty(catalog.SharedMaterials);
   }
 
+  /// <summary>Opacity and roughness have to be numbers from 0 to 1.</summary>
+  /// <param name="text">Value of a parameter.</param>
+  /// <param name="isRight">Whether it is such a number.</param>
+  [Theory]
+  [InlineData("0", true)]
+  [InlineData("0.85", true)]
+  [InlineData("1", true)]
+  [InlineData("0,3", false)]
+  [InlineData("1.1", false)]
+  [InlineData("-0.1", false)]
+  [InlineData("NaN", false)]
+  [InlineData("much", false)]
+  [InlineData("", false)]
+  public void WrongNumbers_AreTold(string text, bool isRight)
+  {
+    foreach (string parameter in new[] { MaterialNumbers.OpacityParameter, MaterialNumbers.RoughnessParameter })
+    {
+      // Arrange, Act
+      var catalog = new AssetCatalog(TestCatalogs.Theme, TestCatalogs.Data(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).With((parameter, text)));
+
+      // Assert
+      if (isRight) Assert.Empty(catalog.Problems);
+      else Assert.Contains($"the {parameter} \"{text}\"", Assert.Single(catalog.Problems));
+    }
+  }
+
+  /// <summary>Materials with the same Stride material can only differ in color.</summary>
+  [Fact]
+  public void DifferentNumbers_OfOneSharedMaterial_AreTold()
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).With((MaterialNumbers.OpacityParameter, "0.3"));
+    ThmMaterial wood = data.Materials["test.wood"];
+    ThmAssets WithOther(string opacity) => data with
+    {
+      Materials = new Dictionary<string, ThmMaterial>(data.Materials)
+      {
+        ["test.other"] = wood with { Params = new Dictionary<string, string>(wood.Params) { ["color"] = "#FFFFFF", [MaterialNumbers.OpacityParameter] = opacity } },
+      },
+    };
+
+    // Act
+    var same = new AssetCatalog(TestCatalogs.Theme, WithOther("0.30"));
+    var different = new AssetCatalog(TestCatalogs.Theme, WithOther("0.4"));
+
+    // Assert
+    Assert.Empty(same.Problems);
+    Assert.Equal(new MaterialNumbers(0.3f, null), same.NumbersOf(TestRepo.Wood));
+    Assert.StartsWith("test.other, test.wood name the same material", Assert.Single(different.Problems));
+  }
+
   /// <summary>A missing or broken file is refused with its path.</summary>
   [Fact]
   public void Read_WrongFile_IsRefused()

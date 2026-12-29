@@ -307,33 +307,6 @@ public sealed class OpeningLayoutTests
   }
 
   /// <summary>
-  /// The pane is placed the same whether it hangs on its piece's entity or stands in the level, so it moves along with a casement.
-  /// </summary>
-  /// <param name="scale">Scale of the piece along the wall's normal.</param>
-  [Theory]
-  [InlineData(1.0f)]
-  [InlineData(0.3f)]
-  public void ShapeBox_OnThePiece_IsWhereItIsInTheLevel(float scale)
-  {
-    // Arrange
-    var piece = new LilPiece
-    {
-      Position = new NumVector3(1, 2, 3), Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, 0.7f), Scale = new NumVector3(1, scale, 1),
-    };
-    var box = new ShapeBox(TestCatalogs.Wallpaper, new NumVector3(0.1f, 0.01f, 0.2f), new NumVector3(0.6f, 0.03f, 0.9f));
-    static Matrix Transform(Vector3 position, Quaternion rotation, Vector3 size) => Matrix.Scaling(size) * Matrix.RotationQuaternion(rotation) * Matrix.Translation(position);
-
-    // Act
-    LevelBox onPiece = box.ToStrideOn(piece), inLevel = box.ToStride(piece);
-
-    // Assert: The same corners.
-    Matrix entity = Transform(LevelCoordinates.ToStridePosition(piece.Position), LevelCoordinates.ToStrideRotation(piece.Rotation), LevelCoordinates.ToStrideScale(piece.Scale));
-    Matrix actual = Transform(onPiece.Center, onPiece.Rotation, onPiece.Scale) * entity, expected = Transform(inLevel.Center, inLevel.Rotation, inLevel.Scale);
-    foreach (Vector3 corner in new[] { new Vector3(-0.5f), new Vector3(0.5f), new Vector3(0.5f, -0.5f, 0.5f) })
-      Assert.True((Vector3.TransformCoordinate(corner, actual) - Vector3.TransformCoordinate(corner, expected)).Length() < Tolerance, $"Corner {corner} is elsewhere.");
-  }
-
-  /// <summary>
   /// A sill that goes through the wall starts in its middle, where the frame hides it, and ends in front of the back, however
   /// thick the wall is.
   /// </summary>

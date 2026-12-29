@@ -51,7 +51,7 @@ glowing colors of the editor have 2, which looks gray beside a lamp's own light.
 - **Specular or metal, never both:** a material of Stride takes only one of them. On a metal map, whatever isn't metal reflects 2 %.
 - **Round metal needs `TintedEnvironment`,** or it gets a pale outline from the sky. In Game Studio it is "Environment (DFG)" in the specular model of the material. The tool sets it when it creates a material with a metal map; one that exists already keeps what it has. Where most of the surface isn't metal, set it back to Stride's default (`MaterialSpecularMicrofacetEnvironmentGGXLUT`), because the rest loses its reflection at flat angles.
 - **Roughness can be a single number** for an even surface, such as glass or a smooth lacquer *(user's decision, 2026-12-25)*. Without an
-  image the tool sets it to 0.7, to be changed in Game Studio. There it is called gloss and is the opposite, so 0.3.
+  image the tool takes `roughness` from the `params` of the catalog, otherwise 0.7, to be changed in Game Studio. There it is called gloss and is the opposite, so 0.3.
 - `brief` reminds of the images, and `check` and `export` list those that are missing. That is no error, because only a reader
   understands the description. Claude compares the two, and tells which images it left out and why.
 - What lies on the same place of an image also shares its shadows. In the chair, top and bottom of the seat do.
@@ -184,9 +184,9 @@ All in the asset's own frame: Z up, front at +Y. The details are in `UNDERTAKING
 | Kind | Size | Pivot | Notes |
 |------|------|-------|-------|
 | `Entity` | `box`, from `min` to `max` | origin of the box's numbers | Things stand on `surfaces`: a shelf must be where the catalog says, or books float. |
-| `Opening` | `clear` plus `frame`, `depth` deep | lower −X corner of the frame's outline | Never scaled. In front of the wall, a door's sides reach down to the floor. Solid along the outer edge. The glass of a window isn't part of the model: the editor draws the slot `glass` as a flat pane in the middle of the depth. |
+| `Opening` | `clear` plus `frame`, `depth` deep | lower −X corner of the frame's outline | Never scaled. In front of the wall, a door's sides reach down to the floor. Solid along the outer edge. A fixed pane (slot `glass`) is part of the model: flat, in the middle of the depth. |
 | `OpeningPart`, moving (leaf) | its box | the hinge (`anchor`) | A piece of its own, so the game can swing it. |
-| `OpeningPart`, casement of a window (tag `t.window.leaf`) | its box | the hinge (`anchor`), in the middle of the wall | In the outer half of the frame, or it would cut into the frame when it opens inwards. Without its glass, whose edges it has to hide: the pane ends 1 cm before the box. Its handle is a part of its own, only on the inside and without the tag `t.handle`. |
+| `OpeningPart`, casement of a window (tag `t.window.leaf`) | its box | the hinge (`anchor`), in the middle of the wall | In the outer half of the frame, or it would cut into the frame when it opens inwards. With its glass: a flat pane in the middle of its depth, whose edges end 1 cm inside the bars. Its handle is a part of its own, only on the inside and without the tag `t.handle`. |
 | `OpeningPart`, handle (tag `t.handle`) | its box | the hinge, like the leaf | One model for both sides of the leaf. Its box is far from the pivot, so that it swings with the leaf. |
 | `OpeningPart`, `Through` (lining) | 1 m deep, scaled to the wall | middle of the wall | A plain shape, because it is stretched. |
 | `OpeningPart`, `Through` (inner sill) | its box, for a wall 1 m thick | lower −X corner of the frame's outline, middle of the wall | From inside the frame to a little in front of the wall. Its real proportions are those in a wall of 0.3 m. |
@@ -226,7 +226,7 @@ that share a model must have the same box and slots.
 2. **Drawing:** *done 2026-12-25.* "Advanced placeholder" draws the models of entities, frames of doors and windows, their parts, curtains and locks.
    - A model isn't used when it is missing in the compiled assets, has another number of slots than the asset, or sticks out of the
      asset's box by more than 5 mm. A frame or part without a box in the catalog isn't measured in the editor, only by `check`.
-   - **Glass of windows** is drawn in code, as a pane that belongs to the model and moves with it. Walls, floors, stairs and ladders are drawn in code too.
+   - **Glass of windows** is a slot of the model like any other, with a transparent shared material. Only simple shapes get a pane drawn in code, with the `opacity` of the catalog. Walls, floors, stairs and ladders are drawn in code too.
    - **`pattern` isn't used on models,** because it works only on the rectangles of walls and floors. For wood and the like, a model
      needs a shared material or one of its own.
    - The models of lamps cast no shadow, or they would block their own light.

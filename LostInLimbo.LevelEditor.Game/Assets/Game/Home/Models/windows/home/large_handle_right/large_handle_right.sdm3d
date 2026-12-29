@@ -1,0 +1,13 @@
+!Model
+Id: bd51aa8f-ccd8-4f5d-9c91-72dce7bc38e8
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/windows/home/large_handle_right/large_handle_right.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    5062024d5050b3903eeece4345fa5492:
+        Name: body
+        MaterialInstance:
+            Material: da121c7c-b9ba-40df-99cb-d198748f42d9:Game/Home/Materials/metal/brushed/brushed
+Modifiers: {}

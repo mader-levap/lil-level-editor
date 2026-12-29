@@ -137,16 +137,16 @@ public class BriefBuilderTests
   #region Shape and relations
 
   /// <summary>
-  /// Glass of a window or its part is no slot of the model, because the editor draws it, and a note says so. A thing may have a slot
-  /// of that name.
+  /// Glass is a slot like the others. For that of a window or its part, a note says how to model the pane; that of a thing can have
+  /// any shape.
   /// </summary>
   /// <param name="kind">Kind of the asset.</param>
-  /// <param name="slots">Slots its model has.</param>
+  /// <param name="hasNote">Whether there is a note.</param>
   [Theory]
-  [InlineData(EnThmAssetKind.Opening, "frame")]
-  [InlineData(EnThmAssetKind.OpeningPart, "frame")]
-  [InlineData(EnThmAssetKind.Entity, "glass, frame")]
-  public void Glass_OfWindows_IsNoSlotOfTheModel(EnThmAssetKind kind, string slots)
+  [InlineData(EnThmAssetKind.Opening, true)]
+  [InlineData(EnThmAssetKind.OpeningPart, true)]
+  [InlineData(EnThmAssetKind.Entity, false)]
+  public void Glass_IsSlotOfTheModel(EnThmAssetKind kind, bool hasNote)
   {
     // Arrange
     ThmAsset asset = TestCatalogs.ChairAsset("glass", "frame") with { Kind = kind };
@@ -155,8 +155,27 @@ public class BriefBuilderTests
     AssetBrief brief = Catalog(null, (TestCatalogs.Chair, asset)).Brief(TestCatalogs.Chair);
 
     // Assert
-    Assert.Equal(slots, string.Join(", ", brief.Slots.Select(slot => slot.Name)));
-    Assert.Equal(kind != EnThmAssetKind.Entity, brief.Notes.Any(note => note.Contains("glass")));
+    Assert.Equal(["glass", "frame"], brief.Slots.Select(slot => slot.Name));
+    Assert.Equal(hasNote, brief.Notes.Any(note => note.Contains("The glass is a flat pane")));
+  }
+
+  /// <summary>Opacity and roughness of a material are told, in the text and for the Blender scripts.</summary>
+  [Fact]
+  public void Numbers_OfMaterial_AreTold()
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("glass")));
+
+    // Act
+    AssetBrief brief = new AssetCatalog(TestCatalogs.Theme, data.With((MaterialNumbers.OpacityParameter, "0.3"), (MaterialNumbers.RoughnessParameter, "0.1"))).Brief(TestCatalogs.Chair);
+    AssetBrief opaque = new AssetCatalog(TestCatalogs.Theme, data).Brief(TestCatalogs.Chair);
+
+    // Assert
+    Assert.Equal(new MaterialNumbers(0.3f, 0.1f), Assert.Single(brief.Slots).Numbers);
+    Assert.Contains(BriefText.Lines(brief), line => line.Contains("opacity 0.3, roughness 0.1"));
+    Assert.Contains("\"opacity\": 0.3", BriefJson.Write(brief));
+    Assert.False(Assert.Single(opaque.Slots).Numbers.IsTransparent);
+    Assert.DoesNotContain(BriefText.Lines(opaque), line => line.Contains("opacity"));
   }
 
   /// <summary>Everything else that helps to model a lamp is there, in the text and for the Blender scripts.</summary>

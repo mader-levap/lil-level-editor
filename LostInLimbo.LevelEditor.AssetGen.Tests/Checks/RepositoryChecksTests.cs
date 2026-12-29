@@ -19,7 +19,7 @@ public class RepositoryChecksTests
   {
     var repo = new TestRepo(TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))));
     TestRepo.Write(repo.Paths.SharedMaterial(TestRepo.Wood).Color.File, [0]);
-    AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood));
+    AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood, MaterialNumbers.None));
     repo.ExportChair("body");
     repo.UpdateAssets();
     return repo;
@@ -369,6 +369,35 @@ public class RepositoryChecksTests
     Directory.Delete(wear, recursive: true);
     TestRepo.Write(Path.Combine(wear, "bark", "bark_mask.png"), [0]);
     Assert.Empty(Check(repo));
+  }
+
+  /// <summary>A material that is transparent although the catalog doesn't say so, and the other way round, whether it is shared or not.</summary>
+  /// <param name="isShared">Whether it is shared.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Transparency_IsChecked(bool isShared)
+  {
+    // Arrange
+    string? shared = isShared ? TestCatalogs.Wood : null;
+    ThmAssets opaque = TestCatalogs.Data(shared, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+    using TestRepo repo = isShared ? Good() : GoodWithOwnMaterial().Repo;
+    string file = repo.Paths.MaterialOf(TestRepo.Chair, "body", shared)!.AssetFile;
+    Assert.Empty(Check(repo));
+
+    // Act, Assert: The catalog wants glass.
+    repo.SetCatalog(opaque.With((MaterialNumbers.OpacityParameter, "0.3")));
+    AssertFound(repo, true, Path.GetFileName(file), "It is opaque");
+
+    // Act, Assert: Made again it is right. It can't be damaged, and needn't be.
+    File.Delete(file);
+    if (isShared) AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood, repo.Catalog().NumbersOf(TestRepo.Wood)));
+    repo.UpdateAssets();
+    Assert.DoesNotContain(Check(repo), finding => finding.Subject.EndsWith(".sdmat"));
+
+    // Act, Assert: The catalog wants no glass any more.
+    repo.SetCatalog(opaque);
+    AssertFound(repo, true, Path.GetFileName(file), "It is transparent");
   }
 
   /// <summary>An emissive map that isn't used, or imported in a wrong way.</summary>

@@ -46,9 +46,6 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>Glossiness of glass materials.</summary>
   private const float GlassGlossiness = 0.9f;
 
-  /// <summary>Opacity of glass materials (0 = invisible, 1 = opaque).</summary>
-  private const float GlassAlpha = 0.3f;
-
   /// <summary>Opacity of translucent overlay materials (0 = invisible, 1 = opaque).</summary>
   private const float OverlayAlpha = 0.25f;
 
@@ -58,8 +55,8 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>Content manager passed to material creation.</summary>
   private readonly ContentManager _content;
 
-  /// <summary>Created materials by kind and color.</summary>
-  private readonly Dictionary<(EnMaterialKind Kind, Color Color), Material> _cache = [];
+  /// <summary>Created materials by kind, color and opacity.</summary>
+  private readonly Dictionary<(EnMaterialKind Kind, Color Color, float GlassOpacity), Material> _cache = [];
 
   /// <summary>Created textured materials by image, size, tint, wear and distance of its lines.</summary>
   private readonly Dictionary<(string File, float SizeMetres, Color Tint, WearSet? Wear, float LineSpacing), Material> _texturedCache = [];
@@ -91,13 +88,14 @@ public sealed class LevelMaterials : IDisposable
   /// </summary>
   /// <param name="kind">Material kind.</param>
   /// <param name="color">Color (sRGB).</param>
+  /// <param name="glassOpacity">Opacity of <see cref="EnMaterialKind.Glass"/>, 0 (invisible) to 1. Other kinds ignore it, so leave it out there.</param>
   /// <returns>Shared material; do not change its parameters.</returns>
-  public Material Get(EnMaterialKind kind, Color color)
+  public Material Get(EnMaterialKind kind, Color color, float glassOpacity = MaterialOpacity.Default)
   {
-    if (_cache.TryGetValue((kind, color), out Material? material)) return material;
+    if (_cache.TryGetValue((kind, color, glassOpacity), out Material? material)) return material;
 
-    material = Material.New(_graphicsDevice, CreateDescriptor(kind, color), _content);
-    _cache[(kind, color)] = material;
+    material = Material.New(_graphicsDevice, CreateDescriptor(kind, color, glassOpacity), _content);
+    _cache[(kind, color, glassOpacity)] = material;
     return material;
   }
 
@@ -236,9 +234,10 @@ public sealed class LevelMaterials : IDisposable
   /// </summary>
   /// <param name="kind">Material kind.</param>
   /// <param name="color">Color (sRGB).</param>
+  /// <param name="glassOpacity">Opacity of glass.</param>
   /// <returns>Material descriptor.</returns>
   /// <exception cref="ArgumentOutOfRangeException">Unknown kind.</exception>
-  private static MaterialDescriptor CreateDescriptor(EnMaterialKind kind, Color color)
+  private static MaterialDescriptor CreateDescriptor(EnMaterialKind kind, Color color, float glassOpacity)
   {
     MaterialAttributes attributes = kind switch
     {
@@ -273,7 +272,7 @@ public sealed class LevelMaterials : IDisposable
         SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
         Transparency = new MaterialTransparencyBlendFeature
         {
-          Alpha = new ComputeFloat(GlassAlpha),
+          Alpha = new ComputeFloat(glassOpacity),
           Tint = new ComputeColor(Color.White),
         },
       },

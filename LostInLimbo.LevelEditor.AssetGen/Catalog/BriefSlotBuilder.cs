@@ -20,11 +20,11 @@ internal sealed class BriefSlotBuilder(IReadOnlyDictionary<string, ThmAsset> ass
   private const string GlassSlot = "glass";
 
   /// <summary>
-  /// Whether a slot is glass that the editor draws itself, so that no model has it.
+  /// Whether a slot is the pane of a door, a window or a part of one.
   /// </summary>
   /// <param name="asset">Asset.</param>
   /// <param name="slot">One of its slots.</param>
-  /// <returns>True for the glass of openings and their parts. In a thing, a slot of that name is one like the others.</returns>
+  /// <returns>True for the glass of openings and their parts. In a thing, a slot of that name can be anything.</returns>
   public static bool IsGlass(ThmAsset asset, ThmMaterialSlot slot) =>
     asset.Kind is EnThmAssetKind.Opening or EnThmAssetKind.OpeningPart && slot.Slot == GlassSlot;
 
@@ -33,9 +33,9 @@ internal sealed class BriefSlotBuilder(IReadOnlyDictionary<string, ThmAsset> ass
   /// </summary>
   /// <param name="asset">Asset.</param>
   /// <param name="sharing">Keys of the other assets with the same model.</param>
-  /// <returns>Slots in the order of the catalog, without glass that the editor draws.</returns>
+  /// <returns>Slots in the order of the catalog.</returns>
   public IReadOnlyList<BriefSlot> Build(ThmAsset asset, IReadOnlyList<string> sharing) =>
-    [.. asset.MaterialSlots.Where(slot => !IsGlass(asset, slot)).Select(slot => Build(asset, slot, sharing))];
+    [.. asset.MaterialSlots.Select(slot => Build(asset, slot, sharing))];
 
   /// <summary>
   /// Describes a slot with all its materials.
@@ -46,8 +46,8 @@ internal sealed class BriefSlotBuilder(IReadOnlyDictionary<string, ThmAsset> ass
   /// <returns>Slot of the brief.</returns>
   private BriefSlot Build(ThmAsset asset, ThmMaterialSlot slot, IReadOnlyList<string> sharing)
   {
-    (string? description, string? color, string? shared, string? wear) = Look(slot.Material);
-    return new BriefSlot(slot.Slot, slot.Material, description, color, shared, wear)
+    (string? description, string? color, string? shared, string? wear, MaterialNumbers numbers) = Look(slot.Material);
+    return new BriefSlot(slot.Slot, slot.Material, description, color, shared, wear, numbers)
     {
       Replacements = Replacements(asset, slot, sharing),
       OtherModels = slot.Material == null ? [] : ModelsWith(slot.Material, AssetCatalog.Text(asset.Model)),
@@ -77,8 +77,8 @@ internal sealed class BriefSlotBuilder(IReadOnlyDictionary<string, ThmAsset> ass
     [
       .. uses.Where(use => use.Material != slot.Material).GroupBy(use => use.Material, use => use.UsedBy, StringComparer.Ordinal).Select(group =>
       {
-        (string? description, string? color, string? shared, string? wear) = Look(group.Key);
-        return new BriefReplacement(group.Key, [.. group], description, color, shared, wear);
+        (string? description, string? color, string? shared, string? wear, MaterialNumbers numbers) = Look(group.Key);
+        return new BriefReplacement(group.Key, [.. group], description, color, shared, wear, numbers);
       }),
     ];
   }
@@ -115,9 +115,10 @@ internal sealed class BriefSlotBuilder(IReadOnlyDictionary<string, ThmAsset> ass
   /// Tells how a material looks.
   /// </summary>
   /// <param name="key">Its key; null for none.</param>
-  /// <returns>Description, color, id of the shared Stride material and way to wear out; null where the catalog doesn't say.</returns>
-  private (string? Description, string? Color, string? Shared, string? Wear) Look(string? key) =>
+  /// <returns>Description, color, id of the shared Stride material, way to wear out, and numbers; null where the catalog doesn't say.</returns>
+  private (string? Description, string? Color, string? Shared, string? Wear, MaterialNumbers Numbers) Look(string? key) =>
     key != null && materials.TryGetValue(key, out ThmMaterial? material)
-      ? (AssetCatalog.Text(material.Description), AssetCatalog.Text(material.Params.GetValueOrDefault(ColorParameter)), AssetCatalog.Shared(material), AssetCatalog.Wear(material))
-      : (null, null, null, null);
+      ? (AssetCatalog.Text(material.Description), AssetCatalog.Text(material.Params.GetValueOrDefault(ColorParameter)), AssetCatalog.Shared(material), AssetCatalog.Wear(material),
+         MaterialNumbers.Read(material).Numbers)
+      : (null, null, null, null, MaterialNumbers.None);
 }

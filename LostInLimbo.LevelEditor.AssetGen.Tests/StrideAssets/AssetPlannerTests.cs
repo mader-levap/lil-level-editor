@@ -1,5 +1,7 @@
+using LostInLimbo.LevelEditor.AssetGen.Catalog;
 using LostInLimbo.LevelEditor.AssetGen.Repo;
 using LostInLimbo.LevelEditor.AssetGen.StrideAssets;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Tests.StrideAssets;
 
@@ -16,13 +18,20 @@ public class AssetPlannerTests
 
   /// <summary>A shared material, with a texture if there is an image.</summary>
   /// <param name="repo">Repository.</param>
-  private static void CreateWood(TestRepo repo) => AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood));
+  private static void CreateWood(TestRepo repo) => AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood, repo.Catalog().NumbersOf(TestRepo.Wood)));
 
   /// <summary>Replaces the slots of the chair in the catalog.</summary>
   /// <param name="repo">Repository.</param>
   /// <param name="slots">Slots.</param>
   private static void SetSlots(TestRepo repo, params string[] slots) =>
     repo.SetCatalog(TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset(slots))));
+
+  /// <summary>
+  /// Reads a file without its line breaks and indentation.
+  /// </summary>
+  /// <param name="path">Path.</param>
+  /// <returns>Its words, with one space between them.</returns>
+  private static string Squeezed(string path) => string.Join(' ', File.ReadAllText(path).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
   /// <summary>
   /// The lines about slots in a model asset, each slot as one text with its id.
@@ -255,6 +264,45 @@ public class AssetPlannerTests
     // Assert
     Assert.Equal((place.AssetFile, "gets wear and corruption"), (change.File, change.What));
     Assert.Equal(expected, File.ReadAllText(place.AssetFile));
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>
+  /// A material with an opacity in the catalog is transparent, with the numbers of the catalog. It can't be damaged, also not when it is
+  /// completed later. The slots that get it cast no shadow, others do.
+  /// </summary>
+  /// <param name="isNewModel">Whether the model gets its asset after the material.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Plan_MaterialWithOpacity_IsGlass(bool isNewModel)
+  {
+    // Arrange
+    ThmAsset chair = TestCatalogs.ChairAsset("frame", "glass");
+    ThmAssets data = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, chair with { MaterialSlots = [chair.MaterialSlots[0] with { Material = "test.metal" }, chair.MaterialSlots[1]] }))
+      .With((MaterialNumbers.OpacityParameter, "0.85"), (MaterialNumbers.RoughnessParameter, "0.6"));
+    data = data with { Materials = new Dictionary<string, ThmMaterial>(data.Materials) { ["test.metal"] = new() } };
+    using var repo = new TestRepo(data);
+    MaterialPlace place = repo.Paths.SharedMaterial(TestRepo.Wood);
+    repo.ExportChair("frame", "glass");
+    if (!isNewModel) repo.UpdateAssets();
+
+    // Act
+    CreateWood(repo);
+    repo.UpdateAssets();
+
+    // Assert: The material.
+    string text = Squeezed(place.AssetFile);
+    Assert.Contains("Transparency: !MaterialTransparencyBlendFeature Alpha: !ComputeFloat Value: 0.85 Tint: !ComputeColor Value: {R: 1.0, G: 1.0, B: 1.0, A: 1.0}", text);
+    Assert.Contains("GlossinessMap: !ComputeFloat Value: 0.4 ", text);
+    Assert.DoesNotContain(WearLine, text);
+    MaterialAssetInfo info = AssetReader.ReadMaterial(place.AssetFile);
+    Assert.Equal((true, true, false), (info.IsTransparent, info.IsTintable, info.LacksWear));
+
+    // Assert: The slots.
+    string[] slots = Squeezed(repo.Paths.AssetFile(TestRepo.Chair)).Split("Name: ")[1..];
+    Assert.Equal(["frame", "glass"], slots.Select(slot => slot.Split(' ')[0]));
+    Assert.Equal([false, true], slots.Select(slot => slot.Contains("IsShadowCaster: false")));
     Assert.Empty(repo.PlanAssets());
   }
 
@@ -577,7 +625,7 @@ public class AssetPlannerTests
     CreateWood(repo);
 
     // Act, Assert
-    Assert.Throws<AssetGenException>(() => new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood));
+    Assert.Throws<AssetGenException>(() => new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood, MaterialNumbers.None));
   }
 
   /// <summary>

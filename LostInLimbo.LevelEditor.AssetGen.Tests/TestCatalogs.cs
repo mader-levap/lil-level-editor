@@ -36,6 +36,20 @@ internal static class TestCatalogs
   };
 
   /// <summary>
+  /// Gives the material <c>test.wood</c> further parameters.
+  /// </summary>
+  /// <param name="data">Data.</param>
+  /// <param name="parameters">Names and values.</param>
+  /// <returns>Changed data.</returns>
+  public static ThmAssets With(this ThmAssets data, params (string Name, string Value)[] parameters)
+  {
+    ThmMaterial wood = data.Materials["test.wood"];
+    var all = new Dictionary<string, string>(wood.Params);
+    foreach ((string name, string value) in parameters) all[name] = value;
+    return data with { Materials = new Dictionary<string, ThmMaterial>(data.Materials) { ["test.wood"] = wood with { Params = all } } };
+  }
+
+  /// <summary>
   /// Data with the material <c>test.wood</c>.
   /// </summary>
   /// <param name="shared">Id of its shared material; null for none.</param>

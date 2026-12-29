@@ -153,11 +153,18 @@ def add_materials(brief):
             continue
         material = bpy.data.materials.new(slot["name"])
         material.use_fake_user = True  # Blender doesn't save what nothing uses.
-        color = parse_color(slot["color"])
+        color = slot_color(slot)
         material.diffuse_color = color
         shader = material.node_tree.nodes.get("Principled BSDF") if material.node_tree else None
         if shader is not None:
             shader.inputs["Base Color"].default_value = color
+            shader.inputs["Alpha"].default_value = color[3]
+
+
+def slot_color(slot):
+    """The color of a slot in the catalog; its alpha is the opacity."""
+    opacity = slot["numbers"]["opacity"]
+    return parse_color(slot["color"])[:3] + (1.0 if opacity is None else opacity,)
 
 
 def parse_color(text):

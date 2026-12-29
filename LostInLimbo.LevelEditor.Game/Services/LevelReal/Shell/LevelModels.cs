@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core.Mathematics;
 using Stride.Core.Serialization.Contents;
@@ -44,8 +45,8 @@ public sealed class LevelModels(ContentManager content, WearMaterials wear) : IL
     if (Load(_materials, url) is not { } material) return null;
     if (_tinted.TryGetValue((url, tint, wear), out Material? copy)) return copy;
     copy = Tint(material, tint);
-    // One without a WearFeature has no use for these parameters; the asset tool reports it.
-    _wear.Add(copy, wear, isWorldTiled: false);
+    // Glass can't be damaged. An opaque one without a WearFeature has no use for these parameters; the asset tool reports it.
+    if (!copy.Passes.Any(pass => pass.HasTransparency)) _wear.Add(copy, wear, isWorldTiled: false);
     return _tinted[(url, tint, wear)] = copy;
   }
 

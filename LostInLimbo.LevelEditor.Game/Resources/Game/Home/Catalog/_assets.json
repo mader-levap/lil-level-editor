@@ -317,9 +317,14 @@
       "params": { "color": "#6A472C", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
     },
     "home.mat.glass": {
-      "description": "Clear window glass with a light tint, mostly transparent, clean.",
+      "description": "Clear window glass with a light tint, mostly transparent, clean. Perfectly even, so it has no images.",
       "tags": ["o.home"],
-      "params": { "color": "#A0C8EB" }
+      "params": { "color": "#A0C8EB", "material": "glass/clear", "opacity": "0.3", "roughness": "0.1" }
+    },
+    "home.mat.glass.frosted": {
+      "description": "Frosted window glass of a bathroom: whitish and matt, lets light through but nearly hides what is behind it. Perfectly even, so it has no images.",
+      "tags": ["o.home"],
+      "params": { "color": "#E3EAEC", "material": "glass/frosted", "opacity": "0.85", "roughness": "0.6" }
     },
     "home.mat.sill.white": {
       "description": "Inner window sill of white laminate, satin, with a very fine, even grain.",
@@ -994,7 +999,7 @@
     },
     "home.window.small": {
       "kind": "Opening",
-      "description": "Fixed frame of a small square window for places where no larger one fits. Its one casement with frosted glass tilts. Casement and handle are assets of their own.",
+      "description": "Fixed frame of a small square window for places where no larger one fits. Its one casement tilts. Casement and handle are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.small"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
@@ -1058,7 +1063,7 @@
       "description": "Casement of the window under the ceiling, tilted inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The hinges are along its lower edge, and the origin is at their -X end. The handle is an asset of its own.",
       "tags": ["o.home", "t.window.leaf", "g.tilt"],
       "box": { "min": [0, 0, 0], "max": [1.2, 0.035, 0.35] },
-      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.frosted" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],

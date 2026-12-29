@@ -148,24 +148,46 @@ public sealed class ModelLookTests
   }
 
   /// <summary>
-  /// Glass is no slot of the model of a window or casement, since the editor draws it. A thing's model keeps a slot of that name.
+  /// Glass is a slot like the others. That of a window or casement is transparent also when its material doesn't say so; in a thing, a
+  /// slot of that name can be anything.
   /// </summary>
   [Fact]
-  public void TryRead_Glass_IsNoSlotOfWindows()
+  public void TryRead_Glass_IsSlotAndTransparentInWindows()
   {
     // Arrange
     ThmCatalog catalog = TestCatalogs.Surfaces();
     ThmMaterialSlot[] slots = [TestCatalogs.Fixed("glass", TestCatalogs.Wallpaper), TestCatalogs.Fixed("frame", TestCatalogs.Concrete)];
 
-    foreach ((string key, int expected) in new[] { (TestCatalogs.WindowKey, 1), (TestCatalogs.CasementKey, 1), (TestCatalogs.ChairKey, 2) })
+    foreach ((string key, bool isGlass) in new[] { (TestCatalogs.WindowKey, true), (TestCatalogs.CasementKey, true), (TestCatalogs.ChairKey, false) })
     {
       // Act
       ModelLook look = Read(catalog, catalog.Assets.Assets[key] with { Model = ModelId, MaterialSlots = slots });
 
-      // Assert: The frame is there in every case.
-      Assert.Equal(expected, look.Slots.Count);
-      Assert.Equal(new Color(0x64, 0x6E, 0x78), look.Slots[^1].Color);
+      // Assert
+      Assert.Equal(2, look.Slots.Count);
+      Assert.Equal(isGlass ? (EnMaterialKind.Glass, MaterialOpacity.Default) : (EnMaterialKind.Standard, (float?)null), (look.Slots[0].FlatKind, look.Slots[0].Opacity));
+      Assert.Equal((EnMaterialKind.Standard, (float?)null, new Color(0x64, 0x6E, 0x78)), (look.Slots[1].FlatKind, look.Slots[1].Opacity, look.Slots[1].Color));
     }
+  }
+
+  /// <summary>
+  /// A material with an opacity is transparent in any model, unless it glows. A wrong number is told, and the model is used all the same.
+  /// </summary>
+  [Fact]
+  public void TryRead_Opacity_MakesTransparent()
+  {
+    // Arrange
+    ThmCatalog right = TestCatalogs.WithParams(TestCatalogs.Wood, (MaterialOpacity.OpacityParameter, "0.85"));
+    ThmCatalog wrong = TestCatalogs.WithParams(TestCatalogs.Wood, (MaterialOpacity.OpacityParameter, "0,85"));
+
+    // Act
+    ModelSlotLook glass = Read(right, Chair(right)).Slots[0], glowing = Read(right, Chair(right), givesLight: true).Slots[0], told = Read(wrong, Chair(wrong)).Slots[0];
+
+    // Assert
+    Assert.Equal((EnMaterialKind.Glass, 0.85f, (string?)null), (glass.FlatKind, glass.Opacity, glass.OpacityProblem));
+    Assert.Equal(EnMaterialKind.Emissive, glowing.FlatKind);
+    Assert.Equal((EnMaterialKind.Glass, MaterialOpacity.Default), (told.FlatKind, told.Opacity));
+    Assert.Contains("0,85", told.OpacityProblem);
   }
 
   /// <summary>

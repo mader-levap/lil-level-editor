@@ -318,29 +318,37 @@ public sealed class AdvPlaceholderModelTests
   }
 
   /// <summary>
-  /// The frame of a window or casement is a model without glass, and the editor adds the pane, which needs a unit mesh.
+  /// The model of a window or casement has its own glass, with its shared material. The editor adds no pane, for which it would need a
+  /// unit mesh.
   /// </summary>
   /// <param name="windowKey">Asset of the window.</param>
   /// <param name="part">Number of the piece with glass.</param>
   [Theory]
   [InlineData(TestCatalogs.WindowKey, 0)]
   [InlineData(TestCatalogs.CasementWindowKey, 1)]
-  public void RealizePiece_GlazedModel_SpawnsItAndAsksForThePane(string windowKey, int part)
+  public void RealizePiece_GlazedModel_HasItsOwnPane(string windowKey, int part)
   {
     // Arrange
     var windows = new OpeningMap();
     int index = windows.AddOpening(windowKey, new LilPoint(0, 0, 0)).Pieces[part];
     string key = windows.KeyOf(index);
-    Model model = AddModel(slots: 1);
+    Model model = AddModel(slots: 2);
     model.BoundingBox = new BoundingBox(new Vector3(0, 0, -0.03f), new Vector3(0.9f, 0.9f, 0));
+    // Its first slot is the glass.
+    ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Wallpaper, ("color", "#A0C8EB"), (ModelLook.MaterialParameter, "glass/clear"), (MaterialOpacity.OpacityParameter, "0.3"));
+    var glass = new Material();
+    _models.Materials[("Game/AdvPlaceholder/Materials/glass/clear/clear", new Color(0xA0, 0xC8, 0xEB), null)] = glass;
 
     // Act
-    var exception = Assert.Throws<InvalidOperationException>(
-      () => _realizer.RealizePiece(Context(WithModel(key), windows.Map), windows.Map, index, windows.Map.Pieces[index], key));
+    PieceRealization result = _realizer.RealizePiece(Context(WithModel(key, catalog), windows.Map), windows.Map, index, windows.Map.Pieces[index], key);
 
     // Assert
-    Assert.Equal(Spawned, exception.Message);
-    Assert.Same(model, Assert.Single(_chunk.GetChildren()).Get<ModelComponent>().Model);
+    Assert.Equal(EnPieceOutcome.Drawn, result.Outcome);
+    Entity entity = Assert.Single(_chunk.GetChildren());
+    Assert.Empty(entity.GetChildren());
+    ModelComponent component = entity.Get<ModelComponent>();
+    Assert.Same(model, component.Model);
+    Assert.Same(glass, Assert.Single(component.Materials).Value);
     Assert.Empty(_warnings);
   }
 

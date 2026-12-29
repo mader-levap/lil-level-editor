@@ -60,7 +60,8 @@ Only an entry that names a `model`. When it is missing, look at the description 
 
 **Windows** consist of several models, one for each size in the catalog:
 
-- **Glass is never modelled.** The editor draws a flat pane for the slot `glass` of an opening or its part, and `brief` leaves that slot out. Leave a hole, and let the bars around it hide the edges of the pane.
+- **Glass is part of the model**, on whatever has the slot `glass`: the casement, or the frame where the pane is fixed. It is a flat pane of two faces, 4 mm apart, without faces at its edges. It lies in the middle of the depth, and its edges end 1 cm inside the bars around it.
+- **Windows that are joined to a row** (`parts`) have no board at the joint. Pane and boards end there exactly at the edge of the box, or a seam shows. The grain of the boards starts at the joint, so that it runs on into the next part.
 - **What opens is a part of its own** (casement, tag `t.window.leaf`), with its pivot at the hinge, and so is its handle. A casement stays in the outer half of the frame, and its edges narrow a little toward the front. So it doesn't cut into the frame when it opens inwards.
 - **An inner sill** is stretched along Y to the thickness of the wall (`Through`, `stretch: "Y"`). Give it its real proportions for a wall of 0.3 m.
 - All of them are made by one script, `Art/Common/window_parts.py`, from the sizes in the catalog. A new size needs an entry there, `new`, a run of the script and `export`.
@@ -78,7 +79,7 @@ Only an entry that names a `model`. When it is missing, look at the description 
 - **The plates behind the handle** (backplates, or escutcheons) belong to the handle, one on each face of the leaf, and so does what is on them: keyhole, lock knob, slotted disc. A plate lies flat on the leaf, without a gap, so the leaf has to be flat there. A keyhole is a shallow hole in the plate with a dark bottom, which has a slot of its own. If the description mentions no plate, don't add one.
 - **Mirrored twins** need a leaf and a handle of their own, with the box on the other side of the pivot (-X). Seen from the front (+Y), the hinges are on the right, and on the left for the twin. Mirror the shape, but not the texture coordinates.
 - **A door with two leaves** has two leaves as parts, each with its own pivot.
-- **Glass** in a leaf follows the rule for windows: leave a hole.
+- **Glass** in a leaf follows the rule for windows: a flat pane that is part of the model, with the slot `glass`.
 - Frame, lining and leaf usually have the same material and the same variants. So it has to be a shared one, or they won't match.
 
 ## Choosing materials
@@ -96,6 +97,13 @@ Decide this for each slot before modelling, because texture coordinates depend o
 - `pattern` works only on walls and floors. On models it does nothing.
 
 Making a shared material: put the images into its folder in `Resources/`, run `material <material id>`, set `material` in the catalog, and `wear` if one fits (see "How a material wears out"), then run `assets`. In this order, because `check` reports a catalog that names a missing material as an error.
+
+**Glass and other transparent materials** need no images, only numbers in the `params` of the catalog. Here `material` and these numbers have to be in the catalog before you run the command `material`, because it reads them from there:
+
+- `opacity` says how little shows through, from 0 to 1: 0.3 for clear glass, 0.85 for frosted glass. A material that has it is transparent, casts no shadow and can't be damaged.
+- `roughness` is one number from 0 (mirror) to 1, for an even surface without a roughness image. It works for opaque materials too.
+- Materials that share one Stride material can only differ in `color`. Glass with another opacity needs a shared material of its own, such as `glass/clear` and `glass/frosted`.
+- `check` reports wrong numbers, and a material that is transparent although the catalog doesn't say so, or the other way round.
 
 ## Wear and degeneration
 

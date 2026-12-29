@@ -11,7 +11,8 @@ namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
 /// <param name="Color">Its color as in the catalog, <c>#RRGGBB</c>; null when it has none.</param>
 /// <param name="Shared">Id of its shared Stride material; null when it names none.</param>
 /// <param name="Wear">How it wears out, by name; null when it names no way, so that it stays new.</param>
-public sealed record BriefSlot(string Name, string? Material, string? Description, string? Color, string? Shared, string? Wear)
+/// <param name="Numbers">Its opacity and roughness, as far as the catalog has them.</param>
+public sealed record BriefSlot(string Name, string? Material, string? Description, string? Color, string? Shared, string? Wear, MaterialNumbers Numbers)
 {
   /// <summary>Other materials the slot can have, in the order of the looks.</summary>
   public IReadOnlyList<BriefReplacement> Replacements { get; init; } = [];

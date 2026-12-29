@@ -10,4 +10,9 @@ Materials:
         Name: frame
         MaterialInstance:
             Material: 81217826-8263-4901-8134-9da5ced5da77:Game/AdvPlaceholder/Materials/wood/painted/painted
+    c52f27eba90ee8124b46e1da8059b1d1:
+        Name: glass
+        MaterialInstance:
+            Material: badba786-17a1-4d8b-b433-988df6f04807:Game/AdvPlaceholder/Materials/glass/clear/clear
+            IsShadowCaster: false
 Modifiers: {}

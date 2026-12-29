@@ -319,7 +319,7 @@ public sealed class AdvPlaceholderRealizerTests
   }
 
   /// <summary>
-  /// The glass of a window isn't made of rectangles: it is spawned at once.
+  /// The glass of a window without a model isn't made of rectangles: it is spawned at once.
   /// </summary>
   [Fact]
   public void RealizePiece_Window_SpawnsItsGlass()
@@ -331,6 +331,34 @@ public sealed class AdvPlaceholderRealizerTests
     // Act + Assert: Asked to spawn at once.
     Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(
       () => _realizer.RealizePiece(ThrowingContext(map: windows.Map), windows.Map, index, windows.Map.Pieces[index], TestCatalogs.WindowKey)).Message);
+  }
+
+  /// <summary>
+  /// A wrong opacity of glass is told once for the level shown, and keeps no window from being drawn.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_WrongOpacity_IsToldOnce()
+  {
+    // Arrange
+    var windows = new OpeningMap();
+    int index = windows.AddOpening(TestCatalogs.WindowKey, new LilPoint(0, 0, 0)).Pieces[0];
+    ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Wallpaper, (MaterialOpacity.OpacityParameter, "much"));
+    var warnings = new List<string>();
+    void Draw()
+    {
+      var context = new RealizerContext(
+        () => new Entity(), () => throw new InvalidOperationException(Spawned), () => throw new InvalidOperationException(Spawned), () => new NoModels(), catalog,
+        new Lazy<OpeningPieceIndex>(() => new OpeningPieceIndex(windows.Map, catalog)), warnings.Add);
+      Assert.Equal(Spawned, Assert.Throws<InvalidOperationException>(
+        () => _realizer.RealizePiece(context, windows.Map, index, windows.Map.Pieces[index], TestCatalogs.WindowKey)).Message);
+    }
+
+    // Act: Two layers.
+    Draw();
+    Draw();
+
+    // Assert
+    Assert.Contains("'much'", Assert.Single(warnings));
   }
 
   /// <summary>

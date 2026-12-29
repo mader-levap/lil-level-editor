@@ -44,7 +44,7 @@ public static class OpeningPieceReader
   public const string GlassSlot = "glass";
 
   /// <summary>
-  /// Whether a slot is the glass of a door, window or part of one. The editor draws it as a pane, so it is no slot of the model.
+  /// Whether a slot is the glass of a door, window or part of one: a pane, and transparent whatever its material says.
   /// </summary>
   /// <param name="asset">The asset.</param>
   /// <param name="slot">One of its slots.</param>

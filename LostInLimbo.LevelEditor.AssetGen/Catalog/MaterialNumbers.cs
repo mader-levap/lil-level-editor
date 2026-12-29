@@ -1,0 +1,44 @@
+using System.Collections.Generic;
+using System.Globalization;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+
+namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
+
+/// <summary>
+/// What the catalog says about a material in numbers, because no image can say it.
+/// </summary>
+/// <param name="Opacity">How little shows through, 0 to 1; null for an opaque material. The editor reads it too, in <c>MaterialOpacity</c>.</param>
+/// <param name="Roughness">Roughness of an even surface that has no image for it, 0 (mirror) to 1; null when it doesn't say.</param>
+public sealed record MaterialNumbers(float? Opacity, float? Roughness)
+{
+  /// <summary>Parameter of a material with its opacity. A material that has it is transparent.</summary>
+  public const string OpacityParameter = "opacity";
+
+  /// <summary>Parameter of a material with its roughness.</summary>
+  public const string RoughnessParameter = "roughness";
+
+  /// <summary>Numbers of an opaque material that says nothing.</summary>
+  public static MaterialNumbers None { get; } = new(null, null);
+
+  /// <summary>Whether something shows through.</summary>
+  public bool IsTransparent => Opacity != null;
+
+  /// <summary>
+  /// Reads the numbers of a material.
+  /// </summary>
+  /// <param name="material">Material of the catalog.</param>
+  /// <returns>Numbers, null where one is missing or wrong; and what is wrong.</returns>
+  internal static (MaterialNumbers Numbers, IReadOnlyList<string> Problems) Read(ThmMaterial material)
+  {
+    var problems = new List<string>();
+    return (new MaterialNumbers(Number(OpacityParameter), Number(RoughnessParameter)), problems);
+
+    float? Number(string parameter)
+    {
+      if (!material.Params.TryGetValue(parameter, out string? text)) return null;
+      if (float.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out float number) && number is >= 0f and <= 1f) return number;
+      problems.Add($"the {parameter} \"{text}\" is no number from 0 to 1.");
+      return null;
+    }
+  }
+}

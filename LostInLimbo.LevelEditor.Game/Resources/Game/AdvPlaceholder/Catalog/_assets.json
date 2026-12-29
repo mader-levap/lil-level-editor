@@ -226,12 +226,15 @@
       }
     },
     "debug.mat.glass": {
-      "description": "Clear, smooth window glass with a light tint, mostly transparent. No dirt or scratches.",
+      "description": "Clear, smooth window glass with a light tint, mostly transparent. No dirt or scratches. Perfectly even, so it has no images.",
       "tags": [
         "o.debug"
       ],
       "params": {
-        "color": "#A0C8EB"
+        "color": "#A0C8EB",
+        "material": "glass/clear",
+        "opacity": "0.3",
+        "roughness": "0.1"
       }
     },
     "debug.mat.ladder": {

@@ -1,3 +1,4 @@
+using System;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using Stride.Assets.Textures;
 using Stride.Core.Mathematics;
@@ -23,8 +24,11 @@ public static class SurfaceMaps
   /// <summary>Metalness without a map.</summary>
   private const float Metalness = 0f;
 
-  /// <summary>Glossiness without a roughness map, 0 (rough) to 1 (mirror).</summary>
-  private const float Glossiness = 0.3f;
+  /// <summary>Roughness without a map or a number of the catalog, 0 (mirror) to 1.</summary>
+  private const float Roughness = 0.7f;
+
+  /// <summary>Digits of a glossiness that is worked out, so that no rounding error gets into the file.</summary>
+  private const int GlossinessDigits = 4;
 
   /// <summary>How much occlusion also dims lamps and the sun. The normal map shades what faces away from them.</summary>
   private const float DirectOcclusion = 0f;
@@ -80,9 +84,10 @@ public static class SurfaceMaps
   /// Makes the roughness of a material.
   /// </summary>
   /// <param name="roughness">Roughness map; null for none.</param>
+  /// <param name="number">Roughness without a map; null for that of an ordinary, rather matt surface.</param>
   /// <returns>Feature; without a map it has a number, as glossiness.</returns>
-  public static IMaterialMicroSurfaceFeature CreateMicroSurface(Texture? roughness) => roughness == null
-    ? new MaterialGlossinessMapFeature(new ComputeFloat(Glossiness))
+  public static IMaterialMicroSurfaceFeature CreateMicroSurface(Texture? roughness, float? number = null) => roughness == null
+    ? new MaterialGlossinessMapFeature(new ComputeFloat(MathF.Round(1f - (number ?? Roughness), GlossinessDigits)))
     // Stride wants glossiness, the opposite of roughness.
     : new MaterialGlossinessMapFeature(Values(roughness)) { Invert = true };
 
@@ -105,6 +110,14 @@ public static class SurfaceMaps
   /// <returns>Feature.</returns>
   public static IMaterialEmissiveFeature CreateGlow(Texture emissive) =>
     new MaterialEmissiveMapFeature(new ComputeTextureColor(emissive)) { Intensity = new ComputeFloat(EmissiveIntensity) };
+
+  /// <summary>
+  /// Makes a material transparent, in the same way as the glass that the editor draws on simple shapes. Reflections stay as strong as they are.
+  /// </summary>
+  /// <param name="opacity">How little shows through, 0 to 1.</param>
+  /// <returns>Feature.</returns>
+  public static IMaterialTransparencyFeature CreateTransparency(float opacity) =>
+    new MaterialTransparencyBlendFeature { Alpha = new ComputeFloat(opacity), Tint = new ComputeColor(Color4.White) };
 
   /// <summary>
   /// Whether a material has a specular map.

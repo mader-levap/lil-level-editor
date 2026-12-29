@@ -1,0 +1,18 @@
+!Model
+Id: bc135f1d-3213-4a40-b839-3f59b9fdc452
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/windows/home/high_casement/high_casement.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    d97d935bd64ec7c098e786c6fad593a6:
+        Name: frame
+        MaterialInstance:
+            Material: 5a93504b-4975-4f03-ba28-ec99a3049342:Game/Home/Materials/wood/painted/painted
+    e987d5b78307bedf960cc40b2a994849:
+        Name: glass
+        MaterialInstance:
+            Material: f277717e-ea3a-41e8-bcee-61c91ba7f262:Game/Home/Materials/glass/frosted/frosted
+            IsShadowCaster: false
+Modifiers: {}

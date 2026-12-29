@@ -54,8 +54,9 @@ public sealed class AssetCatalog
     {
       throw new AssetGenException($"The catalog of {theme} has two keys that differ only in case.", exception);
     }
-    (Models, Problems) = FindModels();
+    (Models, IReadOnlyList<string> problems) = FindModels();
     SharedMaterials = FindSharedMaterials();
+    Problems = [.. problems, .. FindWrongNumbers()];
     Wears =
     [
       .. _materials.Select(entry => (entry.Key, Name: Wear(entry.Value))).Where(entry => entry.Name != null)
@@ -79,7 +80,7 @@ public sealed class AssetCatalog
   /// <summary>Ways to wear out that materials name, sorted, with the keys of those materials.</summary>
   public IReadOnlyList<(string Name, IReadOnlyList<string> Keys)> Wears { get; }
 
-  /// <summary>Models and materials that aren't written like ids.</summary>
+  /// <summary>Models and materials that aren't written like ids, and wrong numbers of materials.</summary>
   public IReadOnlyList<string> Problems { get; }
 
   /// <summary>
@@ -130,6 +131,27 @@ public sealed class AssetCatalog
     ArgumentNullException.ThrowIfNull(id);
     return Models.FirstOrDefault(model => model.Location.Id == id)
       ?? throw new AssetGenException($"No asset in the catalog of {Theme} has the model \"{id}\".");
+  }
+
+  /// <summary>
+  /// Tells what the catalog says about a shared material in numbers.
+  /// </summary>
+  /// <param name="material">Shared material.</param>
+  /// <returns>Numbers of the first material that names it; none when no material does.</returns>
+  public MaterialNumbers NumbersOf(AssetLocation material) =>
+    SharedMaterials.Where(entry => entry.Location == material).Select(entry => MaterialNumbers.Read(_materials[entry.Keys[0]]).Numbers).FirstOrDefault() ?? MaterialNumbers.None;
+
+  /// <summary>
+  /// Finds opacity and roughness that are no numbers, or that differ although the Stride material is the same: only the color can.
+  /// </summary>
+  /// <returns>Problems.</returns>
+  private IEnumerable<string> FindWrongNumbers()
+  {
+    foreach (string key in _materials.Keys.Order(StringComparer.Ordinal))
+      foreach (string problem in MaterialNumbers.Read(_materials[key]).Problems) yield return $"materials/{key}: {problem}";
+    foreach ((AssetLocation location, IReadOnlyList<string> keys) in SharedMaterials)
+      if (keys.Select(key => MaterialNumbers.Read(_materials[key]).Numbers).Distinct().Count() > 1)
+        yield return $"{string.Join(", ", keys)} name the same material \"{location.Id}\", but have different numbers for {MaterialNumbers.OpacityParameter} or {MaterialNumbers.RoughnessParameter}.";
   }
 
   /// <summary>

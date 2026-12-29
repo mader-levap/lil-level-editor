@@ -133,22 +133,6 @@ public sealed class RealizerContext
     => LevelEntities.SpawnMesh(parent, name, mesh, halfExtent, box, material, ref _bounds);
 
   /// <summary>
-  /// Spawns one of the shared unit meshes on an entity that has a place of its own in the level, and moves along with it.
-  /// <see cref="Bounds"/> stays as it is, so the mesh has to lie within what the parent draws.
-  /// </summary>
-  /// <param name="parent">Parent entity.</param>
-  /// <param name="name">Entity name.</param>
-  /// <param name="mesh">Shared unit model, centered on its origin.</param>
-  /// <param name="box">Placement in the parent's own frame, Stride axes.</param>
-  /// <param name="material">Material of this entity (slot 0).</param>
-  /// <returns>The spawned entity.</returns>
-  public Entity SpawnAttachedMesh(Entity parent, string name, Model mesh, LevelBox box, Material material)
-  {
-    BoundingBox inParent = BoundingBox.Empty;
-    return LevelEntities.SpawnMesh(parent, name, mesh, LevelEntities.UnitHalfExtent, box, material, ref inParent);
-  }
-
-  /// <summary>
   /// Spawns a box from the shared unit cube and grows <see cref="Bounds"/>.
   /// </summary>
   /// <param name="parent">Parent entity.</param>

@@ -18,7 +18,7 @@ public sealed class MaterialCommand : ICommand
   public string Usage => "<material id>";
 
   /// <inheritdoc/>
-  public string Description => "Creates a shared material that the editor can tint, with the texture <name>_color.png if there is one.";
+  public string Description => "Creates a shared material that the editor can tint, with the texture <name>_color.png if there is one; transparent if the catalog gives it an opacity.";
 
   /// <inheritdoc/>
   public int MinArguments => 1;
@@ -35,7 +35,7 @@ public sealed class MaterialCommand : ICommand
     AssetCatalog catalog = context.Catalog();
     var material = new AssetLocation(catalog.Theme, EnAssetGroup.Materials, line.Arguments[0]);
     var planner = new AssetPlanner(context.Paths);
-    context.Apply(planner.PlanMaterial(material));
+    context.Apply(planner.PlanMaterial(material, catalog.NumbersOf(material)));
     if (catalog.SharedMaterials.Any(entry => entry.Location == material)) context.Apply(planner.Plan([], [material]));
     else context.Output.WriteLine($"No material of the catalog names it yet: set the parameter \"{AssetCatalog.SharedMaterialParameter}\" to \"{material.Id}\", then run \"assets\".");
     return true;

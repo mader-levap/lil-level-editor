@@ -282,49 +282,46 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <param name="key">Piece key.</param>
   /// <param name="piece">The piece.</param>
   /// <param name="shape">Its shape.</param>
-  private static void SpawnShape(RealizerContext context, string key, LilPiece piece, PieceShape shape)
+  private void SpawnShape(RealizerContext context, string key, LilPiece piece, PieceShape shape)
   {
     var entity = new Entity(NameOf(key, piece));
     for (int index = 0; index < shape.Boxes.Count; index++)
     {
       context.SpawnBox(entity, $"Box {index}", shape.Boxes[index].ToStride(piece), MaterialOf(context, shape.Boxes[index].Material));
     }
-    if (shape.Glass != null) SpawnGlass(context, entity, "Glass", piece, shape.Glass);
+    if (shape.Glass != null) SpawnGlass(context, entity, "Glass", piece, shape.Glass, Report);
     context.LayerEntity.AddChild(entity);
   }
 
   /// <summary>
-  /// Spawns a pane of glass, in the color of its material.
+  /// Spawns a pane of glass, in the color and with the opacity of its material. Only for simple shapes: a model has its own.
   /// </summary>
   /// <param name="context">The layer's context.</param>
   /// <param name="parent">Receives the glass.</param>
   /// <param name="name">Name of its entity.</param>
   /// <param name="piece">The piece it belongs to.</param>
   /// <param name="glass">Its box.</param>
-  internal static void SpawnGlass(RealizerContext context, Entity parent, string name, LilPiece piece, ShapeBox glass)
+  /// <param name="report">Gets what is wrong with its material; has to avoid repeating it.</param>
+  internal static void SpawnGlass(RealizerContext context, Entity parent, string name, LilPiece piece, ShapeBox glass, Action<RealizerContext, string> report)
   {
+    (float? opacity, string? problem) = MaterialOpacity.Of(context.Catalog, glass.Material);
+    if (problem != null) report(context, problem);
+    Material material = context.Materials.Get(EnMaterialKind.Glass, MaterialColors.Of(context.Catalog, glass.Material), opacity ?? MaterialOpacity.Default);
     // A flat two-sided pane (not a cube): no end faces, so the panes of a wide window meet without a seam.
     // The glass box's across-plane axis is Stride local Z, the pane's normal.
-    Entity entity = context.SpawnMesh(parent, name, context.Meshes.UnitPane, LevelEntities.UnitHalfExtent, glass.ToStride(piece), GlassOf(context, glass));
+    Entity entity = context.SpawnMesh(parent, name, context.Meshes.UnitPane, LevelEntities.UnitHalfExtent, glass.ToStride(piece), material);
     entity.Get<ModelComponent>().IsShadowCaster = false;
   }
 
   /// <summary>
-  /// Spawns a pane of glass on the entity of its piece's model, so that it moves along with a casement.
+  /// Logs a problem, once for the level shown.
   /// </summary>
   /// <param name="context">The layer's context.</param>
-  /// <param name="model">Entity of the model, with the position, rotation and scale of the piece.</param>
-  /// <param name="piece">The piece.</param>
-  /// <param name="glass">Its box.</param>
-  internal static void SpawnGlassOn(RealizerContext context, Entity model, LilPiece piece, ShapeBox glass)
+  /// <param name="problem">The problem.</param>
+  private void Report(RealizerContext context, string problem)
   {
-    Entity entity = context.SpawnAttachedMesh(model, "Glass", context.Meshes.UnitPane, glass.ToStrideOn(piece), GlassOf(context, glass));
-    entity.Get<ModelComponent>().IsShadowCaster = false;
+    if (_reportedProblems.Add(problem)) context.Warn(problem);
   }
-
-  /// <summary>Translucent material in the color of a pane's glass.</summary>
-  private static Material GlassOf(RealizerContext context, ShapeBox glass) =>
-    context.Materials.Get(EnMaterialKind.Glass, MaterialColors.Of(context.Catalog, glass.Material));
 
   /// <summary>
   /// Spawns a sphere.

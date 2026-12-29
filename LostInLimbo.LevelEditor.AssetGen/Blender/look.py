@@ -43,10 +43,10 @@ def prepare(brief):
     shading.show_shadows = False
     shading.show_object_outline = True
 
-    parse_color = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guides.py"))["parse_color"]
-    colors = {slot["name"]: parse_color(slot["color"]) for slot in brief["slots"]}
+    guides = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guides.py"))
+    colors = {slot["name"]: guides["slot_color"](slot) for slot in brief["slots"]}
     for material in bpy.data.materials:
-        material.diffuse_color = colors.get(material.name, parse_color(None))
+        material.diffuse_color = colors.get(material.name, guides["parse_color"](None))
     tints = {slot["name"]: slot["color"] for slot in brief["slots"]}
     for entry in brief["images"]:
         material = bpy.data.materials.get(entry["slot"])

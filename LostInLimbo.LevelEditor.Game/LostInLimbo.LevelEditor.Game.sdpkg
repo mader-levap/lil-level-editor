@@ -11,31 +11,47 @@ AssetFolders:
 ResourceFolders:
     - !dir Resources
 RootAssets:
+    - 07db8c29-9e1b-484d-b082-42e192af35f7:Game/Home/Models/windows/home/high_handle/high_handle
     - 0c7483e7-d8f9-45c6-a6dd-025ed959dc69:Game/AdvPlaceholder/Models/props/debug/books/paperback/paperback
     - 1255a9f5-779b-4a28-b036-b1bbbf9bab7b:Game/Home/Materials/wood/varnished/varnished
     - 14d9fd66-9e58-4a9c-9523-55b1f52087b0:Game/AdvPlaceholder/Models/props/debug/wardrobe/wardrobe
     - 170e7425-ee22-4ee4-86fc-3255b199b769:Game/Home/Models/windows/home/narrow_handle/narrow_handle
     - 1bb56dfb-8a0f-4bd6-a498-1843d4c90c89:Game/AdvPlaceholder/Materials/wood/plain/plain
     - 1bccb3ae-f658-426a-9e93-920c87ec8171:Game/AdvPlaceholder/Models/props/debug/wallclock/wallclock
+    - 1f6c843f-e662-43e4-a727-a3c1e1fe988d:Game/Home/Models/windows/home/sill_large/sill_large
     - 22339049-51c5-4295-900b-1c5a4ebe7d61:Game/AdvPlaceholder/Models/windows/debug/narrow/narrow
     - 23e1c9f4-64ae-4f17-8da4-83e1b11e4475:Game/AdvPlaceholder/Models/props/debug/pictures/picture/picture
     - 258bfdef-5d92-47b3-9362-ba0a9f8ebeb0:Game/AdvPlaceholder/Models/props/debug/carpet/carpet
     - 30dfc3d6-2638-4b0a-9194-e83590d73361:Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia
+    - 35560066-25c0-4ac4-8a04-2d54b210fdc4:Game/Home/Models/windows/home/narrow_right/narrow_right
     - 428958ed-6433-42a7-a443-b2e0c937e1cc:Game/AdvPlaceholder/Models/props/debug/curtain/curtain
     - 44fa3be7-8ed4-4669-8550-ee42d0067f28:Game/AdvPlaceholder/Models/doors/debug/leaf/leaf
+    - 4a562b24-50db-419e-a730-2cf870b034a4:Game/Home/Models/windows/home/small_handle/small_handle
+    - 5010b4b5-57e4-47fe-a1c4-61b26582c3fa:Game/Home/Models/windows/home/large_casement_left/large_casement_left
     - 5a93504b-4975-4f03-ba28-ec99a3049342:Game/Home/Materials/wood/painted/painted
     - 5b6d5cbd-73eb-4005-8a25-202414be721e:Game/AdvPlaceholder/Models/windows/debug/right/right
     - 5ef66e3c-8a9b-4b46-aa3c-8788bc367c1c:Game/AdvPlaceholder/Models/props/debug/table/table
+    - 60194852-b43c-4883-96e4-4faa3a2e1a52:Game/Home/Models/windows/home/large_handle_left/large_handle_left
+    - 677bd2b5-5e96-480a-8729-444f74f271a6:Game/Home/Models/windows/home/narrow_left/narrow_left
     - 6a1b4b2e-d92e-4f2c-8db2-808679c8cc99:Game/Home/Models/windows/home/sill_narrow/sill_narrow
+    - 70fff9b1-631e-462d-aa59-152fdf05183d:Game/Home/Models/windows/home/narrow_middle/narrow_middle
+    - 7254194c-8a52-46c8-b525-64480466f8f7:Game/Home/Models/windows/home/small_casement/small_casement
     - 7393fda2-95b2-40df-8dfb-a5702d77e862:Game/AdvPlaceholder/Materials/metal/plain/plain
     - 75b07a2d-d954-4114-8184-b185f8989616:Game/AdvPlaceholder/Models/windows/debug/single/single
     - 7d791816-5cb3-4f0d-b75c-0b2b1f9f4f13:Game/AdvPlaceholder/Models/props/debug/lamps/ceiling/ceiling
     - 81217826-8263-4901-8134-9da5ced5da77:Game/AdvPlaceholder/Materials/wood/painted/painted
+    - 8218c406-1678-4775-9007-1fa54fdb0053:Game/Home/Models/windows/home/high/high
     - 838ee9da-49a8-4e9d-83f7-07b5418620e5:Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing
+    - 90a299a1-b8b0-4cb9-bd83-a027d48568b0:Game/Home/Models/windows/home/small/small
+    - 9a2a6bd2-9d87-4b05-b968-a1b7136e6e32:Game/Home/Materials/glass/clear/clear
+    - a45f1a08-835e-4453-8d93-e4e161888e21:Game/Home/Models/windows/home/large/large
     - b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
     - b391b35e-7ad9-434f-b0ad-39dd8db9bd14:Game/AdvPlaceholder/Models/windows/debug/middle/middle
     - b621d6c0-5969-4f0f-8f76-b000018b5199:Game/AdvPlaceholder/Models/props/debug/vase/vase
+    - badba786-17a1-4d8b-b433-988df6f04807:Game/AdvPlaceholder/Materials/glass/clear/clear
+    - bc135f1d-3213-4a40-b839-3f59b9fdc452:Game/Home/Models/windows/home/high_casement/high_casement
     - bca90d99-dd4e-469d-8d68-eefc46f98f19:Game/AdvPlaceholder/Models/props/debug/books/novel/novel
+    - bd51aa8f-ccd8-4f5d-9c91-72dce7bc38e8:Game/Home/Models/windows/home/large_handle_right/large_handle_right
     - be7b91aa-36ff-40bf-8787-1b3e049d84ab:Game/AdvPlaceholder/Models/props/debug/pictures/painting/painting
     - c9a2a719-bd93-4008-b8da-963455748087:Game/AdvPlaceholder/Models/doors/debug/lock/lock
     - c9cb18a2-2548-48f9-ae24-411de15f82bf:Game/AdvPlaceholder/Models/doors/debug/handle/handle
@@ -47,4 +63,7 @@ RootAssets:
     - e3ffdc39-954c-4ec0-9dfb-678886601071:Game/AdvPlaceholder/Models/props/debug/books/children/children
     - e7b25a95-67ff-48d2-ab51-b6c7d93dbf24:Game/AdvPlaceholder/Models/props/debug/bookcase/bookcase
     - ecac5d9a-a707-4c7b-9d54-f5656592cc40:Game/AdvPlaceholder/Models/windows/debug/left/left
+    - f0f15280-11c7-4dfd-a599-50b9f800b02b:Game/Home/Models/windows/home/large_casement_right/large_casement_right
+    - f18f5114-4d3b-4d62-9b56-174d65cc3824:Game/Home/Models/windows/home/sill_middle/sill_middle
+    - f277717e-ea3a-41e8-bcee-61c91ba7f262:Game/Home/Materials/glass/frosted/frosted
     - f8c34244-682f-4be4-b0dd-ae2603d096c4:Game/Home/Models/windows/home/narrow_casement/narrow_casement

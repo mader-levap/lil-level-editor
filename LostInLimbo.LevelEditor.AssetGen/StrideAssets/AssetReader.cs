@@ -52,13 +52,15 @@ public static class AssetReader
       _ => (false, true),
     };
     MaterialAttributes attributes = asset.Attributes;
+    bool isTransparent = attributes.Transparency != null;
     bool hasNormalMap = attributes.Surface is MaterialNormalMapFeature, hasOcclusionMap = SurfaceMaps.HasOcclusionMap(attributes.Occlusion);
     bool hasSpecularMap = SurfaceMaps.HasSpecularMap(attributes.Specular), hasMetalMap = SurfaceMaps.HasMetalMap(attributes.Specular);
     bool hasRoughnessMap = SurfaceMaps.HasRoughnessMap(attributes.MicroSurface), hasEmissiveMap = SurfaceMaps.HasEmissiveMap(attributes.Emissive);
     return new MaterialAssetInfo(
       asset.Id.ToString(), isTintable,
       isTextured || hasNormalMap || hasSpecularMap || hasMetalMap || hasRoughnessMap || hasOcclusionMap || hasEmissiveMap,
-      hasNormalMap, hasSpecularMap, hasMetalMap, hasRoughnessMap, hasOcclusionMap, hasEmissiveMap, attributes.Emissive == null);
+      hasNormalMap, hasSpecularMap, hasMetalMap, hasRoughnessMap, hasOcclusionMap, hasEmissiveMap, isTransparent,
+      attributes.Emissive == null && !isTransparent);
   }
 
   /// <summary>

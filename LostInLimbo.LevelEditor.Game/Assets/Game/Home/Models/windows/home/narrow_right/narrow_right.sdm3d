@@ -1,0 +1,18 @@
+!Model
+Id: 35560066-25c0-4ac4-8a04-2d54b210fdc4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/windows/home/narrow_right/narrow_right.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    1db40de5841f3165f093cb50cd2c4170:
+        Name: frame
+        MaterialInstance:
+            Material: 5a93504b-4975-4f03-ba28-ec99a3049342:Game/Home/Materials/wood/painted/painted
+    6f566953267870c1fcd398954892b323:
+        Name: glass
+        MaterialInstance:
+            Material: 9a2a6bd2-9d87-4b05-b968-a1b7136e6e32:Game/Home/Materials/glass/clear/clear
+            IsShadowCaster: false
+Modifiers: {}

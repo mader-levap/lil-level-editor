@@ -93,10 +93,9 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   {
     if (!ModelLook.IsUsedFor(asset)) return Refuse("such pieces are drawn in code");
     // A broken piece is reported by the code that draws it without a model.
-    PieceShape? shape = null;
     bool isSound = asset.Kind == EnThmAssetKind.Entity
       ? EntityPieceReader.TryRead(map, piece, out _, out _)
-      : BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out shape, out _);
+      : BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out _, out _);
     if (!isSound) return false;
 
     if (!ModelLook.TryRead(map, context.Catalog!, piece, asset, givesLight, out ModelLook? look, out string? problem)) return Refuse(problem); // drawn worlds have a catalog, see RealizePiece
@@ -113,9 +112,8 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     // The size of an entity is fixed, whatever its piece says.
     Vector3 scale = asset.Kind == EnThmAssetKind.Entity ? Vector3.One : LevelCoordinates.ToStrideScale(piece.Scale);
     // The light of a lamp lies inside or close to it.
-    Entity entity = context.SpawnModel(context.LayerEntity, PlaceholderRealizer.NameOf(key, piece), model, LevelCoordinates.ToStridePosition(piece.Position),
-                                       LevelCoordinates.ToStrideRotation(piece.Rotation), scale, materials, castsShadow: !givesLight);
-    if (shape?.Glass != null) PlaceholderRealizer.SpawnGlassOn(context, entity, piece, shape.Glass);
+    context.SpawnModel(context.LayerEntity, PlaceholderRealizer.NameOf(key, piece), model, LevelCoordinates.ToStridePosition(piece.Position),
+                       LevelCoordinates.ToStrideRotation(piece.Rotation), scale, materials, castsShadow: !givesLight);
     return true;
 
     bool Refuse(string reason)
@@ -128,13 +126,14 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     Material? MaterialOf(ModelSlotLook slot, Material? own)
     {
       if (slot.WearProblem != null) Report(context, slot.WearProblem);
+      if (slot.OpacityProblem != null) Report(context, slot.OpacityProblem);
       if (slot.SharedUrl != null)
       {
         if (context.Models.GetMaterial(slot.SharedUrl, slot.Color, slot.Wear) is { } shared) return shared;
         Report(context, $"there is no Stride asset {slot.SharedUrl}, a material of {key}.");
       }
       else if (slot.MayBeOwn && own != null) return null;
-      return context.Materials.Get(slot.FlatKind, slot.Color);
+      return slot.Opacity is { } opacity ? context.Materials.Get(slot.FlatKind, slot.Color, opacity) : context.Materials.Get(slot.FlatKind, slot.Color);
     }
   }
 
@@ -189,7 +188,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
 
     if (!BoxLayout.IsMadeOfBoxes(asset.Kind) || !BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out PieceShape? shape, out problem)
         || !ShapeRectangles.TryAdd(RectanglesOf(context), piece, shape, context.Catalog)) return false;
-    if (shape.Glass != null) PlaceholderRealizer.SpawnGlass(context, context.LayerEntity, PlaceholderRealizer.NameOf(key, piece), piece, shape.Glass);
+    if (shape.Glass != null) PlaceholderRealizer.SpawnGlass(context, context.LayerEntity, PlaceholderRealizer.NameOf(key, piece), piece, shape.Glass, Report);
     return true;
   }
 
