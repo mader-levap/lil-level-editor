@@ -1560,7 +1560,16 @@
             0,
             0
           ],
-          "moves": true
+          "moves": true,
+          "hinge": {
+            "offset": [
+              0,
+              0.02,
+              0
+            ],
+            "axis": "Z",
+            "openAngle": 90
+          }
         },
         {
           "asset": "debug.geo.door.handle",
@@ -1570,7 +1579,16 @@
             0,
             0
           ],
-          "moves": true
+          "moves": true,
+          "hinge": {
+            "offset": [
+              0,
+              0.02,
+              0
+            ],
+            "axis": "Z",
+            "openAngle": 90
+          }
         }
       ],
       "openingClearance": {
@@ -1603,7 +1621,7 @@
     },
     "debug.geo.door.handle": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, and at each end of it a straight, plain lever points to the hinges. The bar is 3 cm thick and at the end away from the hinges; the edges of its ends are slightly rounded. The levers are oval, 2.2 cm high and 1.8 cm deep, with a rounded tip; the bar ends 1 mm in front of them. Smooth shading, unlike other assets, so that bar and levers look round. No plate or keyhole. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, and at each end of it a straight, plain lever points to the hinges. The bar is 3 cm thick and at the end away from the hinges; the edges of its ends are slightly rounded. The levers are oval, 2.2 cm high and 1.8 cm deep, with a rounded tip; the bar ends 1 mm in front of them. Smooth shading, unlike other assets, so that bar and levers look round. No plate or keyhole. The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
       "tags": [
         "o.debug",
         "t.handle",
@@ -1612,12 +1630,12 @@
       "box": {
         "min": [
           0.625,
-          -0.095,
+          -0.115,
           0.985
         ],
         "max": [
           0.745,
-          0.065,
+          0.045,
           1.015
         ]
       },
@@ -1642,7 +1660,7 @@
     },
     "debug.geo.door.leaf": {
       "kind": "OpeningPart",
-      "description": "Door leaf: one completely flat board. Its two panels, one above the other, are only in the texture, which is shown once on each half of both faces. The narrow sides show the plain boards at the edges of the texture. The hinges are at X = 0 and not visible. The handle is an asset of its own.",
+      "description": "Door leaf: one completely flat board. Its two panels, one above the other, are only in the texture, which is shown once on each half of both faces. The narrow sides show the plain boards at the edges of the texture. The hinges are at X = 0, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The handle is an asset of its own.",
       "tags": [
         "o.debug",
         "t.door.leaf"
@@ -1650,12 +1668,12 @@
       "box": {
         "min": [
           0,
-          -0.035,
+          -0.055,
           0
         ],
         "max": [
           0.8,
-          0.005,
+          -0.015,
           1.785
         ]
       },

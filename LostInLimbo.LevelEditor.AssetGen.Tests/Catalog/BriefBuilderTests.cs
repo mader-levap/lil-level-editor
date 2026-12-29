@@ -262,6 +262,34 @@ public class BriefBuilderTests
     Assert.Equal(["is a part of test.door (place Front)"], catalog.Brief("test.leaf").Related);
   }
 
+  /// <summary>A part that turns says where its hinge is, and how it turns; one without a hinge only where its anchor is.</summary>
+  [Theory]
+  [InlineData(EnOpeningPlace.Middle, -0.055f, "Y = 0 is 0.055 m behind the middle of the wall.")]
+  [InlineData(EnOpeningPlace.Front, 0.02f, "Y = 0 is 0.02 m in front of the wall's surface, +Y points away from it.")]
+  [InlineData(EnOpeningPlace.Front, 0f, "Y = 0 is the wall's surface, +Y points away from it.")]
+  public void PivotOfALeaf_IsItsHinge(EnOpeningPlace place, float depth, string expected)
+  {
+    // Arrange: The same leaf with and without a hinge.
+    string PivotWith(ThmHinge? hinge)
+    {
+      ThmAsset door = TestCatalogs.ChairAsset("body") with
+      {
+        Kind = EnThmAssetKind.Opening,
+        Components = [new ThmOpeningComponent { Asset = "test.leaf", Place = place, Anchor = Vector2.UnitX, Moves = true, Hinge = hinge }],
+      };
+      return Catalog(null, ("test.door", door), ("test.leaf", Made("doors/leaf", "test.wood") with { Kind = EnThmAssetKind.OpeningPart })).Brief("test.leaf").Pivot;
+    }
+
+    // Act
+    string hinged = PivotWith(new ThmHinge { Offset = new Vector3(0.015f, depth, 0f), OpenAngle = -110f }), plain = PivotWith(null);
+
+    // Assert
+    Assert.StartsWith("The hinge, at (1, 0) of the clear area's width and height, and from there [0.015, ", hinged);
+    Assert.Contains(expected, hinged);
+    Assert.EndsWith("It turns about Z, by -110 degrees until it is open (right-handed).", hinged);
+    Assert.DoesNotContain("turns", plain);
+  }
+
   #endregion
 
   #region Helpers

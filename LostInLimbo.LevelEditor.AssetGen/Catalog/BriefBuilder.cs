@@ -122,6 +122,9 @@ public static class BriefBuilder
     EnThmAssetKind.Opening => "The lower corner of the frame's outline at its -X end. " + DepthOf(asset.Place),
     EnThmAssetKind.OpeningPart when Component(key, assets) is { } component => component switch
     {
+      { Anchor: { } anchor, Hinge: { } hinge } =>
+        $"The hinge, at {Fractions(anchor)} of the clear area's width and height, and from there {BriefText.Point(hinge.Offset)}. {DepthOf(component.Place, hinge.Offset.Y)} "
+        + FormattableString.Invariant($"It turns about {hinge.Axis}, by {hinge.OpenAngle:0.###} degrees until it is open (right-handed)."),
       { Anchor: { } anchor, Moves: true } => $"The hinge, at {Fractions(anchor)} of the clear area's width and height. {DepthOf(component.Place)}",
       { Anchor: { } anchor } => $"At {Fractions(anchor)} of the clear area's width and height. {DepthOf(component.Place)}",
       _ => $"The lower corner of the frame's outline at its -X end. {DepthOf(component.Place)}",
@@ -134,9 +137,13 @@ public static class BriefBuilder
   /// Says where Y = 0 is.
   /// </summary>
   /// <param name="place">Where the piece stands in the wall.</param>
+  /// <param name="offset">How far its hinge lies in front of that, meters; negative for behind.</param>
   /// <returns>Sentence.</returns>
-  private static string DepthOf(EnOpeningPlace place) =>
-    place is EnOpeningPlace.Front or EnOpeningPlace.Back ? "Y = 0 is the wall's surface, +Y points away from it." : "Y = 0 is the middle of the wall.";
+  private static string DepthOf(EnOpeningPlace place, float offset = 0f)
+  {
+    string distance = offset == 0f ? string.Empty : FormattableString.Invariant($"{MathF.Abs(offset):0.###} m {(offset > 0f ? "in front of" : "behind")} ");
+    return place is EnOpeningPlace.Front or EnOpeningPlace.Back ? $"Y = 0 is {distance}the wall's surface, +Y points away from it." : $"Y = 0 is {distance}the middle of the wall.";
+  }
 
   /// <summary>
   /// Finds out how a part is used.

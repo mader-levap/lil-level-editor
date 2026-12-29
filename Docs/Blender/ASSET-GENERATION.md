@@ -62,7 +62,10 @@ Only an entry that names a `model`. When it is missing, look at the description 
 
 - **Glass is part of the model**, on whatever has the slot `glass`: the casement, or the frame where the pane is fixed. It is a flat pane of two faces, 4 mm apart, without faces at its edges. It lies in the middle of the depth, and its edges end 1 cm inside the bars around it.
 - **Windows that are joined to a row** (`parts`) have no board at the joint. Pane and boards end there exactly at the edge of the box, or a seam shows. The grain of the boards starts at the joint, so that it runs on into the next part.
-- **What opens is a part of its own** (casement, tag `t.window.leaf`), with its pivot at the hinge, and so is its handle. A casement stays in the outer half of the frame, and its edges narrow a little toward the front. So it doesn't cut into the frame when it opens inwards.
+- **What opens is a part of its own** (casement, tag `t.window.leaf`), with its pivot at the hinge, and so is its handle. `hinge` in the catalog says where that is, about which axis it turns and how far; `brief` shows it.
+  - A casement is 1.5 cm larger than the clear area on every side. Its inner 2 cm are a **lip** that lies on the inner face of the frame and hides the joint. The rest stands in the opening, with a gap of 3 mm around it.
+  - The hinge is at the lip's inner edge, on the side of the room. That and the gap are why it doesn't cut into the frame when it opens inwards. Don't make the gap smaller or the body deeper.
+  - Frames have no step for the lip. Bars look 5 cm wide from outside and 6.5 cm from inside; the handle is in the middle of the 6.5 cm.
 - **An inner sill** is stretched along Y to the thickness of the wall (`Through`, `stretch: "Y"`). Give it its real proportions for a wall of 0.3 m.
 - All of them are made by one script, `Art/Common/window_parts.py`, from the sizes in the catalog. A new size needs an entry there, `new`, a run of the script and `export`.
 
@@ -74,7 +77,7 @@ Only an entry that names a `model`. When it is missing, look at the description 
   - Its sides go down to Z = -0.02, below the box. The box starts 1.5 cm above the floor, on the threshold, so the frame would hang in the air otherwise. Nothing else may leave a box.
   - Its outer edge is closed and straight, or a gap to the wall shows.
   - One model serves both sides of the wall, mirrored twins, and all doors of the same size. So make it symmetric, with nothing for hinges or a lock.
-- **The leaf** fills the clear area exactly and is seen from both sides. Its pivot is at the hinges, on the lower edge. It is modelled closed, and its front lies a little behind that of the frame. Hinges aren't modelled, and the handle isn't part of it.
+- **The leaf** fills the clear area exactly and is seen from both sides. Its pivot is at the hinges, on the lower edge and level with the front of the frame (`hinge` in the catalog), so that it opens without cutting into the frame. It is modelled closed, and its front lies 1.5 cm behind that of the frame, so Y = 0 is in front of the leaf. Let its back edge at the lock narrow by 3 mm: a square one passes 2 mm through the lining in the first degrees of turning. Hinges aren't modelled, and the handle isn't part of it.
 - **The handle** is one model for both sides of the leaf: a bar through the leaf, with a lever at each end that points to the hinges. It has the same pivot as the leaf, so that both swing together. Its box is therefore far from the pivot: don't center the model.
 - **The plates behind the handle** (backplates, or escutcheons) belong to the handle, one on each face of the leaf, and so does what is on them: keyhole, lock knob, slotted disc. A plate lies flat on the leaf, without a gap, so the leaf has to be flat there. A keyhole is a shallow hole in the plate with a dark bottom, which has a slot of its own. If the description mentions no plate, don't add one.
 - **Mirrored twins** need a leaf and a handle of their own, with the box on the other side of the pivot (-X). Seen from the front (+Y), the hinges are on the right, and on the left for the twin. Mirror the shape, but not the texture coordinates.
