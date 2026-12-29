@@ -55,7 +55,7 @@ public static class BriefBuilder
       RestFaces = asset.RestFaces?.ToString(),
       TopDown = topDown,
       Outlines = outlines,
-      Light = asset.Light is { } light ? new BriefLight(light.Kind.ToString(), light.Color, light.Offset, light.Direction, light.Angle) : null,
+      Light = asset.Light is { } light ? new BriefLight(light.Kind.ToString(), light.Color, light.Offset, light.Direction, light.Angle, light.Profile) : null,
       Related = RelatedTo(key, asset, assets),
       Slots = new BriefSlotBuilder(assets, materials).Build(asset, sharing),
       Boxes = BoxesOf(asset),

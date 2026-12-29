@@ -65,8 +65,8 @@ public sealed class LostInLimboEditor : Game
   /// <summary>Ambient occlusion of the 3D view; null until the compositor is loaded, which also releases it.</summary>
   private OcclusionFeature? _occlusion;
 
-  /// <summary>Shares out the room for the shadows of lamps; null until the compositor is loaded.</summary>
-  private LampShadowMaps? _lampShadows;
+  /// <summary>Shares out the room for the shadows of lamps and holds their light profiles; null until the compositor is loaded.</summary>
+  private LampLighting? _lamps;
 
   /// <summary>Dims the sky's light indoors; null until the compositor is loaded, which also releases it.</summary>
   private SkyLightRenderer? _skyLight;
@@ -214,7 +214,8 @@ public sealed class LostInLimboEditor : Game
     Services.AddService<ISkyLightService>(new SkyLightService(
       light => { if (_skyLight != null) _skyLight.Light = light; }, new SkyLightCalculation()));
     // Effects of the 3D view. The compositor isn't loaded yet; UiMain sets the saved effects once the UI is built.
-    var renderingEffects = new RenderingEffectsService(() => _occlusion?.Effect, () => _lampShadows, () => _skyLight);
+    var renderingEffects = new RenderingEffectsService(
+      () => _occlusion?.Effect, () => PostEffectsFinder.Find(SceneSystem.GraphicsCompositor?.Game)?.LensFlare, () => _lamps, () => _skyLight);
     Services.AddService<IRenderingEffectsService>(renderingEffects);
     // Daylight, darkbox or bloodbox; UiMain sets the saved choice, too.
     var sceneLighting = new SceneLightingService(() => SceneSystem.SceneInstance?.RootScene, () => SceneSystem.GraphicsCompositor?.Game);
@@ -323,7 +324,7 @@ public sealed class LostInLimboEditor : Game
     if (SceneSystem.GraphicsCompositor?.Game is null) return;
 
     // Before anything is drawn, so that all shaders are made for it.
-    _lampShadows = LampLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
+    _lamps = LampLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
     _skyLight = SkyLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
 
     // In this order: frosted glass shows a blurred image that has the ambient occlusion already.

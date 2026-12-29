@@ -44,6 +44,7 @@ public static class UiStateSettings
       DebugOverlayPois = debugOverlayParts.Pois,
       Realizers = realizers,
       ScreenSpaceAmbientOcclusion = renderingEffects.ScreenSpaceAmbientOcclusion,
+      LensFlare = renderingEffects.LensFlare,
       SkyLightProbe = renderingEffects.SkyLightProbe,
       SceneLighting = sceneLighting.ToString(),
       HeightLimit = heightLimit,
@@ -93,6 +94,7 @@ public static class UiStateSettings
     return new RenderingEffects
     {
       ScreenSpaceAmbientOcclusion = settings.ScreenSpaceAmbientOcclusion,
+      LensFlare = settings.LensFlare,
       SkyLightProbe = settings.SkyLightProbe,
     };
   }

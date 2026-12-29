@@ -3,6 +3,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
@@ -255,6 +256,64 @@ public sealed class PlaceholderRealizerTests
     Assert.Equal(48.0f, spot.AngleInner, 1e-3f);
     Vector3 shines = Vector3.Transform(LightProcessor.DefaultDirection, entity.Transform.Rotation);
     Assert.True(Vector3.Distance(direction, shines) < 1e-5f, $"It shines toward {shines}.");
+  }
+
+  /// <summary>
+  /// A light with a profile gets it attached, and its entity looks along the profile's axis, also for a point light.
+  /// </summary>
+  /// <param name="isSpot">Spot light (true) or point light (false).</param>
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void CreateLight_Profile_IsAttachedAndTurned(bool isSpot)
+  {
+    // Arrange
+    Vector3 axis = -Vector3.UnitY;
+    float[] values = [1, 0.5f, 0];
+    var data = new LightData(Vector3.Zero, Color.White, 5, 6, isSpot ? new LightCone(axis, 60) : null, true, new LightProfile(axis, values));
+
+    // Act
+    Entity entity = PlaceholderRealizer.CreateLight("test", data);
+
+    // Assert: A spot light's replaces the fading over the outer fifth of its cone.
+    LampProfile? profile = LampProfiles.Of(entity.Get<LightComponent>().Type);
+    Assert.Equal(isSpot ? LampProfile.ForSpot(values, 48, 60) : LampProfile.ForPoint(values), profile);
+    Vector3 looks = Vector3.Transform(LightProcessor.DefaultDirection, entity.Transform.Rotation);
+    Assert.True(Vector3.Distance(axis, looks) < 1e-5f, $"It looks along {looks}.");
+
+    // Assert: Without a profile there is none.
+    Assert.Null(LampProfiles.Of(PlaceholderRealizer.CreateLight("test", data with { Profile = null }).Get<LightComponent>().Type));
+  }
+
+  /// <summary>
+  /// A cone too wide for the one shadow map of a spot light becomes a point light, whose shadow map has six sides. A profile cuts out the
+  /// cone, also while light profiles are switched off.
+  /// </summary>
+  /// <param name="angle">Full angle of the cone, degrees.</param>
+  /// <param name="hasProfile">Whether the light has a profile of its own.</param>
+  /// <param name="isWide">Whether it is too wide.</param>
+  [Theory]
+  [InlineData(150, false, false)]
+  [InlineData(151, false, true)]
+  [InlineData(290, false, true)]
+  [InlineData(290, true, true)]
+  public void CreateLight_WideCone_IsPointLightWithConeCutOut(float angle, bool hasProfile, bool isWide)
+  {
+    // Arrange
+    Vector3 up = Vector3.UnitY;
+    float[]? values = hasProfile ? [1, 0.5f] : null;
+    var data = new LightData(Vector3.Zero, Color.White, 5, 6, new LightCone(up, angle), true, values == null ? null : new LightProfile(up, values));
+
+    // Act
+    Entity entity = PlaceholderRealizer.CreateLight("test", data);
+
+    // Assert
+    ILight light = entity.Get<LightComponent>().Type;
+    Assert.Equal(isWide ? typeof(LightPoint) : typeof(LightSpot), light.GetType());
+    Assert.Equal(isWide ? LampProfile.ForWideSpot(values, angle * 0.8f, angle) : null, LampProfiles.Of(light));
+    Assert.Equal(isWide ? LampProfile.ForWideSpot(null, angle * 0.8f, angle) : null, LampProfiles.Of(light, isOn: false));
+    Vector3 looks = Vector3.Transform(LightProcessor.DefaultDirection, entity.Transform.Rotation);
+    Assert.True(Vector3.Distance(up, looks) < 1e-5f, $"It looks along {looks}.");
   }
 
   /// <summary>

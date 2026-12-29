@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
 
@@ -76,7 +77,10 @@ public static class BriefText
   {
     string direction = light.Direction is { } shines ? $", shines to {Point(shines)}" : string.Empty;
     string angle = light.Angle is { } degrees ? FormattableString.Invariant($", cone of {degrees:0.#} degrees") : string.Empty;
-    return $"{light.Kind}, color {light.Color}, at {Point(light.Position)}{direction}{angle}";
+    string profile = light.Profile.Count > 0
+      ? $", brightness from there to the {(light.Angle == null ? "opposite direction" : "edge of the cone")}: {string.Join(" ", light.Profile.Select(value => value.ToString("0.##", CultureInfo.InvariantCulture)))}"
+      : string.Empty;
+    return $"{light.Kind}, color {light.Color}, at {Point(light.Position)}{direction}{angle}{profile}";
   }
 
   /// <summary>

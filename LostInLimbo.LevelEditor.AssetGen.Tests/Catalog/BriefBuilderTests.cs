@@ -194,7 +194,7 @@ public class BriefBuilderTests
       RestFaces = EnRestFaces.Bottom | EnRestFaces.XMinus,
       TopDown = "ellipse -0.2 -0.2 0.2 0.2; rect -0.1 -0.1 0.1 0.1",
       InnerBox = new(new Vector3(-0.2f, -0.2f, 0f), new Vector3(0.2f, 0.2f, 1f)),
-      Light = new ThmLight { Kind = EnThmLightKind.Spot, Color = "#FFE9C8", Offset = new(0f, 0f, -0.1f), Direction = new Vector3(0f, 0f, -1f), Angle = 100f },
+      Light = new ThmLight { Kind = EnThmLightKind.Spot, Color = "#FFE9C8", Offset = new(0f, 0f, -0.1f), Direction = new Vector3(0f, 0f, -1f), Angle = 100f, Profile = [1f, 0.55f, 0f] },
     };
 
     // Act
@@ -207,7 +207,7 @@ public class BriefBuilderTests
     Assert.Contains("mounted on:  Ceiling", text);
     Assert.Contains("may lie on:  Bottom, XMinus", text);
     Assert.Contains($"from above:  {lamp.TopDown}", text);
-    Assert.Contains("Spot, color #FFE9C8, at [0, 0, -0.1], shines to [0, 0, -1], cone of 100 degrees", text);
+    Assert.Contains("Spot, color #FFE9C8, at [0, 0, -0.1], shines to [0, 0, -1], cone of 100 degrees, brightness from there to the edge of the cone: 1 0.55 0", text);
     Assert.Contains("inner box: [-0.2, -0.2, 0] to [0.2, 0.2, 1]", text);
     // Assert: The names that guides.py reads.
     JsonElement outlines = json.RootElement.GetProperty("outlines"), light = json.RootElement.GetProperty("light");

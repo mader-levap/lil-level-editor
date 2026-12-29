@@ -49,10 +49,10 @@ public sealed class ViewToolsTests : IDisposable
   public async Task SetView_PostsWhatIsGiven()
   {
     // Act + Assert: Every value under its own name.
-    await _tools.SetView(true, false, true, false, true, false, "Boxes", true, false, true, "Bloodbox", "-2", false, 0.25f, 1.0f, "veins", 0.5f, 3.0f, 2.0f);
+    await _tools.SetView(true, false, true, false, true, false, "Boxes", true, false, false, true, false, "Bloodbox", "-2", false, 0.25f, 1.0f, "veins", 0.5f, 3.0f, 2.0f);
     Assert.Equal((HttpMethod.Post, "1"), (_handler.LastMethod!, _handler.LastInspectHeader));
     Assert.Equal("set-view?debugOverlay=true&chunkBorders=false&areas=true&reservations=false&collisions=true&pois=false&realizer=Boxes" +
-                 "&screenSpaceAo=true&nearLampShadowsFirst=false&skyLightProbe=true&sceneLighting=Bloodbox&height=-2&wearFromLevel=false&wear=0.25&corruption=1&corruptionSet=veins&wearUnevenness=0.5&wearScaleWalls=3&wearScaleModels=2",
+                 "&screenSpaceAo=true&lensFlare=false&nearLampShadowsFirst=false&lightProfiles=true&skyLightProbe=false&sceneLighting=Bloodbox&height=-2&wearFromLevel=false&wear=0.25&corruption=1&corruptionSet=veins&wearUnevenness=0.5&wearScaleWalls=3&wearScaleModels=2",
                  _handler.LastPathAndQuery);
 
     // Act + Assert: What is omitted is not sent.

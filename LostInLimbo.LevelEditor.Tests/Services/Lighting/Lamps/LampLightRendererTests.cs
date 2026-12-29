@@ -29,17 +29,19 @@ public sealed class LampLightRendererTests
     lighting.ShadowMapRenderer = shadowMaps;
 
     // Act
-    LampShadowMaps? added = LampLightRenderer.AddTo(compositor);
+    LampLighting? added = LampLightRenderer.AddTo(compositor);
 
-    // Assert
+    // Assert: First those with shadows, as they pass on lamps without room for a shadow map; then those with a profile but no shadow.
     Assert.NotNull(added);
-    Assert.Same(added, lighting.ShadowMapRenderer);
-    Assert.Same(shadowMaps.RenderViewsWithShadows, added.RenderViewsWithShadows);
-    Assert.Equal(6, lighting.LightRenderers.Count);
+    Assert.Same(added.ShadowMaps, lighting.ShadowMapRenderer);
+    Assert.Same(shadowMaps.RenderViewsWithShadows, added.ShadowMaps.RenderViewsWithShadows);
+    Assert.True(added.Profiles.IsOn, "Light profiles aren't on.");
+    Assert.Equal(8, lighting.LightRenderers.Count);
     Assert.Same(sun, lighting.LightRenderers[0]);
-    Assert.Equal([typeof(LightPoint)], Assert.IsType<LampLightRenderer>(lighting.LightRenderers[1]).LightTypes);
-    Assert.Equal([typeof(LightSpot)], Assert.IsType<LampLightRenderer>(lighting.LightRenderers[2]).LightTypes);
-    Assert.Equal([clustered, points, spots], lighting.LightRenderers.Skip(3));
+    Assert.Equal(
+      [(typeof(LightPoint), true), (typeof(LightSpot), true), (typeof(LightPoint), false), (typeof(LightSpot), false)],
+      lighting.LightRenderers.Skip(1).Take(4).Select(renderer => (Assert.Single(renderer.LightTypes), Assert.IsType<LampLightRenderer>(renderer).HasShadows)));
+    Assert.Equal([clustered, points, spots], lighting.LightRenderers.Skip(5));
   }
 
   /// <summary>
@@ -57,7 +59,7 @@ public sealed class LampLightRendererTests
 
     // Act
     IShadowMapRenderer? before = lighting.ShadowMapRenderer;
-    LampShadowMaps? added = LampLightRenderer.AddTo(compositor);
+    LampLighting? added = LampLightRenderer.AddTo(compositor);
 
     // Assert
     Assert.Null(added);

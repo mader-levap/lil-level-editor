@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
@@ -19,13 +21,23 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// <param name="CastsShadows">
 /// Whether things block it. False when it lies inside a body that casts shadows and would swallow it all.
 /// </param>
-public sealed record LightData(Vector3 Position, Color Color, float Range, float Intensity, LightCone? Cone, bool CastsShadows);
+/// <param name="Profile">How bright it is in each direction; null when it is the same all over, or fades to the edge of its cone.</param>
+public sealed record LightData(Vector3 Position, Color Color, float Range, float Intensity, LightCone? Cone, bool CastsShadows, LightProfile? Profile = null);
+
+/// <summary>
+/// How bright a light is at each angle from an axis.
+/// </summary>
+/// <param name="Axis">Direction of the first value; not zero. The same as that of the light's cone, if it has one.</param>
+/// <param name="Values">
+/// Brightness at equal steps of angle: up to the opposite direction, or to the edge of the cone. Only the ratios count.
+/// </param>
+public sealed record LightProfile(Vector3 Axis, IReadOnlyList<float> Values);
 
 /// <summary>
 /// Cone of a spot light.
 /// </summary>
 /// <param name="Direction">Direction it shines in; not zero.</param>
-/// <param name="Angle">Full angle, degrees.</param>
+/// <param name="Angle">Full angle, degrees, below 360. Above 180 it is dark only in a cone opposite to the direction.</param>
 public sealed record LightCone(Vector3 Direction, float Angle);
 
 /// <summary>
@@ -42,7 +54,7 @@ public static class LightReader
   public const float IntensityOfBulb = 3.0f;
 
   /// <summary>End of the range of a cone's full angle, degrees.</summary>
-  private const float MaxAngle = 180.0f;
+  private const float MaxAngle = 360.0f;
 
   /// <summary>
   /// Reads the light of a piece.
@@ -73,26 +85,42 @@ public static class LightReader
       return false;
     }
 
+    // Direction of a cone or of a profile.
+    Vector3? axis = source.Direction is { } direction && IsFinite(direction) && direction != NumVector3.Zero
+      ? LevelCoordinates.ToStridePosition(NumVector3.Transform(NumVector3.Normalize(direction), piece.Rotation)) : null;
     LightCone? cone = null;
     switch (source.Kind)
     {
       case EnThmLightKind.Point:
         break;
       case EnThmLightKind.Spot:
-        if (source.Direction is not { } direction || !IsFinite(direction) || direction == NumVector3.Zero || source.Angle is not (> 0.0f and < MaxAngle))
+        if (axis is not { } to || source.Angle is not (> 0.0f and < MaxAngle))
         {
           problem = $"the spot light's direction {source.Direction} or angle {source.Angle} makes no sense";
           return false;
         }
-        cone = new LightCone(LevelCoordinates.ToStridePosition(NumVector3.Transform(NumVector3.Normalize(direction), piece.Rotation)), source.Angle.Value);
+        cone = new LightCone(to, source.Angle.Value);
         break;
       default:
         problem = $"the light's kind {source.Kind} is unknown";
         return false;
     }
 
+    LightProfile? profile = null;
+    if (source.Profile is { Count: > 0 } values)
+    {
+      if (axis is not { } from || !LampProfile.IsValid(values))
+      {
+        problem = $"the light's profile of {values.Count} values with direction {source.Direction} makes no sense";
+        return false;
+      }
+      profile = new LightProfile(from, values);
+    }
+
     if (source.Range > 0.0f && source.Intensity > 0.0f)
-      light = new LightData(LevelCoordinates.ToStridePosition(position), color, source.Range, source.Intensity * IntensityOfBulb, cone, asset.Kind == EnThmAssetKind.Entity || !IsInBox(asset, source.Offset));
+      light = new LightData(
+        LevelCoordinates.ToStridePosition(position), color, source.Range, source.Intensity * IntensityOfBulb, cone,
+        asset.Kind == EnThmAssetKind.Entity || !IsInBox(asset, source.Offset), profile);
     return true;
   }
 

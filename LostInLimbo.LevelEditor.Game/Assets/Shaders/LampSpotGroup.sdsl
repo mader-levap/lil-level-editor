@@ -1,0 +1,20 @@
+/// <summary>
+/// Lamps that shine in a cone. The same as Stride's, but each may have a light profile.
+/// </summary>
+shader LampSpotGroup<int TMaxLightCount> : LightSpotGroup<TMaxLightCount>, LampProfileReader
+{
+    cbuffer PerDraw.Lighting
+    {
+        // Row of each lamp's profile (X), and 1 / angle in radians between the cone's axis and its edge (Y).
+        float4 LampProfile[TMaxLightCount];
+    }
+
+    override void PrepareDirectLightCore(int lightIndex)
+    {
+        base.PrepareDirectLightCore(lightIndex);
+
+        float2 profile = LampProfile[lightIndex].xy;
+        float cosine = clamp(-dot(streams.lightDirectionWS, Lights[lightIndex].DirectionWS), -1.0f, 1.0f);
+        streams.lightAttenuation *= ReadProfile(acos(cosine) * profile.y, profile.x);
+    }
+};

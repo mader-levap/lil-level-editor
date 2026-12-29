@@ -26,11 +26,13 @@ public static class LampData
   /// </summary>
   /// <param name="light">Where it is, its direction, and its color with its intensity.</param>
   /// <param name="spot">Its settings.</param>
+  /// <param name="fades">Whether it fades towards the edge of the cone. False when a light profile does that.</param>
   /// <returns>Data for the shader.</returns>
-  public static SpotLightData OfSpot(RenderLight light, LightSpot spot)
+  public static SpotLightData OfSpot(RenderLight light, LightSpot spot, bool fades = true)
   {
     // The light fades between the two angles: scale * cos(angle) + offset is 1 at the inner and 0 at the outer one.
-    float inner = CosineOfHalf(MathF.Min(spot.AngleInner, spot.AngleOuter)), outer = CosineOfHalf(MathF.Max(spot.AngleInner, spot.AngleOuter));
+    float outer = CosineOfHalf(MathF.Max(spot.AngleInner, spot.AngleOuter));
+    float inner = fades ? CosineOfHalf(MathF.Min(spot.AngleInner, spot.AngleOuter)) : outer;
     float scale = 1.0f / MathF.Max(Smallest, inner - outer);
     return new SpotLightData
     {

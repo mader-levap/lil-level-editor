@@ -47,7 +47,9 @@ public sealed class ViewTools
   /// <param name="pois">Points of interest in the overlay.</param>
   /// <param name="realizer">Realizer.</param>
   /// <param name="screenSpaceAo">Screen-space ambient occlusion.</param>
+  /// <param name="lensFlare">Lens flare.</param>
   /// <param name="nearLampShadowsFirst">Shadows of near lamps first.</param>
+  /// <param name="lightProfiles">Light profiles of lamps.</param>
   /// <param name="skyLightProbe">Light of the sky through windows only.</param>
   /// <param name="sceneLighting">Scene lighting.</param>
   /// <param name="height">Height above which the level is hidden.</param>
@@ -75,9 +77,14 @@ public sealed class ViewTools
     [Description("Name of the realizer that draws the level, one of 'realizers' in view. The level is drawn again. The choice " +
                  "is remembered for the level's theme catalog.")] string? realizer = null,
     [Description("Whether screen-space ambient occlusion darkens corners.")] bool? screenSpaceAo = null,
+    [Description("Whether bright things such as lamps leave faint, blurry reflections across the image, as in the lens of a real camera. They can be " +
+                 "mistaken for light on walls and furniture, so turn it off to judge light and shadows.")] bool? lensFlare = null,
     [Description("Whether the lamps nearest to the camera get shadows first, and those farther away coarser ones. Otherwise the limited room for " +
                  "shadows goes by the order of the lamps in the level. Lamps without room shine through walls. " +
                  "On after each start; the user has no checkbox for it.")] bool? nearLampShadowsFirst = null,
+    [Description("Whether lamps shine as the light profiles in the level's theme catalog say, for example a pendant mostly through the open ends of its " +
+                 "shade. Otherwise they are equally bright in all directions or in their cone, with the same light in total. " +
+                 "On after each start; the user has no checkbox for it.")] bool? lightProfiles = null,
     [Description("Whether the light of the sky, and what is reflected of it, comes into rooms through windows and doors only. Otherwise it " +
                  "reaches everything, also rooms without windows. For Daylight and Bloodbox; Darkbox has no sky.")] bool? skyLightProbe = null,
     [Description("What surrounds the level: Daylight (sky and sun), Darkbox (a dark void, where only the level's own lights " +
@@ -101,8 +108,8 @@ public sealed class ViewTools
     CancellationToken cancellationToken = default) =>
     _client.Post("set-view", cancellationToken, ("debugOverlay", Text(debugOverlay)), ("chunkBorders", Text(chunkBorders)),
                  ("areas", Text(areas)), ("reservations", Text(reservations)), ("collisions", Text(collisions)), ("pois", Text(pois)),
-                 ("realizer", realizer), ("screenSpaceAo", Text(screenSpaceAo)),
-                 ("nearLampShadowsFirst", Text(nearLampShadowsFirst)),
+                 ("realizer", realizer), ("screenSpaceAo", Text(screenSpaceAo)), ("lensFlare", Text(lensFlare)),
+                 ("nearLampShadowsFirst", Text(nearLampShadowsFirst)), ("lightProfiles", Text(lightProfiles)),
                  ("skyLightProbe", Text(skyLightProbe)), ("sceneLighting", sceneLighting), ("height", height),
                  ("wearFromLevel", Text(wearFromLevel)), ("wear", Text(wear)), ("corruption", Text(corruption)), ("corruptionSet", corruptionSet),
                  ("wearUnevenness", Text(wearUnevenness)), ("wearScaleWalls", Text(wearScaleWalls)), ("wearScaleModels", Text(wearScaleModels)));

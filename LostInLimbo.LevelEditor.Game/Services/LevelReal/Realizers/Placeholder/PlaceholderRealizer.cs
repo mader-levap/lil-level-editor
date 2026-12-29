@@ -39,6 +39,12 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <summary>Part of a spot light's cone, from its middle, that is fully lit; the light fades toward the edge.</summary>
   private const float FullyLitShare = 0.8f;
 
+  /// <summary>
+  /// Widest cone that a spot light of Stride gets, degrees. Its one shadow map sees less than 180 degrees and gets coarse long before
+  /// that. A wider cone is cut out of a point light, whose shadow map has six sides.
+  /// </summary>
+  private const float WidestSpot = 150.0f;
+
   /// <summary>Problems with shapes already reported for the level shown, so each is logged once and not for every piece.</summary>
   private readonly HashSet<string> _reportedProblems = [];
 
@@ -424,13 +430,17 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   public static Entity CreateLight(string name, LightData light)
   {
     var color = new ColorRgbProvider(light.Color.ToColor3());
-    ILight type = light.Cone is { } cone
-      ? new LightSpot { Range = light.Range, AngleInner = cone.Angle * FullyLitShare, AngleOuter = cone.Angle, Color = color, Shadow = LampShadows.OfSpot() }
+    float outer = light.Cone?.Angle ?? 0.0f, inner = outer * FullyLitShare;
+    bool isWide = outer > WidestSpot;
+    ILight type = light.Cone != null && !isWide
+      ? new LightSpot { Range = light.Range, AngleInner = inner, AngleOuter = outer, Color = color, Shadow = LampShadows.OfSpot() }
       : new LightPoint { Radius = light.Range, Color = color, Shadow = LampShadows.OfPoint() };
     ((IDirectLight)type).Shadow.Enabled = light.CastsShadows;
     var entity = new Entity(name) { new LightComponent { Type = type, Intensity = light.Intensity } };
     entity.Transform.Position = light.Position;
-    if (light.Cone != null) entity.Transform.Rotation = Orientation.FromTo(LightProcessor.DefaultDirection, light.Cone.Direction);
+    if ((light.Cone?.Direction ?? light.Profile?.Axis) is { } axis) entity.Transform.Rotation = Orientation.FromTo(LightProcessor.DefaultDirection, axis);
+    if (isWide) LampProfiles.Attach(type, LampProfile.ForWideSpot(light.Profile?.Values, inner, outer), whileOff: LampProfile.ForWideSpot(null, inner, outer));
+    else if (light.Profile is { } profile) LampProfiles.Attach(type, light.Cone != null ? LampProfile.ForSpot(profile.Values, inner, outer) : LampProfile.ForPoint(profile.Values));
     return entity;
   }
 

@@ -60,6 +60,33 @@ public sealed class LightReaderTests
     Assert.NotNull(light?.Cone);
     AssertNear(-Vector3.UnitX, light.Cone.Direction);
     Assert.Equal((60.0f, 5.0f, 2 * LightReader.IntensityOfBulb), (light.Cone.Angle, light.Range, light.Intensity));
+    Assert.Null(light.Profile);
+  }
+
+  /// <summary>
+  /// A profile comes with its axis, which is turned with the piece but not stretched. A spot light's is that of its cone.
+  /// </summary>
+  /// <param name="key">Lamp.</param>
+  /// <param name="hasCone">Whether it shines in a cone.</param>
+  [Theory]
+  [InlineData(TestCatalogs.LampKey, false)]
+  [InlineData(TestCatalogs.SpotLampKey, true)]
+  public void TryRead_Profile_TurnsItsAxis(string key, bool hasCone)
+  {
+    // Arrange
+    ThmAsset asset = Asset(key);
+    float[] values = [1, 0.5f, 0];
+    asset = asset with { Light = asset.Light! with { Direction = new NumVector3(0, 2, 0), Profile = values } };
+
+    // Act
+    bool ok = LightReader.TryRead(Turned, asset, out LightData? light, out string? problem);
+
+    // Assert: Along the piece's +Y, which looks along −X.
+    Assert.True(ok, problem);
+    Assert.NotNull(light?.Profile);
+    AssertNear(-Vector3.UnitX, light.Profile.Axis);
+    Assert.Equal(values, light.Profile.Values);
+    Assert.Equal(hasCone ? light.Profile.Axis : null, light.Cone?.Direction);
   }
 
   /// <summary>
@@ -94,7 +121,9 @@ public sealed class LightReaderTests
                (point with { Color = "red" }, "color"), (point with { Range = -1 }, "range"), (point with { Intensity = float.NaN }, "intensity"),
                (point with { Offset = new NumVector3(float.PositiveInfinity, 0, 0) }, "offset"), (point with { Kind = (EnThmLightKind)99 }, "kind"),
                (spot with { Direction = null }, "direction"), (spot with { Direction = NumVector3.Zero }, "direction"),
-               (spot with { Angle = null }, "angle"), (spot with { Angle = 0 }, "angle"), (spot with { Angle = 180 }, "angle"),
+               (spot with { Angle = null }, "angle"), (spot with { Angle = 0 }, "angle"), (spot with { Angle = 360 }, "angle"),
+               (point with { Profile = [1, 0] }, "profile"), (point with { Profile = [1, 0], Direction = NumVector3.Zero }, "profile"),
+               (spot with { Profile = [1] }, "profile"), (spot with { Profile = [0, 0] }, "profile"), (spot with { Profile = [1, float.NaN] }, "profile"),
              })
     {
       // Act + Assert

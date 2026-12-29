@@ -1,0 +1,29 @@
+/// <summary>
+/// Reads the light profiles of lamps: how bright a lamp is at each angle from its axis.
+/// </summary>
+shader LampProfileReader : Texturing
+{
+    rgroup PerView.Lighting
+    {
+        // One row for each profile; from left to right the angle grows. LampProfiles makes it.
+        Texture2D ProfileRows;
+    }
+
+    // Size of the texture: LampProfile.AngleCount and LampProfileRows.Capacity.
+    static const float AngleCount = 64.0f;
+    static const float RowCount = 64.0f;
+
+    /// <summary>
+    /// Tells how bright a lamp is in a direction, compared to one without a profile.
+    /// </summary>
+    /// <param name="angle">Angle from the lamp's axis: 0 on it, 1 where the profile ends.</param>
+    /// <param name="row">Row of its profile; 0 for a lamp without one.</param>
+    float ReadProfile(float angle, float row)
+    {
+        if (row < 0.5f) return 1.0f;
+
+        // From the middle of the first value to the middle of the last one.
+        float2 place = float2((saturate(angle) * (AngleCount - 1.0f) + 0.5f) / AngleCount, (row + 0.5f) / RowCount);
+        return ProfileRows.SampleLevel(LinearSampler, place, 0.0f).r;
+    }
+};

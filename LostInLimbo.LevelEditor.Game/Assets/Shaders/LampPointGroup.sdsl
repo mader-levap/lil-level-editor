@@ -1,0 +1,22 @@
+/// <summary>
+/// Lamps that shine in all directions. The same as Stride's, but each may have a light profile.
+/// </summary>
+shader LampPointGroup<int TMaxLightCount> : LightPointGroup<TMaxLightCount>, LampProfileReader
+{
+    cbuffer PerDraw.Lighting
+    {
+        // Axis of each lamp's profile (XYZ, length 1) and its row (W).
+        float4 LampProfile[TMaxLightCount];
+    }
+
+    static const float InverseHalfTurn = 0.318309886f;
+
+    override void PrepareDirectLightCore(int lightIndex)
+    {
+        base.PrepareDirectLightCore(lightIndex);
+
+        float4 profile = LampProfile[lightIndex];
+        float cosine = clamp(-dot(streams.lightDirectionWS, profile.xyz), -1.0f, 1.0f);
+        streams.lightAttenuation *= ReadProfile(acos(cosine) * InverseHalfTurn, profile.w);
+    }
+};

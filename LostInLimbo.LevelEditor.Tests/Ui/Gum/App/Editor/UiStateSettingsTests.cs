@@ -94,19 +94,21 @@ public sealed class UiStateSettingsTests
   }
 
   /// <summary>
-  /// Rendering effects survive capture and restore, on and off. Shadows of near lamps first isn't saved, so it is on again.
+  /// Rendering effects survive capture and restore, on and off. Shadows of near lamps first and light profiles aren't saved, so they are on again.
   /// </summary>
   /// <param name="occlusion">Screen-space ambient occlusion.</param>
+  /// <param name="lensFlare">Lens flare.</param>
   /// <param name="skyLight">Light of the sky through windows only.</param>
   [Theory]
-  [InlineData(true, false)]
-  [InlineData(false, true)]
-  public void CaptureThenRestore_KeepsRenderingEffects(bool occlusion, bool skyLight)
+  [InlineData(true, false, false)]
+  [InlineData(false, true, false)]
+  [InlineData(false, false, true)]
+  public void CaptureThenRestore_KeepsRenderingEffects(bool occlusion, bool lensFlare, bool skyLight)
   {
     // Arrange: Effects to save.
     var effects = new RenderingEffects
     {
-      ScreenSpaceAmbientOcclusion = occlusion, NearLampShadowsFirst = false, SkyLightProbe = skyLight,
+      ScreenSpaceAmbientOcclusion = occlusion, LensFlare = lensFlare, NearLampShadowsFirst = false, LightProfiles = false, SkyLightProbe = skyLight,
     };
 
     // Act: Capture, then restore.
@@ -114,8 +116,8 @@ public sealed class UiStateSettingsTests
                                                      Realizers, effects, EnSceneLighting.Daylight, heightLimit: null);
     RenderingEffects restored = UiStateSettings.RestoreRenderingEffects(settings);
 
-    // Assert: Same effects, except the one that isn't saved.
-    Assert.Equal(effects with { NearLampShadowsFirst = true }, restored);
+    // Assert: Same effects, except those that aren't saved.
+    Assert.Equal(effects with { NearLampShadowsFirst = true, LightProfiles = true }, restored);
   }
 
   /// <summary>

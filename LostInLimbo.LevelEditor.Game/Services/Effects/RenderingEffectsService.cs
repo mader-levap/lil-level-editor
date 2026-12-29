@@ -18,8 +18,8 @@ public interface IRenderingEffectsService
 }
 
 /// <summary>
-/// Default <see cref="IRenderingEffectsService"/>: switches <see cref="OcclusionFeature"/>, <see cref="LampShadowMaps"/> and
-/// <see cref="SkyLightRenderer"/>.
+/// Default <see cref="IRenderingEffectsService"/>: switches <see cref="OcclusionFeature"/>, the compositor's <see cref="LensFlare"/>,
+/// <see cref="LampShadowMaps"/>, <see cref="LampProfiles"/> and <see cref="SkyLightRenderer"/>.
 /// </summary>
 /// <remarks>
 /// Nothing is applied before <see cref="Effects"/> is set for the first time. Values not set here are Stride's defaults. The ambient
@@ -36,8 +36,11 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
   /// <summary>Returns the ambient occlusion of the 3D view; null while there is none.</summary>
   private readonly Func<AmbientOcclusion?> _getOcclusion;
 
-  /// <summary>Returns what shares out the room for the shadows of lamps; null while there is none.</summary>
-  private readonly Func<LampShadowMaps?> _getLampShadows;
+  /// <summary>Returns the lens flare of the 3D view; null while there is none.</summary>
+  private readonly Func<LensFlare?> _getLensFlare;
+
+  /// <summary>Returns what can be set for the lamps; null while there is nothing.</summary>
+  private readonly Func<LampLighting?> _getLamps;
 
   /// <summary>Returns what dims the sky's light indoors; null while there is none.</summary>
   private readonly Func<SkyLightRenderer?> _getSkyLight;
@@ -55,13 +58,16 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
   /// Creates the service.
   /// </summary>
   /// <param name="getOcclusion">Returns the ambient occlusion of the 3D view, null while there is none. Called when effects are set.</param>
-  /// <param name="getLampShadows">Returns what shares out the room for the shadows of lamps, null while there is none. Called when effects are set.</param>
+  /// <param name="getLensFlare">Returns the lens flare of the 3D view, null while there is none. Called when effects are set.</param>
+  /// <param name="getLamps">Returns what can be set for the lamps, null while there is nothing. Called when effects are set.</param>
   /// <param name="getSkyLight">Returns what dims the sky's light indoors, null while there is none. Called when effects are set.</param>
   /// <exception cref="ArgumentNullException">A function is null.</exception>
-  public RenderingEffectsService(Func<AmbientOcclusion?> getOcclusion, Func<LampShadowMaps?> getLampShadows, Func<SkyLightRenderer?> getSkyLight)
+  public RenderingEffectsService(
+    Func<AmbientOcclusion?> getOcclusion, Func<LensFlare?> getLensFlare, Func<LampLighting?> getLamps, Func<SkyLightRenderer?> getSkyLight)
   {
     _getOcclusion = getOcclusion ?? throw new ArgumentNullException(nameof(getOcclusion));
-    _getLampShadows = getLampShadows ?? throw new ArgumentNullException(nameof(getLampShadows));
+    _getLensFlare = getLensFlare ?? throw new ArgumentNullException(nameof(getLensFlare));
+    _getLamps = getLamps ?? throw new ArgumentNullException(nameof(getLamps));
     _getSkyLight = getSkyLight ?? throw new ArgumentNullException(nameof(getSkyLight));
   }
 
@@ -91,15 +97,22 @@ public sealed class RenderingEffectsService : GameServiceBase, IRenderingEffects
       occlusion.Enabled = _effects.ScreenSpaceAmbientOcclusion;
     }
 
-    LampShadowMaps? lampShadows = _getLampShadows();
-    if (lampShadows != null) lampShadows.IsOn = _effects.NearLampShadowsFirst;
+    LensFlare? lensFlare = _getLensFlare();
+    if (lensFlare != null) lensFlare.Enabled = _effects.LensFlare;
+
+    LampLighting? lamps = _getLamps();
+    if (lamps != null)
+    {
+      lamps.ShadowMaps.IsOn = _effects.NearLampShadowsFirst;
+      lamps.Profiles.IsOn = _effects.LightProfiles;
+    }
 
     SkyLightRenderer? skyLight = _getSkyLight();
     if (skyLight != null) skyLight.IsOn = _effects.SkyLightProbe;
 
-    _isApplied = occlusion != null && lampShadows != null && skyLight != null;
+    _isApplied = occlusion != null && lensFlare != null && lamps != null && skyLight != null;
     if (_isApplied || _isMissingReported) return;
-    Log.Warning("The graphics compositor draws no transparent things, no shadows of lamps or no light of the sky, so not all rendering effects can be switched.");
+    Log.Warning("The graphics compositor draws no transparent things, no lens flare, no shadows of lamps or no light of the sky, so not all rendering effects can be switched.");
     _isMissingReported = true;
   }
 }

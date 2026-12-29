@@ -60,6 +60,24 @@ public sealed class LampDataTests
   }
 
   /// <summary>
+  /// A spot light whose profile does the fading is fully lit up to the edge of its cone.
+  /// </summary>
+  [Fact]
+  public void OfSpot_WithoutFading_IsFullyLitUpToTheEdge()
+  {
+    // Arrange
+    var spot = new LightSpot { Range = 5.0f, AngleInner = 48.0f, AngleOuter = 60.0f };
+
+    // Act: As the shader computes it from the numbers.
+    Vector3 numbers = LampData.OfSpot(Light(spot), spot, fades: false).AngleOffsetAndInvSquareRadius;
+    float At(float degrees) => Math.Clamp(MathF.Cos(MathUtil.DegreesToRadians(degrees)) * numbers.X + numbers.Y, 0.0f, 1.0f);
+
+    // Assert
+    Assert.Equal((1.0f, 1.0f), (At(0.0f), At(29.5f)));
+    Assert.Equal(0.0f, At(30.1f));
+  }
+
+  /// <summary>
   /// Makes a light as Stride does for a frame.
   /// </summary>
   /// <param name="type">Its settings; Stride computes its hidden numbers.</param>

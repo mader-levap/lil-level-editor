@@ -58,6 +58,9 @@ public sealed record DatUiSettings
   /// <summary>Whether screen-space ambient occlusion was checked in the rendering effects dropdown.</summary>
   public bool ScreenSpaceAmbientOcclusion { get; init; } = true;
 
+  /// <summary>Whether the lens flare was checked in the rendering effects dropdown.</summary>
+  public bool LensFlare { get; init; } = true;
+
   /// <summary>Whether the sky's light comes into rooms through windows and doors only.</summary>
   public bool SkyLightProbe { get; init; } = true;
 
