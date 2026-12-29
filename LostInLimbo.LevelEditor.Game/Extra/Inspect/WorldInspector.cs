@@ -63,7 +63,7 @@ public sealed class WorldInspector
     InspectRoute.Read("status", "Generation status: result, seed, completion, error, issue counts, run id, file an imported map came from, loop, " +
                   "whether everything has settled, commands possible now."),
     InspectRoute.Read("camera", "Main camera pose: Stride frame (machinima waypoints) and LevelGen frame (map data), plus a waypoint line."),
-    InspectRoute.Read("summary", "World overview: phase, steps, revisions, degeneration, object counts, spaces."),
+    InspectRoute.Read("summary", "World overview: phase, steps, revisions, degeneration, wear, object counts, spaces."),
     InspectRoute.Read("issues", "Validation issues of the run (paged). 'severity' is error or warning.", "severity", "offset", "limit"),
     InspectRoute.Read("run-inputs", "Properties and generated configuration of the run, in the canonical LevelGen JSON format (an imported " +
                                     "map brings its own, if its file holds them)."),
@@ -227,7 +227,7 @@ public sealed class WorldInspector
     };
     List<DatInspectSpace> spaces = map.Spaces.Where(space => !space.Removed).Select(SpaceDto).ToList();
     return new DatInspectSummary(world.Phase.ToString(), world.Stats.Steps, world.RunId, map.Revision,
-                                 map.RealizedRevision, map.Degeneration, counts, spaces);
+                                 map.RealizedRevision, map.Degeneration, map.Wear, counts, spaces);
   }
 
   /// <summary>
@@ -708,19 +708,21 @@ public sealed class WorldInspector
   /// <returns>Area.</returns>
   private static DatInspectArea AreaDto(LilMap map, LilMapArea area) =>
     new(area, StringOf(map, area.Theme), StringOf(map, area.Subtheme), StringOf(map, area.Zone),
-        StringOf(map, area.Builder), area.Tags.Select(tag => StringOf(map, tag) ?? $"#{tag}").ToList(), DegenerationOf(map, area));
+        StringOf(map, area.Builder), area.Tags.Select(tag => StringOf(map, tag) ?? $"#{tag}").ToList(),
+        ValueOf(map, area, LevelMapQueries.ResolveDegeneration), ValueOf(map, area, LevelMapQueries.ResolveWear));
 
   /// <summary>
-  /// Finds the degeneration that counts for an area.
+  /// Finds a value that counts for an area and may come from one above it.
   /// </summary>
   /// <param name="map">Map; may be broken, since such a map is worth inspecting most.</param>
   /// <param name="area">Area.</param>
-  /// <returns>Degeneration; null when the area's id or parents are broken.</returns>
-  private static float? DegenerationOf(LilMap map, LilMapArea area)
+  /// <param name="resolve">Finds the value by the id of the area.</param>
+  /// <returns>The value; null when the area's id or parents are broken.</returns>
+  private static float? ValueOf(LilMap map, LilMapArea area, Func<LilMap, int, float> resolve)
   {
     try
     {
-      return LevelMapQueries.ResolveDegeneration(map, area.Id);
+      return resolve(map, area.Id);
     }
     catch (Exception exception) when (exception is InvalidOperationException or ArgumentOutOfRangeException)
     {

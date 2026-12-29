@@ -905,17 +905,17 @@ public sealed class WorldInspectorTests
   }
 
   /// <summary>
-  /// The summary has the map's degeneration, and each area shows the one that counts for it beside its own.
+  /// The summary has the map's degeneration and wear, and each area shows those that count for it beside its own.
   /// </summary>
   [Fact]
-  public void Degeneration_ShownForMapAndAreas()
+  public void DegenerationAndWear_ShownForMapAndAreas()
   {
-    // Arrange: An area without a value, one with 0.75, one below that, and one with 0, which is a value, too.
-    var editor = new LevelMapEditor(new LilMap { Degeneration = 0.25f }, worldSeed: 1);
+    // Arrange: An area without a value, one with 0.75, one below that, and one with 0, which is a value, too. Wear is set in other areas.
+    var editor = new LevelMapEditor(new LilMap { Degeneration = 0.25f, Wear = 0.5f }, worldSeed: 1);
     int space = editor.AddSpace();
     int plain = editor.AddArea(new LilAreaSpec { SpaceId = space });
     int own = editor.AddArea(new LilAreaSpec { SpaceId = space, ParentId = plain, Degeneration = 0.75f });
-    editor.AddArea(new LilAreaSpec { SpaceId = space, ParentId = own });
+    editor.AddArea(new LilAreaSpec { SpaceId = space, ParentId = own, Wear = 1.0f });
     editor.AddArea(new LilAreaSpec { SpaceId = space, ParentId = own, Degeneration = 0.0f });
     InspectSnapshot snapshot = Snapshot(new LilWorld { Map = editor.Map, RunId = 1 });
 
@@ -923,14 +923,17 @@ public sealed class WorldInspectorTests
     JsonElement summary = Ok(Ask(snapshot, "summary"));
     JsonElement areas = Ok(Ask(snapshot, "map/objects", ("kind", "areas"))).GetProperty("items");
 
-    // Assert: The map's value, then per area its own and the effective one.
-    Assert.Equal(0.25f, summary.GetProperty("degeneration").GetSingle());
-    Assert.Equal(["-/0.25", "0.75/0.75", "-/0.75", "0/0"], areas.EnumerateArray().Select(area =>
-      $"{(area.GetProperty("area").TryGetProperty("degeneration", out JsonElement value) ? value.GetRawText() : "-")}/{area.GetProperty("effectiveDegeneration").GetRawText()}"));
+    // Assert: The map's values, then per area its own and the effective one.
+    Assert.Equal((0.25f, 0.5f), (summary.GetProperty("degeneration").GetSingle(), summary.GetProperty("wear").GetSingle()));
+    Assert.Equal(["-/0.25", "0.75/0.75", "-/0.75", "0/0"], Values("degeneration", "effectiveDegeneration"));
+    Assert.Equal(["-/0.5", "-/0.5", "1/1", "-/0.5"], Values("wear", "effectiveWear"));
+
+    IEnumerable<string> Values(string own, string effective) => areas.EnumerateArray().Select(area =>
+      $"{(area.GetProperty("area").TryGetProperty(own, out JsonElement value) ? value.GetRawText() : "-")}/{area.GetProperty(effective).GetRawText()}");
   }
 
   /// <summary>
-  /// Areas of a broken map, whose parents form a circle or whose id is wrong, are still answered, without an effective degeneration.
+  /// Areas of a broken map, whose parents form a circle or whose id is wrong, are still answered, without an effective degeneration or wear.
   /// </summary>
   [Fact]
   public void Degeneration_BrokenParents_LeftOut()
@@ -945,10 +948,10 @@ public sealed class WorldInspectorTests
     // Act
     JsonElement page = Ok(Ask(Snapshot(world), "map/objects", ("kind", "areas")));
 
-    // Assert: All three are listed, none with the field.
+    // Assert: All three are listed, none with the fields.
     Assert.Equal(3, page.GetProperty("total").GetInt32());
     Assert.All(page.GetProperty("items").EnumerateArray(), area => Assert.False(
-      area.TryGetProperty("effectiveDegeneration", out _), $"Area: {area.GetRawText()}"));
+      area.TryGetProperty("effectiveDegeneration", out _) || area.TryGetProperty("effectiveWear", out _), $"Area: {area.GetRawText()}"));
   }
 
   /// <summary>

@@ -10,6 +10,9 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core;
 using Stride.Engine;
@@ -207,6 +210,49 @@ public sealed class LevelRealServiceHeightTests : IDisposable
     Assert.Throws<ArgumentException>(() => _service.Wear = wear with { Wear = 1.5f });
     Assert.Throws<ArgumentException>(() => _service.Wear = wear with { CorruptionSet = "nothing" });
     Assert.Equal(wear, _service.Wear);
+  }
+
+  /// <summary>
+  /// Each level is shown with its own damage, until the user sets numbers; these stay for the next levels. Asking for the level's
+  /// brings back those of the one that is shown.
+  /// </summary>
+  [Fact]
+  public void Wear_FollowsLevel_UntilSet()
+  {
+    // Act + Assert: The numbers of each level, and none without one.
+    PublishWorn(0.25f, 130.0f, 1);
+    Assert.Equal((0.25f, 0.5f), Shown());
+    PublishWorn(0.75f, 200.0f, 2);
+    Assert.Equal((0.75f, 1.0f), Shown());
+    _service.Clear();
+    Assert.Equal((0.0f, 0.0f), Shown());
+
+    // Act + Assert: Other settings don't end it, and numbers that are set along with it don't count.
+    PublishWorn(0.5f, 0.0f, 3);
+    _service.Wear = _service.Wear with { Wear = 0.9f, CorruptionSet = WearSets.Veins.Name };
+    Assert.Equal((0.5f, 0.0f), Shown());
+    Assert.Equal(WearSets.Veins.Name, _service.Wear.CorruptionSet);
+
+    // Act + Assert: Turned off, the numbers stay as they were, also for the next level.
+    _service.Wear = _service.Wear with { IsFromLevel = false };
+    PublishWorn(1.0f, 200.0f, 4);
+    Assert.Equal((0.5f, 0.0f), Shown());
+
+    // Act + Assert: Turned on, they are those of the level again.
+    _service.Wear = _service.Wear with { IsFromLevel = true };
+    Assert.Equal((1.0f, 1.0f), Shown());
+
+    (float, float) Shown() => (_service.Wear.Wear, _service.Wear.Corruption);
+
+    // Publishes a level; corruption goes from degeneration 60 to 200.
+    void PublishWorn(float wear, float degeneration, long runId)
+    {
+      LilWorld world = World(0, 3, runId);
+      (world.Map.Wear, world.Map.Degeneration) = (wear, degeneration);
+      world.Meta.Catalog = ThmCatalog.Create(new ThmAssets { Id = "worn" }, new ThmDegeneration { StartCorruption = 60.0f, FullCorruption = 200.0f }, []);
+      AddWall(world, 0, 0);
+      Publish(world);
+    }
   }
 
   /// <summary>

@@ -110,9 +110,12 @@ public interface ILevelRealService
   int? ShownHeightLimit { get; }
 
   /// <summary>
-  /// How damaged the level is shown: natural wear and corruption. None at the start.
+  /// How damaged the level is shown: natural wear and corruption. At the start with the level's own numbers.
   /// </summary>
-  /// <remarks>Set by the view toolbar. Takes effect at once, without a redraw, and stays for every level shown afterwards.</remarks>
+  /// <remarks>
+  /// Set by the view toolbar. Takes effect at once, without a redraw, and stays for every level shown afterwards. With
+  /// <see cref="LevelWear.IsFromLevel"/> its wear and corruption are always those of the level, whatever was set, and 0 without one.
+  /// </remarks>
   /// <exception cref="ArgumentNullException">The value set is null.</exception>
   /// <exception cref="ArgumentException">The values set are wrong (<see cref="LevelWear.Problem"/>).</exception>
   LevelWear Wear { get; set; }
@@ -308,8 +311,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>Damages the materials of both; null until one of them is needed.</summary>
   private WearMaterials? _wearMaterials;
 
-  /// <summary>Backing field of <see cref="Wear"/>.</summary>
-  private LevelWear _wear = LevelWear.None;
+  /// <summary>What was set as <see cref="Wear"/>; the numbers of the level are not in it.</summary>
+  private LevelWear _wear = LevelWear.Default;
 
   /// <summary>Pending camera framing (see <see cref="RequestFraming"/>); null when none.</summary>
   private FramingRequest? _framingRequest;
@@ -482,13 +485,13 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <inheritdoc />
   public LevelWear Wear
   {
-    get => _wear;
+    get => _wear.For(_world);
     set
     {
       ArgumentNullException.ThrowIfNull(value);
       if (value.Problem() is { } problem) throw new ArgumentException(problem, nameof(value));
       _wear = value;
-      if (_wearMaterials != null) _wearMaterials.Wear = value;
+      ShowWear();
     }
   }
 
@@ -855,6 +858,15 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     LogBuild(kind, counts, overlay);
     if (mayFrame) ApplyFramingRequest(map);
     _realizer.FinishDraw(_root, _chunkEntities.Count > 0);
+    ShowWear(); // last: all materials exist now, and get their damage together
+  }
+
+  /// <summary>
+  /// Shows the level as damaged as <see cref="Wear"/> says, also on materials that are new.
+  /// </summary>
+  private void ShowWear()
+  {
+    if (_wearMaterials != null) _wearMaterials.Wear = Wear;
   }
 
   /// <summary>
@@ -1500,7 +1512,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// </summary>
   /// <returns>The materials that can be damaged.</returns>
   /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
-  private WearMaterials WearMaterials() => _wearMaterials ??= new WearMaterials(Device(), LogProblem) { Wear = _wear };
+  private WearMaterials WearMaterials() => _wearMaterials ??= new WearMaterials(Device(), LogProblem);
 
   /// <summary>
   /// Gets the graphics device.

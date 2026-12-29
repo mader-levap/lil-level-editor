@@ -396,6 +396,7 @@ Measured at 1920 × 1080 on an RTX 2060 SUPER, camera 1.6 m from a window, damag
 - Not measured: a large level, because none can be generated yet, and several damaged surfaces behind each other.
 - Memory: each set has three images, 1024 × 1024 with mipmaps and not compressed, about 17 MB. A set is loaded when it is first shown, so a level only takes the sets its materials name; all 17 would take about 285 MB. For the game they should be compressed.
 - Loading: the first damage makes the editor hang while the images are read. Read one after another, the sets of a bathroom took 1.7 s; read in parallel (`WearTextures.Load`), 0.5 s.
+- Nearly every level is damaged by itself, so this belongs to the first one after a start: it blocks the editor for 1.5 s instead of 0.95 s. `WearMaterials` only collects new materials and gives them their damage together at the end of the draw (`LevelRealService.ShowWear`), or their images would be read one after another.
 
 ### Against repetition
 

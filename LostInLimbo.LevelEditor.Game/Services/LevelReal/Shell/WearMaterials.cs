@@ -25,12 +25,16 @@ public sealed class WearMaterials(GraphicsDevice graphicsDevice, Action<string> 
   /// </summary>
   private readonly List<(Material Material, WearSet? Wear, bool IsWorldTiled)> _materials = [];
 
+  /// <summary>Materials that were added since <see cref="Wear"/> was last set, and so don't show it yet.</summary>
+  private readonly List<(Material Material, WearSet? Wear, bool IsWorldTiled)> _added = [];
+
   /// <summary>What the materials show.</summary>
   private LevelWear _wear = LevelWear.None;
 
   /// <summary>
-  /// How damaged the level is shown.
+  /// How damaged the level is shown. Has to be set after materials were added, also to the same value.
   /// </summary>
+  /// <remarks>The images for all of them are then loaded at once, which takes much less time than one after another.</remarks>
   /// <exception cref="ArgumentException">The values set are wrong (<see cref="LevelWear.Problem"/>).</exception>
   public LevelWear Wear
   {
@@ -39,15 +43,16 @@ public sealed class WearMaterials(GraphicsDevice graphicsDevice, Action<string> 
     {
       ArgumentNullException.ThrowIfNull(value);
       if (value.Problem() is { } problem) throw new ArgumentException(problem, nameof(value));
-      if (_wear == value) return;
+      List<(Material Material, WearSet? Wear, bool IsWorldTiled)> outdated = _wear == value ? _added : _materials;
       _wear = value;
-      if (value.Wear > 0.0f) _textures.Load(_materials.Select(entry => entry.Wear).OfType<WearSet>());
-      foreach ((Material material, WearSet? wear, bool isWorldTiled) in _materials) Apply(material, wear, isWorldTiled);
+      _textures.Load(NeededSets(outdated));
+      foreach ((Material material, WearSet? wear, bool isWorldTiled) in outdated) Apply(material, wear, isWorldTiled);
+      _added.Clear();
     }
   }
 
   /// <summary>
-  /// Adds a material that shows the damage from now on.
+  /// Adds a material that shows the damage as soon as <see cref="Wear"/> is set again.
   /// </summary>
   /// <param name="material">Material, which needs a <see cref="WearFeature"/> to show anything; nobody else changes its parameters for wear.</param>
   /// <param name="wear">How it wears out; null when it has no natural wear and can only be corrupted.</param>
@@ -57,7 +62,7 @@ public sealed class WearMaterials(GraphicsDevice graphicsDevice, Action<string> 
   {
     ArgumentNullException.ThrowIfNull(material);
     _materials.Add((material, wear, isWorldTiled));
-    Apply(material, wear, isWorldTiled);
+    _added.Add((material, wear, isWorldTiled));
   }
 
   /// <summary>
@@ -66,7 +71,16 @@ public sealed class WearMaterials(GraphicsDevice graphicsDevice, Action<string> 
   public void Dispose()
   {
     _materials.Clear();
+    _added.Clear();
     _textures.Dispose();
+  }
+
+  /// <summary>Gives the sets whose images are needed to show the current values on materials.</summary>
+  private IEnumerable<WearSet> NeededSets(List<(Material Material, WearSet? Wear, bool IsWorldTiled)> materials)
+  {
+    IEnumerable<WearSet> sets = _wear.Wear > 0.0f ? materials.Select(entry => entry.Wear).OfType<WearSet>() : [];
+    if (materials.Count > 0 && _wear.Corruption > 0.0f && WearSets.FindCorruption(_wear.CorruptionSet) is { } corruption) sets = sets.Append(corruption);
+    return sets;
   }
 
   /// <summary>Writes the current values into one material.</summary>

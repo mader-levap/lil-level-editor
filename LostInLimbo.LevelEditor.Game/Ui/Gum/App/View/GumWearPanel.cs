@@ -13,7 +13,8 @@ using Orientation = Gum.Forms.Controls.Orientation;
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.View;
 
 /// <summary>
-/// Dropdown that sets how damaged the level is shown: a slider each for wear, corruption, the sizes of the pattern and its unevenness, and what corruption looks like.
+/// Dropdown that sets how damaged the level is shown: whether as the level says, a slider each for wear, corruption, the sizes of the
+/// pattern and its unevenness, and what corruption looks like. Moving one of the first two sliders ends following the level.
 /// </summary>
 public sealed class GumWearPanel : GumDropDownPanel
 {
@@ -37,6 +38,9 @@ public sealed class GumWearPanel : GumDropDownPanel
 
   /// <summary>One button for each look of corruption.</summary>
   private readonly List<(string Set, RadioButton Button)> _sets = [];
+
+  /// <summary>Box for following the level; null until built.</summary>
+  private CheckBox? _fromLevel;
 
   /// <summary>Slider of wear; null until built.</summary>
   private GumOptionSliderRow? _wear;
@@ -86,8 +90,12 @@ public sealed class GumWearPanel : GumDropDownPanel
       Spacing = ItemSpacing,
     };
 
-    _wear = AddSlider(stack, "Wear", 0.0f, 1.0f, Step, value => _levelReal.Wear with { Wear = value });
-    _corruption = AddSlider(stack, "Corruption", 0.0f, 1.0f, Step, value => _levelReal.Wear with { Corruption = value });
+    _fromLevel = new CheckBox { Text = "From level", Width = GumOptionSliderRow.LabelWidth };
+    _fromLevel.Checked += (_, _) => Follow(true);
+    _fromLevel.Unchecked += (_, _) => Follow(false);
+    stack.AddChild(_fromLevel);
+    _wear = AddSlider(stack, "Wear", 0.0f, 1.0f, Step, value => _levelReal.Wear with { Wear = value, IsFromLevel = false });
+    _corruption = AddSlider(stack, "Corruption", 0.0f, 1.0f, Step, value => _levelReal.Wear with { Corruption = value, IsFromLevel = false });
     _unevenness = AddSlider(stack, "Unevenness", 0.0f, 1.0f, Step, value => _levelReal.Wear with { Unevenness = value });
     _wallScale = AddSlider(stack, "Pattern size: walls", LevelWear.MinPatternScale, LevelWear.MaxPatternScale, ScaleStep,
                            value => _levelReal.Wear with { WallPatternScale = value });
@@ -109,9 +117,10 @@ public sealed class GumWearPanel : GumDropDownPanel
   public override void Refresh()
   {
     LevelWear wear = _levelReal.Wear;
-    if (_wear == null || _corruption == null || _wallScale == null || _modelScale == null || _unevenness == null || wear == _shown) return;
+    if (_fromLevel == null || _wear == null || _corruption == null || _wallScale == null || _modelScale == null || _unevenness == null || wear == _shown) return;
     _shown = wear;
     _isShowing = true;
+    _fromLevel.IsChecked = wear.IsFromLevel;
     _wear.Value = wear.Wear;
     _corruption.Value = wear.Corruption;
     _unevenness.Value = wear.Unevenness;
@@ -124,7 +133,8 @@ public sealed class GumWearPanel : GumDropDownPanel
   /// <inheritdoc />
   protected override void OnClosed()
   {
-    // A focused slider would take the keyboard from the camera.
+    // A focused control would take the keyboard from the camera.
+    if (_fromLevel != null) _fromLevel.IsFocused = false;
     _wear?.ReleaseInput();
     _corruption?.ReleaseInput();
     _unevenness?.ReleaseInput();
@@ -151,12 +161,19 @@ public sealed class GumWearPanel : GumDropDownPanel
     return row;
   }
 
+  /// <summary>Starts or ends following the level; its values stay when it ends.</summary>
+  /// <param name="isFromLevel">Whether to follow it.</param>
+  private void Follow(bool isFromLevel)
+  {
+    if (!_isShowing) _levelReal.Wear = _levelReal.Wear with { IsFromLevel = isFromLevel }; // Refresh shows the values that come of it
+  }
+
   /// <summary>Passes a change by the user on.</summary>
   /// <param name="wear">New values.</param>
   private void Change(LevelWear wear)
   {
     if (_isShowing) return;
-    _shown = wear; // the controls show it already
+    if (wear.IsFromLevel == _shown?.IsFromLevel) _shown = wear; // the controls show it already; otherwise the box has to follow
     _levelReal.Wear = wear;
   }
 }

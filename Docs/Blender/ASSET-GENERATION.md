@@ -34,8 +34,8 @@ Read before the first asset:
 |---|---|
 | `description` of the catalog | Style of the whole theme. |
 | `meta` of the catalog | `triangleBudget`: most triangles a model should have, by tag; tags match exactly, and the highest number counts. It is a limit, not a target (see "Rules"). `textureRes`: pixels per meter of all textures, along each side; the size of an image follows from that of the model. |
-| `meta` of an asset | Exceptions for this asset. `triangles`: comes before the budget of the tags. `textureSize`: longest side of its color images in pixels, for all slots and looks; `textureRes` of the catalog doesn't count then. When assets share a model, the highest number counts. `brief` has worked it all out and says where it comes from. |
-| `description` of asset and material | What it looks like. When it contradicts a number, the number is right; report it. |
+| `meta` of an asset | Metadata for this asset, overriding `meta` of the catalog. `triangles`: comes before the budget of the tags. `textureSize`: longest side of its color images in pixels, for all slots and looks; `textureRes` of the catalog doesn't count then. When assets share a model, the highest number counts. `brief` has worked it all out and says where it comes from. |
+| `description` of asset and material | What it looks like. If catalog description contradicts asset description, asset wins. When it contradicts a number, the number is right; report it. |
 | `kind` | Which rules apply: "What each kind of asset demands" in `BLENDER-PIPELINE.md`. |
 | `model` | Id of the model. Assets with the same id share one model, which has to suit all of them. |
 | `box` | Outer size, in meters around the pivot, which is at 0, 0, 0. Everything stays inside, also handles and knobs. |
@@ -56,12 +56,30 @@ Read before the first asset:
 
 Only an entry that names a `model`. When it is missing, look at the description first: walls, floors, fillers, seams, stairs and ladders are drawn in code and get none. For anything else, propose an id.
 
+### Windows-specific rules
+
 **Windows** consist of several models, one for each size in the catalog:
 
 - **Glass is never modelled.** The editor draws a flat pane for the slot `glass` of an opening or its part, and `brief` leaves that slot out. Leave a hole, and let the bars around it hide the edges of the pane.
 - **What opens is a part of its own** (casement, tag `t.window.leaf`), with its pivot at the hinge, and so is its handle. A casement stays in the outer half of the frame, and its edges narrow a little toward the front. So it doesn't cut into the frame when it opens inwards.
 - **An inner sill** is stretched along Y to the thickness of the wall (`Through`, `stretch: "Y"`). Give it its real proportions for a wall of 0.3 m.
 - All of them are made by one script, `Art/Common/window_parts.py`, from the sizes in the catalog. A new size needs an entry there, `new`, a run of the script and `export`.
+
+### Door-specific rules
+
+**Doors** consist of several pieces. Frame, leaf and handle are models; lining and threshold are plain, stretched shapes that are drawn in code.
+
+- **The frame** is a flat board on each side and one across the top, lying on the wall. Y = 0 is the wall's surface. There is no board at the bottom.
+  - Its sides go down to Z = -0.02, below the box. The box starts 1.5 cm above the floor, on the threshold, so the frame would hang in the air otherwise. Nothing else may leave a box.
+  - Its outer edge is closed and straight, or a gap to the wall shows.
+  - One model serves both sides of the wall, mirrored twins, and all doors of the same size. So make it symmetric, with nothing for hinges or a lock.
+- **The leaf** fills the clear area exactly and is seen from both sides. Its pivot is at the hinges, on the lower edge. It is modelled closed, and its front lies a little behind that of the frame. Hinges aren't modelled, and the handle isn't part of it.
+- **The handle** is one model for both sides of the leaf: a bar through the leaf, with a lever at each end that points to the hinges. It has the same pivot as the leaf, so that both swing together. Its box is therefore far from the pivot: don't center the model.
+- **The plates behind the handle** (backplates, or escutcheons) belong to the handle, one on each face of the leaf, and so does what is on them: keyhole, lock knob, slotted disc. A plate lies flat on the leaf, without a gap, so the leaf has to be flat there. A keyhole is a shallow hole in the plate with a dark bottom, which has a slot of its own. If the description mentions no plate, don't add one.
+- **Mirrored twins** need a leaf and a handle of their own, with the box on the other side of the pivot (-X). Seen from the front (+Y), the hinges are on the right, and on the left for the twin. Mirror the shape, but not the texture coordinates.
+- **A door with two leaves** has two leaves as parts, each with its own pivot.
+- **Glass** in a leaf follows the rule for windows: leave a hole.
+- Frame, lining and leaf usually have the same material and the same variants. So it has to be a shared one, or they won't match.
 
 ## Choosing materials
 
@@ -81,17 +99,16 @@ Making a shared material: put the images into its folder in `Resources/`, run `m
 
 ## Wear and degeneration
 
-Decided on 2026-12-29. **So far it is only a way of looking at a level** (button "Wear and corruption" in the view toolbar); levels have no such numbers yet. Walls and all shared materials can show it. How it works: section 10 of `Docs/Stride/STRIDE-RENDERING.md`. Nearly everything in the game can be degraded, so a worn look is not a material or a model of its own. The shader adds it to the clean material, as strongly as a number says.
+Every level has numbers for it, and the editor shows it that way; the button "Wear and corruption" in the view toolbar can show other numbers. Walls and all shared materials can show it. How it works: section 10 of `Docs/Stride/STRIDE-RENDERING.md`. Nearly everything in the game can be degraded, so a worn look is not a material or a model of its own. The shader adds it to the clean material, as strongly as a number says.
 
-### What to do now
+### Rules for materials and models
 
 - **Make every material clean.** Its images show the thing as new: no chips, cracks, stains, dust, rust, yellowing or scratches. Whatever is baked in shows without any wear too, and twice with it. What belongs to the material itself stays: grain, pores, weave, brush marks.
-- **Make no worn materials and no worn variants.** The catalog had some until 2026-12-29 (`w.worn`, `w.broken`); the shader replaces them.
+- **Make no worn materials and no worn variants.** The shader does that.
 - **Make a separate model only for damage that changes the shape:** a cup with a piece missing, a broken chair leg. Variants can't name a model yet, so propose it instead of making it.
 - **Lay texture coordinates in meters and along the grain** where the material is shared: wear follows them. It doesn't work on coordinates laid out from 0 to 1; corruption does.
 - **Marking edges is optional** (see "Vertex colors" below).
-- **Say in the catalog how each material wears out** (next section).
-- **Write descriptions the same way:** the one of a material says how it looks clean.
+- **Say in the catalog how each material wears out** (next section), and describe there how it looks clean.
 
 ### How a material wears out
 
@@ -120,14 +137,14 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
 - `check` reports a name without images, and a shared material that lacks the setting to be damaged; `assets` adds that setting. `brief` shows the `wear` of each slot.
 - It has no effect on a material that belongs to one model.
 
-### How it will work
+### How it works
 
 - **Two numbers, 0 to 1**, both fixed when the level is generated. They never change during play.
 
   | Number | Shows | Comes from |
   |---|---|---|
-  | Wear | Natural ageing: the same for a kind of material wherever it is | `Wear`, a planned value next to `Degeneration` in the library |
-  | Corruption | What should not be there, such as meat under the paint | `Degeneration` |
+  | Wear | Natural ageing: the same for a kind of material wherever it is | `Wear` of the level, which grows with difficulty: 0.1–0.5 at 0, 0.5–1 at 20 |
+  | Corruption | What should not be there, such as meat under the paint | `Degeneration` of the level: 0 up to `startCorruption` (60), 1 from `fullCorruption` (300) in `_degeneration.json` |
 
 - **Each number has its own set of images**, and the set is a parameter of the material. So corruption can be meat in one place and something else in another, or only an unnatural pattern of wear. A set has:
   - a mask, which says for each pixel at which strength it changes;
@@ -137,7 +154,7 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
 - **Wear profiles:** the sets for natural wear are made once per kind of material (painted wood, varnished wood, painted metal, bare metal, plaster, ceramic, plastic, cloth and so on). A material only names its profile. All images of a set are seamless and shared.
 - **The pattern sticks to the object**, also when a door opens, and starts at another place on each one.
 - **Damage is uneven**: some places of a wall, and some objects, are worse than others. On walls the pattern is also laid anew from place to place, so that it doesn't show as rows.
-- **The numbers apply to a whole room at first.** The shader reads them in one place, so that a gradient, such as a corridor that gets worse along its way, can be added later.
+- **The numbers apply to the whole level for now.** The library already allows areas to have their own, but no builder sets any, and the editor doesn't show them. The shader reads them in one place, so that a gradient, such as a corridor that gets worse along its way, can be added later.
 - **Single marks at a certain place** (a leak below a window, grease around a handle) can't come from a repeating mask. They need decals, which don't exist yet either.
 
 ### Vertex colors

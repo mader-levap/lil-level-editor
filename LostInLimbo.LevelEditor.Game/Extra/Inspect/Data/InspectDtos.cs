@@ -74,10 +74,11 @@ public sealed record DatInspectStatus(
 /// <param name="Revision">Map revision.</param>
 /// <param name="RealizedRevision">Realized map revision.</param>
 /// <param name="Degeneration">Degeneration of every area that neither sets nor inherits one.</param>
+/// <param name="Wear">Wear, 0 to 1, of every area that neither sets nor inherits one.</param>
 /// <param name="Counts">Number of objects by list (removed ones excluded, tables and strings included).</param>
 /// <param name="Spaces">Live spaces.</param>
 public sealed record DatInspectSummary(
-  string Phase, long Steps, long RunId, long Revision, long RealizedRevision, float Degeneration,
+  string Phase, long Steps, long RunId, long Revision, long RealizedRevision, float Degeneration, float Wear,
   IReadOnlyDictionary<string, int> Counts, IReadOnlyList<DatInspectSpace> Spaces);
 
 /// <summary>A space.</summary>
@@ -141,9 +142,10 @@ public sealed record DatInspectIssueSubject(
 /// Degeneration that counts for the area: its own, or else the nearest one above it, or else the map's. Null when a broken map
 /// does not tell what is above it.
 /// </param>
+/// <param name="EffectiveWear">Wear, 0 to 1, that counts for the area; found, and null, in the same way.</param>
 public sealed record DatInspectArea(
   LilMapArea Area, string? ThemeName, string? SubthemeName, string? ZoneName, string? BuilderName,
-  IReadOnlyList<string> TagNames, float? EffectiveDegeneration);
+  IReadOnlyList<string> TagNames, float? EffectiveDegeneration, float? EffectiveWear);
 
 /// <summary>An opening, with its assets resolved.</summary>
 /// <param name="AssetName">Key of its asset; null for the theme's default.</param>
@@ -361,6 +363,7 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="Height">Chosen height above which the level is hidden, or <c>all</c>; kept over levels that don't have it.</param>
 /// <param name="HeightInEffect">Height above which this level is hidden, or <c>all</c> when nothing is.</param>
 /// <param name="HeightRange">Heights to choose from besides <c>all</c>; null without a level.</param>
+/// <param name="WearFromLevel">Whether <paramref name="Wear"/> and <paramref name="Corruption"/> are the level's own and follow each new one.</param>
 /// <param name="Wear">How much natural ageing is shown, 0 to 1.</param>
 /// <param name="Corruption">How much is shown of what should not be there, 0 to 1.</param>
 /// <param name="CorruptionSet">What corruption looks like.</param>
@@ -374,7 +377,7 @@ public sealed record DatInspectLogCleared(int Removed);
 public sealed record DatInspectView(
   bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, bool Collisions, bool Pois, string Realizer,
   bool ScreenSpaceAo, EnSceneLighting SceneLighting, string Height, string HeightInEffect, DatInspectHeightRange? HeightRange,
-  float Wear, float Corruption, string CorruptionSet, IReadOnlyList<string> CorruptionSets,
+  bool WearFromLevel, float Wear, float Corruption, string CorruptionSet, IReadOnlyList<string> CorruptionSets,
   float WearUnevenness, float WearScaleWalls, float WearScaleModels,
   IReadOnlyList<string> Realizers, string Catalog, string? Problem);
 

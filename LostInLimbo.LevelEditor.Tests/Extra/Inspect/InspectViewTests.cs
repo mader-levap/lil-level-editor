@@ -49,7 +49,7 @@ public sealed class InspectViewTests
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
     Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true,"collisions":false,"pois":true""" +
                  ""","realizer":"First","screenSpaceAo":true""" +
-                 ""","sceneLighting":"Daylight","height":"all","heightInEffect":"all","wear":0,"corruption":0,"corruptionSet":"meat","corruptionSets":["meat","veins"],"wearUnevenness":0.7,"wearScaleWalls":2,"wearScaleModels":1""" +
+                 ""","sceneLighting":"Daylight","height":"all","heightInEffect":"all","wearFromLevel":false,"wear":0,"corruption":0,"corruptionSet":"meat","corruptionSets":["meat","veins"],"wearUnevenness":0.7,"wearScaleWalls":2,"wearScaleModels":1""" +
                  ""","realizers":["First","Second one"],"catalog":"debug"}""", answer.Json);
   }
 
@@ -150,6 +150,7 @@ public sealed class InspectViewTests
   [InlineData("areas", "", "areas")]
   [InlineData("wear", "1.5", "0 to 1")]
   [InlineData("wear", "much", "wear")]
+  [InlineData("wearFromLevel", "maybe", "wearFromLevel")]
   [InlineData("corruption", "-0.1", "0 to 1")]
   [InlineData("wearUnevenness", "2", "0 to 1")]
   [InlineData("wearScaleWalls", "5", "0.5 to 4")]
@@ -190,6 +191,50 @@ public sealed class InspectViewTests
 
     // Assert: The answer tells them.
     Assert.Contains("\"wear\":0.25,\"corruption\":1,\"corruptionSet\":\"veins\"", answer.Json);
+  }
+
+  /// <summary>
+  /// Following the level can be turned on and off. A number of one's own ends it, as a slider does; everything else leaves it alone.
+  /// </summary>
+  [Fact]
+  public async Task SetView_WearFromLevel()
+  {
+    // Act + Assert: On, and still on after changes of other values.
+    InspectResponse answer = await _editor.Send(_actions, "set-view", ("wearFromLevel", "true"));
+    Assert.Contains("\"wearFromLevel\":true", answer.Json);
+    await _editor.Send(_actions, "set-view", ("corruptionSet", "veins"), ("wearUnevenness", "0.5"), ("debugOverlay", "true"));
+    Assert.True(_editor.LevelReal.Wear.IsFromLevel, "Another value ended following the level.");
+
+    // Act + Assert: Off, by itself and by each number.
+    await _editor.Send(_actions, "set-view", ("wearFromLevel", "false"));
+    Assert.False(_editor.LevelReal.Wear.IsFromLevel, "It wasn't turned off.");
+    foreach (string name in new[] { "wear", "corruption" })
+    {
+      await _editor.Send(_actions, "set-view", ("wearFromLevel", "true"));
+      await _editor.Send(_actions, "set-view", (name, "0.5"));
+      Assert.False(_editor.LevelReal.Wear.IsFromLevel, $"{name} didn't end following the level.");
+    }
+  }
+
+  /// <summary>
+  /// The level's numbers and one's own can't be asked for at once.
+  /// </summary>
+  /// <param name="name">Name of the number.</param>
+  [Theory]
+  [InlineData("wear")]
+  [InlineData("corruption")]
+  public async Task SetView_WearFromLevel_WithOwnNumber_Refused(string name)
+  {
+    // Arrange
+    var before = State;
+
+    // Act
+    InspectResponse answer = await _editor.Send(_actions, "set-view", ("wearFromLevel", "true"), (name, "0.5"));
+
+    // Assert: Refused with the reason; nothing changed.
+    Assert.Equal(InspectResponse.BadRequest, answer.StatusCode);
+    Assert.Contains("wearFromLevel", JsonDocument.Parse(answer.Json).RootElement.GetProperty("error").GetString());
+    Assert.Equal(before, State);
   }
 
   /// <summary>

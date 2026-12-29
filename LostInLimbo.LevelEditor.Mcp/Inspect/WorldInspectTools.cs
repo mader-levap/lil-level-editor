@@ -56,7 +56,7 @@ public sealed class WorldInspectTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "summary", ReadOnly = true), Description(
-    "Overview of the generated world (LilWorld): phase, steps, revisions, degeneration of areas that neither set nor inherit one, " +
+    "Overview of the generated world (LilWorld): phase, steps, revisions, degeneration and wear (0 new to 1) of areas that neither set nor inherit one, " +
     "object counts by list, live spaces with bounds.")]
   public Task<string> Summary(CancellationToken cancellationToken) => _client.Get("summary", cancellationToken);
 
@@ -141,8 +141,8 @@ public sealed class WorldInspectTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "map_objects", ReadOnly = true), Description(
-    "Objects of one map list (paged). Areas come with theme/subtheme/zone/builder/tag strings resolved and the degeneration that counts " +
-    "for them (effectiveDegeneration; the area's own only when it sets one), and with poiIds (ids of the graph node's points of interest it realizes) and " +
+    "Objects of one map list (paged). Areas come with theme/subtheme/zone/builder/tag strings resolved and the degeneration and wear that count " +
+    "for them (effectiveDegeneration, effectiveWear; the area's own only when it sets one), and with poiIds (ids of the graph node's points of interest it realizes) and " +
     "facades (outer walls that are designed as one), openings with the keys of their asset and dressings (no assetName: " +
     "the theme's default; passableFrom None: a door that never opens; frame: how far its frame reaches past the clear area; " +
     "dressingFrontDepth and dressingBackDepth: how far its dressings stand off the wall, meters), entities with the key of their type (also that of their asset, except for reservations), pieces with their asset key, the keys of their materials 0 to 2 " +
