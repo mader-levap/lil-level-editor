@@ -90,6 +90,58 @@ public sealed class OpeningPieceIndexTests
   }
 
   /// <summary>
+  /// A leaf drawn as another asset than the component's own one belongs to the component in whose place it stands, whichever of
+  /// the leaves differ. A map made by hand may have its pieces in any order.
+  /// </summary>
+  /// <param name="parts">Assets of the parts, in the order of their pieces.</param>
+  /// <param name="expected">Numbers of the components they belong to.</param>
+  [Theory]
+  [InlineData(new[] { TestCatalogs.LiningKey, TestCatalogs.LeafKey, TestCatalogs.LeafKey }, new[] { 0, 1, 2 })]
+  [InlineData(new[] { TestCatalogs.LiningKey, TestCatalogs.GlassLeafKey, TestCatalogs.LeafKey }, new[] { 0, 1, 2 })]
+  [InlineData(new[] { TestCatalogs.LiningKey, TestCatalogs.LeafKey, TestCatalogs.GlassLeafKey }, new[] { 0, 1, 2 })]
+  [InlineData(new[] { TestCatalogs.LiningKey, TestCatalogs.GlassLeafKey, TestCatalogs.GlassLeafKey }, new[] { 0, 1, 2 })]
+  [InlineData(new[] { TestCatalogs.GlassLeafKey, TestCatalogs.LeafKey, TestCatalogs.LiningKey }, new[] { 1, 2, 0 })]
+  [InlineData(new[] { TestCatalogs.LeafKey, TestCatalogs.LiningKey, TestCatalogs.GlassLeafKey }, new[] { 1, 0, 2 })]
+  public void TryFind_PartsWithAlternatives_FindsEachComponent(string[] parts, int[] expected)
+  {
+    // Arrange: The door's own model comes last, so its components are known only after all parts.
+    int opening = _map.AddBareOpening(new LilPoint(0, 0, 0));
+    int[] pieces = parts.Select(part => _map.AddPiece(opening, part, NumVector3.Zero)).ToArray();
+    _map.AddPiece(opening, TestCatalogs.ChoiceDoorKey, NumVector3.Zero);
+    ThmAsset door = _map.Catalog.Assets.Assets[TestCatalogs.ChoiceDoorKey];
+    OpeningPieceIndex index = _map.Index();
+
+    for (int number = 0; number < pieces.Length; number++)
+    {
+      // Act
+      bool ok = index.TryFind(_map.Map, pieces[number], out ThmAsset? model, out ThmOpeningComponent? component, out string? problem);
+
+      // Assert: The component itself, not one that looks like it.
+      Assert.True(ok, problem);
+      Assert.Same(door, model);
+      Assert.Same(door.Components[expected[number]], component);
+    }
+  }
+
+  /// <summary>
+  /// A door has only as many leaves as components, whichever assets they are drawn with.
+  /// </summary>
+  [Fact]
+  public void TryFind_MoreAlternativesThanComponents_ReportsProblem()
+  {
+    // Arrange
+    int opening = _map.AddOpening(TestCatalogs.ChoiceDoorKey, new LilPoint(0, 0, 0)).Id;
+    int third = _map.AddPiece(opening, TestCatalogs.GlassLeafKey, NumVector3.Zero);
+
+    // Act
+    bool ok = _map.Index().TryFind(_map.Map, third, out _, out _, out string? problem);
+
+    // Assert
+    Assert.False(ok);
+    Assert.Contains("no such component", problem);
+  }
+
+  /// <summary>
   /// A part is refused when its opening has no model, when the model doesn't list it or has fewer of them, and when the world
   /// has no catalog.
   /// </summary>

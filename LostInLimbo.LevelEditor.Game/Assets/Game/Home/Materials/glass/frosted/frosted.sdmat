@@ -28,10 +28,10 @@ Attributes:
         Environment: !MaterialSpecularMicrofacetEnvironmentGGXLUT {}
     Emissive: !FrostFeature
         Frost: !ComputeFloat
-            Value: 0.5
+            Value: 0.25
     Transparency: !MaterialTransparencyBlendFeature
         Alpha: !ComputeFloat
-            Value: 0.7
+            Value: 0.5
         Tint: !ComputeColor
             Value: {R: 1.0, G: 1.0, B: 1.0, A: 1.0}
         DitheredShadows: true

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
@@ -21,6 +22,12 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// The opening's own model is found by its piece, not by <see cref="LilOpening.Asset"/>: that may leave the choice to the theme,
 /// and a joined or mirrored opening is drawn with another asset than it names.
 /// </para>
+/// <para>
+/// A component may be drawn with one of several assets (<see cref="ThmOpeningComponent.GetAssets"/>), so a key alone doesn't tell
+/// which of two leaves a piece is. The library makes the pieces of an opening in the order of its components, so each piece takes
+/// the next component that has no piece yet and may use its asset. When none follows, the ones before are tried: in a map made by
+/// hand the pieces can have any order.
+/// </para>
 /// </remarks>
 public sealed class OpeningPieceIndex
 {
@@ -30,8 +37,8 @@ public sealed class OpeningPieceIndex
   /// <summary>Thresholds of the openings that have one, by opening id: see <see cref="ThresholdOf"/>.</summary>
   private readonly Dictionary<int, (float Bottom, float MaxY)> _thresholds = [];
 
-  /// <summary>Number of each part among those with the same asset and opening, from 0, by index of its piece.</summary>
-  private readonly Dictionary<int, int> _numbers = [];
+  /// <summary>Component each part was made from, by index of its piece; without parts that belong to none.</summary>
+  private readonly Dictionary<int, ThmOpeningComponent> _components = [];
 
   /// <summary>
   /// Looks through the pieces of a map once.
@@ -48,7 +55,8 @@ public sealed class OpeningPieceIndex
     var assets = new ThmAsset?[map.Strings.Count];
     for (int index = 0; index < assets.Length; index++) assets[index] = catalog.Assets.Assets.GetValueOrDefault(map.Strings[index]);
 
-    var counts = new Dictionary<(int OpeningId, int AssetKey), int>();
+    // Parts by opening, in the order of their pieces. The own model may come after them.
+    var parts = new Dictionary<int, List<int>>();
     for (int index = 0; index < map.Pieces.Count; index++)
     {
       LilPiece piece = map.Pieces[index];
@@ -57,9 +65,34 @@ public sealed class OpeningPieceIndex
       if (asset.Kind == EnThmAssetKind.Opening) _models.TryAdd(piece.Source.Id, asset);
       if (asset.Kind == EnThmAssetKind.Seam) AddThreshold(piece, asset);
       if (asset.Kind != EnThmAssetKind.OpeningPart) continue;
-      (int, int) part = (piece.Source.Id, piece.AssetKey);
-      _numbers[index] = counts.GetValueOrDefault(part);
-      counts[part] = _numbers[index] + 1;
+      if (!parts.TryGetValue(piece.Source.Id, out List<int>? ofOpening)) parts[piece.Source.Id] = ofOpening = [];
+      ofOpening.Add(index);
+    }
+    foreach ((int openingId, List<int> pieces) in parts)
+      if (_models.TryGetValue(openingId, out ThmAsset? model)) AddComponents(map, model.Components, pieces);
+  }
+
+  /// <summary>Notes which component each part of an opening was made from.</summary>
+  /// <param name="map">The map.</param>
+  /// <param name="components">Components of the opening's own model.</param>
+  /// <param name="pieces">Indices of its parts' pieces, in their order.</param>
+  private void AddComponents(LilMap map, IReadOnlyList<ThmOpeningComponent> components, List<int> pieces)
+  {
+    var isTaken = new bool[components.Count];
+    int next = 0;
+    foreach (int piece in pieces)
+    {
+      string key = map.Strings[map.Pieces[piece].AssetKey];
+      // Once around, beginning after the component of the piece before.
+      for (int step = 0; step < components.Count; step++)
+      {
+        int number = (next + step) % components.Count;
+        if (isTaken[number] || !components[number].GetAssets().Contains(key)) continue;
+        isTaken[number] = true;
+        _components[piece] = components[number];
+        next = number + 1;
+        break;
+      }
     }
   }
 
@@ -90,7 +123,7 @@ public sealed class OpeningPieceIndex
   }
 
   /// <summary>
-  /// Finds what a part belongs to. When several components have its asset (two equal leaves), the n-th piece is the n-th of them.
+  /// Finds what a part belongs to. When several components may have its asset (two equal leaves), the n-th piece is the n-th of them.
   /// </summary>
   /// <param name="map">The map the index was made for.</param>
   /// <param name="pieceIndex">Index of a piece whose asset is an <see cref="EnThmAssetKind.OpeningPart"/>.</param>
@@ -113,17 +146,10 @@ public sealed class OpeningPieceIndex
       return false;
     }
 
-    if (_numbers.TryGetValue(pieceIndex, out int number))
+    if (_components.TryGetValue(pieceIndex, out component))
     {
-      string key = map.Strings[piece.AssetKey];
-      int before = number;
-      foreach (ThmOpeningComponent candidate in model.Components)
-      {
-        if (candidate.Asset != key || before-- > 0) continue;
-        component = candidate;
-        problem = null;
-        return true;
-      }
+      problem = null;
+      return true;
     }
     problem = $"the model of opening {piece.Source.Id} has no such component, or fewer of them";
     model = null;

@@ -1,0 +1,22 @@
+!Model
+Id: 4ca597d3-62bc-4ce2-89e1-129a705f075e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/doors/home/leaf_bathroom_glass_mirrored/leaf_bathroom_glass_mirrored.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    795fcec053fad5e6a0a85e7fcb976ca7:
+        Name: body
+        MaterialInstance:
+            Material: 1f327503-22f2-4ffc-9532-d459dea77705:Game/Home/Materials/wood/rolled/rolled
+    b06b375c55aaf3ee7b56dabf93c6f069:
+        Name: grille
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    e01400c97386681c74f64ef7fa226f84:
+        Name: glass
+        MaterialInstance:
+            Material: f277717e-ea3a-41e8-bcee-61c91ba7f262:Game/Home/Materials/glass/frosted/frosted
+            IsShadowCaster: false
+Modifiers: {}

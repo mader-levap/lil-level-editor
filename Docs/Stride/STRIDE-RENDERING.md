@@ -465,7 +465,8 @@ Starts differ by up to 0.1 ms, and one of them was far off (5.3 ms) without a kn
 ### Limits
 
 - **Other transparent things behind frosted glass disappear**, such as clear panes, a second frosted pane and boxes of the debug overlay: the blurred image has only opaque things.
-- Things in front of the pane can leave a soft halo on it, because the blur doesn't know that they are in front.
+- Things in front of the pane can leave a soft halo on it, because the blur doesn't know that they are in front. That includes the frame or door leaf around the pane: a dark leaf darkens the edges of its pane, and evens out what should show in the middle.
+- Too much `opacity` and `frost` together hide everything: with 0.7 and 0.5, a door 4 m behind the pane couldn't be made out at all (measured 2026-12-29), because only 30 % of it got through, blurred about as wide as it was. Frosted glass therefore has 0.5 and 0.25, and the door shows as a soft shape.
 - Sunlight still passes unscattered, and glass casts no shadow.
 - Panes that the editor draws itself, where a model is missing, are only transparent, not blurred, and stay clean.
 - Game Studio opens these materials without problems (checked 2026-12-29), but draws its previews without the blurred image, so frosted glass can't look right there.

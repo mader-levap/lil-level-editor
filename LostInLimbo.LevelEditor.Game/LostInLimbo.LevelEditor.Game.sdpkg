@@ -26,15 +26,18 @@ RootAssets:
     - 1bccb3ae-f658-426a-9e93-920c87ec8171:Game/AdvPlaceholder/Models/props/debug/wallclock/wallclock
     - 1f327503-22f2-4ffc-9532-d459dea77705:Game/Home/Materials/wood/rolled/rolled
     - 1f6c843f-e662-43e4-a727-a3c1e1fe988d:Game/Home/Models/windows/home/sill_large/sill_large
+    - 2198c477-b280-4888-91de-1e5b8d340b41:Game/Home/Models/doors/home/leaf_glass_mirrored/leaf_glass_mirrored
     - 22339049-51c5-4295-900b-1c5a4ebe7d61:Game/AdvPlaceholder/Models/windows/debug/narrow/narrow
     - 23e1c9f4-64ae-4f17-8da4-83e1b11e4475:Game/AdvPlaceholder/Models/props/debug/pictures/picture/picture
     - 258bfdef-5d92-47b3-9362-ba0a9f8ebeb0:Game/AdvPlaceholder/Models/props/debug/carpet/carpet
     - 30dfc3d6-2638-4b0a-9194-e83590d73361:Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia
     - 35560066-25c0-4ac4-8a04-2d54b210fdc4:Game/Home/Models/windows/home/narrow_right/narrow_right
+    - 3d6e99a4-a4e4-4372-ab6b-9f5c0dbc8db9:Game/Home/Models/doors/home/leaf_bathroom_glass/leaf_bathroom_glass
     - 428958ed-6433-42a7-a443-b2e0c937e1cc:Game/AdvPlaceholder/Models/props/debug/curtain/curtain
     - 44fa3be7-8ed4-4669-8550-ee42d0067f28:Game/AdvPlaceholder/Models/doors/debug/leaf/leaf
     - 462d1afc-b51c-4364-a1da-99e18dccc980:Game/Home/Models/doors/home/lining/lining
     - 4a562b24-50db-419e-a730-2cf870b034a4:Game/Home/Models/windows/home/small_handle/small_handle
+    - 4ca597d3-62bc-4ce2-89e1-129a705f075e:Game/Home/Models/doors/home/leaf_bathroom_glass_mirrored/leaf_bathroom_glass_mirrored
     - 5010b4b5-57e4-47fe-a1c4-61b26582c3fa:Game/Home/Models/windows/home/large_casement_left/large_casement_left
     - 5a93504b-4975-4f03-ba28-ec99a3049342:Game/Home/Materials/wood/painted/painted
     - 5b6d5cbd-73eb-4005-8a25-202414be721e:Game/AdvPlaceholder/Models/windows/debug/right/right
@@ -54,6 +57,7 @@ RootAssets:
     - 8a6a7e5e-2b17-498c-843f-06d7f0c1bea7:Game/Home/Models/doors/home/threshold/threshold
     - 90a299a1-b8b0-4cb9-bd83-a027d48568b0:Game/Home/Models/windows/home/small/small
     - 9a2a6bd2-9d87-4b05-b968-a1b7136e6e32:Game/Home/Materials/glass/clear/clear
+    - 9ce01745-b3b2-4c36-afa8-fd80f7097fe2:Game/Home/Models/doors/home/leaf_glass/leaf_glass
     - 9d4d6a01-cf2f-4079-8eea-f819235343d5:Game/Home/Materials/glass/rippled/rippled
     - a45f1a08-835e-4453-8d93-e4e161888e21:Game/Home/Models/windows/home/large/large
     - a752ce65-6678-4c84-a1cf-2c3c260fff9b:Game/Home/Models/doors/home/handle_mirrored/handle_mirrored

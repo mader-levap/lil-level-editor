@@ -324,7 +324,7 @@
     "home.mat.glass.frosted": {
       "description": "Frosted window glass of a bathroom: whitish and matt, with a very fine grain. Lets light through, but blurs what is behind it. Its only image is the grain (normal).",
       "tags": ["o.home"],
-      "params": { "color": "#E3EAEC", "material": "glass/frosted", "opacity": "0.7", "roughness": "0.6", "frost": "0.5", "wear": "glass" }
+      "params": { "color": "#E3EAEC", "material": "glass/frosted", "opacity": "0.5", "roughness": "0.6", "frost": "0.25", "wear": "glass" }
     },
     "home.mat.glass.rippled": {
       "description": "Patterned privacy glass: clear, slightly greenish, pressed with soft round dimples of about 1 cm that distort what is behind it. Its only image is the pattern (normal).",
@@ -606,7 +606,8 @@
         { "asset": "home.door.interior.back", "place": "Back" },
         { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
         { "asset": "home.door.interior.leaf", "place": "Front", "anchor": [0, 0], "moves": true,
-          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 } },
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 },
+          "alternatives": [{ "asset": "home.door.interior.leaf.glass", "weight": 0.5 }] },
         { "asset": "home.door.interior.handle", "place": "Front", "anchor": [0, 0], "moves": true,
           "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 } }
       ],
@@ -633,7 +634,8 @@
         { "asset": "home.door.interior.back", "place": "Back" },
         { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
         { "asset": "home.door.interior.leaf.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
-          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 } },
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 },
+          "alternatives": [{ "asset": "home.door.interior.leaf.glass.mirrored", "weight": 0.5 }] },
         { "asset": "home.door.interior.handle.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
           "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 } }
       ],
@@ -678,6 +680,22 @@
       "model": "doors/home/leaf",
       "depth": 0.04
     },
+    "home.door.interior.leaf.glass": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a door between rooms with frosted glass, on both faces the same: a large pane above, 52 cm wide, from 0.7 to 1.87 m high, in a shallow molding, and below it one shallow, framed panel like those of the leaf without glass. The flat strip around them is 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.frosted" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf_glass",
+      "depth": 0.04
+    },
     "home.door.interior.leaf.mirrored": {
       "kind": "OpeningPart",
       "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The flat strip around them is at least 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
@@ -689,6 +707,22 @@
         { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ],
       "model": "doors/home/leaf_mirrored",
+      "depth": 0.04
+    },
+    "home.door.interior.leaf.glass.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a door between rooms with frosted glass, on both faces the same: a large pane above, 52 cm wide, from 0.7 to 1.87 m high, in a shallow molding, and below it one shallow, framed panel like those of the leaf without glass. The flat strip around them is 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.frosted" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf_glass_mirrored",
       "depth": 0.04
     },
     "home.door.bathroom.leaf": {
@@ -707,6 +741,23 @@
       "model": "doors/home/leaf_bathroom",
       "depth": 0.04
     },
+    "home.door.bathroom.leaf.glass": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a bathroom door with a small window: a flat, plain board with a pane of frosted glass at eye level, 30 cm wide and 40 cm high, in a shallow molding, and near its lower edge the same small ventilation grille as in the leaf without glass, 40 cm wide and 10 cm high. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" },
+        { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.frosted" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf_bathroom_glass",
+      "depth": 0.04
+    },
     "home.door.bathroom.leaf.mirrored": {
       "kind": "OpeningPart",
       "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
@@ -721,6 +772,23 @@
         { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ],
       "model": "doors/home/leaf_bathroom_mirrored",
+      "depth": 0.04
+    },
+    "home.door.bathroom.leaf.glass.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a bathroom door with a small window: a flat, plain board with a pane of frosted glass at eye level, 30 cm wide and 40 cm high, in a shallow molding, and near its lower edge the same small ventilation grille as in the leaf without glass, 40 cm wide and 10 cm high. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" },
+        { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.frosted" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf_bathroom_glass_mirrored",
       "depth": 0.04
     },
     "home.door.interior.handle": {
@@ -785,7 +853,8 @@
         { "asset": "home.door.interior.back", "place": "Back" },
         { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
         { "asset": "home.door.bathroom.leaf", "place": "Front", "anchor": [0, 0], "moves": true,
-          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 } },
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 },
+          "alternatives": [{ "asset": "home.door.bathroom.leaf.glass", "weight": 0.5 }] },
         { "asset": "home.door.bathroom.handle", "place": "Front", "anchor": [0, 0], "moves": true,
           "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 } }
       ],
@@ -812,7 +881,8 @@
         { "asset": "home.door.interior.back", "place": "Back" },
         { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
         { "asset": "home.door.bathroom.leaf.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
-          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 } },
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 },
+          "alternatives": [{ "asset": "home.door.bathroom.leaf.glass.mirrored", "weight": 0.5 }] },
         { "asset": "home.door.bathroom.handle.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
           "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 } }
       ],

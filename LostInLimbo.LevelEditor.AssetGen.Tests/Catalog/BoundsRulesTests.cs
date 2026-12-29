@@ -114,6 +114,21 @@ public class BoundsRulesTests
     AssertBox(new(-1f, -0.02f, 0f), new(0f, 0.02f, 2f), false, Find(part, opening));
   }
 
+  /// <summary>A part that is only an alternative of another one gets the box of that one's place.</summary>
+  [Fact]
+  public void Part_OnlyAlternative_HasBoxOfItsPlace()
+  {
+    // Arrange: No opening has it as its own part.
+    var part = new ThmAsset { Kind = EnThmAssetKind.OpeningPart, Depth = 0.04f };
+    ThmAsset opening = Opening(EnOpeningPlace.Front, 0.1f, new ThmOpeningComponent
+    {
+      Asset = "other", Alternatives = [new ThmAlternative { Asset = "ASKED" }], Place = EnOpeningPlace.Middle, Anchor = new Vector2(1f, 0f), Moves = true,
+    });
+
+    // Act, Assert
+    AssertBox(new(-1f, -0.02f, 0f), new(0f, 0.02f, 2f), false, Find(part, opening));
+  }
+
   /// <summary>Openings that need different sizes of a part are told, instead of picking one.</summary>
   [Fact]
   public void Part_OfDifferentOpenings_HasNoBox()

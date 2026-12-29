@@ -86,14 +86,27 @@ public static class BriefBuilder
   {
     var related = new List<string>();
     foreach (ThmOpeningComponent component in asset.Components)
-      related.Add($"has the part {component.Asset} (place {component.Place}{(component.Moves ? ", moves" : string.Empty)})");
+      related.Add($"has the part {component.Asset} (place {component.Place}{(component.Moves ? ", moves" : string.Empty)}){InsteadOf(component)}");
     if (asset.Parts is { } parts) related.Add($"joined in a row, it is replaced by {parts.Left}, {parts.Middle} and {parts.Right}");
     if (asset.Mirror is { } mirror) related.Add($"mirrored, it is {mirror}");
     foreach ((string opening, ThmAsset other) in assets.OrderBy(entry => entry.Key, StringComparer.Ordinal))
       foreach (ThmOpeningComponent component in other.Components)
-        if (string.Equals(component.Asset, key, StringComparison.OrdinalIgnoreCase)) related.Add($"is a part of {opening} (place {component.Place})");
+      {
+        if (!BoundsRules.MayBe(component, key)) continue;
+        bool isOwn = string.Equals(component.Asset, key, StringComparison.OrdinalIgnoreCase);
+        related.Add($"is a part of {opening} (place {component.Place}){(isOwn ? string.Empty : $", instead of {component.Asset}")}");
+      }
     return related;
   }
+
+  /// <summary>
+  /// Names the assets that may be drawn instead of a component's own one.
+  /// </summary>
+  /// <param name="component">Component.</param>
+  /// <returns>For example <c>, or instead a (weight 0.5) or b (weight 1)</c>; empty when there are none.</returns>
+  private static string InsteadOf(ThmOpeningComponent component) => component.Alternatives.Count == 0
+    ? string.Empty
+    : ", or instead " + string.Join(" or ", component.Alternatives.Select(other => FormattableString.Invariant($"{other.Asset} (weight {other.Weight:0.###})")));
 
   /// <summary>
   /// Boxes to respect while modelling.
@@ -157,7 +170,7 @@ public static class BriefBuilder
   private static ThmOpeningComponent? Component(string key, IReadOnlyDictionary<string, ThmAsset> assets) =>
     assets.OrderBy(entry => entry.Key, StringComparer.Ordinal)
       .SelectMany(entry => entry.Value.Components)
-      .FirstOrDefault(component => string.Equals(component.Asset, key, StringComparison.OrdinalIgnoreCase));
+      .FirstOrDefault(component => BoundsRules.MayBe(component, key));
 
   /// <summary>
   /// Fractions as text.

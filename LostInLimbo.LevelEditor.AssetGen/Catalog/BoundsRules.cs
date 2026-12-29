@@ -90,7 +90,7 @@ public static class BoundsRules
     foreach ((string openingKey, ThmAsset opening) in assets.OrderBy(entry => entry.Key, StringComparer.Ordinal))
       foreach (ThmOpeningComponent component in opening.Components)
       {
-        if (!string.Equals(component.Asset, key, StringComparison.OrdinalIgnoreCase)) continue;
+        if (!MayBe(component, key)) continue;
         if (InOpening(part, component, opening) is { } bounds) found.Add((openingKey, bounds));
       }
 
@@ -107,6 +107,18 @@ public static class BoundsRules
       return null;
     }
     return found[0].Bounds;
+  }
+
+  /// <summary>
+  /// Whether a component of an opening may be drawn with an asset: its own one, or one of its alternatives.
+  /// </summary>
+  /// <param name="component">Component.</param>
+  /// <param name="key">Key of the asset, in any spelling.</param>
+  /// <returns>True when it may.</returns>
+  public static bool MayBe(ThmOpeningComponent component, string key)
+  {
+    ArgumentNullException.ThrowIfNull(component);
+    return component.GetAssets().Contains(key, StringComparer.OrdinalIgnoreCase);
   }
 
   /// <summary>

@@ -1,0 +1,18 @@
+!Model
+Id: 2198c477-b280-4888-91de-1e5b8d340b41
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/doors/home/leaf_glass_mirrored/leaf_glass_mirrored.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    e2a0f8300bcf8479b2d7f174c1165157:
+        Name: body
+        MaterialInstance:
+            Material: 1f327503-22f2-4ffc-9532-d459dea77705:Game/Home/Materials/wood/rolled/rolled
+    296f3dffe825af23d146b4049926d52a:
+        Name: glass
+        MaterialInstance:
+            Material: f277717e-ea3a-41e8-bcee-61c91ba7f262:Game/Home/Materials/glass/frosted/frosted
+            IsShadowCaster: false
+Modifiers: {}

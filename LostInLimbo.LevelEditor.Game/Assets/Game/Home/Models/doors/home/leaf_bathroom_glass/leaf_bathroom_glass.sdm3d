@@ -1,0 +1,22 @@
+!Model
+Id: 3d6e99a4-a4e4-4372-ab6b-9f5c0dbc8db9
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/doors/home/leaf_bathroom_glass/leaf_bathroom_glass.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    76ff32631f59b0c9d8d19eda10a25785:
+        Name: body
+        MaterialInstance:
+            Material: 1f327503-22f2-4ffc-9532-d459dea77705:Game/Home/Materials/wood/rolled/rolled
+    ea70a0e164d590f03c0674e77d41fa61:
+        Name: grille
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    626c17a51e0e3287a25fb7c2b196dd8a:
+        Name: glass
+        MaterialInstance:
+            Material: f277717e-ea3a-41e8-bcee-61c91ba7f262:Game/Home/Materials/glass/frosted/frosted
+            IsShadowCaster: false
+Modifiers: {}

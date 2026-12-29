@@ -85,6 +85,9 @@ internal static class TestCatalogs
   /// <summary>Parts of <see cref="DoorKey"/>.</summary>
   public const string DoorBackKey = "test.door.back", LiningKey = "test.door.lining", LeafKey = "test.door.leaf", BarKey = "test.door.bar";
 
+  /// <summary>Door whose two leaves, back and front, may each be drawn as <see cref="LeafKey"/> or <see cref="GlassLeafKey"/>.</summary>
+  public const string ChoiceDoorKey = "test.choicedoor", GlassLeafKey = "test.choicedoor.leaf.glass";
+
   /// <summary>
   /// Window with a frame 5 cm wide in the middle of the wall and glass, named before the frame. Its left part in a joined row and
   /// its mirrored twin are other assets, with parts at other places.
@@ -183,6 +186,22 @@ internal static class TestCatalogs
           ],
         },
         [DoorBackKey] = new() { Kind = EnThmAssetKind.OpeningPart, Depth = 0.05f, MaterialSlots = [Fixed("body", Wood)] },
+        [ChoiceDoorKey] = new()
+        {
+          Kind = EnThmAssetKind.Opening, Fits = InWalls(EnOpeningKind.Doorway), Clear = new ThmClear(0.8f, 1.9f), Frame = new LilInset(0.1f, 0f, 0.1f, 0.1f),
+          Depth = 0.05f, MaterialSlots = [Fixed("body", Wood)],
+          Components =
+          [
+            new ThmOpeningComponent { Asset = LiningKey, Place = EnOpeningPlace.Through, Closes = EnOpeningEdges.MinU | EnOpeningEdges.MaxU | EnOpeningEdges.MaxV },
+            new ThmOpeningComponent { Asset = LeafKey, Alternatives = [new ThmAlternative { Asset = GlassLeafKey }], Place = EnOpeningPlace.Front, Anchor = Vector2.Zero, Moves = true },
+            new ThmOpeningComponent { Asset = LeafKey, Alternatives = [new ThmAlternative { Asset = GlassLeafKey }], Place = EnOpeningPlace.Back, Anchor = Vector2.UnitX, Moves = true },
+          ],
+        },
+        [GlassLeafKey] = new()
+        {
+          Kind = EnThmAssetKind.OpeningPart, Depth = 0.04f, MaterialSlots = [Fixed("body", Wood)],
+          Variants = [new ThmVariant { Materials = new Dictionary<string, string> { ["body"] = Concrete } }],
+        },
         [LiningKey] = new() { Kind = EnThmAssetKind.OpeningPart, Stretch = EnThmAxes.Y, MaterialSlots = [Fixed("body", Wood)] },
         [LeafKey] = new()
         {

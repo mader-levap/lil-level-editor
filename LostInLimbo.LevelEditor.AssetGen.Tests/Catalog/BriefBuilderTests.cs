@@ -262,6 +262,33 @@ public class BriefBuilderTests
     Assert.Equal(["is a part of test.door (place Front)"], catalog.Brief("test.leaf").Related);
   }
 
+  /// <summary>An opening names the alternatives of a part, and an alternative its opening and what it stands for, with the same pivot.</summary>
+  [Fact]
+  public void Related_NameAlternatives()
+  {
+    // Arrange: Two alternatives, one of them written in another way.
+    ThmAsset door = TestCatalogs.ChairAsset("body") with
+    {
+      Kind = EnThmAssetKind.Opening,
+      Components =
+      [
+        new ThmOpeningComponent
+        {
+          Asset = "test.leaf", Place = EnOpeningPlace.Front, Anchor = Vector2.Zero, Moves = true,
+          Alternatives = [new ThmAlternative { Asset = "TEST.glass", Weight = 0.5f }, new ThmAlternative { Asset = "test.old" }],
+        },
+      ],
+    };
+    ThmAsset part = Made("doors/leaf", "test.wood") with { Kind = EnThmAssetKind.OpeningPart };
+    AssetCatalog catalog = Catalog(null, ("test.door", door), ("test.leaf", part), ("test.glass", part), ("test.old", part));
+
+    // Act, Assert
+    Assert.Equal(["has the part test.leaf (place Front, moves), or instead TEST.glass (weight 0.5) or test.old (weight 1)"], catalog.Brief("test.door").Related);
+    Assert.Equal(["is a part of test.door (place Front)"], catalog.Brief("test.leaf").Related);
+    Assert.Equal(["is a part of test.door (place Front), instead of test.leaf"], catalog.Brief("test.glass").Related);
+    Assert.Equal(catalog.Brief("test.leaf").Pivot, catalog.Brief("test.glass").Pivot);
+  }
+
   /// <summary>A part that turns says where its hinge is, and how it turns; one without a hinge only where its anchor is.</summary>
   [Theory]
   [InlineData(EnOpeningPlace.Middle, -0.055f, "Y = 0 is 0.055 m behind the middle of the wall.")]

@@ -88,7 +88,8 @@ Only an entry that names a `model`. When it is missing, look at the description 
 - **The threshold** is a board that fills its box exactly. It is a seam (`Seam`), stretched along all three axes, so it is modelled as a cube of 1 m: X and Z from 0 to 1, Y from -0.5 to 0.5. Lay its texture coordinates out for its real size: 0.84 m along the gap, 0.15 m deep, 1.5 cm high. Bevels would be stretched too, so it has none.
 - All of them are made by one script, `Art/Common/door_parts.py`, from the sizes in the catalog. Another door of the same kind needs `new`, a run of the script and `export`.
 - **A door with two leaves** has two leaves as parts, each with its own pivot.
-- **Glass** in a leaf follows the rule for windows: a flat pane that is part of the model, with the slot `glass`.
+- **Glass** in a leaf follows the rule for windows: a flat pane that is part of the model, with the slot `glass`. It is in the middle of the leaf's depth, 1 cm inside the wood on every side. The molding around it is the same on both faces, and both end in the middle of the leaf, inside the pane, so there is no gap. Keep the flat strip beside it wide enough for the plate of the handle (`leaf_glass`, `leaf_bathroom_glass`).
+- **Another leaf for the same door** is an alternative, not another door: a new part in the catalog, named in `alternatives` of the door's component with a `weight`. It needs the same box, hinge and number of variants as the first one, and one more for the mirrored twin, in the same place of its list. `brief` of the door names the alternatives, and `brief` of the part says what it stands for. The same works for every part of an opening, for example handles; with `"alternativeScope": "Unit"` a whole flat gets the same one.
 - Frame, lining and leaf usually have the same material and the same variants. So it has to be a shared one, or they won't match.
 
 ## Choosing materials
@@ -109,8 +110,8 @@ Making a shared material: put the images into its folder in `Resources/`, run `m
 
 **Glass and other transparent materials** need only numbers in the `params` of the catalog, and a normal map if their surface isn't even. Here `material` and these numbers have to be in the catalog before you run the command `material`, because it reads them from there:
 
-- `opacity` says how little shows through, from 0 to 1: 0.3 for clear glass, 0.7 for frosted glass. A material that has it is transparent, casts no shadow, and can wear out but not be corrupted.
-- `frost` blurs what is behind the glass, from 0 to 1: 0.5 for frosted glass, 0.2 for glass with a pressed pattern. It needs `opacity`. How it works: section 11 of `Docs/Stride/STRIDE-RENDERING.md`.
+- `opacity` says how little shows through, from 0 to 1: 0.3 for clear glass, 0.5 for frosted glass. A material that has it is transparent, casts no shadow, and can wear out but not be corrupted.
+- `frost` blurs what is behind the glass, from 0 to 1: 0.25 for frosted glass, 0.2 for glass with a pressed pattern. It needs `opacity`. How it works: section 11 of `Docs/Stride/STRIDE-RENDERING.md`.
 - **The normal map of frosted glass also bends what is behind it.** `glass/frosted` has a fine grain (slopes of about 3°), `glass/rippled` has dimples of 1 cm (about 6°, 18° at most). Both are made by `Art/Home/Materials/build-glass-materials.py`. No window uses `glass/rippled` yet.
 - `roughness` is one number from 0 (mirror) to 1, for an even surface without a roughness image. It works for opaque materials too.
 - Materials that share one Stride material can only differ in `color`. Glass with another opacity needs a shared material of its own, such as `glass/clear` and `glass/frosted`.
