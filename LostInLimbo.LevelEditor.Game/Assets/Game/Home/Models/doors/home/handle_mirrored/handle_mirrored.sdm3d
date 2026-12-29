@@ -1,0 +1,17 @@
+!Model
+Id: a752ce65-6678-4c84-a1cf-2c3c260fff9b
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/doors/home/handle_mirrored/handle_mirrored.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    d219a918741ceb2f14f7fac9feb6dc11:
+        Name: body
+        MaterialInstance:
+            Material: da121c7c-b9ba-40df-99cb-d198748f42d9:Game/Home/Materials/metal/brushed/brushed
+    21152e65d86087a50aacecf7a9f4bfbe:
+        Name: keyhole
+        MaterialInstance:
+            Material: null
+Modifiers: {}

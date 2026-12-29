@@ -54,7 +54,7 @@ Read before the first asset:
 
 ## What gets a model
 
-Only an entry that names a `model`. When it is missing, look at the description first: walls, floors, fillers, seams, stairs and ladders are drawn in code and get none. For anything else, propose an id.
+Only an entry that names a `model`. When it is missing, look at the description first: walls, floors, fillers, strips between floors, stairs and ladders are drawn in code and get none. Thresholds are models. For anything else, propose an id.
 
 ### Windows-specific rules
 
@@ -71,7 +71,7 @@ Only an entry that names a `model`. When it is missing, look at the description 
 
 ### Door-specific rules
 
-**Doors** consist of several pieces. Frame, leaf and handle are models; lining and threshold are plain, stretched shapes that are drawn in code.
+**Doors** consist of several pieces. All of them are models: frame, leaf, handle, lining and threshold. Only the wall around the frame is drawn in code.
 
 - **The frame** is a flat board on each side and one across the top, lying on the wall. Y = 0 is the wall's surface. There is no board at the bottom.
   - Its sides go down to Z = -0.02, below the box. The box starts 1.5 cm above the floor, on the threshold, so the frame would hang in the air otherwise. Nothing else may leave a box.
@@ -81,6 +81,12 @@ Only an entry that names a `model`. When it is missing, look at the description 
 - **The handle** is one model for both sides of the leaf: a bar through the leaf, with a lever at each end that points to the hinges. It has the same pivot as the leaf, so that both swing together. Its box is therefore far from the pivot: don't center the model.
 - **The plates behind the handle** (backplates, or escutcheons) belong to the handle, one on each face of the leaf, and so does what is on them: keyhole, lock knob, slotted disc. A plate lies flat on the leaf, without a gap, so the leaf has to be flat there. A keyhole is a shallow hole in the plate with a dark bottom, which has a slot of its own. If the description mentions no plate, don't add one.
 - **Mirrored twins** need a leaf and a handle of their own, with the box on the other side of the pivot (-X). Seen from the front (+Y), the hinges are on the right, and on the left for the twin. Mirror the shape, but not the texture coordinates.
+- **Bathroom doors** have the lock knob on the front (+Y) and the slotted disc on the back: a door's front faces the room with the higher zone rank, which is the bathroom.
+- **The lining** covers the inside of the doorway: three boards, one on each side and one across the top. It is stretched along Y to the thickness of the wall (`Through`, `stretch: "Y"`).
+  - Its boards are as wide as those of the frame (5 cm), so that their inner faces are flush with it and no gap to the wall can show.
+  - Lay its texture coordinates out for a wall of 0.15 m. Inner walls are 0.12 or 0.2 m thick, so the grain is at most a third too wide or narrow.
+- **The threshold** is a board that fills its box exactly. It is a seam (`Seam`), stretched along all three axes, so it is modelled as a cube of 1 m: X and Z from 0 to 1, Y from -0.5 to 0.5. Lay its texture coordinates out for its real size: 0.84 m along the gap, 0.15 m deep, 1.5 cm high. Bevels would be stretched too, so it has none.
+- All of them are made by one script, `Art/Common/door_parts.py`, from the sizes in the catalog. Another door of the same kind needs `new`, a run of the script and `export`.
 - **A door with two leaves** has two leaves as parts, each with its own pivot.
 - **Glass** in a leaf follows the rule for windows: a flat pane that is part of the model, with the slot `glass`.
 - Frame, lining and leaf usually have the same material and the same variants. So it has to be a shared one, or they won't match.
@@ -228,6 +234,7 @@ In `Art/AdvPlaceholder/`, below `Models/` unless said otherwise. Most folders al
 | Glowing parts | `props/debug/lamps` |
 | Cloth that is stretched | `props/debug/curtain` |
 | Parts of a door, with the pivot at the hinge | `doors/debug/leaf`, `doors/debug/handle` |
+| All parts of a door, made by one script | `doors/home` in `Art/Home/Models/`, with `Art/Common/door_parts.py` |
 | Windows | `windows/debug`; with casement, handle and sill in `Art/Home/Models/windows/home` |
 | Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain` |
 

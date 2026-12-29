@@ -1,0 +1,7 @@
+!Texture
+Id: 9c232943-ee05-46e4-8aea-b74bec47d68a
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/rolled/rolled_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

@@ -274,22 +274,22 @@
     "home.mat.door.white": {
       "description": "Smooth white paint on doors and their frames, satin, with a very fine roller grain that shows only close up.",
       "tags": ["o.home"],
-      "params": { "color": "#E6E4DD", "pattern": "wood.painted", "wear": "wood_paint" }
+      "params": { "color": "#E6E4DD", "pattern": "wood.painted", "material": "wood/rolled", "wear": "wood_paint" }
     },
     "home.mat.door.oak": {
       "description": "Oak veneer on doors and their frames: fine straight grain along the boards with short dark pores, satin varnish.",
       "tags": ["o.home"],
-      "params": { "color": "#B0834D", "pattern": "wood", "wear": "wood_paint" }
+      "params": { "color": "#B0834D", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
     },
     "home.mat.door.brown": {
       "description": "Thick brown oil paint on doors and their frames, glossy, with faint brush marks.",
       "tags": ["o.home"],
-      "params": { "color": "#6B4429", "pattern": "wood.painted", "wear": "wood_paint" }
+      "params": { "color": "#6B4429", "pattern": "wood.painted", "material": "wood/glossy", "wear": "wood_paint" }
     },
     "home.mat.door.grille": {
       "description": "Small plastic ventilation grille: white slats with dark gaps.",
       "tags": ["o.home"],
-      "params": { "color": "#C9C9C4", "wear": "plastic" }
+      "params": { "color": "#C9C9C4", "material": "plastic/laminate", "wear": "plastic" }
     },
     "home.mat.handle.metal": {
       "description": "Brushed metal of door and window handles, light grey, slightly shiny, with fine brush marks along the lever.",
@@ -304,7 +304,7 @@
     "home.mat.threshold.wood": {
       "description": "Hardwood threshold under a door: plain, varnished, with a fine straight grain.",
       "tags": ["o.home"],
-      "params": { "color": "#7D5A3A", "pattern": "wood", "wear": "wood_paint" }
+      "params": { "color": "#7D5A3A", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
     },
     "home.mat.window.white": {
       "description": "White painted wood of window frames, satin, with faint brush marks along the boards.",
@@ -578,11 +578,13 @@
     },
     "home.geo.seam.threshold": {
       "kind": "Seam",
-      "description": "Wooden threshold of an inner door: a flat, plain board that fills the gap between the floors under the door. Stretched to width, depth and height. Drawn in code, needs no model.",
+      "description": "Wooden threshold of an inner door: a flat, plain board that fills the gap between the floors under the door. Stretched to width, depth and height.",
       "tags": ["o.home"],
+      "meta": { "triangles": 50 },
       "box": { "min": [0, -0.5, 0], "max": [1, 0.5, 1] },
       "stretch": "X, Y, Z",
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.threshold.wood" }]
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.threshold.wood" }],
+      "model": "doors/home/threshold"
     },
     "home.door.interior": {
       "kind": "Opening",
@@ -652,14 +654,16 @@
     },
     "home.door.interior.lining": {
       "kind": "OpeningPart",
-      "description": "Inside of the doorway between both sides of the frame: three thin flat boards, left, right and top. Stretched to the thickness of the wall, so completely plain. Drawn in code, needs no model.",
+      "description": "Inside of the doorway between both sides of the frame: three flat boards, left, right and top, as wide as those of the frame, so that both are level toward the doorway. Stretched to the thickness of the wall, so completely plain.",
       "tags": ["o.home"],
+      "meta": { "triangles": 100 },
       "stretch": "Y",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
         { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
-      ]
+      ],
+      "model": "doors/home/lining"
     },
     "home.door.interior.leaf": {
       "kind": "OpeningPart",

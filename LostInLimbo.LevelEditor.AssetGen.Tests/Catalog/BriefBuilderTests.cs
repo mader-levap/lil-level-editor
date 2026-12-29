@@ -290,6 +290,19 @@ public class BriefBuilderTests
     Assert.DoesNotContain("turns", plain);
   }
 
+  /// <summary>A threshold, which is stretched along all axes, and a strip along an edge say where they start.</summary>
+  [Theory]
+  [InlineData(EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z, "of the gap below the door. Y = 0 is the middle of the wall.")]
+  [InlineData(EnThmAxes.None, "of the edge that it covers. Y = 0 is the surface on which it lies")]
+  public void PivotOfASeam_IsItsStart(EnThmAxes stretch, string expected)
+  {
+    // Arrange
+    ThmAsset seam = Made("doors/threshold", "test.wood") with { Kind = EnThmAssetKind.Seam, Stretch = stretch };
+
+    // Act, Assert
+    Assert.Contains(expected, Catalog(null, ("test.seam", seam)).Brief("test.seam").Pivot);
+  }
+
   #endregion
 
   #region Helpers

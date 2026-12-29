@@ -1,0 +1,6 @@
+!Texture
+Id: f697dd4f-3001-4bf9-9cd4-bdc340ba2dc2
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/glossy/glossy_specular.png
+Type: !GrayscaleTextureType {}

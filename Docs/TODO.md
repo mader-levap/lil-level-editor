@@ -1,6 +1,6 @@
 # Current
 
-- In general we want to use models for as many assets as possible. Doors still have some parts done in code.
+- In general we want to use models for as many assets as possible. Doors are done. Stairs and ladders are still drawn in code.
 
 # Later
 

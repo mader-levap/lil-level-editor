@@ -175,7 +175,7 @@ With a warning in the log, once each time the level is drawn. Levels work with 1
 
 ### 6. Walls, floors and ceilings stay drawn in code
 
-This works well. Models are for entities, openings and their parts, dressings and features.
+This works well. Models are for entities, openings and their parts, thresholds, dressings and features.
 
 ## What each kind of asset demands
 
@@ -188,7 +188,8 @@ All in the asset's own frame: Z up, front at +Y. The details are in `UNDERTAKING
 | `OpeningPart`, moving (leaf) | its box | the hinge: `anchor`, and from there `hinge.offset`; for a door level with the front of the frame | A piece of its own, so the game can swing it. `hinge` also says about which axis and how far. |
 | `OpeningPart`, casement of a window (tag `t.window.leaf`) | its box | the hinge, at the inner edge of its lip | Larger than the clear area: its lip lies on the inner face of the frame, the rest stands in the opening with a gap around it. With its glass: a flat pane in the middle of its depth, whose edges end 1 cm inside the bars. Its handle is a part of its own, only on the inside and without the tag `t.handle`. |
 | `OpeningPart`, handle (tag `t.handle`) | its box | the hinge, like the leaf | One model for both sides of the leaf. Its box is far from the pivot, so that it swings with the leaf. |
-| `OpeningPart`, `Through` (lining) | 1 m deep, scaled to the wall | middle of the wall | A plain shape, because it is stretched. |
+| `OpeningPart`, `Through` (lining) | 1 m deep, scaled to the wall | middle of the wall | Three boards as wide as those of the frame. Its real proportions are those in a wall of 0.15 m. |
+| `Seam` (threshold) | a cube of 1 m, scaled to the gap | lower corner of the gap at its −X end, middle of the wall: X and Z from 0 to 1, Y from −0.5 to 0.5 | A flat board without bevels. Its texture coordinates fit the real size. Strips between floors are seams too, but drawn in code. |
 | `OpeningPart`, `Through` (inner sill) | its box, for a wall 1 m thick | lower −X corner of the frame's outline, middle of the wall | From inside the frame to a little in front of the wall. Its real proportions are those in a wall of 0.3 m. |
 | `Dressing` | its box | `anchor` in the clear area, on the wall's surface | Stretched axes run from 0 to 1. |
 | `Feature` | its box | origin of the box's numbers | Stairs and ladders. The number of steps follows the height, so a stretched model looks wrong: drawn in code for now. |
@@ -223,7 +224,7 @@ that share a model must have the same box and slots.
    1. The shared Stride material that the catalog's material names (parameter `material`): a copy tinted with `color`, one for each color.
    2. The model's own material, as it is. Not when a variant replaces the material of that slot.
    3. A flat `color`. It glows for things that give light.
-2. **Drawing:** *done 2026-12-25.* "Advanced placeholder" draws the models of entities, frames of doors and windows, their parts, curtains and locks.
+2. **Drawing:** *done 2026-12-25.* "Advanced placeholder" draws the models of entities, frames of doors and windows, their parts, thresholds, curtains and locks.
    - A model isn't used when it is missing in the compiled assets, has another number of slots than the asset, or sticks out of the
      asset's box by more than 5 mm. A frame or part without a box in the catalog isn't measured in the editor, only by `check`.
    - **Glass of windows** is a slot of the model like any other, with a transparent shared material. Only simple shapes get a pane drawn in code, with the `opacity` of the catalog. Walls, floors, stairs and ladders are drawn in code too.

@@ -1,0 +1,13 @@
+!Model
+Id: 0d7a32d3-4301-4891-8bb4-7008f11ac7cb
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/doors/home/handle_bathroom_mirrored/handle_bathroom_mirrored.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    4f98a09c22fcfa8cd2f5a4cef5a37ec0:
+        Name: body
+        MaterialInstance:
+            Material: da121c7c-b9ba-40df-99cb-d198748f42d9:Game/Home/Materials/metal/brushed/brushed
+Modifiers: {}

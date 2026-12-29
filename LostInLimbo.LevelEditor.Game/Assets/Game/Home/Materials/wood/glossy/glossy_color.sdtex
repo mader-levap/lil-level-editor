@@ -1,0 +1,7 @@
+!Texture
+Id: d36b3122-63e0-4b44-98e5-be8b13a192fa
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/glossy/glossy_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

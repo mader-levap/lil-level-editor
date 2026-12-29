@@ -29,7 +29,7 @@ public sealed class ModelLookTests
   }
 
   /// <summary>
-  /// Things, dressings, and doors and windows with their parts are drawn as models; what is drawn in code is not.
+  /// Things, dressings, seams, and doors and windows with their parts are drawn as models; what is drawn in code is not.
   /// </summary>
   /// <param name="key">Key of the asset.</param>
   /// <param name="expected">Whether its model is used.</param>
@@ -43,10 +43,11 @@ public sealed class ModelLookTests
   [InlineData(TestCatalogs.LockKey, true)]
   [InlineData(TestCatalogs.WindowKey, true)]
   [InlineData(TestCatalogs.CasementKey, true)]
+  [InlineData(TestCatalogs.ThresholdKey, true)]
+  [InlineData(TestCatalogs.SeamKey, true)]
   [InlineData(TestCatalogs.PanelKey, false)]
   [InlineData(TestCatalogs.HalfPanelKey, false)]
   [InlineData(TestCatalogs.FillerKey, false)]
-  [InlineData(TestCatalogs.SeamKey, false)]
   [InlineData(TestCatalogs.StairsKey, false)]
   [InlineData(TestCatalogs.LadderKey, false)]
   public void IsUsedFor_Kinds(string key, bool expected)

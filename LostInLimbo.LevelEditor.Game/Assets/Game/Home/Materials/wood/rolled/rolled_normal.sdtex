@@ -1,0 +1,7 @@
+!Texture
+Id: 10965a3b-db7f-46fc-8463-2e7894ebdc66
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/rolled/rolled_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

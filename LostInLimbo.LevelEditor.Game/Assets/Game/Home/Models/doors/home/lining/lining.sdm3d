@@ -1,0 +1,13 @@
+!Model
+Id: 462d1afc-b51c-4364-a1da-99e18dccc980
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/doors/home/lining/lining.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    bfc737a22f8131a212755851915916fc:
+        Name: body
+        MaterialInstance:
+            Material: 1f327503-22f2-4ffc-9532-d459dea77705:Game/Home/Materials/wood/rolled/rolled
+Modifiers: {}

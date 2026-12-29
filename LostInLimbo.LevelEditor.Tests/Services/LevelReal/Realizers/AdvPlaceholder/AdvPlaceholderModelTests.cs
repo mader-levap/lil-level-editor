@@ -185,6 +185,64 @@ public sealed class AdvPlaceholderModelTests
   }
 
   /// <summary>
+  /// A threshold with a model is drawn as it, stretched over the gap below the door by the scale of its piece. Its slots take the
+  /// floors on both sides, so none keeps the model's own material.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_ThresholdWithModel_SpawnsIt()
+  {
+    // Arrange: The model fills the box of the asset, from the lower corner in the middle of the wall.
+    (OpeningMap doors, int threshold) = DoorWithThreshold();
+    LilPiece piece = doors.Map.Pieces[threshold];
+    ThmCatalog catalog = WithModel(TestCatalogs.ThresholdKey, TestCatalogs.WithParams(TestCatalogs.Wood, ("color", "#102030"), (ModelLook.MaterialParameter, "wood")));
+    Model model = AddModel(slots: 2);
+    model.BoundingBox = new BoundingBox(new Vector3(0, 0, -0.5f), new Vector3(1, 1, 0.5f));
+    var wood = new Material();
+    _models.Materials[("Game/AdvPlaceholder/Materials/wood/wood", new Color(0x10, 0x20, 0x30), null)] = wood;
+
+    // Act
+    PieceRealization result = _realizer.RealizePiece(Context(catalog, doors.Map), doors.Map, threshold, piece, TestCatalogs.ThresholdKey);
+
+    // Assert
+    Assert.Equal(PieceRealization.Drawn("threshold (model)"), result);
+    Entity entity = Assert.Single(_chunk.GetChildren());
+    Assert.Equal(LevelCoordinates.ToStridePosition(piece.Position), entity.Transform.Position);
+    Assert.Equal(new Vector3(0.84f, 0.015f, 0.2f), entity.Transform.Scale);
+    Assert.Same(model, entity.Get<ModelComponent>().Model);
+    Assert.Equal([wood, wood], entity.Get<ModelComponent>().Materials.Values);
+    Assert.Empty(_warnings);
+  }
+
+  /// <summary>
+  /// While its model is missing, a threshold is a box, drawn at the end of the chunk like everything made of rectangles.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_ThresholdWithoutItsModel_IsBox()
+  {
+    // Arrange
+    (OpeningMap doors, int threshold) = DoorWithThreshold();
+    RealizerContext context = Context(WithModel(TestCatalogs.ThresholdKey), doors.Map);
+
+    // Act
+    PieceRealization result = _realizer.RealizePiece(context, doors.Map, threshold, doors.Map.Pieces[threshold], TestCatalogs.ThresholdKey);
+
+    // Assert
+    Assert.Equal(PieceRealization.Drawn("threshold"), result);
+    Assert.Empty(_chunk.GetChildren());
+    Assert.NotEmpty(_realizer.CollectedSurfaces);
+  }
+
+  /// <summary>Creates a door with a threshold in a wall 0.2 m thick.</summary>
+  /// <returns>The map, and the index of the threshold's piece.</returns>
+  private static (OpeningMap Doors, int Threshold) DoorWithThreshold()
+  {
+    var doors = new OpeningMap();
+    int opening = doors.AddOpening(TestCatalogs.DoorKey, new LilPoint(0, 0, 0), kind: EnOpeningKind.Doorway).Id;
+    return (doors, doors.AddPiece(opening, TestCatalogs.ThresholdKey, new NumVector3(0.08f, 0, 0.125f), scale: new NumVector3(0.84f, 0.2f, 0.015f),
+                                  materials: (TestCatalogs.Wood, TestCatalogs.Wood)));
+  }
+
+  /// <summary>
   /// A shared material in the catalog's color and with its wear takes the place of the model's own, for that slot only.
   /// </summary>
   [Fact]

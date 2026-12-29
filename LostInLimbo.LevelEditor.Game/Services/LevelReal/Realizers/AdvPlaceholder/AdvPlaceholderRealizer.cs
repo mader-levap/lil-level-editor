@@ -18,7 +18,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <summary>
 /// Realizer that builds everything made of flat sides as production will: rectangles instead of boxes, only for the sides that
 /// can be seen, all of one surface in one layer of a chunk drawn together. Each surface has a pattern (<see cref="SurfacePatterns"/>).
-/// Entities, doors and dressings are drawn as the model that their asset names (<see cref="ModelLook"/>).
+/// Entities, doors with their thresholds, windows and dressings are drawn as the model that their asset names (<see cref="ModelLook"/>).
 /// </summary>
 /// <remarks>
 /// Draws levels of the editor's own catalogs, whose materials name the patterns; without one, a material is a plain color. What has no model, or one that can't be used, is drawn

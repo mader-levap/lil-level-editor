@@ -1,0 +1,17 @@
+!Model
+Id: c4a708eb-77d4-4850-90ed-b732af177702
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/doors/home/leaf_bathroom/leaf_bathroom.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    fe154eceb9e8c9616f03591360711260:
+        Name: body
+        MaterialInstance:
+            Material: 1f327503-22f2-4ffc-9532-d459dea77705:Game/Home/Materials/wood/rolled/rolled
+    10aca60676d156c6371fea1add20d015:
+        Name: grille
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+Modifiers: {}

@@ -1,0 +1,6 @@
+!Texture
+Id: 10e4c051-23c4-4981-a3d1-4111714ce835
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/rolled/rolled_roughness.png
+Type: !GrayscaleTextureType {}

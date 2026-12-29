@@ -1,0 +1,17 @@
+!Model
+Id: f1a2643a-60b5-4dab-a9cc-cf5da74e39c6
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/doors/home/leaf_bathroom_mirrored/leaf_bathroom_mirrored.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    01dd33ebfdea804594b46209c9ab895b:
+        Name: body
+        MaterialInstance:
+            Material: 1f327503-22f2-4ffc-9532-d459dea77705:Game/Home/Materials/wood/rolled/rolled
+    b559a69bb436e52f888fe745f340700c:
+        Name: grille
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+Modifiers: {}

@@ -1,0 +1,6 @@
+!Texture
+Id: 42f8dda7-f136-4aae-987c-2c46f4a3ec88
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/glossy/glossy_roughness.png
+Type: !GrayscaleTextureType {}

@@ -130,6 +130,9 @@ public static class BriefBuilder
       _ => $"The lower corner of the frame's outline at its -X end. {DepthOf(component.Place)}",
     },
     EnThmAssetKind.Dressing => $"At {Fractions(asset.Anchor ?? new Vector2(0.5f, 0.5f))} of the clear area's width and height, on the wall's surface. On stretched axes at the lower end.",
+    // Only the threshold of a door is stretched along all axes; the others are strips along an edge.
+    EnThmAssetKind.Seam when asset.Stretch == (EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z) => "The lower corner, at the -X end, of the gap below the door. Y = 0 is the middle of the wall.",
+    EnThmAssetKind.Seam => "The -X end of the edge that it covers. Y = 0 is the surface on which it lies, Z = 0 is where the two finishes meet.",
     _ => "The origin of the box's numbers.",
   };
 

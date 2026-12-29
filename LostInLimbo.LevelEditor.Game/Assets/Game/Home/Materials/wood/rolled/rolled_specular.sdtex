@@ -1,0 +1,6 @@
+!Texture
+Id: 02048494-6962-4dad-a90f-7b2d0d452978
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/rolled/rolled_specular.png
+Type: !GrayscaleTextureType {}

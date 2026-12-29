@@ -1,0 +1,7 @@
+!Texture
+Id: f80ed856-9a26-4412-99ee-d02387425830
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/wood/glossy/glossy_normal.png
+Type: !NormalMapTextureType
+    InvertY: false
