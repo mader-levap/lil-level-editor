@@ -27,7 +27,7 @@ public sealed class ExportCommand : ICommand
   public string Usage => "<model id> | --all";
 
   /// <inheritdoc/>
-  public string Description => "Exports the saved .blend of a model to a .glb if that has no errors, then runs \"assets\" and \"check\" for it.";
+  public string Description => "Exports the saved .blend of a model to a .glb if that has no errors, then runs \"light\" for a lamp with a shade, and \"assets\" and \"check\" for it.";
 
   /// <inheritdoc/>
   public int MinArguments => 0;
@@ -53,6 +53,8 @@ public sealed class ExportCommand : ICommand
       if (Export(context, model)) exported.Add(model);
     if (exported.Count == 0) return false;
 
+    // The light of a lamp depends on its shape.
+    foreach (CatalogModel model in exported) LightCommand.Update(context, model);
     context.Apply(new AssetPlanner(context.Paths).Plan(exported, catalog.WithNumbers(SharedMaterialsOf(catalog, exported))));
     bool isClean = context.Show(RepositoryChecks.CheckModels(context.Paths, catalog, exported));
     return isClean && exported.Count == models.Count;

@@ -7,6 +7,8 @@ Usage, from the root of the editor repository, with the theme and the ids of the
   blender --background --factory-startup --python-exit-code 1 --python Art/Common/lamp_parts.py -- Home props/home/lamp_flush props/home/lamp_wall
 Then export each: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- export props/home/lamp_flush --catalog Home
 
+What is transparent, such as the cloth of a lampshade, is drawn in the order of its faces, so they are sorted (in_order): the inside comes first.
+
 Vertex colors: red at edges and green in corners, as in window_parts.py. Blue says how much weaker a place glows: black for full glow. It counts only
 on materials with "glow" in the catalog.
 """
@@ -29,6 +31,19 @@ class Lamp(Part):
 
     def __init__(self):
         super().__init__(None, False)
+        self.order = {}  # for transparent faces: what is higher is drawn later
+
+    def in_order(self):
+        """Puts the transparent faces last, in their order."""
+        turn = sorted(range(len(self.faces)), key=lambda face: self.order.get(face, -math.inf))
+        begin = [0]
+        for face in self.faces:
+            begin.append(begin[-1] + len(face))
+        corners = [i for face in turn for i in range(begin[face], begin[face + 1])]
+        self.uvs, self.marks = [self.uvs[i] for i in corners], [self.marks[i] for i in corners]
+        self.faces, self.slots = [self.faces[i] for i in turn], [self.slots[i] for i in turn]
+        now = {face: i for i, face in enumerate(turn)}
+        self.panes, self.smooth, self.order = [now[i] for i in self.panes], {now[i] for i in self.smooth}, {}
 
     def lathe(self, slot, profile, sides, origin=Vector(), axis=Z, turn=None, flat=False, start=(0, 0), is_loop=False):
         """A closed round part. profile = its outline as (radius, height, mark), going up on the outside; it begins and ends on the axis, unless it is
@@ -75,11 +90,13 @@ class Lamp(Part):
         assert len(self.uvs) == before + len(points)
         self.uvs[before:] = [image(p, i) for i, p in zip(numbers, points)]
 
-    def tube(self, slot, path, radius, sides, start=(0, 0)):
-        """A pipe or wire with closed ends along a bent path that lies in one plane, or straight."""
+    def tube(self, slot, path, radius, sides, start=(0, 0), is_loop=False):
+        """A pipe or wire with closed ends along a bent path that lies in one plane, or straight. A loop ends where it begins, in a straight part."""
         self.slot = slot
         ways = [(b - a).normalized() for a, b in zip(path, path[1:])]
         off = ways[0].cross(ways[-1])
+        if off.length <= .01:  # it ends in the direction in which it began, or in the opposite one
+            off = max((ways[0].cross(way) for way in ways), key=lambda turn: turn.length)
         off = off.normalized() if off.length > .01 else (Z if abs(ways[0].z) < .7 else X).cross(ways[0]).normalized()
         rings, run = [], [0.]
         for n, p in enumerate(path):
@@ -97,7 +114,7 @@ class Lamp(Part):
                 places = [(start[0] + wide * k / sides, start[1] + run[m]) for k, m in ((i, n), (i + 1, n), (i + 1, n + 1), (i, n + 1))]
                 corners = [low[i], low[j], high[j], high[i]]
                 self.face(corners, sum(corners, Vector()) / 4 - (path[n] + path[n + 1]) / 2, [NONE] * 4, lambda p, k: places[k])
-        for ring, outward in ((rings[0], -ways[0]), (rings[-1], ways[-1])):
+        for ring, outward in () if is_loop else ((rings[0], -ways[0]), (rings[-1], ways[-1])):
             right = off
             self.face(ring, outward, [EDGE] * sides, lambda p, k: self.above(p - ring[0], outward, right, start))
 
@@ -126,11 +143,12 @@ def halogen(lamp, low, high):
 
 
 def pendant(lamp, low, high):
-    """A cap at the ceiling, a cable, a holder with a bulb, and a cone of cloth that three wires carry."""
-    bottom, top, wide, narrow, thick = low.z, -.345, high.x, .11, .003
-    lamp.lathe('cable', [(0, -.03, NONE), (.01, -.03, CORNER), (.04, -.023, EDGE), (.05, -.008, EDGE), (.05, 0, CORNER), (0, 0, NONE)], 16)
+    """A cap at the ceiling, a cable, a holder with a bulb, and a cone of cloth that three wires carry. The bulb shines through the cloth, but not
+    through its hems. Only cable and wires cast shadows, so cap and holder have a slot of their own."""
+    bottom, top, wide, narrow, thick, hem = low.z, -.345, high.x, .11, .003, .06  # hem = its share of the height
+    lamp.lathe('holder', [(0, -.03, NONE), (.01, -.03, CORNER), (.04, -.023, EDGE), (.05, -.008, EDGE), (.05, 0, CORNER), (0, 0, NONE)], 16)
     lamp.tube('cable', [Vector((0, 0, -.025)), Vector((0, 0, -.34))], .003, 6)
-    lamp.lathe('cable', [(0, -.43, NONE), (.018, -.43, EDGE), (.019, -.352, EDGE), (.008, -.335, NONE), (0, -.335, NONE)], 12)
+    lamp.lathe('holder', [(0, -.43, NONE), (.018, -.43, EDGE), (.019, -.352, EDGE), (.008, -.335, NONE), (0, -.335, NONE)], 12)
     for n in range(3):
         out = Vector((math.cos(2 * math.pi * n / 3), math.sin(2 * math.pi * n / 3), 0))
         lamp.tube('cable', [out * .012 + Z * -.36, out * (narrow - .001) + Z * -.352], .0018, 5)
@@ -140,10 +158,20 @@ def pendant(lamp, low, high):
         """A place on the cone, from its lower edge up."""
         return wide + (narrow - wide) * t - inset, bottom + (top - bottom) * t, mark
 
-    # Brightest at the height of the bulb. The edges are hemmed: twice the cloth, so less light.
-    outside = [cone(0, 0, dim(.75, EDGE)), cone(.05, 0, dim(.6)), cone(.06, 0, dim(.3)), cone(.36, 0, NONE), cone(.68, 0, dim(.3)), cone(.94, 0, dim(.55)), cone(1, 0, dim(.75, EDGE))]
-    inside = [cone(1, thick, dim(.6, EDGE)), cone(.36, thick, NONE), cone(0, thick, dim(.6, EDGE))]
+    # Brightest at the height of the bulb. The edges are hemmed: twice the cloth, so less light, and none that shows what is behind.
+    outside = [cone(0, 0, dim(.75, EDGE)), cone(hem, 0, dim(.3)), cone(.36, 0, NONE), cone(.68, 0, dim(.3)), cone(1 - hem, 0, dim(.55)), cone(1, 0, dim(.75, EDGE))]
+    inside = [cone(1, thick, dim(.6, EDGE)), cone(1 - hem, thick, dim(.5)), cone(hem, thick, dim(.2)), cone(0, thick, dim(.6, EDGE))]
+    first = len(lamp.faces)
     lamp.lathe('shade', outside + inside, 28, turn=FULL_TURN, start=(0, .06), is_loop=True)
+    # One closed surface with one image all over. Only its edges have a slot of their own, for the same cloth without transparency.
+    for face in range(first, len(lamp.faces)):
+        corners = [lamp.points[i] for i in lamp.faces[face]]
+        middle = sum(corners, Vector()) / len(corners)
+        if not hem < (middle.z - bottom) / (top - bottom) < 1 - hem:
+            lamp.slots[face] = 'hem'
+        else:
+            out = (corners[1] - corners[0]).cross(corners[2] - corners[0]).dot(Vector((middle.x, middle.y, 0)))
+            lamp.order[face] = 1 if out > 0 else 0
 
 
 def wall(lamp, low, high):
@@ -170,6 +198,7 @@ def build(theme, model_id):
     catalog, key, asset = load(theme, model_id)
     lamp = Lamp()
     SHAPES[model_id.split('/')[-1]](lamp, Vector(asset['box']['min']), Vector(asset['box']['max']))
+    lamp.in_order()
     names = [slot['slot'] for slot in asset['materialSlots']]
     assert set(lamp.slots) == set(names), f'{key} has the slots {names}, but its faces {set(lamp.slots)}'
     for i in range(3):

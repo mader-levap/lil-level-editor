@@ -59,6 +59,9 @@ public sealed class RepoPaths
   /// <summary>End of the name of an image of what glows, without extension.</summary>
   public const string EmissiveEnding = "_emissive";
 
+  /// <summary>End of the name of a picture of a lamp's light, without extension. The editor has the same in <c>ModelUrls</c>.</summary>
+  public const string LightEnding = "_light";
+
   /// <summary>Ends of the names of all images a material can have, without extension.</summary>
   public static IReadOnlyList<string> ImageEndings { get; } = [ColorEnding, NormalEnding, SpecularEnding, MetalEnding, RoughnessEnding, OcclusionEnding, EmissiveEnding];
 
@@ -244,6 +247,34 @@ public sealed class RepoPaths
     Path.Combine(AssetFolder(location), location.Name + (location.Group == EnAssetGroup.Models ? ".sdm3d" : MaterialExtension));
 
   /// <summary>
+  /// Files of a picture of a lamp's light. They are in the model's folder: <c>lamp_light.png</c>, and <c>lamp_light_1.png</c> for its first variant.
+  /// </summary>
+  /// <param name="model">Model.</param>
+  /// <param name="look">Number of the look; 0 for the asset itself.</param>
+  /// <returns>Files, which may not exist.</returns>
+  public ImagePlace LightPicture(AssetLocation model, int look)
+  {
+    ArgumentNullException.ThrowIfNull(model);
+    ArgumentOutOfRangeException.ThrowIfNegative(look);
+    return Image(model, model.Name + LightEnding + (look == 0 ? string.Empty : $"_{look}"));
+  }
+
+  /// <summary>
+  /// Finds the pictures of a lamp's light that exist, needed or not.
+  /// </summary>
+  /// <param name="model">Model.</param>
+  /// <returns>Paths of the images, sorted.</returns>
+  public IReadOnlyList<string> LightPictures(AssetLocation model)
+  {
+    ArgumentNullException.ThrowIfNull(model);
+    string folder = ResourceFolder(model), start = model.Name + LightEnding;
+    if (!Directory.Exists(folder)) return [];
+    return [.. Directory.EnumerateFiles(folder, start + "*" + ImageExtension)
+      .Where(file => Path.GetFileNameWithoutExtension(file)[start.Length..] is var end && (end.Length == 0 || end[0] == '_' && end.Length > 1 && end.Skip(1).All(char.IsAsciiDigit)))
+      .Order(StringComparer.Ordinal)];
+  }
+
+  /// <summary>
   /// Files of a shared material.
   /// </summary>
   /// <param name="material">Material.</param>
@@ -318,16 +349,17 @@ public sealed class RepoPaths
   /// <param name="name">Name of the material.</param>
   /// <param name="isShared">Whether it is shared.</param>
   /// <returns>Files.</returns>
-  private MaterialPlace Place(AssetLocation folder, string name, bool isShared)
-  {
-    return new MaterialPlace(
-      name, folder.UrlOf(name), Path.Combine(AssetFolder(folder), name + MaterialExtension),
-      Image(name + ColorEnding), Image(name + NormalEnding), Image(name + SpecularEnding), Image(name + MetalEnding),
-      Image(name + RoughnessEnding), Image(name + OcclusionEnding), Image(name + EmissiveEnding), isShared);
+  private MaterialPlace Place(AssetLocation folder, string name, bool isShared) => new(
+    name, folder.UrlOf(name), Path.Combine(AssetFolder(folder), name + MaterialExtension),
+    Image(folder, name + ColorEnding), Image(folder, name + NormalEnding), Image(folder, name + SpecularEnding), Image(folder, name + MetalEnding),
+    Image(folder, name + RoughnessEnding), Image(folder, name + OcclusionEnding), Image(folder, name + EmissiveEnding), isShared);
 
-    ImagePlace Image(string image) =>
-      new(Path.Combine(ResourceFolder(folder), image + ImageExtension), folder.UrlOf(image), Path.Combine(AssetFolder(folder), image + TextureExtension));
-  }
+  /// <summary>Files of an image in the folder of a model or material.</summary>
+  /// <param name="folder">Model or material.</param>
+  /// <param name="image">Name of the image, without extension.</param>
+  /// <returns>Files.</returns>
+  private ImagePlace Image(AssetLocation folder, string image) =>
+    new(Path.Combine(ResourceFolder(folder), image + ImageExtension), folder.UrlOf(image), Path.Combine(AssetFolder(folder), image + TextureExtension));
 
   /// <summary>Folder of a model or material below one of the mirrored folders.</summary>
   /// <param name="root">Mirrored folder.</param>

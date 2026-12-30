@@ -1,0 +1,18 @@
+!Model
+Id: 3233bb4e-9d7d-4e4d-a6de-1d023d2697f7
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/shower_curtain_left/shower_curtain_left.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    b34e8792996f26cdfe4f65e518bcf9ca:
+        Name: rail
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    4940a4c207984f1b329e16a1ea119cee:
+        Name: curtain
+        MaterialInstance:
+            Material: 47d07a64-32ab-4fc5-82f9-eade00827bed:Game/Home/Materials/plastic/curtain/curtain
+            IsShadowCaster: false
+Modifiers: {}

@@ -1,0 +1,18 @@
+!Model
+Id: cff6342e-dc5a-4a94-af8c-7af1387ae69f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/shower_screen_back/shower_screen_back.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    b71e366fb8c1fb53e241fbf9bf1f32d5:
+        Name: frame
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    daf4e70678630dbaca0cc89590929193:
+        Name: glass
+        MaterialInstance:
+            Material: 9348cab5-eace-4dd8-af9d-43b166658301:Game/Home/Materials/glass/shower/shower
+            IsShadowCaster: false
+Modifiers: {}

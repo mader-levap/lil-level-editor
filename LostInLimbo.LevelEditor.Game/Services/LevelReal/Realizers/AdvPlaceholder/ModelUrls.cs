@@ -20,6 +20,9 @@ public static partial class ModelUrls
   /// <summary>Folder of all models of a catalog.</summary>
   private const string Models = "Models";
 
+  /// <summary>End of the name of a picture of a lamp's light.</summary>
+  private const string LightEnding = "_light";
+
   /// <summary>Folder of all shared materials of a catalog.</summary>
   private const string Materials = "Materials";
 
@@ -40,6 +43,14 @@ public static partial class ModelUrls
   /// <param name="url">URL; null for something that is no id.</param>
   /// <returns>False for something that is no id.</returns>
   public static bool TryGetMaterial(string folder, string? id, [NotNullWhen(true)] out string? url) => TryGet(folder, Materials, id, out url);
+
+  /// <summary>
+  /// Gets the URL of the picture of a lamp's light. Few models have one.
+  /// </summary>
+  /// <param name="modelUrl">URL of the lamp's model.</param>
+  /// <param name="look">Look of the piece: 0 for the asset itself, from 1 for its variants.</param>
+  /// <returns>URL.</returns>
+  public static string GetLightPicture(string modelUrl, int look) => look == 0 ? $"{modelUrl}{LightEnding}" : $"{modelUrl}{LightEnding}_{look}";
 
   /// <summary>
   /// Makes a URL.

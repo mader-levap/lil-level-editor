@@ -7,7 +7,7 @@ using Stride.Rendering.Lights;
 namespace LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 
 /// <summary>
-/// The light profiles of all lamps, with the texture from which the shaders read them. One for all of a compositor's <see cref="LampLightRenderer"/>s.
+/// The light profiles and shades of all lamps, with the texture from which the shaders read the profiles. One for all of a compositor's <see cref="LampLightRenderer"/>s.
 /// </summary>
 /// <remarks>
 /// Stride's lights have no place for a profile, so <see cref="Attach"/> keeps it next to them. See section 3 of <c>Docs/Stride/STRIDE-RENDERING.md</c>.
@@ -30,7 +30,10 @@ public sealed class LampProfiles : IDisposable
   /// <summary>Whether it was reported that there are too many profiles.</summary>
   private bool _isFullReported;
 
-  /// <summary>Whether lamps shine as their profiles say. Otherwise all do as without one.</summary>
+  /// <summary>The shades through which lamps shine.</summary>
+  public LampShades Shades { get; } = new();
+
+  /// <summary>Whether lamps shine as their profiles and shades say. Otherwise all do as without one.</summary>
   public bool IsOn { get; set; } = true;
 
   /// <summary>One row for each profile; null before the first frame.</summary>
@@ -82,11 +85,32 @@ public sealed class LampProfiles : IDisposable
   }
 
   /// <summary>
-  /// Makes the texture, if there is none or profiles were added.
+  /// Tells whether a light shines differently in some directions than in others, by a profile or a shade.
+  /// </summary>
+  /// <param name="light">The light.</param>
+  /// <returns>False also while profiles are switched off, or for a light that has no place in any texture.</returns>
+  public bool IsShaped(ILight light) => PlaceOfShade(light, out _) != LampShades.None || RowOf(light, out _) != LampProfileRows.Even;
+
+  /// <summary>
+  /// Finds the place of the picture of a light's shade, and makes one if needed.
+  /// </summary>
+  /// <param name="light">The light.</param>
+  /// <param name="shade">Its shade; null when it shines as without one.</param>
+  /// <returns>The place; <see cref="LampShades.None"/> without a shade, and while profiles are switched off.</returns>
+  public int PlaceOfShade(ILight light, out LampShade? shade)
+  {
+    if (IsOn) return Shades.PlaceOf(light, out shade);
+    shade = null;
+    return LampShades.None;
+  }
+
+  /// <summary>
+  /// Makes the textures, if there are none or profiles or shades were added.
   /// </summary>
   /// <param name="device">Graphics device.</param>
   public void UpdateTexture(GraphicsDevice device)
   {
+    Shades.UpdateTexture(device);
     if (Texture != null && !_isTextureOld) return;
     Texture?.Dispose();
     Half[] values = Array.ConvertAll(_rows.Values, value => (Half)value);
@@ -97,6 +121,7 @@ public sealed class LampProfiles : IDisposable
   /// <inheritdoc />
   public void Dispose()
   {
+    Shades.Dispose();
     Texture?.Dispose();
     Texture = null;
   }

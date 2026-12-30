@@ -1,0 +1,7 @@
+!Texture
+Id: 3cc271bb-26d9-41c5-bbd4-35211ac38f52
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/glass/shower/shower_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

@@ -1,0 +1,6 @@
+!Texture
+Id: 6c2166de-bb21-4549-a873-78202bdd14fb
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/ceramic/glazed/glazed_specular.png
+Type: !GrayscaleTextureType {}

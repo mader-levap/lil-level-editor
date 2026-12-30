@@ -1,0 +1,7 @@
+!Texture
+Id: 2eb78de1-35ff-438c-9761-4eae8df9d000
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/plastic/curtain/curtain_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

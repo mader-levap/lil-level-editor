@@ -1,0 +1,22 @@
+!Model
+Id: 08a946bf-c335-4aad-a6c0-c0d6a32150e8
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/shower_cabin/shower_cabin.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    88736fb4adede7cb7f25d294fbb457fc:
+        Name: body
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    5471b275d78adf9b7645f9a9399416e6:
+        Name: frame
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    fb836e1904ef01df57febe78224f4b6e:
+        Name: glass
+        MaterialInstance:
+            Material: 9348cab5-eace-4dd8-af9d-43b166658301:Game/Home/Materials/glass/shower/shower
+            IsShadowCaster: false
+Modifiers: {}

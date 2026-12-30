@@ -24,8 +24,10 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <param name="WearProblem">What is wrong with the wear that the catalog's material names, for the log; null when nothing is.</param>
 /// <param name="Opacity">Opacity of the flat material if it is glass; null for an opaque one. A shared material has its own.</param>
 /// <param name="OpacityProblem">What is wrong with the opacity of the catalog's material, for the log; null when nothing is.</param>
+/// <param name="CastsShadow">Whether it casts a shadow; null for as the model itself says. Parts of a lamp cast one only if the catalog says so.</param>
+/// <param name="ShadowProblem">What is wrong with what the catalog's material says about that, for the log; null when nothing is.</param>
 public sealed record ModelSlotLook(string? SharedUrl, bool MayBeOwn, EnMaterialKind FlatKind, Color Color, WearSet? Wear, string? WearProblem,
-                                   float? Opacity = null, string? OpacityProblem = null);
+                                   float? Opacity = null, string? OpacityProblem = null, bool? CastsShadow = null, string? ShadowProblem = null);
 
 /// <summary>
 /// How the model of a piece is drawn. Engine-free: the model itself isn't looked at.
@@ -60,7 +62,7 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
   /// <param name="catalog">Catalog of its world.</param>
   /// <param name="piece">The piece.</param>
   /// <param name="asset">Its asset, with a model and of a kind accepted by <see cref="IsUsedFor"/>.</param>
-  /// <param name="givesLight">Whether the piece gives light. Flat colors glow then.</param>
+  /// <param name="givesLight">Whether the piece gives light. Flat colors glow then, and most of it casts no shadow.</param>
   /// <param name="look">The look when readable; otherwise null.</param>
   /// <param name="problem">Why it can't be read; otherwise null.</param>
   /// <returns>True when the look was read.</returns>
@@ -101,7 +103,9 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
       (float? opacity, string? opacityProblem) = MaterialOpacity.Of(catalog, key);
       if (OpeningPieceReader.IsGlass(asset, slot)) opacity ??= MaterialOpacity.Default;
       EnMaterialKind flatKind = givesLight ? EnMaterialKind.Emissive : opacity != null ? EnMaterialKind.Glass : EnMaterialKind.Standard;
-      slots.Add(new ModelSlotLook(sharedUrl, mayBeOwn, flatKind, MaterialColors.Of(catalog, key), wear, wearProblem, opacity, opacityProblem));
+      (bool? castsShadow, string? shadowProblem) = MaterialShadow.Of(catalog, key);
+      if (givesLight) castsShadow ??= false;
+      slots.Add(new ModelSlotLook(sharedUrl, mayBeOwn, flatKind, MaterialColors.Of(catalog, key), wear, wearProblem, opacity, opacityProblem, castsShadow, shadowProblem));
     }
 
     look = new ModelLook(url, slots, box);

@@ -4,6 +4,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Result;
@@ -190,6 +191,12 @@ public sealed class AdvPlaceholderRealizerTests
   {
     /// <inheritdoc />
     public Model? GetModel(string url) => null;
+
+    /// <inheritdoc />
+    public Model? GetModel(string url, IReadOnlyList<bool?> castsShadow) => null;
+
+    /// <inheritdoc />
+    public LampPicture? GetLightPicture(string url) => null;
 
     /// <inheritdoc />
     public Material? GetMaterial(string url, Color tint, WearSet? wear) => null;

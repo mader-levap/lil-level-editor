@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using LostInLimbo.LevelEditor.AssetGen.Blender;
 using LostInLimbo.LevelEditor.AssetGen.Catalog;
 using LostInLimbo.LevelEditor.AssetGen.Glb;
 using LostInLimbo.LevelEditor.AssetGen.Repo;
@@ -162,8 +163,44 @@ public sealed class RepositoryChecks
     if (!asset.Slots.SequenceEqual(slots, StringComparer.Ordinal))
       Error(assetFile, $"Its slots are {string.Join(", ", asset.Slots)}, those of the catalog {string.Join(", ", slots)}. The command \"assets\" corrects it.");
     if (!asset.KeepsSize) Warning(assetFile, "It scales or moves the model, so its size isn't that of the exported file.");
-    CheckIsRoot(assetFile, asset.Id, model.Location);
+    CheckIsRoot(assetFile, asset.Id, model.Location.Url);
     CheckMaterialsOf(model, asset);
+    CheckLightPictures(model);
+  }
+
+  /// <summary>
+  /// Checks the pictures of a lamp's light: they have to be there, made from the model, materials and images as they are now, and readable
+  /// for the editor.
+  /// </summary>
+  /// <param name="model">Model with an exported file.</param>
+  private void CheckLightPictures(CatalogModel model)
+  {
+    string command = $"The command \"light {model.Location.Id}\" makes it";
+    var needed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (LightPicture picture in model.LightPictures)
+    {
+      ImagePlace place = _paths.LightPicture(model.Location, picture.Look);
+      needed.Add(place.File);
+      if (!File.Exists(place.File))
+      {
+        Error(place.File, $"The shade of the lamp lets light through, but there is no picture of that. {command}.");
+        continue;
+      }
+      if (Try(() => new LightPictureJob(_paths, model.Location, picture), out string? problemOfJob) is not { } job) Error(place.File, problemOfJob!);
+      else if (LightPictureFile.Read(place.File) is not { Size: { Width: LightPictureJob.Width, Height: LightPictureJob.Height } } file || file.Stamp != job.Stamp)
+        Error(place.File, $"The model, its materials or their images have changed since the picture was made. {command} again.");
+
+      if (!File.Exists(place.TextureFile)) Error(place.TextureFile, "The image has no Stride asset. The command \"assets\" creates it.");
+      else if (Try(() => AssetReader.ReadLightPicture(place.TextureFile), out string? problem) is not { } texture) Error(place.TextureFile, problem!);
+      else
+      {
+        CheckSource(place.TextureFile, texture.Source, place.File);
+        if (texture.Problem != null) Error(place.TextureFile, texture.Problem);
+        CheckIsRoot(place.TextureFile, texture.Id, place.Url);
+      }
+    }
+    foreach (string file in _paths.LightPictures(model.Location))
+      if (!needed.Contains(file)) Warning(file, "No look of the lamp needs this picture of its light.");
   }
 
   /// <summary>
@@ -253,7 +290,7 @@ public sealed class RepositoryChecks
       if (asset.LacksWear) Error(file, "The editor can't damage it. The command \"assets\" adds what it needs for that.");
       CheckHasMaps(_paths.SharedMaterial(material), asset);
       CheckNumbers(file, asset, _catalog.NumbersOf(material));
-      CheckIsRoot(file, asset.Id, material);
+      CheckIsRoot(file, asset.Id, material.Url);
     }
 
     CheckTextures(_paths.SharedMaterial(material));
@@ -384,10 +421,10 @@ public sealed class RepositoryChecks
   /// </summary>
   /// <param name="file">File of the asset.</param>
   /// <param name="id">Id of the asset.</param>
-  /// <param name="location">Model or material.</param>
-  private void CheckIsRoot(string file, string id, AssetLocation location)
+  /// <param name="url">Its URL.</param>
+  private void CheckIsRoot(string file, string id, string url)
   {
-    if (!_roots.Contains(new RootAssetInfo(id, location.Url)))
+    if (!_roots.Contains(new RootAssetInfo(id, url)))
       Error(file, "It is not in RootAssets of the .sdpkg, so Stride wouldn't compile it. The command \"assets\" adds it.");
   }
 

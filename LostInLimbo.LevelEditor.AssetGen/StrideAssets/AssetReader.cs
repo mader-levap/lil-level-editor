@@ -65,7 +65,8 @@ public static class AssetReader
       hasNormalMap, hasSpecularMap, hasMetalMap, hasRoughnessMap, hasOcclusionMap, hasEmissiveMap, isTransparent,
       Number((attributes.Transparency as MaterialTransparencyBlendFeature)?.Alpha), frost != null, Number(frost?.Frost),
       SurfaceMaps.OwnGlow(attributes.Emissive), Number((attributes.Specular as MaterialMetalnessMapFeature)?.MetalnessMap),
-      (isTransparent ? (object?)attributes.ClearCoat : attributes.Emissive) == null || NormalMaps.IsMissing(attributes));
+      // What glows is damaged by the same part, transparent or not.
+      (isTransparent && attributes.Emissive is not GlowingWearFeature ? (object?)attributes.ClearCoat : attributes.Emissive) == null || NormalMaps.IsMissing(attributes));
 
     static float? Number(IComputeScalar? value) => (value as ComputeFloat)?.Value;
   }
@@ -92,6 +93,18 @@ public static class AssetReader
   {
     TextureAsset asset = StrideFiles.Load<TextureAsset>(image.Place.TextureFile).Asset;
     return new SurfaceTextureInfo(asset.Id.ToString(), StrideFiles.FullSource(image.Place.TextureFile, asset.Source), SurfaceTextures.ProblemOf(image.Kind, asset));
+  }
+
+  /// <summary>
+  /// Reads the texture asset of a picture of a lamp's light.
+  /// </summary>
+  /// <param name="path">Path of the <c>.sdtex</c>.</param>
+  /// <returns>Texture asset.</returns>
+  /// <exception cref="AssetGenException">The file can't be read.</exception>
+  public static SurfaceTextureInfo ReadLightPicture(string path)
+  {
+    TextureAsset asset = StrideFiles.Load<TextureAsset>(path).Asset;
+    return new SurfaceTextureInfo(asset.Id.ToString(), StrideFiles.FullSource(path, asset.Source), LightTextures.ProblemOf(asset));
   }
 
   /// <summary>

@@ -1,7 +1,8 @@
 """Makes the images of the materials that lamps need: seamless, 1 m wide and high, 1 pixel is about 1 mm.
 
-metal/chrome (normal, roughness), cloth/lampshade and cloth/lampshade_flowers (color, normal). Milk glass (glass/milk) is perfectly even and has
-no images. Metalness, the roughness of cloth and all glow are numbers in the catalog. Nothing here is random.
+metal/chrome (normal, roughness), cloth/lampshade and cloth/lampshade_flowers (color, normal), and the same images once more for
+their opaque edges, cloth/lampshade_hem and cloth/lampshade_flowers_hem: each material has its images in a folder of its own, and Git stores equal files
+only once. Milk glass (glass/milk) is perfectly even and has no images. Metalness, the roughness of cloth and all glow are numbers in the catalog. Nothing here is random.
 All sizes are in millimeters, so the images keep their look when N follows another "textureRes" of the catalog.
 
 Usage, from the root of the editor repository:
@@ -57,5 +58,6 @@ save('metal/chrome', normal=relief(.012 * noise(rng, 14, 14))[0], roughness=.12 
 # The same weave for both, so that only the print differs.
 threads = weave(np.random.default_rng(89))
 cloth, bumps = .93 + .03 * threads, relief(.09 * threads)[0]
-save('cloth/lampshade', color=tone(cloth), normal=bumps)
-save('cloth/lampshade_flowers', color=tone(cloth * flowers(np.random.default_rng(97)) / .93), normal=bumps)
+for name, print_ in ('lampshade', cloth), ('lampshade_flowers', cloth * flowers(np.random.default_rng(97)) / .93):
+    for part in name, f'{name}_hem':
+        save(f'cloth/{part}', color=tone(print_), normal=bumps)

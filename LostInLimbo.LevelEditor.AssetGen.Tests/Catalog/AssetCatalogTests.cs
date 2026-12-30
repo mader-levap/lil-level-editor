@@ -158,18 +158,25 @@ public class AssetCatalogTests
     else Assert.Contains(problem, Assert.Single(catalog.Problems));
   }
 
-  /// <summary>Something transparent can't glow in its own color.</summary>
-  [Fact]
-  public void GlowingGlass_IsTold()
+  /// <summary>Something transparent may glow in its own color, like cloth around a lamp, but not when it also blurs: both need the same place in a material.</summary>
+  /// <param name="frost">Frost; null for none.</param>
+  /// <param name="problem">Part of the only problem; null for none.</param>
+  [Theory]
+  [InlineData(null, null)]
+  [InlineData("0.4", "both glow and frost")]
+  public void GlowOfTransparentMaterial_IsWrongWithFrost(string? frost, string? problem)
   {
     // Arrange
-    ThmAssets data = TestCatalogs.Data(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+    ThmAssets data = TestCatalogs.Data(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")))
+      .With((MaterialNumbers.GlowParameter, "0.5"), (MaterialNumbers.OpacityParameter, "0.7"));
+    if (frost != null) data = data.With((MaterialNumbers.FrostParameter, frost));
 
     // Act
-    var catalog = new AssetCatalog(TestCatalogs.Theme, data.With((MaterialNumbers.GlowParameter, "0.5"), (MaterialNumbers.OpacityParameter, "0.7")));
+    var catalog = new AssetCatalog(TestCatalogs.Theme, data);
 
     // Assert
-    Assert.Contains("both glow and opacity", Assert.Single(catalog.Problems));
+    if (problem == null) Assert.Empty(catalog.Problems);
+    else Assert.Contains(problem, Assert.Single(catalog.Problems));
   }
 
   /// <summary>Materials with the same Stride material can only differ in color.</summary>

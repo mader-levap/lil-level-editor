@@ -9,6 +9,7 @@ using Stride.Assets.Materials;
 using Stride.Assets.Models;
 using Stride.Assets.Textures;
 using Stride.Core.Assets;
+using Stride.Core.IO;
 using Stride.Core.Mathematics;
 using Stride.Core.Reflection;
 using Stride.Core.Serialization;
@@ -52,6 +53,9 @@ public sealed class AssetPlanner(RepoPaths paths)
       if (!File.Exists(paths.GlbFile(model.Location))) continue;
       // Its own materials are compiled along with it, because it refers to them.
       roots.Add(new AssetReference(PlanModel(model, changes), model.Location.Url));
+      // Nothing refers to the pictures of its light: the editor loads them by name.
+      foreach (ImagePlace picture in model.LightPictures.Select(picture => paths.LightPicture(model.Location, picture.Look)).Where(picture => File.Exists(picture.File)))
+        roots.Add(new AssetReference(PlanLoose(picture, LightTextures.Create, changes), picture.Url));
     }
     if (PlanRootAssets(roots) is { } package) changes.Add(package);
     return changes;
@@ -88,18 +92,7 @@ public sealed class AssetPlanner(RepoPaths paths)
     var changes = new List<AssetChange>();
     var roots = new List<AssetReference>();
     foreach (SurfaceImage image in paths.SurfaceImages())
-    {
-      string file = image.Place.TextureFile;
-      AssetId id;
-      if (File.Exists(file)) id = Read<TextureAsset>(file).Asset.Id;
-      else
-      {
-        TextureAsset asset = SurfaceTextures.Create(image.Kind, StrideFiles.RelativeSource(file, image.Place.File));
-        changes.Add(new AssetChange(file, "created", StrideFiles.Write(file, asset, null)));
-        id = asset.Id;
-      }
-      roots.Add(new AssetReference(id, image.Place.Url));
-    }
+      roots.Add(new AssetReference(PlanLoose(image.Place, source => SurfaceTextures.Create(image.Kind, source), changes), image.Place.Url));
     if (PlanRootAssets(roots) is { } package) changes.Add(package);
     return changes;
   }
@@ -183,7 +176,7 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// </summary>
   /// <param name="name">Name.</param>
   /// <param name="material">Its material; null for none.</param>
-  /// <param name="castsShadow">Whether it casts shadows. Glass doesn't: Stride would make its shadow as dark as that of a wall.</param>
+  /// <param name="castsShadow">Whether it casts shadows. Glass doesn't, unless the catalog tells the editor otherwise (<c>castsShadow</c>).</param>
   /// <returns>Slot.</returns>
   private static ModelMaterial NewSlot(string name, Material? material, bool castsShadow) =>
     new() { Name = name, MaterialInstance = new MaterialInstance { Material = material, IsShadowCaster = castsShadow } };
@@ -232,6 +225,7 @@ public sealed class AssetPlanner(RepoPaths paths)
       color = new ComputeBinaryColor(map, color, BinaryOperator.Multiply);
     }
     IMaterialSpecularFeature reflection = ReflectionOf(place, numbers, changes);
+    IMaterialEmissiveFeature? ownGlow = OwnGlowOf(place, texture, numbers);
     var asset = new MaterialAsset
     {
       Attributes = new MaterialAttributes
@@ -243,9 +237,9 @@ public sealed class AssetPlanner(RepoPaths paths)
         Specular = reflection,
         SpecularModel = SurfaceMaps.CreateSpecularModel(reflection),
         Occlusion = OcclusionOf(place, changes),
-        Emissive = OwnGlowOf(place, texture, numbers) ?? GlowOf(place, changes) ?? (numbers.IsTransparent ? FrostOf(numbers) : WearOf(place)),
+        Emissive = ownGlow ?? GlowOf(place, changes) ?? (numbers.IsTransparent ? FrostOf(numbers) : WearOf(place)),
         Transparency = numbers.Opacity is { } opacity ? SurfaceMaps.CreateTransparency(opacity) : null,
-        ClearCoat = numbers.IsTransparent ? GlassWearOf(place) : null,
+        ClearCoat = numbers.IsTransparent && ownGlow == null ? GlassWearOf(place) : null,
       },
     };
     if (NormalMaps.IsMissing(asset.Attributes)) asset.Attributes.Surface = NormalMaps.CreateFlat();
@@ -298,9 +292,11 @@ public sealed class AssetPlanner(RepoPaths paths)
       attributes.Occlusion = occlusion;
       added.Add(place.Occlusion.Url);
     }
-    if (OwnGlowOf(place, color, numbers) is { } ownGlow && attributes.Transparency == null && attributes.Emissive is null or WearFeature)
+    if (OwnGlowOf(place, color, numbers) is { } ownGlow && attributes.Emissive is null or WearFeature)
     {
       attributes.Emissive = ownGlow;
+      // What glows does the damage as well, so glass would be damaged twice.
+      if (attributes.ClearCoat is GlassWearFeature) attributes.ClearCoat = null;
       added.Add(MaterialNumbers.GlowParameter);
     }
     if (GlowOf(place, changes) is { } glow && attributes.Emissive is null or WearFeature)
@@ -313,7 +309,7 @@ public sealed class AssetPlanner(RepoPaths paths)
       attributes.Emissive = wear;
       added.Add("wear and corruption");
     }
-    if (attributes.ClearCoat == null && attributes.Transparency != null && GlassWearOf(place) is { } glassWear)
+    if (attributes.ClearCoat == null && attributes.Transparency != null && attributes.Emissive is not GlowingWearFeature && GlassWearOf(place) is { } glassWear)
     {
       attributes.ClearCoat = glassWear;
       added.Add("wear");
@@ -379,7 +375,7 @@ public sealed class AssetPlanner(RepoPaths paths)
   /// <param name="numbers">What the catalog says about it in numbers.</param>
   /// <returns>Part; null when the catalog wants no glow.</returns>
   private static IMaterialEmissiveFeature? OwnGlowOf(MaterialPlace place, Texture? color, MaterialNumbers numbers) =>
-    numbers is { Glow: { } glow, IsTransparent: false } ? SurfaceMaps.CreateOwnGlow(color, glow, canWear: place.IsShared) : null;
+    numbers.Glow is { } glow ? SurfaceMaps.CreateOwnGlow(color, glow, canWear: place.IsShared) : null;
 
   /// <summary>
   /// Makes the part of a material that lets it glow with an image made for that.
@@ -398,7 +394,8 @@ public sealed class AssetPlanner(RepoPaths paths)
   private static WearFeature? WearOf(MaterialPlace place) => place.IsShared ? new WearFeature() : null;
 
   /// <summary>
-  /// Makes the part of a transparent material that lets it get dirty and scratched. It takes the place of a clear coat.
+  /// Makes the part of a transparent material that lets it get dirty and scratched. It takes the place of a clear coat. One that glows in
+  /// its own color doesn't need it: <see cref="OwnGlowOf"/> does its damage.
   /// </summary>
   /// <param name="place">Files of the material.</param>
   /// <returns>Part; null for the material of a single model, as in <see cref="WearOf"/>.</returns>
@@ -426,6 +423,22 @@ public sealed class AssetPlanner(RepoPaths paths)
     if (!File.Exists(image.File) || File.Exists(image.TextureFile)) return null;
     var asset = new TextureAsset { Source = StrideFiles.RelativeSource(image.TextureFile, image.File), Type = type };
     return (asset.Id, new AssetChange(image.TextureFile, "created", StrideFiles.Write(image.TextureFile, asset, null)));
+  }
+
+  /// <summary>
+  /// Makes the asset of an image that no other asset refers to, if it has none.
+  /// </summary>
+  /// <param name="image">Image, which exists.</param>
+  /// <param name="create">Makes the asset for the path of the image.</param>
+  /// <param name="changes">Gets the change if there is one.</param>
+  /// <returns>Id of the texture.</returns>
+  private AssetId PlanLoose(ImagePlace image, Func<UFile, TextureAsset> create, List<AssetChange> changes)
+  {
+    string file = image.TextureFile;
+    if (File.Exists(file)) return Read<TextureAsset>(file).Asset.Id;
+    TextureAsset asset = create(StrideFiles.RelativeSource(file, image.File));
+    changes.Add(new AssetChange(file, "created", StrideFiles.Write(file, asset, null)));
+    return asset.Id;
   }
 
   /// <summary>

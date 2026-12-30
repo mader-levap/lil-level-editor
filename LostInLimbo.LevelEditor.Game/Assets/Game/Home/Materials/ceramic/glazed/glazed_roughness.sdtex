@@ -1,0 +1,6 @@
+!Texture
+Id: d67263e5-a501-419e-8ab8-ad5c3dd32899
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/ceramic/glazed/glazed_roughness.png
+Type: !GrayscaleTextureType {}

@@ -45,11 +45,12 @@ public sealed record MaterialAssetInfo(
 public sealed record TextureAssetInfo(string Id, string? Source, bool IsRightNormalMap, bool HasPlainNumbers);
 
 /// <summary>
-/// What the checks need to know about the texture of an image that the editor draws on surfaces itself.
+/// What the checks need to know about the texture of an image that the editor loads by name: one that it draws on surfaces itself, or a
+/// picture of a lamp's light.
 /// </summary>
 /// <param name="Id">Id of the asset.</param>
 /// <param name="Source">Full path of the image; null when there is none.</param>
-/// <param name="Problem">What is wrong with its settings, see <see cref="SurfaceTextures"/>; null when they are right.</param>
+/// <param name="Problem">What is wrong with its settings, see <see cref="SurfaceTextures"/> and <see cref="LightTextures"/>; null when they are right.</param>
 public sealed record SurfaceTextureInfo(string Id, string? Source, string? Problem);
 
 /// <summary>

@@ -5,7 +5,7 @@
 /// It draws the finished pixel, also what is behind the glass, and makes the surface opaque. So other transparent things behind it
 /// don't show: the blurred image has only opaque ones.
 /// </remarks>
-shader FrostedGlass : IMaterialSurfacePixel, MaterialPixelShadingStream, PositionStream4, Transformation
+shader FrostedGlass : IMaterialSurfacePixel, MaterialPixelShadingStream, PositionStream4, Transformation, SeeThroughShadow
 {
     // How much it blurs, 0 to 1.
     compose ComputeColor frostMap;
@@ -64,6 +64,9 @@ shader FrostedGlass : IMaterialSurfacePixel, MaterialPixelShadingStream, Positio
 
     override void Compute()
     {
+        // The color doesn't matter there, and opaque glass would block all light.
+        if (IsShadowMap()) return;
+
         float3 position = streams.PositionWS.xyz;
         float distance = max(-mul(float4(position, 1.0f), View).z, 0.001f);
         float behind = max(SmoothLevel(PlaceOf(position), DistanceLevel).a - distance, 0.0f);

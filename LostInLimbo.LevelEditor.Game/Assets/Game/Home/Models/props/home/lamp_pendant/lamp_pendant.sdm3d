@@ -18,4 +18,12 @@ Materials:
         Name: bulb
         MaterialInstance:
             Material: b1755d2d-b010-415f-9441-e062398598e9:Game/Home/Materials/glass/milk/milk
+    1e368c805154c8c2953fca02d699527c:
+        Name: hem
+        MaterialInstance:
+            Material: b6daa9b3-299b-4c6e-8ed0-5b2817435e83:Game/Home/Materials/cloth/lampshade_hem/lampshade_hem
+    68fbcd424e9122c4a8d5e91d59494e36:
+        Name: holder
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
 Modifiers: {}

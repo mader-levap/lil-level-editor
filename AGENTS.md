@@ -236,6 +236,7 @@ Rules:
 - Tests must not initialize the engine, load scenes or require graphics — keep them fast and headless. Engine-independent editor logic (adapters, serializers, conversion helpers) should be written as plain, injectable classes so it *can* be tested.
 - If a bug is known, create a test first, run it to make sure the test catches the bug, then fix the bug.
 - Comment tests. Use Arrange/Act/Assert convention, for example `// Assert: Value is correct.`
+- Tests should not rely on any particular seed.
 
 ### Live testing
 

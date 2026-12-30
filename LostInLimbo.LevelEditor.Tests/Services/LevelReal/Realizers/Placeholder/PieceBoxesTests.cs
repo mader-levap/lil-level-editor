@@ -50,10 +50,13 @@ public sealed class PieceBoxesTests
   [Fact]
   public void Of_GeneratedRooms_AsManyAsAreDrawn()
   {
-    // Arrange: The kinds that were met.
-    var kinds = new HashSet<EnThmAssetKind>();
+    // Arrange: The kinds to meet. Only some rooms have dressings, so these are left out here, see below. Other kinds are missing in some
+    // rooms too, so rooms are made until each was met.
+    const int leastRooms = 4;
+    const int mostRooms = 200;
+    HashSet<EnThmAssetKind> missing = [.. Enum.GetValues<EnThmAssetKind>().Except([EnThmAssetKind.None, EnThmAssetKind.Dressing])];
 
-    for (int seed = 0; seed < 4; seed++)
+    for (int seed = 0; seed < leastRooms || (missing.Count > 0 && seed < mostRooms); seed++)
     {
       LilWorld world = GeneratedRooms.Steps($"boxes-{seed}").Last();
       LilMap map = world.Map;
@@ -69,13 +72,12 @@ public sealed class PieceBoxesTests
         // Assert
         string key = PieceKeys.Resolve(map, map.Pieces[index]);
         Assert.True(boxes.Count > 0 == IsDrawn(world, openings, index), $"seed {seed}, piece {index} ({key}): {boxes.Count} boxes.");
-        kinds.Add(catalog.Assets.Assets[key].Kind);
+        missing.Remove(catalog.Assets.Assets[key].Kind);
       }
     }
 
-    // Assert: Nothing was missed because no room had it. Only some rooms have dressings, so these may be missing here, see below.
-    kinds.Add(EnThmAssetKind.Dressing);
-    Assert.Equal(Enum.GetValues<EnThmAssetKind>().Except([EnThmAssetKind.None]).Order(), kinds.Order());
+    // Assert: Nothing was missed because no room had it.
+    Assert.Empty(missing);
   }
 
   /// <summary>

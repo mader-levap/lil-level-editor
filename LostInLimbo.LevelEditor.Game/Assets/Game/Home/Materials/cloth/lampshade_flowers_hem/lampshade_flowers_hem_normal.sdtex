@@ -1,0 +1,7 @@
+!Texture
+Id: febadcbb-5dbe-4b91-965f-3d9bcd560a3f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/cloth/lampshade_flowers_hem/lampshade_flowers_hem_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

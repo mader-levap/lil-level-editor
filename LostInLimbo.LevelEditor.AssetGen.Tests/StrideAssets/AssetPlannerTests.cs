@@ -425,6 +425,43 @@ public class AssetPlannerTests
   }
 
   /// <summary>
+  /// A transparent material with glow in the catalog glows, also when the catalog says so only after the material was made. What glows does
+  /// the damage as well, so it gets no setting for the wear of glass, or loses the one it has: it would be damaged twice.
+  /// </summary>
+  /// <param name="isNewMaterial">Whether the catalog says so before the material is made.</param>
+  /// <param name="isShared">Whether the material is shared. That of a single model can't be damaged.</param>
+  [Theory]
+  [InlineData(true, true)]
+  [InlineData(false, true)]
+  [InlineData(true, false)]
+  [InlineData(false, false)]
+  public void Plan_TransparentMaterialWithGlow_GlowsAndIsDamagedOnce(bool isNewMaterial, bool isShared)
+  {
+    // Arrange
+    ThmAssets dark = TestCatalogs.Data(isShared ? TestCatalogs.Wood : null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).With((MaterialNumbers.OpacityParameter, "0.85"));
+    ThmAssets glowing = dark.With((MaterialNumbers.GlowParameter, "0.6"));
+    using var repo = new TestRepo(isNewMaterial ? glowing : dark);
+    MaterialPlace place = isShared ? repo.Paths.SharedMaterial(TestRepo.Wood) : repo.Paths.OwnMaterial(TestRepo.Chair, "body")!;
+    repo.ExportChair("body");
+    TestRepo.Write(place.Color.File, [0]);
+    if (isShared) CreateWood(repo);
+    repo.UpdateAssets();
+    Assert.Equal(isShared && !isNewMaterial, Squeezed(place.AssetFile).Contains(GlassWearLine));
+
+    // Act
+    repo.SetCatalog(glowing);
+    repo.UpdateAssets();
+
+    // Assert
+    MaterialAssetInfo info = AssetReader.ReadMaterial(place.AssetFile);
+    Assert.Equal((true, 0.85f, 0.6f, false, !isShared), (info.IsTransparent, info.Opacity, info.Glow, info.IsFrosted, info.LacksWear));
+    string text = Squeezed(place.AssetFile);
+    Assert.Contains($"Emissive: {(isShared ? "!GlowingWearFeature" : "!MaterialEmissiveMapFeature")} EmissiveMap: !ComputeBinaryColor", text);
+    Assert.DoesNotContain(GlassWearLine, text);
+    Assert.Empty(repo.PlanAssets());
+  }
+
+  /// <summary>
   /// The editor couldn't draw a material that can be damaged and has no relief at all, so an even one gets a flat relief, also when it
   /// exists already. That is no normal map, and one that is added later takes its place.
   /// </summary>

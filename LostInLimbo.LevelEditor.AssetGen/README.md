@@ -12,9 +12,10 @@ dotnet run --project LostInLimbo.LevelEditor.AssetGen -- <command>
 |---|---|
 | `brief <asset key> [--json <file>]` | Shows all the catalog says about the model of an asset: box, pivot, triangle budget, size or resolution of textures, surfaces, clear area, outline from above, light, descriptions, related assets, and for each slot its materials in all looks, other models that use them, and whether they have to be shared. `--json` writes it for the Blender scripts. |
 | `new <asset key>` | Creates the `.blend` in `Art/`, with one material for each slot and with guides: lines that show box, pivot, front, surfaces, clear area, outline from above and light. The asset has to name its `model` in the catalog. An existing file is never overwritten. |
-| `export <model id>` or `export --all` | Exports the saved `.blend` to a `.glb`, then runs `assets` and `check` for it. A model with errors isn't exported, and the old `.glb` stays. |
+| `export <model id>` or `export --all` | Exports the saved `.blend` to a `.glb`, then runs `light` if it is a lamp with a shade, and `assets` and `check` for it. A model with errors isn't exported, and the old `.glb` stays. |
 | `look <model id> [--out <file.png>]` | Renders the exported `.glb` from four sides into one picture, with its textures, or the colors of the catalog where it has none: `<name>_look.png` next to the `.blend`, or where `--out` says. Flipped faces show as holes, as in Stride. Only the color images are shown, no relief, reflection or occlusion. |
 | `material <material id>` | Creates the first version of a shared material, with the images that are in its folder in `Resources/`: `<name>_color.png` and those of the table below. With an `opacity` in the catalog it is transparent, with `frost` it also blurs what is behind it, and `roughness` and `metal` there stand in for missing images. With `glow` it glows in its own color. From then on it belongs to Game Studio. |
+| `light <model id>` or `light --all` | Makes the pictures of the light that gets out of a lamp with a shade (see below), unless they are up to date, with their textures. `export` does it too. |
 | `assets [--dry-run]` | Creates missing Stride assets, adjusts the slots of models, gives empty slots their material, and adds lines to `RootAssets` of the `.sdpkg`. Always also creates the missing textures of patterns and damage (see below). `--dry-run` only lists the changes. |
 | `check` | Checks whether catalog, exported models and Stride assets fit together, and lists the color images with their size and pixels per meter, and the images that materials lack. Also checks the textures of patterns and damage. Warns about too many triangles, a missing triangle budget, and textures that have the wrong size or are much too fine or coarse. Changes nothing. A test runs it too. |
 
@@ -55,7 +56,7 @@ They get into the material too, also when that exists already without them; what
 
 A new material with a `_metal` image or a `metal` above 0 in the catalog also gets `TintedEnvironment`, so that round metal has no pale outline from the sky. One that exists already keeps what it has.
 
-Every shared material also gets `WearFeature`, which lets the editor damage it, also when it exists already. Transparent ones get `GlassWearFeature` instead, because dirt also has to change how much shows through. One with `glow` in the catalog gets `GlowingWearFeature`, which does both. One that glows by an `_emissive` image gets none of them: that glow and `WearFeature` need the same place in the material. If such an image is added later, the glow takes that place.
+Every shared material also gets `WearFeature`, which lets the editor damage it, also when it exists already. Transparent ones get `GlassWearFeature` instead, because dirt also has to change how much shows through. One with `glow` in the catalog gets `GlowingWearFeature`, which does both, also when it is transparent. One that glows by an `_emissive` image gets none of them: that glow and `WearFeature` need the same place in the material. If such an image is added later, the glow takes that place.
 
 An opaque shared material without a normal map gets a flat relief instead, also when it exists already: the shader of the damage needs one, and the editor would end without it.
 
@@ -75,6 +76,16 @@ The images in `Resources/Game/<theme>/Geometry/` and `Resources/Game/Wear/<set>/
 | `Wear/<set>/<set>_mask.png` | color without sRGB, not compressed, because its channels are independent numbers |
 
 `check` finds images without an asset, assets without an image, and textures of the wrong type. `assets` never changes a texture that exists.
+
+## Pictures of a lamp's light
+
+The editor lets a lamp shine through a picture, so that the pattern of its shade appears on the walls. A lamp needs one if its light shines in all directions (`Point`) and one of its materials has a `lightThrough` between 0 and 1 in the catalog. Which numbers there are is in "Lampshades" in `Docs/Blender/ASSET-GENERATION.md`.
+
+- The files are next to the `.glb`: `<model>_light.png` for the asset itself, `<model>_light_1.png` for its first variant, and so on.
+- A picture goes once around the lamp from left to right, beginning at +X toward +Y, and from straight down (top row) to straight up. It is always 512 × 256 pixels. Only the ratios of its values count.
+- `Blender/light.py` sends a ray from the light through each pixel. Slots with `castsShadow` are left out, because the editor draws their real shadow.
+- **A picture gets old** when the model, the light, the numbers or an image of the materials change. The PNG has a text with a checksum of all that (`LightPictureJob`), and `check` compares it. When `light.py` changes, raise `Version` there.
+- The texture isn't compressed, streamed or made smaller, since the editor reads its pixels itself. `check` wants that too.
 
 ## Blender
 

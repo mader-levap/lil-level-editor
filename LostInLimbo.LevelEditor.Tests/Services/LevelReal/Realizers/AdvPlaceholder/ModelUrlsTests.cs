@@ -1,6 +1,8 @@
+using System.Buffers.Binary;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
+using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlaceholder;
@@ -48,6 +50,39 @@ public sealed class ModelUrlsTests
     Assert.Null(model);
     Assert.False(ModelUrls.TryGetMaterial("Home", id, out string? material));
     Assert.Null(material);
+  }
+
+  /// <summary>
+  /// Pictures of a lamp's light are where the asset tool puts them, in the size that the editor needs.
+  /// </summary>
+  [Fact]
+  public void GetLightPicture_RealCatalogs_LeadsToTheAssets()
+  {
+    // Arrange
+    DirectoryInfo? root = new(AppContext.BaseDirectory);
+    while (root != null && !File.Exists(Path.Combine(root.FullName, SolutionFile))) root = root.Parent;
+    Assert.True(root != null, "The repository was not found.");
+    string game = Path.Combine(root.FullName, "LostInLimbo.LevelEditor.Game");
+    string[] made = [.. Directory.EnumerateFiles(Path.Combine(game, "Resources", "Game"), "*_light*.png", SearchOption.AllDirectories)
+      .Select(file => Path.ChangeExtension(Path.GetRelativePath(Path.Combine(game, "Resources"), file), null).Replace('\\', '/'))];
+
+    // Act
+    string[] known = [.. ThemeCatalogs.All.SelectMany(source => CatalogFiles.Load(source).Catalog!.Assets.Assets.Values
+      .Where(asset => asset is { Light: not null, Model: not null })
+      .SelectMany(asset => Enumerable.Range(0, asset.Variants.Count + 1)
+        .Select(look => ModelUrls.TryGetModel(source.Folder, asset.Model, out string? url) ? ModelUrls.GetLightPicture(url, look) : string.Empty)))];
+
+    // Assert
+    Assert.NotEmpty(made);
+    Assert.All(made, url =>
+    {
+      Assert.Contains(url, known);
+      Assert.True(File.Exists(Path.Combine(game, "Assets", $"{url}.sdtex")), url);
+      // Width and height follow 16 bytes after the beginning of a PNG.
+      byte[] file = File.ReadAllBytes(Path.Combine(game, "Resources", $"{url}.png"));
+      Assert.Equal(LampPicture.Width, BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(16)));
+      Assert.Equal(LampPicture.Height, BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(20)));
+    });
   }
 
   /// <summary>

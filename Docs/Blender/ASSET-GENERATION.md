@@ -111,14 +111,32 @@ Making a shared material: put the images into its folder in `Resources/`, run `m
 
 **Numbers instead of images:** what is even all over needs no image, only a number in the `params` of the catalog. Glass, metal and what glows are made this way. `material` and these numbers have to be in the catalog before you run the command `material`, because it reads them from there. All go from 0 to 1:
 
-- `opacity` says how little shows through, from 0 to 1: 0.3 for clear glass, 0.5 for frosted glass. A material that has it is transparent, casts no shadow, and can wear out but not be corrupted.
+- `opacity` says how little shows through, from 0 to 1: 0.3 for clear glass, 0.5 for frosted glass. A material that has it is transparent, casts no shadow, and can wear out but not be corrupted, unless it glows as well. Bright things show through strongly: 0.95 is right for the cloth around a lamp, 0.85 for a shower curtain.
 - `frost` blurs what is behind the glass, from 0 to 1: 0.25 for frosted glass, 0.2 for glass with a pressed pattern. It needs `opacity`. How it works: section 11 of `Docs/Stride/STRIDE-RENDERING.md`.
 - **The normal map of frosted glass also bends what is behind it.** `glass/frosted` has a fine grain (slopes of about 3°), `glass/rippled` has dimples of 1 cm (about 6°, 18° at most). Both are made by `Art/Home/Materials/build-glass-materials.py`. No window uses `glass/rippled` yet.
 - `roughness` is one number from 0 (mirror) to 1, for an even surface without a roughness image. It works for opaque materials too.
 - `metal` is 1 for metal without an image of its metalness, such as `metal/chrome`. Values between look like plastic.
-- `glow` lets an opaque material glow in its own color, that is its color image times `color`: 1 for milk glass with a lamp in it, 0.05 for cloth that light shines through. Such a material can wear out and be corrupted, and glows less where it is damaged. For something that glows only in places, use an `_emissive` image instead; that can't be damaged. Never give a material both.
+- `glow` lets a material glow in its own color, that is its color image times `color`: 1 for milk glass with a lamp in it, 0.05 for cloth that light shines through. Such a material can wear out and be corrupted, and glows less where it is damaged. It works together with `opacity`, as on lampshades, where damage doesn't change how much shows through, but not with `frost`. For something that glows only in places, use an `_emissive` image instead; that can't be damaged. Never give a material both.
+- `castsShadow` is `true` or `false` instead of a number. It changes whether parts with this material cast shadows; only the editor reads it. Without it all do, except for transparent ones and parts of lamps. Something transparent lets light through its shadow by its `opacity`, rounded to quarters: 0.25 takes a quarter of the light, 0.85 three quarters. Dirt on it counts. The light doesn't take on its color. This doesn't work together with `glow`: such a shadow shows a pattern of dots. All other shadows are black, so on lamps only thin parts look right, such as wires. A lamp's light ignores what is closer than 10 cm to it.
 - Materials that share one Stride material can only differ in `color`. Glass with another opacity needs a shared material of its own, such as `glass/clear` and `glass/frosted`.
+- **Where only part of a surface is transparent,** such as a lampshade without its edges, the rest needs a slot and an opaque material of its own. For the same cloth, its folder gets the same images again: Git stores equal files only once. The model stays one closed surface, so image and shading run on (`pendant` in `Art/Common/lamp_parts.py`).
+- **Transparent faces of a model are drawn in the order in which they are stored**, and hide each other in that order. So where a model has several behind each other, such as a shower, store those that look inward first, the farthest ones before the nearest, and then those that look outward, the nearest first. `Lamp.in_order` in `Art/Common/lamp_parts.py` does that.
 - `check` reports wrong numbers, a material that is transparent or frosted although the catalog doesn't say so, or the other way round, and an `opacity`, `frost`, `glow` or `metal` that differs between material and catalog. Change such a number in both places: the tool sets it only when it creates the material.
+
+### Lampshades
+
+The light of a lamp ignores the lamp's own model, except for parts with `castsShadow`. What a shade does to it comes from a picture that the asset tool traces from the exported model: `export` makes it, and `light <model id>` makes it again. It needs these `params` in the materials of the lamp:
+
+| Parameter | Meaning | Pendant |
+|---|---|---|
+| `lightThrough` | Share of the light that gets through, 0 to 1. The color and the color image of the material color it, but don't change the share. 1 for the glass of the bulb. Without it, the material is opaque. | cloth 0.25, its edges 0.03, bulb 1 |
+| `lightBlur` | How soft the material is in the light, as an angle in degrees, 4 without it. A real bulb of 6 cm blurs by about 10, but then a pattern is gone, and so is the shadow of a narrow edge: at 5, wires with real, sharp shadows ended in nothing. Below 2, the weave of plain cloth draws streaks. | 2 for both cloths and their edges |
+
+- Only a lamp that shines in all directions, with a material whose `lightThrough` is between 0 and 1, gets a picture, one for each look.
+- Give a material and its edge the same `lightBlur`: parts with different ones are traced on their own, and both darken the light where they overlap.
+- Very thin parts, such as wires, come out uneven in a picture. Give them `castsShadow` instead; the picture leaves them out.
+- Never let a shade cast a real shadow. It shows dots, corners and a hard edge (`Docs/Stride/STRIDE-RENDERING.md`).
+- The `profile` in the light of such a lamp is still needed: simple shapes have no picture. Keep it close to what the picture shows.
 
 ## Wear and degeneration
 
@@ -190,6 +208,7 @@ They tell the shader where wear begins: **red = edge** (chips first), **green = 
 - **The gain is small on something as narrow as a window**: somewhat more chips on the edges, darker corners. Mark large, plain things with prominent edges first.
 - **On glass, red means something else:** the pane goes on in the next window. Its dirt then follows the level instead of the object, so that it runs on across the joint. Mark the whole pane, and only of windows that can't be opened.
 - **Mark glass with green along its bars**, about 7 cm wide. Dirt gathers there.
+- **The same goes for everything transparent**, such as a shower curtain: never red, and green where dirt gathers.
 - **On what glows, blue says how much weaker a place glows:** black glows fully, full blue not at all. It counts only with `glow` in the catalog. A lampshade is brightest near its bulb; without blue it is one flat patch.
 - Examples: `Art/Common/window_parts.py`, and with blue `Art/Common/lamp_parts.py`.
 
@@ -242,6 +261,7 @@ In `Art/AdvPlaceholder/`, below `Models/` unless said otherwise. Most folders al
 | Cloth that is stretched | `props/debug/curtain` |
 | Parts of a door, with the pivot at the hinge | `doors/debug/leaf`, `doors/debug/handle` |
 | All parts of a door, made by one script | `doors/home` in `Art/Home/Models/`, with `Art/Common/door_parts.py` |
+| Sanitary ware, and one thing built for every combination of walls around it | `props/home/shower_*` in `Art/Home/Models/`, with `Art/Common/bath_parts.py` |
 | Windows | `windows/debug`; with casement, handle and sill in `Art/Home/Models/windows/home` |
 | Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain`; cloth with and without a pattern: `Art/Home/Materials/build-lamp-materials.py` |
 

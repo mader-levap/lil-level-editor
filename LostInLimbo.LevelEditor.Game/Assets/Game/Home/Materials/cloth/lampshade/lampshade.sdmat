@@ -49,6 +49,12 @@ Attributes:
                 Value: {R: 1.0, G: 1.0, B: 1.0, A: 1.0}
         Intensity: !ComputeFloat
             Value: 2.0
+    Transparency: !MaterialTransparencyBlendFeature
+        Alpha: !ComputeFloat
+            Value: 0.95
+        Tint: !ComputeColor
+            Value: {R: 1.0, G: 1.0, B: 1.0, A: 1.0}
+        DitheredShadows: true
     Overrides:
         UVScale: {X: 1.0, Y: 1.0}
 Layers: {}

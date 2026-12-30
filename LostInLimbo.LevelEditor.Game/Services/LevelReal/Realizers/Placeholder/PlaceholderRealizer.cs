@@ -419,15 +419,18 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <param name="context">The layer's context.</param>
   /// <param name="key">Piece key.</param>
   /// <param name="light">The light.</param>
-  internal static void SpawnLight(RealizerContext context, string key, LightData light) => context.LayerEntity.AddChild(CreateLight($"{key} light", light));
+  /// <param name="shade">Shade through which it shines; null for none.</param>
+  internal static void SpawnLight(RealizerContext context, string key, LightData light, LampShade? shade = null) =>
+    context.LayerEntity.AddChild(CreateLight($"{key} light", light, shade));
 
   /// <summary>
   /// Creates the entity of a light.
   /// </summary>
   /// <param name="name">Its name.</param>
   /// <param name="light">The light.</param>
+  /// <param name="shade">Shade through which it shines, instead of having a profile; null for none. A light with a cone has none.</param>
   /// <returns>Light entity.</returns>
-  public static Entity CreateLight(string name, LightData light)
+  public static Entity CreateLight(string name, LightData light, LampShade? shade = null)
   {
     var color = new ColorRgbProvider(light.Color.ToColor3());
     float outer = light.Cone?.Angle ?? 0.0f, inner = outer * FullyLitShare;
@@ -441,6 +444,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     if ((light.Cone?.Direction ?? light.Profile?.Axis) is { } axis) entity.Transform.Rotation = Orientation.FromTo(LightProcessor.DefaultDirection, axis);
     if (isWide) LampProfiles.Attach(type, LampProfile.ForWideSpot(light.Profile?.Values, inner, outer), whileOff: LampProfile.ForWideSpot(null, inner, outer));
     else if (light.Profile is { } profile) LampProfiles.Attach(type, light.Cone != null ? LampProfile.ForSpot(profile.Values, inner, outer) : LampProfile.ForPoint(profile.Values));
+    if (shade != null && light.Cone == null) LampShades.Attach((LightPoint)type, shade);
     return entity;
   }
 

@@ -327,6 +327,7 @@ public sealed class LostInLimboEditor : Game
     // Before anything is drawn, so that all shaders are made for it.
     _lamps = LampLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
     SunLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
+    SeeThroughShadowFeature.AddTo(SceneSystem.GraphicsCompositor);
     _skyLight = SkyLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
 
     // In this order: frosted glass shows a blurred image that has the ambient occlusion already.

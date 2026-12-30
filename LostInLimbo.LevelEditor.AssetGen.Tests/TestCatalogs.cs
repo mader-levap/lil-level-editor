@@ -35,6 +35,45 @@ internal static class TestCatalogs
     MaterialSlots = [.. slots.Select(slot => new ThmMaterialSlot { Slot = slot, From = EnThmMaterialSource.Fixed, Material = "test.wood" })],
   };
 
+  /// <summary>Key of the lamp.</summary>
+  public const string Lamp = "test.lamp";
+
+  /// <summary>Id of the lamp's model.</summary>
+  public const string LampModel = "props/lamp";
+
+  /// <summary>Where the lamp's light is.</summary>
+  public static Vector3 LampLight { get; } = new(0f, 0f, 0.5f);
+
+  /// <summary>
+  /// Data with a lamp as large as the chair, which has a shade of cloth, a wire that casts a shadow, a bulb and a holder. Its variant has a
+  /// shade with the shared material <c>cloth/flowers</c>.
+  /// </summary>
+  /// <param name="lamp">Another lamp in its place; null for this one.</param>
+  /// <returns>Data.</returns>
+  public static ThmAssets LampData(ThmAsset? lamp = null)
+  {
+    ThmAssets data = Data(null, (Lamp, lamp ?? ChairAsset() with
+    {
+      Model = LampModel,
+      MaterialSlots = [Slot("shade", "test.cloth"), Slot("wire", "test.wire"), Slot("bulb", "test.bulb"), Slot("holder", "test.wood")],
+      Variants = [new() { Tags = ["c.old"], Materials = new Dictionary<string, string> { ["shade"] = "test.flowers" } }],
+      Light = new() { Kind = EnThmLightKind.Point, Color = "#FFFFFF", Intensity = 1f, Range = 5f, Offset = LampLight },
+    }));
+    return data with
+    {
+      Materials = new Dictionary<string, ThmMaterial>(data.Materials)
+      {
+        ["test.cloth"] = Of(("color", "#DDBF8C"), (MaterialLight.ThroughParameter, "0.25"), (MaterialLight.BlurParameter, "5")),
+        ["test.flowers"] = Of(("color", "#E39A55"), (AssetCatalog.SharedMaterialParameter, "cloth/flowers"), (MaterialLight.ThroughParameter, "0.25"), (MaterialLight.BlurParameter, "2")),
+        ["test.wire"] = Of(("color", "#FFFFFF"), (MaterialLight.CastsShadowParameter, "true")),
+        ["test.bulb"] = Of(("color", "#FFFFFF"), (MaterialLight.ThroughParameter, "1")),
+      },
+    };
+
+    static ThmMaterialSlot Slot(string slot, string material) => new() { Slot = slot, From = EnThmMaterialSource.Fixed, Material = material };
+    static ThmMaterial Of(params (string Name, string Value)[] parameters) => new() { Params = parameters.ToDictionary(entry => entry.Name, entry => entry.Value) };
+  }
+
   /// <summary>
   /// Gives the material <c>test.wood</c> further parameters.
   /// </summary>

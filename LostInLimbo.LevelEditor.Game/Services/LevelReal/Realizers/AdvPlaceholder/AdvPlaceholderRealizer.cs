@@ -1,17 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering;
+using NumVector3 = System.Numerics.Vector3;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
@@ -62,9 +65,9 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   {
     if (context.Catalog == null || !context.TryGetAsset(key, out ThmAsset? asset)) return PieceRealization.Unknown;
     if (!LightReader.TryRead(piece, asset, out LightData? light, out string? problem)) return PieceRealization.Broken(problem);
-    if (asset.Model != null && TrySpawnModel(context, map, pieceIndex, piece, key, asset, light != null))
+    if (asset.Model != null && TrySpawnModel(context, map, pieceIndex, piece, key, asset, light != null, out string? url))
     {
-      if (light != null) PlaceholderRealizer.SpawnLight(context, key, light);
+      if (light != null) PlaceholderRealizer.SpawnLight(context, key, light, ShadeOf(context, piece, light, url));
       return PieceRealization.Drawn($"{PlaceholderRealizer.KindOf(piece, asset)} (model)");
     }
     // A sphere is not made of rectangles, although the box around it could be.
@@ -88,9 +91,12 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   /// <param name="key">Piece key.</param>
   /// <param name="asset">Its asset, which names a model.</param>
   /// <param name="givesLight">Whether the piece gives light.</param>
+  /// <param name="url">URL of the model; null when it isn't used.</param>
   /// <returns>False, with nothing spawned, when the piece has to be drawn without its model, or is broken.</returns>
-  private bool TrySpawnModel(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key, ThmAsset asset, bool givesLight)
+  private bool TrySpawnModel(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key, ThmAsset asset, bool givesLight,
+                             [NotNullWhen(true)] out string? url)
   {
+    url = null;
     if (!ModelLook.IsUsedFor(asset)) return Refuse("such pieces are drawn in code");
     // A broken piece is reported by the code that draws it without a model.
     bool isSound = asset.Kind == EnThmAssetKind.Entity
@@ -111,9 +117,13 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     for (int slot = 0; slot < materials.Length; slot++) materials[slot] = MaterialOf(look.Slots[slot], model.Materials[slot].Material);
     // The size of an entity is fixed, whatever its piece says.
     Vector3 scale = asset.Kind == EnThmAssetKind.Entity ? Vector3.One : LevelCoordinates.ToStrideScale(piece.Scale);
-    // The light of a lamp lies inside or close to it.
+    // The light of a lamp lies inside or close to it, so few of its parts cast a shadow, if any.
+    bool?[] shadows = [.. look.Slots.Select(slot => slot.CastsShadow)];
+    bool castsShadow = shadows.Any(shadow => shadow != false);
+    if (castsShadow && shadows.Any(shadow => shadow != null)) model = context.Models.GetModel(look.Url, shadows)!; // was there a moment ago
     context.SpawnModel(context.LayerEntity, PlaceholderRealizer.NameOf(key, piece), model, LevelCoordinates.ToStridePosition(piece.Position),
-                       LevelCoordinates.ToStrideRotation(piece.Rotation), scale, materials, castsShadow: !givesLight);
+                       LevelCoordinates.ToStrideRotation(piece.Rotation), scale, materials, castsShadow);
+    url = look.Url;
     return true;
 
     bool Refuse(string reason)
@@ -127,6 +137,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     {
       if (slot.WearProblem != null) Report(context, slot.WearProblem);
       if (slot.OpacityProblem != null) Report(context, slot.OpacityProblem);
+      if (slot.ShadowProblem != null) Report(context, slot.ShadowProblem);
       if (slot.SharedUrl != null)
       {
         if (context.Models.GetMaterial(slot.SharedUrl, slot.Color, slot.Wear) is { } shared) return shared;
@@ -136,6 +147,22 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       return slot.Opacity is { } opacity ? context.Materials.Get(slot.FlatKind, slot.Color, opacity) : context.Materials.Get(slot.FlatKind, slot.Color);
     }
   }
+
+  /// <summary>
+  /// Finds the shade through which a lamp shines. Only a lamp that shines in all directions can have one.
+  /// </summary>
+  /// <param name="context">The layer's context.</param>
+  /// <param name="piece">The piece.</param>
+  /// <param name="light">Its light.</param>
+  /// <param name="modelUrl">URL of its model.</param>
+  /// <returns>Shade; null when there is no picture for it.</returns>
+  private static LampShade? ShadeOf(RealizerContext context, LilPiece piece, LightData light, string modelUrl) =>
+    light.Cone == null && context.Models.GetLightPicture(ModelUrls.GetLightPicture(modelUrl, piece.Variant)) is { } picture
+      ? new LampShade(picture, Turned(-NumVector3.UnitZ, piece), Turned(NumVector3.UnitX, piece))
+      : null;
+
+  /// <summary>Turns a direction of a model as its piece is turned.</summary>
+  private static Vector3 Turned(NumVector3 direction, LilPiece piece) => LevelCoordinates.ToStridePosition(NumVector3.Transform(direction, piece.Rotation));
 
   /// <summary>
   /// Logs how many models the level lacks, in one line: a new catalog names many before the first is made. Logs again only when a

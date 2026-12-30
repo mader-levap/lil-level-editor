@@ -171,7 +171,7 @@ public sealed class LampLightRenderer : LightGroupRendererBase
       if (!HasShadows)
       {
         // Without a map in this view. One that is still listed has a kind of shadow that Stride's renderers handle.
-        if (_profiles.RowOf(light.Type, out _) != LampProfileRows.Even && !HasShadowMap(parameters, light))
+        if (_profiles.IsShaped(light.Type) && !HasShadowMap(parameters, light))
         {
           _lamps.Add(new LightDynamicEntry(light, null));
           continue;

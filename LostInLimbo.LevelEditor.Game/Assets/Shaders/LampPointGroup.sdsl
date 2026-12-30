@@ -1,12 +1,15 @@
 /// <summary>
-/// Lamps that shine in all directions. The same as Stride's, but each may have a light profile.
+/// Lamps that shine in all directions. The same as Stride's, but each may have a light profile or shine through a shade.
 /// </summary>
 shader LampPointGroup<int TMaxLightCount> : LightPointGroup<TMaxLightCount>, LampProfileReader
 {
     cbuffer PerDraw.Lighting
     {
-        // Axis of each lamp's profile (XYZ, length 1) and its row (W).
+        // Axis of each lamp's profile (XYZ, length 1) and its row (W). With a shade, the direction of the first row of its picture.
         float4 LampProfile[TMaxLightCount];
+
+        // Direction of the left edge of the picture of each lamp's shade (XYZ, length 1), and its place + 1 (W). 0 for a lamp without a shade.
+        float4 LampShade[TMaxLightCount];
     }
 
     static const float InverseHalfTurn = 0.318309886f;
@@ -17,6 +20,17 @@ shader LampPointGroup<int TMaxLightCount> : LightPointGroup<TMaxLightCount>, Lam
 
         float4 profile = LampProfile[lightIndex];
         float cosine = clamp(-dot(streams.lightDirectionWS, profile.xyz), -1.0f, 1.0f);
-        streams.lightAttenuation *= ReadProfile(acos(cosine) * InverseHalfTurn, profile.w);
+        float angle = acos(cosine) * InverseHalfTurn;
+        streams.lightAttenuation *= ReadProfile(angle, profile.w);
+
+        float4 shade = LampShade[lightIndex];
+        [branch]
+        if (shade.w > 0.5f)
+        {
+            // Around the lamp from the left edge toward the Y axis of the model, which is opposite to down x side.
+            float3 toSurface = -streams.lightDirectionWS;
+            float around = atan2(dot(toSurface, cross(shade.xyz, profile.xyz)), dot(toSurface, shade.xyz)) * InverseHalfTurn * 0.5f;
+            streams.lightColor *= ReadPicture(around, angle, shade.w - 1.0f);
+        }
     }
 };

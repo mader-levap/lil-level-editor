@@ -1,13 +1,14 @@
 /// <summary>
 /// Dirt and scratches on glass. Both hide what is behind it, so they also change the opacity, which has to be set before this runs
-/// (see GlassWearFeature). Wear only: glass can't be corrupted.
+/// (see GlassWearFeature). Wear only: glass can't be corrupted. In shadow maps it also decides which pixels are there: this is the only
+/// place where the opacity is complete, dirt included.
 /// </summary>
 /// <remarks>
 /// The mask is read as on other surfaces: green is the order in which dirt settles, red the order of scratches.
 /// Vertex colors: green is where dirt gathers, as everywhere. Red has another meaning than on other surfaces: this pane and the one of
 /// the next window are one.
 /// </remarks>
-shader WearGlass : WearModel
+shader WearGlass : WearModel, SeeThroughShadow
 {
     // How much a scratch hides of what is behind it.
     static const float ScratchOpacity = 0.45f;
@@ -96,5 +97,7 @@ shader WearGlass : WearModel
             float thickness = 1.0f - Thinning * order.g * (1.0f - gathered);
             Cover(WearDepositLook.rgb, WearDepositLook.a, Covered(order.g, depositLevel, WearDeposit.z) * WearDeposit.w * thickness);
         }
+
+        if (IsShadowMap()) streams.matDiffuseSpecularAlphaBlend = InShadowMap(streams.matDiffuseSpecularAlphaBlend.r);
     }
 };

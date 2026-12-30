@@ -156,7 +156,7 @@ public sealed class AssetCatalog
   private IEnumerable<string> FindWrongNumbers()
   {
     foreach (string key in _materials.Keys.Order(StringComparer.Ordinal))
-      foreach (string problem in MaterialNumbers.Read(_materials[key]).Problems) yield return $"materials/{key}: {problem}";
+      foreach (string problem in MaterialNumbers.Read(_materials[key]).Problems.Concat(MaterialLight.Read(_materials[key]).Problems)) yield return $"materials/{key}: {problem}";
     foreach ((AssetLocation location, IReadOnlyList<string> keys) in SharedMaterials)
       if (keys.Select(key => MaterialNumbers.Read(_materials[key]).Numbers).Distinct().Count() > 1)
         yield return $"{string.Join(", ", keys)} name the same material \"{location.Id}\", but have different numbers for {MaterialNumbers.OpacityParameter}, {MaterialNumbers.RoughnessParameter}, {MaterialNumbers.FrostParameter}, {MaterialNumbers.GlowParameter} or {MaterialNumbers.MetalParameter}.";
@@ -185,7 +185,18 @@ public sealed class AssetCatalog
       if (Shared(_materials[key]) is { } id && !AssetLocation.IsId(id))
         problems.Add($"materials/{key}: the material \"{id}\" is not written like an id (small letters, digits, \"_\" and \"/\").");
 
-    return ([.. models.Select(entry => new CatalogModel(new AssetLocation(Theme, EnAssetGroup.Models, entry.Key), entry.Value, Differences(entry.Value)))], problems);
+    var lights = new LightPictureFinder(_materials);
+    return ([.. models.Select(entry =>
+    {
+      IReadOnlyList<LightPicture>[] pictures = [.. entry.Value.Select(user => lights.Find(_assets[user.Key]))];
+      string[] others = [.. entry.Value.Where((_, i) => !LightPictureFinder.IsSame(pictures[0], pictures[i])).Select(user => user.Key)];
+      return new CatalogModel(
+        new AssetLocation(Theme, EnAssetGroup.Models, entry.Key), entry.Value,
+        [.. Differences(entry.Value), .. others.Select(other => $"{entry.Value[0].Key} and {other} name the same model, but need different pictures of their light.")])
+      {
+        LightPictures = pictures[0],
+      };
+    })], problems);
   }
 
   /// <summary>

@@ -38,6 +38,9 @@ public abstract class LampLights(RenderContext context, ILightShadowMapShaderGro
   /// <summary>Where the shader wants the texture with the profiles.</summary>
   private ObjectParameterKey<Texture>? _profileRowsKey;
 
+  /// <summary>Where the shader wants the texture with the pictures of shades.</summary>
+  private ObjectParameterKey<Texture>? _picturesKey;
+
   /// <summary>Tells the shader how many places are used.</summary>
   private ValueParameterKey<int>? _countKey;
 
@@ -75,8 +78,7 @@ public abstract class LampLights(RenderContext context, ILightShadowMapShaderGro
     foreach (LightDynamicEntry lamp in lamps)
     {
       AddLight(lamp.Light, lamp.ShadowMapTexture);
-      int row = profiles.RowOf(lamp.Light.Type, out LampProfile? profile);
-      if (profile != null) _profileOfLamp[lamp.Light] = DescribeProfile(lamp.Light, profile, row);
+      if (Describe(lamp.Light) is { } data) _profileOfLamp[lamp.Light] = data;
     }
   }
 
@@ -87,13 +89,16 @@ public abstract class LampLights(RenderContext context, ILightShadowMapShaderGro
     _countKey = DirectLightGroupPerDrawKeys.LightCount.ComposeWith(compositionName);
     _profileKey = ProfileKey.ComposeWith(compositionName);
     _profileRowsKey = LampProfileReaderKeys.ProfileRows.ComposeWith(compositionName);
+    _picturesKey = LampProfileReaderKeys.ShadePictures.ComposeWith(compositionName);
   }
 
   /// <inheritdoc />
   public override void ApplyViewParameters(RenderDrawContext context, int viewIndex, ParameterCollection parameters)
   {
     base.ApplyViewParameters(context, viewIndex, parameters);
-    if (profiles.Texture != null) parameters.Set(_profileRowsKey, profiles.Texture); // always there: made before anything is drawn
+    // Always there: made before anything is drawn.
+    if (profiles.Texture != null) parameters.Set(_profileRowsKey, profiles.Texture);
+    if (profiles.Shades.Texture != null) parameters.Set(_picturesKey, profiles.Shades.Texture);
   }
 
   /// <inheritdoc />
@@ -126,6 +131,17 @@ public abstract class LampLights(RenderContext context, ILightShadowMapShaderGro
   /// <param name="light">A lamp of this frame.</param>
   /// <returns>False also while profiles are switched off.</returns>
   protected bool HasProfile(RenderLight light) => _profileOfLamp.ContainsKey(light);
+
+  /// <summary>
+  /// Describes in the way the shader wants it how a lamp shines in different directions.
+  /// </summary>
+  /// <param name="light">A lamp of this frame.</param>
+  /// <returns>Data for the shader; null when it has no profile.</returns>
+  protected virtual Vector4? Describe(RenderLight light)
+  {
+    int row = profiles.RowOf(light.Type, out LampProfile? profile);
+    return profile == null ? null : DescribeProfile(light, profile, row);
+  }
 
   /// <summary>
   /// Describes the profile of a lamp in the way the shader wants it.
@@ -171,8 +187,20 @@ public abstract class LampLights(RenderContext context, ILightShadowMapShaderGro
 public sealed class PointLampLights(RenderContext context, ILightShadowMapShaderGroupData? shadows, LampProfiles profiles, int places)
   : LampLights(context, shadows, profiles, places, "LampPointGroup")
 {
+  /// <summary>Light profiles and shades of the lamps.</summary>
+  private readonly LampProfiles _profiles = profiles;
+
   /// <summary>Lamps of the object, as the shader wants them.</summary>
   private readonly PointLightData[] _data = new PointLightData[places];
+
+  /// <summary>What the shader needs to know about the shade of each lamp of this frame that has one.</summary>
+  private readonly Dictionary<RenderLight, Vector4> _shadeOfLamp = new(ReferenceEqualityComparer.Instance);
+
+  /// <summary>The same for the lamps of one object, in their order. All zeros stand for no shade.</summary>
+  private readonly Vector4[] _shadeData = new Vector4[places];
+
+  /// <summary>Where the shader wants <see cref="_shadeData"/>.</summary>
+  private ValueParameterKey<Vector4>? _shadeKey;
 
   /// <summary>Where the shader wants them.</summary>
   private ValueParameterKey<PointLightData>? _lampsKey;
@@ -185,6 +213,24 @@ public sealed class PointLampLights(RenderContext context, ILightShadowMapShader
   {
     base.UpdateLayout(compositionName);
     _lampsKey = LightPointGroupKeys.Lights.ComposeWith(compositionName);
+    _shadeKey = LampPointGroupKeys.LampShade.ComposeWith(compositionName);
+  }
+
+  /// <inheritdoc />
+  public override void Reset()
+  {
+    base.Reset();
+    _shadeOfLamp.Clear();
+  }
+
+  /// <inheritdoc />
+  protected override Vector4? Describe(RenderLight light)
+  {
+    int place = _profiles.PlaceOfShade(light.Type, out LampShade? shade);
+    if (shade == null) return base.Describe(light);
+    // 0 is for no shade. Its other axis takes the place of the profile's: the picture says all that a profile would.
+    _shadeOfLamp[light] = new Vector4(shade.Side, place + 1);
+    return new Vector4(shade.Down, LampProfileRows.Even);
   }
 
   /// <inheritdoc />
@@ -193,8 +239,13 @@ public sealed class PointLampLights(RenderContext context, ILightShadowMapShader
   /// <inheritdoc />
   protected override void SetLamps(ParameterCollection parameters, FastListStruct<LightDynamicEntry> lamps)
   {
-    for (int i = 0; i < lamps.Count; i++) _data[i] = LampData.OfPoint(lamps[i].Light, (LightPoint)lamps[i].Light.Type);
+    for (int i = 0; i < lamps.Count; i++)
+    {
+      _data[i] = LampData.OfPoint(lamps[i].Light, (LightPoint)lamps[i].Light.Type);
+      _shadeData[i] = _shadeOfLamp.GetValueOrDefault(lamps[i].Light);
+    }
     parameters.Set(_lampsKey, lamps.Count, ref _data[0]);
+    parameters.Set(_shadeKey, lamps.Count, ref _shadeData[0]);
   }
 }
 

@@ -83,7 +83,7 @@ public sealed class ViewTools
                  "shadows goes by the order of the lamps in the level. Lamps without room shine through walls. " +
                  "On after each start; the user has no checkbox for it.")] bool? nearLampShadowsFirst = null,
     [Description("Whether lamps shine as the light profiles in the level's theme catalog say, for example a pendant mostly through the open ends of its " +
-                 "shade. Otherwise they are equally bright in all directions or in their cone, with the same light in total. " +
+                 "shade, and through the pictures of their lampshades, which show the pattern of the cloth on walls. Otherwise they are equally bright in all directions or in their cone, with the same light in total. " +
                  "On after each start; the user has no checkbox for it.")] bool? lightProfiles = null,
     [Description("Whether the light of the sky, and what is reflected of it, comes into rooms through windows and doors only. Otherwise it " +
                  "reaches everything, also rooms without windows. For Daylight and Bloodbox; Darkbox has no sky.")] bool? skyLightProbe = null,

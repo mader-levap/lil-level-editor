@@ -1,0 +1,13 @@
+!Model
+Id: 4e9a7580-e212-4fc7-a20c-4574673ac3d6
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/shower_tray/shower_tray.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    29c5ace23ad97b1eeb5a0b72a7360f7d:
+        Name: body
+        MaterialInstance:
+            Material: 644a3ee1-6fef-4d69-871a-dcf4f0930806:Game/Home/Materials/ceramic/glazed/glazed
+Modifiers: {}

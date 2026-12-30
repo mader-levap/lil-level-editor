@@ -367,7 +367,7 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="ScreenSpaceAo">Whether screen-space ambient occlusion is on.</param>
 /// <param name="LensFlare">Whether bright things leave faint reflections across the image.</param>
 /// <param name="NearLampShadowsFirst">Whether the lamps nearest to the camera get room for their shadows first.</param>
-/// <param name="LightProfiles">Whether lamps shine as the light profiles in the theme catalog say.</param>
+/// <param name="LightProfiles">Whether lamps shine as the light profiles in the theme catalog say, and through the pictures of their shades.</param>
 /// <param name="SkyLightProbe">Whether the sky's light comes into rooms through windows and doors only.</param>
 /// <param name="SceneLighting">Scene lighting.</param>
 /// <param name="Height">Chosen height above which the level is hidden, or <c>all</c>; kept over levels that don't have it.</param>

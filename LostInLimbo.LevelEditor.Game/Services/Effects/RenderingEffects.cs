@@ -27,7 +27,7 @@ public sealed record RenderingEffects
   public bool NearLampShadowsFirst { get; init; } = true;
 
   /// <summary>
-  /// Whether lamps shine as the light profiles in the theme catalog say. Otherwise they are equally bright in all directions or in
+  /// Whether lamps shine as the light profiles in the theme catalog say, and through the pictures of their shades. Otherwise they are equally bright in all directions or in
   /// their cone. Always on after a start, as <see cref="NearLampShadowsFirst"/>.
   /// </summary>
   public bool LightProfiles { get; init; } = true;

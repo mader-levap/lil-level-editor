@@ -1,0 +1,7 @@
+!Texture
+Id: ff6e9a11-38ab-4d7b-bc94-f8125ce37fbb
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/ceramic/glazed/glazed_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

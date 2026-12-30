@@ -1,5 +1,6 @@
 /// <summary>
-/// Reads the light profiles of lamps: how bright a lamp is at each angle from its axis.
+/// Reads the light profiles of lamps: how bright a lamp is at each angle from its axis. Also reads the pictures of
+/// lampshades: color and brightness in each direction.
 /// </summary>
 shader LampProfileReader : Texturing
 {
@@ -7,11 +8,17 @@ shader LampProfileReader : Texturing
     {
         // One row for each profile; from left to right the angle grows. LampProfiles makes it.
         Texture2D ProfileRows;
+
+        // One picture for each kind of shade; from left to right around the lamp, from top to bottom away from its lower end. LampShades makes it.
+        Texture2DArray ShadePictures;
     }
 
     // Size of the texture: LampProfile.AngleCount and LampProfileRows.Capacity.
     static const float AngleCount = 64.0f;
     static const float RowCount = 64.0f;
+
+    // Half a pixel of a picture's height: LampPicture.Height is 256.
+    static const float PictureEdge = 0.5f / 256.0f;
 
     /// <summary>
     /// Tells how bright a lamp is in a direction, compared to one without a profile.
@@ -25,5 +32,17 @@ shader LampProfileReader : Texturing
         // From the middle of the first value to the middle of the last one.
         float2 place = float2((saturate(angle) * (AngleCount - 1.0f) + 0.5f) / AngleCount, (row + 0.5f) / RowCount);
         return ProfileRows.SampleLevel(LinearSampler, place, 0.0f).r;
+    }
+
+    /// <summary>
+    /// Tells in which color and how brightly a lamp shines through its shade, compared to one without.
+    /// </summary>
+    /// <param name="around">Place around the lamp, in turns; any number.</param>
+    /// <param name="angle">Angle from straight down (0) to straight up (1), as the model has it.</param>
+    /// <param name="picture">Place of the picture.</param>
+    float3 ReadPicture(float around, float angle, float picture)
+    {
+        // The left and the right edge touch each other, straight down and straight up don't.
+        return ShadePictures.SampleLevel(LinearRepeatSampler, float3(around, clamp(angle, PictureEdge, 1.0f - PictureEdge), picture), 0.0f).rgb;
     }
 };

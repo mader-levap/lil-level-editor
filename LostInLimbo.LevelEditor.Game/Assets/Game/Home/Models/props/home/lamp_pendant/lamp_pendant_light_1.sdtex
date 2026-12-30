@@ -1,0 +1,10 @@
+!Texture
+Id: 02f25f6b-8ad8-4213-9df0-6e52a8f8fa90
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/lamp_pendant/lamp_pendant_light_1.png
+IsCompressed: false
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}
+GenerateMipmaps: false
+IsStreamable: false

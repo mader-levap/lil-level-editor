@@ -2,6 +2,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -9,6 +10,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
 using Stride.Engine;
@@ -51,8 +53,17 @@ public sealed class AdvPlaceholderModelTests
     /// <summary>The materials there are, by URL, color and wear.</summary>
     public Dictionary<(string Url, Color Tint, WearSet? Wear), Material> Materials { get; } = [];
 
+    /// <summary>The pictures of light there are.</summary>
+    public Dictionary<string, LampPicture> LightPictures { get; } = [];
+
+    /// <inheritdoc />
+    public LampPicture? GetLightPicture(string url) => LightPictures.GetValueOrDefault(url);
+
     /// <inheritdoc />
     public Model? GetModel(string url) => Models.GetValueOrDefault(url);
+
+    /// <inheritdoc />
+    public Model? GetModel(string url, IReadOnlyList<bool?> castsShadow) => GetModel(url) is { } model ? ModelShadows.Copy(model, castsShadow) : null;
 
     /// <inheritdoc />
     public Material? GetMaterial(string url, Color tint, WearSet? wear) => Materials.GetValueOrDefault((url, tint, wear));
@@ -154,6 +165,122 @@ public sealed class AdvPlaceholderModelTests
     Assert.Equal(2, _chunk.GetChildren().Count());
     Assert.Single(_chunk.GetChildren(), child => child.Get<LightComponent>() != null);
     Assert.False(_chunk.GetChildren().Select(child => child.Get<ModelComponent>()).OfType<ModelComponent>().Single().IsShadowCaster);
+  }
+
+  /// <summary>
+  /// A lamp shines through the picture of its look if there is one, turned as the lamp is. A lamp with a cone has no use for it.
+  /// </summary>
+  /// <param name="variant">Look of the piece.</param>
+  /// <param name="isSpot">Whether the lamp shines in a cone only.</param>
+  /// <param name="isShaded">Whether it shines through the picture.</param>
+  [Theory]
+  [InlineData(0, false, false)]
+  [InlineData(1, false, true)]
+  [InlineData(1, true, false)]
+  public void RealizePiece_LampWithPicture_ShinesThroughIt(int variant, bool isSpot, bool isShaded)
+  {
+    // Arrange: Lying on its side, with its lower end toward +Y of the map; the picture belongs to the first variant.
+    LilMap map = EntityPieceReaderTests.BuildMap().Map;
+    LilPiece piece = map.Pieces[0];
+    piece.Variant = variant;
+    piece.Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitX, MathF.PI / 2);
+    AddModel(slots: 2);
+    var pixels = new byte[LampPicture.Width * LampPicture.Height * LampPicture.Channels];
+    Array.Fill(pixels, byte.MaxValue);
+    LampPicture picture = LampPicture.FromImage(pixels)!;
+    _models.LightPictures[$"{ModelUrl}_light_1"] = picture;
+    ThmCatalog catalog = TestCatalogs.Surfaces();
+    ThmAsset lamp = catalog.Assets.Assets[TestCatalogs.LampKey];
+    var assets = new Dictionary<string, ThmAsset>(catalog.Assets.Assets)
+    {
+      [TestCatalogs.LampKey] = lamp with
+      {
+        Variants = [new()],
+        Light = lamp.Light! with { Kind = isSpot ? EnThmLightKind.Spot : EnThmLightKind.Point, Direction = -NumVector3.UnitZ, Angle = isSpot ? 90 : null },
+      },
+    };
+    catalog = WithModel(TestCatalogs.LampKey, ThmCatalog.Create(catalog.Assets with { Assets = assets }, new ThmDegeneration(), []));
+
+    // Act
+    _realizer.RealizePiece(Context(catalog, map), map, 0, piece, TestCatalogs.LampKey);
+
+    // Assert
+    LampShade? shade = LampShades.Of(_chunk.GetChildren().Select(child => child.Get<LightComponent>()).OfType<LightComponent>().Single().Type);
+    Assert.Equal(isShaded, shade != null);
+    if (shade == null) return;
+    Assert.Same(picture, shade.Picture);
+    // +Y of the map is -Z of Stride.
+    Assert.True(Vector3.Distance(-Vector3.UnitZ, shade.Down) < 1e-5f, $"Down is {shade.Down}.");
+    Assert.True(Vector3.Distance(Vector3.UnitX, shade.Side) < 1e-5f, $"Side is {shade.Side}.");
+  }
+
+  /// <summary>
+  /// Parts of a lamp whose material says so cast shadows, and the others still don't. The shared model stays as it is.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_LampWithShadowOfOnePart_CastsOnlyThat()
+  {
+    // Arrange
+    LilMap map = EntityPieceReaderTests.BuildMap().Map;
+    Model model = AddModel(slots: 2);
+    ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Wood, (MaterialShadow.CastsShadowParameter, "true"));
+    var assets = new Dictionary<string, ThmAsset>(catalog.Assets.Assets);
+    assets[TestCatalogs.LampKey] = assets[TestCatalogs.LampKey] with
+    {
+      MaterialSlots = [TestCatalogs.Fixed("shade", TestCatalogs.Concrete), TestCatalogs.Fixed("wires", TestCatalogs.Wood)],
+      Variants = [],
+    };
+    catalog = WithModel(TestCatalogs.LampKey, ThmCatalog.Create(catalog.Assets with { Assets = assets }, new ThmDegeneration(), []));
+
+    // Act
+    _realizer.RealizePiece(Context(catalog, map), map, 0, map.Pieces[0], TestCatalogs.LampKey);
+
+    // Assert
+    ModelComponent component = _chunk.GetChildren().Select(child => child.Get<ModelComponent>()).OfType<ModelComponent>().Single();
+    Assert.True(component.IsShadowCaster);
+    Assert.Equal([false, true], component.Model.Materials.Select(slot => slot.IsShadowCaster));
+    Assert.All(model.Materials, slot => Assert.True(slot.IsShadowCaster));
+    Assert.Empty(_warnings);
+  }
+
+  /// <summary>
+  /// The catalog also decides for what is no lamp: a part that casts no shadow in the model, such as glass, can get one, and any other can
+  /// lose it. A part whose material says nothing stays as it is in the model, and so does the shared model. A wrong value is told.
+  /// </summary>
+  /// <param name="text">What the material of the first part says; null for nothing.</param>
+  /// <param name="inModel">Whether both parts cast a shadow in the model.</param>
+  /// <param name="expected">Whether the first part casts one.</param>
+  [Theory]
+  [InlineData("true", false, true)]
+  [InlineData("false", true, false)]
+  [InlineData(null, false, false)]
+  [InlineData(null, true, true)]
+  [InlineData("yes", true, true)]
+  public void RealizePiece_MaterialWithShadow_Decides(string? text, bool inModel, bool expected)
+  {
+    // Arrange
+    LilMap map = EntityPieceReaderTests.BuildMap().Map;
+    Model model = AddModel(slots: 2);
+    foreach (MaterialInstance slot in model.Materials) slot.IsShadowCaster = inModel;
+    ThmCatalog catalog = text == null ? TestCatalogs.Surfaces() : TestCatalogs.WithParams(TestCatalogs.Wood, (MaterialShadow.CastsShadowParameter, text));
+    var assets = new Dictionary<string, ThmAsset>(catalog.Assets.Assets);
+    assets[TestCatalogs.ChairKey] = assets[TestCatalogs.ChairKey] with
+    {
+      MaterialSlots = [TestCatalogs.Fixed("curtain", TestCatalogs.Wood), TestCatalogs.Fixed("rail", TestCatalogs.Concrete)],
+      Variants = [],
+    };
+    catalog = WithModel(TestCatalogs.ChairKey, ThmCatalog.Create(catalog.Assets with { Assets = assets }, new ThmDegeneration(), []));
+
+    // Act
+    _realizer.RealizePiece(Context(catalog, map), map, 0, map.Pieces[0], TestCatalogs.ChairKey);
+
+    // Assert
+    ModelComponent component = Assert.Single(_chunk.GetChildren()).Get<ModelComponent>();
+    Assert.True(component.IsShadowCaster);
+    Assert.Equal([expected, inModel], component.Model.Materials.Select(slot => slot.IsShadowCaster));
+    Assert.All(model.Materials, slot => Assert.Equal(inModel, slot.IsShadowCaster));
+    if (text == "yes") Assert.Contains("'yes'", Assert.Single(_warnings));
+    else Assert.Empty(_warnings);
   }
 
   /// <summary>

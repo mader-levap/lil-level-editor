@@ -1,6 +1,6 @@
 """Makes the images of the glass with a surface that isn't even: seamless, 1 m wide and high, 1 pixel is about 1 mm.
 
-glass/frosted (fine grain) and glass/rippled (pressed dimples). Only normal maps: color, opacity, roughness and frost are numbers in the catalog.
+glass/frosted (fine grain), glass/shower (the same, but fainter) and glass/rippled (pressed dimples). Only normal maps: color, opacity, roughness and frost are numbers in the catalog.
 The shader of frosted glass bends the view by the slopes, so they decide how strongly the pattern distorts what is behind. Nothing here is random.
 All sizes are in millimeters, so the images keep their look when N follows another "textureRes" of the catalog.
 
@@ -43,7 +43,11 @@ def dimples(rng, count, soft):
 
 # Etched: grain of about a millimeter, as fine as the image can show.
 rng = np.random.default_rng(71)
-save('glass/frosted', .06 * even(noise(rng, .6, .6) + .5 * noise(rng, 1.3, 1.3)))
+grain = even(noise(rng, .6, .6) + .5 * noise(rng, 1.3, 1.3))
+save('glass/frosted', .06 * grain)
+
+# Lightly etched: the same grain, so faint that it only softens what is behind.
+save('glass/shower', .02 * grain)
 
 # Pressed between rollers: dimples of about a centimeter.
 rng = np.random.default_rng(73)

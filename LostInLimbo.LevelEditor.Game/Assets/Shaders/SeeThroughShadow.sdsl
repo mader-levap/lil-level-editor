@@ -1,0 +1,35 @@
+/// <summary>
+/// Lets light through the shadow of see-through materials. A pixel of a shadow map is either there or not, so some are left out, and the
+/// soft edge that shadows have anyway makes an even, lighter shadow of the rest.
+/// </summary>
+/// <remarks>
+/// Stride does the same with a pattern of 4 x 4 pixels, but that shows as dots, as our shadows are softened over fewer pixels. The weights
+/// of both filters (LampShadowPlane, SunShadowReceiver) are the same for even and for odd pixels, so a pattern of 2 x 2 vanishes completely.
+/// It only knows quarters. Opacity becomes 0 or 1 here, and then Stride's pattern changes nothing.
+/// </remarks>
+shader SeeThroughShadow : ShaderBase
+{
+    cbuffer PerView
+    {
+        // 1 while a shadow map is drawn, otherwise 0 (SeeThroughShadowFeature).
+        stage float DrawsShadowMap;
+    }
+
+    // Whether this draws a shadow map, not the image.
+    bool IsShadowMap()
+    {
+        return DrawsShadowMap > 0.5f;
+    }
+
+    /// <summary>
+    /// Tells whether a pixel of a shadow map is there, 1, or left out, 0.
+    /// </summary>
+    /// <param name="opacity">Opacity of the material there, 0 to 1.</param>
+    float InShadowMap(float opacity)
+    {
+        // The first two lie across from each other, so half of the light gives a chessboard.
+        uint2 pixel = uint2(streams.ShadingPosition.xy) % 2;
+        uint order = pixel.x == pixel.y ? pixel.x : 2 + pixel.x;
+        return opacity * 4.0f > order + 0.5f ? 1.0f : 0.0f;
+    }
+};

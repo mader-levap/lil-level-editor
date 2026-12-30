@@ -1,0 +1,7 @@
+!Texture
+Id: b116a19c-1d4b-4ead-8b25-b73853221e96
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/plastic/curtain/curtain_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

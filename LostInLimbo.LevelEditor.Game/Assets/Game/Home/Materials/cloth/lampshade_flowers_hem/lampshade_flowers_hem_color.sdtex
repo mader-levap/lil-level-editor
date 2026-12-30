@@ -1,0 +1,7 @@
+!Texture
+Id: 940e601c-9f03-408c-a477-351408e782b1
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/cloth/lampshade_flowers_hem/lampshade_flowers_hem_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}
