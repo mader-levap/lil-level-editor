@@ -39,6 +39,9 @@ public readonly struct SightBox
   /// <summary>Radius of the sphere around it.</summary>
   public float Radius { get; }
 
+  /// <summary>Height of its highest point.</summary>
+  public float Top => Center.Y + MathF.Abs(_axisX.Y) * _half.X + MathF.Abs(_axisY.Y) * _half.Y + MathF.Abs(_axisZ.Y) * _half.Z;
+
   /// <summary>
   /// Finds where a straight line enters the box.
   /// </summary>

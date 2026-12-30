@@ -157,4 +157,45 @@ public sealed class CameraFramingTests
     Assert.Equal(Room.Center.X, turned.Position.X, Tolerance);
     Assert.Equal(usual.Position.Y, turned.Position.Y, Tolerance);
   }
+
+  /// <summary>
+  /// The camera may go back until it leaves the sphere; for a target outside, it has to go back into it first. Null when it never gets there.
+  /// </summary>
+  [Theory]
+  [InlineData(0, 0, 0.0f, 50.0f)]
+  [InlineData(30, 0, 0.0f, 80.0f)]
+  [InlineData(-30, 0, 0.0f, 20.0f)]
+  [InlineData(80, 0, 30.0f, 130.0f)]
+  [InlineData(80, 30, 40.0f, 120.0f)]
+  [InlineData(-80, 0, null, null)]
+  [InlineData(80, 60, null, null)]
+  public void DistancesWithin_LimitsTheWayBack(float x, float y, float? nearest, float? farthest)
+  {
+    // Act: Looking along +X, so going back means -X.
+    (float Nearest, float Farthest)? way = CameraFraming.DistancesWithin(new Vector3(x, y, 0), Vector3.UnitX, 50.0f);
+
+    // Assert
+    Assert.Equal(nearest != null, way != null);
+    if (way is not { } found) return;
+    Assert.Equal(nearest!.Value, found.Nearest, Tolerance);
+    Assert.Equal(farthest!.Value, found.Farthest, Tolerance);
+  }
+
+  /// <summary>
+  /// On the sphere, the camera still looks at its target.
+  /// </summary>
+  [Fact]
+  public void OnSphere_LooksAtTarget()
+  {
+    // Arrange
+    var target = new Vector3(80, 60, 5);
+
+    // Act
+    CameraPlacement placement = CameraFraming.OnSphere(new Vector3(0, 90, 0), target, 50.0f, 4.0f);
+
+    // Assert
+    Assert.True(Vector3.Distance(new Vector3(0, 50, 0), placement.Position) < Tolerance);
+    Assert.True(Vector3.Distance(Vector3.Normalize(target - placement.Position), Forward(placement.Rotation)) < Tolerance);
+    Assert.Equal(Vector3.Distance(target, placement.Position) + 4.0f, placement.RequiredFarPlane, Tolerance);
+  }
 }

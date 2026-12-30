@@ -116,7 +116,8 @@ public sealed class GenerationTools
   /// <param name="cancellationToken">Cancels the call.</param>
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "generation_start", ReadOnly = false, Destructive = true), Description(
-    "Generates a level in the running editor, or continues a paused run to its end. Replaces the level the user sees. " +
+    "Generates a level in the running editor, or continues a paused run to its end. Replaces the level the user sees, and moves the camera: " +
+    "before a door that leads outside if there is one, or above the level while a height limit is set (set_view), at most 50 m from the origin. " +
     "Given values are written into the editor's forms; a paused run keeps its own, so they are refused then. A run takes " +
     "well under a second: to pause or stop one, use 'then', which the editor carries out itself ('followUp' in the answer " +
     "tells whether it came in time)." + AnswerNote)]

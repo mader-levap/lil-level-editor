@@ -205,7 +205,7 @@ public static class ViewFinder
     CameraPlacement whole = CameraFraming.Frame(bounds, lens.VerticalFieldOfView, lens.AspectRatio, 0.0f, 0.0f, MinimumTargetRadius);
     float distance = Vector3.Distance(whole.Position, target.Box.Center);
 
-    float clearance = lens.NearPlane * ClearanceFactor;
+    float clearance = ClearanceOf(lens);
     var ownBox = new SightBox(target.Box);
     TargetPoint[] points = PointsOn(target.Box).ToArray();
     Blocker[] blockers = obstacles.Select(obstacle => new Blocker(new SightBox(obstacle.Box), obstacle.Owner))
@@ -242,6 +242,38 @@ public static class ViewFinder
 
     IReadOnlyList<ObjectView> views = Pick(candidates, target.Front, limit);
     return new ViewSearch(views, views.Count > 0 ? [] : Order(hiding, tried));
+  }
+
+  /// <summary>
+  /// Measures how much of a target a camera at a given place sees.
+  /// </summary>
+  /// <param name="target">What to look at.</param>
+  /// <param name="obstacles">What may hide it, without the target itself.</param>
+  /// <param name="lens">What the camera takes in.</param>
+  /// <param name="position">Camera position, not on the target.</param>
+  /// <param name="yaw">Yaw, radians.</param>
+  /// <param name="pitch">Pitch, radians.</param>
+  /// <returns>Share that is in the picture and not hidden, 0 to 1 (see <see cref="ObjectView.Visible"/>).</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static float VisibleShare(ViewTarget target, IReadOnlyList<ViewObstacle> obstacles, ViewLens lens, Vector3 position, float yaw, float pitch)
+  {
+    ArgumentNullException.ThrowIfNull(target);
+    ArgumentNullException.ThrowIfNull(obstacles);
+    ArgumentNullException.ThrowIfNull(lens);
+    Blocker[] blockers = obstacles.Select(obstacle => new Blocker(new SightBox(obstacle.Box), obstacle.Owner)).ToArray();
+    return Look(target, PointsOn(target.Box).ToArray(), blockers, lens, position, yaw, pitch).View.Visible;
+  }
+
+  /// <summary>
+  /// Tells how far a camera has to stay away from everything, so that it doesn't look into it.
+  /// </summary>
+  /// <param name="lens">What the camera takes in.</param>
+  /// <returns>Distance, meters.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="lens"/> is null.</exception>
+  public static float ClearanceOf(ViewLens lens)
+  {
+    ArgumentNullException.ThrowIfNull(lens);
+    return lens.NearPlane * ClearanceFactor;
   }
 
   /// <summary>

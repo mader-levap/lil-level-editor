@@ -328,4 +328,22 @@ public sealed class ViewFinderTests
     Assert.Throws<ArgumentOutOfRangeException>(() => ViewFinder.Find(Cabinet, [], Lens with { AspectRatio = float.NaN }, 1));
     Assert.Throws<ArgumentOutOfRangeException>(() => ViewFinder.Find(Cabinet, [], Lens with { VerticalFieldOfView = 0 }, 1));
   }
+
+  /// <summary>
+  /// From one given place, all of the target is seen, a part, or nothing: behind a wall or with the camera turned away.
+  /// </summary>
+  [Fact]
+  public void VisibleShare_OfOnePlace()
+  {
+    // Arrange: The camera looks along -Z.
+    var position = new Vector3(0, 0.5f, 4);
+    var half = new ViewObstacle(Box(new Vector3(-3, -1, 1), new Vector3(0, 3, 1.1f)), Wall);
+    var whole = new ViewObstacle(Box(new Vector3(-3, -1, 1), new Vector3(3, 3, 1.1f)), Wall);
+
+    // Act + Assert
+    Assert.Equal(1.0f, ViewFinder.VisibleShare(Cabinet, [], Lens, position, 0.0f, 0.0f), Tolerance);
+    Assert.Equal(0.5f, ViewFinder.VisibleShare(Cabinet, [half], Lens, position, 0.0f, 0.0f), Tolerance);
+    Assert.Equal(0.0f, ViewFinder.VisibleShare(Cabinet, [whole], Lens, position, 0.0f, 0.0f), Tolerance);
+    Assert.Equal(0.0f, ViewFinder.VisibleShare(Cabinet, [], Lens, position, MathUtil.Pi, 0.0f), Tolerance);
+  }
 }

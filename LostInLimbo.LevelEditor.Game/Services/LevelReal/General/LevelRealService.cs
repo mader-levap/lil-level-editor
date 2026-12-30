@@ -5,10 +5,12 @@ using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
+using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelEditor.Services.Lighting.Sky;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -177,7 +179,7 @@ public interface ILevelRealService
   int OverlayLabelsVersion { get; }
 
   /// <summary>
-  /// Asks to frame the camera on the level when the world of the run just started is drawn. Call right after a
+  /// Asks to move the camera to a view of the level when the world of the run just started is drawn. Call right after a
   /// successful generation Start (button, F5, loop iteration); Steps never ask.
   /// </summary>
   /// <param name="mode">
@@ -185,6 +187,8 @@ public interface ILevelRealService
   /// only when that view is farther from the level than the camera is.
   /// </param>
   /// <remarks>
+  /// The view is chosen by <see cref="GenerationView"/>: a door that leads outside, or from above while <see cref="ShownHeightLimit"/>
+  /// hides something, never far from the map's origin and not inside the level if possible. Moving the limit later doesn't move the camera.
   /// Framed on the first draw of that run, whatever its result (Finished, Paused, ValidationError), when anything is
   /// drawn: the whole level's pieces, or the live areas while there are no pieces yet. Dropped when a newer command
   /// (a Step, a Clear, another Start) comes first, for example after a run that ended without a world.
@@ -864,7 +868,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _drawn = new DrawnLevel(world.RunId, map.RealizedRevision, _spaceEntities.Keys.ToArray());
     _world = world;
     LogBuild(kind, counts, overlay);
-    if (mayFrame) ApplyFramingRequest(map);
+    if (mayFrame) ApplyFramingRequest(world, map);
     _realizer.FinishDraw(_root, _chunkEntities.Count > 0);
     ShowWear(); // last: all materials exist now, and get their damage together
     SkyLight?.Update(); // often there already, so a new level isn't shown too bright first
@@ -881,8 +885,9 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// <summary>
   /// Frames the camera when this draw shows the world of the run that requested it (see <see cref="RequestFraming"/>).
   /// </summary>
-  /// <param name="map">Drawn map (its areas are framed while no pieces are drawn).</param>
-  private void ApplyFramingRequest(LilMap map)
+  /// <param name="world">Drawn world.</param>
+  /// <param name="map">Its map (its areas are framed while no pieces are drawn).</param>
+  private void ApplyFramingRequest(LilWorld world, LilMap map)
   {
     switch (FramingRequestCheck.Decide(_framingRequest, _syncedVersion))
     {
@@ -897,7 +902,37 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     _framingRequest = null;
     BoundingBox bounds = LevelBounds(map);
     if (bounds == BoundingBox.Empty) return; // nothing to frame
-    MoveCameraToFrame(bounds, mode);
+    if (FindCameraFor(bounds) is not { } camera) return;
+
+    var outside = new OutsideCells(map);
+    int? limit = ShownHeightLimit;
+    OutsideDoor? door = limit == null ? OutsideDoors.FindClosest(map, outside) : null;
+    GenerationViewResult view = GenerationView.Choose(new GenerationViewRequest(
+      bounds, limit, door, LensOf(camera), () => ObstaclesOf(world, map, door, limit), position => outside.Contains(position, limit)));
+    if (!view.IsFree) Log.Warning("LevelReal: found no place for the camera outside the level's walls and rooms; it may be inside something.");
+    MoveCamera(camera, view.Placement, bounds, mode);
+  }
+
+  /// <summary>
+  /// Lists what the camera may run into or what may hide the door.
+  /// </summary>
+  /// <param name="world">Drawn world.</param>
+  /// <param name="map">Its map.</param>
+  /// <param name="door">Door to look at; null for none.</param>
+  /// <param name="limit">Height from which on nothing is shown; null for none.</param>
+  /// <returns>Boxes of all pieces shown; those of the door are marked with <see cref="GenerationView.DoorOwner"/>.</returns>
+  private static List<ViewObstacle> ObstaclesOf(LilWorld world, LilMap map, OutsideDoor? door, int? limit)
+  {
+    var openings = new OpeningPieceIndex(map, world.Meta.Catalog);
+    var obstacles = new List<ViewObstacle>();
+    for (int index = 0; index < map.Pieces.Count; index++)
+    {
+      LilPiece piece = map.Pieces[index];
+      if (limit != null && !LevelHeights.IsShown(PieceBase.Of(map, world.Meta.Catalog, piece), limit)) continue;
+      int owner = door != null && piece.Source.Kind == EnPieceSource.Opening && piece.Source.Id == door.OpeningId ? GenerationView.DoorOwner : GenerationView.OtherOwner;
+      foreach (LevelBox box in PieceBoxes.Of(map, world.Meta.Catalog, openings, index)) obstacles.Add(new ViewObstacle(box, owner));
+    }
+    return obstacles;
   }
 
   /// <inheritdoc />
@@ -912,8 +947,13 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <inheritdoc />
-  public bool FrameCamera(BoundingBox bounds, float? yaw = null, float? pitch = null) =>
-    MoveCameraToFrame(bounds, EnCameraFraming.Always, yaw, pitch);
+  public bool FrameCamera(BoundingBox bounds, float? yaw = null, float? pitch = null)
+  {
+    if (FindCameraFor(bounds) is not { } camera) return false;
+    ViewLens lens = LensOf(camera);
+    MoveCamera(camera, CameraFraming.Frame(bounds, lens.VerticalFieldOfView, lens.AspectRatio, yaw, pitch), bounds, EnCameraFraming.Always);
+    return true;
+  }
 
   /// <summary>
   /// Extent of what is drawn: all piece chunks, or the live areas while there are no pieces.
@@ -1361,14 +1401,11 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Moves the scene's main camera to a view of the given bounds, usually a 3/4 one.
+  /// Finds the scene's main camera, and checks that it can be moved to a view of the given bounds. Logs why not.
   /// </summary>
   /// <param name="bounds">Bounds to show, Stride coordinates.</param>
-  /// <param name="mode">Whether to move always, or only when the view zooms out.</param>
-  /// <param name="yaw">Yaw to look with, radians; null for the usual one.</param>
-  /// <param name="pitch">Pitch to look with, radians; null for the usual one.</param>
-  /// <returns>True when a camera was found and moved.</returns>
-  private bool MoveCameraToFrame(BoundingBox bounds, EnCameraFraming mode, float? yaw = null, float? pitch = null)
+  /// <returns>Camera, with an entity; null when there is none, or its picture or the bounds are not usable.</returns>
+  private CameraComponent? FindCameraFor(BoundingBox bounds)
   {
     SceneSystem sceneSystem = Require<SceneSystem>();
     CameraComponent? camera = sceneSystem.GraphicsCompositor?.Cameras.Count > 0
@@ -1377,7 +1414,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     if (camera?.Entity == null)
     {
       Log.Warning("LevelReal: no camera in the compositor's first slot; the view was not framed.");
-      return false;
+      return null;
     }
 
     // A minimized window can report no usable aspect ratio; corrupt data can give non-finite bounds. Skip framing
@@ -1386,21 +1423,33 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
     if (!(float.IsFinite(aspectRatio) && aspectRatio > 0.0f))
     {
       Log.Warning($"LevelReal: camera aspect ratio {aspectRatio} is not usable; the view was not framed.");
-      return false;
+      return null;
     }
     if (!(float.IsFinite(bounds.Minimum.X) && float.IsFinite(bounds.Minimum.Y) && float.IsFinite(bounds.Minimum.Z)
           && float.IsFinite(bounds.Maximum.X) && float.IsFinite(bounds.Maximum.Y) && float.IsFinite(bounds.Maximum.Z)))
     {
       Log.Warning($"LevelReal: level bounds {bounds} are not finite; the view was not framed.");
-      return false;
+      return null;
     }
+    return camera;
+  }
 
-    // Stride gives the field of view in degrees.
-    CameraPlacement placement = CameraFraming.Frame(
-      bounds, MathUtil.DegreesToRadians(camera.VerticalFieldOfView), aspectRatio, yaw, pitch);
+  /// <summary>Tells what a camera takes in. Stride gives its field of view in degrees.</summary>
+  private static ViewLens LensOf(CameraComponent camera) =>
+    new(MathUtil.DegreesToRadians(camera.VerticalFieldOfView), camera.ActuallyUsedAspectRatio, camera.NearClipPlane);
+
+  /// <summary>
+  /// Moves a camera.
+  /// </summary>
+  /// <param name="camera">Camera, with an entity.</param>
+  /// <param name="placement">Where to.</param>
+  /// <param name="bounds">Bounds it shows, Stride coordinates.</param>
+  /// <param name="mode">Whether to move always, or only when the view zooms out.</param>
+  private void MoveCamera(CameraComponent camera, CameraPlacement placement, BoundingBox bounds, EnCameraFraming mode)
+  {
     if (mode == EnCameraFraming.ZoomOutOnly
         && !CameraFraming.IsFarther(camera.Entity.Transform.Position, placement, bounds.Center))
-      return false; // the camera already sees it from farther away
+      return; // the camera already sees it from farther away
 
     if (camera.FarClipPlane < placement.RequiredFarPlane)
     {
@@ -1410,7 +1459,6 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
     camera.Entity.Transform.Position = placement.Position;
     camera.Entity.Transform.Rotation = placement.Rotation;
-    return true;
   }
 
   #endregion

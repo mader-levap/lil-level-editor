@@ -740,4 +740,96 @@ public sealed class LevelRealServiceSwitchTests : IDisposable
     // Act + Assert: Refused.
     Assert.Throws<ArgumentException>(() => new LevelRealService(new ServiceRegistry(), realizers));
   }
+
+  #region Camera
+
+  /// <summary>
+  /// Makes a world with a room, one piece in it, and a door in its wall toward the map's -Y. The overlay draws nothing (see
+  /// <see cref="LevelRealServiceHeightTests"/>), which needs an area without bounds.
+  /// </summary>
+  private static LilWorld DoorWorld(long runId, int room = 0)
+  {
+    var map = new DoorMap();
+    map.AddArea(new LilPoint(room, 0, 0), new LilPoint(4, 4, 3));
+    map.AddOpening(EnDimension.Y, new LilPoint(room + 1, 0, 0));
+    map.Editor.FillCells(1, new LilBox(new LilPoint(room, 3, 0), new LilPoint(1, 1, 3)), LilCell.Solid(0));
+    map.Editor.AddPiece(new LilPieceSpec
+    {
+      Key = "test", SpaceId = 1, Position = new System.Numerics.Vector3(room + 2, 2, 1),
+      Source = new LilPieceSource(EnPieceSource.Cells, LilBox.FromCell(new LilPoint(room + 2, 2, 1)), null, 0),
+    });
+    map.Map.Areas[0].Bounds = null;
+    map.Map.RealizedRevision = map.Map.Revision;
+    Assert.True(map.Map.Revision < 0, "The overlay would need a graphics device.");
+    return new LilWorld { Map = map.Map, RunId = runId, Meta = { Catalog = FirstCatalog } };
+  }
+
+  /// <summary>Publishes a world of a run that asks for a view, and gives the direction the camera then looks in.</summary>
+  private Vector3 Generate(LilWorld world, EnCameraFraming mode = EnCameraFraming.Always)
+  {
+    _levelGen.CommandVersion++;
+    _service.RequestFraming(mode);
+    Publish(world);
+    return Vector3.Transform(-Vector3.UnitZ, _camera.Entity.Transform.Rotation);
+  }
+
+  /// <summary>
+  /// A run shows the door; with a height limit, the level from above. Moving the limit alone doesn't move the camera.
+  /// </summary>
+  [Fact]
+  public void Generate_ShowsDoor_OrFromAbove()
+  {
+    // Act
+    Vector3 forward = Generate(DoorWorld(1));
+
+    // Assert: The map's -Y is Stride's +Z: the camera is there and looks back, not steeply.
+    Vector3 place = _camera.Entity.Transform.Position;
+    Assert.True(place.Z > 0 && forward.Z < -0.4f && forward.Y is < 0 and > -0.7f, $"{place}, {forward}");
+
+    // Act + Assert: The limit alone changes nothing.
+    _service.HeightLimit = 2;
+    _service.Sync();
+    Assert.Equal(place, _camera.Entity.Transform.Position);
+
+    // Act + Assert: The next run is seen from above.
+    Assert.True(Generate(DoorWorld(2)).Y < -0.9f);
+
+    // Act + Assert: A limit above the level hides nothing, so the door is shown again.
+    _service.HeightLimit = 20;
+    Assert.True(Generate(DoorWorld(3)).Y > -0.7f);
+  }
+
+  /// <summary>
+  /// A loop moves the camera only when the new view is farther away.
+  /// </summary>
+  [Fact]
+  public void Generate_ZoomOutOnly_StaysWhenFartherAway()
+  {
+    // Arrange
+    Generate(DoorWorld(1));
+    Vector3 far = new(0, 0, 300), near = new(2, 1, -1);
+
+    // Act + Assert
+    _camera.Entity.Transform.Position = far;
+    Generate(DoorWorld(2), EnCameraFraming.ZoomOutOnly);
+    Assert.Equal(far, _camera.Entity.Transform.Position);
+    _camera.Entity.Transform.Position = near;
+    Generate(DoorWorld(3), EnCameraFraming.ZoomOutOnly);
+    Assert.NotEqual(near, _camera.Entity.Transform.Position);
+  }
+
+  /// <summary>
+  /// Only the view after a run stays near the origin; asking for a box doesn't.
+  /// </summary>
+  [Fact]
+  public void FrameCamera_IsNotLimited()
+  {
+    // Act + Assert
+    Generate(DoorWorld(1, room: 200));
+    Assert.InRange(_camera.Entity.Transform.Position.Length(), 0.0f, GenerationView.MaximumDistance + 0.01f);
+    Assert.True(_service.FrameCamera(new BoundingBox(new Vector3(200, 0, -4), new Vector3(204, 3, 0))));
+    Assert.True(_camera.Entity.Transform.Position.Length() > 100.0f);
+  }
+
+  #endregion
 }

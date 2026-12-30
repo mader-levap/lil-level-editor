@@ -1,4 +1,5 @@
 using System;
+using LostInLimbo.LevelEditor.Input;
 using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
@@ -70,6 +71,41 @@ public static class CameraFraming
     Quaternion rotation = Quaternion.RotationYawPitchRoll(yaw ?? YawRadians, pitch ?? PitchRadians, 0.0f);
     Vector3 forward = Vector3.Transform(-Vector3.UnitZ, rotation);
     return new CameraPlacement(center - forward * distance, rotation, distance + radius);
+  }
+
+  /// <summary>
+  /// Finds how far a camera may go back from a point without leaving a sphere around the origin.
+  /// </summary>
+  /// <param name="target">Point it looks at.</param>
+  /// <param name="forward">Direction it looks in, unit length.</param>
+  /// <param name="maximum">Radius of the sphere, above 0.</param>
+  /// <returns>
+  /// Smallest and largest distance from the target. The smallest is 0 for a target within the sphere. Null when no place behind the target
+  /// is in the sphere.
+  /// </returns>
+  public static (float Nearest, float Farthest)? DistancesWithin(Vector3 target, Vector3 forward, float maximum)
+  {
+    // |target - forward * distance| = maximum is a quadratic equation.
+    float half = Vector3.Dot(target, forward);
+    float root = half * half - target.LengthSquared() + maximum * maximum;
+    if (root < 0.0f) return null;
+    float reach = MathF.Sqrt(root);
+    return half + reach < 0.0f ? null : (MathF.Max(half - reach, 0.0f), half + reach);
+  }
+
+  /// <summary>
+  /// Moves a camera straight toward the origin onto a sphere around it, and turns it to what it looks at.
+  /// </summary>
+  /// <param name="position">Camera position, not the origin.</param>
+  /// <param name="target">Point to look at, not on the way.</param>
+  /// <param name="maximum">Radius of the sphere, above 0.</param>
+  /// <param name="targetRadius">Radius of what is around the target, for the far plane.</param>
+  /// <returns>Camera placement.</returns>
+  public static CameraPlacement OnSphere(Vector3 position, Vector3 target, float maximum, float targetRadius)
+  {
+    Vector3 moved = position * (maximum / position.Length());
+    (float yaw, float pitch) = CameraLookMath.AnglesOf(target - moved, YawRadians);
+    return new CameraPlacement(moved, CameraLookMath.RotationOf(yaw, pitch), Vector3.Distance(moved, target) + targetRadius);
   }
 
   /// <summary>
