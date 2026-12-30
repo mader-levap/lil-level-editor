@@ -134,6 +134,14 @@ public sealed class LevelMaterials : IDisposable
   }
 
   /// <summary>
+  /// Loads the images of patterns ahead of <see cref="GetTextured"/>. Many at once take much less time than one after another.
+  /// </summary>
+  /// <param name="files">Files of the patterns' color images; the same one may come more than once.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="files"/> is null.</exception>
+  /// <exception cref="ObjectDisposedException">The cache was disposed.</exception>
+  public void LoadPatterns(IEnumerable<string> files) => _textures.Load(files);
+
+  /// <summary>
   /// Disposes the pattern textures. Nothing drawn may use the textured materials any more.
   /// </summary>
   public void Dispose() => _textures.Dispose();

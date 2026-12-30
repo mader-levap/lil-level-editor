@@ -42,7 +42,7 @@ lil-level-editor/
 │  ├ Input/                               - Input handling.
 │  ├ Main/                                - Main start point.
 │  └ Resources/                           - Raw imported files, usually binary (textures, sounds, meshes etc).
-│     └ Game/                             - Images drawn in the 3D level and the theme catalogs (`<folder>/Catalog/`), loaded directly as PNG and JSON files (not Stride assets).
+│     └ Game/                             - Images drawn in the 3D level and the theme catalogs (`<folder>/Catalog/`), loaded directly as PNG and JSON files (not Stride assets). Patterns of walls and floors: `<theme>/Geometry/`.
 │  └ Services/                            - Services.
 │     ├ Effects/                          - Effects on the 3D image before glass is drawn (screen-space ambient occlusion, blur for frosted glass), added to the compositor from code.
 │     ├ LevelGen/                         - Generation runs, what they start with (StartForm), and the theme catalogs for new levels (ThemeCatalogs lists them with their builders, the first is the default).

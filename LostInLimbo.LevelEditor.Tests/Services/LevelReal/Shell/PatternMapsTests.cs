@@ -20,6 +20,12 @@ public sealed class PatternMapsTests
   public void FileOf_FollowsTheColorImage(EnPatternMap map, string expected) => Assert.Equal(expected, PatternMaps.FileOf("Facade.png", map));
 
   /// <summary>
+  /// They lie in the folder of the color image.
+  /// </summary>
+  [Fact]
+  public void FileOf_KeepsTheFolder() => Assert.Equal("Home/Geometry/Paint_N.png", PatternMaps.FileOf("Home/Geometry/Paint.png", EnPatternMap.Normal));
+
+  /// <summary>
   /// An unknown image is refused.
   /// </summary>
   [Fact]

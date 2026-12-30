@@ -52,7 +52,7 @@ public sealed class PatternImagesTests : IDisposable
   public void TryRead_Damaged_Reports()
   {
     // Arrange: The third is a real pattern cut short.
-    byte[] real = File.ReadAllBytes(PatternImages.ResolvePath("Plain.png"));
+    byte[] real = File.ReadAllBytes(PatternImages.ResolvePath("AdvPlaceholder/Geometry/Plain.png"));
 
     // Act + Assert: Refused.
     AssertRefused(Write("Empty.png", []));
@@ -134,11 +134,11 @@ public sealed class PatternImagesTests : IDisposable
   public void ResolvePath_IsInTheContentFolder()
   {
     // Act
-    string path = PatternImages.ResolvePath("Plain.png");
+    string path = PatternImages.ResolvePath("Home/Geometry/Paint.png");
 
     // Assert: In the output folder of the application.
     Assert.True(Path.IsPathFullyQualified(path));
-    Assert.Equal(Path.Combine(AppContext.BaseDirectory, "LevelContent", "AdvPlaceholder", "Geometry", "Plain.png"), path);
+    Assert.Equal(Path.Combine(AppContext.BaseDirectory, "LevelContent", "Home", "Geometry", "Paint.png"), path);
   }
 
   /// <summary>White PNG of 3 × 1 pixels.</summary>

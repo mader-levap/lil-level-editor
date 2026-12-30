@@ -198,13 +198,19 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   {
     ChunkRectangles rectangles = RectanglesOf(context);
     Forget(); // First, so they are gone also when spawning fails.
-    foreach ((string surfaceKey, List<LevelRectangle> group) in rectangles.BySurface)
+    var wears = new Dictionary<string, WearSet?>(StringComparer.Ordinal);
+    foreach (string surfaceKey in rectangles.BySurface.Keys)
     {
       if (SurfacePatterns.ProblemOf(surfaceKey, context.Catalog) is { } problem) Report(context, problem);
-      (WearSet? wear, string? wearProblem) = WearSets.Of(context.Catalog, SurfacePatterns.MaterialOf(surfaceKey));
+      (wears[surfaceKey], string? wearProblem) = WearSets.Of(context.Catalog, SurfacePatterns.MaterialOf(surfaceKey));
       if (wearProblem != null) Report(context, wearProblem);
+    }
+    // All at once: one after another, the images of a new level hold up the editor for seconds.
+    if (wears.Count > 0) context.Materials.LoadPatterns(wears.Keys.Select(key => SurfacePatterns.Of(key, context.Catalog).File));
+    foreach ((string surfaceKey, List<LevelRectangle> group) in rectangles.BySurface)
+    {
       string name = surfaceKey.Length > 0 ? surfaceKey : "(no finish)";
-      context.SpawnRectangles(context.LayerEntity, name, group, MaterialOf(context, surfaceKey, wear));
+      context.SpawnRectangles(context.LayerEntity, name, group, MaterialOf(context, surfaceKey, wears[surfaceKey]));
     }
     _placeholder.FinishLayer(context);
   }

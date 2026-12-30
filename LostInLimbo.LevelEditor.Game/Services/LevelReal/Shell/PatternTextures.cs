@@ -1,16 +1,29 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Stride.Graphics;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 
 /// <summary>
-/// Textures of the pattern images (<see cref="PatternImages"/>), each loaded once, on first use.
+/// One image of a pattern, as read from disk.
+/// </summary>
+/// <param name="File">Its file, from the folder of all patterns.</param>
+/// <param name="Map">Which of the pattern's images it is.</param>
+/// <param name="Levels">The image with its mipmaps, or its stand-in; null for a color or metalness image that can't be used.</param>
+public sealed record PatternImage(string File, EnPatternMap Map, IReadOnlyList<MipmapLevel>? Levels);
+
+/// <summary>
+/// Textures of the pattern images (<see cref="PatternImages"/>), those of a pattern loaded once, on first use.
 /// </summary>
 /// <remarks>Owns the textures and disposes them.</remarks>
 public sealed class PatternTextures : IDisposable
 {
+  /// <summary>All images a pattern can have.</summary>
+  private static readonly EnPatternMap[] Maps = Enum.GetValues<EnPatternMap>();
+
   /// <summary>Bytes per pixel.</summary>
   private const int PixelBytes = 4;
 
@@ -51,11 +64,50 @@ public sealed class PatternTextures : IDisposable
   {
     ObjectDisposedException.ThrowIf(_disposed, this);
     string file = PatternMaps.FileOf(colorFile, map);
-    if (_textures.TryGetValue(file, out Texture? texture)) return texture;
+    if (!_textures.ContainsKey(file)) Load([colorFile]);
+    return _textures[file];
+  }
 
-    if (PatternImages.ReadMap(PatternImages.ResolvePath(file), map, _warn) is { } levels) texture = Create(_graphicsDevice, levels, PatternMaps.KindOf(map));
-    _textures[file] = texture;
-    return texture;
+  /// <summary>
+  /// Loads all images of the patterns that aren't loaded yet. Many at once take much less time than one after another.
+  /// </summary>
+  /// <param name="colorFiles">Files of the patterns' color images; the same one may come more than once.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="colorFiles"/> is null.</exception>
+  /// <exception cref="ObjectDisposedException">The set was disposed.</exception>
+  public void Load(IEnumerable<string> colorFiles)
+  {
+    ObjectDisposedException.ThrowIf(_disposed, this);
+    ArgumentNullException.ThrowIfNull(colorFiles);
+    string[] missing = [.. colorFiles.Distinct(StringComparer.Ordinal).Where(file => !_textures.ContainsKey(PatternMaps.FileOf(file, EnPatternMap.Color)))];
+    if (missing.Length == 0) return;
+
+    (IReadOnlyList<PatternImage> images, IReadOnlyList<string> problems) = Read(missing);
+    foreach (string problem in problems) _warn(problem);
+    foreach (PatternImage image in images)
+      _textures[image.File] = image.Levels == null ? null : Create(_graphicsDevice, image.Levels, PatternMaps.KindOf(image.Map));
+  }
+
+  /// <summary>
+  /// Reads all images of patterns from disk, several at the same time. Needs no graphics device.
+  /// </summary>
+  /// <param name="colorFiles">Files of the patterns' color images.</param>
+  /// <returns>
+  /// The images of the first pattern in the order of <see cref="EnPatternMap"/>, then those of the next. And why images can't be used,
+  /// in the same order.
+  /// </returns>
+  /// <exception cref="ArgumentNullException"><paramref name="colorFiles"/> is null.</exception>
+  public static (IReadOnlyList<PatternImage> Images, IReadOnlyList<string> Problems) Read(IReadOnlyList<string> colorFiles)
+  {
+    ArgumentNullException.ThrowIfNull(colorFiles);
+    var images = new PatternImage[colorFiles.Count * Maps.Length];
+    var problems = new string?[images.Length];
+    Parallel.For(0, images.Length, index =>
+    {
+      EnPatternMap map = Maps[index % Maps.Length];
+      string file = PatternMaps.FileOf(colorFiles[index / Maps.Length], map);
+      images[index] = new PatternImage(file, map, PatternImages.ReadMap(PatternImages.ResolvePath(file), map, problem => problems[index] = problem));
+    });
+    return (images, [.. problems.OfType<string>()]);
   }
 
   /// <summary>

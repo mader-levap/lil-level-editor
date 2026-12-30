@@ -11,18 +11,18 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 /// Reads the pattern images of level surfaces from disk.
 /// </summary>
 /// <remarks>
-/// They are plain PNG files, not Stride assets: the Game project copies <c>Resources/Game/AdvPlaceholder/Geometry/*.png</c> to
-/// <see cref="ContentFolder"/> in the output folder. A changed file shows after a restart.
+/// They are plain PNG files, not Stride assets: the Game project copies <c>Resources/Game/&lt;theme&gt;/Geometry/*.png</c> to
+/// <see cref="ContentFolder"/> in the output folder, each into the folder of its theme. A changed file shows after a restart.
 /// </remarks>
 public static class PatternImages
 {
-  /// <summary>Folder (relative to the application base directory) that holds the images.</summary>
-  public static readonly string ContentFolder = Path.Combine("LevelContent", "AdvPlaceholder", "Geometry");
+  /// <summary>Folder (relative to the application base directory) that holds the images of all themes.</summary>
+  public static readonly string ContentFolder = "LevelContent";
 
   /// <summary>
   /// Resolves the absolute path of an image.
   /// </summary>
-  /// <param name="file">File name, for example <c>Plain.png</c>.</param>
+  /// <param name="file">File in <see cref="ContentFolder"/>, for example <c>AdvPlaceholder/Geometry/Plain.png</c>.</param>
   /// <returns>Absolute path.</returns>
   /// <exception cref="ArgumentException"><paramref name="file"/> is null, empty or whitespace.</exception>
   public static string ResolvePath(string file)

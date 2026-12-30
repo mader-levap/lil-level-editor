@@ -9,9 +9,12 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// Pattern of a surface: a gray image, tinted with a color.
+/// Pattern of a surface: a gray image, tinted with a color, or one with colors of its own.
 /// </summary>
-/// <param name="File">File name of its color image; its other images are named after it (see <see cref="Shell.PatternMaps"/>).</param>
+/// <param name="File">
+/// File of its color image, from the folder of all patterns (<see cref="Shell.PatternImages.ContentFolder"/>), with <c>/</c>; its other images
+/// are named after it (see <see cref="Shell.PatternMaps"/>).
+/// </param>
 /// <param name="SizeMetres">Edge length of one repeat of the images, meters.</param>
 /// <param name="Brightness">
 /// Brightness of its tint relative to the color of the material: above 1 when the image is so dark that the surface would be
@@ -21,7 +24,11 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// For strips with lines along them, the distance of the lines, meters; a whole number of them fits into the image. They lie the
 /// same on every strip (see <see cref="Shell.LevelMaterials.GetTextured"/>). 0 for any other surface.
 /// </param>
-public sealed record SurfacePattern(string File, float SizeMetres, float Brightness = 1.0f, float LineSpacing = 0.0f);
+/// <param name="HasOwnColors">
+/// Whether the image isn't tinted, because one color can't make it: light joints between blue tiles, black beside white. The color of the
+/// material is then only its average, for whatever draws no patterns.
+/// </param>
+public sealed record SurfacePattern(string File, float SizeMetres, float Brightness = 1.0f, float LineSpacing = 0.0f, bool HasOwnColors = false);
 
 /// <summary>
 /// Patterns of surfaces. A surface is named by its key: a material, or a material on a part of a
@@ -50,6 +57,12 @@ public static class SurfacePatterns
   /// <summary>Largest size a material can give its pattern, meters: that of a chunk.</summary>
   public const float MaxSizeMetres = 16.0f;
 
+  /// <summary>Folder of the patterns made for the debug theme; some serve Home too.</summary>
+  private const string PlaceholderFolder = "AdvPlaceholder/Geometry/";
+
+  /// <summary>Folder of the patterns made for Home, by <c>Art/Home/Geometry/build-bathroom-patterns.py</c>.</summary>
+  private const string HomeFolder = "Home/Geometry/";
+
   /// <summary>End of the surface key of a step's front edge, after the material. No material key has such a character.</summary>
   private const string EdgeSuffix = "|edge";
 
@@ -63,30 +76,42 @@ public static class SurfacePatterns
   private const float SteelBrightness = 1.6f;
 
   /// <summary>Strip along the front edge of every step: darker than the stairs, so single steps can be told apart from above.</summary>
-  private static readonly SurfacePattern StairsEdge = new("StairsEdge.png", 0.25f, 0.69f, 0.25f / 20);
+  private static readonly SurfacePattern StairsEdge = new(PlaceholderFolder + "StairsEdge.png", 0.25f, 0.69f, 0.25f / 20);
 
   /// <summary>Rungs of a ladder.</summary>
-  private static readonly SurfacePattern LadderRung = new("PaintedRung.png", 0.25f, SteelBrightness, 0.25f / 26);
+  private static readonly SurfacePattern LadderRung = new(PlaceholderFolder + "PaintedRung.png", 0.25f, SteelBrightness, 0.25f / 26);
 
   /// <summary>Faint grid for everything without a pattern of its own: no material and those that name none.</summary>
-  public static readonly SurfacePattern Plain = new("Plain.png", 1.0f);
+  public static readonly SurfacePattern Plain = new(PlaceholderFolder + "Plain.png", 1.0f);
 
   /// <summary>Patterns by the name a catalog's material gives (see <see cref="PatternParameter"/>).</summary>
   private static readonly Dictionary<string, SurfacePattern> ByName = new(StringComparer.Ordinal)
   {
     ["plain"] = Plain,
-    ["wallpaper"] = new SurfacePattern("Wallpaper.png", 1.0f),
-    ["ceiling"] = new SurfacePattern("Ceiling.png", 2.0f),
-    ["roof"] = new SurfacePattern("Roof.png", 1.0f),
-    ["facade"] = new SurfacePattern("Facade.png", 1.0f),
-    ["fundament"] = new SurfacePattern("Fundament.png", 2.0f),
-    ["concrete"] = new SurfacePattern("Concrete.png", 1.0f),
-    ["steel.painted"] = new SurfacePattern("PaintedSteel.png", 0.5f, SteelBrightness),
-    ["metal.smooth"] = new SurfacePattern("SmoothMetal.png", 2.0f),
-    ["wood.floor"] = new SurfacePattern("FloorWood.png", 2.0f),
+    ["wallpaper"] = new SurfacePattern(PlaceholderFolder + "Wallpaper.png", 1.0f),
+    ["ceiling"] = new SurfacePattern(PlaceholderFolder + "Ceiling.png", 2.0f),
+    ["roof"] = new SurfacePattern(PlaceholderFolder + "Roof.png", 1.0f),
+    ["facade"] = new SurfacePattern(PlaceholderFolder + "Facade.png", 1.0f),
+    ["fundament"] = new SurfacePattern(PlaceholderFolder + "Fundament.png", 2.0f),
+    ["concrete"] = new SurfacePattern(PlaceholderFolder + "Concrete.png", 1.0f),
+    ["steel.painted"] = new SurfacePattern(PlaceholderFolder + "PaintedSteel.png", 0.5f, SteelBrightness),
+    ["metal.smooth"] = new SurfacePattern(PlaceholderFolder + "SmoothMetal.png", 2.0f),
+    ["wood.floor"] = new SurfacePattern(PlaceholderFolder + "FloorWood.png", 2.0f),
     // Boards have no lines that must be whole; a small distance only lets the grain run along them.
-    ["wood"] = new SurfacePattern("DoorWood.png", 1.0f, LineSpacing: 1.0f / 128),
-    ["wood.painted"] = new SurfacePattern("PaintedWood.png", 0.5f, LineSpacing: 0.5f / 64),
+    ["wood"] = new SurfacePattern(PlaceholderFolder + "DoorWood.png", 1.0f, LineSpacing: 1.0f / 128),
+    ["wood.painted"] = new SurfacePattern(PlaceholderFolder + "PaintedWood.png", 0.5f, LineSpacing: 0.5f / 64),
+    // Home. The sizes hold whole tiles; the script that makes the images has the same ones.
+    ["tile.small"] = new SurfacePattern(HomeFolder + "TileSmall.png", 1.0f),
+    ["tile.large"] = new SurfacePattern(HomeFolder + "TileLarge.png", 0.6f),
+    ["tile.mosaic"] = new SurfacePattern(HomeFolder + "TileMosaic.png", 1.0f, HasOwnColors: true),
+    ["tile.soviet"] = new SurfacePattern(HomeFolder + "TileSoviet.png", 0.9f, HasOwnColors: true),
+    ["tile.floor"] = new SurfacePattern(HomeFolder + "TileFloor.png", 0.9f),
+    ["tile.checker"] = new SurfacePattern(HomeFolder + "TileChecker.png", 0.8f, HasOwnColors: true),
+    ["lino.marbled"] = new SurfacePattern(HomeFolder + "LinoMarbled.png", 1.0f),
+    ["lino.speckled"] = new SurfacePattern(HomeFolder + "LinoSpeckled.png", 1.0f),
+    ["lino.parquet"] = new SurfacePattern(HomeFolder + "LinoParquet.png", 1.0f, HasOwnColors: true),
+    ["plaster.textured"] = new SurfacePattern(HomeFolder + "PlasterTextured.png", 1.0f),
+    ["paint"] = new SurfacePattern(HomeFolder + "Paint.png", 1.0f),
   };
 
   /// <summary>Names a material can give as its pattern.</summary>
@@ -130,11 +155,13 @@ public static class SurfacePatterns
   /// </summary>
   /// <param name="surfaceKey">Surface key; empty for no material.</param>
   /// <param name="catalog">Catalog of the drawn world; null for one without materials.</param>
-  /// <returns>The color of the material (<see cref="MaterialColors"/>) in the brightness of the pattern.</returns>
+  /// <returns>
+  /// The color of the material (<see cref="MaterialColors"/>) in the brightness of the pattern; white for a pattern with colors of its own.
+  /// </returns>
   public static Color TintOf(string surfaceKey, ThmCatalog? catalog)
   {
     (SurfacePattern pattern, string material, _) = Resolve(surfaceKey, catalog);
-    return MaterialColors.Scaled(MaterialColors.Of(catalog, material), pattern.Brightness);
+    return pattern.HasOwnColors ? Color.White : MaterialColors.Scaled(MaterialColors.Of(catalog, material), pattern.Brightness);
   }
 
   /// <summary>

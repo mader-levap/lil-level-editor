@@ -1,6 +1,8 @@
 # Current
 
-- In general we want to use models for as many assets as possible. Doors are done. Stairs and ladders are still drawn in code.
+- We need to think on how to preload needed data (mainly textures) during/after generation, as it will only get worse.
+  - Panel with progress of asset loading? Or maybe implement stream texture loading, unless Stride has that feature. We do not want entire editor hang up when we load textures. 
+- In general we want to use models for as many assets as possible. Stairs and ladders are still drawn in code.
 
 # Later
 

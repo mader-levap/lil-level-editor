@@ -52,6 +52,9 @@
     <None Remove="Resources\Game\AdvPlaceholder\**" />
     <None Include="Resources\Game\AdvPlaceholder\Geometry\**\*.png" Link="LevelContent\AdvPlaceholder\Geometry\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 
+    <None Remove="Resources\Game\Home\Geometry\**" />
+    <None Include="Resources\Game\Home\Geometry\**\*.png" Link="LevelContent\Home\Geometry\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+
     <!-- Images of wear and corruption, loaded by Services/LevelReal/Shell/WearTextures.cs. -->
     <None Remove="Resources\Game\Wear\**" />
     <None Include="Resources\Game\Wear\**\*.png" Link="LevelContent\Wear\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -46,10 +46,24 @@ public sealed class SurfacePatternsTests
   /// Patterns whose height doesn't change up the image: the plain one is flat, and the wallpaper has vertical stripes. Their
   /// green is the same everywhere, so it has no direction to check.
   /// </summary>
-  private static readonly string[] EvenUpward = [SurfacePatterns.Plain.File, "Wallpaper.png"];
+  private static readonly string[] EvenUpward = [SurfacePatterns.Plain.File, Debug + "Wallpaper.png"];
 
-  /// <summary>Edge length of a chunk's floor, meters.</summary>
-  private const float ChunkSize = 16.0f;
+  /// <summary>Folders of the patterns' images: those made for the debug theme and those made for Home.</summary>
+  private const string Debug = "AdvPlaceholder/Geometry/", Home = "Home/Geometry/";
+
+  /// <summary>Patterns that one color can't make, with a material of Home that has them.</summary>
+  private static readonly Dictionary<string, string> OwnColors = new()
+  {
+    ["tile.mosaic"] = "home.fin.wall.tile.mosaic.blue", ["tile.soviet"] = "home.fin.wall.tile.soviet",
+    ["tile.checker"] = "home.fin.floor.tile.checker", ["lino.parquet"] = "home.fin.floor.lino.patterned",
+  };
+
+  /// <summary>Edge lengths of Home's tiles, meters: along the image and up the image.</summary>
+  private static readonly Dictionary<string, (float Width, float Height)> TileSizes = new()
+  {
+    ["tile.small"] = (0.1f, 0.1f), ["tile.large"] = (0.6f, 0.3f), ["tile.mosaic"] = (0.025f, 0.025f), ["tile.soviet"] = (0.15f, 0.15f),
+    ["tile.floor"] = (0.3f, 0.3f), ["tile.checker"] = (0.2f, 0.2f), ["lino.parquet"] = (0.125f, 0.125f),
+  };
 
   /// <summary>Least average light of a pattern, so its finish doesn't get much darker than its color.</summary>
   private const float MinBrightness = 0.8f;
@@ -63,9 +77,14 @@ public sealed class SurfacePatternsTests
     // Arrange
     var files = new Dictionary<string, string>
     {
-      ["plain"] = "Plain.png", ["wallpaper"] = "Wallpaper.png", ["ceiling"] = "Ceiling.png", ["roof"] = "Roof.png", ["facade"] = "Facade.png",
-      ["fundament"] = "Fundament.png", ["concrete"] = "Concrete.png", [Steel] = "PaintedSteel.png", ["wood.floor"] = "FloorWood.png",
-      [Wood] = "DoorWood.png", [PaintedWood] = "PaintedWood.png", ["metal.smooth"] = "SmoothMetal.png",
+      ["plain"] = Debug + "Plain.png", ["wallpaper"] = Debug + "Wallpaper.png", ["ceiling"] = Debug + "Ceiling.png", ["roof"] = Debug + "Roof.png",
+      ["facade"] = Debug + "Facade.png", ["fundament"] = Debug + "Fundament.png", ["concrete"] = Debug + "Concrete.png",
+      [Steel] = Debug + "PaintedSteel.png", ["wood.floor"] = Debug + "FloorWood.png", [Wood] = Debug + "DoorWood.png",
+      [PaintedWood] = Debug + "PaintedWood.png", ["metal.smooth"] = Debug + "SmoothMetal.png",
+      ["tile.small"] = Home + "TileSmall.png", ["tile.large"] = Home + "TileLarge.png", ["tile.mosaic"] = Home + "TileMosaic.png",
+      ["tile.soviet"] = Home + "TileSoviet.png", ["tile.floor"] = Home + "TileFloor.png", ["tile.checker"] = Home + "TileChecker.png",
+      ["lino.marbled"] = Home + "LinoMarbled.png", ["lino.speckled"] = Home + "LinoSpeckled.png", ["lino.parquet"] = Home + "LinoParquet.png",
+      ["plaster.textured"] = Home + "PlasterTextured.png", ["paint"] = Home + "Paint.png",
     };
 
     // Act + Assert: All names, and nothing is wrong with any.
@@ -80,7 +99,7 @@ public sealed class SurfacePatternsTests
   /// </summary>
   [Fact]
   public void Of_Parts_HaveTheirOwnPatterns() =>
-    Assert.Equal(["StairsEdge.png", "PaintedRung.png"], PartPatterns.Select(pattern => pattern.File));
+    Assert.Equal([Debug + "StairsEdge.png", Debug + "PaintedRung.png"], PartPatterns.Select(pattern => pattern.File));
 
   /// <summary>
   /// The materials of the editor's own catalogs ask for nothing that doesn't exist.
@@ -132,13 +151,14 @@ public sealed class SurfacePatternsTests
 
   /// <summary>
   /// Materials are tinted with their color in the given catalog, with or without a pattern. Only painted steel, whose image is
-  /// dark, is made brighter.
+  /// dark, is made brighter, and patterns with colors of their own aren't tinted.
   /// </summary>
   [Fact]
   public void TintOf_IsTheSurfacesColor()
   {
     // Act + Assert
-    Assert.All(SurfacePatterns.Names.Where(name => name != Steel), name => Assert.Equal(new Color(10, 20, 30), SurfacePatterns.TintOf(Material, Naming(name, "#0A141E"))));
+    Assert.All(OwnColors.Keys, name => Assert.Equal(Color.White, SurfacePatterns.TintOf(Material, Naming(name, "#0A141E"))));
+    Assert.All(SurfacePatterns.Names.Where(name => name != Steel && !OwnColors.ContainsKey(name)), name => Assert.Equal(new Color(10, 20, 30), SurfacePatterns.TintOf(Material, Naming(name, "#0A141E"))));
     Assert.Equal(new Color(16, 32, 48), SurfacePatterns.TintOf(Material, Naming(Steel, "#0A141E")));
     ThmCatalog other = TestCatalogs.Surfaces();
     Assert.All([TestCatalogs.Concrete, "", "test.unknown"], key => Assert.Equal(MaterialColors.Of(other, key), SurfacePatterns.TintOf(key, other)));
@@ -352,23 +372,141 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// Every size fits into a chunk a whole number of times.
+  /// All patterns are there, those with a name and those of parts, in sizes that a material could give them.
   /// </summary>
   [Fact]
-  public void All_SizesDivideAChunk()
+  public void All_HaveASize()
   {
-    // Assert: All patterns are there, those with a name and those of parts, and each size divides a chunk.
+    // Assert
     Assert.Equal(SurfacePatterns.Names.Count + PartPatterns.Length, SurfacePatterns.All.Count);
-    Assert.All(SurfacePatterns.All, pattern =>
-    {
-      Assert.True(pattern.SizeMetres > 0, $"{pattern.File}: size {pattern.SizeMetres}.");
-      Assert.True(ChunkSize % pattern.SizeMetres == 0, $"{pattern.File}: size {pattern.SizeMetres} doesn't divide {ChunkSize}.");
-    });
+    Assert.All(SurfacePatterns.All, pattern => Assert.InRange(pattern.SizeMetres, SurfacePatterns.MinSizeMetres, SurfacePatterns.MaxSizeMetres));
   }
 
   /// <summary>
-  /// Every pattern's image is copied next to the program, square and gray, and light unless it has a brightness made for it. (Its
-  /// sides are powers of two, or it couldn't be read.)
+  /// The patterns made for Home are as fine as its catalog wants its textures.
+  /// </summary>
+  [Fact]
+  public void Home_IsAsFineAsTheCatalogWants()
+  {
+    // Arrange
+    ThmCatalog catalog = CatalogFiles.Load(ThemeCatalogs.Find(ThemeCatalogs.HomeId)!).Catalog!;
+    SurfacePattern[] patterns = [.. SurfacePatterns.All.Where(pattern => pattern.File.StartsWith(Home, StringComparison.Ordinal))];
+
+    // Act + Assert
+    Assert.NotEmpty(patterns);
+    Assert.All(patterns, pattern => Assert.True(Read(pattern, EnPatternMap.Color).Width / pattern.SizeMetres >= catalog.Assets.Meta!.TextureRes, $"{pattern.File} is too coarse."));
+  }
+
+  /// <summary>
+  /// Tiles have the size that the catalog describes: an image holds a whole number of them, and there is a joint, lower than the
+  /// tiles, along each of their edges. So whole tiles also meet where the image repeats.
+  /// </summary>
+  [Fact]
+  public void Tiles_HaveTheirSize()
+  {
+    foreach ((string name, (float width, float height)) in TileSizes)
+    {
+      // Arrange
+      SurfacePattern pattern = Named(name);
+      MipmapLevel image = Read(pattern, EnPatternMap.Color);
+      float columns = pattern.SizeMetres / width, rows = pattern.SizeMetres / height;
+
+      // Act: How much pixels differ from the middle of their tile, on lines of joints and a quarter of a tile beside them.
+      double Difference(bool isUpright, float shift)
+      {
+        double sum = 0.0;
+        int count = (int)MathF.Round(isUpright ? columns : rows), other = (int)MathF.Round(isUpright ? rows : columns);
+        for (int line = 0; line < count; line++)
+          for (int tile = 0; tile < other; tile++)
+          {
+            float across = (line + shift) / count, along = (tile + 0.5f) / other, middle = (line + 0.5f) / count;
+            Color at = isUpright ? At(across, along) : At(along, across), reference = isUpright ? At(middle, along) : At(along, middle);
+            sum += Math.Abs(at.R - reference.R) + Math.Abs(at.G - reference.G) + Math.Abs(at.B - reference.B);
+          }
+        return sum / (count * other);
+      }
+      Color At(float x, float y) => image.Pixels[(int)(y * image.Height) * image.Width + (int)(x * image.Width)];
+
+      // Assert
+      Assert.Equal(MathF.Round(columns), columns, 1e-3f);
+      Assert.Equal(MathF.Round(rows), rows, 1e-3f);
+      foreach (bool isUpright in new[] { true, false })
+      {
+        double joint = Difference(isUpright, 0.0f), beside = Difference(isUpright, 0.25f);
+        Assert.True(joint > 1.5 * beside && joint > 10.0, $"{name}: no joints {(isUpright ? "upright" : "lying")}: {joint:0.0} there, {beside:0.0} beside them.");
+      }
+    }
+  }
+
+  /// <summary>
+  /// On average, a pattern with colors of its own has the color that the catalog gives the material, since views without patterns
+  /// show only that.
+  /// </summary>
+  [Fact]
+  public void OwnColors_FitTheCatalog()
+  {
+    // Arrange
+    ThmCatalog catalog = CatalogFiles.Load(ThemeCatalogs.Find(ThemeCatalogs.HomeId)!).Catalog!;
+    const double maxDifference = 10.0; // of 255
+
+    // Assert: The flag is where it belongs.
+    Assert.Equal(OwnColors.Keys.Order(), SurfacePatterns.Names.Where(name => Named(name).HasOwnColors).Order());
+    foreach ((string name, string key) in OwnColors)
+    {
+      // Act
+      Color[] pixels = Read(Named(name), EnPatternMap.Color).Pixels;
+      Color color = MaterialColors.Of(catalog, key);
+
+      // Assert: The material has the pattern, and all three channels fit.
+      Assert.Equal(Named(name), SurfacePatterns.Of(key, catalog));
+      Assert.InRange(pixels.Average(pixel => (double)pixel.R), color.R - maxDifference, color.R + maxDifference);
+      Assert.InRange(pixels.Average(pixel => (double)pixel.G), color.G - maxDifference, color.G + maxDifference);
+      Assert.InRange(pixels.Average(pixel => (double)pixel.B), color.B - maxDifference, color.B + maxDifference);
+    }
+  }
+
+  /// <summary>
+  /// The images made for Home repeat without a seam: across the border, neighbors differ no more than on the worst line inside.
+  /// </summary>
+  /// <param name="map">Which image.</param>
+  [Theory]
+  [InlineData(EnPatternMap.Color)]
+  [InlineData(EnPatternMap.Normal)]
+  [InlineData(EnPatternMap.Roughness)]
+  public void Home_IsSeamless(EnPatternMap map)
+  {
+    foreach (SurfacePattern pattern in SurfacePatterns.All.Where(pattern => pattern.File.StartsWith(Home, StringComparison.Ordinal)))
+    {
+      // Arrange
+      MipmapLevel image = Read(pattern, map);
+      int size = image.Width;
+
+      // Act: Average difference between each column or row and the next one; the last one's next is the first.
+      double[] Differences(bool isColumn)
+      {
+        var sums = new double[size];
+        for (int y = 0; y < size; y++)
+          for (int x = 0; x < size; x++)
+          {
+            Color a = image.Pixels[y * size + x], b = image.Pixels[isColumn ? y * size + (x + 1) % size : (y + 1) % size * size + x];
+            sums[isColumn ? x : y] += (Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B)) / (double)size;
+          }
+        return sums;
+      }
+
+      // Assert: A little more is allowed than inside, as rounding differs.
+      foreach (bool isColumn in new[] { true, false })
+      {
+        double[] differences = Differences(isColumn);
+        double inside = differences[..^1].Max();
+        Assert.True(differences[^1] <= 1.1 * inside + 0.5, $"{pattern.File}, {map}: a seam of {differences[^1]:0.0}, at most {inside:0.0} inside.");
+      }
+    }
+  }
+
+  /// <summary>
+  /// Every pattern's image is copied next to the program and square, and gray and light unless it has colors or a brightness of its own.
+  /// (Its sides are powers of two, or it couldn't be read.)
   /// </summary>
   [Fact]
   public void All_ImagesAreUsable()
@@ -378,12 +516,14 @@ public sealed class SurfacePatternsTests
       // Act
       bool isRead = PatternImages.TryRead(PatternImages.ResolvePath(pattern.File), EnImageKind.Color, out IReadOnlyList<MipmapLevel>? levels, out string? problem);
 
-      // Assert: Readable, square, opaque gray, not one even color, and light enough.
+      // Assert: Readable, square, opaque, not one even color; gray and light enough where it is tinted.
       Assert.True(isRead, problem);
       MipmapLevel image = levels![0], average = levels[^1];
       Assert.Equal(image.Width, image.Height);
-      Assert.All(image.Pixels, pixel => Assert.True(pixel.R == pixel.G && pixel.G == pixel.B && pixel.A == byte.MaxValue, $"{pattern.File}: {pixel} isn't an opaque grey."));
+      Assert.True(image.Pixels.All(pixel => pixel.A == byte.MaxValue), $"{pattern.File} isn't opaque.");
       Assert.True(image.Pixels.Distinct().Count() > 2, $"{pattern.File} has no pattern.");
+      Assert.True(image.Pixels.All(pixel => pixel.R == pixel.G && pixel.G == pixel.B) != pattern.HasOwnColors, $"{pattern.File}: gray images are tinted, colored ones aren't.");
+      if (pattern.HasOwnColors) continue;
       float brightness = MathUtil.SRgbToLinear(average.Pixels[0].R / (float)byte.MaxValue);
       // The brightness of the strip and the ladder belongs to their images; the ladder's color is checked above.
       bool hasOwnBrightness = new[] { SurfacePatterns.Of(Edge, null), SurfacePatterns.Of(Rung, null), Named(Steel) }.Contains(pattern);
@@ -409,7 +549,7 @@ public sealed class SurfacePatternsTests
       // Assert: As large as the color image, and gray except for normals.
       Assert.Equal((color.Width, color.Height), (image.Width, image.Height));
       if (map != EnPatternMap.Normal)
-        Assert.All(image.Pixels, pixel => Assert.True(pixel.R == pixel.G && pixel.G == pixel.B, $"{pattern.File}, {map}: {pixel} isn't grey."));
+        Assert.True(image.Pixels.All(pixel => pixel.R == pixel.G && pixel.G == pixel.B), $"{pattern.File}, {map}: not all pixels are grey.");
     }
   }
 
@@ -427,7 +567,7 @@ public sealed class SurfacePatternsTests
       Vector3 average = normals.Aggregate(Vector3.Zero, (sum, normal) => sum + normal) / normals.Length;
 
       // Assert: Length 1, out of the surface, and flat on average.
-      Assert.All(normals, normal => Assert.True(MathF.Abs(normal.Length() - 1.0f) < 0.02f && normal.Z > 0, $"{pattern.File}: normal {normal}."));
+      Assert.True(normals.All(normal => MathF.Abs(normal.Length() - 1.0f) < 0.02f && normal.Z > 0), $"{pattern.File}: normals that are too long, too short or point inward.");
       Assert.True(MathF.Abs(average.X) < MaxTilt && MathF.Abs(average.Y) < MaxTilt, $"{pattern.File}: average normal {average}.");
     }
   }

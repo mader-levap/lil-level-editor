@@ -12,17 +12,18 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 public static class PatternMaps
 {
   /// <summary>
-  /// File name of one image of a pattern.
+  /// File of one image of a pattern.
   /// </summary>
-  /// <param name="colorFile">File name of the pattern's color image, for example <c>Plain.png</c>.</param>
+  /// <param name="colorFile">File of the pattern's color image, with or without folders, for example <c>Home/Geometry/Paint.png</c>.</param>
   /// <param name="map">Image.</param>
-  /// <returns>File name.</returns>
+  /// <returns>The file, in the same folder.</returns>
   /// <exception cref="ArgumentException"><paramref name="colorFile"/> is null, empty or whitespace.</exception>
   /// <exception cref="ArgumentOutOfRangeException">Unknown image.</exception>
   public static string FileOf(string colorFile, EnPatternMap map)
   {
     ArgumentException.ThrowIfNullOrWhiteSpace(colorFile);
-    return Path.GetFileNameWithoutExtension(colorFile) + SuffixOf(map) + Path.GetExtension(colorFile);
+    string extension = Path.GetExtension(colorFile);
+    return colorFile[..^extension.Length] + SuffixOf(map) + extension;
   }
 
   /// <summary>
