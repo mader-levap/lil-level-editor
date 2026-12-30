@@ -23,6 +23,7 @@ public sealed class InspectActionsTests
     ["dialog/answer"] = [("id", "1"), ("answer", "confirm")],
     ["menu/open"] = [("page", "Options")],
     ["set-view"] = [("debugOverlay", "true")],
+    ["set-leaves"] = [("open", "1")],
     ["set-options"] = [("vSync", "false")],
     ["set-camera"] = [("yaw", "10")],
     ["camera/views"] = [("kind", "entities"), ("id", "1")],

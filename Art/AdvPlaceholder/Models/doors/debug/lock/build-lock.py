@@ -6,10 +6,13 @@ Usage, from the root of the editor repository:
   blender --background Art/AdvPlaceholder/Models/doors/debug/lock/lock.blend --python-exit-code 1 --python Art/AdvPlaceholder/Models/doors/debug/lock/build-lock.py
 Then export it: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- export doors/debug/lock
 """
-import bpy, math, os
+import bpy, math, os, sys
 from mathutils import Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *['..'] * 6))
+sys.path.insert(0, os.path.join(ROOT, 'Art/Common'))
+from box_layout import fold, wrap_rings
+
 METAL = os.path.join(ROOT, 'LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Materials/metal/plain/plain')
 COLOR = 'FFC800'  # of debug.mat.lock; only for the look in Blender
 
@@ -52,21 +55,12 @@ for number, (name, points, faces) in enumerate((('body', box, box_faces), ('shac
     mesh.update()
     mesh.materials.append(body)
     center = sum((Vector(p) for p in points), Vector()) / len(points)
-    layer = mesh.uv_layers.new(name='UVMap').data
-    for polygon in mesh.polygons:
-        # 1 unit = 1 m. The brush marks (V) run across the box and along the shackle, and no face is mirrored.
-        normal, middle = polygon.normal.copy(), polygon.center.copy()
-        if name == 'shackle' and len(polygon.vertices) == 4:
-            v = [mesh.vertices[i].co for i in polygon.vertices]
-            along = v[2] - v[1]
-        else:
-            along = Vector((1, 0, 0)) if abs(normal.x) < .5 else Vector((0, 0, 1))
-        along = (along - normal * along.dot(normal)).normalized()
-        across = along.cross(normal)
-        start = Vector(((number * 37 + polygon.index * 53) % 128 / 128, (number * 71 + polygon.index * 29) % 128 / 128))  # each face shows another place
-        for loop in polygon.loop_indices:
-            corner = mesh.vertices[mesh.loops[loop].vertex_index].co - middle
-            layer[loop].uv = (corner.dot(across) + start.x, corner.dot(along) + start.y)
+    # The brush marks (V) run across the box and along the shackle. The image goes on from the front of the box over its edges, and around the shackle, where
+    # it begins at the back.
+    if name == 'body':
+        fold(mesh, number, Vector((0, 1, 0)), Vector((1, 0, 0)))
+    else:
+        wrap_rings(mesh, [list(range(r * SIDES, (r + 1) * SIDES)) for r in range(len(path))], number, Vector((0, -1, 0)), Vector((1, 0, 0)))
     assert not mesh.validate()
     volume = sum((p.center - center).dot(p.normal) * p.area for p in mesh.polygons)
     assert volume > 0, f'{name} is inside out'

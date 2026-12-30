@@ -20,6 +20,12 @@ public sealed record WearSet(string Name, float SizeMetres)
   /// <summary>Share that is lost at full strength, 0 to 1.</summary>
   public float LossShare { get; init; }
 
+  /// <summary>
+  /// Average color (sRGB) of what is beneath. It is drawn with an image; this is for calculating with it (<see cref="ShadeLight"/>). A test
+  /// compares both.
+  /// </summary>
+  public required Color BeneathColor { get; init; }
+
   /// <summary>Strength from which on something settles on the surface, 0 to 1.</summary>
   public float DepositStart { get; init; }
 
@@ -43,4 +49,11 @@ public sealed record WearSet(string Name, float SizeMetres)
 
   /// <summary>How much rougher the surface itself gets at full strength.</summary>
   public float AgeRoughness { get; init; }
+
+  /// <summary>
+  /// Whether corruption follows the texture coordinates of models that wear out in this way, as the wear itself does. For what is cast,
+  /// turned, bent or sewn, and so often round. Otherwise it is laid on from six sides, which shows as breaks on round things, but runs on over parts
+  /// whose texture coordinates have different directions, like boards. Walls and floors don't use it.
+  /// </summary>
+  public bool CorruptionFollowsImage { get; init; }
 }

@@ -25,9 +25,12 @@ internal sealed class OpeningMap
   private readonly int _space;
 
   /// <summary>Creates it empty.</summary>
-  public OpeningMap()
+  /// <param name="catalog">Catalog of its assets; null for <see cref="TestCatalogs.Surfaces"/>.</param>
+  /// <param name="revision">Revision it starts with.</param>
+  public OpeningMap(ThmCatalog? catalog = null, long revision = 0)
   {
-    Editor = new LevelMapEditor(new LilMap(), 1L);
+    Catalog = catalog ?? TestCatalogs.Surfaces();
+    Editor = new LevelMapEditor(new LilMap { Revision = revision, RealizedRevision = revision }, 1L);
     _space = Editor.AddSpace();
     // Openings must lie within the bounds of the space.
     Editor.FillCells(_space, new LilBox(new LilPoint(-4, -4, -4), new LilPoint(24, 12, 12)), LilCell.Solid(0));
@@ -40,7 +43,7 @@ internal sealed class OpeningMap
   public LilMap Map => Editor.Map;
 
   /// <summary>Catalog of its assets.</summary>
-  public ThmCatalog Catalog { get; } = TestCatalogs.Surfaces();
+  public ThmCatalog Catalog { get; }
 
   /// <summary>Index of its openings as they are now.</summary>
   public OpeningPieceIndex Index() => new(Map, Catalog);

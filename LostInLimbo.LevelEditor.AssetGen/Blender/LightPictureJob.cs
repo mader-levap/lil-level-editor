@@ -22,7 +22,7 @@ public sealed class LightPictureJob
   public const int Height = 256;
 
   /// <summary>Has to grow whenever the script makes other pictures from the same data, or old ones would count as right.</summary>
-  private const int Version = 1;
+  private const int Version = 2;
 
   /// <summary>As the script reads it.</summary>
   private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };

@@ -243,13 +243,14 @@ public sealed class AssetPlanner(RepoPaths paths)
       },
     };
     if (NormalMaps.IsMissing(asset.Attributes)) asset.Attributes.Surface = NormalMaps.CreateFlat();
+    TextureScale.Set(asset.Attributes, numbers.Repeat);
     changes.Add(new AssetChange(place.AssetFile, "created", StrideFiles.Write(place.AssetFile, asset, null)));
     return asset.Id;
   }
 
   /// <summary>
   /// Adds what an existing material lacks: textures of its images, its maps, that it can be damaged, if it is shared,
-  /// and that glass blurs what is behind it, if the catalog says so.
+  /// and the size of its images and that glass blurs what is behind it, if the catalog says so.
   /// What was set in Game Studio stays; only numbers for metalness and roughness give way to a map.
   /// </summary>
   /// <param name="place">Its files.</param>
@@ -324,6 +325,7 @@ public sealed class AssetPlanner(RepoPaths paths)
       attributes.Surface = NormalMaps.CreateFlat();
       added.Add("the relief that wear needs");
     }
+    if (TextureScale.Set(attributes, numbers.Repeat)) added.Add(MaterialNumbers.RepeatParameter);
     if (added.Count > 0)
       changes.Add(new AssetChange(place.AssetFile, $"gets {string.Join(", ", added)}", StrideFiles.Write(place.AssetFile, loaded.Asset, loaded.YamlMetadata)));
     return loaded.Asset.Id;

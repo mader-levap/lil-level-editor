@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
@@ -12,6 +13,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core;
@@ -20,6 +22,7 @@ using Stride.Core.Serialization.Contents;
 using Stride.Engine;
 using Stride.Graphics;
 using Stride.Rendering;
+using Stride.Rendering.Compositing;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.General;
 
@@ -122,6 +125,23 @@ public interface ILevelRealService
   /// <exception cref="ArgumentNullException">The value set is null.</exception>
   /// <exception cref="ArgumentException">The values set are wrong (<see cref="LevelWear.Problem"/>).</exception>
   LevelWear Wear { get; set; }
+
+  /// <summary>
+  /// The leaves of doors and casements of windows that can be opened, by the id of their opening and their number. Without those that
+  /// <see cref="HeightLimit"/> hides.
+  /// </summary>
+  /// <remarks>
+  /// Every draw makes new, closed ones: of the whole level, or of the chunks that changed. Tell them to move on the game thread; what they do
+  /// shows at once and doesn't change the world.
+  /// </remarks>
+  IReadOnlyList<Leaf> Leaves { get; }
+
+  /// <summary>
+  /// Finds the leaf that is seen at a point of the main camera's picture.
+  /// </summary>
+  /// <param name="point">Point, from (0, 0) at the upper left to (1, 1) at the lower right.</param>
+  /// <returns>The leaf; null when there is none, a wall or floor hides it, or there is no camera. Furniture doesn't hide it.</returns>
+  Leaf? LeafAt(Vector2 point);
 
   /// <summary>
   /// Id of the theme catalog that the level was made from, also while the level is hidden (<see cref="Problems"/>); empty when it has
@@ -875,11 +895,61 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
-  /// Shows the level as damaged as <see cref="Wear"/> says, also on materials that are new.
+  /// Shows the level as damaged as <see cref="Wear"/> says, also on materials that are new, and dims the lamps with their shades.
   /// </summary>
   private void ShowWear()
   {
-    if (_wearMaterials != null) _wearMaterials.Wear = Wear;
+    LevelWear wear = Wear;
+    if (_wearMaterials != null) _wearMaterials.Wear = wear;
+    // Hidden ones too: moving the height limit draws nothing anew.
+    foreach (LampComponent lamp in ComponentsOf<LampComponent>(isHiddenToo: true)) lamp.ShowDamage(wear);
+  }
+
+  /// <summary>
+  /// Finds the components of a kind that belong to the level's pieces.
+  /// </summary>
+  /// <typeparam name="T">Kind of component.</typeparam>
+  /// <param name="isHiddenToo">Whether those above the height limit count, too.</param>
+  /// <returns>The components.</returns>
+  private IEnumerable<T> ComponentsOf<T>(bool isHiddenToo) where T : EntityComponent
+  {
+    int? limit = isHiddenToo ? null : ShownHeightLimit;
+    return _layerEntities.Values.SelectMany(layers => layers).Where(layer => LevelHeights.IsShown(layer.Base, limit))
+      .SelectMany(layer => LevelEntities.Find<T>(layer.Entity));
+  }
+
+  /// <inheritdoc />
+  public IReadOnlyList<Leaf> Leaves =>
+    [.. ComponentsOf<LeafComponent>(isHiddenToo: false).Select(component => component.Leaf).OfType<Leaf>().OrderBy(leaf => leaf.OpeningId).ThenBy(leaf => leaf.Number)];
+
+  /// <inheritdoc />
+  public Leaf? LeafAt(Vector2 point)
+  {
+    if (_world?.Map is not { } map || _drawn == null || FindCamera()?.Entity is not { } entity) return null;
+    ViewLens lens = LensOf(entity.Get<CameraComponent>());
+    if (!(float.IsFinite(lens.AspectRatio) && lens.AspectRatio > 0.0f)) return null; // a minimized window
+    entity.Transform.GetWorldTransformation(out Vector3 position, out Quaternion rotation, out _);
+    ThmCatalog? catalog = _world.Meta.Catalog;
+    return LeafPicker.FindFirst(position, LeafPicker.EndOfSight(point, lens, position, rotation), ComponentsOf<LeafComponent>(isHiddenToo: false),
+                                () => WallsOf(map, catalog, ShownHeightLimit));
+  }
+
+  /// <summary>
+  /// Lists the walls and floors.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="catalog">Catalog of its world.</param>
+  /// <param name="limit">Height from which on nothing is shown; null for none.</param>
+  /// <returns>Boxes of all their pieces shown.</returns>
+  private static IEnumerable<LevelBox> WallsOf(LilMap map, ThmCatalog? catalog, int? limit)
+  {
+    var openings = new OpeningPieceIndex(map, null); // walls need none
+    return Enumerable.Range(0, map.Pieces.Count).Where(index =>
+    {
+      LilPiece piece = map.Pieces[index];
+      return catalog != null && catalog.Assets.Assets.TryGetValue(PieceKeys.Resolve(map, piece), out ThmAsset? asset) && SurfacePieceReader.IsSurface(asset.Kind)
+        && LevelHeights.IsShown(PieceBase.Of(map, catalog, piece), limit);
+    }).SelectMany(index => PieceBoxes.Of(map, catalog, openings, index));
   }
 
   /// <summary>
@@ -1030,13 +1100,16 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
         continue;
       }
 
+      int spawnedBefore = context.SpawnedCount;
       PieceRealization result = _realizer.RealizePiece(context, map, pieceIndex, piece, key);
       switch (result.Outcome)
       {
         case EnPieceOutcome.Drawn:
           string kind = result.Kind ?? UnnamedPieceKind;
           counts.DrawnByKind[kind] = counts.DrawnByKind.GetValueOrDefault(kind) + 1;
-          if (context.TryGetAsset(key, out ThmAsset? asset)) CutSurfaces.Collect(map, piece, asset, _edges, cuts);
+          if (!context.TryGetAsset(key, out ThmAsset? asset)) break;
+          PieceObjects.Hang(context, map, pieceIndex, asset, spawnedBefore);
+          CutSurfaces.Collect(map, piece, asset, _edges, cuts);
           break;
         case EnPieceOutcome.Broken:
           counts.Problems.Add($"piece {pieceIndex} ({key}): {result.Problem}");
@@ -1401,16 +1474,23 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   }
 
   /// <summary>
+  /// Finds the scene's main camera.
+  /// </summary>
+  /// <returns>Camera; null when there is none. It may have no entity.</returns>
+  private CameraComponent? FindCamera()
+  {
+    GraphicsCompositor? compositor = Require<SceneSystem>().GraphicsCompositor;
+    return compositor?.Cameras.Count > 0 ? compositor.Cameras[0].Camera : null;
+  }
+
+  /// <summary>
   /// Finds the scene's main camera, and checks that it can be moved to a view of the given bounds. Logs why not.
   /// </summary>
   /// <param name="bounds">Bounds to show, Stride coordinates.</param>
   /// <returns>Camera, with an entity; null when there is none, or its picture or the bounds are not usable.</returns>
   private CameraComponent? FindCameraFor(BoundingBox bounds)
   {
-    SceneSystem sceneSystem = Require<SceneSystem>();
-    CameraComponent? camera = sceneSystem.GraphicsCompositor?.Cameras.Count > 0
-      ? sceneSystem.GraphicsCompositor.Cameras[0].Camera
-      : null;
+    CameraComponent? camera = FindCamera();
     if (camera?.Entity == null)
     {
       Log.Warning("LevelReal: no camera in the compositor's first slot; the view was not framed.");

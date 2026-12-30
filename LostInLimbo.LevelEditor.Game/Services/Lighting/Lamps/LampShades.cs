@@ -42,7 +42,7 @@ public sealed class LampShades : IDisposable
   public Texture? Texture { get; private set; }
 
   /// <summary>
-  /// Lets a light that shines in all directions shine through a shade.
+  /// Lets a light that shines in all directions shine through a shade, instead of the one it had. Shows in the next frame.
   /// </summary>
   /// <param name="light">The light.</param>
   /// <param name="shade">The shade.</param>

@@ -297,7 +297,7 @@ public sealed class RepositoryChecks
   }
 
   /// <summary>
-  /// Checks that a material glows, is metal, transparent and frosted exactly as the catalog says. Otherwise simple shapes would look different from
+  /// Checks that a material glows, is metal, transparent and frosted exactly as the catalog says, and that its images are as large as it says. Otherwise simple shapes would look different from
   /// models, and nobody would notice that a number was changed in only one place.
   /// </summary>
   /// <param name="file">File of the material.</param>
@@ -311,6 +311,7 @@ public sealed class RepositoryChecks
     CheckNumber(file, MaterialNumbers.GlowParameter, numbers.Glow, material.Glow);
     CheckNumber(file, MaterialNumbers.MetalParameter, numbers.Metal, material.Metal);
     if (numbers.Metal == null && material.Metal > 0f) Error(file, $"It is metal, but the catalog gives it no {MaterialNumbers.MetalParameter}.");
+    if (material.IsTextured) CheckRepeat(file, numbers.Repeat ?? 1f, material.Repeat);
     if (numbers.IsTransparent && !material.IsTransparent)
       Error(file, $"It is opaque, but the catalog gives it an {MaterialNumbers.OpacityParameter}. Set its transparency in Game Studio, or delete it and let the tool create it again.");
     if (!numbers.IsTransparent && material.IsTransparent)
@@ -322,6 +323,21 @@ public sealed class RepositoryChecks
       Error(file, $"It shows sharply what is behind it, but the catalog gives it {MaterialNumbers.FrostParameter}. The command \"assets\" corrects it if the material doesn't glow.");
     if (numbers.Frost == null && material.IsFrosted) Error(file, $"It blurs what is behind it, but the catalog gives it no {MaterialNumbers.FrostParameter}.");
     CheckNumber(file, MaterialNumbers.FrostParameter, numbers.Frost, material.Frost);
+  }
+
+  /// <summary>
+  /// Checks how large the images of a material are.
+  /// </summary>
+  /// <param name="file">File of the material.</param>
+  /// <param name="wanted">Meters that they should cover along each side.</param>
+  /// <param name="actual">Meters that they cover; null when they differ.</param>
+  private void CheckRepeat(string file, float wanted, float? actual)
+  {
+    const float tolerance = 0.001f;
+    if (actual is { } meters && MathF.Abs(meters - wanted) <= tolerance) return;
+    string covered = actual is { } size ? FormattableString.Invariant($"{size:0.###} m") : "different sizes";
+    Error(file, FormattableString.Invariant($"Its images cover {covered}, but by the {MaterialNumbers.RepeatParameter} of the catalog they should cover {wanted:0.###} m. ")
+      + "The command \"assets\" corrects those that cover 1 m; for others, change the scale of the textures in Game Studio.");
   }
 
   /// <summary>

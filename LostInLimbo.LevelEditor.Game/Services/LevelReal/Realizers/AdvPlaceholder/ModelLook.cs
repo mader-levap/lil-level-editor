@@ -26,8 +26,10 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <param name="OpacityProblem">What is wrong with the opacity of the catalog's material, for the log; null when nothing is.</param>
 /// <param name="CastsShadow">Whether it casts a shadow; null for as the model itself says. Parts of a lamp cast one only if the catalog says so.</param>
 /// <param name="ShadowProblem">What is wrong with what the catalog's material says about that, for the log; null when nothing is.</param>
+/// <param name="LetsLightThrough">Whether a lamp shines through it (<see cref="MaterialTransmission"/>).</param>
 public sealed record ModelSlotLook(string? SharedUrl, bool MayBeOwn, EnMaterialKind FlatKind, Color Color, WearSet? Wear, string? WearProblem,
-                                   float? Opacity = null, string? OpacityProblem = null, bool? CastsShadow = null, string? ShadowProblem = null);
+                                   float? Opacity = null, string? OpacityProblem = null, bool? CastsShadow = null, string? ShadowProblem = null,
+                                   bool LetsLightThrough = false);
 
 /// <summary>
 /// How the model of a piece is drawn. Engine-free: the model itself isn't looked at.
@@ -105,12 +107,27 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
       EnMaterialKind flatKind = givesLight ? EnMaterialKind.Emissive : opacity != null ? EnMaterialKind.Glass : EnMaterialKind.Standard;
       (bool? castsShadow, string? shadowProblem) = MaterialShadow.Of(catalog, key);
       if (givesLight) castsShadow ??= false;
-      slots.Add(new ModelSlotLook(sharedUrl, mayBeOwn, flatKind, MaterialColors.Of(catalog, key), wear, wearProblem, opacity, opacityProblem, castsShadow, shadowProblem));
+      slots.Add(new ModelSlotLook(sharedUrl, mayBeOwn, flatKind, MaterialColors.Of(catalog, key), wear, wearProblem, opacity, opacityProblem, castsShadow, shadowProblem,
+                                  MaterialTransmission.LetsLightThrough(catalog, key)));
     }
 
     look = new ModelLook(url, slots, box);
     problem = null;
     return true;
+  }
+
+  /// <summary>
+  /// What the light of a lamp with this model shines through: the first slot whose material lets light through. Null when there is none, or it
+  /// is drawn without damage, as a flat color or with the model's own material.
+  /// </summary>
+  public ShadeMaterial? Shade
+  {
+    get
+    {
+      foreach (ModelSlotLook slot in Slots)
+        if (slot.LetsLightThrough) return slot.SharedUrl != null ? new ShadeMaterial(slot.Color, slot.Wear) : null;
+      return null;
+    }
   }
 
   /// <summary>

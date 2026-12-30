@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
@@ -12,6 +13,9 @@ namespace LostInLimbo.LevelEditor.Services.Effects;
 /// blurred as the one before. Costs nothing while no such glass is in view.
 /// </summary>
 /// <remarks>
+/// They are made while the transparent things are drawn, right before the first pane, and again before nearer panes with something
+/// transparent behind them (<see cref="BackdropPlan"/>). So such glass shows all that is behind it. Transparent things have no depth, so
+/// they get as blurred as what is behind them.
 /// Alpha of the images is the distance from the camera, blurred like the colors: outlines of near things would show otherwise.
 /// See section 11 of <c>Docs/Stride/STRIDE-RENDERING.md</c>.
 /// </remarks>
@@ -39,6 +43,12 @@ public sealed class BackdropBlurFeature(RenderStage transparentStage) : BeforeGl
   /// <summary>Images that are blurred along one axis only. The first is as large as the second of <see cref="_images"/>.</summary>
   private Chain? _halfBlurred;
 
+  /// <summary>The transparent things in view, the farthest first. Kept, so that no frame needs a new one; may be longer.</summary>
+  private TransparentThing[] _things = [];
+
+  /// <summary>Things before which the images are made; see <see cref="BackdropPlan.Fill"/>.</summary>
+  private readonly List<int> _moments = [];
+
   /// <inheritdoc />
   protected override void InitializeCore()
   {
@@ -65,12 +75,83 @@ public sealed class BackdropBlurFeature(RenderStage transparentStage) : BeforeGl
   protected override bool IsNeeded(RenderViewStage stage)
   {
     foreach (RenderNodeFeatureReference node in stage.RenderNodes)
-      if (node.RenderObject is RenderMesh { MaterialPass: { } pass } && FrostFeature.IsIn(pass)) return true;
+      if (IsFrosted(node.RenderObject)) return true;
     return false;
   }
 
   /// <inheritdoc />
-  protected override void Work(RenderDrawContext context, RenderView view, Texture image, Texture depth)
+  protected override void Work(RenderDrawContext context, RenderView view, RenderViewStage stage, Texture image, Texture depth)
+  {
+    List<RenderNodeFeatureReference> nodes = stage.SortedRenderNodes;
+    int count = stage.RenderNodes.Count;
+    if (_things.Length < count) _things = new TransparentThing[count];
+    for (int i = 0; i < count; i++) _things[i] = new TransparentThing(IsFrosted(nodes[i].RenderObject), ScreenArea.Of(nodes[i].RenderObject.BoundingBox, view.ViewProjection));
+    BackdropPlan.Fill(_things.AsSpan(0, count), _moments);
+
+    // It is the same texture each time, so what was bound to the shaders stays right.
+    CommandList commands = context.CommandList;
+    Texture target = commands.DepthStencilBuffer;
+    int drawn = 0;
+    foreach (int moment in _moments)
+    {
+      DrawThings(context, view, stage, drawn, moment);
+      drawn = moment;
+      using (context.PushRenderTargetsAndRestore()) MakeImages(context, view, image, depth);
+      MakeReadyForGlass(commands, image, target);
+    }
+    LeaveOut(stage, drawn);
+  }
+
+  /// <summary>
+  /// Draws a part of the transparent things into the image, as Stride does.
+  /// </summary>
+  /// <param name="context">Draw context.</param>
+  /// <param name="view">The view.</param>
+  /// <param name="stage">The stage with the transparent things in view.</param>
+  /// <param name="start">Index of the first one.</param>
+  /// <param name="end">Index after the last one.</param>
+  private static void DrawThings(RenderDrawContext context, RenderView view, RenderViewStage stage, int start, int end)
+  {
+    for (int next; start < end; start = next)
+    {
+      RootRenderFeature feature = stage.SortedRenderNodes[start].RootRenderFeature;
+      next = start + 1;
+      while (next < end && stage.SortedRenderNodes[next].RootRenderFeature == feature) next++;
+      feature.Draw(context, view, stage, start, next);
+    }
+  }
+
+  /// <summary>
+  /// Takes the first things out of the stage, because they are drawn already. Stride draws what is left right after this, and fills the
+  /// stage anew for each frame.
+  /// </summary>
+  /// <param name="stage">The stage with the transparent things in view.</param>
+  /// <param name="count">How many.</param>
+  private static void LeaveOut(RenderViewStage stage, int count)
+  {
+    if (count == 0) return;
+    // Stride takes the number of things from the one list, and the things from the other.
+    stage.SortedRenderNodes.RemoveRange(0, count);
+    stage.RenderNodes.Clear(false);
+    stage.RenderNodes.AddRange(stage.SortedRenderNodes);
+    stage.RenderNodes.Close();
+  }
+
+  /// <summary>
+  /// Whether something transparent is frosted glass.
+  /// </summary>
+  /// <param name="thing">The thing.</param>
+  /// <returns>True when it is.</returns>
+  private static bool IsFrosted(RenderObject thing) => thing is RenderMesh { MaterialPass: { } pass } && FrostFeature.IsIn(pass);
+
+  /// <summary>
+  /// Makes the blurred images, and hands them to the shaders.
+  /// </summary>
+  /// <param name="context">Draw context. Its render targets are changed.</param>
+  /// <param name="view">The view.</param>
+  /// <param name="image">The image as far as it is drawn.</param>
+  /// <param name="depth">Depth of everything opaque.</param>
+  private void MakeImages(RenderDrawContext context, RenderView view, Texture image, Texture depth)
   {
     Size2 size = BackdropLevels.FirstSize(new Size2(image.ViewWidth, image.ViewHeight));
     int count = BackdropLevels.Count(size);

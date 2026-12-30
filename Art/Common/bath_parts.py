@@ -13,12 +13,16 @@ needs. The cabin is closed all around and needs none.
 Vertex colors: red at edges and green in corners, as in window_parts.py; green along the edges of glass and at the hem of a curtain. What is
 transparent is never red: there it means that a pane goes on in the next window.
 
+Images go around round parts and profiles, but don't fit where they begin and end (seam), which shows most with rust on them. So that side faces the wall,
+the glass, the floor or the inside of the shower. Flat round parts and the tray have the image laid on them from the side that is seen instead.
+
 What is transparent is drawn in the order of its faces, so they are sorted (in_order): seen from outside, the far side of a shower comes first.
 """
 import math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from door_parts import NONE
+from fittings import FACE, HOSE, HOSE_RADIUS, KNOBS
 from lamp_parts import Lamp
 from window_parts import CORNER, DIRT, DIRT_REACH, EDGE, GLASS, GLASS_INSET, GLASS_THICKNESS, Vector, X, Y, Z, load, store
 
@@ -30,6 +34,7 @@ TAP_FEET, RAIL_FEET, LADDER = .06, (1.09, 1.8), .028  # where tap and shower rai
 WALL_TAG = 't.shower.wall.'  # tags of an enclosure for the sides where it needs a wall: back, left (-X) and right (+X), like the ends of a row of windows
 SIDES = 6  # flat parts of each rounded corner of a tray
 RAIL, RAIL_AT, RAIL_TOP, RAIL_TURN = .011, .383, 1.882, .12  # rail of a curtain: its radius, how far from the middle, how high, and the radius of its corners
+LONG_PARTS = .8  # of a hose: how much its length counts for where its corners are, compared to how much it bends
 CLOTH_AT, CLOTH_TOP, HEM = .3735, 1.864, .004  # the middle of the folds, and where the curtain begins and ends
 FOLD_LENGTH, FOLD_STEPS, FOLD_DEPTH, CLOTH = .12, 8, .0235, .0005  # how far from fold to fold, in how many flat parts, how deep, and half as thick as the curtain
 
@@ -48,11 +53,12 @@ class Fixture(Lamp):
     def tube(self, slot, path, radius, sides, **look):
         super().tube(slot, path, radius, max(6, round(sides * self.fineness)), **look)
 
-    def add(self, points, normal, along, start, scale=1, marks=None):
-        super().add([p + self.shift for p in points], normal, along, start, scale, marks)
+    def add(self, points, normal, along, start, scale=1, marks=None, laid=None):
+        super().add([p + self.shift for p in points], normal, along, start, scale, marks, laid)
 
-    def beam(self, slot, low, high, axis, start=(0, 0)):
-        """A straight profile with chamfered edges and closed ends. low, high = opposite corners of its box; axis = 0, 1 or 2: along X, Y or Z."""
+    def beam(self, slot, low, high, axis, seam):
+        """A straight profile with chamfered edges and closed ends. low, high = opposite corners of its box; axis = 0, 1 or 2: along X, Y or Z.
+        seam = the side, as a direction, near which the image begins and ends."""
         self.slot = slot
         low, high = Vector(low), Vector(high)
         one, two = [i for i in range(3) if i != axis]
@@ -66,12 +72,14 @@ class Fixture(Lamp):
             return Vector(p)
 
         middle = (low + high) / 2
-        for p, q in zip(outline, outline[1:] + outline[:1]):
-            corners = [at(p, low[axis]), at(q, low[axis]), at(q, high[axis]), at(p, high[axis])]
-            out = sum(corners, Vector()) / 4 - middle
-            self.add(corners, out - along * out.dot(along), along, start, marks=[EDGE] * 4)
+        first = max(range(8), key=lambda i: (at(outline[i], 0) - middle).dot(seam))
+        outline = outline[first:] + outline[:first]
+        rows = [[at(p, low[axis]), at(p, high[axis])] for p in outline + outline[:1]]
+        normals = [(q[0] - p[0]).cross(along).normalized() * (-1 if axis == 1 else 1) for p, q in zip(rows, rows[1:])]
+        # Where the image begins follows from the place, so that profiles beside each other don't look the same.
+        self.strip(rows, normals, along, (outline[0][0] + 1.7 * outline[0][1], 0), [[EDGE] * 2] * 9)
         for end, outward in ((low[axis], -along), (high[axis], along)):
-            self.add([at(p, end) for p in outline], outward, X if axis else Y, start, marks=[EDGE] * 8)
+            self.add([at(p, end) for p in outline], outward, X if axis else Y, (0, 0), marks=[EDGE] * 8)
 
     def glass(self, low, high, axis, place):
         """A flat pane without edges, across X (axis 0) or Y (axis 1). low, high = its corners along the wall and up; place = its middle on the axis.
@@ -97,24 +105,35 @@ class Fixture(Lamp):
 
     def basin(self, slot, rings):
         """A closed part of rings around Z, from the middle of its underside outward, up and into the middle of its inside.
-        rings = for each its points, counterclockwise from above and equally many, and its mark."""
+        rings = for each its points, counterclockwise from above and equally many, and its mark.
+        One image goes around the outside and meets itself, so it is a little wider or narrower than it should be. Another lies on everything that is seen
+        from above. It is stretched away from the middle, by as much as slopes are longer than they look from there, so it has no seam at all."""
         self.slot = slot
         first = max((points for points, _ in rings), key=lambda points: max(p.x for p in points))
         run = [0.]
         for p, q in zip(first, first[1:] + first[:1]):
             run.append(run[-1] + math.hypot(q.x - p.x, q.y - p.y))
-        flat = lambda outward: lambda p, i: self.above(p, outward, X, (0, 0))
-        self.face(rings[0][0], -Z, [rings[0][1]] * len(first), flat(-Z))
-        for (low, below), (high, over) in zip(rings, rings[1:]):
+        run = [r * max(1, round(run[-1])) / run[-1] for r in run]
+        # How far each ring is from the middle, straight and over the surface.
+        far = [max(p.x for p in points) for points, _ in rings]
+        over_it = [far[-1]]
+        for n in range(len(rings) - 2, -1, -1):
+            over_it.insert(0, over_it[0] + math.hypot(far[n] - far[n + 1], rings[n][0][0].z - rings[n + 1][0][0].z))
+        rim = max(range(len(rings)), key=lambda n: (round(rings[n][0][0].z, 6), far[n]))
+        even = math.sqrt(far[rim] / over_it[rim])  # so the image is as much too large outside as it is too small in the middle
+        flat = lambda n: lambda p: self.above(p * (over_it[n] / far[n] * even), Z, X, (0, 0))
+        self.face(rings[0][0], -Z, [rings[0][1]] * len(first), lambda p, i: self.above(p, -Z, X, (0, 0)))
+        is_above = False
+        for n, ((low, below), (high, over)) in enumerate(zip(rings, rings[1:])):
             for i in range(len(low)):
                 j = (i + 1) % len(low)
                 corners = [low[i], low[j], high[j], high[i]]
                 # Rings go counterclockwise, so outward is to the right of the way around, whatever way the part goes from ring to ring.
                 normal = (low[j] - low[i] + high[j] - high[i]).cross(high[i] - low[i] + high[j] - low[j]).normalized()
-                turn = 1 if normal.dot(low[i] + low[j]) > 0 else -1  # inside the basin, the image runs the other way around, or it would be mirrored
-                places = [(turn * run[k], corners[n].z) for n, k in ((0, i), (1, i + 1), (2, i + 1), (3, i))]
-                self.face(corners, normal, [below, below, over, over], flat(Z if normal.z > 0 else -Z) if abs(normal.z) > .5 else lambda p, k: places[k])
-        self.face(rings[-1][0], Z, [rings[-1][1]] * len(first), flat(Z))
+                is_above = is_above or normal.z > .4  # from the broken edge of the rim on
+                places = [flat(m)(p) for m, p in zip((n, n, n + 1, n + 1), corners)] if is_above else [(run[k], p.z) for k, p in zip((i, i + 1, i + 1, i), corners)]
+                self.face(corners, normal, [below, below, over, over], lambda p, k: places[k])
+        self.face(rings[-1][0], Z, [rings[-1][1]] * len(first), lambda p, i: flat(-1)(p))
 
 
 class Way:
@@ -191,9 +210,9 @@ def tray(shape, half, top, sides=SIDES):
 def ladder(shape, slot, y0, y1, top):
     """What carries the shower where there is no wall behind it: two bars that stand on the rim, and two across for the shower's own rail."""
     for side in (-1, 1):
-        shape.beam(slot, (side * TAP_FEET - LADDER / 2, y0, 0), (side * TAP_FEET + LADDER / 2, y1, top), 2)
+        shape.beam(slot, (side * TAP_FEET - LADDER / 2, y0, 0), (side * TAP_FEET + LADDER / 2, y1, top), 2, -Y)
     for z in RAIL_FEET:
-        shape.beam(slot, (-TAP_FEET, y0 + .0025, z - LADDER / 2), (TAP_FEET, y1 - .0005, z + LADDER / 2), 0)
+        shape.beam(slot, (-TAP_FEET, y0 + .0025, z - LADDER / 2), (TAP_FEET, y1 - .0005, z + LADDER / 2), 0, -Y)
 
 
 def bend(points, steps):
@@ -207,40 +226,64 @@ def bend(points, steps):
     return way
 
 
+def evenly(way, steps):
+    """The same way in so many straight parts. They are short where it bends much and long where it hardly does, so that no corner stands out."""
+    parts = [b - a for a, b in zip(way, way[1:])]
+    turns = [0., *(a.angle(b) for a, b in zip(parts, parts[1:]))]
+    far, turned = sum(part.length for part in parts), sum(turns)
+    run = [0.]
+    for part, turn in zip(parts, turns):
+        run.append(run[-1] + part.length / far * LONG_PARTS + turn / turned)
+    points, n = [way[0]], 0
+    for i in range(1, steps):
+        at = run[-1] * i / steps
+        while run[n + 1] < at:
+            n += 1
+        points.append(way[n].lerp(way[n + 1], (at - run[n]) / (run[n + 1] - run[n])))
+    return [*points, way[-1]]
+
+
+FITTINGS = 'fittings'  # name of the slot of what is more than plain chrome: hose, face of a shower head, marks on the tap
+
+
 def shower_set(shape, slot, back, widest=.031, holder=1.57, feet=RAIL_FEET):
     """What hangs on something flat at Y = back: a tap, a rail with a hand shower in its holder, and the hose between them. widest = radius of its feet;
     holder, feet = heights on the rail."""
     tap, rail = back + .065, back + .055
     # The tap: a bar with a knob at each end, on two round plates.
     shape.lathe(slot, [(0, -.135, NONE), (.021, -.135, EDGE), (.0235, -.132, EDGE), (.0235, -.092, EDGE), (.0185, -.088, CORNER), (.0185, .088, CORNER), (.0235, .092, EDGE),
-                       (.0235, .132, EDGE), (.021, .135, EDGE), (0, .135, NONE)], 16, Vector((0, tap, .95)), X)
+                       (.0235, .132, EDGE), (.021, .135, EDGE), (0, .135, NONE)], 16, Vector((0, tap, .95)), X, seam=-Y,
+                places={2: (FITTINGS, KNOBS[1]), 6: (FITTINGS, KNOBS[0])})  # hot is on the left of who looks at it
     for side in (-1, 1):
         r = widest - .0005
         shape.lathe(slot, [(0, 0, NONE), (r, 0, CORNER), (r, .006, EDGE), (max(.013, r - .005), .011, EDGE), (.0125, .013, CORNER), (.0125, .06, NONE), (0, .06, NONE)], 16,
-                    Vector((side * TAP_FEET, back, .95)), Y, flat=True)
+                    Vector((side * TAP_FEET, back, .95)), Y, flat=True, seam=-Y - Z)
     # The rail, with two feet on the wall.
-    shape.lathe(slot, [(0, 1.06, NONE), (.0085, 1.06, EDGE), (.0095, 1.063, EDGE), (.0095, feet[1] + .027, EDGE), (.0085, feet[1] + .03, EDGE), (0, feet[1] + .03, NONE)], 12, Y * rail)
+    shape.lathe(slot, [(0, 1.06, NONE), (.0085, 1.06, EDGE), (.0095, 1.063, EDGE), (.0095, feet[1] + .027, EDGE), (.0085, feet[1] + .03, EDGE), (0, feet[1] + .03, NONE)], 12, Y * rail, seam=-Y)
     r = min(.019, widest - .0005)
     for z in feet:
         shape.lathe(slot, [(0, 0, NONE), (r, 0, CORNER), (r, .005, EDGE), (r - .003, .008, EDGE), (.0105, .01, CORNER), (.0105, .066, EDGE), (.0085, .068, EDGE), (0, .068, NONE)], 12,
-                    Vector((0, back, z)), Y, flat=True)
-    # The holder: a sleeve on the rail, and a ring around the handle.
+                    Vector((0, back, z)), Y, flat=True, seam=-Y - Z)
+    # The holder: a sleeve on the rail, a ring around the handle, and a short neck between them, whose ends are inside both.
     lean = Vector((0, .14, 1)).normalized()
     grip = Vector((0, rail + .038, holder))
-    shape.lathe(slot, [(0, -.024, NONE), (.015, -.024, EDGE), (.0165, -.022, EDGE), (.0165, .022, EDGE), (.015, .024, EDGE), (0, .024, NONE)], 14, Vector((0, rail, holder)))
-    shape.lathe(slot, [(0, -.017, NONE), (.014, -.017, EDGE), (.0165, -.014, EDGE), (.0175, .016, EDGE), (.016, .018, EDGE), (0, .018, NONE)], 14, grip, lean)
+    shape.lathe(slot, [(0, -.024, NONE), (.015, -.024, EDGE), (.0165, -.022, EDGE), (.0165, .022, EDGE), (.015, .024, EDGE), (0, .024, NONE)], 14, Vector((0, rail, holder)), seam=-Y)
+    shape.lathe(slot, [(0, -.017, NONE), (.014, -.017, EDGE), (.0165, -.014, EDGE), (.0175, .016, EDGE), (.016, .018, EDGE), (0, .018, NONE)], 14, grip, lean, seam=-Y)
+    shape.lathe(slot, [(0, .01, NONE), (.011, .01, CORNER), (.011, .028, CORNER), (0, .028, NONE)], 12, Vector((0, rail, holder)), Y, seam=-Z)
     # The hand shower: a handle that bends forward, and a round head that looks down and forward.
     foot, neck = grip - lean * .075, grip + lean * .13
     face = Vector((0, -.5, .866)).normalized()
     head = Vector((0, neck.y + .062, neck.z + .035))
-    shape.tube(slot, [foot, *bend([neck, neck + lean * .03, head - Y * .045 + Z * .004, head - Y * .012 + Z * .004], 4)], .0105, 10)
+    shape.tube(slot, [foot, *bend([neck, neck + lean * .03, head - Y * .045 + Z * .004, head - Y * .012 + Z * .004], 4)], .0105, 10, seam=-Y)
     shape.lathe(slot, [(0, -.014, NONE), (.039, -.014, EDGE), (.041, -.0115, CORNER), (.047, -.0115, EDGE), (.052, -.006, EDGE), (.05, .002, NONE), (.034, .011, NONE), (.016, .016, NONE),
-                       (0, .016, NONE)], 20, head, face, flat=True)
+                       (0, .016, NONE)], 20, head, face, flat=True, cut=5,  # behind its widest place, seen from the front
+                places={0: (FITTINGS, FACE)})
     # The hose hangs in a plane, from below the tap to the foot of the handle.
-    shape.lathe(slot, [(0, -.034, NONE), (.0095, -.034, EDGE), (.0095, -.01, NONE), (0, -.01, NONE)], 10, Vector((0, tap, .95)))
+    shape.lathe(slot, [(0, -.034, NONE), (.0095, -.034, EDGE), (.0095, -.01, NONE), (0, -.01, NONE)], 10, Vector((0, tap, .95)), seam=-Y)
     start = Vector((0, tap, .92))
     lies = lambda x, z: Vector((x, start.y + (foot.y - start.y) * (z - start.z) / (foot.z - start.z), z))
-    shape.tube(slot, bend([start, lies(0, .66), lies(.165, .6), lies(.17, .86), lies(.175, 1.12), lies(-.012, 1.2), foot + lean * .004], round(11 * shape.fineness)), .0065, 7)
+    way = bend([start, lies(0, .66), lies(.165, .6), lies(.17, .86), lies(.175, 1.12), lies(-.012, 1.2), foot + lean * .004], 40)
+    shape.tube(FITTINGS, evenly(way, round(25 * shape.fineness)), HOSE_RADIUS, 7, seam=-Y, start=HOSE)
 
 
 def screen(shape, low, high, walls, has_shower=True):
@@ -250,7 +293,13 @@ def screen(shape, low, high, walls, has_shower=True):
     front = high.y - .02  # of the posts; only the handle reaches further
     foot, head = .03, .042  # heights of the rails
     up, down, inset, thin = foot - GLASS_INSET, top - head + GLASS_INSET, GLASS_INSET, .0005
-    chrome = lambda a, b, axis: shape.beam('frame', a, b, axis)
+
+    def chrome(a, b, axis):
+        """A profile whose seam is toward a wall, or else toward the inside. That of a rail is below or, above the eyes, on top."""
+        x, y, z = (Vector(a) + Vector(b)) / 2
+        is_left, is_back = x < (left + right) / 2, y < (back + front) / 2
+        inward = X * (1 if is_left else -1) * (-1 if ('left' if is_left else 'right') in walls else 1) + Y * (1 if is_back and 'back' not in walls else -1)
+        shape.beam('frame', a, b, axis, inward if axis == 2 else Z * (-2 if z < top / 2 else 2) + inward)
     y = front - POST  # behind the front
 
     # Each side that is glass: its post at the front corner, its rails and pane, and a post at the back, thin where it stands on a wall.
@@ -299,12 +348,12 @@ def screen(shape, low, high, walls, has_shower=True):
     chrome((middle + .014, outer - .005, ends[0]), (middle + .03, outer + .005, ends[1]), 2)
     # A bar to pull, and a knob inside.
     grip, r = x0 + .061, .007
-    shape.lathe('frame', [(0, .9, NONE), (r - .0015, .9, EDGE), (r, .9015, EDGE), (r, 1.1185, EDGE), (r - .0015, 1.12, EDGE), (0, 1.12, NONE)], 12, Vector((grip, high.y - r, 0)))
+    shape.lathe('frame', [(0, .9, NONE), (r - .0015, .9, EDGE), (r, .9015, EDGE), (r, 1.1185, EDGE), (r - .0015, 1.12, EDGE), (0, 1.12, NONE)], 12, Vector((grip, high.y - r, 0)), seam=-Y)
     for z in (.93, 1.09):
         shape.lathe('frame', [(0, 0, NONE), (.008, 0, CORNER), (.008, .002, EDGE), (.005, .0035, CORNER), (.005, high.y - r - outer - .002, NONE), (0, high.y - r - outer - .002, NONE)], 10,
-                    Vector((grip, outer + .002, z)), Y, flat=True)
+                    Vector((grip, outer + .002, z)), Y, flat=True, seam=-Y - Z)
     shape.lathe('frame', [(0, 0, NONE), (.008, 0, CORNER), (.008, .004, CORNER), (.012, .007, EDGE), (.012, .013, EDGE), (.01, .015, EDGE), (0, .015, NONE)], 12,
-                Vector((grip, outer - .002, 1.01)), -Y, flat=True)
+                Vector((grip, outer - .002, 1.01)), -Y, flat=True, seam=Y - Z)
 
     if not has_shower:
         return
@@ -361,7 +410,7 @@ def cloth(shape, way, first, last, begin, end):
         s = max((begin + (end - begin) * (n + i / 40) / count for i in range(41)), key=fold)
         place, outward = way.place(s, first, last)
         place += outward * FOLD_DEPTH * .5 * fold(s)
-        shape.lathe('rail', [(0, CLOTH_TOP - .008, NONE), (.0035, CLOTH_TOP - .008, EDGE), (.0035, RAIL_TOP - RAIL + .003, EDGE), (0, RAIL_TOP - RAIL + .003, NONE)], 6, place)
+        shape.lathe('rail', [(0, CLOTH_TOP - .008, NONE), (.0035, CLOTH_TOP - .008, EDGE), (.0035, RAIL_TOP - RAIL + .003, EDGE), (0, RAIL_TOP - RAIL + .003, NONE)], 6, place, seam=-outward)
 
 
 def curtain(shape, low, high, walls):
@@ -376,10 +425,10 @@ def curtain(shape, low, high, walls):
         for n in range(first, last if walls else last):
             stops |= {n * rail.step + rail.straight + math.pi * rail.radius / 2 * i / 6 for i in range(7)}
         path = [rail.place(s, first, last)[0] + Z * RAIL_TOP for s in sorted(stops)]
-        shape.tube('rail', path, RAIL, 10, is_loop=not walls)
+        shape.tube('rail', path, RAIL, 10, is_loop=not walls, seam=Z)
         for at, inward in ((path[0], path[1] - path[0]), (path[-1], path[-2] - path[-1])) if walls else ():
             r = min(high.z - RAIL_TOP, edge - RAIL_AT) - .0005
-            shape.lathe('rail', [(0, 0, NONE), (r, 0, CORNER), (r, .005, EDGE), (r - .002, .007, EDGE), (RAIL - .001, .0075, CORNER), (0, .0075, NONE)], 12, at, inward.normalized(), flat=True)
+            shape.lathe('rail', [(0, 0, NONE), (r, 0, CORNER), (r, .005, EDGE), (r - .002, .007, EDGE), (RAIL - .001, .0075, CORNER), (0, .0075, NONE)], 12, at, inward.normalized(), flat=True, seam=-inward.normalized())
         # The curtain, with a gap at the front, and one at the back for what carries the shower.
         inside = .0008  # from a wall
         after = lambda n: (n + 1) * folds.step - math.pi * folds.radius / 4 if n < last else None  # in the corner behind side n
@@ -405,25 +454,28 @@ def curtain(shape, low, high, walls):
         for side in (-1, 1):
             corner = lambda reach, z: Vector((side * reach, reach, z))
             on_rail = RAIL_AT - RAIL_TURN * (1 - math.sqrt(.5))
-            shape.tube('rail', [corner(.371, .004), *bend([corner(.371, 1.84), corner(.371, 1.868), corner(.369, RAIL_TOP), corner(on_rail, RAIL_TOP)], 4)], .0075, 8)
-            shape.lathe('rail', [(0, 0, NONE), (.0125, 0, CORNER), (.0125, .004, EDGE), (.0105, .006, EDGE), (0, .006, NONE)], 12, corner(.371, 0), flat=True)
+            shape.tube('rail', [corner(.371, .004), *bend([corner(.371, 1.84), corner(.371, 1.868), corner(.369, RAIL_TOP), corner(on_rail, RAIL_TOP)], 4)], .0075, 8, seam=corner(-1, 0))
+            shape.lathe('rail', [(0, 0, NONE), (.0125, 0, CORNER), (.0125, .004, EDGE), (.0105, .006, EDGE), (0, .006, NONE)], 12, corner(.371, 0), flat=True, seam=-Z)
 
 
 def cabin(shape, low, high):
-    """A tray, glass all around with a door in front, a column at the back that carries the shower, and a roof with a second shower head."""
-    edge, rim, roof, corners = high.x, .15, .08, 4
-    tray(shape, edge, rim, corners)
-    shape.basin('body', [square(*place, sides=corners) for place in ((edge - .035, .04, high.z - roof), (edge - .004, .046, high.z - roof, EDGE), (edge, .05, high.z - roof + .004, EDGE),
-                                                                      (edge, .05, high.z - .012, EDGE), (edge - .0035, .0465, high.z - .0035, EDGE), (edge - .012, .038, high.z, EDGE), (edge - .03, .03, high.z))])
+    """A tray, glass all around with a door in front, and a column at the back that carries the shower and a second shower head. Open at the top."""
+    rim = .15
+    tray(shape, high.x, rim, 4)
     shape.shift = Z * rim
-    back, top = low.y + .01, high.z - roof - rim
+    back, top = low.y + .01, high.z - rim
     screen(shape, Vector((low.x + .01, back, 0)), Vector((high.x - .01, high.y, top)), set(), False)
     front = back + POST + .03
     shape.fineness = .7
-    shape.beam('body', (-.095, back + POST - .002, -.001), (.095, front, top + .001), 2)
+    shape.beam('body', (-.095, back + POST - .002, -.001), (.095, front, top - .001), 2, -Y)
     shower_set(shape, 'frame', front, holder=1.36, feet=(1.09, 1.56))
-    shape.lathe('frame', [(0, top - .062, NONE), (.082, top - .062, EDGE), (.09, top - .056, EDGE), (.09, top - .052, EDGE), (.083, top - .047, NONE), (.02, top - .041, CORNER), (.012, top - .036, NONE),
-                          (.012, top + .001, NONE), (0, top + .001, NONE)], 24, Vector((0, -.27, 0)), flat=True)
+    # The second shower head, flat and round, on a pipe that comes out of the column and bends down.
+    pipe, face, y = top - .07, top - .15, -.27
+    shape.lathe('frame', [(0, 0, NONE), (.025, 0, CORNER), (.025, .005, EDGE), (.022, .008, EDGE), (.009, .01, CORNER), (0, .01, NONE)], 16, Vector((0, front, pipe)), Y, flat=True, seam=-Y)
+    shape.tube('frame', [Vector((0, front + .002, pipe)), *bend([Vector((0, y - .045, pipe)), Vector((0, y - .02, pipe)), Vector((0, y, pipe - .02)), Vector((0, y, pipe - .045))], 6)], .009, 14, seam=-Z)
+    shape.lathe('frame', [(0, face, NONE), (.082, face, EDGE), (.09, face + .006, EDGE), (.09, face + .01, EDGE), (.083, face + .015, NONE), (.02, face + .021, CORNER), (.013, face + .026, EDGE),
+                          (.013, face + .04, EDGE), (0, face + .04, NONE)], 24, Vector((0, y, 0)), flat=True, cut=3,  # above its edge
+                places={0: (FITTINGS, FACE)})
     shape.shift = Vector()
 
 

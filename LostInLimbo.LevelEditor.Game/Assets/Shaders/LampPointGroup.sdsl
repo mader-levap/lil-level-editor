@@ -10,6 +10,9 @@ shader LampPointGroup<int TMaxLightCount> : LightPointGroup<TMaxLightCount>, Lam
 
         // Direction of the left edge of the picture of each lamp's shade (XYZ, length 1), and its place + 1 (W). 0 for a lamp without a shade.
         float4 LampShade[TMaxLightCount];
+
+        // Color of the light that a damaged shade still lets through (RGB), compared to an undamaged one.
+        float4 ShadeTint[TMaxLightCount];
     }
 
     static const float InverseHalfTurn = 0.318309886f;
@@ -30,7 +33,9 @@ shader LampPointGroup<int TMaxLightCount> : LightPointGroup<TMaxLightCount>, Lam
             // Around the lamp from the left edge toward the Y axis of the model, which is opposite to down x side.
             float3 toSurface = -streams.lightDirectionWS;
             float around = atan2(dot(toSurface, cross(shade.xyz, profile.xyz)), dot(toSurface, shade.xyz)) * InverseHalfTurn * 0.5f;
-            streams.lightColor *= ReadPicture(around, angle, shade.w - 1.0f);
+            // Light from the open ends of the shade isn't dimmed by dirt on it.
+            float4 picture = ReadPicture(around, angle, shade.w - 1.0f);
+            streams.lightColor *= picture.rgb * lerp(ShadeTint[lightIndex].rgb, 1.0f, picture.a);
         }
     }
 };

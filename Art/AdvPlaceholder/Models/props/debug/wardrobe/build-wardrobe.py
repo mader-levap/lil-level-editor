@@ -6,10 +6,13 @@ Usage, from the root of the editor repository:
   blender --background Art/AdvPlaceholder/Models/props/debug/wardrobe/wardrobe.blend --python-exit-code 1 --python Art/AdvPlaceholder/Models/props/debug/wardrobe/build-wardrobe.py
 Then export it: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- export props/debug/wardrobe
 """
-import bpy, math, os
+import bpy, math, os, sys
 from mathutils import Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *['..'] * 6))
+sys.path.insert(0, os.path.join(ROOT, 'Art/Common'))
+from box_layout import wrap, wrap_rings
+
 WOOD = os.path.join(ROOT, 'LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Materials/wood/plain/plain')
 METAL = os.path.join(ROOT, 'LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Materials/metal/plain/plain')
 WOOD_COLOR, METAL_COLOR = '784C2A', 'C8A03C'  # of debug.mat.wardrobe and debug.mat.wardrobe.knob; only for the look in Blender
@@ -46,24 +49,14 @@ for old in list(model.objects):
 for old in [m for m in bpy.data.meshes if m.users == 0]:
     bpy.data.meshes.remove(old)
 for number, (name, points, faces) in enumerate(parts):
-    size = [max(p[i] for p in points) - min(p[i] for p in points) for i in range(3)]
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(points, [], faces)
     mesh.update()
     mesh.materials.append(knobs if name.startswith('knob') else body)
-    layer = mesh.uv_layers.new(name='UVMap').data
-    for polygon in mesh.polygons:
-        # 1 unit = 1 m. The grain or the brush marks (V) run along the longer side of the part, on knobs up, and no face is mirrored.
-        normal, middle = polygon.normal.copy(), polygon.center.copy()
-        flat = max(range(3), key=lambda i: abs(normal[i]))
-        axis = max((i for i in range(3) if i != flat), key=lambda i: size[i])
-        along = Vector(float(i == axis) for i in range(3))
-        along = (along - normal * along.dot(normal)).normalized()
-        across = along.cross(normal)
-        start = Vector(((number * 37 + polygon.index * 53) % 128 / 128, (number * 71 + polygon.index * 29) % 128 / 128))  # each face shows another place
-        for loop in polygon.loop_indices:
-            corner = mesh.vertices[mesh.loops[loop].vertex_index].co - middle
-            layer[loop].uv = (corner.dot(across) + start.x, corner.dot(along) + start.y)
+    if name.startswith('knob'):
+        wrap_rings(mesh, [list(range(KNOB_SIDES)), list(range(KNOB_SIDES, 2 * KNOB_SIDES))], number, Vector((0, 0, -1)), Vector((0, 0, 1)))
+    else:
+        wrap(mesh, number)  # the grain runs along each part, and the image goes around it
     assert not mesh.validate()
     model.objects.link(bpy.data.objects.new(name, mesh))
 

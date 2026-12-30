@@ -49,6 +49,7 @@ lil-level-editor/
 │     ├ LevelReal/                        - Level realization: turns the generated world into entities.
 │     │  ├ General/                       - The service: syncing, partial redraws, debug overlay, camera framing, choice of realizer.
 │     │  ├ Conversion/                    - Level data to Stride coordinates and layouts; no graphics device needed.
+│     │  ├ Objects/                       - Pieces that are more than something to look at: leaves of doors and windows that open, and lamps whose light follows the damage of their shade.
 │     │  ├ Realizers/                     - What each piece looks like, one folder per realizer; LevelRealizers lists them (the first that draws the level's catalog is the default).
 │     │  └ Shell/                         - Shared meshes, materials, textures and instance buffers, and models that are Stride assets.
 │     ├ Lighting/                         - What surrounds and lights the level (scene lighting), and the lamps' shadows and light profiles with a fixed number of places in the shaders (`Lamps/`), the sun's shadows (`Sun/`), and the sky's light that comes in through windows only (`Sky/`); all added to the compositor from code.
@@ -284,7 +285,7 @@ Developing endpoints (what a tool does for its caller belongs in the tool's desc
 - Read and check all parameters before changing anything, so that a refused request changes nothing.
 - UI for something a tool can change must follow the change, for example by reading the service every frame as the view toolbar does.
 - A new kind of map object with a place belongs in `MapObjectBounds`, or `camera/frame` cannot show it.
-- A new kind of piece belongs in `PieceBoxes`, or `camera/views` looks through it.
+- A new kind of piece belongs in `PieceBoxes`, or `camera/views` looks through it. It takes every door as closed.
 - Anything that ends the endpoint, like `editor/quit`, answers with an `InspectLastAnswer`: its work runs only after the answer was sent and the client had time to read it.
 
 ### Crashes

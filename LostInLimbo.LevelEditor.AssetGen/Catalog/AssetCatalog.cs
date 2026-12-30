@@ -159,7 +159,7 @@ public sealed class AssetCatalog
       foreach (string problem in MaterialNumbers.Read(_materials[key]).Problems.Concat(MaterialLight.Read(_materials[key]).Problems)) yield return $"materials/{key}: {problem}";
     foreach ((AssetLocation location, IReadOnlyList<string> keys) in SharedMaterials)
       if (keys.Select(key => MaterialNumbers.Read(_materials[key]).Numbers).Distinct().Count() > 1)
-        yield return $"{string.Join(", ", keys)} name the same material \"{location.Id}\", but have different numbers for {MaterialNumbers.OpacityParameter}, {MaterialNumbers.RoughnessParameter}, {MaterialNumbers.FrostParameter}, {MaterialNumbers.GlowParameter} or {MaterialNumbers.MetalParameter}.";
+        yield return $"{string.Join(", ", keys)} name the same material \"{location.Id}\", but have different numbers for {MaterialNumbers.OpacityParameter}, {MaterialNumbers.RoughnessParameter}, {MaterialNumbers.FrostParameter}, {MaterialNumbers.GlowParameter}, {MaterialNumbers.MetalParameter} or {MaterialNumbers.RepeatParameter}.";
   }
 
   /// <summary>

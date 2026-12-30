@@ -135,6 +135,26 @@ public class AssetCatalogTests
     }
   }
 
+  /// <summary>The images of a material have to cover something, and at most 1 m.</summary>
+  /// <param name="text">Value of the parameter.</param>
+  /// <param name="repeat">What is read; null for none.</param>
+  /// <param name="problem">Part of the only problem; null for none.</param>
+  [Theory]
+  [InlineData("0.25", 0.25f, null)]
+  [InlineData("1", 1f, null)]
+  [InlineData("0", null, "the repeat is 0")]
+  [InlineData("2", null, "the repeat \"2\"")]
+  public void WrongRepeat_IsTold(string text, float? repeat, string? problem)
+  {
+    // Arrange, Act
+    var catalog = new AssetCatalog(TestCatalogs.Theme, TestCatalogs.Data(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).With((MaterialNumbers.RepeatParameter, text)));
+
+    // Assert
+    Assert.Equal(repeat, Assert.Single(catalog.Brief(TestCatalogs.Chair).Slots).Numbers.Repeat);
+    if (problem == null) Assert.Empty(catalog.Problems);
+    else Assert.Contains(problem, Assert.Single(catalog.Problems));
+  }
+
   /// <summary>Frost has to be a number from 0 to 1, and only makes sense for something transparent.</summary>
   /// <param name="opacity">Opacity; null for none.</param>
   /// <param name="frost">Frost.</param>

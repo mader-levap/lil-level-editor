@@ -1,0 +1,6 @@
+!Texture
+Id: 176fb8ed-9fde-41dd-967c-6c7e85f783a7
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/fittings/fittings_roughness.png
+Type: !GrayscaleTextureType {}

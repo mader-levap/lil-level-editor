@@ -40,6 +40,7 @@ RootAssets:
     - 161426ab-5a20-4a30-be90-cd17dd773bbb:Game/Home/Models/doors/home/leaf/leaf
     - 170e7425-ee22-4ee4-86fc-3255b199b769:Game/Home/Models/windows/home/narrow_handle/narrow_handle
     - 18dcd3e6-450f-4fdd-a433-56929c320168:Game/Home/Geometry/Lino/LinoSpeckled
+    - 18f33a25-f5ef-4ae4-9783-898b946d1d66:Game/Wear/chrome/chrome_mask
     - 19e5e036-b799-4bbc-8bcc-ba55e33b011f:Game/AdvPlaceholder/Geometry/Roof_R
     - 1b142e74-5483-4422-8538-dd6636c85e20:Game/AdvPlaceholder/Geometry/DoorWood_N
     - 1b587d24-fced-4ef4-af43-62fd45cc5386:Game/Home/Geometry/Tile/TileSoviet_S
@@ -128,6 +129,7 @@ RootAssets:
     - 59213062-07a3-4065-832b-b1907a91047a:Game/AdvPlaceholder/Geometry/SmoothMetal_R
     - 5a1a2e33-4dec-4103-b699-dbd5c32d5091:Game/AdvPlaceholder/Geometry/Ceiling_S
     - 5a93504b-4975-4f03-ba28-ec99a3049342:Game/Home/Materials/wood/painted/painted
+    - 5b0b47c3-54b0-4ade-8211-317abe64453c:Game/Wear/chrome/chrome_color
     - 5b6d5cbd-73eb-4005-8a25-202414be721e:Game/AdvPlaceholder/Models/windows/debug/right/right
     - 5bfd2389-9afb-4537-ae10-784bf3709152:Game/Wear/roof/roof_normal
     - 5d086952-3641-4ae8-971b-6375b1665af7:Game/Home/Models/doors/home/frame/frame
@@ -160,6 +162,7 @@ RootAssets:
     - 758f59bc-b6c5-4281-89ab-3a1afa43c8eb:Game/Home/Models/props/home/shower_curtain_back_left/shower_curtain_back_left
     - 75b07a2d-d954-4114-8184-b185f8989616:Game/AdvPlaceholder/Models/windows/debug/single/single
     - 76ccfcec-cb7f-4534-a471-5cad363b227d:Game/Home/Geometry/Lino/LinoParquet_N
+    - 78d00c81-49b8-4e6c-9edb-f149ea34f743:Game/Home/Materials/metal/fittings/fittings
     - 79a01a1b-bf3c-4efe-a1bb-a1e4723e01e8:Game/AdvPlaceholder/Geometry/DoorWood_S
     - 79ee1b70-8424-41ba-a1fe-e15b31e44153:Game/Home/Geometry/Plaster/PlasterTextured_AO
     - 7bf4a6cb-41c4-4aba-a202-c6f4ea032050:Game/Home/Geometry/Tile/TileChecker_AO
@@ -255,6 +258,7 @@ RootAssets:
     - cfb9fe92-53ee-4662-bdd8-8a164126c8b8:Game/AdvPlaceholder/Materials/wood/door_panel/door_panel
     - cff6342e-dc5a-4a94-af8c-7af1387ae69f:Game/Home/Models/props/home/shower_screen_back/shower_screen_back
     - d08d10ff-a428-409a-995a-a29da0bb010f:Game/Home/Models/windows/home/narrow/narrow
+    - d0ff5935-9dd3-4370-b26e-7199b491643f:Game/Wear/chrome/chrome_normal
     - d1abcf7d-4777-45c2-9b2f-407e8cd3a850:Game/AdvPlaceholder/Models/props/debug/lamps/wall/wall
     - d1ad266f-45b1-471b-916d-0327bb621c96:Game/Wear/concrete_flat/concrete_flat_normal
     - d1c2f100-9ef3-4039-b9da-46e35be786c9:Game/Home/Models/props/home/shower_screen/shower_screen

@@ -1,0 +1,7 @@
+!Texture
+Id: d0ff5935-9dd3-4370-b26e-7199b491643f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/chrome/chrome_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

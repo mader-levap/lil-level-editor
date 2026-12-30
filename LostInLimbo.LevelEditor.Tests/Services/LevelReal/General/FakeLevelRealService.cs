@@ -1,5 +1,6 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
+using LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 using LostInLimbo.LevelGen.Data.Result;
 using Stride.Core.Mathematics;
 
@@ -31,6 +32,15 @@ internal sealed class FakeLevelRealService : ILevelRealService
 
   /// <inheritdoc />
   public LevelWear Wear { get; set; } = LevelWear.None;
+
+  /// <inheritdoc />
+  public IReadOnlyList<Leaf> Leaves { get; set; } = [];
+
+  /// <summary>Leaf that is seen at a point; none by default.</summary>
+  public Func<Vector2, Leaf?> FindLeaf { get; set; } = _ => null;
+
+  /// <inheritdoc />
+  public Leaf? LeafAt(Vector2 point) => FindLeaf(point);
 
   /// <inheritdoc />
   public int? ShownHeightLimit => Heights?.Fit(HeightLimit);

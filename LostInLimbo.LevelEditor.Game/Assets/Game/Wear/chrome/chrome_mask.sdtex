@@ -1,0 +1,9 @@
+!Texture
+Id: 18f33a25-f5ef-4ae4-9783-898b946d1d66
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/chrome/chrome_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

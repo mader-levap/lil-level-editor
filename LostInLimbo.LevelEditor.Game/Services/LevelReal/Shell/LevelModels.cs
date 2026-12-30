@@ -124,13 +124,14 @@ public sealed class LevelModels(ContentManager content, WearMaterials wear) : IL
         return null;
       }
       ImageDescription description = image.Description;
-      if (description is not { Width: LampPicture.Width, Height: LampPicture.Height, Format: PixelFormat.R8G8B8A8_UNorm_SRgb })
+      // The asset compiler stores blue first when colors aren't multiplied by the opacity.
+      if (description is not { Width: LampPicture.Width, Height: LampPicture.Height, Format: PixelFormat.R8G8B8A8_UNorm_SRgb or PixelFormat.B8G8R8A8_UNorm_SRgb })
       {
         Log.Warning($"The picture of light {url} can't be used: it has {description.Width} x {description.Height} pixels of the format {description.Format}. "
-                    + $"It needs {LampPicture.Width} x {LampPicture.Height} of {PixelFormat.R8G8B8A8_UNorm_SRgb}.");
+                    + $"It needs {LampPicture.Width} x {LampPicture.Height} of {PixelFormat.R8G8B8A8_UNorm_SRgb} or {PixelFormat.B8G8R8A8_UNorm_SRgb}.");
         return null;
       }
-      LampPicture? picture = LampPicture.FromImage(image.GetPixelBuffer(0, 0).GetPixels<byte>());
+      LampPicture? picture = LampPicture.FromImage(image.GetPixelBuffer(0, 0).GetPixels<byte>(), description.Format == PixelFormat.B8G8R8A8_UNorm_SRgb);
       if (picture == null) Log.Warning($"The picture of light {url} can't be used: it is black.");
       return picture;
     }

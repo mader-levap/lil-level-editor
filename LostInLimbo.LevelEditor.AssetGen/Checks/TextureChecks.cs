@@ -10,7 +10,7 @@ namespace LostInLimbo.LevelEditor.AssetGen.Checks;
 
 /// <summary>
 /// Checks that the color images on a model are as large as the catalog wants them for its asset, or else about as fine as it wants
-/// them for all. Expects materials that show their images as they are, not repeated or scaled, as this tool makes them.
+/// them for all. Images of another size than 1 m (<see cref="MaterialNumbers.Repeat"/>) are as fine as they are on purpose.
 /// </summary>
 public static class TextureChecks
 {
@@ -38,7 +38,7 @@ public static class TextureChecks
           yield return Finding.Warning(subject,
             $"On \"{slot}\", {image.Name} has {image.Width} x {image.Height} pixels, but its longest side should have {size.Number} ({size.Source}).");
       }
-      else if (brief.TextureResolution is { } wanted && MeasureUnstretched(model, brief, slot, image) is { } found
+      else if (brief.TextureResolution is { } wanted && RepeatOf(brief, slot) == null && MeasureUnstretched(model, brief, slot, image) is { } found
         && (found > wanted.Number * Tolerance || found * Tolerance < wanted.Number))
         yield return Finding.Warning(subject, FormattableString.Invariant(
           $"On \"{slot}\", {image.Name} has {found:0} pixels per meter, but {wanted.Number} are wanted ({wanted.Source})."));
@@ -81,7 +81,15 @@ public static class TextureChecks
   /// <param name="image">Image on it.</param>
   /// <returns>Pixels per meter; null when they can't be told.</returns>
   private static double? MeasureUnstretched(GlbModel model, AssetBrief brief, string slot, ColorImage image) =>
-    brief.Stretch == nameof(EnThmAxes.None) ? Measure(model, slot, image) : null;
+    brief.Stretch == nameof(EnThmAxes.None) ? Measure(model, slot, image) / (RepeatOf(brief, slot) ?? 1f) : null;
+
+  /// <summary>
+  /// Tells how large the images of a slot are.
+  /// </summary>
+  /// <param name="brief">What the catalog says.</param>
+  /// <param name="slot">Name of the slot.</param>
+  /// <returns>Meters along each side; null for the usual size.</returns>
+  private static float? RepeatOf(AssetBrief brief, string slot) => brief.Slots.FirstOrDefault(entry => entry.Name == slot)?.Numbers.Repeat;
 
   /// <summary>
   /// Measures how many pixels of an image there are for a meter of a slot's surfaces.

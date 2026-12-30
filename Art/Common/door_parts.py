@@ -12,7 +12,9 @@ What a model is follows from its asset: an Opening is a frame, a Seam a threshol
 and .lining are what they say. A leaf with the slot "grille" is a plain board with a grille, any other has two panels. With the slot "glass", the
 first also has a small window, and the upper panel of the other is a pane. A handle with the slot
 "keyhole" has keyholes, any other a knob in front and a slotted disc at the back. A model whose box is at -X is a mirrored twin: only its shape is
-mirrored, never the images on it. Vertex colors are those of window_parts.py: red at edges, green in corners.
+mirrored, never the images on it. Images run on over the edges of everything that is one piece, and begin and end where nobody looks: levers toward the
+leaf, plates on it, and the leaf at the edge between its narrow side and its back. Only boards that meet have images of their own. Vertex colors are
+those of window_parts.py: red at edges, green in corners.
 """
 import math, os, sys
 
@@ -50,10 +52,11 @@ class Part(Mesh):
         super().__init__()
         self.slot, self.slots, self.round, self.side = slot, [], False, Vector((-1 if mirrored else 1, 1, 1))
 
-    def add(self, points, normal, along, start, scale=1, marks=None):
+    def add(self, points, normal, along, start, scale=1, marks=None, laid=None):
         """As in Mesh, for the slot that is set now. The coordinates on the image follow from the mirrored points, so they are never mirrored."""
         before = len(self.faces)
-        super().add([p * self.side for p in points], normal * self.side, along * self.side, start, scale, marks)
+        super().add([p * self.side for p in points], normal * self.side, along * self.side, start, scale, marks,
+                    laid and ([p * self.side for p in laid[0]], laid[1] * self.side))
         if len(self.faces) > before:
             self.slots.append(self.slot)
             if self.round:
@@ -72,27 +75,25 @@ class Part(Mesh):
                          marks=marks and [marks[i][k], marks[i][k + 1], marks[i + 1][k + 1], marks[i + 1][k]])
             run += width
 
-    def rod(self, start, along, first, second, radii, rings, offset):
-        """A round or oval bar with closed ends. first, second, radii = its section; rings = places along it as (distance, how much thinner)."""
+    def rod(self, start, along, first, second, radii, rings, offset, seam):
+        """A round or oval bar with closed ends. first, second, radii = its section; rings = places along it as (distance, how much thinner).
+        seam = the side, as a direction, where the image begins and ends."""
         a, b = radii
         angles = [2 * math.pi * i / TURNS for i in range(TURNS + 1)]
         # Equal turns of the surface, not of the angle, so an oval looks as round as a circle.
         size = [math.hypot(a * math.cos(t), b * math.sin(t)) for t in angles]
         rows = [[start + along * at + first * (math.cos(t) * (a * a / s - less)) + second * (math.sin(t) * (b * b / s - less)) for at, less in rings]
                 for t, s in zip(angles, size)]
-        middles = [(p + q) / 2 for p, q in zip(angles, angles[1:])]
         self.round = True
-        for k in range(len(rings) - 1):
-            lean = (rings[k + 1][1] - rings[k][1]) / (rings[k + 1][0] - rings[k][0])
-            normals = [first * math.cos(t) + second * math.sin(t) + along * lean for t in middles]
-            self.strip([row[k:k + 2] for row in rows], normals, along, offset)
+        self.loft([[row[k] for row in rows[:-1]] for k in range(len(rings))], along, offset, seam, has_ends=False)
         self.round = False
         for end, normal in ((0, -along), (-1, along)):
             self.add([row[end] for row in rows[:-1]], normal, first, offset)
 
     def plate(self, place, outward, outline, rim, thickness, offset, hole=None, depth=HOLE, bottom=None):
         """A flat piece that lies on the leaf. place = gives the point for (x, z, distance from the leaf). outline, hole = points around it, as (x, z),
-        starting at the top and symmetric to the middle between left and right. depth, bottom = of the hole: how deep it is, and its slot."""
+        starting at the top and symmetric to the middle between left and right. depth, bottom = of the hole: how deep it is, and its slot.
+        The image lies on its face and goes on around its edges."""
         outer = outline(0)
         rings = [[place(*p, 0) for p in outer], [place(*p, thickness - rim) for p in outer], [place(*p, thickness) for p in outline(rim)]]
         count = len(outer)
@@ -100,12 +101,13 @@ class Part(Mesh):
         out = [s.cross(outward) for s in side]
         center = sum(rings[0], Vector()) / count
         out = [(n if n.dot(p - center) > 0 else -n).normalized() for n, p in zip(out, rings[0])]
-        self.round = True
-        self.strip([[a, b] for a, b in zip(*(ring + ring[:1] for ring in rings[:2]))], out, outward, offset)
-        self.round = False
-        for i in range(count):
-            j = (i + 1) % count
-            self.add([rings[1][i], rings[1][j], rings[2][j], rings[2][i]], out[i] + outward, side[i], offset, marks=[EDGE] * 4)
+        laid = self.unfolded(rings, outward)
+        for r in (0, 1):
+            self.round = r == 0
+            for i in range(count):
+                j = (i + 1) % count
+                corners = [(r, i), (r, j), (r + 1, j), (r + 1, i)]
+                self.add([rings[m][n] for m, n in corners], out[i] + outward * r, Z, offset, marks=[EDGE] * 4 if r else None, laid=([laid[m][n] for m, n in corners], outward))
         self.add(rings[0], -outward, Z, offset)
         if not hole:
             self.add(rings[2], outward, Z, offset)
@@ -178,6 +180,12 @@ def leaf(part, asset):
     # The back is narrower at the lock.
     narrow = lambda x, slant: x - (LOCK_SLANT * slant if x > width - 2 * m else 0)
 
+    def board(x, z, number):
+        """Direction of the grain, and place on the image, of the board at a place of a face. Each board has its own. number = 0 in front, 1 at the back."""
+        is_rail = not has_grille and x0 <= x < x1
+        n = (1 + sum(top <= z for top in (panels[0][3], panels[-1][3])) if is_rail else 5 if x >= x1 and not has_grille else 0) + number * 7
+        return X if is_rail else Z, (n * .37 % 1, n * .61 % 1)
+
     for y, normal, slant, number in ((front, Y, 0, 0), (back, -Y, 1, 1)):
         for i in range(len(xs) - 1):
             for k in range(len(zs) - 1):
@@ -185,18 +193,18 @@ def leaf(part, asset):
                     continue
                 corners = [(xs[i], zs[k]), (xs[i + 1], zs[k]), (xs[i + 1], zs[k + 1]), (xs[i], zs[k + 1])]
                 marks = [EDGE if x in ends['x'] or z in ends['z'] else NONE for x, z in corners]
-                is_rail = not has_grille and x0 <= xs[i] < x1
-                # Each board has its own place on the image.
-                board = (1 + sum(z <= zs[k] for z in (panels[0][3], panels[-1][3])) if is_rail else 5 if xs[i] >= x1 and not has_grille else 0) + number * 7
-                part.add([Vector((narrow(x, slant), y, z)) for x, z in corners], normal, X if is_rail else Z, (board * .37 % 1, board * .61 % 1), marks=marks)
+                part.add([Vector((narrow(x, slant), y, z)) for x, z in corners], normal, *board(xs[i], zs[k], number), marks=marks)
         for count, area in enumerate(panels):
+            a, b1, c, d = area[0], area[2], area[1], area[3]
+            around = [board(at_x, at_z, number) for at_x, at_z in (((a + c) / 2, b1 - m), (c, (b1 + d) / 2), ((a + c) / 2, d), (a - m, (b1 + d) / 2))]
             if area in panes:
                 molding = [(d, (front - back) / 2 if deep is None else deep, mark) for d, deep, mark in GLASS_MOLDING]
-                panel(part, area, y, normal, count + 2 * number, molding, False)
+                panel(part, area, y, normal, count + 2 * number, around, molding, False)
             elif not has_grille:
-                panel(part, area, y, normal, count + 2 * number)
+                panel(part, area, y, normal, count + 2 * number, around)
 
-    # The narrow sides, with broken edges.
+    # The narrow sides, with broken edges. The image goes on from the front, around the narrow side, up to the edge at the back; the broken edge there
+    # belongs to the back.
     loop = [(x, zs[0], 'z') for x in xs] + [(xs[-1], z, 'x') for z in zs[1:]] + [(x, zs[-1], 'z') for x in xs[-2::-1]] + [(xs[0], z, 'x') for z in zs[-2:0:-1]]
     grow = lambda x, z: (0 if x == xs[0] else width if x == xs[-1] else x, 0 if z == zs[0] else height if z == zs[-1] else z)
     slant_at = lambda y: (front - y) / (front - back)
@@ -207,8 +215,15 @@ def leaf(part, asset):
         j = (i + 1) % len(loop)
         nx, nz, _ = loop[j]
         out = -Z if z == nz == zs[0] else Z if z == nz == zs[-1] else X if x == nx == xs[-1] else -X
+        # The board beside it: the one that begins at the lower of both ends, and at the upper and right side the last before the edge.
+        beside = min(x, nx) if out.z else xs[-2] if out.x > 0 else xs[0], min(z, nz) if out.x else zs[-2] if out.z > 0 else zs[0]
         for r, lean in ((0, Y), (1, Vector()), (2, -Y)):
-            part.add([rows[r][i], rows[r][j], rows[r + 1][j], rows[r + 1][i]], out + lean, X if out.z else Z, (.43, .19), marks=[EDGE] * 4 if r != 1 else [NONE] * 4)
+            face, toward, inner, outer = (rows[3], -Y, 3, 2) if r == 2 else (rows[0], Y, 0, 1)
+            fold = lambda k: face[k] + (rows[outer][k] - face[k]) * Vector((1, 0, 1)) * math.sqrt(2)  # of the broken edge
+            places = {(inner, k): face[k] for k in (i, j)} | {(outer, k): fold(k) for k in (i, j)}
+            places |= {(2, k): fold(k) + out * (front - back - 2 * b) for k in (i, j)} if r == 1 else {}
+            corners = [(r, i), (r, j), (r + 1, j), (r + 1, i)]
+            part.add([rows[m][k] for m, k in corners], out + lean, *board(*beside, r // 2), marks=[EDGE] * 4 if r != 1 else [NONE] * 4, laid=([places[c] for c in corners], toward))
     if has_grille:
         grille(part, GRILLE, back, front, xs)
     part.slot, inset = GLASS, GLASS_MOLDING[-1][0] - GLASS_INSET
@@ -216,21 +231,31 @@ def leaf(part, asset):
         part.pane((x0 + inset, z0 + inset), (x1 - inset, z1 - inset), (front + back) / 2)
 
 
-def panel(part, area, y, normal, number, molding=MOLDING, has_board=True):
-    """A shallow panel with a frame of molding around it, or only the molding."""
+def panel(part, area, y, normal, number, around, molding=MOLDING, has_board=True):
+    """A shallow panel with a frame of molding around it, or only the molding. around = grain and place on the image of the boards below, right, above and
+    left. The molding is cut into them, so their image goes on over it, unless the grain runs across."""
     x0, x1, z0, z1 = area
     rings = [[Vector((x, y, z)) - normal * deep for x, z in ((x0 + d, z0 + d), (x1 - d, z0 + d), (x1 - d, z1 - d), (x0 + d, z1 - d))] for d, deep, _ in molding]
     inward = [Z, -X, -Z, X]
+    start = (number * .31 + .15) % 1, (number * .47 + .2) % 1
+    over = [0.]  # how far it is over the molding, up to each ring
+    for (d, deep, _), (dd, deeper, _) in zip(molding, molding[1:]):
+        over.append(over[-1] + math.hypot(dd - d, deeper - deep))
     for r, (outer, inner) in enumerate(zip(rings, rings[1:])):
         step, drop = molding[r + 1][0] - molding[r][0], molding[r + 1][1] - molding[r][1]
         a, b = molding[r][2], molding[r + 1][2]
         for i in range(4):
             j = (i + 1) % 4
-            # The last ring belongs to the panel itself.
-            along = Z if has_board and r == len(rings) - 2 else (outer[j] - outer[i])
-            part.add([outer[i], outer[j], inner[j], inner[i]], normal * step + inward[i] * drop, along, ((number * .31 + .15) % 1, (number * .47 + .2) % 1), marks=[a, a, b, b])
+            corners, lean = [outer[i], outer[j], inner[j], inner[i]], normal * step + inward[i] * drop
+            if has_board and r == len(rings) - 2:  # the last ring belongs to the panel itself
+                part.add(corners, lean, Z, start, marks=[a, a, b, b], laid=(corners, normal))
+                continue
+            way = X if inward[i].z else Z
+            along, place = around[i] if around[i][0] == way else (way, start)
+            low, high = [inward[i] * (over[k] - molding[k][0]) for k in (r, r + 1)]
+            part.add(corners, lean, along, place, marks=[a, a, b, b], laid=([outer[i] + low, outer[j] + low, inner[j] + high, inner[i] + high], normal))
     if has_board:
-        part.add(rings[-1], normal, Z, ((number * .31 + .15) % 1, (number * .47 + .2) % 1))
+        part.add(rings[-1], normal, Z, start)
 
 
 def grille(part, area, back, front, stops):
@@ -252,15 +277,17 @@ def grille(part, area, back, front, stops):
                 ((outer, high, NONE), (inner, high, EDGE), Y), ((outer, low, NONE), (inner, low, EDGE), -Y),
                 ((inner, low, CORNER), (inner, high, CORNER), inward), ((outer, low, NONE), (outer, high, NONE), -inward)):
             at = lambda loop, y, n: Vector((loop[n][0], y, loop[n][1]))
-            part.add([at(loop_a, y_a, i), at(loop_a, y_a, j), at(loop_b, y_b, j), at(loop_b, y_b, i)], normal, along, (0, 0), marks=[mark_a, mark_a, mark_b, mark_b])
+            corners = [at(loop_a, y_a, i), at(loop_a, y_a, j), at(loop_b, y_b, j), at(loop_b, y_b, i)]
+            # The rim is one piece of plastic, so one image lies on its front and goes on into the hole.
+            laid = ([p + inward * (high - p.y) for p in corners], Y) if normal == inward else None
+            part.add(corners, normal, along if normal == -inward else Z, (0, 0), marks=[mark_a, mark_a, mark_b, mark_b], laid=laid)
 
     middle, deep, pitch = (low + high) / 2, (high - low) / 2 - .002, (z1 - z0 - 2 * RIM) / SLATS
     rise, left, right = pitch * 1.15, x0 + RIM / 2, x1 - RIM / 2  # the ends of the slats are inside the rim
     for n in range(SLATS):
         z = z0 + RIM + pitch * (n + .5) - (rise + SLAT) / 2
         outline = [(middle - deep, z), (middle, z + rise), (middle + deep, z), (middle + deep, z + SLAT), (middle, z + rise + SLAT), (middle - deep, z + SLAT)]
-        for (y, h), (yy, hh) in zip(outline, outline[1:] + outline[:1]):
-            part.add([Vector((left, y, h)), Vector((right, y, h)), Vector((right, yy, hh)), Vector((left, yy, hh))], Vector((0, hh - h, y - yy)), X, (.1 * n, .23 * n))
+        part.loft([[Vector((x, y, h)) for y, h in outline] for x in (left, right)], X, (.1 * n, .23 * n), 1, has_ends=False)  # from the fold below
         for x, normal in ((left, -X), (right, X)):
             for half in ([outline[i] for i in (0, 1, 4, 5)], outline[1:5]):
                 part.add([Vector((x, y, h)) for y, h in half], normal, Y, (0, 0))
@@ -277,13 +304,13 @@ def handle(part, asset, leaf_box):
 
     lever = high.y - LEVER_DEPTH / 2
     middle = (back + front) / 2
-    part.rod(Vector((x, 2 * middle - lever, z)), Y, X, Z, (BAR, BAR), [(0, 0), (2 * (lever - middle), 0)], (.2, .1))
+    part.rod(Vector((x, 2 * middle - lever, z)), Y, X, Z, (BAR, BAR), [(0, 0), (2 * (lever - middle), 0)], (.2, .1), -Z)
     start, length, r = x + BAR + .004, x + BAR + .004 - low.x, LEVER_RIM
     for outward, face, number in ((Y, front, 0), (-Y, back, 1)):
         y = middle + outward.y * (lever - middle)
         place = lambda px, pz, out, face=face, outward=outward: Vector((px, face + outward.y * out, pz))
         part.rod(Vector((start, y, z)), -X, Z, Y, (LEVER_HEIGHT / 2, LEVER_DEPTH / 2),
-                 [(0, r), (r * .3, r * .3), (r, 0), (length - r, 0), (length - r * .3, r * .3), (length, r)], (.31 + .4 * number, .15))
+                 [(0, r), (r * .3, r * .3), (r, 0), (length - r, 0), (length - r * .3, r * .3), (length, r)], (.31 + .4 * number, .15), -outward)
         lock = z - LOCK_DROP
         outline = lambda inset: rounded(x, (low.z + high.z) / 2, PLATE_WIDTH / 2 - inset, PLATE_HEIGHT / 2 - inset, PLATE_ROUND - inset)
         offset = (.55 + .2 * number, .4)
@@ -298,7 +325,7 @@ def handle(part, asset, leaf_box):
             part.plate(above, outward, disc, .0006, .0035, offset, slot, .0032)
         else:
             part.plate(above, outward, disc, .0006, .0025, offset)
-            part.rod(place(x, lock, PLATE + .002), outward, Z, X, (.0105, .0045), [(0, 0), (.0135, 0), (.0155, .0018)], (.8, .7))
+            part.rod(place(x, lock, PLATE + .002), outward, Z, X, (.0105, .0045), [(0, 0), (.0135, 0), (.0155, .0018)], (.8, .7), -Z)
 
 
 def rounded(x, z, half_width, half_height, radius):

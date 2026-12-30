@@ -2,15 +2,15 @@
 /// Shows what is behind a transparent surface blurred, the more the farther away it is. Runs after the lighting (see FrostFeature).
 /// </summary>
 /// <remarks>
-/// It draws the finished pixel, also what is behind the glass, and makes the surface opaque. So other transparent things behind it
-/// don't show: the blurred image has only opaque ones.
+/// It draws the finished pixel, also what is behind the glass, and makes the surface opaque. So other transparent things behind
+/// it show only because they are in the blurred image, too (see BackdropBlurFeature).
 /// </remarks>
 shader FrostedGlass : IMaterialSurfacePixel, MaterialPixelShadingStream, PositionStream4, Transformation, SeeThroughShadow
 {
     // How much it blurs, 0 to 1.
     compose ComputeColor frostMap;
 
-    // Image of everything opaque: each level half as large and twice as blurred, with the distance from the camera (m) in alpha.
+    // Image of everything behind the glass: each level half as large and twice as blurred, with the distance from the camera (m) in alpha.
     rgroup PerView.Backdrop
     {
         stage Texture2D BackdropImage;

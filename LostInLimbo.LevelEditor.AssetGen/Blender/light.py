@@ -6,6 +6,8 @@ As "AssetGen light" does it:
 - The picture goes once around the lamp from left to right, starting at +X toward +Y, and from straight down (top row) to straight up.
 - From the light, a ray goes through each pixel. Where it hits nothing, all light gets out; otherwise the share that the catalog gives the
   material, in its color and with its image. The image keeps the share in total: it only makes some places brighter than others.
+- The opacity of the picture says how much of its light comes out without having to get through the lamp: the editor dims only the rest when
+  the shade is dirty. It doesn't hide anything.
 - A bulb isn't a point, so the picture is blurred, each part as much as the catalog says. Parts with the same blur hide each other; those
   with another one are added on top.
 """
@@ -80,10 +82,10 @@ def triangles():
 
 
 def trace(slots, faces, light, rays):
-    """How much light gets past parts of the lamp, for each ray."""
+    """How much light gets past parts of the lamp, for each ray, and whether nothing is in its way (last column)."""
     names = {slot["name"]: slot for slot in slots}
     faces = [face for face in faces if face[0] in names]
-    result = numpy.ones(rays.shape)
+    result = numpy.ones(rays.shape[:2] + (4,))
     if not faces:
         return result
     colors = {name: color_of(slot) for name, slot in names.items()}
@@ -98,7 +100,8 @@ def trace(slots, faces, light, rays):
             place = barycentric_transform(hit, *corners, *on_image)
             x = int(place[0] % 1 * pixels.shape[1]) % pixels.shape[1]
             y = int(place[1] % 1 * pixels.shape[0]) % pixels.shape[0]
-            result[row, column] = names[name]["through"] * pixels[y, x]
+            result[row, column, :3] = names[name]["through"] * pixels[y, x]
+            result[row, column, 3] = 0
     return result
 
 
@@ -121,16 +124,16 @@ def blur(picture, degrees, axes):
 
 
 def write(path, picture, stamp):
-    """Writes a PNG with a text that says what it was made from. Blender's own can't have such a text."""
+    """Writes a PNG with a text that says what it was made from. Blender's own can't have such a text. The last column is the opacity."""
     height, width = picture.shape[:2]
-    pixels = numpy.rint(numpy.clip(stored(picture), 0, 1) * 255).astype(numpy.uint8)
+    pixels = numpy.rint(numpy.clip(numpy.dstack([stored(picture[..., :3]), picture[..., 3]]), 0, 1) * 255).astype(numpy.uint8)
     rows = b"".join(b"\0" + pixels[row].tobytes() for row in range(height))
 
     def block(name, content):
         return struct.pack(">I", len(content)) + name + content + struct.pack(">I", zlib.crc32(name + content))
 
     with open(path, "wb") as file:
-        file.write(b"\x89PNG\r\n\x1a\n" + block(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + block(b"sRGB", b"\0")
+        file.write(b"\x89PNG\r\n\x1a\n" + block(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)) + block(b"sRGB", b"\0")
                    + block(b"tEXt", b"lil-light\0" + stamp.encode("ascii")) + block(b"IDAT", zlib.compress(rows, 9)) + block(b"IEND", b""))
 
 
@@ -142,16 +145,19 @@ def make(glb_path, job_path, picture_path):
     bpy.ops.import_scene.gltf(filepath=glb_path)
     faces = triangles()
     axes = directions(job["width"], job["height"])
-    picture = numpy.ones(axes[0].shape)
+    picture = numpy.ones(axes[0].shape[:2] + (4,))
     for degrees in sorted({slot["blur"] for slot in job["slots"]}):
         slots = [slot for slot in job["slots"] if slot["blur"] == degrees]
         picture *= blur(trace(slots, faces, Vector(job["light"]), axes[0]), degrees, axes)
     # Only the ratios count: the editor keeps the total light of the lamp. So the brightest color may use the whole range.
-    brightest = picture.max()
+    light, direct = picture[..., :3], picture[..., 3]
+    brightest = light.max()
     if brightest <= 0:
         print("assetgen: No light gets out of the lamp.")
         sys.exit(1)
-    write(picture_path, picture / brightest, job["stamp"])
+    # Light in no color at all has nothing that could be dimmed.
+    share = numpy.where(light @ LUMINANCE > 0, direct / numpy.maximum(light @ LUMINANCE, 1e-9), 1)
+    write(picture_path, numpy.dstack([light / brightest, share]), job["stamp"])
 
 
 if __name__ == "__main__":

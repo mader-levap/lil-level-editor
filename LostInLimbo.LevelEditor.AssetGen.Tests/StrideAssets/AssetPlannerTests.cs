@@ -522,6 +522,35 @@ public class AssetPlannerTests
     Assert.Equal(isTinted, File.ReadAllText(file).Contains("!TintedEnvironment"));
   }
 
+  /// <summary>Images that cover less than 1 m are scaled in every place of the material, so that texture coordinates stay meters. An older material gets it, too.</summary>
+  /// <param name="isNewMaterial">Whether the catalog says so before the material is made.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Plan_MaterialWithRepeat_ScalesAllImages(bool isNewMaterial)
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+    ThmAssets fine = data.With((MaterialNumbers.RepeatParameter, "0.25"));
+    using var repo = new TestRepo(isNewMaterial ? fine : data);
+    MaterialPlace place = repo.Paths.SharedMaterial(TestRepo.Wood);
+    ImagePlace[] images = [place.Color, place.Normal, place.Metal, place.Roughness, place.Occlusion];
+    foreach (ImagePlace image in images) TestRepo.Write(image.File, [0]);
+
+    // Act
+    CreateWood(repo);
+    if (!isNewMaterial)
+    {
+      Assert.Equal(1f, AssetReader.ReadMaterial(place.AssetFile).Repeat);
+      repo.SetCatalog(fine);
+      repo.UpdateAssets();
+    }
+
+    // Assert
+    Assert.Equal(0.25f, AssetReader.ReadMaterial(place.AssetFile).Repeat);
+    Assert.Equal(images.Length, File.ReadAllText(place.AssetFile).Split("Scale: {X: 4.0, Y: 4.0}").Length - 1);
+  }
+
   /// <summary>Glow and damage take the same place in a material. An image for glow wins, also when it is added later.</summary>
   /// <param name="isNewMaterial">Whether the image is there before the material.</param>
   [Theory]

@@ -1,9 +1,11 @@
 using System;
 using LostInLimbo.LevelEditor.Extra.Machinima.Playback;
+using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 using LostInLimbo.LevelEditor.Ui.Gum.App.LevelGen;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Menu;
 using LostInLimbo.LevelEditor.Ui.Gum.App.View;
+using LostInLimbo.LevelEditor.Ui.Gum.Common;
 using LostInLimbo.LevelEditor.Ui.Gum.Components.ConfirmDialog;
 using Stride.Input;
 
@@ -11,7 +13,8 @@ namespace LostInLimbo.LevelEditor.Input;
 
 /// <summary>
 /// Editor-wide keyboard shortcuts of the Gum UI: Esc (see <see cref="EscapeKeyRouter"/>), Enter in the confirmation
-/// dialog, F5 (quick generate), Ctrl+D (debug overlay) and those of the height slider (see <see cref="HeightSliderKeys"/>).
+/// dialog, F5 (quick generate), Ctrl+D (debug overlay) those of the height slider (see <see cref="HeightSliderKeys"/>) and F
+/// (opens doors and windows, see <see cref="LeafKey"/>).
 /// </summary>
 /// <remarks>
 /// Created by <c>UiMain</c> once the Gum UI is built and updated by it every frame, before the panels' own updates.
@@ -58,6 +61,9 @@ public sealed class UiKeyboardHandler
   /// <summary>Machinima playback flag.</summary>
   private readonly MchPlaybackState _machinima;
 
+  /// <summary>What draws the level.</summary>
+  private readonly ILevelRealService _levelReal;
+
   /// <summary>
   /// Creates the handler.
   /// </summary>
@@ -70,10 +76,11 @@ public sealed class UiKeyboardHandler
   /// <param name="viewToolbar">View toolbar.</param>
   /// <param name="heightSlider">Height slider.</param>
   /// <param name="machinima">Machinima playback flag.</param>
+  /// <param name="levelReal">What draws the level.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   public UiKeyboardHandler(InputManager input, GameInput gameInput, OverlaySwitcher overlaySwitcher, GumMainMenu mainMenu,
                            GumConfirmDialog confirmDialog, GumLevelGenPanel levelGenPanel, GumViewToolbar viewToolbar,
-                           HeightSliderModel heightSlider, MchPlaybackState machinima)
+                           HeightSliderModel heightSlider, MchPlaybackState machinima, ILevelRealService levelReal)
   {
     _input = input ?? throw new ArgumentNullException(nameof(input));
     _gameInput = gameInput ?? throw new ArgumentNullException(nameof(gameInput));
@@ -84,6 +91,7 @@ public sealed class UiKeyboardHandler
     _viewToolbar = viewToolbar ?? throw new ArgumentNullException(nameof(viewToolbar));
     _heightSlider = heightSlider ?? throw new ArgumentNullException(nameof(heightSlider));
     _machinima = machinima ?? throw new ArgumentNullException(nameof(machinima));
+    _levelReal = levelReal ?? throw new ArgumentNullException(nameof(levelReal));
   }
 
   /// <summary>
@@ -114,6 +122,10 @@ public sealed class UiKeyboardHandler
       _viewToolbar.ToggleDebugOverlay();
 
     HeightSliderKeys.Update(_gameInput, _input.IsKeyPressed, _heightSlider);
+
+    // Not during machinima playback: a clip shows the level as it was when it began.
+    if (!_machinima.IsPlaying)
+      LeafKey.Update(_gameInput, _input.IsKeyPressed, _input.IsMousePositionLocked ? null : _input.MousePosition, GumFocus.IsPointerOverUi(), _levelReal);
   }
 
   /// <summary>

@@ -115,6 +115,26 @@ public sealed class WearSetsTests
   }
 
   /// <summary>
+  /// Corruption follows the texture coordinates on what is often round. Not on wood, whose boards have coordinates in different directions.
+  /// </summary>
+  /// <param name="name">Name of the set.</param>
+  /// <param name="follows">Whether corruption follows them.</param>
+  [Theory]
+  [InlineData("metal", true)]
+  [InlineData("metal_paint", true)]
+  [InlineData("chrome", true)]
+  [InlineData("ceramic", true)]
+  [InlineData("plastic", true)]
+  [InlineData("cloth", true)]
+  [InlineData("wood_paint", false)]
+  [InlineData("wood_floor", false)]
+  public void Natural_CorruptionFollowsImageOnRoundThings(string name, bool follows)
+  {
+    // Act + Assert
+    Assert.Equal(follows, WearSets.Natural.Single(set => set.Name == name).CorruptionFollowsImage);
+  }
+
+  /// <summary>
   /// The numbers of every set are ones the shader can use.
   /// </summary>
   [Fact]

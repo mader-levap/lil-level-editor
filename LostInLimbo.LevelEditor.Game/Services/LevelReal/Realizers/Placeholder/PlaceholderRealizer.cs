@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
@@ -65,9 +66,10 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   public PieceRealization RealizePiece(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key)
   {
     if (context.Catalog == null || !context.TryGetAsset(key, out ThmAsset? asset)) return PieceRealization.Unknown;
+    int spawnedBefore = context.SpawnedCount;
     if (!LightReader.TryRead(piece, asset, out LightData? light, out string? problem) || !TryDraw(context, map, pieceIndex, piece, key, asset, light, out problem))
       return PieceRealization.Broken(problem);
-    if (light != null) SpawnLight(context, key, light);
+    if (light != null) SpawnLamp(context, key, piece, light, spawnedBefore);
     return PieceRealization.Drawn(KindOf(piece, asset));
   }
 
@@ -414,14 +416,22 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   #region Lights
 
   /// <summary>
-  /// Spawns the light of a piece.
+  /// Spawns the light of a piece, and makes the piece a lamp (<see cref="LampComponent"/>): what was spawned for it and the light get into one
+  /// entity.
   /// </summary>
   /// <param name="context">The layer's context.</param>
   /// <param name="key">Piece key.</param>
+  /// <param name="piece">The piece.</param>
   /// <param name="light">The light.</param>
+  /// <param name="spawnedBefore">Number of entities in the layer (<see cref="RealizerContext.SpawnedCount"/>) before the piece was spawned.</param>
   /// <param name="shade">Shade through which it shines; null for none.</param>
-  internal static void SpawnLight(RealizerContext context, string key, LightData light, LampShade? shade = null) =>
-    context.LayerEntity.AddChild(CreateLight($"{key} light", light, shade));
+  /// <param name="material">What its light shines through and gets darker with; null for nothing.</param>
+  internal static void SpawnLamp(RealizerContext context, string key, LilPiece piece, LightData light, int spawnedBefore, LampShade? shade = null, ShadeMaterial? material = null) =>
+    PieceObjects.AddLamp(
+      context,
+      LampComponent.Create($"Lamp {NameOf(key, piece)}", CreateLight($"{key} light", light, shade), material, LevelCoordinates.ToStridePosition(piece.Position),
+                           LevelCoordinates.ToStrideRotation(piece.Rotation)),
+      spawnedBefore);
 
   /// <summary>
   /// Creates the entity of a light.

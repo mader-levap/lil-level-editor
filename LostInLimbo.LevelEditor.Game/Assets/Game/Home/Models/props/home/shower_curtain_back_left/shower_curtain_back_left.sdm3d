@@ -10,6 +10,10 @@ Materials:
         Name: rail
         MaterialInstance:
             Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    5f3726bfafee2b12e7848de1bba317c6:
+        Name: fittings
+        MaterialInstance:
+            Material: 78d00c81-49b8-4e6c-9edb-f149ea34f743:Game/Home/Materials/metal/fittings/fittings
     d8b3bd226ff222f4a2973ca004d78b8d:
         Name: curtain
         MaterialInstance:

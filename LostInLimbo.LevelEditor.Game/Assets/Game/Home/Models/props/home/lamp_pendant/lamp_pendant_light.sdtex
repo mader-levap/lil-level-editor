@@ -6,5 +6,6 @@ Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/lamp_pe
 IsCompressed: false
 Type: !ColorTextureType
     ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}
+    PremultiplyAlpha: false
 GenerateMipmaps: false
 IsStreamable: false

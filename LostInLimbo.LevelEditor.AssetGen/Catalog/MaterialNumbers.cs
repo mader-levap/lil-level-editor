@@ -12,7 +12,8 @@ namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
 /// <param name="Frost">How much what is behind it is blurred, 0 to 1; null when it isn't. Only transparent materials have it.</param>
 /// <param name="Glow">How strongly it glows in its own color, 0 to 1; null when it doesn't. What is frosted can't have it.</param>
 /// <param name="Metal">Metalness of an even surface that has no image for it, 0 to 1; null when it doesn't say.</param>
-public sealed record MaterialNumbers(float? Opacity, float? Roughness, float? Frost = null, float? Glow = null, float? Metal = null)
+/// <param name="Repeat">How many meters its images cover along each side, up to 1; null for 1 m. Smaller for fine things: the same pixels show more.</param>
+public sealed record MaterialNumbers(float? Opacity, float? Roughness, float? Frost = null, float? Glow = null, float? Metal = null, float? Repeat = null)
 {
   /// <summary>Parameter of a material with its opacity. A material that has it is transparent.</summary>
   public const string OpacityParameter = "opacity";
@@ -29,6 +30,9 @@ public sealed record MaterialNumbers(float? Opacity, float? Roughness, float? Fr
   /// <summary>Parameter of a material with its metalness.</summary>
   public const string MetalParameter = "metal";
 
+  /// <summary>Parameter of a material that says how many meters its images cover along each side.</summary>
+  public const string RepeatParameter = "repeat";
+
   /// <summary>Numbers of an opaque material that says nothing.</summary>
   public static MaterialNumbers None { get; } = new(null, null);
 
@@ -43,11 +47,16 @@ public sealed record MaterialNumbers(float? Opacity, float? Roughness, float? Fr
   internal static (MaterialNumbers Numbers, IReadOnlyList<string> Problems) Read(ThmMaterial material)
   {
     var problems = new List<string>();
-    var numbers = new MaterialNumbers(Number(OpacityParameter), Number(RoughnessParameter), Number(FrostParameter), Number(GlowParameter), Number(MetalParameter));
+    var numbers = new MaterialNumbers(Number(OpacityParameter), Number(RoughnessParameter), Number(FrostParameter), Number(GlowParameter), Number(MetalParameter), Number(RepeatParameter));
     if (numbers.Frost != null && !material.Params.ContainsKey(OpacityParameter))
       problems.Add($"it has {FrostParameter} but no {OpacityParameter}. Nothing shows through it that could be blurred.");
     if (numbers is { Glow: not null, Frost: not null })
       problems.Add($"it has both {GlowParameter} and {FrostParameter}. A Stride material has only one place for them.");
+    if (numbers.Repeat == 0f)
+    {
+      problems.Add($"the {RepeatParameter} is 0. Its images have to cover something.");
+      numbers = numbers with { Repeat = null };
+    }
     return (numbers, problems);
 
     float? Number(string parameter)

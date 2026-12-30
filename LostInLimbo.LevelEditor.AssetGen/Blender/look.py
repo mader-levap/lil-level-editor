@@ -48,14 +48,16 @@ def prepare(brief):
     for material in bpy.data.materials:
         material.diffuse_color = colors.get(material.name, guides["parse_color"](None))
     tints = {slot["name"]: slot["color"] for slot in brief["slots"]}
+    repeats = {slot["name"]: slot["numbers"].get("repeat") or 1 for slot in brief["slots"]}
     for entry in brief["images"]:
         material = bpy.data.materials.get(entry["slot"])
         if material is not None:
-            show_image(material, entry["file"], tints[entry["slot"]] if entry["isTinted"] else None)
+            show_image(material, entry["file"], tints[entry["slot"]] if entry["isTinted"] else None, repeats[entry["slot"]])
 
 
-def show_image(material, path, tint):
-    """Gives a material a texture, multiplied with a color "#RRGGBB" if there is one."""
+def show_image(material, path, tint, repeat):
+    """Gives a material a texture, multiplied with a color "#RRGGBB" if there is one. repeat = how many meters it covers. Workbench ignores nodes that scale
+    it, so the texture coordinates are scaled instead: the model is only shown, never saved."""
     image = bpy.data.images.load(path)
     if tint is not None:
         pixels = numpy.empty(len(image.pixels), dtype=numpy.float32)
@@ -69,6 +71,12 @@ def show_image(material, path, tint):
     node = material.node_tree.nodes.new("ShaderNodeTexImage")
     node.image = image
     material.node_tree.nodes.active = node  # Workbench draws the texture of the active node.
+    if repeat != 1:
+        for mesh in bpy.data.meshes:
+            for polygon in mesh.polygons if mesh.uv_layers.active else ():
+                if mesh.materials[polygon.material_index] == material:
+                    for corner in polygon.loop_indices:
+                        mesh.uv_layers.active.data[corner].uv /= repeat
 
 
 def corners():

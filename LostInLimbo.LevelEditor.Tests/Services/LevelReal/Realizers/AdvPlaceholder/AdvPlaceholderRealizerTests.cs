@@ -499,9 +499,10 @@ public sealed class AdvPlaceholderRealizerTests
 
     // Assert: At (1, 2, 1) of the library.
     Assert.Equal(PieceRealization.Drawn("feature"), result);
-    Entity light = Assert.Single(chunk.GetChildren());
+    Entity light = Assert.Single(Assert.Single(chunk.GetChildren()).GetChildren());
     Assert.IsType<LightPoint>(light.Get<LightComponent>().Type);
-    Assert.Equal(new Vector3(1, 1, -2), light.Transform.Position);
+    light.Transform.UpdateWorldMatrix();
+    Assert.Equal(new Vector3(1, 1, -2), light.Transform.WorldMatrix.TranslationVector);
     AssertSpawns(context);
   }
 

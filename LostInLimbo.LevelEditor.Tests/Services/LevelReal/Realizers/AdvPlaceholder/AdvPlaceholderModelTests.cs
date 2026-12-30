@@ -1,4 +1,5 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
@@ -148,7 +149,7 @@ public sealed class AdvPlaceholderModelTests
   }
 
   /// <summary>
-  /// The light of a lamp stays, and its model doesn't stand in it.
+  /// The light of a lamp stays, and its model doesn't stand in it. Both belong to the lamp's entity, which stands where the piece is.
   /// </summary>
   [Fact]
   public void RealizePiece_LampWithModel_KeepsItsLight()
@@ -162,9 +163,51 @@ public sealed class AdvPlaceholderModelTests
 
     // Assert
     Assert.Equal(EnPieceOutcome.Drawn, result.Outcome);
-    Assert.Equal(2, _chunk.GetChildren().Count());
-    Assert.Single(_chunk.GetChildren(), child => child.Get<LightComponent>() != null);
-    Assert.False(_chunk.GetChildren().Select(child => child.Get<ModelComponent>()).OfType<ModelComponent>().Single().IsShadowCaster);
+    LampComponent lamp = Assert.Single(_chunk.GetChildren()).Get<LampComponent>();
+    Assert.Equal(LevelCoordinates.ToStridePosition(map.Pieces[0].Position), lamp.Entity.Transform.Position);
+    Assert.Equal(2, lamp.Entity.GetChildren().Count());
+    Assert.Same(lamp.Light, Assert.Single(LevelEntities.Find<LightComponent>(_chunk)));
+    ModelComponent model = Assert.Single(LevelEntities.Find<ModelComponent>(_chunk));
+    Assert.False(model.IsShadowCaster);
+    Assert.Equal((Vector3.Zero, Quaternion.Identity), (model.Entity.Transform.Position, model.Entity.Transform.Rotation));
+    Assert.Null(lamp.Shade);
+  }
+
+  /// <summary>
+  /// A lamp's light follows the first part that lets light through, if that is drawn with a material that can be damaged.
+  /// </summary>
+  /// <param name="through">What the catalog says about the material of the second part.</param>
+  /// <param name="isShared">Whether that part has a shared material.</param>
+  /// <param name="hasShade">Whether the light follows it.</param>
+  [Theory]
+  [InlineData("0.25", true, true)]
+  [InlineData("0.25", false, false)]
+  [InlineData("0", true, false)]
+  [InlineData("much", true, false)]
+  public void RealizePiece_LampWithShade_KnowsItsMaterial(string through, bool isShared, bool hasShade)
+  {
+    // Arrange: A part of wood, which is opaque, and one of concrete.
+    LilMap map = EntityPieceReaderTests.BuildMap().Map;
+    AddModel(slots: 2);
+    List<(string, string)> parameters = [(MaterialTransmission.ThroughParameter, through), (WearSets.WearParameter, WearSets.Cloth.Name)];
+    if (isShared) parameters.Add((ModelLook.MaterialParameter, "cloth/shade"));
+    ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Concrete, [.. parameters]);
+    var assets = new Dictionary<string, ThmAsset>(catalog.Assets.Assets);
+    assets[TestCatalogs.LampKey] = assets[TestCatalogs.LampKey] with
+    {
+      MaterialSlots = [TestCatalogs.Fixed("foot", TestCatalogs.Wood), TestCatalogs.Fixed("shade", TestCatalogs.Concrete)],
+      Variants = [],
+    };
+    catalog = WithModel(TestCatalogs.LampKey, ThmCatalog.Create(catalog.Assets with { Assets = assets }, new ThmDegeneration(), []));
+    Color color = MaterialColors.Of(catalog, TestCatalogs.Concrete);
+    _models.Materials[("Game/AdvPlaceholder/Materials/cloth/shade/shade", color, WearSets.Cloth)] = new Material();
+
+    // Act
+    _realizer.RealizePiece(Context(catalog, map), map, 0, map.Pieces[0], TestCatalogs.LampKey);
+
+    // Assert
+    LampComponent lamp = Assert.Single(LevelEntities.Find<LampComponent>(_chunk));
+    Assert.Equal(hasShade ? new ShadeMaterial(color, WearSets.Cloth) : null, lamp.Shade);
   }
 
   /// <summary>
@@ -205,7 +248,7 @@ public sealed class AdvPlaceholderModelTests
     _realizer.RealizePiece(Context(catalog, map), map, 0, piece, TestCatalogs.LampKey);
 
     // Assert
-    LampShade? shade = LampShades.Of(_chunk.GetChildren().Select(child => child.Get<LightComponent>()).OfType<LightComponent>().Single().Type);
+    LampShade? shade = LampShades.Of(LevelEntities.Find<LightComponent>(_chunk).Single().Type);
     Assert.Equal(isShaded, shade != null);
     if (shade == null) return;
     Assert.Same(picture, shade.Picture);
@@ -236,7 +279,7 @@ public sealed class AdvPlaceholderModelTests
     _realizer.RealizePiece(Context(catalog, map), map, 0, map.Pieces[0], TestCatalogs.LampKey);
 
     // Assert
-    ModelComponent component = _chunk.GetChildren().Select(child => child.Get<ModelComponent>()).OfType<ModelComponent>().Single();
+    ModelComponent component = LevelEntities.Find<ModelComponent>(_chunk).Single();
     Assert.True(component.IsShadowCaster);
     Assert.Equal([false, true], component.Model.Materials.Select(slot => slot.IsShadowCaster));
     Assert.All(model.Materials, slot => Assert.True(slot.IsShadowCaster));

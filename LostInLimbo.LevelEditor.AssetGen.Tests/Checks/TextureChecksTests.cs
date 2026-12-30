@@ -59,6 +59,22 @@ public class TextureChecksTests
     return new MappedSlots(slots, slots) { ColorImages = new Dictionary<string, IReadOnlyList<ColorImage>> { ["body"] = images } };
   }
 
+  /// <summary>Images that cover less than 1 m are finer than others. That is wanted, so it is only told.</summary>
+  [Fact]
+  public void Check_WithRepeat_IsFinerOnPurpose()
+  {
+    // Arrange: 1 m of the model shows the image once, or four times if it covers 0.25 m.
+    GlbModel model = Model(("body", 1f, 1f));
+    var image = new ColorImage("fine.png", 128, 128);
+    AssetBrief brief = Brief() with { TextureResolution = new ModelLimit(128, "default of the catalog") };
+    AssetBrief fine = brief with { Slots = [.. brief.Slots.Select(slot => slot with { Numbers = slot.Numbers with { Repeat = 0.25f } })] };
+
+    // Act, Assert
+    Assert.Empty(TextureChecks.Check("chair.glb", model, fine, Mapped([image])));
+    Assert.Contains(", 128 pixels per meter", Assert.Single(TextureChecks.Describe(model, brief, Mapped([image]))));
+    Assert.Contains(", 512 pixels per meter", Assert.Single(TextureChecks.Describe(model, fine, Mapped([image]))));
+  }
+
   /// <summary>With a size, only the longest side of the image counts, exactly, and no resolution.</summary>
   /// <param name="width">Width of the image.</param>
   /// <param name="height">Height of the image.</param>

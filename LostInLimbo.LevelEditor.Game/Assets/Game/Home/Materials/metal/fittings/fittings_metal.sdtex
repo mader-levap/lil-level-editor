@@ -1,0 +1,6 @@
+!Texture
+Id: c64a6df2-6885-40d3-96c3-a606d7ba2971
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/fittings/fittings_metal.png
+Type: !GrayscaleTextureType {}

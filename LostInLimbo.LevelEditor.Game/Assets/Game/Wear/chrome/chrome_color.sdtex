@@ -1,0 +1,7 @@
+!Texture
+Id: 5b0b47c3-54b0-4ade-8211-317abe64453c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/chrome/chrome_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

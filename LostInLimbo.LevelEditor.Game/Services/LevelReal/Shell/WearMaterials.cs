@@ -85,6 +85,7 @@ public sealed class WearMaterials(GraphicsDevice graphicsDevice, ContentManager 
       parameters.Set(WearSurfaceKeys.WearAmount, wearAmount);
       parameters.Set(WearSurfaceKeys.CorruptionAmount, _wear.Corruption);
       parameters.Set(WearSurfaceKeys.WearUnevenness, _wear.Unevenness);
+      parameters.Set(WearSurfaceKeys.CorruptionFollowsImage, wear is { CorruptionFollowsImage: true } ? 1.0f : 0.0f);
       if (wear != null && wearAmount > 0.0f)
       {
         WearImages images = _textures.Get(wear);

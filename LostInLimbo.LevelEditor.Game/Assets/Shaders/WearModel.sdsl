@@ -2,8 +2,9 @@
 /// Damage of a model. It sticks to the object, and lies at another place on each one.
 /// </summary>
 /// <remarks>
-/// Wear follows the texture coordinates, which are meters on shared materials, so cracks run along the grain. Corruption has no
-/// direction: it is laid on along the main axis of each face, which works with any texture coordinates.
+/// Wear follows the texture coordinates, which are meters on shared materials, so cracks run along the grain. So does corruption
+/// where CorruptionFollowsImage says so: on round things, whose coordinates run around them. On all others it is laid on along the
+/// main axis of each face. That works with any texture coordinates and runs on over boards of any direction, but breaks at 45 degrees.
 /// Vertex colors hold the marks: red at edges, green in corners. Black means none, and that is what models without vertex colors give.
 /// </remarks>
 shader WearModel : WearSurface, Transformation, ColorBase, DynamicTextureStream<TEXCOORD0>
@@ -27,13 +28,19 @@ shader WearModel : WearSurface, Transformation, ColorBase, DynamicTextureStream<
         return frac(sin(float2(dot(origin, float3(12.9898f, 78.233f, 37.719f)), dot(origin, float3(39.346f, 11.135f, 83.155f)))) * 4375.5453f);
     }
 
-    override float2 WearPlace(out float2 stepX, out float2 stepY, out float3x3 frame)
+    // Place on the texture coordinates, without the shift of the object.
+    float2 ImagePlace(out float2 stepX, out float2 stepY, out float3x3 frame)
     {
         float2 place = streams.TexCoord;
         stepX = ddx(place);
         stepY = ddy(place);
         frame = float3x3(1, 0, 0, 0, 1, 0, 0, 0, 1);
-        return place + ShiftOfObject() * WearLoss.x;
+        return place;
+    }
+
+    override float2 WearPlace(out float2 stepX, out float2 stepY, out float3x3 frame)
+    {
+        return ImagePlace(stepX, stepY, frame) + ShiftOfObject() * WearLoss.x;
     }
 
     override float2 CorruptionPlace(out float2 stepX, out float2 stepY, out float3x3 frame)
@@ -77,6 +84,19 @@ shader WearModel : WearSurface, Transformation, ColorBase, DynamicTextureStream<
         frame = float3x3(dot(rightWS, tangent), dot(rightWS, bitangent), dot(rightWS, face),
                          dot(upWS, tangent), dot(upWS, bitangent), dot(upWS, face),
                          0, 0, 1);
-        return float2(dot(position, right), -dot(position, up)) + ShiftOfObject() * CorruptionLoss.x;
+        float2 place = float2(dot(position, right), -dot(position, up));
+
+        // Both are worked out, because steps between pixels must not be taken in a branch.
+        float2 imageX, imageY;
+        float3x3 imageFrame;
+        float2 image = ImagePlace(imageX, imageY, imageFrame);
+        if (CorruptionFollowsImage > 0.0f)
+        {
+            place = image;
+            stepX = imageX;
+            stepY = imageY;
+            frame = imageFrame;
+        }
+        return place + ShiftOfObject() * CorruptionLoss.x;
     }
 };

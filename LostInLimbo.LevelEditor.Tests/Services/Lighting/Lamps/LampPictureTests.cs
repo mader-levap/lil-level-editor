@@ -11,13 +11,17 @@ public sealed class LampPictureTests
   /// Makes an image.
   /// </summary>
   /// <param name="color">Stored red, green and blue for a row and a column.</param>
-  /// <returns>Pixels with an alpha of 0, which must not matter.</returns>
-  private static byte[] Image(Func<int, int, (byte Red, byte Green, byte Blue)> color)
+  /// <param name="open">Share of the light that doesn't get through the shade, 0 to 255.</param>
+  /// <returns>Pixels.</returns>
+  private static byte[] Image(Func<int, int, (byte Red, byte Green, byte Blue)> color, byte open = byte.MaxValue)
   {
     var pixels = new byte[LampPicture.Width * LampPicture.Height * LampPicture.Channels];
     for (int row = 0; row < LampPicture.Height; row++)
       for (int column = 0; column < LampPicture.Width; column++)
+      {
         (pixels[At(row, column)], pixels[At(row, column) + 1], pixels[At(row, column) + 2]) = color(row, column);
+        pixels[At(row, column) + 3] = open;
+      }
     return pixels;
   }
 
@@ -75,6 +79,34 @@ public sealed class LampPictureTests
     Assert.Equal(0.0, blue);
     Assert.Equal(1.0, 0.2126 * red + 0.7152 * green + 0.0722 * blue, 0.002);
     Assert.Equal(1.0, (double)picture.Values[3]);
+  }
+
+  /// <summary>
+  /// The share that comes out of the open ends is a plain number, and doesn't change the light.
+  /// </summary>
+  [Fact]
+  public void FromImage_OpenShare_IsKept()
+  {
+    // Act
+    LampPicture picture = LampPicture.FromImage(Image((_, _) => (100, 100, 100), open: 51))!;
+
+    // Assert
+    Assert.Equal(1.0, (double)picture.Values[0], 0.002);
+    Assert.Equal(0.2, (double)picture.Values[3], 0.001);
+  }
+
+  /// <summary>
+  /// An image that stores blue first gives the same light as one that stores red first.
+  /// </summary>
+  [Fact]
+  public void FromImage_BlueFirst_IsTheSame()
+  {
+    // Arrange
+    byte[] redFirst = Image((row, column) => ((byte)(row % 200), (byte)(column % 250), 40), open: 90);
+    byte[] blueFirst = Image((row, column) => (40, (byte)(column % 250), (byte)(row % 200)), open: 90);
+
+    // Act + Assert
+    Assert.Equal(LampPicture.FromImage(redFirst)!.Values, LampPicture.FromImage(blueFirst, isBlueFirst: true)!.Values);
   }
 
   /// <summary>

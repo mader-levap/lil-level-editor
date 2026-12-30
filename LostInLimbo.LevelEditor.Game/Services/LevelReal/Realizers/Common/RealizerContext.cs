@@ -79,6 +79,9 @@ public sealed class RealizerContext
   /// <summary>Whether <see cref="LayerEntity"/> was created.</summary>
   public bool HasLayerEntity => _layerEntity != null;
 
+  /// <summary>Number of entities directly under <see cref="LayerEntity"/> so far. Doesn't create it.</summary>
+  public int SpawnedCount => _layerEntity?.Transform.Children.Count ?? 0;
+
   /// <summary>
   /// Theme catalog of the drawn world, which describes the assets its pieces name; null for a world made by hand without one.
   /// Not the catalog of new runs: a loaded world brings its own.

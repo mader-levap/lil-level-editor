@@ -179,6 +179,11 @@ public class BriefBuilderTests
     // Act, Assert: Glow and metalness, too.
     AssetBrief lamp = new AssetCatalog(TestCatalogs.Theme, data.With((MaterialNumbers.GlowParameter, "0.6"), (MaterialNumbers.MetalParameter, "1"))).Brief(TestCatalogs.Chair);
     Assert.Contains(BriefText.Lines(lamp), line => line.Contains("glow 0.6, metal 1"));
+
+    // Act, Assert: The size of the images, which look.py reads.
+    AssetBrief fine = new AssetCatalog(TestCatalogs.Theme, data.With((MaterialNumbers.RepeatParameter, "0.25"))).Brief(TestCatalogs.Chair);
+    Assert.Contains(BriefText.Lines(fine), line => line.Contains("images of 0.25 m"));
+    Assert.Contains("\"repeat\": 0.25", BriefJson.Write(fine));
     Assert.DoesNotContain(BriefText.Lines(opaque), line => line.Contains("opacity"));
   }
 

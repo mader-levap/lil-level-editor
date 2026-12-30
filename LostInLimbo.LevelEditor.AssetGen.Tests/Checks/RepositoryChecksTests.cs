@@ -474,6 +474,29 @@ public class RepositoryChecksTests
     AssertFound(repo, true, name, "It is metal");
   }
 
+  /// <summary>The images have to be as large as the catalog says. The command scales those of the usual size, but no others.</summary>
+  [Fact]
+  public void Repeat_IsChecked()
+  {
+    // Arrange
+    ThmAssets plain = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+    using TestRepo repo = Good();
+    string name = Path.GetFileName(repo.Paths.SharedMaterial(TestRepo.Wood).AssetFile);
+
+    // Act, Assert: The catalog wants smaller images, and the command makes them so.
+    repo.SetCatalog(plain.With((MaterialNumbers.RepeatParameter, "0.5")));
+    AssertFound(repo, true, name, "Its images cover 1 m, but by the repeat of the catalog they should cover 0.5 m");
+    repo.UpdateAssets();
+    Assert.Empty(Check(repo));
+
+    // Act, Assert: Another size, then the usual one. Somebody may have set it on purpose, so it stays.
+    repo.SetCatalog(plain.With((MaterialNumbers.RepeatParameter, "0.2")));
+    repo.UpdateAssets();
+    AssertFound(repo, true, name, "Its images cover 0.5 m, but by the repeat of the catalog they should cover 0.2 m");
+    repo.SetCatalog(plain);
+    AssertFound(repo, true, name, "they should cover 1 m");
+  }
+
   /// <summary>An emissive map that isn't used, or imported in a wrong way.</summary>
   [Fact]
   public void EmissiveMap_IsChecked()

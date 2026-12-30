@@ -6,10 +6,13 @@ Usage, from the root of the editor repository:
   blender --background Art/AdvPlaceholder/Models/props/debug/table/table.blend --python-exit-code 1 --python Art/AdvPlaceholder/Models/props/debug/table/build-table.py
 Then export it: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- export props/debug/table
 """
-import bpy, os
+import bpy, os, sys
 from mathutils import Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *['..'] * 6))
+sys.path.insert(0, os.path.join(ROOT, 'Art/Common'))
+from box_layout import wrap
+
 WOOD = os.path.join(ROOT, 'LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Materials/wood/plain/plain')
 COLOR = '966437'  # of debug.mat.table; only for the look in Blender
 
@@ -30,23 +33,12 @@ for old in [m for m in bpy.data.meshes if m.users == 0]:
     bpy.data.meshes.remove(old)
 for number, (name, low, high) in enumerate(boxes):
     low, high = Vector(low), Vector(high)
-    size, middle = high - low, (low + high) / 2
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata([(x, y, z) for z in (low.z, high.z) for y in (low.y, high.y) for x in (low.x, high.x)], [],
                      [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)])
     mesh.update()
     mesh.materials.append(body)
-    layer = mesh.uv_layers.new(name='UVMap').data
-    for polygon in mesh.polygons:
-        # 1 unit = 1 m. The grain (V) runs along the longer side, and no face is mirrored.
-        normal = Vector(round(c) for c in polygon.normal)
-        axis = max((i for i in range(3) if not normal[i]), key=lambda i: size[i])
-        along = Vector(float(i == axis) for i in range(3))
-        across = along.cross(normal)
-        start = Vector(((number * 37 + polygon.index * 53) % 128 / 128, (number * 71 + polygon.index * 29) % 128 / 128))  # each face shows another place
-        for loop in polygon.loop_indices:
-            corner = mesh.vertices[mesh.loops[loop].vertex_index].co - middle
-            layer[loop].uv = (corner.dot(across) + start.x, corner.dot(along) + start.y)
+    wrap(mesh, number)  # the grain runs along each part, and the image goes around it
     assert not mesh.validate()
     model.objects.link(bpy.data.objects.new(name, mesh))
 

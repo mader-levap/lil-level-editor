@@ -13,6 +13,8 @@ On glass, green is where dirt gathers, and red says that the pane goes on in the
 What a model is follows from its asset: an Opening is a frame, a part with the tag t.window.leaf a casement, and parts named .handle and .sill
 are what they say. An asset with the slot "glass" gets a pane: a frame over its clear area, a casement between its bars.
 
+Images run on over the edges of everything that is one piece, and begin and end where nobody looks: in the wall, on the frame, or at the back of a handle.
+
 door_parts.py and lamp_parts.py use Mesh, load and store of this script. Marks may have a third number, for blue; only lamps need it.
 """
 import bpy, json, math, os, sys
@@ -39,7 +41,7 @@ GLASS = 'glass'  # name of the slot of a pane
 GLASS_THICKNESS, GLASS_INSET = .004, .01  # of a pane; how far it reaches into the bars around it
 DIRT = {'b': 1, 'l': .8, 'r': .8, 't': .7}  # how much dirt gathers along each side of a pane
 DIRT_REACH = .07  # how far from the edge of the pane
-SHARP = 40  # degrees; round parts are smooth where their faces turn by less
+SHARP = 40  # degrees; round parts are smooth where their faces turn by less, and always along the edges in Mesh.soft
 SILL_ROUND, SILL_STEPS = .012, 3  # radius of the front edge, and its parts
 
 
@@ -49,26 +51,29 @@ class Mesh:
     def __init__(self):
         self.index, self.points, self.faces, self.uvs, self.marks, self.panes = {}, [], [], [], [], []
         self.smooth = set()  # faces that belong to something round
+        self.soft = set()  # edges, as pairs of vertices, that are smooth however much the faces turn there
 
-    def add(self, points, normal, along, start, scale=1, marks=None):
+    def add(self, points, normal, along, start, scale=1, marks=None, laid=None):
         """One flat face. along = where the grain (V) goes; start = place of the coordinate origin on the image. Coordinates are in meters and never
-        mirrored. scale = of the lengths across the grain. marks = for each point how much it is at an edge and in a corner."""
+        mirrored. scale = of the lengths across the grain. marks = for each point how much it is at an edge and in a corner.
+        laid = (points, normal) of the same face, unfolded into the plane of another one, so that the image goes on from there without a seam."""
+        places, toward = laid or (points, normal)
         turn = sum((a.cross(b) for a, b in zip(points, points[1:] + points[:1])), Vector())
         if turn.length < FOLD:
             return  # nothing left of it, for example at the end of a bevel
         if turn.dot(normal) < 0:
-            points, marks = points[::-1], marks and marks[::-1]
-        normal = normal.normalized()
-        along = (along - normal * along.dot(normal)).normalized()
-        across = along.cross(normal)
+            points, places, marks = points[::-1], places[::-1], marks and marks[::-1]
+        toward = toward.normalized()
+        along = (along - toward * along.dot(toward)).normalized()
+        across = along.cross(toward)
         corners = []
-        for p in points:
+        for p, place in zip(points, places):
             key = tuple(round(c * 1e5) for c in p)
             if key not in self.index:
                 self.index[key] = len(self.points)
                 self.points.append(p)
             corners.append(self.index[key])
-            self.uvs.append((p.dot(across) * scale + start[0], p.dot(along) + start[1]))
+            self.uvs.append((place.dot(across) * scale + start[0], place.dot(along) + start[1]))
         self.faces.append(corners)
         self.marks += marks or [(0, 0)] * len(points)
 
@@ -129,23 +134,48 @@ class Mesh:
                     corners = [(i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1)]
                     self.add([Vector((stops[0][n], at, stops[1][m])) for n, m in corners], side, Z, (0, 0), marks=[mark(n, m) for n, m in corners])
 
-    def loft(self, rings, along, number):
-        """A closed convex part: rings of equally many corners, one after the other."""
-        middle = sum((p for ring in rings for p in ring), Vector()) / sum(len(ring) for ring in rings)
-
-        def flat(points, salt):
-            center = sum(points, Vector()) / len(points)
-            normal = sum((a.cross(b) for a, b in zip(points, points[1:] + points[:1])), Vector())
-            normal = normal if normal.dot(center - middle) > 0 else -normal
-            grain = along if normal.normalized().cross(along).length > .3 else X if abs(along.x) < .5 else Z
-            self.add(points, normal, grain, ((number * 37 + salt * 53) % 128 / 128, (number * 71 + salt * 29) % 128 / 128))
-
+    def loft(self, rings, along, start, seam, has_ends=True):
+        """A long part: rings of equally many corners, one after the other in the direction along. The image goes around it and on from ring to ring.
+        seam = the corner where it begins and ends: its number, or the side, as a direction, near which it is."""
+        count, middle = len(rings[0]), sum(rings[0], Vector()) / len(rings[0])
+        first = seam if isinstance(seam, int) else max(range(count), key=lambda i: (rings[0][i] - middle).dot(seam))
+        rings = [ring[first:] + ring[:first + 1] for ring in rings]
+        turn = 1 if sum((a.cross(b) for a, b in zip(rings[0], rings[0][1:])), Vector()).dot(along) > 0 else -1
+        # How far around, on the widest ring, and how far along each corner is.
+        length = lambda ring: sum((q - p).length for p, q in zip(ring, ring[1:]))
+        around, run, widest = [0.], [0.], max(rings, key=length)
+        for p, q in zip(widest, widest[1:]):
+            around.append(around[-1] + (q - p).length)
+        for low, high in zip(rings, rings[1:]):
+            run.append(run[-1] + sum((q - p).length for p, q in zip(low, high)) / len(low))
+        toward = (X if abs(along.x) < .5 else Z).cross(along).normalized()
+        across = along.cross(toward)
+        place = lambda r, i: across * around[i] * turn + along * run[r]
         for r, (low, high) in enumerate(zip(rings, rings[1:])):
-            for i in range(len(low)):
-                j = (i + 1) % len(low)
-                flat([low[i], low[j], high[j], high[i]], r * len(low) + i)
-        flat(rings[0], 101)
-        flat(rings[-1], 103)
+            for i in range(count):
+                corners = [(low[i], r, i), (low[i + 1], r, i + 1), (high[i + 1], r + 1, i + 1), (high[i], r + 1, i)]
+                normal = (low[i + 1] - low[i] + high[i + 1] - high[i]).cross(high[i] - low[i] + high[i + 1] - low[i + 1]) * turn
+                self.add([p for p, _, _ in corners], normal, along, start, laid=([place(*at) for _, *at in corners], toward))
+        for ring, normal in ((rings[0], -along), (rings[-1], along)) if has_ends else ():
+            self.add(ring[:-1], normal, toward, start)
+
+    @staticmethod
+    def unfolded(rings, toward):
+        """Where the corners of the rings are when the sides of a flat part are folded up into the plane of its visible face, the last ring, which looks
+        toward this direction. Every ring has the same shape, only smaller or larger."""
+        top, count = rings[-1], len(rings[-1])
+        edges = [(top[(i + 1) % count] - top[i]).normalized() for i in range(count)]
+        middle = sum(top, Vector()) / count
+        out = [edge.cross(toward) for edge in edges]
+        out = [n if n.dot(p - middle) > 0 else -n for n, p in zip(out, top)]
+        # Away from both edges that meet in a corner, by as much from each.
+        corners = [(out[i - 1] + out[i]) / (1 + out[i - 1].dot(out[i])) for i in range(count)]
+        reach, laid = 0, [top]
+        for low, high in zip(rings[-2::-1], rings[:0:-1]):
+            step = low[0] + low[1] - high[0] - high[1]
+            reach += (step - edges[0] * step.dot(edges[0])).length / 2
+            laid.append([p + corner * reach for p, corner in zip(top, corners)])
+        return laid[::-1]
 
 
 def frame(mesh, asset, style):
@@ -165,7 +195,7 @@ def frame(mesh, asset, style):
         # A millimeter less deep than the frame, so that its ends disappear in it.
         at, d, start = sides['l'] + clear['width'] / 2 - POST / 2, half - .001, w - b
         across = [(0, b - d), (0, d - b / 2), (b / 2, d), (POST - b / 2, d), (POST, d - b / 2), (POST, b - d), (POST - b, -d), (b, -d)]
-        mesh.loft([[Vector((at + x, y, z)) for x, y in across] for z in (start, height - start)], Z, 5)
+        mesh.loft([[Vector((at + x, y, z)) for x, y in across] for z in (start, height - start)], Z, (.45, .77), X)  # its sides are behind the casements
 
 
     if has_glass(asset):
@@ -191,8 +221,9 @@ def casement(mesh, asset, style, overlap, lip_depth):
     low, high = asset['box']['min'], asset['box']['max']
     depth, b = high[1], style['bevel']
     pane, body, inner, slope = depth / 2, overlap + GAP, overlap + SASH, b * 1.4
-    profile = [(b / 2, 0, EDGE), (0, b / 2, EDGE), (0, lip_depth, EDGE), (body, lip_depth, CORNER), (body, depth, CORNER), (inner - b, depth, EDGE), (inner, depth - slope, EDGE),
-               (inner, pane + .006, CORNER), (inner, pane - .006, CORNER), (inner, slope, EDGE), (inner - b * .75, 0, EDGE)]
+    # It begins where the lip lies on the frame, because the image does, too, and doesn't fit there.
+    profile = [(0, lip_depth, EDGE), (body, lip_depth, CORNER), (body, depth, CORNER), (inner - b, depth, EDGE), (inner, depth - slope, EDGE),
+               (inner, pane + .006, CORNER), (inner, pane - .006, CORNER), (inner, slope, EDGE), (inner - b * .75, 0, EDGE), (b / 2, 0, EDGE), (0, b / 2, EDGE)]
     width, height, inset = high[0] - low[0], high[2], inner - GLASS_INSET
     mesh.ring(width, height, profile)
     if has_glass(asset):
@@ -216,11 +247,21 @@ def handle(mesh, asset, style):
         """A rectangle with cut corners, across and along the lever."""
         return [(-half + cut, near), (half - cut, near), (half, near + cut), (half, far - cut), (half - cut, far), (-half + cut, far), (-half, far - cut), (-half, near + cut)]
 
-    mesh.loft([[at(a, out, l) for a, l in outline(width / 2 - inset, inset, plate - inset, .005)] for out, inset in ((0, 0), (.004, 0), (.006, .002))], down, 1)
+    # The image lies on the plate from the front and goes on around its edges.
+    rings = [[at(a, out, l) for a, l in outline(width / 2 - inset, inset, plate - inset, .005)] for out, inset in ((0, 0), (.004, 0), (.006, .002))]
+    laid, start = mesh.unfolded(rings, -Y), (.58, .11)
+    for r in range(2):
+        for i in range(8):
+            j = (i + 1) % 8
+            corners = [(r, i), (r, j), (r + 1, j), (r + 1, i)]
+            normal = (rings[r][i] + rings[r][j]) / 2 - at(0, 0, plate / 2)
+            mesh.add([rings[m][n] for m, n in corners], normal - Y * (.004 if r else 0), down, start, laid=([laid[m][n] for m, n in corners], -Y))
+    mesh.add(rings[-1], -Y, down, start)
+    mesh.add(rings[0], Y, down, start)
     turns = [2 * math.pi * (i + .5) / 8 for i in range(8)]
-    mesh.loft([[at(.0065 * math.cos(t), out, neck + .0065 * math.sin(t)) for t in turns] for out in (.005, reach + .002)], Y, 2)
+    mesh.loft([[at(.0065 * math.cos(t), out, neck + .0065 * math.sin(t)) for t in turns] for out in (.005, reach + .002)], -Y, (.27, .64), down)
     mesh.loft([[at(a, out, l) for a, out in outline(half - inset, reach + inset, depth - inset, .0035 - inset / 2)]
-               for l, half, inset in ((neck - .011, .009, .002), (neck - .009, .009, 0), (length - .002, .007, 0), (length, .007, .002))], down, 3)
+               for l, half, inset in ((neck - .011, .009, .002), (neck - .009, .009, 0), (length - .002, .007, 0), (length, .007, .002))], down, (.83, .35), Y)
 
 
 def sill(mesh, asset, style):
@@ -241,8 +282,9 @@ def sill(mesh, asset, style):
         mark = lambda place: EDGE if place < front + 2 * r / WALL else CORNER
         mesh.add(ends, normal, X, (run - ends[0].dot(across) * scale, 0), scale, [mark(a) for a in (y, y, yy, yy)])
         run = run + (ends[3] - ends[0]).dot(across) * scale if i else 0
+    # On the ends, the image goes on from the top.
     for x, normal in ((low[0], -X), (high[0], X)):
-        mesh.add([Vector((x, y, z)) for y, z in outline], normal, Y, (.02, .3))
+        mesh.add([Vector((x, y, z)) for y, z in outline], normal, X, (high[1] * WALL, 0), WALL, laid=([Vector((x, y, top)) + normal * (top - z) for y, z in outline], Z))
 
 
 def show(material, catalog, theme, key):
@@ -274,6 +316,12 @@ def show(material, catalog, theme, key):
         node.image = bpy.data.images.load(path)
         node.image.filepath = bpy.path.relpath(path)
         output = node.outputs[0]
+        if 'repeat' in entry:
+            place, scale = nodes.new('ShaderNodeTexCoord'), nodes.new('ShaderNodeMapping')
+            place.location, scale.location = (-1200, 300 - 300 * row), (-950, 300 - 300 * row)
+            scale.inputs['Scale'].default_value = [1 / float(entry['repeat'])] * 3
+            links.new(place.outputs['UV'], scale.inputs['Vector'])
+            links.new(scale.outputs['Vector'], node.inputs['Vector'])
         if kind == 'color':
             tint = nodes.new('ShaderNodeMix')
             tint.data_type, tint.blend_type, tint.location, tint.label = 'RGBA', 'MULTIPLY', (-300, 300), 'Tint: color of the catalog'
@@ -331,6 +379,9 @@ def store(theme, model_id, catalog, asset, shape, slot_of):
         for face in shape.smooth:
             mesh.polygons[face].use_smooth = True
         mesh.set_sharp_from_angle(angle=math.radians(SHARP))
+        for edge in mesh.edges:
+            if frozenset(edge.vertices) in shape.soft:
+                edge.use_edge_sharp = False
     model.objects.link(bpy.data.objects.new(name, mesh))
     bpy.ops.wm.save_mainfile()
     edges = {}

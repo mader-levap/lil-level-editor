@@ -343,7 +343,7 @@ public sealed class UiMain : SyncScript
 
     // Keyboard shortcuts, once everything they drive exists.
     _keyboard = new UiKeyboardHandler(Input, gameInput, _overlaySwitcher, mainMenu, confirmDialog, levelGenPanel,
-                                      _viewToolbar, heightSliderModel, machinima);
+                                      _viewToolbar, heightSliderModel, machinima, levelRealService);
 
     // Reopen the overlay of the last session; the editor toolbar follows through CurrentChanged.
     _overlaySwitcher.Show(UiStateSettings.RestoreOverlay(_loadedSettings.Ui));

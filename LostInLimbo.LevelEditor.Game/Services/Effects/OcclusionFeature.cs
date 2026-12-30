@@ -28,7 +28,7 @@ public sealed class OcclusionFeature(RenderStage transparentStage) : BeforeGlass
   protected override bool IsNeeded(RenderViewStage stage) => Effect.Enabled;
 
   /// <inheritdoc />
-  protected override void Work(RenderDrawContext context, RenderView view, Texture image, Texture depth)
+  protected override void Work(RenderDrawContext context, RenderView view, RenderViewStage stage, Texture image, Texture depth)
   {
     // The effect can't read the image it writes.
     Texture copy = context.GraphicsContext.Allocator.GetTemporaryTexture2D(image.Description);

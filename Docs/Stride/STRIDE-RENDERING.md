@@ -148,6 +148,8 @@ new LightComponent { Type = new LightAmbient { Color = new ColorRgbProvider(Colo
   - The picture is a map of all directions: once around the lamp by its angle, from straight down to straight up. All pictures are layers of one texture array (512 × 256, `R16G16B16A16_Float`, 1 MB each, at most 64), so another lamp needs no other shaders. Stride makes a plain texture of an array with one layer, so there are always at least two.
   - The total light stays the same, as with profiles. That needs the average of the picture over the sphere, so the editor reads the pixels itself. `ContentManager` can't load a texture as an `Image` outside of Stride's own tools: its reader for that is internal. `TexturePixels` is our own.
   - The shader needs two directions of the lamp, not only its axis, so that a turned lamp turns its picture. `LampShade` has them; the entity of the light only follows the axis.
+  - **A damaged shade** dims and tints only the light that gets through it (`LampShade.Tint`, `ShadeTint` in the shader). For that, the alpha of a picture says which share of the light in a direction comes out of the open ends. `ShadeLight` calculates the tint on the CPU with the same noise and thresholds as `WearSurface.sdsl`, averaged over the shade: after a change there, change it too. Lamps without a picture get their whole light tinted.
+  - The texture must not have premultiplied alpha, or the colors would be multiplied by that share. The asset compiler then stores blue first (`B8G8R8A8_UNorm_SRgb` instead of `R8G8B8A8_UNorm_SRgb`), so code that reads the pixels itself has to know both.
   - **Checked** by a tilted lamp whose shade also cast a real shadow: both have the same outline.
   - Thin parts such as wires need a real shadow: at 0.7° per pixel they come out uneven. A cable is never seen in the light of its own lamp, as the holder is in front of it. That also makes the soft dark spot around the cap.
   - `lightProfiles` of `set-view` switches it off too. Only point lights have it.
@@ -431,6 +433,7 @@ Prototype of 2026-12-29, for the idea in "Wear and degeneration" of `Docs/Blende
 - **Dirt that runs down needs an image of its own for floors** (`ceramic_flat`, `concrete_flat`): there the runs look like stripes.
 - Noise beneath a pattern of lines comes up as round spots. Let the order there follow the distance to the lines.
 - **Images of damage have the grain upward**, as models do (only `wood_floor` has it to the right, because the pattern of floors is no strip pattern and isn't turned); the patterns of boards (`LineSpacing` above 0) have it to the right. So `WearWorldTiled` turns the damage by a quarter on boards, or chips would run across the grain.
+- **Corruption of models lies in one of two ways** (`CorruptionFollowsImage`, 2026-12-30). Laid on from six sides like a box, it works with any texture coordinates and runs on from a door to its handle, but breaks at 45 degrees, which shows on everything round. So it follows the texture coordinates, as wear does, where `WearSet.CorruptionFollowsImage` says so: metal, painted metal, ceramic, plastic and cloth. Wood stays with the six sides, because its boards have coordinates in different directions, and so does everything without a wear.
 
 ### Glass
 
@@ -492,7 +495,7 @@ At first the patterns showed as rows on a wall 5 m away. Three things were tried
 
 ## 11. Drawing between opaque and transparent things: frosted glass
 
-Frosted glass shows a blurred image of what is behind it. Shaders `BackdropStart`, `BackdropBlur` and `FrostedGlass` (`Assets/Shaders/`), classes `BeforeGlassFeature`, `OcclusionFeature`, `BackdropBlurFeature` and `BackdropLevels` (`Services/Effects/`) and `FrostFeature` (`Services/LevelReal/Shell/`).
+Frosted glass shows a blurred image of what is behind it. Shaders `BackdropStart`, `BackdropBlur` and `FrostedGlass` (`Assets/Shaders/`), classes `BeforeGlassFeature`, `OcclusionFeature`, `BackdropBlurFeature`, `BackdropLevels`, `BackdropPlan` and `ScreenArea` (`Services/Effects/`) and `FrostFeature` (`Services/LevelReal/Shell/`).
 
 ### The hook
 
@@ -509,6 +512,21 @@ Frosted glass shows a blurred image of what is behind it. Shaders `BackdropStart
 - The normal map bends the view, so relief distorts what is behind the pane. It needs no refraction pass.
 - Enlarging a small image with bilinear samples shows its pixels. A cubic B-spline (four samples) doesn't.
 - `FrostFeature.IsIn` recognizes such a material by its parameters. `BackdropBlurFeature` does nothing while none is in view.
+
+### Transparent things behind the glass
+
+Since 2026-12-30. The pane covers what was drawn behind it, so a curtain, a lampshade or another frosted pane is only seen through it if it is in the blurred image. `BackdropBlurFeature` therefore makes that image while the transparent things are drawn, not before them:
+
+1. It draws the transparent things up to the first frosted pane into the image itself, the farthest first, and makes the blurred image.
+2. It goes on like that up to the next pane that has something new behind it, and makes the blurred image again. `BackdropPlan` finds these panes from the areas on the screen (`ScreenArea`). Panes beside each other share one image, and there are at most four images for each view.
+3. It takes what it has drawn out of the stage, and Stride draws the rest.
+
+How that fits into Stride (4.4.4):
+
+- **`RootRenderFeature.Draw(context, view, viewStage, start, end)` draws a part of a stage.** `SortedRenderNodes` is already sorted when the hook runs, the farthest first.
+- **What is taken out of `SortedRenderNodes` and `RenderNodes` isn't drawn by Stride.** Both have to change: it takes the things from the one and their number from the other, right after the hook. Both are filled anew for each frame.
+- **It has to be the same texture each time.** Stride's Direct3D 12 code copies the descriptors of a set once per command list, and ignores later changes. New content in the same texture is seen.
+- Cost of a second image at 1920 × 1080: less than 0.1 ms (measured in turn within one start of the editor).
 
 ### Black rectangles in the glass
 
@@ -539,7 +557,9 @@ Starts differ by up to 0.1 ms, and one of them was far off (5.3 ms) without a kn
 
 ### Limits
 
-- **Other transparent things behind frosted glass disappear**, such as clear panes, a second frosted pane and boxes of the debug overlay: the blurred image has only opaque things.
+- **Panes of the same model don't show through each other when they are frosted**, such as the far side of a shower: all its glass is one mesh, drawn at once.
+- Transparent things have no depth, so they get as blurred as the opaque things behind them, and a little too much.
+- What is behind a pane is decided by the centers of the bounding boxes, as Stride sorts them.
 - Things in front of the pane can leave a soft halo on it, because the blur doesn't know that they are in front. That includes the frame or door leaf around the pane: a dark leaf darkens the edges of its pane, and evens out what should show in the middle.
 - Too much `opacity` and `frost` together hide everything: with 0.7 and 0.5, a door 4 m behind the pane couldn't be made out at all (measured 2026-12-29), because only 30 % of it got through, blurred about as wide as it was. Frosted glass therefore has 0.5 and 0.25, and the door shows as a soft shape.
 - Sunlight still passes unscattered, and glass casts no shadow.

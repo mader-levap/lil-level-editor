@@ -10,6 +10,10 @@ Materials:
         Name: frame
         MaterialInstance:
             Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    7dfe96be93d2762901b546dd6c7475ab:
+        Name: fittings
+        MaterialInstance:
+            Material: 78d00c81-49b8-4e6c-9edb-f149ea34f743:Game/Home/Materials/metal/fittings/fittings
     ea8b60b459fa42bfa069f62a8d551122:
         Name: glass
         MaterialInstance:

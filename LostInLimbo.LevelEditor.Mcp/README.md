@@ -109,6 +109,11 @@ For example, a bathroom of 4 × 7 m with start and exit: `catalog` `home`, `star
 - What is in the way are the boxes of "Placeholder" (`PieceBoxes`), with any realizer. Models may fill them less: what stands under a table counts as hidden. Glass hides nothing.
 - When nothing can be seen, `views` is empty and `hiddenBy` stands beside it.
 - The result depends on the shape of the editor window, but not on where the camera is.
+- Doors and windows count as closed, also while they are open.
+
+### Doors and windows
+
+`leaves` lists what can be opened: `opening` is the id of the door or window (`openings` in `map_objects`), `leaf` counts what turns in it, such as both casements of a window. `set_leaves` with `open` from 0 (closed) to 1 opens all of them, those of one `opening`, or one `leaf`. They need `seconds` to get there, so wait before a `screenshot`. Only the picture changes, not the level.
 
 ### Formats
 

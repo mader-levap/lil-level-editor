@@ -135,6 +135,27 @@ public static class LevelEntities
   }
 
   /// <summary>
+  /// Finds all components of a kind at or below an entity.
+  /// </summary>
+  /// <typeparam name="T">Kind of component.</typeparam>
+  /// <param name="root">Entity; it needn't be in a scene.</param>
+  /// <returns>The components, those of a parent before those of its children.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="root"/> is null.</exception>
+  public static IEnumerable<T> Find<T>(Entity root) where T : EntityComponent
+  {
+    ArgumentNullException.ThrowIfNull(root);
+    return Below(root);
+
+    static IEnumerable<T> Below(Entity entity)
+    {
+      foreach (EntityComponent component in entity.Components)
+        if (component is T found) yield return found;
+      foreach (TransformComponent child in entity.Transform.Children)
+        foreach (T found in Below(child.Entity)) yield return found;
+    }
+  }
+
+  /// <summary>
   /// Frees the instances of every group at or below an entity that own something (<see cref="RectangleInstances"/>). Call it
   /// after the entity was taken out of the scene.
   /// </summary>

@@ -38,9 +38,19 @@ public abstract class BeforeGlassFeature(RenderStage transparentStage) : RootRen
     if (renderViewStage.Index != _transparentStage.Index || _depth is not { } depth || !IsNeeded(renderViewStage)) return;
     CommandList commands = context.CommandList;
     Texture image = commands.RenderTarget, target = commands.DepthStencilBuffer;
-    using (context.PushRenderTargetsAndRestore()) Work(context, renderView, image, depth);
+    using (context.PushRenderTargetsAndRestore()) Work(context, renderView, renderViewStage, image, depth);
 
-    // As Stride left them for the glass.
+    MakeReadyForGlass(commands, image, target);
+  }
+
+  /// <summary>
+  /// Makes the image and its depth ready for drawing transparent things, as Stride left them for that.
+  /// </summary>
+  /// <param name="commands">Command list. Both have to be its render targets.</param>
+  /// <param name="image">The image.</param>
+  /// <param name="target">Its depth, as it is bound for drawing.</param>
+  protected static void MakeReadyForGlass(CommandList commands, Texture image, Texture target)
+  {
     commands.ResourceBarrierTransition(image, BarrierLayout.RenderTarget);
     commands.ResourceBarrierTransition(target, target.IsDepthStencilReadOnly ? BarrierLayout.DepthStencilRead : BarrierLayout.DepthStencilWrite);
   }
@@ -57,9 +67,10 @@ public abstract class BeforeGlassFeature(RenderStage transparentStage) : RootRen
   /// </summary>
   /// <param name="context">Draw context.</param>
   /// <param name="view">The view.</param>
+  /// <param name="stage">The stage with the transparent things in view, which aren't drawn yet.</param>
   /// <param name="image">Image of everything opaque: linear, not tone mapped. The glass is drawn over it.</param>
   /// <param name="depth">Its depth.</param>
-  protected abstract void Work(RenderDrawContext context, RenderView view, Texture image, Texture depth);
+  protected abstract void Work(RenderDrawContext context, RenderView view, RenderViewStage stage, Texture image, Texture depth);
 
   /// <summary>Kind of object that never exists.</summary>
   private sealed class NoObject : RenderObject;

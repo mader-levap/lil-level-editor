@@ -38,6 +38,28 @@ public sealed class WearImagesTests
   }
 
   /// <summary>
+  /// The average color that is calculated with is that of the image, as light.
+  /// </summary>
+  /// <param name="name">Name of the set.</param>
+  [Theory]
+  [MemberData(nameof(Sets))]
+  public void BeneathColor_IsAverageOfImage(string name)
+  {
+    // Arrange
+    double[] light = [.. Enumerable.Range(0, Values).Select(value => (double)new Color3(value / (Values - 1.0f)).ToLinear().R)];
+    Color[] pixels = Read(name, WearTextures.Color).Pixels;
+    Color expected = WearSets.All.Single(set => set.Name == name).BeneathColor;
+
+    // Act
+    double red = pixels.Average(pixel => light[pixel.R]), green = pixels.Average(pixel => light[pixel.G]), blue = pixels.Average(pixel => light[pixel.B]);
+
+    // Assert
+    Assert.Equal(light[expected.R], red, 0.01);
+    Assert.Equal(light[expected.G], green, 0.01);
+    Assert.Equal(light[expected.B], blue, 0.01);
+  }
+
+  /// <summary>
   /// Red and green of a mask are evenly spread: at a level of 0.3, 30 % of the surface is reached.
   /// </summary>
   /// <param name="name">Name of the set.</param>

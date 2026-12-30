@@ -31,6 +31,9 @@ shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
         // How much the marks of a model (edges, corners) count for wear, 0 to 1. Corruption spreads without regard to them.
         stage float MarksAmount = 1.0f;
 
+        // Whether corruption of a model follows the texture coordinates as wear does (1) or is laid on along the main axis of each face (0).
+        stage float CorruptionFollowsImage = 0.0f;
+
         // Edge length of one repeat (m), depth of what is lost (m, below 0: it stands out), strength at which it starts, share lost at 1.
         stage float4 WearLoss = float4(1.0f, 0.0f, 0.0f, 1.0f);
         stage float4 CorruptionLoss = float4(1.0f, 0.0f, 0.0f, 1.0f);

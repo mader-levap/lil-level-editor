@@ -1,0 +1,7 @@
+!Texture
+Id: 8579227b-8ff8-48c3-b3b0-511ba9f21ef6
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/fittings/fittings_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

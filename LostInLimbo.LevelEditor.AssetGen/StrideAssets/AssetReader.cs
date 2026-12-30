@@ -64,7 +64,7 @@ public static class AssetReader
       isTextured || hasNormalMap || hasSpecularMap || hasMetalMap || hasRoughnessMap || hasOcclusionMap || hasEmissiveMap,
       hasNormalMap, hasSpecularMap, hasMetalMap, hasRoughnessMap, hasOcclusionMap, hasEmissiveMap, isTransparent,
       Number((attributes.Transparency as MaterialTransparencyBlendFeature)?.Alpha), frost != null, Number(frost?.Frost),
-      SurfaceMaps.OwnGlow(attributes.Emissive), Number((attributes.Specular as MaterialMetalnessMapFeature)?.MetalnessMap),
+      SurfaceMaps.OwnGlow(attributes.Emissive), Number((attributes.Specular as MaterialMetalnessMapFeature)?.MetalnessMap), TextureScale.RepeatOf(attributes),
       // What glows is damaged by the same part, transparent or not.
       (isTransparent && attributes.Emissive is not GlowingWearFeature ? (object?)attributes.ClearCoat : attributes.Emissive) == null || NormalMaps.IsMissing(attributes));
 

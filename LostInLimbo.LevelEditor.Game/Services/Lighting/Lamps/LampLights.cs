@@ -199,6 +199,15 @@ public sealed class PointLampLights(RenderContext context, ILightShadowMapShader
   /// <summary>The same for the lamps of one object, in their order. All zeros stand for no shade.</summary>
   private readonly Vector4[] _shadeData = new Vector4[places];
 
+  /// <summary>Factor on the light through the shade of each lamp of this frame that has one.</summary>
+  private readonly Dictionary<RenderLight, Vector4> _tintOfLamp = new(ReferenceEqualityComparer.Instance);
+
+  /// <summary>The same for the lamps of one object, in their order. Not read for one without a shade.</summary>
+  private readonly Vector4[] _tintData = new Vector4[places];
+
+  /// <summary>Where the shader wants <see cref="_tintData"/>.</summary>
+  private ValueParameterKey<Vector4>? _tintKey;
+
   /// <summary>Where the shader wants <see cref="_shadeData"/>.</summary>
   private ValueParameterKey<Vector4>? _shadeKey;
 
@@ -214,6 +223,7 @@ public sealed class PointLampLights(RenderContext context, ILightShadowMapShader
     base.UpdateLayout(compositionName);
     _lampsKey = LightPointGroupKeys.Lights.ComposeWith(compositionName);
     _shadeKey = LampPointGroupKeys.LampShade.ComposeWith(compositionName);
+    _tintKey = LampPointGroupKeys.ShadeTint.ComposeWith(compositionName);
   }
 
   /// <inheritdoc />
@@ -221,6 +231,7 @@ public sealed class PointLampLights(RenderContext context, ILightShadowMapShader
   {
     base.Reset();
     _shadeOfLamp.Clear();
+    _tintOfLamp.Clear();
   }
 
   /// <inheritdoc />
@@ -230,6 +241,7 @@ public sealed class PointLampLights(RenderContext context, ILightShadowMapShader
     if (shade == null) return base.Describe(light);
     // 0 is for no shade. Its other axis takes the place of the profile's: the picture says all that a profile would.
     _shadeOfLamp[light] = new Vector4(shade.Side, place + 1);
+    _tintOfLamp[light] = new Vector4(shade.Tint.R, shade.Tint.G, shade.Tint.B, 1.0f);
     return new Vector4(shade.Down, LampProfileRows.Even);
   }
 
@@ -243,9 +255,11 @@ public sealed class PointLampLights(RenderContext context, ILightShadowMapShader
     {
       _data[i] = LampData.OfPoint(lamps[i].Light, (LightPoint)lamps[i].Light.Type);
       _shadeData[i] = _shadeOfLamp.GetValueOrDefault(lamps[i].Light);
+      _tintData[i] = _tintOfLamp.GetValueOrDefault(lamps[i].Light);
     }
     parameters.Set(_lampsKey, lamps.Count, ref _data[0]);
     parameters.Set(_shadeKey, lamps.Count, ref _shadeData[0]);
+    parameters.Set(_tintKey, lamps.Count, ref _tintData[0]);
   }
 }
 

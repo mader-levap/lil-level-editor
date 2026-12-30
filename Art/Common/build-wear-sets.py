@@ -201,6 +201,36 @@ def metal():
     save('metal', pits, dull, .12 * fine + .22 * noise(rng, 3, 3), rust, .85 + .04 * fine)
 
 
+def dots(rng, count, smallest, largest, crowd):
+    """Round spots, widths in mm. They crowd where the values of crowd (0 to 1) are high."""
+    left = count
+    while left:
+        at = rng.random(2)
+        if rng.random() > crowd[int(at[1] * N), int(at[0] * N)]: continue
+        left -= 1
+        yield at[:1], at[1:], np.array([smallest + (largest - smallest) * rng.random() ** 3]), rng.uniform(.45, 1)
+
+
+def chrome():
+    """Chrome on brass or steel, for 0.5 m, so all sizes here are twice the real ones: rims of dried drops and limescale, then crowds of small pits,
+    then flakes that come off beside them, down to dull metal. Chrome itself never rusts, so there is only a little rust around the pits."""
+    rng = np.random.default_rng(229)
+    place = noise(rng, 48, 48)
+    crowd = step(place + .5 * noise(rng, 16, 16), .5, 1.8)
+    pits = np.maximum(strokes(dots(rng, 2600, 1.2, 6, crowd)), .8 * strokes(dots(rng, 500, 1, 3, np.ones((N, N)))))
+    flakes = .85 * noise(rng, 13, 13) + .45 * noise(rng, 5, 5) + .16 * noise(rng, 2, 2) + .55 * place
+    loose = flakes + 9 * pits
+    fine, lumps = noise(rng, .8, .8), noise(rng, 5, 5)
+    metal = color((100, 94, 78), (152, 143, 118), .5 + .12 * fine + .17 * lumps + .12 * noise(rng, 24, 24))
+    metal = over(metal, (88, 108, 92), .5 * step(noise(rng, 9, 9) + .3 * noise(rng, 2, 2), 1.5, .8))  # brass gets green spots
+    around = np.clip(blur(pits, 2.5) * 2.2, 0, 1)
+    metal = over(over(metal, (98, 56, 32), .8 * around), (40, 29, 23), .9 * step(pits, .35, .5))
+    drops = np.maximum(strokes(circles(rng, 420, 3, 16, 1)), .8 * strokes(circles(rng, 900, 1.2, 4, 1)))
+    # Within a drop, a thin haze is left; it ends at the rim.
+    scale = .6 * noise(rng, 48, 48) + .3 * noise(rng, 9, 9) + .25 * noise(rng, 1.6, 1.6) + 5 * drops + 1.5 * blur(drops, 3) + .4 * place
+    save('chrome', loose, scale, .05 * fine + .12 * lumps - .3 * pits, metal, .74 + .05 * fine + .12 * around)
+
+
 def plastic():
     """Plastic: scratches with dirt in them, dull rubbed patches, greasy grime, dots of mould."""
     rng = np.random.default_rng(137)
@@ -354,7 +384,7 @@ def roof():
     save('roof', moss, lichen, 2.6 * cushion + .3 * fine, green, .97)
 
 
-ALL = {make.__name__: make for make in (wood_paint, wood_floor, plaster, brick, concrete, concrete_flat, ceramic, ceramic_flat, metal_paint, metal, plastic, lino, cloth, mirror, glass, roof, meat, veins)}
+ALL = {make.__name__: make for make in (wood_paint, wood_floor, plaster, brick, concrete, concrete_flat, ceramic, ceramic_flat, metal_paint, metal, chrome, plastic, lino, cloth, mirror, glass, roof, meat, veins)}
 wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 for name in wanted or ALL:
     ALL[name]()

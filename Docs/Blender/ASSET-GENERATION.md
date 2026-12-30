@@ -116,12 +116,22 @@ Making a shared material: put the images into its folder in `Resources/`, run `m
 - **The normal map of frosted glass also bends what is behind it.** `glass/frosted` has a fine grain (slopes of about 3°), `glass/rippled` has dimples of 1 cm (about 6°, 18° at most). Both are made by `Art/Home/Materials/build-glass-materials.py`. No window uses `glass/rippled` yet.
 - `roughness` is one number from 0 (mirror) to 1, for an even surface without a roughness image. It works for opaque materials too.
 - `metal` is 1 for metal without an image of its metalness, such as `metal/chrome`. Values between look like plastic.
+- `repeat` is how many meters the images of a shared material cover, 1 without it. Use less for fine things: at 1 m, a pixel is 1 mm, too coarse for the ribs of a hose. Texture coordinates stay meters all the same, because wear follows them; the material scales its images. The tool then no longer warns about too many pixels per meter.
 - `glow` lets a material glow in its own color, that is its color image times `color`: 1 for milk glass with a lamp in it, 0.05 for cloth that light shines through. Such a material can wear out and be corrupted, and glows less where it is damaged. It works together with `opacity`, as on lampshades, where damage doesn't change how much shows through, but not with `frost`. For something that glows only in places, use an `_emissive` image instead; that can't be damaged. Never give a material both.
 - `castsShadow` is `true` or `false` instead of a number. It changes whether parts with this material cast shadows; only the editor reads it. Without it all do, except for transparent ones and parts of lamps. Something transparent lets light through its shadow by its `opacity`, rounded to quarters: 0.25 takes a quarter of the light, 0.85 three quarters. Dirt on it counts. The light doesn't take on its color. This doesn't work together with `glow`: such a shadow shows a pattern of dots. All other shadows are black, so on lamps only thin parts look right, such as wires. A lamp's light ignores what is closer than 10 cm to it.
 - Materials that share one Stride material can only differ in `color`. Glass with another opacity needs a shared material of its own, such as `glass/clear` and `glass/frosted`.
 - **Where only part of a surface is transparent,** such as a lampshade without its edges, the rest needs a slot and an opaque material of its own. For the same cloth, its folder gets the same images again: Git stores equal files only once. The model stays one closed surface, so image and shading run on (`pendant` in `Art/Common/lamp_parts.py`).
 - **Transparent faces of a model are drawn in the order in which they are stored**, and hide each other in that order. So where a model has several behind each other, such as a shower, store those that look inward first, the farthest ones before the nearest, and then those that look outward, the nearest first. `Lamp.in_order` in `Art/Common/lamp_parts.py` does that.
 - `check` reports wrong numbers, a material that is transparent or frosted although the catalog doesn't say so, or the other way round, and an `opacity`, `frost`, `glow` or `metal` that differs between material and catalog. Change such a number in both places: the tool sets it only when it creates the material.
+
+### Small details
+
+What is too small for triangles, such as holes, ribs, grooves, and marks of paint, belongs on images: color, normal, roughness, and `_metal` where paint or rubber is on metal. Put the details of related things together on one image, as on `metal/fittings` (hose, face of a shower head, marks on taps), so that they cost one slot, one material and one set of textures for all models.
+
+- It is a shared material like others, so it can be tinted and damaged. `repeat` makes it fine enough.
+- The places of the parts are in a file of their own (`Art/Common/fittings.py`), which both the script that draws the image and the scripts for models read. `places` of `lathe` and `start` of `tube` put faces there.
+- Leave some space between parts, or they blur into each other from afar. What repeats, such as ribs, goes across the whole image in one direction.
+- Everything else of the thing keeps its plain material.
 
 ### Lampshades
 
@@ -133,10 +143,59 @@ The light of a lamp ignores the lamp's own model, except for parts with `castsSh
 | `lightBlur` | How soft the material is in the light, as an angle in degrees, 4 without it. A real bulb of 6 cm blurs by about 10, but then a pattern is gone, and so is the shadow of a narrow edge: at 5, wires with real, sharp shadows ended in nothing. Below 2, the weave of plain cloth draws streaks. | 2 for both cloths and their edges |
 
 - Only a lamp that shines in all directions, with a material whose `lightThrough` is between 0 and 1, gets a picture, one for each look.
+- The light of a lamp gets darker with the damage of its first slot whose material has a `lightThrough` above 0, so the shade or glass has to come before the bulb. That material needs a shared one and `wear`. The glass of any lamp needs `lightThrough` for this, also if it gets no picture.
 - Give a material and its edge the same `lightBlur`: parts with different ones are traced on their own, and both darken the light where they overlap.
 - Very thin parts, such as wires, come out uneven in a picture. Give them `castsShadow` instead; the picture leaves them out.
 - Never let a shade cast a real shadow. It shows dots, corners and a hard edge (`Docs/Stride/STRIDE-RENDERING.md`).
 - The `profile` in the light of such a lamp is still needed: simple shapes have no picture. Keep it close to what the picture shows.
+
+## Texture coordinates and seams
+
+A seam here is a line on the surface where the image doesn't fit together: where it begins and ends around a part, or where two pieces of the layout meet. (The catalog calls thresholds `Seam` too; that is something else.)
+
+**Seams show mostly with wear.** Clean chrome or plain paint has no pattern that could break, so the model looks right in Blender and in `look`. Rust and chips then stop at a straight line. So plan seams for every material, also for one without images.
+
+### Where seams go
+
+- **Avoid a seam where you can.** Let the image run on around edges and corners of whatever is one piece: metal profiles, pipes, ceramic, plastic, cloth. Don't lay each face of a square post out on its own, or the pattern breaks at every corner.
+- **A closed shape needs one seam around it, so make it one, and put it where it is least visible.** Take the first of these that the part has:
+  1. Where something covers it: against a wall, the floor, or another part.
+  2. The side that faces away from the viewer: the back of a handle (toward the door), the back of furniture (-Y), the inside of a shower or cabinet.
+  3. For horizontal parts: below, or on top if the part is above eye level (about 1.7 m).
+- **Decide it for each part, not for the whole model.** The back of a handle is not the back of the thing it is fixed to. Never keep the side that a helper or Blender happens to start with: on the shower doors, that put the seam on the side of the handle, in plain view.
+- **Think of all sides from which it is seen.** A thing in the middle of a room has no back, and a door handle has a front on both sides of the leaf.
+- **On parts with edges, put the seam on an edge**, never in the middle of a flat face.
+- **Flat parts need no seam in view:** lay the image on the face that is seen and let it go on over the edges, down to the side that lies on something. This suits handle plates, discs on a wall or ceiling, lids, basins and globes. It stretches the image where the part is deep, so it doesn't suit long necks and high walls.
+- **Seams that are real may show:** where two boards, tiles or pieces of cloth meet, the pattern should even change.
+- **Where a seam can't be hidden, make the image meet itself:** let a whole number of its repeats go around. A shared image is 1 m wide, so this changes its scale. It suits lampshades, not thin pipes.
+
+### Laying it out
+
+- **Shared materials: in meters, in real size, along the grain.** For parts that are stretched, use the size they have in the level. Every face has the same scale, or rust is coarse on one part and fine on the next.
+- **V points up on upright faces**, because dirt runs down along it.
+- **Don't let the image shrink to a point or smear.** Lay it on flat ends and flat discs from above, not around the axis.
+- **Follow the path on bent parts**, so that the image runs along a pipe and isn't projected through it.
+- **Begin at different places of the image** on equal parts that stand side by side, or all of them show the same spots. Take the place from the position of the part, not from chance.
+- **Never mirror coordinates** where there is a normal map: its relief would be turned inside out. Shared materials get relief from wear as well.
+- **Images of the model's own (0 to 1):** the same rules for seams. Leave a gap of some pixels between the pieces and continue the color into it, or lines show at a distance.
+
+### In our scripts
+
+Use these helpers of `Art/Common/` instead of laying out faces one by one. `seam` is the side, as a direction, where the image begins and ends: `seam=-Y` for the back.
+
+| For | Helper |
+|---|---|
+| Pipes, bars, posts, levers | `tube` and `lathe` in `lamp_parts.py`, `rod` in `door_parts.py`, `beam` in `bath_parts.py`, `loft` in `window_parts.py` |
+| Flat round parts | `lathe` with `flat=True`: the image lies on the visible end. `seam` points to the hidden end, `cut` says where the images of both ends meet when both are seen. |
+| Plates with any outline | `unfolded` in `window_parts.py` |
+| Globes, basins | `globe` in `lamp_parts.py`, `basin` in `bath_parts.py` |
+| An image that meets itself | `turn` of `lathe`, see `FULL_TURN` in `lamp_parts.py` |
+| Any face on which the image of its neighbor goes on | `laid` of `Mesh.add` in `window_parts.py`: the same face, unfolded into the plane of the neighbor |
+| Plain boxes in a script of their own, or without any | `box_layout.py` |
+
+### Checking it
+
+Look at the model in the editor with strong wear: `set_view` with `wear` 0.9, or "Wear and corruption" in the view toolbar. Look once more with `corruption` 0.5 and `wear` 0: its patches are larger, and on metal, ceramic, plastic and cloth they follow the texture coordinates too. Go close to round parts, handles, posts and rails, and look from the front, from both sides and from inside. A straight line at which rust or a patch ends is a seam, unless two parts really meet there. On wood, corruption breaks at edges and at 45 degrees on round parts; that is the shader, not the model. Afterwards set the wear back to that of the level (`wearFromLevel`).
 
 ## Wear and degeneration
 
@@ -147,7 +206,7 @@ Every level has numbers for it, and the editor shows it that way; the button "We
 - **Make every material clean.** Its images show the thing as new: no chips, cracks, stains, dust, rust, yellowing or scratches. Whatever is baked in shows without any wear too, and twice with it. What belongs to the material itself stays: grain, pores, weave, brush marks.
 - **Make no worn materials and no worn variants.** The shader does that.
 - **Make a separate model only for damage that changes the shape:** a cup with a piece missing, a broken chair leg. Variants can't name a model yet, so propose it instead of making it.
-- **Lay texture coordinates in meters and along the grain** where the material is shared: wear follows them. It doesn't work on coordinates laid out from 0 to 1; corruption does.
+- **Lay texture coordinates in meters and along the grain** where the material is shared: wear follows them, and on metal, ceramic, plastic and cloth corruption does so too. Neither works on coordinates laid out from 0 to 1. Only corruption of wood, and of materials without a `wear`, works with any coordinates.
 - **Marking edges is optional** (see "Vertex colors" below).
 - **Say in the catalog how each material wears out** (next section), and describe there how it looks clean.
 
@@ -166,7 +225,8 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
 | `ceramic` | Tiles on walls, sanitary ware, vases, milk glass of lamps | A net of fine cracks, glaze that chipped off, limescale that ran down |
 | `ceramic_flat` | Tiles on floors | As above, but with dirt that doesn't run |
 | `metal_paint` | Painted or enamelled metal: radiators, railings, ladders, enamel | Blisters, rust, brown water that ran down |
-| `metal` | Bare metal: handles, locks, chrome | Tarnish that takes the shine, pits of rust |
+| `metal` | Bare metal: handles, locks, strips on floors | Tarnish that takes the shine, pits of rust |
+| `chrome` | Chromed metal: taps, rails, profiles of showers, lamp arms. Chrome itself never rusts | Rims of dried drops and limescale, small dark pits, flakes that come off down to dull metal |
 | `plastic` | Plastic, laminate, shower curtains | Scratches, rubbed patches, yellowed, greasy |
 | `lino` | Linoleum | Cracks, pieces gone down to the felt, scuffs |
 | `cloth` | Cloth and carpet | Worn thin down to the threads, stains with dark rims |
@@ -193,7 +253,7 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
   - color, normal and roughness of what appears there.
 - **Damage grows, it doesn't fade in.** A pixel changes once the number passes its value in the mask, so chips appear, get larger and merge. The values of a mask are spread evenly: at 0.3, about 30 % of its pixels have changed.
 - **Three kinds of change**, each with its own range of the number: the surface itself (yellowed, faded, dull), what lies on it (dust, grime, limescale, mould, rust), and what is lost (scratches, cracks, chips that show what is beneath).
-- **Wear profiles:** the sets for natural wear are made once per kind of material (painted wood, varnished wood, painted metal, bare metal, plaster, ceramic, plastic, cloth and so on). A material only names its profile. All images of a set are seamless and shared.
+- **Wear profiles:** the sets for natural wear are made once per kind of material (painted wood, varnished wood, painted metal, bare metal, chrome, plaster, ceramic, plastic, cloth and so on). A material only names its profile. All images of a set are seamless and shared.
 - **The pattern sticks to the object**, also when a door opens, and starts at another place on each one.
 - **Damage is uneven**: some places of a wall, and some objects, are worse than others. On walls the pattern is also laid anew from place to place, so that it doesn't show as rows.
 - **The numbers apply to the whole level for now.** The library already allows areas to have their own, but no builder sets any, and the editor doesn't show them. The shader reads them in one place, so that a gradient, such as a corridor that gets worse along its way, can be added later.
@@ -220,7 +280,7 @@ They tell the shader where wear begins: **red = edge** (chips first), **green = 
 - **No wear for wicker and paper**, which have no set yet.
 - **Natural wear on models with their own images** laid out from 0 to 1.
 - **A material that glows by an `_emissive` image can't be damaged.** Only one with `glow` in the catalog can (see section 10 of `Docs/Stride/STRIDE-RENDERING.md`).
-- **The light of a damaged lamp stays as strong as before**, only its glass or shade gets darker.
+- **Stains of a damaged lampshade don't show in its light.** The light only gets darker and changes its color as a whole, by the average damage of the shade.
 - **What it costs on a large level.** None can be generated yet; so far it was measured where damaged surfaces fill the screen.
 
 
@@ -238,10 +298,10 @@ dotnet run --project LostInLimbo.LevelEditor.AssetGen -- look props/debug/chair 
 1. **Read** the entry, its materials and the description of the catalog. A missing description is fine when key, box and slots make the look clear. When it is too vague or contradicts itself, stop and report it; don't guess.
 2. **Materials:** decide them, and make the shared ones that are missing.
 3. **`new`** creates the `.blend` with the slots and with guides: lines for box, pivot, front, surfaces, clear area, outline from above and light. Guides are never exported. It takes the asset key; `export` and `look` take the model id.
-4. **Model** in the collection `Model`, inside the box of the guides. No mirrored texture coordinates where there is a normal map. Put own images next to where the `.glb` goes, then save the `.blend`.
+4. **Model** in the collection `Model`, inside the box of the guides. Lay out its texture coordinates by "Texture coordinates and seams". Put own images next to where the `.glb` goes, then save the `.blend`.
 5. **`export`** writes the `.glb` and its Stride assets and checks them. Repeat until there are no errors.
 6. **`look`** renders the model from four sides. Open the picture and compare it with the description.
-7. **In the editor:** build, start, and take a screenshot in a level, from a place that `camera_views` gives, with both realizers. "Advanced placeholder" shows the model, "Placeholder" its box.
+7. **In the editor:** build, start, and take a screenshot in a level, from a place that `camera_views` gives, with both realizers. "Advanced placeholder" shows the model, "Placeholder" its box. Then look for seams with strong wear (see "Checking it").
 
 For many assets: shared materials first, then one asset as a sample of the style for the user to judge, then the others in groups that belong together.
 
@@ -263,6 +323,7 @@ In `Art/AdvPlaceholder/`, below `Models/` unless said otherwise. Most folders al
 | All parts of a door, made by one script | `doors/home` in `Art/Home/Models/`, with `Art/Common/door_parts.py` |
 | Sanitary ware, and one thing built for every combination of walls around it | `props/home/shower_*` in `Art/Home/Models/`, with `Art/Common/bath_parts.py` |
 | Windows | `windows/debug`; with casement, handle and sill in `Art/Home/Models/windows/home` |
+| Small details of several things on one image: ribs, holes, marks | `Art/Home/Materials/build-fittings-material.py`, with `Art/Common/fittings.py` |
 | Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain`; cloth with and without a pattern: `Art/Home/Materials/build-lamp-materials.py` |
 
 `props/debug/parts.py` has helpers for such scripts: turned parts, bars, finishing and storing.
@@ -272,6 +333,7 @@ Take the way of working from these examples, not their style. The style is in th
 ## Rules
 
 - **The triangle budget is a limit, not a target.** Use as many triangles as the shape needs and no more: a tag covers simple and complex things alike, so a plain board stays far below the number that a towel rail with the same tag may need. Never add triangles only because the budget has room for them.
+- **Thin round parts need few sides, but smooth shading.** A hose with 7 sides looks round when the edges along it are smooth, and like a bar with flat faces when they are not. A limit by angle makes them sharp below 9 sides, so set them smooth yourself (`lathe` and `tube` do). Spend the triangles on the bends instead, and put the points closer together where the part bends more (`evenly` in `bath_parts.py`).
 - Never write or edit `.sdm3d`, `.sdmat` and `.sdtex` files by hand; see "Assets and Game Studio" in `AGENTS.md`.
 - Never change a size in the catalog to make a model fit. If the size itself is wrong, ask.
 - **The `.blend` is the source.** Scripts that build a model are kept next to it, but once the `.blend` was changed by hand, don't run its script again: the changes would be lost.
@@ -285,5 +347,6 @@ Take the way of working from these examples, not their style. The style is in th
 - `export` and `check` report no errors.
 - They don't warn about triangles or textures either. If a model really needs more, propose an exception in the `meta` of its asset instead of leaving the warning. When there is no budget, propose a tag that has one. With a `textureSize`, look at the pixels per meter that both print too: a number far from what the size of the model suggests means that it is badly laid out on its image.
 - The picture of `look` and the screenshot from a level were really looked at.
+- No seam shows from where a player looks, also with wear at 0.9.
 - `dotnet test LostInLimbo.LevelEditor.AssetGen.Tests` passes.
 - The user was told what was made up because no description said it, which images were left out and why, and which warnings remain.

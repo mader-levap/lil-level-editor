@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
@@ -26,7 +27,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <remarks>
 /// Draws levels of the editor's own catalogs, whose materials name the patterns; without one, a material is a plain color. What has no model, or one that can't be used, is drawn
 /// without it: entities and glass are left to a
-/// <see cref="PlaceholderRealizer"/>, and so is whatever isn't aligned with the world's axes, since rectangles only face along them.
+/// <see cref="PlaceholderRealizer"/>, and so is whatever isn't aligned with the world's axes, since rectangles only face along them, and what opens,
+/// since the rectangles of a layer can't move.
 /// </remarks>
 public sealed class AdvPlaceholderRealizer : ILevelRealizer
 {
@@ -65,16 +67,17 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   {
     if (context.Catalog == null || !context.TryGetAsset(key, out ThmAsset? asset)) return PieceRealization.Unknown;
     if (!LightReader.TryRead(piece, asset, out LightData? light, out string? problem)) return PieceRealization.Broken(problem);
-    if (asset.Model != null && TrySpawnModel(context, map, pieceIndex, piece, key, asset, light != null, out string? url))
+    int spawnedBefore = context.SpawnedCount;
+    if (asset.Model != null && TrySpawnModel(context, map, pieceIndex, piece, key, asset, light != null, out ModelLook? look))
     {
-      if (light != null) PlaceholderRealizer.SpawnLight(context, key, light, ShadeOf(context, piece, light, url));
+      if (light != null) PlaceholderRealizer.SpawnLamp(context, key, piece, light, spawnedBefore, ShadeOf(context, piece, light, look.Url), look.Shade);
       return PieceRealization.Drawn($"{PlaceholderRealizer.KindOf(piece, asset)} (model)");
     }
     // A sphere is not made of rectangles, although the box around it could be.
-    if (_placeholder.IsSphere(context, map, piece, key, asset)) return _placeholder.RealizePiece(context, map, pieceIndex, piece, key);
+    if (PieceObjects.Opens(context, map, pieceIndex, asset) || _placeholder.IsSphere(context, map, piece, key, asset)) return _placeholder.RealizePiece(context, map, pieceIndex, piece, key);
     if (!TryCollect(context, map, pieceIndex, piece, key, asset, out problem))
       return problem != null ? PieceRealization.Broken(problem) : _placeholder.RealizePiece(context, map, pieceIndex, piece, key);
-    if (light != null) PlaceholderRealizer.SpawnLight(context, key, light);
+    if (light != null) PlaceholderRealizer.SpawnLamp(context, key, piece, light, spawnedBefore);
     return PieceRealization.Drawn(PlaceholderRealizer.KindOf(piece, asset));
   }
 
@@ -91,12 +94,12 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   /// <param name="key">Piece key.</param>
   /// <param name="asset">Its asset, which names a model.</param>
   /// <param name="givesLight">Whether the piece gives light.</param>
-  /// <param name="url">URL of the model; null when it isn't used.</param>
+  /// <param name="look">How the model is drawn; null when it isn't used.</param>
   /// <returns>False, with nothing spawned, when the piece has to be drawn without its model, or is broken.</returns>
   private bool TrySpawnModel(RealizerContext context, LilMap map, int pieceIndex, LilPiece piece, string key, ThmAsset asset, bool givesLight,
-                             [NotNullWhen(true)] out string? url)
+                             [NotNullWhen(true)] out ModelLook? look)
   {
-    url = null;
+    look = null;
     if (!ModelLook.IsUsedFor(asset)) return Refuse("such pieces are drawn in code");
     // A broken piece is reported by the code that draws it without a model.
     bool isSound = asset.Kind == EnThmAssetKind.Entity
@@ -104,26 +107,26 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       : BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out _, out _);
     if (!isSound) return false;
 
-    if (!ModelLook.TryRead(map, context.Catalog!, piece, asset, givesLight, out ModelLook? look, out string? problem)) return Refuse(problem); // drawn worlds have a catalog, see RealizePiece
-    if (context.Models.GetModel(look.Url) is not { } model)
+    if (!ModelLook.TryRead(map, context.Catalog!, piece, asset, givesLight, out ModelLook? read, out string? problem)) return Refuse(problem); // drawn worlds have a catalog, see RealizePiece
+    if (context.Models.GetModel(read.Url) is not { } model)
     {
-      if (_missingModels.Add(look.Url)) _unreportedIn = context;
+      if (_missingModels.Add(read.Url)) _unreportedIn = context;
       return false;
     }
-    if (model.Materials.Count != look.Slots.Count) return Refuse($"it has {model.Materials.Count} material slot(s), but the asset {look.Slots.Count}");
-    if (!look.Fits(model.BoundingBox)) return Refuse("it sticks out of the asset's box");
+    if (model.Materials.Count != read.Slots.Count) return Refuse($"it has {model.Materials.Count} material slot(s), but the asset {read.Slots.Count}");
+    if (!read.Fits(model.BoundingBox)) return Refuse("it sticks out of the asset's box");
 
-    var materials = new Material?[look.Slots.Count];
-    for (int slot = 0; slot < materials.Length; slot++) materials[slot] = MaterialOf(look.Slots[slot], model.Materials[slot].Material);
+    var materials = new Material?[read.Slots.Count];
+    for (int slot = 0; slot < materials.Length; slot++) materials[slot] = MaterialOf(read.Slots[slot], model.Materials[slot].Material);
     // The size of an entity is fixed, whatever its piece says.
     Vector3 scale = asset.Kind == EnThmAssetKind.Entity ? Vector3.One : LevelCoordinates.ToStrideScale(piece.Scale);
     // The light of a lamp lies inside or close to it, so few of its parts cast a shadow, if any.
-    bool?[] shadows = [.. look.Slots.Select(slot => slot.CastsShadow)];
+    bool?[] shadows = [.. read.Slots.Select(slot => slot.CastsShadow)];
     bool castsShadow = shadows.Any(shadow => shadow != false);
-    if (castsShadow && shadows.Any(shadow => shadow != null)) model = context.Models.GetModel(look.Url, shadows)!; // was there a moment ago
+    if (castsShadow && shadows.Any(shadow => shadow != null)) model = context.Models.GetModel(read.Url, shadows)!; // was there a moment ago
     context.SpawnModel(context.LayerEntity, PlaceholderRealizer.NameOf(key, piece), model, LevelCoordinates.ToStridePosition(piece.Position),
                        LevelCoordinates.ToStrideRotation(piece.Rotation), scale, materials, castsShadow);
-    url = look.Url;
+    look = read;
     return true;
 
     bool Refuse(string reason)

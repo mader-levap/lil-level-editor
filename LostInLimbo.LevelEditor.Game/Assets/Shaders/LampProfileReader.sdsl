@@ -35,14 +35,15 @@ shader LampProfileReader : Texturing
     }
 
     /// <summary>
-    /// Tells in which color and how brightly a lamp shines through its shade, compared to one without.
+    /// Tells in which color and how brightly a lamp shines through its shade, compared to one without (RGB), and which share of that comes from the
+    /// open ends of the shade (A).
     /// </summary>
     /// <param name="around">Place around the lamp, in turns; any number.</param>
     /// <param name="angle">Angle from straight down (0) to straight up (1), as the model has it.</param>
     /// <param name="picture">Place of the picture.</param>
-    float3 ReadPicture(float around, float angle, float picture)
+    float4 ReadPicture(float around, float angle, float picture)
     {
         // The left and the right edge touch each other, straight down and straight up don't.
-        return ShadePictures.SampleLevel(LinearRepeatSampler, float3(around, clamp(angle, PictureEdge, 1.0f - PictureEdge), picture), 0.0f).rgb;
+        return ShadePictures.SampleLevel(LinearRepeatSampler, float3(around, clamp(angle, PictureEdge, 1.0f - PictureEdge), picture), 0.0f);
     }
 };

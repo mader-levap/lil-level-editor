@@ -466,6 +466,20 @@ public sealed record DatInspectMapFiles(string Folder, string? Parent, DatInspec
 /// <param name="Path">Full path, as the import takes it.</param>
 public sealed record DatInspectMapEntry(string Name, bool IsFolder, string Path);
 
+/// <summary>What turns on one hinge of a door or window.</summary>
+/// <param name="Opening">Id of the door or window in the map.</param>
+/// <param name="Leaf">Its number there, from 1.</param>
+/// <param name="Openness">How far open it is now, 0 to 1.</param>
+/// <param name="Target">How far open it will be when it comes to rest.</param>
+/// <param name="OpenAngle">Angle from closed to fully open, degrees; the sign is the direction.</param>
+public sealed record DatInspectLeaf(int Opening, int Leaf, float Openness, float Target, float OpenAngle);
+
+/// <summary>Answer to the request to open or close leaves.</summary>
+/// <param name="Leaves">How many were told to.</param>
+/// <param name="Open">How far open they will be.</param>
+/// <param name="Seconds">After how many seconds they are there at the latest.</param>
+public sealed record DatInspectLeavesSet(int Leaves, float Open, float Seconds);
+
 /// <summary>The application itself.</summary>
 /// <param name="Name">Name.</param>
 /// <param name="Version">Version.</param>
