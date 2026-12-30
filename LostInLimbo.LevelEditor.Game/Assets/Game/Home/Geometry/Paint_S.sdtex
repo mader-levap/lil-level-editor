@@ -1,6 +1,0 @@
-!Texture
-Id: 37146ac9-80b1-4941-81cc-509d07c846aa
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../Resources/Game/Home/Geometry/Paint_S.png
-Type: !GrayscaleTextureType {}

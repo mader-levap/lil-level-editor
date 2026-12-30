@@ -1,7 +1,0 @@
-!Texture
-Id: 14460739-910e-40c6-aaab-338d0b322d64
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../Resources/Game/Home/Geometry/TileSoviet.png
-Type: !ColorTextureType
-    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

@@ -14,6 +14,7 @@ public class SurfaceChecksTests
   [
     ("Any/Geometry/Tile", EnSurfaceImage.Color), ("Any/Geometry/Tile_AO", EnSurfaceImage.Values), ("Any/Geometry/Tile_M", EnSurfaceImage.Values),
     ("Any/Geometry/Tile_N", EnSurfaceImage.Normal), ("Any/Geometry/Tile_R", EnSurfaceImage.Values), ("Any/Geometry/Tile_S", EnSurfaceImage.Values),
+    ("Any/Geometry/Wood/Oak", EnSurfaceImage.Color), ("Any/Geometry/Wood/Oak_N", EnSurfaceImage.Normal),
     ("Wear/rust/rust_color", EnSurfaceImage.Color), ("Wear/rust/rust_mask", EnSurfaceImage.Mask), ("Wear/rust/rust_normal", EnSurfaceImage.Normal),
   ];
 

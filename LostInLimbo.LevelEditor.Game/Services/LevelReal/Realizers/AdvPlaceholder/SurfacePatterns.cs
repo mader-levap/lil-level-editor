@@ -60,7 +60,7 @@ public static class SurfacePatterns
   /// <summary>Folder of the patterns made for the debug theme; some serve Home too.</summary>
   private const string PlaceholderFolder = "AdvPlaceholder/Geometry/";
 
-  /// <summary>Folder of the patterns made for Home, by <c>Art/Home/Geometry/build-bathroom-patterns.py</c>.</summary>
+  /// <summary>Folder of the patterns made for Home, with a folder for each kind of material, by <c>Art/Home/Geometry/build-bathroom-patterns.py</c>.</summary>
   private const string HomeFolder = "Home/Geometry/";
 
   /// <summary>End of the surface key of a step's front edge, after the material. No material key has such a character.</summary>
@@ -101,17 +101,17 @@ public static class SurfacePatterns
     ["wood"] = new SurfacePattern(PlaceholderFolder + "DoorWood.png", 1.0f, LineSpacing: 1.0f / 128),
     ["wood.painted"] = new SurfacePattern(PlaceholderFolder + "PaintedWood.png", 0.5f, LineSpacing: 0.5f / 64),
     // Home. The sizes hold whole tiles; the script that makes the images has the same ones.
-    ["tile.small"] = new SurfacePattern(HomeFolder + "TileSmall.png", 1.0f),
-    ["tile.large"] = new SurfacePattern(HomeFolder + "TileLarge.png", 0.6f),
-    ["tile.mosaic"] = new SurfacePattern(HomeFolder + "TileMosaic.png", 1.0f, HasOwnColors: true),
-    ["tile.soviet"] = new SurfacePattern(HomeFolder + "TileSoviet.png", 0.9f, HasOwnColors: true),
-    ["tile.floor"] = new SurfacePattern(HomeFolder + "TileFloor.png", 0.9f),
-    ["tile.checker"] = new SurfacePattern(HomeFolder + "TileChecker.png", 0.8f, HasOwnColors: true),
-    ["lino.marbled"] = new SurfacePattern(HomeFolder + "LinoMarbled.png", 1.0f),
-    ["lino.speckled"] = new SurfacePattern(HomeFolder + "LinoSpeckled.png", 1.0f),
-    ["lino.parquet"] = new SurfacePattern(HomeFolder + "LinoParquet.png", 1.0f, HasOwnColors: true),
-    ["plaster.textured"] = new SurfacePattern(HomeFolder + "PlasterTextured.png", 1.0f),
-    ["paint"] = new SurfacePattern(HomeFolder + "Paint.png", 1.0f),
+    ["tile.small"] = new SurfacePattern(HomeFolder + "Tile/TileSmall.png", 1.0f),
+    ["tile.large"] = new SurfacePattern(HomeFolder + "Tile/TileLarge.png", 0.6f),
+    ["tile.mosaic"] = new SurfacePattern(HomeFolder + "Tile/TileMosaic.png", 1.0f, HasOwnColors: true),
+    ["tile.soviet"] = new SurfacePattern(HomeFolder + "Tile/TileSoviet.png", 0.9f, HasOwnColors: true),
+    ["tile.floor"] = new SurfacePattern(HomeFolder + "Tile/TileFloor.png", 0.9f),
+    ["tile.checker"] = new SurfacePattern(HomeFolder + "Tile/TileChecker.png", 0.8f, HasOwnColors: true),
+    ["lino.marbled"] = new SurfacePattern(HomeFolder + "Lino/LinoMarbled.png", 1.0f),
+    ["lino.speckled"] = new SurfacePattern(HomeFolder + "Lino/LinoSpeckled.png", 1.0f),
+    ["lino.parquet"] = new SurfacePattern(HomeFolder + "Lino/LinoParquet.png", 1.0f, HasOwnColors: true),
+    ["plaster.textured"] = new SurfacePattern(HomeFolder + "Plaster/PlasterTextured.png", 1.0f),
+    ["paint"] = new SurfacePattern(HomeFolder + "Plaster/Paint.png", 1.0f),
   };
 
   /// <summary>Names a material can give as its pattern.</summary>

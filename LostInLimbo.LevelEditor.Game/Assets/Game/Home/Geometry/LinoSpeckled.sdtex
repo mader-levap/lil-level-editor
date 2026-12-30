@@ -1,7 +1,0 @@
-!Texture
-Id: 18dcd3e6-450f-4fdd-a433-56929c320168
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../Resources/Game/Home/Geometry/LinoSpeckled.png
-Type: !ColorTextureType
-    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

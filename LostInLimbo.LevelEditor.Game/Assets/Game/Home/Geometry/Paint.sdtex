@@ -1,7 +1,0 @@
-!Texture
-Id: 26ca28e3-367e-4099-980c-349ba6b11842
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../Resources/Game/Home/Geometry/Paint.png
-Type: !ColorTextureType
-    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

@@ -1,6 +1,0 @@
-!Texture
-Id: b7035db4-8ebc-4850-8156-a1e5a5b68796
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../Resources/Game/Home/Geometry/PlasterTextured_R.png
-Type: !GrayscaleTextureType {}

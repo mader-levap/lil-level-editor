@@ -1,7 +1,0 @@
-!Texture
-Id: 2f578185-0c3b-4917-8347-a9ac85d58c0b
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../Resources/Game/Home/Geometry/TileChecker.png
-Type: !ColorTextureType
-    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

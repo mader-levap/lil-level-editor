@@ -1,7 +1,0 @@
-!Texture
-Id: 1bbb9baf-226e-418a-9bf8-3c6dbaa382dd
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../Resources/Game/Home/Geometry/LinoMarbled_N.png
-Type: !NormalMapTextureType
-    InvertY: false

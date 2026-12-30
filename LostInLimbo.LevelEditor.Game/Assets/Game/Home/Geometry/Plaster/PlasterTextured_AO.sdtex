@@ -1,0 +1,6 @@
+!Texture
+Id: 79ee1b70-8424-41ba-a1fe-e15b31e44153
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../Resources/Game/Home/Geometry/Plaster/PlasterTextured_AO.png
+Type: !GrayscaleTextureType {}

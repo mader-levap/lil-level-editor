@@ -1,6 +1,0 @@
-!Texture
-Id: 0f74940f-42e3-4d63-b916-4643e00aa99b
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../Resources/Game/Home/Geometry/TileLarge_AO.png
-Type: !GrayscaleTextureType {}

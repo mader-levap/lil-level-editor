@@ -1,6 +1,0 @@
-!Texture
-Id: 1b587d24-fced-4ef4-af43-62fd45cc5386
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../Resources/Game/Home/Geometry/TileSoviet_S.png
-Type: !GrayscaleTextureType {}

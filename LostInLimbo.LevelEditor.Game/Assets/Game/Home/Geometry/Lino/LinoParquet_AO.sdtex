@@ -1,0 +1,6 @@
+!Texture
+Id: 6fa2196e-f0ba-4971-b7e2-ae99049e3e34
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../Resources/Game/Home/Geometry/Lino/LinoParquet_AO.png
+Type: !GrayscaleTextureType {}

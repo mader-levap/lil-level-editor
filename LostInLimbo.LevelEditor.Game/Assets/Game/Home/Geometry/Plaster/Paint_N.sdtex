@@ -1,0 +1,7 @@
+!Texture
+Id: aee5cedf-4186-465d-ac1a-9620b6687a06
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../Resources/Game/Home/Geometry/Plaster/Paint_N.png
+Type: !NormalMapTextureType
+    InvertY: false

@@ -383,7 +383,7 @@ All of it is real code since P7: `LevelMaterials.GetTextured` builds the materia
 Since 2026-12-30 all images of patterns and wear sets are Stride textures (`TextureAssets`); before, they were read from PNG files. The command `assets` of the asset tool creates the assets, `check` finds missing and wrong ones. Measured with the pattern `TileSmall` and the wear set `ceramic`, in a bathroom, Debug build:
 
 - **Time on the game thread:** the pattern took 11 to 14 ms instead of 183 to 204 ms, the set 7 ms instead of 184 to 188 ms. Each was loaded on its own; many PNG files read together take less per image.
-- `Content.Load` brings a version of 32 x 32 pixels. The full one was there about 0.5 s after the level was drawn. While the game thread is busy, streaming waits as well.
+- `Content.Load` brings a version of 32 x 32 pixels. In the trial with 8 textures, the full one was there about 0.5 s after the level was drawn. With all patterns and wear sets as assets it takes 1.5 to 4 s for the first level after a start (three starts); until then, relief looks blurry close up. While the game thread is busy, streaming waits as well.
 - **Below its memory budget (512 MB) Stride streams every loaded texture,** also when nothing draws it, so loading is preloading.
 - **Look:** hardly any difference, close up and at a flat angle, with and without wear. At most 0.1 % of the values were more than 24 of 255 off.
 - Types: color (BC1), normal map with `InvertY: false` (BC5), grayscale for the rest (BC4). Masks of wear are colors without sRGB and not compressed: their channels are independent, and the shader takes slopes from neighboring pixels.

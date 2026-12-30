@@ -1,6 +1,0 @@
-!Texture
-Id: 1bdd9372-f860-4f48-948b-b3d167027561
-SerializedVersion: {Stride: 2.0.0.0}
-Tags: []
-Source: !file ../../../../Resources/Game/Home/Geometry/LinoSpeckled_S.png
-Type: !GrayscaleTextureType {}

@@ -1,0 +1,6 @@
+!Texture
+Id: 883e1a35-988e-471a-89d3-af80320e7a96
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../Resources/Game/Home/Geometry/Lino/LinoMarbled_S.png
+Type: !GrayscaleTextureType {}

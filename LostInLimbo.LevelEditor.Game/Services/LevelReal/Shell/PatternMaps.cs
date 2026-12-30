@@ -14,7 +14,7 @@ public static class PatternMaps
   /// <summary>
   /// File of one image of a pattern.
   /// </summary>
-  /// <param name="colorFile">File of the pattern's color image, with or without folders, for example <c>Home/Geometry/Paint.png</c>.</param>
+  /// <param name="colorFile">File of the pattern's color image, with or without folders, for example <c>Home/Geometry/Plaster/Paint.png</c>.</param>
   /// <param name="map">Image.</param>
   /// <returns>The file, in the same folder.</returns>
   /// <exception cref="ArgumentException"><paramref name="colorFile"/> is null, empty or whitespace.</exception>

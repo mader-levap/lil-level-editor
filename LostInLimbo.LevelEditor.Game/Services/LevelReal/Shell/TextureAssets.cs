@@ -44,8 +44,8 @@ public sealed class TextureAssets(GraphicsDevice graphicsDevice, ContentManager 
   /// <summary>
   /// URL of the asset that is made from an image.
   /// </summary>
-  /// <param name="file">Image in <c>Resources/Game/</c> with <c>/</c>, for example <c>Home/Geometry/TileSmall.png</c>.</param>
-  /// <returns>URL, for example <c>Game/Home/Geometry/TileSmall</c>.</returns>
+  /// <param name="file">Image in <c>Resources/Game/</c> with <c>/</c>, for example <c>Home/Geometry/Tile/TileSmall.png</c>.</param>
+  /// <returns>URL, for example <c>Game/Home/Geometry/Tile/TileSmall</c>.</returns>
   /// <exception cref="ArgumentException"><paramref name="file"/> is null, empty or whitespace.</exception>
   public static string UrlOf(string file)
   {

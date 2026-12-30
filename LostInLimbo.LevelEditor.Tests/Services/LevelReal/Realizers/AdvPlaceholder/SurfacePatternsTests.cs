@@ -82,10 +82,10 @@ public sealed class SurfacePatternsTests
       ["facade"] = Debug + "Facade.png", ["fundament"] = Debug + "Fundament.png", ["concrete"] = Debug + "Concrete.png",
       [Steel] = Debug + "PaintedSteel.png", ["wood.floor"] = Debug + "FloorWood.png", [Wood] = Debug + "DoorWood.png",
       [PaintedWood] = Debug + "PaintedWood.png", ["metal.smooth"] = Debug + "SmoothMetal.png",
-      ["tile.small"] = Home + "TileSmall.png", ["tile.large"] = Home + "TileLarge.png", ["tile.mosaic"] = Home + "TileMosaic.png",
-      ["tile.soviet"] = Home + "TileSoviet.png", ["tile.floor"] = Home + "TileFloor.png", ["tile.checker"] = Home + "TileChecker.png",
-      ["lino.marbled"] = Home + "LinoMarbled.png", ["lino.speckled"] = Home + "LinoSpeckled.png", ["lino.parquet"] = Home + "LinoParquet.png",
-      ["plaster.textured"] = Home + "PlasterTextured.png", ["paint"] = Home + "Paint.png",
+      ["tile.small"] = Home + "Tile/TileSmall.png", ["tile.large"] = Home + "Tile/TileLarge.png", ["tile.mosaic"] = Home + "Tile/TileMosaic.png",
+      ["tile.soviet"] = Home + "Tile/TileSoviet.png", ["tile.floor"] = Home + "Tile/TileFloor.png", ["tile.checker"] = Home + "Tile/TileChecker.png",
+      ["lino.marbled"] = Home + "Lino/LinoMarbled.png", ["lino.speckled"] = Home + "Lino/LinoSpeckled.png", ["lino.parquet"] = Home + "Lino/LinoParquet.png",
+      ["plaster.textured"] = Home + "Plaster/PlasterTextured.png", ["paint"] = Home + "Plaster/Paint.png",
     };
 
     // Act + Assert: All names, and nothing is wrong with any.

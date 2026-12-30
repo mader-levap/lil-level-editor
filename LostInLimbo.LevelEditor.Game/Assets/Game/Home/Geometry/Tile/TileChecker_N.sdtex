@@ -1,0 +1,7 @@
+!Texture
+Id: 3a46d36e-6b44-43b0-9bcc-cfa6045f8eb6
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../Resources/Game/Home/Geometry/Tile/TileChecker_N.png
+Type: !NormalMapTextureType
+    InvertY: false

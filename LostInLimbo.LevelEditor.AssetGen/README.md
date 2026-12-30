@@ -65,7 +65,7 @@ No surface with a normal map may be mirrored on the image, because Stride would 
 
 ## Patterns of walls and floors, and images of damage
 
-The images in `Resources/Game/<theme>/Geometry/` and `Resources/Game/Wear/<set>/` belong to no model. The editor loads their textures by name, so each needs an asset and a line in `RootAssets`. After adding an image, run `assets`; after changing one, only build.
+The images in `Resources/Game/<theme>/Geometry/` and `Resources/Game/Wear/<set>/` belong to no model. The editor loads their textures by name, so each needs an asset and a line in `RootAssets`. After adding an image, run `assets`; after changing one, only build. Patterns may be grouped in subfolders of `Geometry/`, as those of Home are by material; the paths are in `SurfacePatterns.cs`.
 
 | Image | Type of the texture |
 |---|---|

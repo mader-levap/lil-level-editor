@@ -1,0 +1,7 @@
+!Texture
+Id: 345ec256-7ffd-4fc9-8f47-d5eb5c5b890c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../Resources/Game/Home/Geometry/Tile/TileSmall_N.png
+Type: !NormalMapTextureType
+    InvertY: false
