@@ -1,0 +1,6 @@
+!Texture
+Id: 66b59063-74e7-4c45-aaec-71521f9b8aa4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/TileSmall_AO.png
+Type: !GrayscaleTextureType {}

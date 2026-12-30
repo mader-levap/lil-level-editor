@@ -1,0 +1,6 @@
+!Texture
+Id: 119fafdd-218b-40e4-b812-db6791ad9780
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Wallpaper_S.png
+Type: !GrayscaleTextureType {}

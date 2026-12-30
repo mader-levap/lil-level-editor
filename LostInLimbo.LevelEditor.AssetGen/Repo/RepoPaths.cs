@@ -23,6 +23,18 @@ public sealed class RepoPaths
   /// <summary>Folder with the images of wear, next to the folders of the themes: all of them share it.</summary>
   private const string WearFolder = "Wear";
 
+  /// <summary>Folder of a theme with the patterns of walls and floors.</summary>
+  private const string PatternFolder = "Geometry";
+
+  /// <summary>End of the name of a wear set's mask.</summary>
+  private const string MaskEnding = "_mask";
+
+  /// <summary>End of the name of a pattern's normal map.</summary>
+  private const string PatternNormalEnding = "_N";
+
+  /// <summary>Ends of the names of a pattern's roughness, ambient occlusion, specular and metalness images.</summary>
+  private static readonly string[] PatternValueEndings = ["_R", "_AO", "_S", "_M"];
+
   /// <summary>File of the materials and assets of a catalog.</summary>
   public const string AssetsFile = "_assets.json";
 
@@ -142,7 +154,60 @@ public sealed class RepoPaths
   {
     string folder = Path.Combine(ResourcesRoot, WearFolder);
     return Directory.Exists(folder) && Directory.EnumerateDirectories(folder).Any(entry => Path.GetFileName(entry) == wear)
-      && File.Exists(Path.Combine(folder, wear, $"{wear}_mask{ImageExtension}"));
+      && File.Exists(Path.Combine(folder, wear, $"{wear}{MaskEnding}{ImageExtension}"));
+  }
+
+  /// <summary>
+  /// Finds the images that the editor draws on surfaces itself: patterns (<c>&lt;theme&gt;/Geometry/</c>) and wear sets (<c>Wear/&lt;set&gt;/</c>).
+  /// </summary>
+  /// <returns>Images, sorted by path.</returns>
+  public IReadOnlyList<SurfaceImage> SurfaceImages() =>
+    [.. FindSurfaceFiles(ResourcesRoot, ImageExtension).Select(file =>
+    {
+      string relative = Path.ChangeExtension(Path.GetRelativePath(ResourcesRoot, file), null);
+      string url = AssetLocation.RootUrl + relative.Replace('\\', AssetLocation.Separator);
+      return new SurfaceImage(new ImagePlace(file, url, Path.Combine(AssetsRoot, relative + TextureExtension)), KindOf(url));
+    })];
+
+  /// <summary>
+  /// Finds the texture assets in the folders of <see cref="SurfaceImages"/>, whether there is an image for them or not.
+  /// </summary>
+  /// <returns>Paths, sorted.</returns>
+  public IReadOnlyList<string> SurfaceTextures() => FindSurfaceFiles(AssetsRoot, TextureExtension);
+
+  /// <summary>
+  /// Whether an asset lies in one of the folders of <see cref="SurfaceImages"/>.
+  /// </summary>
+  /// <param name="url">URL of the asset.</param>
+  /// <returns>True when it does.</returns>
+  public static bool IsSurfaceUrl(string url)
+  {
+    ArgumentNullException.ThrowIfNull(url);
+    return url.StartsWith(AssetLocation.RootUrl, StringComparison.Ordinal)
+      && url[AssetLocation.RootUrl.Length..].Split(AssetLocation.Separator) is { Length: > 2 } parts && (parts[0] == WearFolder || parts[1] == PatternFolder);
+  }
+
+  /// <summary>Finds files in the folders of patterns and wear sets.</summary>
+  /// <param name="root"><see cref="ResourcesRoot"/> or <see cref="AssetsRoot"/>.</param>
+  /// <param name="extension">Extension, with dot.</param>
+  /// <returns>Paths, sorted.</returns>
+  private static IReadOnlyList<string> FindSurfaceFiles(string root, string extension)
+  {
+    if (!Directory.Exists(root)) return [];
+    IEnumerable<string> folders = Directory.EnumerateDirectories(root).Select(theme => Path.Combine(theme, PatternFolder)).Append(Path.Combine(root, WearFolder));
+    return [.. folders.Where(Directory.Exists).SelectMany(folder => Directory.EnumerateFiles(folder, "*" + extension, SearchOption.AllDirectories)).Order(StringComparer.Ordinal)];
+  }
+
+  /// <summary>Tells by its name what an image of surfaces is for.</summary>
+  /// <param name="url">URL of its texture.</param>
+  /// <returns>Kind; an image without a known ending is a color image.</returns>
+  private static EnSurfaceImage KindOf(string url)
+  {
+    if (url.StartsWith(AssetLocation.RootUrl + WearFolder + AssetLocation.Separator, StringComparison.Ordinal))
+      return url.EndsWith(MaskEnding, StringComparison.Ordinal) ? EnSurfaceImage.Mask
+        : url.EndsWith(NormalEnding, StringComparison.Ordinal) ? EnSurfaceImage.Normal : EnSurfaceImage.Color;
+    if (url.EndsWith(PatternNormalEnding, StringComparison.Ordinal)) return EnSurfaceImage.Normal;
+    return PatternValueEndings.Any(ending => url.EndsWith(ending, StringComparison.Ordinal)) ? EnSurfaceImage.Values : EnSurfaceImage.Color;
   }
 
   /// <summary>The Blender file of a model.</summary>

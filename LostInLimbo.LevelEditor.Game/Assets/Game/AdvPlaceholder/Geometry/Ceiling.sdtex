@@ -1,0 +1,7 @@
+!Texture
+Id: 4f2b31ac-5576-432c-8069-06a16b5eda16
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Ceiling.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

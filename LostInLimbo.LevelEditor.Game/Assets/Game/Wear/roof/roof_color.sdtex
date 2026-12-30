@@ -1,0 +1,7 @@
+!Texture
+Id: e9d40f0c-d24e-4b44-8998-e1f59ee147ec
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/roof/roof_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

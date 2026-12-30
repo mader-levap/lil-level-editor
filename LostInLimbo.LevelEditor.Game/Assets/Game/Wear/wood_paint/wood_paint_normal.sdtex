@@ -1,0 +1,7 @@
+!Texture
+Id: 933a14ba-1b94-46cd-95f8-26436613a29f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/wood_paint/wood_paint_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

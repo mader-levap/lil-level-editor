@@ -1,0 +1,6 @@
+!Texture
+Id: 27a4837a-2374-4f6a-b4bf-dc3d6fcab12b
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/DoorWood_AO.png
+Type: !GrayscaleTextureType {}

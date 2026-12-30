@@ -1,0 +1,7 @@
+!Texture
+Id: 6ab05b4f-d732-4459-a65c-f81b63816b93
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/meat/meat_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

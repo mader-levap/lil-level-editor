@@ -1,0 +1,7 @@
+!Texture
+Id: 26a25fc2-1132-43a2-be60-2cf69f318546
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/concrete_flat/concrete_flat_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

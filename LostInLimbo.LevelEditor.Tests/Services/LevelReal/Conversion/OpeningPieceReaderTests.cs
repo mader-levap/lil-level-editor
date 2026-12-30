@@ -1,5 +1,6 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
@@ -101,6 +102,66 @@ public sealed class OpeningPieceReaderTests
     float[] expected = [0.04f, 0.04f, 0, 0, 0, 0];
     Assert.All(expected.Zip(drops), drop => Assert.Equal(drop.First, drop.Second, Tolerance));
     Assert.All(other, piece => Assert.Equal(0.0f, Read(piece).Drop));
+  }
+
+  /// <summary>
+  /// Without a threshold, the frame reaches down to the lowest floor beside the door: a slab on either side, or solid ground. So does
+  /// the lining, which has nothing to stand on then. Leaves and other parts keep their place.
+  /// </summary>
+  /// <param name="front">Thickness of the slab in front of the door, meters; 0 for none, above solid ground.</param>
+  /// <param name="back">Thickness of the slab behind it.</param>
+  /// <param name="expected">How far the frame reaches down from 14 cm.</param>
+  [Theory]
+  [InlineData(0.25f, 0.25f, 0.015f)]
+  [InlineData(0.25f, 0.2f, 0.04f)]
+  [InlineData(0.2f, 0.25f, 0.04f)]
+  [InlineData(0.25f, 0, 0.14f)]
+  [InlineData(0, 0, 0.14f)]
+  public void TryRead_DoorWithoutAThreshold_FrameReachesTheFloor(float front, float back, float expected)
+  {
+    // Arrange: A door whose pieces stand 14 cm above the plane of its floors.
+    var cell = new LilPoint(0, 0, 0);
+    int[] pieces = _map.AddOpening(TestCatalogs.DoorKey, cell).Pieces;
+    foreach (int piece in pieces) _map.Map.Pieces[piece].Position += 0.14f * NumVector3.UnitZ;
+    AddFloor(cell.Move(EnDimension.Y, -1), front);
+    AddFloor(cell, back);
+
+    // Act
+    float[] drops = pieces.Select(piece => Read(piece).Drop).ToArray();
+
+    // Assert: Front and back face and the lining; not the two leaves and the bar.
+    float[] all = [expected, expected, expected, 0, 0, 0];
+    Assert.All(all.Zip(drops), drop => Assert.Equal(drop.First, drop.Second, Tolerance));
+  }
+
+  /// <summary>
+  /// A door over nothing has no floor to reach, and a plain hole in a slab is none.
+  /// </summary>
+  /// <param name="hasHoles">Whether there are slabs with a hole on both sides.</param>
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void TryRead_DoorOverNothing_FrameEndsAtItsOutline(bool hasHoles)
+  {
+    // Arrange: No ground below.
+    var cell = new LilPoint(0, 0, 0);
+    int[] pieces = _map.AddOpening(TestCatalogs.DoorKey, cell).Pieces;
+    foreach (int piece in pieces) _map.Map.Pieces[piece].Position += 0.14f * NumVector3.UnitZ;
+    _map.Editor.FillCells(1, new LilBox(new LilPoint(-2, -2, -2), new LilPoint(5, 5, 2)), default);
+    if (hasHoles) _map.AddBareOpening(cell.Move(EnDimension.Y, -1), EnDimension.Z, thickness: 0.25f); // two cells: one on each side
+
+    // Act + Assert
+    Assert.All(pieces, piece => Assert.Equal(0.0f, Read(piece).Drop));
+  }
+
+  /// <summary>Adds the slab of a cell's floor; none for a thickness of 0.</summary>
+  private void AddFloor(LilPoint cell, float thickness)
+  {
+    if (thickness == 0) return;
+    string key = $"test.slab{(int)MathF.Round(thickness * 1000)}";
+    if (!_map.Editor.TryGetBoundaryType(key, out ushort type))
+      type = _map.Editor.AddBoundaryType(new LilBoundaryTypeSpec { Key = key, Kind = EnBoundaryKind.Slab, Flags = EnBoundaryFlags.BlocksMovement, Thickness = thickness });
+    _map.Editor.FillFaces(1, new LilFaceRect(EnDimension.Z, cell.Z, cell.X, cell.Y, 1, 1), new LilFace(type, 0, 0, 0));
   }
 
   /// <summary>

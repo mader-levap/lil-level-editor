@@ -1,0 +1,6 @@
+!Texture
+Id: 0de03075-6722-4694-871e-6e62b9a43c2c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/PaintedSteel_R.png
+Type: !GrayscaleTextureType {}

@@ -1,0 +1,7 @@
+!Texture
+Id: f234f0f2-8c88-4c53-a968-69cbeb137c48
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/TileSoviet_N.png
+Type: !NormalMapTextureType
+    InvertY: false

@@ -1,0 +1,7 @@
+!Texture
+Id: 4dacf59b-96a0-4376-b1e3-1287d18f55ef
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/cloth/cloth_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

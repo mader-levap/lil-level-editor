@@ -1,0 +1,6 @@
+!Texture
+Id: ffd130e6-8148-41fb-bcf9-734814207608
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Ceiling_AO.png
+Type: !GrayscaleTextureType {}

@@ -1,0 +1,7 @@
+!Texture
+Id: 586bdecd-c6a9-4e47-a64e-f7aded16b11f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Roof.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

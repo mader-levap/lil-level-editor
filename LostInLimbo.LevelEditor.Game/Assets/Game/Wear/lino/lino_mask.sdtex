@@ -1,0 +1,9 @@
+!Texture
+Id: 523724ae-44ff-4ae2-9076-8aa46e1c3a72
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/lino/lino_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

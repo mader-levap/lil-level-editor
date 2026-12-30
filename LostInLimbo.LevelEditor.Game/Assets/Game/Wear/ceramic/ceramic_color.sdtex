@@ -1,0 +1,7 @@
+!Texture
+Id: c7c36e46-bd21-4fe3-bcc4-150e82899863
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/ceramic/ceramic_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

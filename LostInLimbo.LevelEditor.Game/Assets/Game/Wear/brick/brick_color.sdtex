@@ -1,0 +1,7 @@
+!Texture
+Id: 6ee749c6-94fe-4c21-a567-9b4fd0088f6b
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/brick/brick_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

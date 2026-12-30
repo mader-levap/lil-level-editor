@@ -1,0 +1,6 @@
+!Texture
+Id: 0a43d7d3-c255-4630-bb3a-bedeef77e380
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/TileMosaic_S.png
+Type: !GrayscaleTextureType {}

@@ -1,0 +1,7 @@
+!Texture
+Id: 53ca16a3-cfb3-48cb-b38d-a00a98327048
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Fundament.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

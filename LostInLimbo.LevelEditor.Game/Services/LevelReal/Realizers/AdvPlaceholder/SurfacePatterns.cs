@@ -12,8 +12,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// Pattern of a surface: a gray image, tinted with a color, or one with colors of its own.
 /// </summary>
 /// <param name="File">
-/// File of its color image, from the folder of all patterns (<see cref="Shell.PatternImages.ContentFolder"/>), with <c>/</c>; its other images
-/// are named after it (see <see cref="Shell.PatternMaps"/>).
+/// File of its color image in <c>Resources/Game/</c>, with <c>/</c>. Its texture asset is made from it (<see cref="Shell.TextureAssets"/>). Its
+/// other images are named after it (see <see cref="Shell.PatternMaps"/>).
 /// </param>
 /// <param name="SizeMetres">Edge length of one repeat of the images, meters.</param>
 /// <param name="Brightness">

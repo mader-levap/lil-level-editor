@@ -6,7 +6,7 @@ using LostInLimbo.LevelEditor.AssetGen.StrideAssets;
 namespace LostInLimbo.LevelEditor.AssetGen.Commands;
 
 /// <summary>
-/// Creates missing Stride assets and adjusts the slots of models.
+/// Creates missing Stride assets and adjusts the slots of models. Images of patterns and wear sets belong to no catalog, so they are always included.
 /// </summary>
 public sealed class AssetsCommand : ICommand
 {
@@ -43,6 +43,9 @@ public sealed class AssetsCommand : ICommand
       context.Apply(changes, line.Has(DryRun));
       count += changes.Count;
     }
+    IReadOnlyList<AssetChange> surfaces = planner.PlanSurfaces();
+    context.Apply(surfaces, line.Has(DryRun));
+    count += surfaces.Count;
     if (count == 0) context.Output.WriteLine("nothing to change");
     return true;
   }

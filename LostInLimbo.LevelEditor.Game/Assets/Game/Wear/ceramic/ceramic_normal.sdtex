@@ -1,0 +1,7 @@
+!Texture
+Id: d6fc645e-c333-48b0-b0b3-dc20c4733ffd
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/ceramic/ceramic_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

@@ -1,0 +1,6 @@
+!Texture
+Id: 658bb4cd-10d0-438b-8bc8-f62e95a514be
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/Paint_R.png
+Type: !GrayscaleTextureType {}

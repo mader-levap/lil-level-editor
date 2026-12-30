@@ -1,0 +1,7 @@
+!Texture
+Id: ce5d6e2e-0036-4a62-902b-fcb307128a44
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/ceramic_flat/ceramic_flat_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

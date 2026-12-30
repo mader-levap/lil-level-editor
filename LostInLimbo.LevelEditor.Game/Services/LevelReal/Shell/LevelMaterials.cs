@@ -80,7 +80,7 @@ public sealed class LevelMaterials : IDisposable
     _graphicsDevice = graphicsDevice ?? throw new ArgumentNullException(nameof(graphicsDevice));
     _content = content ?? throw new ArgumentNullException(nameof(content));
     _wear = wear ?? throw new ArgumentNullException(nameof(wear));
-    _textures = new PatternTextures(graphicsDevice, warn);
+    _textures = new PatternTextures(graphicsDevice, content, warn);
   }
 
   /// <summary>
@@ -105,7 +105,7 @@ public sealed class LevelMaterials : IDisposable
   /// there is one (<see cref="PatternMaps"/>). It follows the world position, so it runs on across surfaces of any size.
   /// They must be aligned with the world's axes and drawn as instances of <see cref="LevelMeshes.UnitRectangle"/>.
   /// </summary>
-  /// <param name="file">File name of the pattern's color image (see <see cref="PatternImages"/>).</param>
+  /// <param name="file">File name of the pattern's color image (see <see cref="PatternMaps"/>).</param>
   /// <param name="sizeMetres">Edge length of one repeat, meters.</param>
   /// <param name="tint">Color (sRGB) the pattern is multiplied by.</param>
   /// <param name="wear">How it wears out; null when it can only be corrupted.</param>
@@ -132,14 +132,6 @@ public sealed class LevelMaterials : IDisposable
     _texturedCache[(file, sizeMetres, tint, wear, lineSpacing)] = material;
     return material;
   }
-
-  /// <summary>
-  /// Loads the images of patterns ahead of <see cref="GetTextured"/>. Many at once take much less time than one after another.
-  /// </summary>
-  /// <param name="files">Files of the patterns' color images; the same one may come more than once.</param>
-  /// <exception cref="ArgumentNullException"><paramref name="files"/> is null.</exception>
-  /// <exception cref="ObjectDisposedException">The cache was disposed.</exception>
-  public void LoadPatterns(IEnumerable<string> files) => _textures.Load(files);
 
   /// <summary>
   /// Disposes the pattern textures. Nothing drawn may use the textured materials any more.

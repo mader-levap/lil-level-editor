@@ -78,7 +78,7 @@ shader WearGlass : WearModel
             float3 order = WearMask.SampleGrad(WearSampler, place, stepX, stepY).rgb;
             [branch]
             if (laying.y > 0.0f) order = lerp(order, WearMask.SampleGrad(WearSampler, other, stepX, stepY).rgb, laying.y);
-            float3 relief = WearNormal.SampleGrad(WearSampler, place, stepX, stepY).xyz * 2.0f - 1.0f;
+            float3 relief = NormalOf(WearNormal.SampleGrad(WearSampler, place, stepX, stepY).xy);
             float3 scratch = WearColor.SampleGrad(WearSampler, place, stepX, stepY).rgb;
 
             // The glass itself.

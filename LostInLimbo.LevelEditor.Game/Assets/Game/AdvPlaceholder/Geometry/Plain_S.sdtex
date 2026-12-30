@@ -1,0 +1,6 @@
+!Texture
+Id: 1eb5cb57-fbd3-430b-a29b-71199d73d23a
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Plain_S.png
+Type: !GrayscaleTextureType {}

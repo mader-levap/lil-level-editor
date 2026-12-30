@@ -42,7 +42,7 @@ lil-level-editor/
 │  ├ Input/                               - Input handling.
 │  ├ Main/                                - Main start point.
 │  └ Resources/                           - Raw imported files, usually binary (textures, sounds, meshes etc).
-│     └ Game/                             - Images drawn in the 3D level and the theme catalogs (`<folder>/Catalog/`), loaded directly as PNG and JSON files (not Stride assets). Patterns of walls and floors: `<theme>/Geometry/`.
+│     └ Game/                             - Images and models of the 3D level, from which Stride assets are made, and the theme catalogs (`<folder>/Catalog/`), loaded directly as JSON files. Patterns of walls and floors: `<theme>/Geometry/`; images of damage: `Wear/<set>/`.
 │  └ Services/                            - Services.
 │     ├ Effects/                          - Effects on the 3D image before glass is drawn (screen-space ambient occlusion, blur for frosted glass), added to the compositor from code.
 │     ├ LevelGen/                         - Generation runs, what they start with (StartForm), and the theme catalogs for new levels (ThemeCatalogs lists them with their builders, the first is the default).
@@ -201,7 +201,7 @@ Reference implementation: `LostInLimbo.LevelEditor.Game/Input/BasicCameraControl
 - Never change an asset's `Id` GUID or a `SerializedVersion`. References between assets are GUID+name based; rewriting IDs silently breaks scenes and prefabs.
 - Hand-editing is acceptable for small, reviewable changes (names, positions, numbers) when Game Studio is impractical — preserve indentation and the exact serialization style, and re-open the asset in Game Studio afterwards to confirm it loads.
 - Asset renames/moves should be done in Game Studio so it rewrites references; if done by hand, search the whole `Assets/` tree for old GUIDs/names first.
-- **Models, their textures and shared materials** (`Assets/Game/<theme>/Models/`, `Materials/`) are written by the asset tool (`LostInLimbo.LevelEditor.AssetGen`), never by hand. It may create `.sdm3d`, `.sdmat` and `.sdtex` files there, change the slots of a model, and add lines to `RootAssets` of the `.sdpkg`, without asking. Existing materials are changed in Game Studio.
+- **Models, their textures, shared materials, and the textures of patterns and damage** (`Assets/Game/<theme>/Models/`, `Materials/`, `Geometry/` and `Assets/Game/Wear/`) are written by the asset tool (`LostInLimbo.LevelEditor.AssetGen`), never by hand. It may create `.sdm3d`, `.sdmat` and `.sdtex` files there, change the slots of a model, and add lines to `RootAssets` of the `.sdpkg`, without asking. Existing materials are changed in Game Studio.
 - New assets live in `Assets/`; raw source files (textures, models to import) in `Resources/`. Both folders are declared in the `.sdpkg` — do not change `AssetFolders`/`ResourceFolders` without reason.
 
 ## Gum

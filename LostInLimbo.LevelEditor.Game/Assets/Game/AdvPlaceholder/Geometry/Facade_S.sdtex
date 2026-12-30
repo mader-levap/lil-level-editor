@@ -1,0 +1,6 @@
+!Texture
+Id: 8225da2d-9c3f-4c0a-8209-08e937fb5270
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Facade_S.png
+Type: !GrayscaleTextureType {}

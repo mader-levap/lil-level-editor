@@ -1,0 +1,9 @@
+!Texture
+Id: 6fb645d3-37e6-47c8-b909-b24d6b8f0ebd
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/plastic/plastic_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

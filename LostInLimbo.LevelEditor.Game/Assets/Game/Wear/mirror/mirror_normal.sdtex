@@ -1,0 +1,7 @@
+!Texture
+Id: 1fd4664c-af96-48fe-a3d3-e98323be1667
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/mirror/mirror_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

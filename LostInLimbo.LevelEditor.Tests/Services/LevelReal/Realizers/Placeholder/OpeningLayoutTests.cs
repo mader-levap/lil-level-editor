@@ -151,6 +151,29 @@ public sealed class OpeningLayoutTests
   }
 
   /// <summary>
+  /// The same goes for a part through the wall that closes the sides and the top, such as the lining of a door.
+  /// </summary>
+  [Fact]
+  public void Layout_ClosingPartWithDrop_OnlyItsSidesGoOnBelow()
+  {
+    // Arrange
+    OpeningPieceData lining = Frame with
+    {
+      Frame = new LilInset(0.1f, 0, 0.3f, 0.4f), MinY = -0.5f, MaxY = 0.5f, Closes = EnOpeningEdges.MinU | EnOpeningEdges.MaxU | EnOpeningEdges.MaxV, Drop = 0.05f,
+    };
+
+    // Act
+    PieceShape shape = OpeningLayout.Layout(lining, new NumVector3(1, 0.2f, 2));
+
+    // Assert
+    AssertBoxes(
+    [
+      (new NumVector3(0, -0.1f, -0.1f), new NumVector3(0.1f, 0.1f, 4.8f)), (new NumVector3(1.1f, -0.1f, -0.1f), new NumVector3(1.4f, 0.1f, 4.8f)),
+      (new NumVector3(0.1f, -0.1f, 4), new NumVector3(1.1f, 0.1f, 4.8f)),
+    ], shape.Boxes);
+  }
+
+  /// <summary>
   /// An edge without a frame has no box, and the boxes beside it reach the edge with an open end.
   /// </summary>
   [Fact]

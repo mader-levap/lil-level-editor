@@ -1,0 +1,9 @@
+!Texture
+Id: 86afacff-2eed-4dae-960b-e5494fb36137
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/meat/meat_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

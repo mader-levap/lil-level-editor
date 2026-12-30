@@ -1,0 +1,7 @@
+!Texture
+Id: 6ee71e89-13ae-4a5e-abcb-342df90e230d
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/mirror/mirror_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

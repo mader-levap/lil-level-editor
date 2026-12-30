@@ -1,0 +1,6 @@
+!Texture
+Id: 4b4d5fe0-ab26-447b-9273-2a037f99e23f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Fundament_S.png
+Type: !GrayscaleTextureType {}

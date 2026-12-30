@@ -1,0 +1,9 @@
+!Texture
+Id: c8c1bb4f-9cb8-4800-bbe6-4400f4830a5b
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/concrete_flat/concrete_flat_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

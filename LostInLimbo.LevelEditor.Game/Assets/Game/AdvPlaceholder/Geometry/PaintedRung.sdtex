@@ -1,0 +1,7 @@
+!Texture
+Id: 2ddaa59d-3106-4490-b1b0-7b41e90becbd
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/PaintedRung.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

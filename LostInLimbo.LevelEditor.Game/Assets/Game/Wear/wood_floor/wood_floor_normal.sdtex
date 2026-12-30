@@ -1,0 +1,7 @@
+!Texture
+Id: be54b1da-eb4d-46c8-adad-4a70d2b69dbc
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/wood_floor/wood_floor_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

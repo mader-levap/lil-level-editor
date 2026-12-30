@@ -1,0 +1,7 @@
+!Texture
+Id: a254e356-ee80-47e0-ba93-f57769a684df
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/TileLarge.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

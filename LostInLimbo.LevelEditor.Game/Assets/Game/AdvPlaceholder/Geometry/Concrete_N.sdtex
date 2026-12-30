@@ -1,0 +1,7 @@
+!Texture
+Id: 340a0d70-a7d2-48e2-a8d6-a141b60392a9
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Concrete_N.png
+Type: !NormalMapTextureType
+    InvertY: false

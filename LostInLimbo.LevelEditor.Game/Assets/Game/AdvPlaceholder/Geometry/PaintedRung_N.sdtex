@@ -1,0 +1,7 @@
+!Texture
+Id: d5e98008-0460-490d-948e-2d8059d6a618
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/PaintedRung_N.png
+Type: !NormalMapTextureType
+    InvertY: false

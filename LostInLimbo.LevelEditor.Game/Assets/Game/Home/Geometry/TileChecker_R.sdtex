@@ -1,0 +1,6 @@
+!Texture
+Id: 8551250c-a299-4919-acbf-e7b0523387e6
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/TileChecker_R.png
+Type: !GrayscaleTextureType {}

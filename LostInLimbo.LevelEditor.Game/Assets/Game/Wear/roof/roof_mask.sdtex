@@ -1,0 +1,9 @@
+!Texture
+Id: d88c33d6-ddcd-4cfe-a269-5c98e5bffb13
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/roof/roof_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

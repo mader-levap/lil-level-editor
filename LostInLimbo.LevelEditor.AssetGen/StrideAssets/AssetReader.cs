@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using LostInLimbo.LevelEditor.AssetGen.Repo;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using Stride.Assets.Materials;
 using Stride.Assets.Models;
@@ -79,6 +80,18 @@ public static class AssetReader
   {
     TextureAsset asset = StrideFiles.Load<TextureAsset>(path).Asset;
     return new TextureAssetInfo(asset.Id.ToString(), StrideFiles.FullSource(path, asset.Source), NormalMaps.IsRight(asset.Type), SurfaceMaps.IsRight(asset.Type));
+  }
+
+  /// <summary>
+  /// Reads the texture asset of an image that the editor draws on surfaces itself.
+  /// </summary>
+  /// <param name="image">Image.</param>
+  /// <returns>Texture asset.</returns>
+  /// <exception cref="AssetGenException">The file can't be read.</exception>
+  public static SurfaceTextureInfo ReadSurface(SurfaceImage image)
+  {
+    TextureAsset asset = StrideFiles.Load<TextureAsset>(image.Place.TextureFile).Asset;
+    return new SurfaceTextureInfo(asset.Id.ToString(), StrideFiles.FullSource(image.Place.TextureFile, asset.Source), SurfaceTextures.ProblemOf(image.Kind, asset));
   }
 
   /// <summary>

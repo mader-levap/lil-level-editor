@@ -1,0 +1,7 @@
+!Texture
+Id: 6031bbdf-7b8a-40d8-aca2-dfc32df48953
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/plaster/plaster_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

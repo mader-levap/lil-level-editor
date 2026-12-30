@@ -1,0 +1,7 @@
+!Texture
+Id: 3369e699-641a-449a-8a92-5a2a2a0650c0
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/wood_paint/wood_paint_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

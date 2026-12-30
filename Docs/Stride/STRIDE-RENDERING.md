@@ -248,7 +248,7 @@ Used in E5c: `Ui/Main/WorldLabelsScript` is added to the `UiMain` entity **in co
 
 Research for UNDERTAKING_03b, phase P1 (2026-12-22), on Stride **4.4.4**. Everything here ran in the app unless marked otherwise. The spike was removed in P3; its code is in git, in `LostInLimbo.LevelEditor.Game/Spike/` and `Assets/Spike/` (shader) of commit `a5da215`. To run it there, set the environment variable `LIL_SPIKE` to an output folder and start the editor: it writes images and `report.txt` there and closes itself. `LIL_SPIKE_ONLY=3,5` runs only those checks.
 
-The rectangle and the instanced groups are now real code: `LevelRectangle` and `UnitRectangle` (`Services/LevelReal/Conversion/`), `LevelMeshes.UnitRectangle`, `RectangleInstances` and `LevelEntities.SpawnRectangles` (`Services/LevelReal/Shell/`). `AdvPlaceholderRealizer` draws walls, slabs and fillers with them since P4. Since P5 the rest is real code as well: the shader (`Assets/Shaders/ComputeColorWorldTiled.sdsl`, since P7 on top of `WorldTiling.sdsl`), its material (`LevelMaterials.GetTextured`), and the PNG loading (`PatternImages`, `MipmapChain` and `PatternTextures` in `Services/LevelReal/Shell/`).
+The rectangle and the instanced groups are now real code: `LevelRectangle` and `UnitRectangle` (`Services/LevelReal/Conversion/`), `LevelMeshes.UnitRectangle`, `RectangleInstances` and `LevelEntities.SpawnRectangles` (`Services/LevelReal/Shell/`). `AdvPlaceholderRealizer` draws walls, slabs and fillers with them since P4. Since P5 the rest is real code as well: the shader (`Assets/Shaders/ComputeColorWorldTiled.sdsl`, since P7 on top of `WorldTiling.sdsl`), its material (`LevelMaterials.GetTextured`), and its textures (`PatternTextures` in `Services/LevelReal/Shell/`).
 
 ### Custom shader in a material built in code
 
@@ -272,6 +272,8 @@ The rectangle and the instanced groups are now real code: `LevelRectangle` and `
 
 ### Textures from PNG files
 
+The editor no longer loads them this way: they are Stride assets (see "Textures as Stride assets" below).
+
 - `Image.Load(stream, loadAsSRGB: true)`, then `Texture.New2D` with one `DataBox` per mipmap level and `R8G8B8A8_UNorm_SRgb`. The colours are right: white × tint equals the flat material exactly (difference 0).
 - Mipmaps averaged in linear colour, on a wall seen at a flat angle, 15 to 60 m away:
 
@@ -283,7 +285,7 @@ The rectangle and the instanced groups are now real code: `LevelRectangle` and `
   | mipmaps, anisotropic filter | 59.3 | 0.5 |
 
 - `Dispose` gives the memory back, once nothing drawn uses the texture any more.
-- `Image.Load` needs no graphics device, so tests can read PNGs. For a damaged one it throws; `PatternImages.TryRead` turns that into a message.
+- `Image.Load` needs no graphics device, so tests can read PNGs. For a damaged one it throws.
 
 ### Instancing
 
@@ -373,9 +375,21 @@ All of it is real code since P7: `LevelMaterials.GetTextured` builds the materia
 
 ### Textures
 
-- Only the colour image is sRGB. Load the others as `R8G8B8A8_UNorm` and average their mipmaps as plain numbers.
+- Only the colour image is sRGB. The others are plain numbers, also when their mipmaps are averaged.
 - Several maps can use the same tiling shader in one material. Put the coordinates and `TextureSize` into a base shader with a `stage` parameter: one key then sets it for all of them.
-- Averaging opposite normals can leave almost nothing, only rounding noise. `MipmapChain` makes such pixels flat instead of stretching the noise to length 1.
+
+### Textures as Stride assets
+
+Since 2026-12-30 all images of patterns and wear sets are Stride textures (`TextureAssets`); before, they were read from PNG files. The command `assets` of the asset tool creates the assets, `check` finds missing and wrong ones. Measured with the pattern `TileSmall` and the wear set `ceramic`, in a bathroom, Debug build:
+
+- **Time on the game thread:** the pattern took 11 to 14 ms instead of 183 to 204 ms, the set 7 ms instead of 184 to 188 ms. Each was loaded on its own; many PNG files read together take less per image.
+- `Content.Load` brings a version of 32 x 32 pixels. The full one was there about 0.5 s after the level was drawn. While the game thread is busy, streaming waits as well.
+- **Below its memory budget (512 MB) Stride streams every loaded texture,** also when nothing draws it, so loading is preloading.
+- **Look:** hardly any difference, close up and at a flat angle, with and without wear. At most 0.1 % of the values were more than 24 of 255 off.
+- Types: color (BC1), normal map with `InvertY: false` (BC5), grayscale for the rest (BC4). Masks of wear are colors without sRGB and not compressed: their channels are independent, and the shader takes slopes from neighboring pixels.
+- **BC5 has no z**, so the shaders calculate it from x and y.
+- Nothing refers to these textures, so each has to be in `RootAssets` of the `.sdpkg`.
+- Textures aren't all of the wait: the first level took about 1.4 s before the first pattern was loaded.
 
 ## 10. Damage in the shader: wear and corruption
 
@@ -443,9 +457,8 @@ Measured at 1920 × 1080 on an RTX 2060 SUPER, camera 1.6 m from a window, damag
 - So full damage costs about 0.23 ms, and none costs less than can be measured.
 - One start differed from the next by up to 0.3 ms, more than the whole effect. Compare builds only over several starts in turn.
 - Not measured: a large level, because none can be generated yet, and several damaged surfaces behind each other.
-- Memory: each set has three images, 1024 × 1024 with mipmaps and not compressed, about 17 MB. A set is loaded when it is first shown, so a level only takes the sets its materials name; all 17 would take about 285 MB. For the game they should be compressed.
-- Loading: the first damage makes the editor hang while the images are read. Read one after another, the sets of a bathroom took 1.7 s; read in parallel (`WearTextures.Load`), 0.5 s.
-- Nearly every level is damaged by itself, so this belongs to the first one after a start: it blocks the editor for 1.5 s instead of 0.95 s. `WearMaterials` only collects new materials and gives them their damage together at the end of the draw (`LevelRealService.ShowWear`), or their images would be read one after another.
+- Memory: each set has three images, 1024 × 1024 with mipmaps, about 8 MB (calculated); most of it is the mask, which isn't compressed. A set is loaded when it is first shown, so a level only takes the sets its materials name; all 17 would take about 130 MB.
+- Loading: see "Textures as Stride assets" above. `WearMaterials` only collects new materials and gives them their damage together at the end of the draw (`LevelRealService.ShowWear`).
 
 ### Against repetition
 

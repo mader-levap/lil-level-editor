@@ -160,6 +160,13 @@ shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
         return smoothstep(order, order + softness, level);
     }
 
+    // Normal from what an image stores. Compressed normal maps have only x and y.
+    float3 NormalOf(float2 stored)
+    {
+        float2 slope = stored * 2.0f - 1.0f;
+        return float3(slope, sqrt(saturate(1.0f - dot(slope, slope))));
+    }
+
     // Red of the mask, blended between both ways to lay it. Blending the order lets lines taper off where one way ends.
     float OrderAt(Texture2D mask, float2 at, float2 other, float next, float2 stepX, float2 stepY)
     {
@@ -178,13 +185,13 @@ shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
         stepX /= loss.x;
         stepY /= loss.x;
         float3 order = mask.SampleGrad(WearSampler, at, stepX, stepY).rgb;
-        float3 beneath = normal.SampleGrad(WearSampler, at, stepX, stepY).xyz;
+        float3 beneath = NormalOf(normal.SampleGrad(WearSampler, at, stepX, stepY).xy);
         float3 colorBeneath = color.SampleGrad(WearSampler, at, stepX, stepY).rgb;
         [branch]
         if (next > 0.0f)
         {
             order = lerp(order, mask.SampleGrad(WearSampler, other, stepX, stepY).rgb, next);
-            beneath = lerp(beneath, normal.SampleGrad(WearSampler, other, stepX, stepY).xyz, next);
+            beneath = lerp(beneath, NormalOf(normal.SampleGrad(WearSampler, other, stepX, stepY).xy), next);
             colorBeneath = lerp(colorBeneath, color.SampleGrad(WearSampler, other, stepX, stepY).rgb, next);
         }
 
@@ -216,7 +223,6 @@ shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
         float2 slope = clamp(float2(right - lost, up - lost) * loss.y / (texel * loss.x), -SteepestEdge, SteepestEdge);
         float edge = saturate(length(slope));
 
-        beneath = beneath * 2.0f - 1.0f;
         streams.matNormal = lerp(streams.matNormal, mul(beneath, frame), lost) + mul(float3(slope, 0.0f), frame);
         streams.matDiffuse.rgb = lerp(streams.matDiffuse.rgb, colorBeneath, lost);
         streams.matSpecular = lerp(streams.matSpecular, 0.04f, lost);

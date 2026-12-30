@@ -1,0 +1,6 @@
+!Texture
+Id: 4361ad16-89dd-4628-89db-09a763dfbbf7
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/Paint_AO.png
+Type: !GrayscaleTextureType {}

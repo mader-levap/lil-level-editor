@@ -33,7 +33,7 @@ public sealed class CheckCommand : ICommand
     CheckReport[] reports = [.. context.Catalogs().Select(catalog => RepositoryChecks.CheckAll(context.Paths, catalog))];
     // Problems of the package file show up with every catalog.
     return context.Show(new CheckReport(
-      [.. reports.SelectMany(report => report.Findings).Distinct()],
+      [.. reports.SelectMany(report => report.Findings).Concat(SurfaceChecks.CheckAll(context.Paths)).Distinct()],
       [.. reports.SelectMany(report => report.Models)]));
   }
 }

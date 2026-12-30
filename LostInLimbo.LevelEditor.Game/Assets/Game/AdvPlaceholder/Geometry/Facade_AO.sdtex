@@ -1,0 +1,6 @@
+!Texture
+Id: b27e9167-36dd-4ee8-a3a6-4046114157b5
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Facade_AO.png
+Type: !GrayscaleTextureType {}

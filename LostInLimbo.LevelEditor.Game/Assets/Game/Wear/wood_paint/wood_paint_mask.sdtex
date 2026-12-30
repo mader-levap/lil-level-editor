@@ -1,0 +1,9 @@
+!Texture
+Id: a5b61dbe-ba27-4ae7-8c07-ba844e616e02
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/wood_paint/wood_paint_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

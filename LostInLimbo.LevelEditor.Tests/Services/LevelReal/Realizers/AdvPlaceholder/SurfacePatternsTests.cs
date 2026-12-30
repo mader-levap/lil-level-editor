@@ -5,6 +5,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelEditor.Tests.Services.LevelReal.Shell;
 using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.AdvPlaceholder;
@@ -130,7 +131,7 @@ public sealed class SurfacePatternsTests
   {
     // Arrange
     SurfacePattern pattern = Named(name);
-    MipmapLevel image = Read(pattern, EnPatternMap.Color);
+    LevelImage image = Read(pattern, EnPatternMap.Color);
     const int step = 4; // pixels
 
     // Act
@@ -250,7 +251,7 @@ public sealed class SurfacePatternsTests
   {
     // Arrange
     SurfacePattern pattern = SurfacePatterns.Of(surfaceKey, null);
-    MipmapLevel image = Read(pattern, EnPatternMap.Color);
+    LevelImage image = Read(pattern, EnPatternMap.Color);
     float lines = pattern.SizeMetres / pattern.LineSpacing;
 
     // Act: Brightness of a row, given in lines from the upper edge.
@@ -408,7 +409,7 @@ public sealed class SurfacePatternsTests
     {
       // Arrange
       SurfacePattern pattern = Named(name);
-      MipmapLevel image = Read(pattern, EnPatternMap.Color);
+      LevelImage image = Read(pattern, EnPatternMap.Color);
       float columns = pattern.SizeMetres / width, rows = pattern.SizeMetres / height;
 
       // Act: How much pixels differ from the middle of their tile, on lines of joints and a quarter of a tile beside them.
@@ -478,7 +479,7 @@ public sealed class SurfacePatternsTests
     foreach (SurfacePattern pattern in SurfacePatterns.All.Where(pattern => pattern.File.StartsWith(Home, StringComparison.Ordinal)))
     {
       // Arrange
-      MipmapLevel image = Read(pattern, map);
+      LevelImage image = Read(pattern, map);
       int size = image.Width;
 
       // Act: Average difference between each column or row and the next one; the last one's next is the first.
@@ -505,7 +506,7 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
-  /// Every pattern's image is copied next to the program and square, and gray and light unless it has colors or a brightness of its own.
+  /// Every pattern's image has an asset and is square, and gray and light unless it has colors or a brightness of its own.
   /// (Its sides are powers of two, or it couldn't be read.)
   /// </summary>
   [Fact]
@@ -514,17 +515,15 @@ public sealed class SurfacePatternsTests
     foreach (SurfacePattern pattern in SurfacePatterns.All)
     {
       // Act
-      bool isRead = PatternImages.TryRead(PatternImages.ResolvePath(pattern.File), EnImageKind.Color, out IReadOnlyList<MipmapLevel>? levels, out string? problem);
+      LevelImage image = Read(pattern, EnPatternMap.Color);
 
-      // Assert: Readable, square, opaque, not one even color; gray and light enough where it is tinted.
-      Assert.True(isRead, problem);
-      MipmapLevel image = levels![0], average = levels[^1];
+      // Assert: Square, opaque, not one even color; gray and light enough where it is tinted.
       Assert.Equal(image.Width, image.Height);
       Assert.True(image.Pixels.All(pixel => pixel.A == byte.MaxValue), $"{pattern.File} isn't opaque.");
       Assert.True(image.Pixels.Distinct().Count() > 2, $"{pattern.File} has no pattern.");
       Assert.True(image.Pixels.All(pixel => pixel.R == pixel.G && pixel.G == pixel.B) != pattern.HasOwnColors, $"{pattern.File}: gray images are tinted, colored ones aren't.");
       if (pattern.HasOwnColors) continue;
-      float brightness = MathUtil.SRgbToLinear(average.Pixels[0].R / (float)byte.MaxValue);
+      float brightness = image.Pixels.Average(pixel => MathUtil.SRgbToLinear(pixel.R / (float)byte.MaxValue));
       // The brightness of the strip and the ladder belongs to their images; the ladder's color is checked above.
       bool hasOwnBrightness = new[] { SurfacePatterns.Of(Edge, null), SurfacePatterns.Of(Rung, null), Named(Steel) }.Contains(pattern);
       Assert.True(hasOwnBrightness || brightness >= MinBrightness, $"{pattern.File} is too dark: {brightness:0.00}.");
@@ -544,7 +543,7 @@ public sealed class SurfacePatternsTests
     foreach (SurfacePattern pattern in SurfacePatterns.All)
     {
       // Act
-      MipmapLevel color = Read(pattern, EnPatternMap.Color), image = Read(pattern, map);
+      LevelImage color = Read(pattern, EnPatternMap.Color), image = Read(pattern, map);
 
       // Assert: As large as the color image, and gray except for normals.
       Assert.Equal((color.Width, color.Height), (image.Width, image.Height));
@@ -583,7 +582,7 @@ public sealed class SurfacePatternsTests
     foreach (SurfacePattern pattern in SurfacePatterns.All)
     {
       // Arrange
-      MipmapLevel image = Read(pattern, EnPatternMap.Normal);
+      LevelImage image = Read(pattern, EnPatternMap.Normal);
       Vector2 Slope(int x, int y)
       {
         Color pixel = image.Pixels[y * image.Width + x];
@@ -617,11 +616,6 @@ public sealed class SurfacePatternsTests
   /// <summary>Greatest sideways component of a pattern's average normal.</summary>
   private const float MaxTilt = 0.05f;
 
-  /// <summary>Reads an image of a pattern, without its smaller versions.</summary>
-  private static MipmapLevel Read(SurfacePattern pattern, EnPatternMap map)
-  {
-    string path = PatternImages.ResolvePath(PatternMaps.FileOf(pattern.File, map));
-    Assert.True(PatternImages.TryRead(path, PatternMaps.KindOf(map), out IReadOnlyList<MipmapLevel>? levels, out string? problem), problem);
-    return levels![0];
-  }
+  /// <summary>Reads an image of a pattern, as large as it is.</summary>
+  private static LevelImage Read(SurfacePattern pattern, EnPatternMap map) => LevelImage.Read(PatternMaps.FileOf(pattern.File, map));
 }

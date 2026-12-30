@@ -15,8 +15,8 @@ dotnet run --project LostInLimbo.LevelEditor.AssetGen -- <command>
 | `export <model id>` or `export --all` | Exports the saved `.blend` to a `.glb`, then runs `assets` and `check` for it. A model with errors isn't exported, and the old `.glb` stays. |
 | `look <model id> [--out <file.png>]` | Renders the exported `.glb` from four sides into one picture, with its textures, or the colors of the catalog where it has none: `<name>_look.png` next to the `.blend`, or where `--out` says. Flipped faces show as holes, as in Stride. Only the color images are shown, no relief, reflection or occlusion. |
 | `material <material id>` | Creates the first version of a shared material, with the images that are in its folder in `Resources/`: `<name>_color.png` and those of the table below. With an `opacity` in the catalog it is transparent, with `frost` it also blurs what is behind it, and `roughness` and `metal` there stand in for missing images. With `glow` it glows in its own color. From then on it belongs to Game Studio. |
-| `assets [--dry-run]` | Creates missing Stride assets, adjusts the slots of models, gives empty slots their material and adds lines to `RootAssets` of the `.sdpkg`. `--dry-run` only lists the changes. |
-| `check` | Checks whether catalog, exported models and Stride assets fit together, and lists the color images with their size and pixels per meter, and the images that materials lack. Warns about too many triangles, a missing triangle budget, and textures that have the wrong size or are much too fine or coarse. Changes nothing. A test runs it too. |
+| `assets [--dry-run]` | Creates missing Stride assets, adjusts the slots of models, gives empty slots their material, and adds lines to `RootAssets` of the `.sdpkg`. Always also creates the missing textures of patterns and damage (see below). `--dry-run` only lists the changes. |
+| `check` | Checks whether catalog, exported models and Stride assets fit together, and lists the color images with their size and pixels per meter, and the images that materials lack. Also checks the textures of patterns and damage. Warns about too many triangles, a missing triangle budget, and textures that have the wrong size or are much too fine or coarse. Changes nothing. A test runs it too. |
 
 All commands have the options `--root <root of the repository>` and `--catalog <folder>`, for example `AdvPlaceholder`. The second is needed once there are several catalogs, except for `assets` and `check`, which then take all.
 
@@ -62,6 +62,19 @@ An opaque shared material without a normal map gets a flat relief instead, also 
 Transparent materials with `frost` in the catalog get `FrostFeature` in the same place, also when they exist already.
 
 No surface with a normal map may be mirrored on the image, because Stride would turn its relief around; `check` finds such surfaces.
+
+## Patterns of walls and floors, and images of damage
+
+The images in `Resources/Game/<theme>/Geometry/` and `Resources/Game/Wear/<set>/` belong to no model. The editor loads their textures by name, so each needs an asset and a line in `RootAssets`. After adding an image, run `assets`; after changing one, only build.
+
+| Image | Type of the texture |
+|---|---|
+| `Geometry/X.png`, `Wear/<set>/<set>_color.png` | color |
+| `Geometry/X_N.png`, `Wear/<set>/<set>_normal.png` | normal map with green up |
+| `Geometry/X_R.png`, `X_AO.png`, `X_S.png`, `X_M.png` | grayscale |
+| `Wear/<set>/<set>_mask.png` | color without sRGB, not compressed, because its channels are independent numbers |
+
+`check` finds images without an asset, assets without an image, and textures of the wrong type. `assets` never changes a texture that exists.
 
 ## Blender
 

@@ -205,8 +205,6 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       (wears[surfaceKey], string? wearProblem) = WearSets.Of(context.Catalog, SurfacePatterns.MaterialOf(surfaceKey));
       if (wearProblem != null) Report(context, wearProblem);
     }
-    // All at once: one after another, the images of a new level hold up the editor for seconds.
-    if (wears.Count > 0) context.Materials.LoadPatterns(wears.Keys.Select(key => SurfacePatterns.Of(key, context.Catalog).File));
     foreach ((string surfaceKey, List<LevelRectangle> group) in rectangles.BySurface)
     {
       string name = surfaceKey.Length > 0 ? surfaceKey : "(no finish)";

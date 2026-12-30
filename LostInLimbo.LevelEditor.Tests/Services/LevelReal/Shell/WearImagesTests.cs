@@ -16,13 +16,7 @@ public sealed class WearImagesTests
   public static TheoryData<string> Sets => [.. WearSets.All.Select(set => set.Name)];
 
   /// <summary>Reads an image of a set in full size.</summary>
-  private static MipmapLevel Read(string name, string image, EnImageKind kind)
-  {
-    WearSet set = WearSets.All.Single(set => set.Name == name);
-    string path = Path.Combine(AppContext.BaseDirectory, WearTextures.ContentFolder, WearTextures.FileOf(set, image));
-    Assert.True(PatternImages.TryRead(path, kind, out IReadOnlyList<MipmapLevel>? levels, out string? problem), problem);
-    return levels[0];
-  }
+  private static LevelImage Read(string name, string image) => LevelImage.Read(WearTextures.FileOf(WearSets.All.Single(set => set.Name == name), image));
 
   /// <summary>
   /// Every set has its three images, all of the same size: the shader reckons with one.
@@ -36,32 +30,11 @@ public sealed class WearImagesTests
     const int imageSize = 1024;
 
     // Act + Assert
-    foreach ((string image, EnImageKind kind) in new[] { ("mask", EnImageKind.Data), ("color", EnImageKind.Color), ("normal", EnImageKind.Normal) })
+    foreach (string image in new[] { WearTextures.Mask, WearTextures.Color, WearTextures.Normal })
     {
-      MipmapLevel level = Read(name, image, kind);
+      LevelImage level = Read(name, image);
       Assert.Equal((imageSize, imageSize), (level.Width, level.Height));
     }
-  }
-
-  /// <summary>
-  /// Reading many sets at once keeps their order, and one without files gets stand-ins and is reported.
-  /// </summary>
-  [Fact]
-  public void Read_ManySets_KeepsOrder()
-  {
-    // Arrange
-    WearSet[] sets = [WearSets.Ceramic, new WearSet("missing", 1.0f), WearSets.Brick];
-    int full = 1024 * 1024;
-
-    // Act
-    (IReadOnlyList<MipmapLevel>[] images, IReadOnlyList<string> problems) = WearTextures.Read(sets);
-
-    // Assert: Mask, color and normal of each set, as when they are read one by one.
-    Assert.Equal([full, full, full, 1, 1, 1, full, full, full], images.Select(levels => levels[0].Pixels.Length));
-    Assert.Equal(Read("ceramic", "mask", EnImageKind.Data).Pixels, images[0][0].Pixels);
-    Assert.Equal(Read("brick", "color", EnImageKind.Color).Pixels, images[7][0].Pixels);
-    Assert.Equal(3, problems.Count);
-    Assert.All(problems, problem => Assert.Contains("missing", problem));
   }
 
   /// <summary>
@@ -73,7 +46,7 @@ public sealed class WearImagesTests
   public void Mask_IsEvenlySpread(string name)
   {
     // Arrange
-    Color[] pixels = Read(name, "mask", EnImageKind.Data).Pixels;
+    Color[] pixels = Read(name, WearTextures.Mask).Pixels;
 
     foreach (float level in new[] { 0.1f, 0.3f, 0.5f, 0.9f })
     {
@@ -95,10 +68,10 @@ public sealed class WearImagesTests
   [MemberData(nameof(Sets))]
   public void Images_AreSeamless(string name)
   {
-    foreach ((string image, EnImageKind kind) in new[] { ("mask", EnImageKind.Data), ("color", EnImageKind.Color), ("normal", EnImageKind.Normal) })
+    foreach (string image in new[] { WearTextures.Mask, WearTextures.Color, WearTextures.Normal })
     {
       // Arrange: Mean difference between two neighboring columns or rows.
-      MipmapLevel level = Read(name, image, kind);
+      LevelImage level = Read(name, image);
       int size = level.Width;
       double Columns(int a, int b) => Enumerable.Range(0, size).Average(y => Difference(level.Pixels[y * size + a], level.Pixels[y * size + b]));
       double Rows(int a, int b) => Enumerable.Range(0, size).Average(x => Difference(level.Pixels[a * size + x], level.Pixels[b * size + x]));

@@ -1,0 +1,7 @@
+!Texture
+Id: d1ad266f-45b1-471b-916d-0327bb621c96
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/concrete_flat/concrete_flat_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

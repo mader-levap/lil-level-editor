@@ -1,0 +1,7 @@
+!Texture
+Id: b30477be-9549-47f5-8dfb-f59aea572f95
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/PaintedWood.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

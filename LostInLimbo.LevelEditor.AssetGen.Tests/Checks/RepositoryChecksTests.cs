@@ -58,6 +58,7 @@ public class RepositoryChecksTests
     // Act
     Finding[] errors = [.. paths.Themes()
       .SelectMany(theme => RepositoryChecks.CheckAll(paths, AssetCatalog.Read(paths, theme)).Findings)
+      .Concat(SurfaceChecks.CheckAll(paths))
       .Where(finding => finding.IsError)];
 
     // Assert

@@ -1,0 +1,9 @@
+!Texture
+Id: 4efd6ad9-8a0c-4af0-8514-9e9c065f2754
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/plaster/plaster_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

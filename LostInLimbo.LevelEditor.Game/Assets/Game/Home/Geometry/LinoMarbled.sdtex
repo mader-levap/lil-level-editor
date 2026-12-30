@@ -1,0 +1,7 @@
+!Texture
+Id: 6c41e3e8-512b-4034-9877-c4d69c308de2
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/LinoMarbled.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

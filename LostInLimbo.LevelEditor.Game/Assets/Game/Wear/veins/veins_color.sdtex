@@ -1,0 +1,7 @@
+!Texture
+Id: 500655c3-1369-457e-9a31-bb028e8da700
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/veins/veins_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

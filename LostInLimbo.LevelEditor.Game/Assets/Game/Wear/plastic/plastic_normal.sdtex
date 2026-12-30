@@ -1,0 +1,7 @@
+!Texture
+Id: 71386fbf-38e1-4cc9-936e-32ad95db1738
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/plastic/plastic_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

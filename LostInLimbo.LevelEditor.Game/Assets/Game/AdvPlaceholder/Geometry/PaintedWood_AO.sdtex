@@ -1,0 +1,6 @@
+!Texture
+Id: a95d480e-17a7-4ebf-870e-6912af2916b1
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/PaintedWood_AO.png
+Type: !GrayscaleTextureType {}

@@ -1,0 +1,7 @@
+!Texture
+Id: 91f1ab6d-6d23-420f-9a2c-0fd6efcb9dc1
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/lino/lino_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

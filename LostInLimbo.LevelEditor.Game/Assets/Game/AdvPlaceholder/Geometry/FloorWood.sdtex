@@ -1,0 +1,7 @@
+!Texture
+Id: 5e133314-2412-49e1-beb5-67f2449cf72c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/FloorWood.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

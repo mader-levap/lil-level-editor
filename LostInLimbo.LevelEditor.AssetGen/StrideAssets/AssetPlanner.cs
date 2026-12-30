@@ -78,6 +78,33 @@ public sealed class AssetPlanner(RepoPaths paths)
   }
 
   /// <summary>
+  /// Works out what the images need that the editor draws on surfaces itself: patterns and wear sets of all themes. Nothing refers to
+  /// their textures, so all are always compiled.
+  /// </summary>
+  /// <returns>Changes; empty when everything is as it should be.</returns>
+  /// <exception cref="AssetGenException">A file can't be read.</exception>
+  public IReadOnlyList<AssetChange> PlanSurfaces()
+  {
+    var changes = new List<AssetChange>();
+    var roots = new List<AssetReference>();
+    foreach (SurfaceImage image in paths.SurfaceImages())
+    {
+      string file = image.Place.TextureFile;
+      AssetId id;
+      if (File.Exists(file)) id = Read<TextureAsset>(file).Asset.Id;
+      else
+      {
+        TextureAsset asset = SurfaceTextures.Create(image.Kind, StrideFiles.RelativeSource(file, image.Place.File));
+        changes.Add(new AssetChange(file, "created", StrideFiles.Write(file, asset, null)));
+        id = asset.Id;
+      }
+      roots.Add(new AssetReference(id, image.Place.Url));
+    }
+    if (PlanRootAssets(roots) is { } package) changes.Add(package);
+    return changes;
+  }
+
+  /// <summary>
   /// Writes changes. Each file is replaced as a whole or not at all.
   /// </summary>
   /// <param name="changes">Changes.</param>

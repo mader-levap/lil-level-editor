@@ -1,0 +1,7 @@
+!Texture
+Id: f52bbd2e-ed3c-4e85-bca0-b4b5c7d48c88
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/TileLarge_N.png
+Type: !NormalMapTextureType
+    InvertY: false

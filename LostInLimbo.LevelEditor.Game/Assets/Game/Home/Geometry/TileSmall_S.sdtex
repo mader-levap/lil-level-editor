@@ -1,0 +1,6 @@
+!Texture
+Id: 06a7bdf3-d063-4891-aadb-244cc8ffe0f1
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/TileSmall_S.png
+Type: !GrayscaleTextureType {}

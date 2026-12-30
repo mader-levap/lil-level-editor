@@ -1,0 +1,7 @@
+!Texture
+Id: 0db009a4-0fb2-41a0-99eb-9bc2a1e6d878
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/concrete/concrete_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

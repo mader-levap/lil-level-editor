@@ -1,0 +1,7 @@
+!Texture
+Id: 37c14a7d-318e-4cf6-a8a4-5a178a3c36a6
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/meat/meat_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

@@ -1,0 +1,7 @@
+!Texture
+Id: b029d272-981d-4a01-80ee-a5b4bda90587
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/lino/lino_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

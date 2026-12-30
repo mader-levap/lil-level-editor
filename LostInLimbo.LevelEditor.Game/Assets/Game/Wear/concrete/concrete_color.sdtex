@@ -1,0 +1,7 @@
+!Texture
+Id: 940f44aa-3d14-427f-81af-1a99748ccd99
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/concrete/concrete_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

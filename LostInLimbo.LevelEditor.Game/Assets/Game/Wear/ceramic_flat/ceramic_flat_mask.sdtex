@@ -1,0 +1,9 @@
+!Texture
+Id: b135dde9-0656-40cf-9584-09f9f68e94ac
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/ceramic_flat/ceramic_flat_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

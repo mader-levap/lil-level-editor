@@ -1,0 +1,7 @@
+!Texture
+Id: 4855eb52-e497-420b-95b5-6d4a38f42500
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Fundament_N.png
+Type: !NormalMapTextureType
+    InvertY: false

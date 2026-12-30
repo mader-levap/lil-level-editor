@@ -1,0 +1,7 @@
+!Texture
+Id: 286c28fc-ae6d-4cd7-ba16-35cb140d42ca
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Concrete.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

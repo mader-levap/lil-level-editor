@@ -1,0 +1,9 @@
+!Texture
+Id: 44f71e29-0695-4fdb-bcbd-962153e88a6f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/ceramic/ceramic_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

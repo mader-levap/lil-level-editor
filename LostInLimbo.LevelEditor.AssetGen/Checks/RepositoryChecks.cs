@@ -476,7 +476,7 @@ public sealed class RepositoryChecks
   /// <param name="read">Reads it.</param>
   /// <param name="problem">Why it failed; null when it didn't.</param>
   /// <returns>Content; null when it failed.</returns>
-  private static T? Try<T>(Func<T?> read, out string? problem) where T : class
+  internal static T? Try<T>(Func<T?> read, out string? problem) where T : class
   {
     problem = null;
     try

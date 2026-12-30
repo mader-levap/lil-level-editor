@@ -1,0 +1,7 @@
+!Texture
+Id: 5f9424d1-e0ac-4683-ad7f-a2555443038d
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Ceiling_N.png
+Type: !NormalMapTextureType
+    InvertY: false

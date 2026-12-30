@@ -155,8 +155,8 @@ public static class BoundsRules
   private static ModelBounds Outline(ThmClear clear, LilInset frame, EnOpeningPlace place, float depth, float protrusion)
   {
     (float back, float front) = Depth(place, depth, protrusion);
-    // Without a lower edge, the sides go down to the floor in front of the wall.
-    bool openBelow = frame.MinV == 0f && place is (EnOpeningPlace.Front or EnOpeningPlace.Back);
+    // Without a lower edge, the sides go down to the floor: in front of the wall, and through it where no threshold is.
+    bool openBelow = frame.MinV == 0f && place is (EnOpeningPlace.Front or EnOpeningPlace.Back or EnOpeningPlace.Through);
     return new ModelBounds(
       new Vector3(0f, back, 0f),
       new Vector3(frame.MinU + clear.Width + frame.MaxU, front, frame.MinV + clear.Height + frame.MaxV),

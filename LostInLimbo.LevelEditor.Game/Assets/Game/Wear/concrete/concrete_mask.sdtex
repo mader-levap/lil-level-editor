@@ -1,0 +1,9 @@
+!Texture
+Id: 89e07b98-ee46-46ed-9dbe-7ae31e4c9ed4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/concrete/concrete_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

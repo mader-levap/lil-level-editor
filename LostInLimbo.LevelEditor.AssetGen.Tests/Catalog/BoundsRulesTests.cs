@@ -102,6 +102,18 @@ public class BoundsRulesTests
     AssertBox(new(0f, -0.5f, 0f), new(1.3f, 0.5f, 2.4f), false, Find(part, opening));
   }
 
+  /// <summary>Without a lower edge, as in a door, a part through the wall may go down to the floor like the frame.</summary>
+  [Fact]
+  public void Part_ThroughWithoutLowerEdge_IsOpenBelow()
+  {
+    // Arrange
+    var part = new ThmAsset { Kind = EnThmAssetKind.OpeningPart, Stretch = EnThmAxes.Y };
+    ThmAsset opening = Opening(EnOpeningPlace.Front, 0f, new ThmOpeningComponent { Asset = "asked", Place = EnOpeningPlace.Through });
+
+    // Act, Assert
+    AssertBox(new(0f, -0.5f, 0f), new(1.3f, 0.5f, 2.3f), true, Find(part, opening));
+  }
+
   /// <summary>A part with an anchor fills the clear area around its pivot.</summary>
   [Fact]
   public void Part_WithAnchor_IsClearArea()

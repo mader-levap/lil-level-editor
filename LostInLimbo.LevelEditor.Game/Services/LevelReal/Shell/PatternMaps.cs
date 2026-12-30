@@ -27,18 +27,6 @@ public static class PatternMaps
   }
 
   /// <summary>
-  /// What the pixels of an image stand for.
-  /// </summary>
-  /// <param name="map">Image.</param>
-  /// <returns>Kind of image.</returns>
-  public static EnImageKind KindOf(EnPatternMap map) => map switch
-  {
-    EnPatternMap.Color => EnImageKind.Color,
-    EnPatternMap.Normal => EnImageKind.Normal,
-    _ => EnImageKind.Data,
-  };
-
-  /// <summary>
   /// Pixel that stands in for a whole image that can't be used: the surface then looks like a flat, untextured one in this
   /// respect.
   /// </summary>

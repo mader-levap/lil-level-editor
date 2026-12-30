@@ -1,0 +1,7 @@
+!Texture
+Id: 7d4c25d2-5ad5-4a32-be31-416138752635
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/metal/metal_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

@@ -1,0 +1,7 @@
+!Texture
+Id: 4220395a-80c1-4704-9a6c-8b88fa3d79b4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/TileFloor_N.png
+Type: !NormalMapTextureType
+    InvertY: false

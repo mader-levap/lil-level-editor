@@ -1,0 +1,6 @@
+!Texture
+Id: 97b758fd-241a-41f1-90ea-15c569d2b613
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Home/Geometry/TileFloor_AO.png
+Type: !GrayscaleTextureType {}

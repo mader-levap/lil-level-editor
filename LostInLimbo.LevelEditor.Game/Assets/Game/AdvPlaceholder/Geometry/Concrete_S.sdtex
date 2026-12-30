@@ -1,0 +1,6 @@
+!Texture
+Id: e191cef6-e233-4e71-9c0e-3b0ffe2a2f14
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Concrete_S.png
+Type: !GrayscaleTextureType {}

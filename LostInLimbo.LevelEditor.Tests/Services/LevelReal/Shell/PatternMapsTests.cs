@@ -32,19 +32,6 @@ public sealed class PatternMapsTests
   public void FileOf_UnknownMap_Throws() => Assert.Throws<ArgumentOutOfRangeException>(() => PatternMaps.FileOf("Facade.png", (EnPatternMap)99));
 
   /// <summary>
-  /// Only the color image holds colors; read as sRGB, the others would have wrong values.
-  /// </summary>
-  [Fact]
-  public void KindOf_OnlyColorIsColor()
-  {
-    // Assert: Colors, normals and plain numbers.
-    Assert.Equal(EnImageKind.Color, PatternMaps.KindOf(EnPatternMap.Color));
-    Assert.Equal(EnImageKind.Normal, PatternMaps.KindOf(EnPatternMap.Normal));
-    Assert.All([EnPatternMap.Roughness, EnPatternMap.Occlusion, EnPatternMap.Specular, EnPatternMap.Metalness],
-               map => Assert.Equal(EnImageKind.Data, PatternMaps.KindOf(map)));
-  }
-
-  /// <summary>
   /// Color and metalness have no stand-in: without them the material changes instead.
   /// </summary>
   [Fact]

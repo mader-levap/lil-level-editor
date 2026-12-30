@@ -1,0 +1,7 @@
+!Texture
+Id: f262f44c-3476-4d64-ab48-0a401e67762a
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Roof_N.png
+Type: !NormalMapTextureType
+    InvertY: false

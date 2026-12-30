@@ -1,0 +1,7 @@
+!Texture
+Id: 353287e0-b61f-4056-8957-021356cd9d23
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/metal_paint/metal_paint_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

@@ -1521,7 +1521,7 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
   /// </summary>
   /// <returns>The materials that can be damaged.</returns>
   /// <exception cref="InvalidOperationException">The graphics device does not exist yet.</exception>
-  private WearMaterials WearMaterials() => _wearMaterials ??= new WearMaterials(Device(), LogProblem);
+  private WearMaterials WearMaterials() => _wearMaterials ??= new WearMaterials(Device(), Require<ContentManager>(), LogProblem);
 
   /// <summary>
   /// Gets the graphics device.

@@ -1,0 +1,7 @@
+!Texture
+Id: ecaf8b89-ddac-479b-80ba-b45470ecf380
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/StairsEdge.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

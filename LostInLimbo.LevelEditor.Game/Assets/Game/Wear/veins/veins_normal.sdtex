@@ -1,0 +1,7 @@
+!Texture
+Id: 1fb91072-44f1-4ed6-bd6f-39ae0513f30e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/veins/veins_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

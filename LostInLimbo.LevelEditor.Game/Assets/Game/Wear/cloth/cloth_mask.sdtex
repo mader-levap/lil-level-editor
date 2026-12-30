@@ -1,0 +1,9 @@
+!Texture
+Id: 1f5e987c-a88d-4a8e-82df-f3a8bfcd9383
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/cloth/cloth_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

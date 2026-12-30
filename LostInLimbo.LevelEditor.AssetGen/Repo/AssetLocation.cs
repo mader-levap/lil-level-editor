@@ -15,6 +15,9 @@ public sealed partial record AssetLocation
   /// <summary>Folder with everything the game draws, in the art, resource and asset folders alike.</summary>
   private const string GameFolder = "Game";
 
+  /// <summary>What the URLs of all assets of the level begin with.</summary>
+  public const string RootUrl = "Game/";
+
   /// <summary>
   /// Creates a location.
   /// </summary>

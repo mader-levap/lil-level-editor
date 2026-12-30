@@ -67,7 +67,7 @@ public static class OpeningLayout
     }
     else if (data.Closes != EnOpeningEdges.None)
     {
-      AddRing(Closed(EnOpeningEdges.MinU, frame.MinU), Closed(EnOpeningEdges.MinV, frame.MinV), Closed(EnOpeningEdges.MaxU, frame.MaxU), Closed(EnOpeningEdges.MaxV, frame.MaxV), 0.0f);
+      AddRing(Closed(EnOpeningEdges.MinU, frame.MinU), Closed(EnOpeningEdges.MinV, frame.MinV), Closed(EnOpeningEdges.MaxU, frame.MaxU), Closed(EnOpeningEdges.MaxV, frame.MaxV), data.Drop);
     }
     else
     {

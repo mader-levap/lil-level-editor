@@ -306,6 +306,11 @@
       "tags": ["o.home"],
       "params": { "color": "#7D5A3A", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
     },
+    "home.mat.seam.metal": {
+      "description": "Flat metal strip over the joint between two floors: brushed, light grey, slightly shiny.",
+      "tags": ["o.home"],
+      "params": { "color": "#A9A9A6", "pattern": "metal.smooth", "wear": "metal" }
+    },
     "home.mat.window.white": {
       "description": "White painted wood of window frames, satin, with faint brush marks along the boards.",
       "tags": ["o.home"],
@@ -567,10 +572,10 @@
     },
     "home.geo.seam.floor": {
       "kind": "Seam",
-      "description": "Flat, narrow strip on the floor that hides the joint between two finishes. Drawn in code, needs no model.",
+      "description": "Flat, narrow metal strip on the floor that hides the joint between two finishes. Drawn in code, needs no model.",
       "tags": ["o.home"],
-      "box": { "min": [0, 0, -0.03], "max": [1, 0.01, 0.03] },
-      "materialSlots": [{ "slot": "first", "from": "Piece", "index": 0 }, { "slot": "second", "from": "Piece", "index": 1 }]
+      "box": { "min": [0, 0, -0.02], "max": [1, 0.004, 0.02] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.seam.metal" }]
     },
     "home.geo.seam.wall": {
       "kind": "Seam",
@@ -588,7 +593,7 @@
     },
     "home.geo.seam.threshold": {
       "kind": "Seam",
-      "description": "Wooden threshold of an inner door: a flat, plain board that fills the gap between the floors under the door. Stretched to width, depth and height.",
+      "description": "Wooden threshold of an inner door, for doors that name it: a flat, plain board that fills the gap between the floors under the door. Stretched to width, depth and height.",
       "tags": ["o.home"],
       "meta": { "triangles": 50 },
       "box": { "min": [0, -0.5, 0], "max": [1, 0.5, 1] },

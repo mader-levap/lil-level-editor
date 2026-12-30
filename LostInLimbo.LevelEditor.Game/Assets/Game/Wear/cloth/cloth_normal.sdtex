@@ -1,0 +1,7 @@
+!Texture
+Id: 44638f2f-6bed-4b7d-aa43-4dbdb39d79e6
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/cloth/cloth_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

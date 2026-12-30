@@ -1,0 +1,6 @@
+!Texture
+Id: 4632eb54-92a9-421f-8fdb-149321c0b395
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Roof_AO.png
+Type: !GrayscaleTextureType {}

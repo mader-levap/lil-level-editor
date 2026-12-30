@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using Stride.Core.Mathematics;
+using Stride.Core.Serialization.Contents;
 using Stride.Graphics;
 using Stride.Rendering;
 
@@ -14,11 +14,12 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 /// </summary>
 /// <remarks>Owns the images of the wear sets and disposes them. They are loaded when the first damage is shown.</remarks>
 /// <param name="graphicsDevice">Graphics device.</param>
+/// <param name="content">Content manager.</param>
 /// <param name="warn">Called once for each image that can't be used.</param>
-public sealed class WearMaterials(GraphicsDevice graphicsDevice, Action<string> warn) : IDisposable
+public sealed class WearMaterials(GraphicsDevice graphicsDevice, ContentManager content, Action<string> warn) : IDisposable
 {
   /// <summary>Images of the sets.</summary>
-  private readonly WearTextures _textures = new(graphicsDevice, warn);
+  private readonly WearTextures _textures = new(graphicsDevice, content, warn);
 
   /// <summary>
   /// All materials that can be damaged, with their natural wear (null when they have none), and whether their images follow the world position.
@@ -34,7 +35,6 @@ public sealed class WearMaterials(GraphicsDevice graphicsDevice, Action<string> 
   /// <summary>
   /// How damaged the level is shown. Has to be set after materials were added, also to the same value.
   /// </summary>
-  /// <remarks>The images for all of them are then loaded at once, which takes much less time than one after another.</remarks>
   /// <exception cref="ArgumentException">The values set are wrong (<see cref="LevelWear.Problem"/>).</exception>
   public LevelWear Wear
   {
@@ -45,7 +45,6 @@ public sealed class WearMaterials(GraphicsDevice graphicsDevice, Action<string> 
       if (value.Problem() is { } problem) throw new ArgumentException(problem, nameof(value));
       List<(Material Material, WearSet? Wear, bool IsWorldTiled)> outdated = _wear == value ? _added : _materials;
       _wear = value;
-      _textures.Load(NeededSets(outdated));
       foreach ((Material material, WearSet? wear, bool isWorldTiled) in outdated) Apply(material, wear, isWorldTiled);
       _added.Clear();
     }
@@ -73,14 +72,6 @@ public sealed class WearMaterials(GraphicsDevice graphicsDevice, Action<string> 
     _materials.Clear();
     _added.Clear();
     _textures.Dispose();
-  }
-
-  /// <summary>Gives the sets whose images are needed to show the current values on materials.</summary>
-  private IEnumerable<WearSet> NeededSets(List<(Material Material, WearSet? Wear, bool IsWorldTiled)> materials)
-  {
-    IEnumerable<WearSet> sets = _wear.Wear > 0.0f ? materials.Select(entry => entry.Wear).OfType<WearSet>() : [];
-    if (materials.Count > 0 && _wear.Corruption > 0.0f && WearSets.FindCorruption(_wear.CorruptionSet) is { } corruption) sets = sets.Append(corruption);
-    return sets;
   }
 
   /// <summary>Writes the current values into one material.</summary>

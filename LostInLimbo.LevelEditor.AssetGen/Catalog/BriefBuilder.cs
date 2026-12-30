@@ -190,7 +190,7 @@ public static class BriefBuilder
   {
     var notes = new List<string>();
     if (problem != null) notes.Add(problem);
-    if (bounds is { OpenBelow: true }) notes.Add("The sides may reach further down than the box, to the floor in front of the wall.");
+    if (bounds is { OpenBelow: true }) notes.Add("The sides may reach further down than the box, to the floor.");
     if (asset.Stretch != EnThmAxes.None) notes.Add($"The model is stretched along {asset.Stretch}, so it has to look right at any size.");
     if (asset.Variants.Count > 0) notes.Add($"It has {asset.Variants.Count} further look(s) with other materials on the same model.");
     if (asset.InnerBox is { } inner && inner != asset.Box) notes.Add("What is outside of the inner box may be hidden in a wall or slab.");

@@ -1,0 +1,9 @@
+!Texture
+Id: 3386d4c5-a33f-4484-b780-d4806d5d078b
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/metal/metal_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

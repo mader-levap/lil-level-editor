@@ -1,0 +1,6 @@
+!Texture
+Id: e0ba11ec-e8e2-420b-a15d-220c09bad0a0
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Concrete_AO.png
+Type: !GrayscaleTextureType {}

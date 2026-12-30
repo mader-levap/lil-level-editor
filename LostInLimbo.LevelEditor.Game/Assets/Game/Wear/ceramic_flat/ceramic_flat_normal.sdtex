@@ -1,0 +1,7 @@
+!Texture
+Id: cb3ab855-c2f4-4a23-93dc-0a17598f5a15
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/ceramic_flat/ceramic_flat_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

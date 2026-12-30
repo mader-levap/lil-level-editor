@@ -1,0 +1,7 @@
+!Texture
+Id: d3014174-74ba-4199-9aa0-4c5967f45190
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/FloorWood_N.png
+Type: !NormalMapTextureType
+    InvertY: false

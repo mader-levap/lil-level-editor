@@ -1,0 +1,7 @@
+!Texture
+Id: 68739512-b3c1-467c-b008-12560e956b8b
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/SmoothMetal_N.png
+Type: !NormalMapTextureType
+    InvertY: false

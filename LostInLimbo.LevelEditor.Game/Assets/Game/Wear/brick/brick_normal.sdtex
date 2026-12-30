@@ -1,0 +1,7 @@
+!Texture
+Id: bf40050e-7d3a-465d-8220-352767b197c7
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/brick/brick_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

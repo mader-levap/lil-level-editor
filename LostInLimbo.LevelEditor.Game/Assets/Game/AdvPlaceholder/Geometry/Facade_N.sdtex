@@ -1,0 +1,7 @@
+!Texture
+Id: 408c718d-24d4-42b3-8509-0bf9f6557fcc
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/Facade_N.png
+Type: !NormalMapTextureType
+    InvertY: false

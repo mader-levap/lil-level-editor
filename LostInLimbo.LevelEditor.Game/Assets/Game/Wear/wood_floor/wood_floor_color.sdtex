@@ -1,0 +1,7 @@
+!Texture
+Id: 64e9aeb4-4c10-42b4-b7d3-918f03bfb6d0
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/wood_floor/wood_floor_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

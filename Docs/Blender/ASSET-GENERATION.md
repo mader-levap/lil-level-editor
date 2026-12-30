@@ -74,7 +74,7 @@ Only an entry that names a `model`. When it is missing, look at the description 
 **Doors** consist of several pieces. All of them are models: frame, leaf, handle, lining and threshold. Only the wall around the frame is drawn in code.
 
 - **The frame** is a flat board on each side and one across the top, lying on the wall. Y = 0 is the wall's surface. There is no board at the bottom.
-  - Its sides go down to Z = -0.02, below the box. The box starts 1.5 cm above the floor, on the threshold, so the frame would hang in the air otherwise. Nothing else may leave a box.
+  - Its sides go down to Z = -0.02, below the box. The box starts 1.5 cm above the floor, so the frame would hang in the air otherwise. Only frame and lining may leave their box, and only there.
   - Its outer edge is closed and straight, or a gap to the wall shows.
   - One model serves both sides of the wall, mirrored twins, and all doors of the same size. So make it symmetric, with nothing for hinges or a lock.
 - **The leaf** fills the clear area exactly and is seen from both sides. Its pivot is at the hinges, on the lower edge and level with the front of the frame (`hinge` in the catalog), so that it opens without cutting into the frame. It is modelled closed, and its front lies 1.5 cm behind that of the frame, so Y = 0 is in front of the leaf. Let its back edge at the lock narrow by 3 mm: a square one passes 2 mm through the lining in the first degrees of turning. Hinges aren't modelled, and the handle isn't part of it.
@@ -84,6 +84,7 @@ Only an entry that names a `model`. When it is missing, look at the description 
 - **Bathroom doors** have the lock knob on the front (+Y) and the slotted disc on the back: a door's front faces the room with the higher zone rank, which is the bathroom.
 - **The lining** covers the inside of the doorway: three boards, one on each side and one across the top. It is stretched along Y to the thickness of the wall (`Through`, `stretch: "Y"`).
   - Its boards are as wide as those of the frame (5 cm), so that their inner faces are flush with it and no gap to the wall can show.
+  - Its sides go down to Z = -0.02 like those of the frame, because a door may have no threshold. On a threshold, their ends are hidden in it.
   - Lay its texture coordinates out for a wall of 0.15 m. Inner walls are 0.12 or 0.2 m thick, so the grain is at most a third too wide or narrow.
 - **The threshold** is a board that fills its box exactly. It is a seam (`Seam`), stretched along all three axes, so it is modelled as a cube of 1 m: X and Z from 0 to 1, Y from -0.5 to 0.5. Lay its texture coordinates out for its real size: 0.84 m along the gap, 0.15 m deep, 1.5 cm high. Bevels would be stretched too, so it has none.
 - All of them are made by one script, `Art/Common/door_parts.py`, from the sizes in the catalog. Another door of the same kind needs `new`, a run of the script and `export`.

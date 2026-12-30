@@ -1,0 +1,7 @@
+!Texture
+Id: 5bfd2389-9afb-4537-ae10-784bf3709152
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/roof/roof_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

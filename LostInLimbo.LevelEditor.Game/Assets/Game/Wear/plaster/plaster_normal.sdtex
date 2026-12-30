@@ -1,0 +1,7 @@
+!Texture
+Id: 42b0909b-bf1d-4c71-82e6-df42d56a0d46
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/plaster/plaster_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

@@ -1,0 +1,7 @@
+!Texture
+Id: afc2015b-5b00-4f52-acdf-578ff73cb13b
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/glass/glass_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

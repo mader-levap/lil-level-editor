@@ -1,0 +1,7 @@
+!Texture
+Id: e0021b08-2a44-4819-9739-8cdaa0d2aa1c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/PaintedSteel_N.png
+Type: !NormalMapTextureType
+    InvertY: false

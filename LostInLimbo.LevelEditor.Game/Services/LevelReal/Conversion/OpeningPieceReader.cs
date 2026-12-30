@@ -35,8 +35,8 @@ public sealed record OpeningPieceData(int OpeningId, ThmClear Clear, LilInset Fr
 /// Reads the pieces of doors and windows. Engine-free; a broken piece is reported with a reason, never guessed.
 /// </summary>
 /// <remarks>
-/// Everything comes from the piece, its asset and that of the opening's own model. The faces and the rect of the opening aren't
-/// looked at: whether the model suits them is up to the library.
+/// Everything comes from the piece, its asset and that of the opening's own model, but for the floor below a door without a
+/// threshold, which is read from the map. Whether the model suits the opening's rect is up to the library.
 /// </remarks>
 public static class OpeningPieceReader
 {
@@ -133,7 +133,7 @@ public static class OpeningPieceReader
     // The frame is given as seen from the opening's front, and the back is seen from the other side.
     if (place == EnOpeningPlace.Back) frame = frame with { MinU = frame.MaxU, MaxU = frame.MinU };
     data = new OpeningPieceData(piece.Source.Id, clear, frame, minY, maxY, component?.Anchor, component?.Closes ?? EnOpeningEdges.None, box, material, glassMaterial,
-                                component?.Moves ?? false, box == null && component?.Anchor == null ? DropOf(piece, openings, place, frame, maxY) : 0.0f,
+                                component?.Moves ?? false, box == null && component?.Anchor == null ? DropOf(map, piece, openings, place, frame, maxY) : 0.0f,
                                 component != null);
     problem = null;
     return true;
@@ -157,17 +157,24 @@ public static class OpeningPieceReader
   }
 
   /// <summary>
-  /// How far the sides of a frame reach below its outline, before the piece's scale. A frame without a lower edge ends at the top
-  /// of the threshold, which only fills the wall itself, so the part in front of the wall would hang above the floor. There the
-  /// sides go down to the threshold's lower edge; what they share with a higher floor or the threshold can't be seen.
+  /// How far the sides of a frame reach below its outline, before the piece's scale. A frame without a lower edge ends a little above
+  /// the floor, at the top of the threshold if there is one. That fills only the wall itself, so the part in front of the wall would
+  /// hang in the air. There the sides go down to the threshold's lower edge, which is the lowest floor, or to that floor when
+  /// there is no threshold; what they share with a higher floor or the threshold can't be seen. A part through the wall, such as the
+  /// lining, stands on the threshold, and only goes down to the floor without one.
   /// </summary>
-  private static float DropOf(LilPiece piece, OpeningPieceIndex openings, EnOpeningPlace place, LilInset frame, float maxY)
+  private static float DropOf(LilMap map, LilPiece piece, OpeningPieceIndex openings, EnOpeningPlace place, LilInset frame, float maxY)
   {
-    if (frame.MinV > 0.0f || place == EnOpeningPlace.Through || openings.ThresholdOf(piece.Source.Id) is not { } threshold) return 0.0f;
+    if (frame.MinV > 0.0f) return 0.0f;
+    LilOpening opening = map.Openings[piece.Source.Id - 1]; // checked before
+    (float Bottom, float MaxY)? threshold = openings.ThresholdOf(opening.Id);
+    bool isThrough = place == EnOpeningPlace.Through;
+    if (isThrough && threshold != null) return 0.0f;
+    if ((threshold?.Bottom ?? DoorFloor.LowestTop(map, opening)) is not { } bottom) return 0.0f;
     // At the front and back, local Y starts at the wall's surface, otherwise in its middle.
-    float surface = place == EnOpeningPlace.Middle ? threshold.MaxY : 0.0f;
-    if (!(maxY * piece.Scale.Y > surface)) return 0.0f;
-    float drop = (piece.Position.Z - threshold.Bottom) / piece.Scale.Z;
+    float surface = place == EnOpeningPlace.Middle ? threshold?.MaxY ?? DoorFloor.HalfWall(map, opening) : 0.0f;
+    if (!isThrough && !(maxY * piece.Scale.Y > surface)) return 0.0f;
+    float drop = (piece.Position.Z - bottom) / piece.Scale.Z;
     return PieceBoxReader.IsPositive(drop) ? drop : 0.0f;
   }
 

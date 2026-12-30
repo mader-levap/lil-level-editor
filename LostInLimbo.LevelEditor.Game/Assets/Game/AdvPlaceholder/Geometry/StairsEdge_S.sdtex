@@ -1,0 +1,6 @@
+!Texture
+Id: 0877f6ba-aad7-4c83-9078-67906f8a7605
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/AdvPlaceholder/Geometry/StairsEdge_S.png
+Type: !GrayscaleTextureType {}
