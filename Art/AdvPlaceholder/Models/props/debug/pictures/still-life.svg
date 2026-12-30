@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 680 480" preserveAspectRatio="xMidYMid slice">
+  <!-- Motif of debug.ent.painting: still life with jug and fruit. 68 x 48 cm in the frame. Light comes from the upper left. -->
+  <defs>
+    <radialGradient id="wall" cx="0.25" cy="0.2" r="0.95"><stop offset="0" stop-color="#5d86d2"/><stop offset="0.5" stop-color="#325ab4"/><stop offset="1" stop-color="#152a63"/></radialGradient>
+    <linearGradient id="table" x1="0" y1="0" x2="1" y2="0.5"><stop offset="0" stop-color="#b9783c"/><stop offset="1" stop-color="#6a3a1c"/></linearGradient>
+    <linearGradient id="cloth" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbf4e2"/><stop offset="1" stop-color="#b9b3b8"/></linearGradient>
+    <linearGradient id="jug" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9cbb0"/><stop offset="0.28" stop-color="#fff7e2"/><stop offset="0.65" stop-color="#c0ab8a"/><stop offset="1" stop-color="#6d5b4c"/></linearGradient>
+    <linearGradient id="bowl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4f9c9a"/><stop offset="0.3" stop-color="#8fd0c6"/><stop offset="0.7" stop-color="#2f6f78"/><stop offset="1" stop-color="#173f4c"/></linearGradient>
+    <radialGradient id="apple" cx="0.36" cy="0.3" r="0.75"><stop offset="0" stop-color="#ffb07c"/><stop offset="0.3" stop-color="#e2402c"/><stop offset="0.75" stop-color="#a81a1e"/><stop offset="1" stop-color="#560d18"/></radialGradient>
+    <radialGradient id="orange" cx="0.36" cy="0.3" r="0.75"><stop offset="0" stop-color="#ffe39a"/><stop offset="0.35" stop-color="#f79a25"/><stop offset="0.8" stop-color="#cc5f12"/><stop offset="1" stop-color="#7a300d"/></radialGradient>
+    <radialGradient id="lemon" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#fffac0"/><stop offset="0.4" stop-color="#f6d434"/><stop offset="1" stop-color="#9a7414"/></radialGradient>
+    <radialGradient id="pear" cx="0.34" cy="0.5" r="0.75"><stop offset="0" stop-color="#f4f0a0"/><stop offset="0.4" stop-color="#bcc24a"/><stop offset="1" stop-color="#59661c"/></radialGradient>
+    <radialGradient id="grape" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#cfa3e0"/><stop offset="0.35" stop-color="#6d2f80"/><stop offset="1" stop-color="#270f38"/></radialGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+    <circle id="g" r="15" fill="url(#grape)"/>
+  </defs>
+
+  <rect width="680" height="480" fill="url(#wall)"/>
+  <rect y="316" width="680" height="164" fill="url(#table)"/>
+  <rect y="312" width="680" height="7" fill="#dca264" opacity="0.7"/>
+
+  <!-- Cloth, hanging over the front edge of the table -->
+  <path d="M250 352 C340 330 470 330 600 348 C616 380 596 420 612 480 H262 C276 430 236 400 250 352 Z" fill="url(#cloth)"/>
+  <g fill="none" stroke="#8d8896" stroke-width="7" opacity="0.6" stroke-linecap="round"><path d="M318 404 C312 430 322 452 314 480"/><path d="M404 416 C412 440 398 460 406 480"/><path d="M500 410 C492 436 508 456 500 480"/><path d="M566 392 C574 424 560 450 570 480"/></g>
+  <g fill="none" stroke="#fffdf4" stroke-width="6" opacity="0.8" stroke-linecap="round"><path d="M296 402 C290 430 300 452 292 480"/><path d="M382 414 C390 440 376 460 384 480"/><path d="M480 408 C472 436 488 456 480 480"/></g>
+
+  <!-- Shadows on table and cloth fall to the right -->
+  <g fill="#1d0f1c" opacity="0.55" filter="url(#soft)"><ellipse cx="212" cy="366" rx="104" ry="17"/><ellipse cx="450" cy="380" rx="140" ry="19"/><ellipse cx="282" cy="424" rx="62" ry="12"/><ellipse cx="584" cy="414" rx="58" ry="11"/><ellipse cx="120" cy="428" rx="66" ry="12"/></g>
+
+  <!-- Jug -->
+  <path d="M206 158 C268 140 282 226 222 262" fill="none" stroke="#8c7860" stroke-width="18" stroke-linecap="round"/>
+  <path d="M204 154 C262 138 276 222 220 256" fill="none" stroke="#d8c6a4" stroke-width="7" stroke-linecap="round"/>
+  <path d="M115 106 C122 150 132 160 122 184 C86 220 82 300 118 356 C140 370 194 370 214 356 C250 300 246 220 210 184 C200 160 208 150 211 106 Z" fill="url(#jug)"/>
+  <ellipse cx="163" cy="107" rx="49" ry="12" fill="#5b4a40"/><ellipse cx="163" cy="105" rx="49" ry="12" fill="none" stroke="#fff3da" stroke-width="5"/>
+  <path d="M94 254 C130 270 200 270 238 252 L238 268 C200 286 130 286 93 270 Z" fill="#3a66b8" opacity="0.85"/>
+  <path d="M118 210 C108 236 106 262 110 288" fill="none" stroke="#fffef4" stroke-width="9" stroke-linecap="round" opacity="0.85"/>
+
+  <!-- Fruit in the bowl, then the bowl -->
+  <circle cx="372" cy="250" r="44" fill="url(#orange)"/>
+  <circle cx="500" cy="252" r="42" fill="url(#orange)"/>
+  <path d="M438 176 C456 176 458 198 464 214 C474 232 484 236 484 256 C484 278 462 288 440 288 C416 288 394 278 394 256 C394 236 404 232 413 214 C419 198 420 176 438 176 Z" fill="url(#pear)"/>
+  <path d="M438 180 C438 164 446 156 454 150" fill="none" stroke="#4a2c14" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="418" cy="268" r="40" fill="url(#apple)"/>
+  <circle cx="470" cy="274" r="36" fill="url(#lemon)"/>
+  <path d="M312 270 C316 344 370 380 440 380 C510 380 562 344 566 270 C520 292 360 292 312 270 Z" fill="url(#bowl)"/>
+  <path d="M312 270 C360 294 520 294 566 270" fill="none" stroke="#c6efe4" stroke-width="7" stroke-linecap="round"/>
+  <path d="M338 300 C346 328 362 346 384 358" fill="none" stroke="#dffaf0" stroke-width="8" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- Grapes over the edge of the bowl -->
+  <g><use xlink:href="#g" x="528" y="262"/><use xlink:href="#g" x="552" y="272"/><use xlink:href="#g" x="536" y="286"/><use xlink:href="#g" x="562" y="296"/><use xlink:href="#g" x="542" y="310"/><use xlink:href="#g" x="566" y="322"/><use xlink:href="#g" x="550" y="334"/><use xlink:href="#g" x="572" y="348"/><use xlink:href="#g" x="560" y="362"/></g>
+  <path d="M520 250 C528 232 548 226 566 236 C560 252 540 260 520 250 Z" fill="#5d8a34"/>
+
+  <!-- On the table -->
+  <circle cx="98" cy="390" r="41" fill="url(#apple)"/>
+  <path d="M98 354 C98 342 104 334 112 328" fill="none" stroke="#3d2412" stroke-width="6" stroke-linecap="round"/>
+  <path d="M82 360 C92 366 104 366 114 359" fill="none" stroke="#5a0f18" stroke-width="6" stroke-linecap="round" opacity="0.7"/>
+  <path d="M206 392 C212 386 218 382 226 376 C250 360 284 366 296 390 C304 394 306 398 304 404 C300 408 294 410 290 410 C272 426 240 424 224 408 C216 404 208 400 206 392 Z" fill="url(#lemon)"/>
+  <circle cx="566" cy="388" r="31" fill="url(#apple)"/>
+  <path d="M566 361 C567 352 572 346 578 342" fill="none" stroke="#3d2412" stroke-width="5" stroke-linecap="round"/>
+</svg>

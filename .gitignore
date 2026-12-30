@@ -8,4 +8,11 @@ Cache/
 *.csproj.user
 *.sdpkg.user
 *.log
-/Art/
+
+# Art: only sources; no rendered pictures, no backups of Blender.
+/Art/**
+!/Art/**/
+!/Art/**/*.blend
+!/Art/**/*.py
+!/Art/**/*.js
+!/Art/**/*.svg

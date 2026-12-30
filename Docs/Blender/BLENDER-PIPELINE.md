@@ -84,7 +84,7 @@ glowing colors of the editor have 2, which looks gray beside a lamp's own light.
 
 | What | Where |
 |------|-------|
-| Blender files, the source | `Art/<theme>/Models/<model id>/`, not in Git |
+| Blender files, the source | `Art/<theme>/Models/<model id>/` |
 | Exported models and their textures | `LostInLimbo.LevelEditor.Game/Resources/Game/<theme>/Models/<model id>/` |
 | Their Stride assets | `LostInLimbo.LevelEditor.Game/Assets/Game/<theme>/Models/<model id>/` |
 
@@ -94,9 +94,10 @@ Each model has a folder of its own, because it may consist of several files.
 **`Art/` mirrors `Resources/Game/`** *(user's decision, 2026-12-25)*: what is exported to `Resources/Game/<path>/` has its Blender file
 in `Art/<path>/`, at the root of the repository. So each model has its own `.blend`.
 
-- **`Art/` is gitignored.** Git has only the exported files and the Stride assets. They are enough to build the editor, but not to
-  change a model.
-- So nothing that others need may be only in `Art/`. The scripts for guides and export are in the asset tool.
+- **Only sources in `Art/` are in Git** *(user's decision, 2026-12-30)*: `.blend`, `.py`, `.js` and `.svg`. Pictures, also those of
+  `look`, and the `.blend1` backups are ignored, so nothing that can't be made again may be only there.
+- Building the editor doesn't need `Art/`: the exported files and the Stride assets are enough. The scripts for guides and export are in
+  the asset tool.
 - An export replaces only the files of its own model, and nothing in `Resources/` is deleted because its `.blend` is missing.
 
 A model id is the path of that folder, and the files are named after its last part. For `props/home/tv_crt` in the theme `Home`:
@@ -251,5 +252,5 @@ that share a model must have the same box and slots.
 - **Not tested yet:** rigged models.
 - **Normal maps depend on a bug of Stride 4.4.4:** after an update they have to be measured again ("Normal maps" in `BLENDER-NOTES.md`).
 - **Game Studio open at the same time:** it may write the same files, above all the `.sdpkg`. To be tried.
-- **Lost Blender files:** `Art/` isn't in Git, so it has no history and no copy elsewhere unless the user backs it up. From the `.glb`
-  a model can be imported again, but without its modifiers.
+- **Lost Blender files:** only what is committed is safe, and Git keeps the whole file for each version. From the `.glb` a model can be
+  imported again, but without its modifiers.

@@ -24,7 +24,7 @@ lil-level-editor/
 ├ README.md, TODO.md                      - Project notes and current tasks.
 ├ Directory.Build.props                   - Settings shared by all projects (Stride graphics API, version of LevelGen).
 ├ Bin/                                    - Build output (gitignored).
-├ Art/                                    - Blender files, mirroring Resources/Game/ (gitignored, so a clone doesn't have them).
+├ Art/                                    - Blender files and the scripts that make assets, mirroring Resources/Game/ (only these are in Git, no rendered pictures).
 ├ Docs/                                   - Project documentation and research notes.
 │  ├ Stride                               - Stride docs: research, lessons learned, tips and other data related to programming with Stride engine.
 │  └ Extra/                               - Extra docs.

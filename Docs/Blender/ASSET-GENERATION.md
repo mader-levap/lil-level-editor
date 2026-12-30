@@ -24,7 +24,7 @@ Read before the first asset:
 | Stride assets of both | the same paths, with `Assets/` instead of `Resources/` |
 
 - **The catalog of `Home` is a copy.** Change it in `../lil-level-gen/Catalog/Home/`, then copy it as described in "Theme catalog" of `README.md`. Tell the user, since that is another repository. The catalog of `AdvPlaceholder` is edited in place.
-- `Art/` is gitignored. Nothing that others need may be only there, and in a clone the examples in it are missing.
+- **Only sources in `Art/` are in Git:** `.blend`, `.py`, `.js` and `.svg`. Everything else there is ignored, such as the pictures of `look` and the `.blend1` backups, so nothing that can't be made again may be only there. Another kind of source needs a line in `.gitignore`.
 
 ## Reading an entry
 
@@ -167,7 +167,7 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
 
   | Number | Shows | Comes from |
   |---|---|---|
-  | Wear | Natural ageing: the same for a kind of material wherever it is | `Wear` of the level, which grows with difficulty: 0.1–0.5 at 0, 0.5–1 at 20 |
+  | Wear | Natural ageing: the same for a kind of material wherever it is | `Wear` of the level, which grows with difficulty: 0–0.1 at 0, 0.13–0.63 at 10, 0.5–1 at 20 |
   | Corruption | What should not be there, such as meat under the paint | `Degeneration` of the level: 0 up to `startCorruption` (60), 1 from `fullCorruption` (300) in `_degeneration.json` |
 
 - **Each number has its own set of images**, and the set is a parameter of the material. So corruption can be meat in one place and something else in another, or only an unnatural pattern of wear. A set has:
@@ -261,6 +261,7 @@ Take the way of working from these examples, not their style. The style is in th
 
 ## When it is done
 
+- Description is in line with created asset. Sometimes description is vague and AI will make up missing details. If these details are accepted, description should be updated, so in case of re-generation AI won't create asset that is too different.
 - `export` and `check` report no errors.
 - They don't warn about triangles or textures either. If a model really needs more, propose an exception in the `meta` of its asset instead of leaving the warning. When there is no budget, propose a tag that has one. With a `textureSize`, look at the pixels per meter that both print too: a number far from what the size of the model suggests means that it is badly laid out on its image.
 - The picture of `look` and the screenshot from a level were really looked at.
