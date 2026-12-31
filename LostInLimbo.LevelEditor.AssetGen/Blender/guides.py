@@ -1,4 +1,4 @@
-"""Draws what the catalog says about an asset into Blender: box, pivot, front, surfaces, clear area, outline from above and light.
+"""Draws what the catalog says about an asset into Blender: box, pivot, front, surfaces, clear area, needed walls, outline from above and light.
 
 The numbers come from the JSON file that "AssetGen brief <asset key> --json <file>" writes. Catalog and Blender have the same axes
 (X to the right, +Y the front, Z up, meters), so they are used as they are.
@@ -79,6 +79,8 @@ def draw_guides(brief, collection):
         top = (box["min"][2] + box["max"][2]) / 2
     for item in brief["boxes"]:
         add_box("guide " + item["name"], item["min"], item["max"], collection)
+    for wall in brief["walls"]:
+        add_wall("guide " + wall["name"], wall["min"], wall["max"], collection)
 
     # On the ground of the box; seen from above, the model should look like it.
     ground = 0.0 if box is None else box["min"][2]
@@ -128,6 +130,14 @@ def add_box(name, low, high, collection):
     """Draws the edges of a box."""
     points = [((low, high)[i & 1][0], (low, high)[i >> 1 & 1][1], (low, high)[i >> 2 & 1][2]) for i in range(8)]
     add_lines(name, points, EDGES, collection)
+
+
+def add_wall(name, low, high, collection):
+    """Draws where the asset needs a wall: that side of its box, crossed out, as nobody sees it there."""
+    flat = 0 if low[0] == high[0] else 1
+    points = [(low[0], low[1], low[2]), (high[0], high[1], low[2]), (high[0], high[1], high[2]), (low[0], low[1], high[2])]
+    assert low[flat] == high[flat], f"{name} is no upright side"
+    add_lines(name, points, [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2), (1, 3)], collection)
 
 
 def add_lines(name, points, edges, collection):

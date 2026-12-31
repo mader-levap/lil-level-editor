@@ -7,8 +7,8 @@ Usage, from the root of the editor repository, with the theme and the ids of the
   blender --background --factory-startup --python-exit-code 1 --python Art/Common/bath_parts.py -- Home props/home/shower_tray props/home/shower_screen
 Then export each: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- export props/home/shower_tray --catalog Home
 
-Shower screens and curtains exist for every combination of walls; the tags t.shower.wall.back, .left (-X) and .right (+X) of an asset say which it
-needs. The cabin is closed all around and needs none. Their sliding doors are models of their own, as the game moves them: the same door serves every
+Shower screens and curtains exist for every combination of walls at the back and the sides; needsWalls of an asset in the catalog says which
+it needs. The cabin is closed all around and needs none. Their sliding doors are models of their own, as the game moves them: the same door serves every
 enclosure where it has the same size. Where it goes and how far it slides is in the catalog (movingParts).
 
 Vertex colors: red at edges and green in corners, as in window_parts.py; green along the edges of glass and at the hem of a curtain. What is
@@ -34,7 +34,7 @@ POST, WALL_POST = .035, .024  # side of the posts, and how far one that stands o
 FRONT, FOOT, HEAD = .02, .03, .042  # how far the front of an enclosure lies behind that of its box, and the heights of its rails
 KNOB = .007  # depth of the knob inside a sliding door: it has to pass the profile of the fixed pane, 1 cm behind the door's middle
 TAP_FEET, RAIL_FEET, LADDER = .06, (1.09, 1.8), .028  # where tap and shower rail are fixed, and how wide the bars are that carry them without a wall
-WALL_TAG = 't.shower.wall.'  # tags of an enclosure for the sides where it needs a wall: back, left (-X) and right (+X), like the ends of a row of windows
+WALLS = {'YMinus': 'back', 'XMinus': 'left', 'XPlus': 'right'}  # what the sides in needsWalls are called here, like the ends of a row of windows
 SIDES = 6  # flat parts of each rounded corner of a tray
 RAIL, RAIL_AT, RAIL_TOP, RAIL_TURN = .011, .383, 1.882, .12  # rail of a curtain: its radius, how far from the middle, how high, and the radius of its corners
 LONG_PARTS = .8  # of a hose: how much its length counts for where its corners are, compared to how much it bends
@@ -487,9 +487,9 @@ def cabin(shape, low, high):
     shape.shift = Vector()
 
 
-def shape_of(model_id, shape, low, high, tags):
-    """Makes the shape of a model. The tags of an enclosure say where it needs a wall."""
-    name, walls = model_id.split('/')[-1], {tag[len(WALL_TAG):] for tag in tags if tag.startswith(WALL_TAG)}
+def shape_of(model_id, shape, low, high, needed):
+    """Makes the shape of a model. needed = its needsWalls, such as 'YMinus, XMinus'; empty for a version without walls."""
+    name, walls = model_id.split('/')[-1], {WALLS[side.strip()] for side in needed.split(',') if side.strip()}
     if name == 'shower_tray':
         tray(shape, high.x, high.z)
     elif name.startswith('shower_door'):
@@ -508,7 +508,7 @@ def build(theme, model_id):
     """Makes one model."""
     catalog, key, asset = load(theme, model_id)
     shape = Fixture()
-    shape_of(model_id, shape, Vector(asset['box']['min']), Vector(asset['box']['max']), asset['tags'])
+    shape_of(model_id, shape, Vector(asset['box']['min']), Vector(asset['box']['max']), asset.get('needsWalls', ''))
     shape.in_order()
     names = [slot['slot'] for slot in asset['materialSlots']]
     assert set(shape.slots) == set(names), f'{key} has the slots {names}, but its faces {set(shape.slots)}'

@@ -32,6 +32,12 @@ public sealed record AssetBrief
   /// <summary>What it is mounted on, as in the catalog; null for nothing in particular.</summary>
   public string? Mount { get; init; }
 
+  /// <summary>Sides at which this version needs a wall, for example <c>XMinus, YMinus</c>; null for an asset that needs none.</summary>
+  public string? NeedsWalls { get; init; }
+
+  /// <summary>Where those walls are: the side of the box at each, as flat as a wall's surface; empty without them.</summary>
+  public IReadOnlyList<BriefBox> Walls { get; init; } = [];
+
   /// <summary>Sides it may lie on, for example <c>Bottom, XMinus</c>; null when the catalog doesn't say.</summary>
   public string? RestFaces { get; init; }
 

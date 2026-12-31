@@ -308,6 +308,37 @@ public class BriefBuilderTests
     Assert.Empty(drawer.MovingParts);
   }
 
+  /// <summary>An asset with versions for walls names them, each version its base and the others, and all what they may rely on.</summary>
+  [Fact]
+  public void VersionsForWalls_AreNamed()
+  {
+    // Arrange: A tub and two versions, one of which writes the key of its base in another way.
+    ThmAsset tub = TestCatalogs.ChairAsset("body");
+    AssetCatalog catalog = Catalog(null, ("test.tub", tub), ("test.tub.back", tub with { VersionOf = "TEST.tub", NeedsWalls = EnThmSides.YMinus }),
+      ("test.tub.corner", tub with { VersionOf = "test.tub", NeedsWalls = EnThmSides.YMinus | EnThmSides.XPlus }), ("test.other", tub));
+
+    // Act
+    AssetBrief free = catalog.Brief("test.tub"), corner = catalog.Brief("test.tub.corner"), other = catalog.Brief("test.other");
+
+    // Assert: What belongs together.
+    Assert.Equal(["with walls at YMinus, it is replaced by test.tub.back", "with walls at XPlus, YMinus, it is replaced by test.tub.corner"], free.Related);
+    Assert.Equal(["is a version of test.tub, which needs no wall", "with walls at YMinus, it is replaced by test.tub.back"], corner.Related);
+    Assert.Empty(other.Related);
+    // Assert: What each may rely on.
+    Assert.Contains(free.Notes, note => note.Contains("in the middle of a room"));
+    Assert.Contains(corner.Notes, note => note.Contains("only where a wall touches its box at XPlus, YMinus"));
+    Assert.DoesNotContain(other.Notes, note => note.Contains("wall"));
+    Assert.Contains("  needs walls: XPlus, YMinus", BriefText.Lines(corner));
+    Assert.DoesNotContain(BriefText.Lines(free), line => line.Contains("needs walls"));
+    // Assert: Where the walls are, for the guides: flat, at those sides of the box.
+    (Vector3 min, Vector3 max) = tub.Box!;
+    Assert.Equal([new BriefBox("wall XPlus", min with { X = max.X }, max), new BriefBox("wall YMinus", min, max with { Y = min.Y })], corner.Walls);
+    Assert.Empty(free.Walls);
+    using JsonDocument json = JsonDocument.Parse(BriefJson.Write(corner));
+    Assert.Equal(2, json.RootElement.GetProperty("walls").GetArrayLength());
+    Assert.Equal(max.X, json.RootElement.GetProperty("walls")[0].GetProperty("min")[0].GetSingle());
+  }
+
   /// <summary>An opening names the alternatives of a part, and an alternative its opening and what it stands for, with the same pivot.</summary>
   [Fact]
   public void Related_NameAlternatives()

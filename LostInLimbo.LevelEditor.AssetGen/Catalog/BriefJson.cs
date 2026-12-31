@@ -45,6 +45,8 @@ public static class BriefJson
       brief.TextureResolution,
       brief.Tags,
       brief.Mount,
+      brief.NeedsWalls,
+      Walls = brief.Walls.Select(wall => new { wall.Name, Min = Numbers(wall.Min), Max = Numbers(wall.Max) }),
       brief.RestFaces,
       brief.TopDown,
       Outlines = brief.Outlines.Select(shape => shape.Select(corner => new[] { corner.X, corner.Y })),

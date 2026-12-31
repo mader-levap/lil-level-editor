@@ -53,6 +53,8 @@ public static class BriefBuilder
       TextureResolution = size == null ? ModelLimits.TextureResolution(meta) : null,
       Tags = asset.Tags,
       Mount = asset.Mount == EnThmMount.None ? null : asset.Mount.ToString(),
+      NeedsWalls = asset.NeedsWalls == EnThmSides.None ? null : asset.NeedsWalls.ToString(),
+      Walls = WallsOf(asset),
       RestFaces = asset.RestFaces?.ToString(),
       TopDown = topDown,
       Outlines = outlines,
@@ -61,7 +63,7 @@ public static class BriefBuilder
       Slots = new BriefSlotBuilder(assets, materials).Build(asset, sharing),
       Boxes = [.. BoxesOf(asset), .. movingParts],
       MovingParts = movingParts,
-      Notes = [.. NotesOf(asset, bounds, problem), .. outlineProblem != null ? [outlineProblem] : Array.Empty<string>()],
+      Notes = [.. NotesOf(asset, bounds, problem), .. WallNotesOf(key, asset, assets), .. outlineProblem != null ? [outlineProblem] : Array.Empty<string>()],
     };
   }
 
@@ -92,6 +94,9 @@ public static class BriefBuilder
     foreach (ThmMovingPart part in asset.MovingParts) related.Add($"has the moving part {part.Asset}, closed at {BriefText.Point(part.Position)}; {MotionOf(part)}");
     if (asset.Parts is { } parts) related.Add($"joined in a row, it is replaced by {parts.Left}, {parts.Middle} and {parts.Right}");
     if (asset.Mirror is { } mirror) related.Add($"mirrored, it is {mirror}");
+    if (asset.VersionOf is { } origin) related.Add($"is a version of {origin}, which needs no wall");
+    foreach ((string version, ThmAsset other) in VersionsOf(asset.VersionOf ?? key, assets))
+      if (!string.Equals(version, key, StringComparison.OrdinalIgnoreCase)) related.Add($"with walls at {other.NeedsWalls}, it is replaced by {version}");
     foreach ((string opening, ThmAsset other) in assets.OrderBy(entry => entry.Key, StringComparer.Ordinal))
       foreach (ThmOpeningComponent component in other.Components)
       {
@@ -103,6 +108,54 @@ public static class BriefBuilder
       foreach (ThmMovingPart part in other.MovingParts)
         if (IsMovingPart(part, key)) related.Add($"is a moving part of {entity}, closed at {BriefText.Point(part.Position)}; {MotionOf(part)}");
     return related;
+  }
+
+  /// <summary>
+  /// Finds the versions of an asset for walls.
+  /// </summary>
+  /// <param name="key">Key of the asset without walls, in any spelling.</param>
+  /// <param name="assets">All assets of the catalog.</param>
+  /// <returns>Versions, sorted by key.</returns>
+  private static IEnumerable<KeyValuePair<string, ThmAsset>> VersionsOf(string key, IReadOnlyDictionary<string, ThmAsset> assets) =>
+    assets.Where(entry => string.Equals(entry.Value.VersionOf, key, StringComparison.OrdinalIgnoreCase)).OrderBy(entry => entry.Key, StringComparer.Ordinal);
+
+  /// <summary>
+  /// Works out where the walls are that a version needs.
+  /// </summary>
+  /// <param name="asset">Asset.</param>
+  /// <returns>The side of the box at each wall; empty without walls or a box.</returns>
+  private static IReadOnlyList<BriefBox> WallsOf(ThmAsset asset)
+  {
+    var walls = new List<BriefBox>();
+    if (asset.Box is not { } box) return walls;
+    foreach (EnThmSides side in new[] { EnThmSides.XMinus, EnThmSides.XPlus, EnThmSides.YMinus, EnThmSides.YPlus })
+    {
+      if ((asset.NeedsWalls & side) == 0) continue;
+      (Vector3 min, Vector3 max) = side switch
+      {
+        EnThmSides.XMinus => (box.Min, box.Max with { X = box.Min.X }),
+        EnThmSides.XPlus => (box.Min with { X = box.Max.X }, box.Max),
+        EnThmSides.YMinus => (box.Min, box.Max with { Y = box.Min.Y }),
+        _ => (box.Min with { Y = box.Max.Y }, box.Max),
+      };
+      walls.Add(new BriefBox($"wall {side}", min, max));
+    }
+    return walls;
+  }
+
+  /// <summary>
+  /// Says on which walls the model may rely, when there are versions for some.
+  /// </summary>
+  /// <param name="key">Key of the asset.</param>
+  /// <param name="asset">Asset.</param>
+  /// <param name="assets">All assets of the catalog.</param>
+  /// <returns>One sentence or none.</returns>
+  private static IEnumerable<string> WallNotesOf(string key, ThmAsset asset, IReadOnlyDictionary<string, ThmAsset> assets)
+  {
+    if (asset.NeedsWalls != EnThmSides.None)
+      yield return $"It stands only where a wall touches its box at {asset.NeedsWalls}: there it may be open and be fixed to the wall. Every other side has to look finished and may not rely on a wall.";
+    else if (VersionsOf(key, assets).Any())
+      yield return "It stands where no version for walls suits, also in the middle of a room: every side has to look finished, and nothing may rely on a wall.";
   }
 
   /// <summary>Whether a moving part is a certain asset. Keys are compared in any spelling, as elsewhere.</summary>

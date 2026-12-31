@@ -38,6 +38,7 @@ public static class BriefText
     };
     if (brief.SharedWith.Count > 0) lines.Insert(2, $"  shared with: {string.Join(", ", brief.SharedWith)}");
     if (brief.Mount is { } mount) lines.Add($"  mounted on:  {mount}");
+    if (brief.NeedsWalls is { } walls) lines.Add($"  needs walls: {walls}");
     if (brief.RestFaces is { } faces) lines.Add($"  may lie on:  {faces}");
     if (brief.TopDown is { } topDown) lines.Add($"  from above:  {topDown} (X and Y; simplified)");
     if (brief.Light is { } light) lines.Add($"  light:       {Light(light)}");

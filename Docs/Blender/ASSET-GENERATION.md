@@ -50,6 +50,7 @@ Read before the first asset:
 | `movingParts` | The same for what the game may move on an entity, such as the sliding door of a shower: an asset of the kind `EntityPart`, its place while closed, and how it opens. Leave its place free, also on the way it takes. |
 | `light` | Position, color and direction of the light. It isn't part of the model and may be outside of it. What glows, such as a shade, should look as if the light came from it. |
 | `innerBox` | The part of the box that stays out of walls. What lies between it and `box` may disappear in a wall. |
+| `versionOf`, `needsWalls` | The asset is a version of another one, for places with walls at these sides of its box: `YMinus` is the back, `YPlus` the front. See "With and without walls". Neither is set on an asset that needs no wall. |
 | `mapCollisions`, `clearance`, `occupancy`, `mount` | Only for placing things in a level. They aren't the size of the model, and `mount` alone doesn't mean that a side is never seen, see "With and without walls". |
 | `tags` | Hints for the look, such as `c.soviet` (style). |
 
@@ -61,7 +62,20 @@ Only an entry that names a `model`. When it is missing, look at the description 
 
 **There has to be a version of every entity that looks right in the middle of a room, seen from all sides**, also of what normally stands against a wall or in a corner, such as a toilet, a wardrobe or a built-in tub. Degeneration can and will put things anywhere.
 
-Often one model does for all places. Where a wall changes the shape, there are several versions, each an asset of its own: one without any wall, and one for each combination of walls that matters. The showers are the example: `home.bath.shower.screen` stands free, `home.bath.shower.screen.back` needs a wall behind it, `home.bath.shower.screen.back.left` another one at its -X side. Tags (`t.shower.wall.back`, `.left`, `.right`) say which walls a version needs.
+Often one model does for all places. Where a wall changes the shape, there are several versions, each an asset of its own: one without any wall, and one for each combination of walls that matters. The showers are the example: `home.bath.shower.screen` stands free, `home.bath.shower.screen.back` needs a wall behind it, `home.bath.shower.screen.back.left` another one at its -X side. The built-in tub and the toilet with a high cistern have versions in the catalog, too, but no models yet.
+
+Two fields of the catalog make an asset a version, for every kind of furniture:
+
+```json
+"home.bath.shower.screen.back.left": {
+  "versionOf": "home.bath.shower.screen",
+  "needsWalls": "YMinus, XMinus",
+```
+
+- **Sides are those of its box**, in the asset's own axes, whichever way it is turned in the level. In the name they are `.back` (`YMinus`), `.left` (`XMinus`) and `.right` (`XPlus`); to somebody looking at the front, +X is on the left.
+- **A version takes exactly the same space as the one without walls** (`box`, `innerBox`, `mapCollisions`, `clearance`, `occupancy`, `mount`, `restFaces`) and has the same `tags`; `check` reports anything else. Description, model, slots, surfaces and moving parts may differ.
+- **The generator picks it.** It draws the asset without walls, finds a place, and takes the version for the walls that the asset touches there. When there is none for exactly these walls, it takes one that needs fewer of them, in the end the one without walls. A wall counts only if it touches the whole side, with no door or window there.
+- So a further version is only a further entry with its model. `brief` names the walls and the other versions, and the guides in the `.blend` show each needed wall as a crossed-out side of the box.
 
 **A version for walls may rely on them, but only on those it names.** At these sides it may be open, be fixed to the wall and have its seams, and its description may say "against the wall".
 
@@ -71,7 +85,9 @@ Often one model does for all places. Where a wall changes the shape, there are s
 - **It carries itself.** What stands on the floor doesn't rely on a wall to hold its parts: a high cistern or a shower head needs a post, a frame or a column. This belongs to the model.
 - **Nothing ends in the air where the wall would be.** Pipes and cables end in the thing itself or go into the floor.
 
-**When a description relies on a wall** ("the cistern hangs on the wall"), it is right for a version for that wall. If the asset has no tag for it, or there is no version without walls, tell the user before modelling and propose what is missing. The generator has to choose between versions, so far it does that only for showers; for anything else the library has to change.
+**When a description relies on a wall** ("the cistern hangs on the wall"), it is right for a version for that wall. If the asset has no `needsWalls`, tell the user before modelling, and propose to make it a version and to add one without walls.
+
+**What hangs on a wall** (`mount: "Wall"`, such as radiators, mirrors and cabinets) needs no versions for now: it is only ever put on a wall *(user's decision)*.
 
 This doesn't apply to what exists only in or on an opening: windows, doors, their parts, dressings and thresholds. Parts of an entity (`EntityPart`) are finished on all sides too.
 
@@ -342,7 +358,7 @@ dotnet run --project LostInLimbo.LevelEditor.AssetGen -- look props/debug/chair 
 
 1. **Read** the entry, its materials and the description of the catalog. A missing description is fine when key, box and slots make the look clear. When it is too vague or contradicts itself, stop and report it; don't guess.
 2. **Materials:** decide them, and make the shared ones that are missing.
-3. **`new`** creates the `.blend` with the slots and with guides: lines for box, pivot, front, surfaces, clear area, outline from above and light. Guides are never exported. It takes the asset key; `export` and `look` take the model id.
+3. **`new`** creates the `.blend` with the slots and with guides: lines for box, pivot, front, surfaces, clear area, needed walls, outline from above and light. Guides are never exported. It takes the asset key; `export` and `look` take the model id.
 4. **Model** in the collection `Model`, inside the box of the guides. Lay out its texture coordinates by "Texture coordinates and seams". Put own images next to where the `.glb` goes, then save the `.blend`.
 5. **`export`** writes the `.glb` and its Stride assets and checks them. Repeat until there are no errors.
 6. **`look`** renders the model from four sides. Open the picture and compare it with the description. Look at the back as critically as at the front.

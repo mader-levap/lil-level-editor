@@ -71,7 +71,7 @@ glowing colors of the editor have 2, which looks gray beside a lamp's own light.
 | # | Step | Who | What happens |
 |---|------|-----|--------------|
 | 1 | Brief | Claude | `brief <asset key>` shows numbers and descriptions (see [Descriptions](#descriptions)). Claude asks when they aren't enough, and sets `model` in the catalog. |
-| 2 | Guides | tool | `new <asset key>` creates the `.blend` with box, pivot, front arrow, shelves, openings, outline from above and light as lines, and the materials of the slots. Guides are never exported. |
+| 2 | Guides | tool | `new <asset key>` creates the `.blend` with box, pivot, front arrow, shelves, openings, needed walls, outline from above and light as lines, and the materials of the slots. Guides are never exported. |
 | 3 | Model | Claude, user | Claude builds the model and checks pictures from several angles. The user corrects by hand. |
 | 4 | Export | tool | `export <model id>` writes one `.glb` per model into its folder (see [Files](#files)), if it has no errors. |
 | 5 | Assets | tool | Part of `export`: creates the Stride assets of a new model (see choice 1). Nothing to do for a changed one. |
