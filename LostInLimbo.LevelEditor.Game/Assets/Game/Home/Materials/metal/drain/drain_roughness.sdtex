@@ -1,0 +1,6 @@
+!Texture
+Id: f975c4ae-ec3e-4a48-8ebb-62fca0d91b8d
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/drain/drain_roughness.png
+Type: !GrayscaleTextureType {}

@@ -431,6 +431,11 @@
       "tags": ["o.home"],
       "params": { "color": "#C9CDD0", "material": "metal/fittings", "repeat": "0.25", "wear": "chrome" }
     },
+    "home.mat.drain": {
+      "description": "Covers over drains, of satin stainless steel: so far the round one of shower trays, with two rings of slits and a screw in the middle. The slits and the dark in them are only on the image, which is 0.25 m wide. The rest of it is plain steel. Models take a cover from its place on the image (Art/Common/fittings.py).",
+      "tags": ["o.home"],
+      "params": { "color": "#D2D4D4", "material": "metal/drain", "repeat": "0.25", "wear": "chrome" }
+    },
     "home.mat.plastic.white": {
       "description": "White plastic of household things, satin, with a very fine, even grain without a direction.",
       "tags": ["o.home"],
@@ -1370,11 +1375,11 @@
     },
     "home.bath.shower.tray": {
       "kind": "Entity",
-      "description": "Low, square shower tray with a drain in the middle. What goes around it is an asset of its own.",
+      "description": "Low, square shower tray with a drain in the middle, under a round steel cover with slits. What goes around it is an asset of its own.",
       "topDown": "rect -0.4 -0.4 0.4 0.4 r0.04; rect -0.33 -0.33 0.33 0.33 r0.06; ellipse -0.05 -0.05 0.05 0.05",
       "tags": ["o.home", "t.shower", "t.shower.tray", "t.sanitary"],
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 0.12] },
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "drain", "from": "Fixed", "material": "home.mat.drain" }],
       "model": "props/home/shower_tray",
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.4, -0.4, 0.12], "max": [0.4, 0.4, 0.12] }],
@@ -1591,11 +1596,11 @@
     },
     "home.bath.shower.cabin": {
       "kind": "Entity",
-      "description": "Shower cabin in one piece, closed all around, so it fits anywhere: a white plastic tray, glass on all sides in chromed profiles, in front only the fixed pane at +X. The sliding door at -X is an asset of its own. Open at the top. Inside, a white column at the back, as high as the glass, carries the tap, a hand shower and, on a short pipe that bends down, a flat round shower head.",
+      "description": "Shower cabin in one piece, closed all around, so it fits anywhere: a white plastic tray with a round steel cover over its drain, glass on all sides in chromed profiles, in front only the fixed pane at +X. The sliding door at -X is an asset of its own. Open at the top. Inside, a white column at the back, as high as the glass, carries the tap, a hand shower and, on a short pipe that bends down, a flat round shower head.",
       "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05",
       "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
       "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "home.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "drain", "from": "Fixed", "material": "home.mat.drain" }, { "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "home.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_cabin",
       "movingParts": [{ "asset": "home.bath.shower.door.cabin", "position": [-0.1925, 0.4215, 0.17], "slide": [0.383, 0, 0] }],
       "occupancy": "Body",

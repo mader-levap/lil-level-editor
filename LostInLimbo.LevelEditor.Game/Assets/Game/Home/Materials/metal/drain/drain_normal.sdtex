@@ -1,0 +1,7 @@
+!Texture
+Id: 9a0058b7-b5e0-4c78-9957-7d71883b1ca2
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/drain/drain_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

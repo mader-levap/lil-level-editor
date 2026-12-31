@@ -177,6 +177,7 @@ RootAssets:
     - 8225da2d-9c3f-4c0a-8209-08e937fb5270:Game/AdvPlaceholder/Geometry/Facade_S
     - 838ee9da-49a8-4e9d-83f7-07b5418620e5:Game/AdvPlaceholder/Models/props/debug/lamps/standing/standing
     - 84412337-8e4c-4ea2-8834-01559b268fd4:Game/Home/Materials/cloth/lampshade/lampshade
+    - 84d8238a-7742-45f8-aeda-9b6cb27ce707:Game/Home/Materials/metal/drain/drain
     - 8551250c-a299-4919-acbf-e7b0523387e6:Game/Home/Geometry/Tile/TileChecker_R
     - 86afacff-2eed-4dae-960b-e5494fb36137:Game/Wear/meat/meat_mask
     - 883e1a35-988e-471a-89d3-af80320e7a96:Game/Home/Geometry/Lino/LinoMarbled_S

@@ -50,12 +50,30 @@ Read before the first asset:
 | `movingParts` | The same for what the game may move on an entity, such as the sliding door of a shower: an asset of the kind `EntityPart`, its place while closed, and how it opens. Leave its place free, also on the way it takes. |
 | `light` | Position, color and direction of the light. It isn't part of the model and may be outside of it. What glows, such as a shade, should look as if the light came from it. |
 | `innerBox` | The part of the box that stays out of walls. What lies between it and `box` may disappear in a wall. |
-| `mapCollisions`, `clearance`, `occupancy`, `mount` | Only for placing things in a level. They aren't the size of the model, but `mount` tells which side nobody sees. |
+| `mapCollisions`, `clearance`, `occupancy`, `mount` | Only for placing things in a level. They aren't the size of the model, and `mount` alone doesn't mean that a side is never seen, see "With and without walls". |
 | `tags` | Hints for the look, such as `c.soviet` (style). |
 
 ## What gets a model
 
 Only an entry that names a `model`. When it is missing, look at the description first: walls, floors, fillers, strips between floors, stairs and ladders are drawn in code and get none. Thresholds are models. For anything else, propose an id.
+
+### With and without walls
+
+**There has to be a version of every entity that looks right in the middle of a room, seen from all sides**, also of what normally stands against a wall or in a corner, such as a toilet, a wardrobe or a built-in tub. Degeneration can and will put things anywhere.
+
+Often one model does for all places. Where a wall changes the shape, there are several versions, each an asset of its own: one without any wall, and one for each combination of walls that matters. The showers are the example: `home.bath.shower.screen` stands free, `home.bath.shower.screen.back` needs a wall behind it, `home.bath.shower.screen.back.left` another one at its -X side. Tags (`t.shower.wall.back`, `.left`, `.right`) say which walls a version needs.
+
+**A version for walls may rely on them, but only on those it names.** At these sides it may be open, be fixed to the wall and have its seams, and its description may say "against the wall".
+
+**A version without walls, and an asset that has only one version, may not rely on any:**
+
+- **All sides are modelled and finished**, the back too, with the right material and texture coordinates. A back may be plain, as on real furniture, but never open, missing or see-through. What hangs on a wall or ceiling has a closed back or top as well.
+- **It carries itself.** What stands on the floor doesn't rely on a wall to hold its parts: a high cistern or a shower head needs a post, a frame or a column. This belongs to the model.
+- **Nothing ends in the air where the wall would be.** Pipes and cables end in the thing itself or go into the floor.
+
+**When a description relies on a wall** ("the cistern hangs on the wall"), it is right for a version for that wall. If the asset has no tag for it, or there is no version without walls, tell the user before modelling and propose what is missing. The generator has to choose between versions, so far it does that only for showers; for anything else the library has to change.
+
+This doesn't apply to what exists only in or on an opening: windows, doors, their parts, dressings and thresholds. Parts of an entity (`EntityPart`) are finished on all sides too.
 
 ### Windows-specific rules
 
@@ -153,7 +171,7 @@ Making a shared material: put the images into its folder in `Resources/`, run `m
 
 ### Small details
 
-What is too small for triangles, such as holes, ribs, grooves, and marks of paint, belongs on images: color, normal, roughness, and `_metal` where paint or rubber is on metal. Put the details of related things together on one image, as on `metal/fittings` (hose, face of a shower head, marks on taps), so that they cost one slot, one material and one set of textures for all models.
+What is too small for triangles, such as holes, ribs, grooves, and marks of paint, belongs on images: color, normal, roughness, and `_metal` where paint or rubber is on metal. Put the details of related things together on one image, as on `metal/fittings` (hose, face of a shower head, marks on taps), so that they cost one slot, one material and one set of textures for all models. Another related image is `metal/drain`: covers over drains, so far that of shower trays, with room for those of tubs and basins.
 
 - It is a shared material like others, so it can be tinted and damaged. `repeat` makes it fine enough.
 - The places of the parts are in a file of their own (`Art/Common/fittings.py`), which both the script that draws the image and the scripts for models read. `places` of `lathe` and `start` of `tube` put faces there.
@@ -186,7 +204,7 @@ A seam here is a line on the surface where the image doesn't fit together: where
 
 - **Avoid a seam where you can.** Let the image run on around edges and corners of whatever is one piece: metal profiles, pipes, ceramic, plastic, cloth. Don't lay each face of a square post out on its own, or the pattern breaks at every corner.
 - **A closed shape needs one seam around it, so make it one, and put it where it is least visible.** Take the first of these that the part has:
-  1. Where something covers it: against a wall, the floor, or another part.
+  1. Where something covers it: the floor, another part, or a wall that this version of the asset needs (see "With and without walls").
   2. The side that faces away from the viewer: the back of a handle (toward the door), the back of furniture (-Y), the inside of a shower or cabinet.
   3. For horizontal parts: below, or on top if the part is above eye level (about 1.7 m).
 - **Decide it for each part, not for the whole model.** The back of a handle is not the back of the thing it is fixed to. Never keep the side that a helper or Blender happens to start with: on the shower doors, that put the seam on the side of the handle, in plain view.
@@ -327,7 +345,7 @@ dotnet run --project LostInLimbo.LevelEditor.AssetGen -- look props/debug/chair 
 3. **`new`** creates the `.blend` with the slots and with guides: lines for box, pivot, front, surfaces, clear area, outline from above and light. Guides are never exported. It takes the asset key; `export` and `look` take the model id.
 4. **Model** in the collection `Model`, inside the box of the guides. Lay out its texture coordinates by "Texture coordinates and seams". Put own images next to where the `.glb` goes, then save the `.blend`.
 5. **`export`** writes the `.glb` and its Stride assets and checks them. Repeat until there are no errors.
-6. **`look`** renders the model from four sides. Open the picture and compare it with the description.
+6. **`look`** renders the model from four sides. Open the picture and compare it with the description. Look at the back as critically as at the front.
 7. **In the editor:** build, start, and take a screenshot in a level, from a place that `camera_views` gives, with both realizers. "Advanced placeholder" shows the model, "Placeholder" its box. Then look for seams with strong wear (see "Checking it").
 
 For many assets: shared materials first, then one asset as a sample of the style for the user to judge, then the others in groups that belong together.
@@ -350,7 +368,7 @@ In `Art/AdvPlaceholder/`, below `Models/` unless said otherwise. Most folders al
 | All parts of a door, made by one script | `doors/home` in `Art/Home/Models/`, with `Art/Common/door_parts.py` |
 | Sanitary ware with sliding doors as moving parts, and one thing built for every combination of walls around it | `props/home/shower_*` in `Art/Home/Models/`, with `Art/Common/bath_parts.py` |
 | Windows | `windows/debug`; with casement, handle and sill in `Art/Home/Models/windows/home` |
-| Small details of several things on one image: ribs, holes, marks | `Art/Home/Materials/build-fittings-material.py`, with `Art/Common/fittings.py` |
+| Small details of several things on one image: ribs, holes, marks | `Art/Home/Materials/build-fittings-material.py` and `build-drain-material.py`, with `Art/Common/fittings.py` |
 | Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain`; cloth with and without a pattern: `Art/Home/Materials/build-lamp-materials.py` |
 
 `props/debug/parts.py` has helpers for such scripts: turned parts, bars, finishing and storing.
@@ -375,6 +393,7 @@ Take the way of working from these examples, not their style. The style is in th
 - They don't warn about triangles or textures either. If a model really needs more, propose an exception in the `meta` of its asset instead of leaving the warning. When there is no budget, propose a tag that has one. With a `textureSize`, look at the pixels per meter that both print too: a number far from what the size of the model suggests means that it is badly laid out on its image.
 - The picture of `look` and the screenshot from a level were really looked at.
 - No seam shows from where a player looks, also with wear at 0.9.
+- An entity was looked at from all sides, and would look right in the middle of a room. For a version for walls, that goes for all sides without one.
 - What has a component was tried in a level: doors, windows and moving parts closed, half open and open (`set_leaves`), without cutting into frame, wall or the rest of the entity, and lamps with and without wear.
 - An object that could move or be used, but has no component, was mentioned to the user.
 - `dotnet test LostInLimbo.LevelEditor.AssetGen.Tests` passes.

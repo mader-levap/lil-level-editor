@@ -184,7 +184,7 @@ All in the asset's own frame: Z up, front at +Y. The details are in `UNDERTAKING
 
 | Kind | Size | Pivot | Notes |
 |------|------|-------|-------|
-| `Entity` | `box`, from `min` to `max` | origin of the box's numbers | Things stand on `surfaces`: a shelf must be where the catalog says, or books float. |
+| `Entity` | `box`, from `min` to `max` | origin of the box's numbers | Things stand on `surfaces`: a shelf must be where the catalog says, or books float. Finished on all sides, except where a version for walls needs one: see "With and without walls" in `ASSET-GENERATION.md`. |
 | `Opening` | `clear` plus `frame`, `depth` deep | lower −X corner of the frame's outline | Never scaled. In front of the wall, a door's sides reach down to the floor. Solid along the outer edge. A fixed pane (slot `glass`) is part of the model: flat, in the middle of the depth. |
 | `EntityPart` (moving part, such as a sliding door or a drawer) | its box | where `movingParts` of its entity puts it; on the axis if it turns | Modelled closed. Its entity leaves the place free. |
 | `OpeningPart`, moving (leaf) | its box | the hinge: `anchor`, and from there `hinge.offset`; for a door level with the front of the frame | A piece of its own, so the game can swing it. `hinge` also says about which axis and how far. |

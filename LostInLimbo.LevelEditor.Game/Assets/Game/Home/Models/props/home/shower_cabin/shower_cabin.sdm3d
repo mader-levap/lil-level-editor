@@ -10,6 +10,10 @@ Materials:
         Name: body
         MaterialInstance:
             Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    cfe168e4a5682ac32a3f0d361b8136e8:
+        Name: drain
+        MaterialInstance:
+            Material: 84d8238a-7742-45f8-aeda-9b6cb27ce707:Game/Home/Materials/metal/drain/drain
     5471b275d78adf9b7645f9a9399416e6:
         Name: frame
         MaterialInstance:

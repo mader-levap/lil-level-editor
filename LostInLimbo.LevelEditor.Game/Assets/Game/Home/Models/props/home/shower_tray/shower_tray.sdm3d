@@ -10,4 +10,8 @@ Materials:
         Name: body
         MaterialInstance:
             Material: 644a3ee1-6fef-4d69-871a-dcf4f0930806:Game/Home/Materials/ceramic/glazed/glazed
+    65b3cffdbcdcb05eeed8f7e87b1cab44:
+        Name: drain
+        MaterialInstance:
+            Material: 84d8238a-7742-45f8-aeda-9b6cb27ce707:Game/Home/Materials/metal/drain/drain
 Modifiers: {}

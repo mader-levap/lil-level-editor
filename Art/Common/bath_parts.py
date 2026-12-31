@@ -23,7 +23,7 @@ import math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from door_parts import NONE
-from fittings import FACE, HOSE, HOSE_RADIUS, KNOBS
+from fittings import DRAIN, FACE, HOSE, HOSE_RADIUS, KNOBS
 from lamp_parts import Lamp
 from window_parts import CORNER, DIRT, DIRT_REACH, EDGE, GLASS, GLASS_INSET, GLASS_THICKNESS, Vector, X, Y, Z, load, store
 
@@ -198,7 +198,8 @@ def circle(radius, z, mark=NONE, sides=SIDES):
 
 
 def tray(shape, half, top, sides=SIDES):
-    """A square tray with a flat rim, on which the enclosure stands, a basin that falls toward the middle, and a round cover over the drain."""
+    """A square tray with a flat rim, on which the enclosure stands, a basin that falls toward the middle, and a round steel cover over the drain, with a
+    slot of its own: its slits are on the image of its material."""
     some = (0, .5)
     inner = lambda size, *rest, **more: square(half - .4 + size, *rest, **more)  # so the rim is always as wide
     shape.basin('body', [ring(*place, sides=sides) for ring, *place in (
@@ -206,8 +207,9 @@ def tray(shape, half, top, sides=SIDES):
         (square, half - .002, .038, top - .002, EDGE), (square, half - .006, .034, top, EDGE), (square, half - .016, .034, top),
         (inner, .342, .05, top), (inner, .334, .05, top, EDGE), (inner, .330, .05, top - .002, EDGE), (inner, .327, .05, top - .007, EDGE), (inner, .324, .052, top - .016),
         (inner, .312, .062, top - .056), (inner, .303, .07, top - .071, some), (inner, .288, .08, top - .079, CORNER), (inner, .265, .09, top - .082, some), (inner, .22, .09, top - .084),
-        (circle, .075, top - .092), (circle, .06, top - .0935, EDGE), (circle, .056, top - .096, EDGE), (circle, .054, top - .101, CORNER),
-        (circle, .048, top - .101, CORNER), (circle, .0465, top - .0945, EDGE), (circle, .043, top - .0915, EDGE), (circle, .036, top - .0905), (circle, .01, top - .09))])
+        (circle, .075, top - .092), (circle, .06, top - .0935, EDGE), (circle, .056, top - .096, EDGE), (circle, .054, top - .101, CORNER))])
+    shape.lathe('drain', [(.048, 0, CORNER), (.048, .005, EDGE), (.0465, .0075, EDGE), (.043, .0095, EDGE), (.036, .0105, NONE), (0, .0105, NONE)], 32,
+                Z * (top - .101), flat=True, seam=-Z, start=DRAIN)
 
 
 def ladder(shape, slot, y0, y1, top):

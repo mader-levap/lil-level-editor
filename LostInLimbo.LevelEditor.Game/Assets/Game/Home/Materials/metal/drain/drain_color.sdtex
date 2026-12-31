@@ -1,0 +1,7 @@
+!Texture
+Id: 56c11f30-e4c1-42c1-af7e-ad5b03ad379d
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/drain/drain_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}
