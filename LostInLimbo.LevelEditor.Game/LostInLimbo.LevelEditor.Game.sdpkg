@@ -247,6 +247,7 @@ RootAssets:
     - c103cc2f-5bf1-4a20-8957-b2709288656b:Game/Home/Geometry/Plaster/PlasterTextured_S
     - c12cd7ac-b3b3-4907-91d5-0914e00b1439:Game/AdvPlaceholder/Geometry/Fundament_R
     - c4a708eb-77d4-4850-90ed-b732af177702:Game/Home/Models/doors/home/leaf_bathroom/leaf_bathroom
+    - c6fffd1a-9227-4c08-be39-92f1dad5e459:Game/Home/Models/props/home/shower_door_cabin/shower_door_cabin
     - c7c36e46-bd21-4fe3-bcc4-150e82899863:Game/Wear/ceramic/ceramic_color
     - c8c1bb4f-9cb8-4800-bbe6-4400f4830a5b:Game/Wear/concrete_flat/concrete_flat_mask
     - c9a2a719-bd93-4008-b8da-963455748087:Game/AdvPlaceholder/Models/doors/debug/lock/lock
@@ -279,12 +280,14 @@ RootAssets:
     - e3394c6e-55b2-42ad-a4bb-24efd93f8664:Game/Wear/mirror/mirror_mask
     - e3ffdc39-954c-4ec0-9dfb-678886601071:Game/AdvPlaceholder/Models/props/debug/books/children/children
     - e7b25a95-67ff-48d2-ab51-b6c7d93dbf24:Game/AdvPlaceholder/Models/props/debug/bookcase/bookcase
+    - e91cdb26-f4e5-47fb-b6e7-724c6e0cac6e:Game/Home/Models/props/home/shower_door_wall/shower_door_wall
     - e9d40f0c-d24e-4b44-8998-e1f59ee147ec:Game/Wear/roof/roof_color
     - ec912ee0-c1a7-47fb-aeaa-c4480f71531b:Game/Home/Models/props/home/shower_screen_right/shower_screen_right
     - ecac5d9a-a707-4c7b-9d54-f5656592cc40:Game/AdvPlaceholder/Models/windows/debug/left/left
     - ecaf8b89-ddac-479b-80ba-b45470ecf380:Game/AdvPlaceholder/Geometry/StairsEdge
     - ee056f32-2c3f-4a82-8cbd-f99e76ff130b:Game/AdvPlaceholder/Geometry/StairsEdge_N
     - ee24257d-dc21-438b-ab08-aac559b84b54:Game/Home/Models/props/home/shower_curtain/shower_curtain
+    - ef92abee-f5fa-4938-b86a-6c3072f34a6c:Game/Home/Models/props/home/shower_door/shower_door
     - f0f15280-11c7-4dfd-a599-50b9f800b02b:Game/Home/Models/windows/home/large_casement_right/large_casement_right
     - f18387c0-fc26-4f7b-8720-ea2a69a0247d:Game/AdvPlaceholder/Geometry/SmoothMetal_AO
     - f18f5114-4d3b-4d62-9b56-174d65cc3824:Game/Home/Models/windows/home/sill_middle/sill_middle

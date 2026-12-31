@@ -95,14 +95,18 @@ public static class ModelFileChecks
     // Only what is drawn counts, not corners that no triangle uses.
     Vector3[] corners = [.. model.Surfaces.SelectMany(surface => surface.Indices.Select(index => surface.Positions[index]))];
     Vector3 min = corners.Aggregate(Vector3.Min), max = corners.Aggregate(Vector3.Max);
+    // The moving parts fill the box as well, but only the model itself can stick out: theirs are checked on their own, and their place by the library.
+    Vector3 lowest = brief.MovingParts.Aggregate(min, (low, part) => Vector3.Min(low, part.Min)), highest = brief.MovingParts.Aggregate(max, (high, part) => Vector3.Max(high, part.Max));
 
     var outside = new List<string>();
     var inside = new List<string>();
     for (int axis = 0; axis < Axes.Length; axis++)
     {
       bool isOpen = box.OpenBelow && Axes[axis] == "Z";
-      Compare($"-{Axes[axis]}", box.Min[axis] - min[axis], isOpen, outside, inside);
-      Compare($"+{Axes[axis]}", max[axis] - box.Max[axis], false, outside, inside);
+      Compare($"-{Axes[axis]}", box.Min[axis] - min[axis], isOpen, outside, []);
+      Compare($"+{Axes[axis]}", max[axis] - box.Max[axis], false, outside, []);
+      Compare($"-{Axes[axis]}", box.Min[axis] - lowest[axis], isOpen, [], inside);
+      Compare($"+{Axes[axis]}", highest[axis] - box.Max[axis], false, [], inside);
     }
     string sizes = $"It goes from {BriefText.Point(min)} to {BriefText.Point(max)}, its box from {BriefText.Point(box.Min)} to {BriefText.Point(box.Max)}.";
     if (outside.Count > 0) findings.Add(Finding.Error(subject, $"It is outside of its box at {string.Join(", ", outside)}. {sizes}"));

@@ -14,6 +14,7 @@ using LostInLimbo.LevelEditor.Services.FrameRate;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
+using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelEditor.Services.Lighting;
 using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
 using LostInLimbo.LevelEditor.Services.Lighting.Sky;
@@ -328,6 +329,7 @@ public sealed class LostInLimboEditor : Game
     _lamps = LampLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
     SunLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
     SeeThroughShadowFeature.AddTo(SceneSystem.GraphicsCompositor);
+    RestPlaceFeature.AddTo(SceneSystem.GraphicsCompositor);
     _skyLight = SkyLightRenderer.AddTo(SceneSystem.GraphicsCompositor);
 
     // In this order: frosted glass shows a blurred image that has the ambient occlusion already.

@@ -1,0 +1,18 @@
+!Model
+Id: ef92abee-f5fa-4938-b86a-6c3072f34a6c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/shower_door/shower_door.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    f19aa33292d0b95481a9b0590f8ef067:
+        Name: frame
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    98388a3b1dc8fdba431ec95a16780594:
+        Name: glass
+        MaterialInstance:
+            Material: 9348cab5-eace-4dd8-af9d-43b166658301:Game/Home/Materials/glass/shower/shower
+            IsShadowCaster: false
+Modifiers: {}

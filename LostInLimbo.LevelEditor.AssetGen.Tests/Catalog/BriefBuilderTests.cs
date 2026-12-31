@@ -4,6 +4,7 @@ using LostInLimbo.LevelEditor.AssetGen.Catalog;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Tests.Catalog;
 
@@ -269,6 +270,42 @@ public class BriefBuilderTests
       ["has the part TEST.leaf (place Front, moves)", "joined in a row, it is replaced by test.l, test.m and test.r", "mirrored, it is test.twin"],
       catalog.Brief("test.door").Related);
     Assert.Equal(["is a part of test.door (place Front)"], catalog.Brief("test.leaf").Related);
+  }
+
+  /// <summary>An entity names its moving parts and how they open, a part the entities that use it, and both what to mind.</summary>
+  [Fact]
+  public void MovingParts_AreNamed()
+  {
+    // Arrange: A drawer, and a flap that turns while it slides.
+    ThmAsset part = Made("props/drawer", "test.wood") with { Kind = EnThmAssetKind.EntityPart };
+    ThmAsset shelf = TestCatalogs.ChairAsset("body") with
+    {
+      MovingParts =
+      [
+        new ThmMovingPart { Asset = "TEST.drawer", Position = new Vector3(0, 0.1f, 0.2f), Slide = new Vector3(0, 0.35f, 0) },
+        new ThmMovingPart { Asset = "test.flap", Axis = EnDimension.X, OpenAngle = -90, Slide = new Vector3(0, 0, 0.1f) },
+      ],
+    };
+    AssetCatalog catalog = Catalog(null, ("test.shelf", shelf), ("test.drawer", part), ("test.flap", part));
+
+    // Act
+    AssetBrief whole = catalog.Brief("test.shelf"), drawer = catalog.Brief("test.drawer");
+
+    // Assert
+    Assert.Equal(
+      [
+        "has the moving part TEST.drawer, closed at [0, 0.1, 0.2]; it opens by sliding [0, 0.35, 0]",
+        "has the moving part test.flap, closed at [0, 0, 0]; it opens by sliding [0, 0, 0.1] and turning about X by -90 degrees (right-handed)",
+      ], whole.Related);
+    Assert.Equal(["is a moving part of test.shelf, closed at [0, 0.1, 0.2]; it opens by sliding [0, 0.35, 0]"], drawer.Related);
+    Assert.Contains(whole.Notes, note => note.Contains("moving parts"));
+    Assert.Contains(drawer.Notes, note => note.Contains("Model it closed"));
+    Assert.Contains("axis", drawer.Pivot);
+    // Assert: Where the parts are, for the guides and the check of the size.
+    Assert.Equal(["moving part 1", "moving part 2"], whole.MovingParts.Select(box => box.Name));
+    Assert.Equal((part.Box!.Min + new Vector3(0, 0.1f, 0.2f), part.Box.Max + new Vector3(0, 0.1f, 0.2f)), (whole.MovingParts[0].Min, whole.MovingParts[0].Max));
+    Assert.All(whole.MovingParts, box => Assert.Contains(box, whole.Boxes));
+    Assert.Empty(drawer.MovingParts);
   }
 
   /// <summary>An opening names the alternatives of a part, and an alternative its opening and what it stands for, with the same pivot.</summary>

@@ -1,4 +1,7 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
@@ -17,6 +20,12 @@ internal static class HingedOpenings
 
   /// <summary>Hinge of the second leaf.</summary>
   public static readonly ThmHinge Right = new() { OpenAngle = -90 };
+
+  /// <summary>Makes a closed leaf of a door.</summary>
+  /// <param name="id">Id of the door.</param>
+  /// <param name="number">Number of the leaf.</param>
+  /// <param name="hinge">Its hinge.</param>
+  public static Leaf Leaf(int id, int number, ThmHinge hinge) => new(EnPieceSource.Opening, id, number, LeafMotion.Of(hinge));
 
   /// <summary>
   /// Makes the catalog. The pieces of the door are its own model, the first leaf, a bar that doesn't move, the second leaf and the handle.

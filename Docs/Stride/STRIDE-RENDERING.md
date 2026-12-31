@@ -248,6 +248,8 @@ Used in E5c: `Ui/Main/WorldLabelsScript` is added to the `UiMain` entity **in co
 
 **Stale compiled scenes:** the asset compiler does not recompile a scene when only the C# type of a script in it changes. A changed `Priority` default, or added, removed or reordered public properties, can keep stale values or crash the scene load (`Index was out of range` in `<Script>Serializer`). Fix: delete `LostInLimbo.LevelEditor.Game/obj/stride/assetbuild` and `Bin/Windows/<Configuration>/data`, then rebuild. For E5, overlapping labels and labels of areas behind the camera need a rule (hide, or clamp to the screen edge). Occlusion by walls can be added later with a physics raycast or a depth read, if it matters.
 
+**Shaders reload while the editor runs:** a debug build compiles a `.sdsl` file again as soon as it is saved, without a build. One with an error ends the editor, so save only finished changes, or close it first.
+
 ## 6. Consequences for E1–E5
 
 - E1: `LevelRealService` owns one root entity, the shared unit cube and a `Material` cache; it disposes generated buffers on `Clear`/shutdown.
@@ -485,7 +487,7 @@ At first the patterns showed as rows on a wall 5 m away. Three things were tried
 - **Larger patterns** (`LevelWear.WallPatternScale`, `ModelPatternScale`): the same images over a larger area, at no cost. 2 is the best for walls. From 3 on, hairline cracks get thick and break into dashes, and chips become smooth blobs. Models stay at 1: they are too small to show repeats, and at 3 or 4 a window frame is either wholly covered or not at all.
 - **Uneven strength** (`LevelWear.Unevenness`, 0.7): a soft noise with places of 2.7 m makes some worse and others nearly clean, with the same average. It looks much more natural in a room, but doesn't hide repeats of lines: the same veins are there, only thinner or thicker.
 - **Laying the images anew from place to place** is what hides them. A second soft noise is cut into 4 steps, and each step shifts the images differently. Where two steps meet, the *order* of the mask is blended, not the finished color, so lines taper off instead of showing double. With 6 steps veins break into short pieces; with 4 a thin one may still be seen twice within one place.
-  - Only on surfaces that follow the world position. A model has one strength and one shift for the whole object, from where its origin is, so nothing slides when it turns.
+  - Only on surfaces that follow the world position. A model has one strength and one shift for the whole object, from where it rests, so nothing changes when it turns or slides. The shader can't know that by itself: until 2026-12-31 it took the origin of the object, and the rust on a sliding door changed with every centimeter. `RestPlaceFeature` now gives it the place of the closed part, as a value of each draw (`cbuffer PerDraw`, `CreateDrawCBufferOffsetSlot`), which needs no material of its own for each object.
   - It is on whenever the unevenness is above 0.
 - **All noises come from one lookup** with three numbers for each corner. Together, unevenness and laying cost 0.24 ms, about as much again as the damage without them.
 
@@ -510,6 +512,7 @@ Frosted glass shows a blurred image of what is behind it. Shaders `BackdropStart
 - **`context.AddShading(this)` runs a feature after the lighting.** `FrostFeature` sits in the `Emissive` slot like `WearFeature`, but adds the blurred image to the lit color and sets the alpha to 1. The sharp image behind it is then gone.
 - The images have the distance from the camera in alpha. The blur grows with `frost` and with the distance between the pane and what is behind it. The distance is blurred too, or outlines of near things would show.
 - The normal map bends the view, so relief distorts what is behind the pane. It needs no refraction pass.
+- **Where the bent view would hit something in front of the pane, it goes straight on** (`IsInFront`, since 2026-12-31). The image has these things in it, too. With fine relief one pixel hit them and the next one didn't, which looked like noise around the tap and hose of a shower with a pane behind them. Only the first level can tell what is in front: in the others the distances of near and far things are mixed.
 - Enlarging a small image with bilinear samples shows its pixels. A cubic B-spline (four samples) doesn't.
 - `FrostFeature.IsIn` recognizes such a material by its parameters. `BackdropBlurFeature` does nothing while none is in view.
 
@@ -560,7 +563,7 @@ Starts differ by up to 0.1 ms, and one of them was far off (5.3 ms) without a kn
 - **Panes of the same model don't show through each other when they are frosted**, such as the far side of a shower: all its glass is one mesh, drawn at once.
 - Transparent things have no depth, so they get as blurred as the opaque things behind them, and a little too much.
 - What is behind a pane is decided by the centers of the bounding boxes, as Stride sorts them.
-- Things in front of the pane can leave a soft halo on it, because the blur doesn't know that they are in front. That includes the frame or door leaf around the pane: a dark leaf darkens the edges of its pane, and evens out what should show in the middle.
+- Things in front of the pane can leave a soft halo on it, because the blur contains them, too; only the bending leaves them out. That includes the frame or door leaf around the pane: a dark leaf darkens the edges of its pane, and evens out what should show in the middle.
 - Too much `opacity` and `frost` together hide everything: with 0.7 and 0.5, a door 4 m behind the pane couldn't be made out at all (measured 2026-12-29), because only 30 % of it got through, blurred about as wide as it was. Frosted glass therefore has 0.5 and 0.25, and the door shows as a soft shape.
 - Sunlight still passes unscattered, and glass casts no shadow.
 - Panes that the editor draws itself, where a model is missing, are only transparent, not blurred, and stay clean.

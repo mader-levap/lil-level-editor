@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
@@ -12,6 +13,7 @@ using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
 using Stride.Engine;
@@ -284,6 +286,127 @@ public sealed class AdvPlaceholderModelTests
     Assert.Equal([false, true], component.Model.Materials.Select(slot => slot.IsShadowCaster));
     Assert.All(model.Materials, slot => Assert.True(slot.IsShadowCaster));
     Assert.Empty(_warnings);
+  }
+
+  /// <summary>Key, id and URL of the test model of a moving part.</summary>
+  private const string PartKey = "test.part", PartId = "props/part", PartUrl = "Game/AdvPlaceholder/Models/props/part/part";
+
+  /// <summary>The test catalog with the test model for an entity that has a moving part.</summary>
+  /// <param name="key">Key of the entity.</param>
+  /// <param name="part">What it says about its part.</param>
+  /// <param name="own">Asset of the part.</param>
+  private static ThmCatalog WithMovingPart(string key, ThmMovingPart part, ThmAsset own)
+  {
+    ThmCatalog catalog = WithModel(key);
+    var assets = new Dictionary<string, ThmAsset>(catalog.Assets.Assets) { [PartKey] = own };
+    assets[key] = assets[key] with { MovingParts = [part], Variants = [new()] };
+    return CreateUnchecked(null, catalog.Assets with { Assets = assets }, new ThmDegeneration(), []);
+  }
+
+  /// <summary>Creates a catalog as reading a map file does: also one that <see cref="ThmCatalog.Create"/> would refuse. The library has no other way to make one.</summary>
+  [UnsafeAccessor(UnsafeAccessorKind.StaticMethod)]
+  private static extern ThmCatalog CreateUnchecked(ThmCatalog? type, ThmAssets assets, ThmDegeneration degeneration, IEnumerable<ThmTheme> themes);
+
+  /// <summary>Asset of a moving part with a model.</summary>
+  private static ThmAsset Part() => new()
+  {
+    Kind = EnThmAssetKind.EntityPart, Model = PartId, Box = new LilLocalBox(new NumVector3(-0.1f, -0.1f, 0), new NumVector3(0.1f, 0.1f, 0.2f)),
+    MaterialSlots = [TestCatalogs.Fixed("body", TestCatalogs.Wood)],
+  };
+
+  /// <summary>Adds the model of the moving part.</summary>
+  private Model AddPartModel()
+  {
+    var model = new Model { BoundingBox = new BoundingBox(new Vector3(-0.1f, 0, -0.1f), new Vector3(0.1f, 0.2f, 0.1f)) };
+    model.Materials.Add(new MaterialInstance(new Material()));
+    return _models.Models[PartUrl] = model;
+  }
+
+  /// <summary>
+  /// A moving part of an entity is drawn as a model of its own, at its place in the entity, and opens. The entity may be a lamp: then the
+  /// part doesn't belong to its light. A look that the part doesn't have is no problem.
+  /// </summary>
+  /// <param name="key">Key of the entity.</param>
+  [Theory]
+  [InlineData(TestCatalogs.ChairKey)]
+  [InlineData(TestCatalogs.LampKey)]
+  public void RealizePiece_MovingPart_IsDrawnAndOpens(string key)
+  {
+    // Arrange: Turned by 90 degrees, so that the entity's X is the level's Y.
+    LilMap map = EntityPieceReaderTests.BuildMap().Map;
+    LilPiece piece = map.Pieces[0];
+    piece.Position = new NumVector3(1, 2, 3);
+    piece.Rotation = NumQuaternion.CreateFromAxisAngle(NumVector3.UnitZ, MathF.PI / 2);
+    piece.Variant = 1;
+    AddModel(slots: 2);
+    Model model = AddPartModel();
+    ThmCatalog catalog = WithMovingPart(key, new ThmMovingPart { Asset = PartKey, Position = new NumVector3(0.1f, 0, 0.5f), Slide = new NumVector3(0.3f, 0, 0) }, Part());
+
+    // Act
+    PieceRealization result = _realizer.RealizePiece(Context(catalog, map), map, 0, piece, key);
+
+    // Assert
+    Assert.Equal(EnPieceOutcome.Drawn, result.Outcome);
+    Assert.Empty(_warnings);
+    LeafComponent leaf = Assert.Single(LevelEntities.Find<LeafComponent>(_chunk));
+    Assert.Same(_chunk, leaf.Entity.GetParent());
+    Assert.Equal((EnPieceSource.Entity, piece.Source.Id, 1), (leaf.Leaf!.Owner, leaf.Leaf.OwnerId, leaf.Leaf.Number));
+    ModelComponent component = Assert.Single(LevelEntities.Find<ModelComponent>(leaf.Entity));
+    Assert.Same(model, component.Model);
+    AssertAt(new NumVector3(1, 2.1f, 3.5f));
+    leaf.Leaf.MoveTo(1.0f);
+    leaf.Advance(10.0f);
+    AssertAt(new NumVector3(1, 2.4f, 3.5f));
+
+    void AssertAt(NumVector3 expected)
+    {
+      component.Entity.Transform.UpdateWorldMatrix();
+      Vector3 actual = component.Entity.Transform.WorldMatrix.TranslationVector;
+      Assert.True(Vector3.Distance(LevelCoordinates.ToStridePosition(expected), actual) < 1e-4f, $"It is at {actual}.");
+    }
+  }
+
+  /// <summary>
+  /// A moving part whose model is missing is drawn as its box, which needs a unit mesh; the entity keeps its own model.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_MovingPartWithoutModel_IsABox()
+  {
+    // Arrange
+    LilMap map = EntityPieceReaderTests.BuildMap().Map;
+    AddModel(slots: 2);
+    ThmCatalog catalog = WithMovingPart(TestCatalogs.ChairKey, new ThmMovingPart { Asset = PartKey, OpenAngle = 90 }, Part());
+
+    // Act + Assert
+    AssertDrawnAsBefore(catalog, map, TestCatalogs.ChairKey);
+    Assert.Single(LevelEntities.Find<ModelComponent>(_chunk));
+  }
+
+  /// <summary>
+  /// The catalog of a loaded world may be wrong: such a moving part is reported once and left out, and the entity is drawn.
+  /// </summary>
+  /// <param name="asset">Key that the entity names.</param>
+  /// <param name="kind">Kind of the part's asset.</param>
+  /// <param name="x">Position of the part.</param>
+  [Theory]
+  [InlineData("test.nothing", EnThmAssetKind.EntityPart, 0)]
+  [InlineData(PartKey, EnThmAssetKind.Entity, 0)]
+  [InlineData(PartKey, EnThmAssetKind.EntityPart, float.NaN)]
+  public void RealizePiece_WrongMovingPart_IsLeftOut(string asset, EnThmAssetKind kind, float x)
+  {
+    // Arrange
+    LilMap map = EntityPieceReaderTests.BuildMap().Map;
+    AddModel(slots: 2);
+    AddPartModel();
+    ThmCatalog catalog = WithMovingPart(TestCatalogs.ChairKey, new ThmMovingPart { Asset = asset, Position = new NumVector3(x, 0, 0), OpenAngle = 90 }, Part() with { Kind = kind });
+    RealizerContext context = Context(catalog, map);
+
+    // Act
+    for (int i = 0; i < 2; i++) Assert.Equal(EnPieceOutcome.Drawn, _realizer.RealizePiece(context, map, 0, map.Pieces[0], TestCatalogs.ChairKey).Outcome);
+
+    // Assert
+    Assert.Equal(2, _chunk.GetChildren().Count());
+    Assert.Contains("moving part 1", Assert.Single(_warnings));
   }
 
   /// <summary>

@@ -12,15 +12,12 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 /// </summary>
 public static class OpeningLeaves
 {
-  /// <summary>Largest angle that a hinge opens to, degrees either way.</summary>
-  private const float LargestAngle = 180.0f;
-
   /// <summary>
   /// Whether something can turn on a hinge. The catalog of a loaded world may never have been checked.
   /// </summary>
   /// <param name="hinge">The hinge; null for none.</param>
   /// <returns>False when it has no usable angle.</returns>
-  public static bool Turns(ThmHinge? hinge) => hinge != null && MathF.Abs(hinge.OpenAngle) is > 0.0f and <= LargestAngle;
+  public static bool Turns(ThmHinge? hinge) => hinge != null && LeafMotion.Of(hinge).Moves;
 
   /// <summary>
   /// Tells to which leaf a part belongs.

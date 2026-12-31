@@ -40,6 +40,8 @@ public sealed class LeafToolsTests : IDisposable
     // Assert
     Assert.Equal(_handler.Body, answer);
     Assert.Equal((HttpMethod.Get, "leaves?opening=4&limit=10"), (_handler.LastMethod!, _handler.LastPathAndQuery));
+    await _tools.Leaves(entity: 9);
+    Assert.Equal("leaves?entity=9", _handler.LastPathAndQuery);
   }
 
   /// <summary>
@@ -51,7 +53,9 @@ public sealed class LeafToolsTests : IDisposable
     // Act + Assert
     await _tools.SetLeaves(0.5f);
     Assert.Equal((HttpMethod.Post, "1", "set-leaves?open=0.5"), (_handler.LastMethod!, _handler.LastInspectHeader, _handler.LastPathAndQuery));
-    await _tools.SetLeaves(0, 7, 2);
+    await _tools.SetLeaves(0, 7, leaf: 2);
     Assert.Equal("set-leaves?open=0&opening=7&leaf=2", _handler.LastPathAndQuery);
+    await _tools.SetLeaves(1, entity: 9, leaf: 1);
+    Assert.Equal("set-leaves?open=1&entity=9&leaf=1", _handler.LastPathAndQuery);
   }
 }

@@ -8,7 +8,8 @@ Usage, from the root of the editor repository, with the theme and the ids of the
 Then export each: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- export props/home/shower_tray --catalog Home
 
 Shower screens and curtains exist for every combination of walls; the tags t.shower.wall.back, .left (-X) and .right (+X) of an asset say which it
-needs. The cabin is closed all around and needs none.
+needs. The cabin is closed all around and needs none. Their sliding doors are models of their own, as the game moves them: the same door serves every
+enclosure where it has the same size. Where it goes and how far it slides is in the catalog (movingParts).
 
 Vertex colors: red at edges and green in corners, as in window_parts.py; green along the edges of glass and at the hem of a curtain. What is
 transparent is never red: there it means that a pane goes on in the next window.
@@ -30,6 +31,8 @@ from window_parts import CORNER, DIRT, DIRT_REACH, EDGE, GLASS, GLASS_INSET, GLA
 CHAMFER = .003  # of profiles
 SEAL = .012  # height and depth of the profiles where the shower is open to a wall
 POST, WALL_POST = .035, .024  # side of the posts, and how far one that stands on a wall reaches from it
+FRONT, FOOT, HEAD = .02, .03, .042  # how far the front of an enclosure lies behind that of its box, and the heights of its rails
+KNOB = .007  # depth of the knob inside a sliding door: it has to pass the profile of the fixed pane, 1 cm behind the door's middle
 TAP_FEET, RAIL_FEET, LADDER = .06, (1.09, 1.8), .028  # where tap and shower rail are fixed, and how wide the bars are that carry them without a wall
 WALL_TAG = 't.shower.wall.'  # tags of an enclosure for the sides where it needs a wall: back, left (-X) and right (+X), like the ends of a row of windows
 SIDES = 6  # flat parts of each rounded corner of a tray
@@ -287,11 +290,11 @@ def shower_set(shape, slot, back, widest=.031, holder=1.57, feet=RAIL_FEET):
 
 
 def screen(shape, low, high, walls, has_shower=True):
-    """Glass around a tray, with a door in front, one of whose two panes slides. walls = the sides where a wall stands: back, left (-X), right (+X).
+    """Glass around a tray. In front are rails, a fixed pane at +X, and at -X the place of the sliding door, a model of its own (door).
+    walls = the sides where a wall stands: back, left (-X), right (+X).
     Such a side stays open, with a low seal along the wall; every other side is a fixed pane. So it can stand anywhere, also in the middle of a room. has_shower = whether the shower hangs on it."""
     left, back, right, top = low.x, low.y, high.x, high.z
-    front = high.y - .02  # of the posts; only the handle reaches further
-    foot, head = .03, .042  # heights of the rails
+    front, foot, head = high.y - FRONT, FOOT, HEAD  # only the handle of the door reaches further forward
     up, down, inset, thin = foot - GLASS_INSET, top - head + GLASS_INSET, GLASS_INSET, .0005
 
     def chrome(a, b, axis):
@@ -334,26 +337,13 @@ def screen(shape, low, high, walls, has_shower=True):
             chrome((x0 - .002, back + thin, z0), (x1 + .002, back + POST - thin, z1), 0)
         shape.glass((x0 - inset, up), (x1 + inset, down), 1, back + POST / 2)
 
-    # The front: rails, a fixed pane at +X, and in front of it the one that slides.
+    # The front: rails and a fixed pane at +X. The door slides in front of it.
     x0, x1 = begin['left'], begin['right']
     for z0, z1 in ((0, foot), (top - head, top - .001)):
         chrome((x0 - .002, y + thin, z0), (x1 + .002, front - thin, z1), 0)
-    middle, inner, outer = (left + right) / 2 - .01, front - .0255, front - .0085
+    middle, inner = (left + right) / 2 - .01, front - .0255
     shape.glass((middle - .008, up), (x1 + inset, down), 1, inner)
-    shape.glass((x0, up), (middle + .022, down), 1, outer)
-    # Thin upright profiles at the free edges of the panes.
-    ends = (foot - .002, top - head + .002)
-    chrome((middle - .02, inner - .005, ends[0]), (middle - .004, inner + .005, ends[1]), 2)
-    chrome((x0 + .0005, outer - .005, ends[0]), (x0 + .0165, outer + .005, ends[1]), 2)
-    chrome((middle + .014, outer - .005, ends[0]), (middle + .03, outer + .005, ends[1]), 2)
-    # A bar to pull, and a knob inside.
-    grip, r = x0 + .061, .007
-    shape.lathe('frame', [(0, .9, NONE), (r - .0015, .9, EDGE), (r, .9015, EDGE), (r, 1.1185, EDGE), (r - .0015, 1.12, EDGE), (0, 1.12, NONE)], 12, Vector((grip, high.y - r, 0)), seam=-Y)
-    for z in (.93, 1.09):
-        shape.lathe('frame', [(0, 0, NONE), (.008, 0, CORNER), (.008, .002, EDGE), (.005, .0035, CORNER), (.005, high.y - r - outer - .002, NONE), (0, high.y - r - outer - .002, NONE)], 10,
-                    Vector((grip, outer + .002, z)), Y, flat=True, seam=-Y - Z)
-    shape.lathe('frame', [(0, 0, NONE), (.008, 0, CORNER), (.008, .004, CORNER), (.012, .007, EDGE), (.012, .013, EDGE), (.01, .015, EDGE), (0, .015, NONE)], 12,
-                Vector((grip, outer - .002, 1.01)), -Y, flat=True, seam=Y - Z)
+    chrome((middle - .02, inner - .005, foot - .002), (middle - .004, inner + .005, top - head + .002), 2)  # at the free edge of the pane
 
     if not has_shower:
         return
@@ -362,6 +352,22 @@ def screen(shape, low, high, walls, has_shower=True):
     else:  # on bars that hold on to the upper rail
         ladder(shape, 'frame', back + POST - .002, back + POST + .02, top - .012)
         shower_set(shape, 'frame', back + POST + .0195, LADDER / 2)
+
+
+def door(shape, low, high):
+    """The door of an enclosure: a pane that slides along X in its rails, with a thin upright profile at each side. The pivot is in the middle of its
+    lower edge. Behind the pane nothing may be deeper than KNOB, or it would hit the fixed pane when the door opens."""
+    top, inset, reach = high.z, GLASS_INSET, high.y  # reach = how far the handle stands out from the middle of the pane
+    shape.glass((low.x, 0), (high.x - .008, top), 1, 0)
+    for x0, x1, inward in ((low.x + .0005, low.x + .0165, X), (high.x - .016, high.x, -X)):
+        shape.beam('frame', (x0, -.005, inset - .002), (x1, .005, top - inset + .002), 2, inward - Y)
+    # A bar to pull, and a flat knob inside.
+    grip, r, z = low.x + .061, .007, 1.01 - FOOT + inset  # 1.01 m above the foot of the enclosure
+    shape.lathe('frame', [(0, -.11, NONE), (r - .0015, -.11, EDGE), (r, -.1085, EDGE), (r, .1085, EDGE), (r - .0015, .11, EDGE), (0, .11, NONE)], 12, Vector((grip, reach - r, z)), seam=-Y)
+    for up in (-.08, .08):
+        shape.lathe('frame', [(0, 0, NONE), (.008, 0, CORNER), (.008, .002, EDGE), (.005, .0035, CORNER), (.005, reach - r - .002, NONE), (0, reach - r - .002, NONE)], 10,
+                    Vector((grip, .002, z + up)), Y, flat=True, seam=-Y - Z)
+    shape.lathe('frame', [(0, 0, NONE), (.016, 0, CORNER), (.016, KNOB - .0015, EDGE), (.0145, KNOB, EDGE), (0, KNOB, NONE)], 16, Vector((grip, -.002, z)), -Y, flat=True, seam=Y - Z)
 
 
 def cloth(shape, way, first, last, begin, end):
@@ -459,7 +465,7 @@ def curtain(shape, low, high, walls):
 
 
 def cabin(shape, low, high):
-    """A tray, glass all around with a door in front, and a column at the back that carries the shower and a second shower head. Open at the top."""
+    """A tray, glass all around with the place of a door in front, and a column at the back that carries the shower and a second shower head. Open at the top."""
     rim = .15
     tray(shape, high.x, rim, 4)
     shape.shift = Z * rim
@@ -484,6 +490,8 @@ def shape_of(model_id, shape, low, high, tags):
     name, walls = model_id.split('/')[-1], {tag[len(WALL_TAG):] for tag in tags if tag.startswith(WALL_TAG)}
     if name == 'shower_tray':
         tray(shape, high.x, high.z)
+    elif name.startswith('shower_door'):
+        door(shape, low, high)
     elif name.startswith('shower_screen'):
         screen(shape, low, high, walls)
     elif name.startswith('shower_curtain'):

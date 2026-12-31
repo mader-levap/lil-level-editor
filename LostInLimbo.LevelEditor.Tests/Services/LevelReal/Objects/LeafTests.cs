@@ -1,7 +1,9 @@
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Objects;
-using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
+using NumVector3 = System.Numerics.Vector3;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Objects;
 
@@ -11,7 +13,11 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Objects;
 public sealed class LeafTests
 {
   /// <summary>Makes a closed leaf.</summary>
-  private static Leaf Make(float angle = 90, EnDimension axis = EnDimension.Z) => new(5, 2, new ThmHinge { Axis = axis, OpenAngle = angle });
+  /// <param name="angle">Angle that it turns by.</param>
+  /// <param name="axis">Axis that it turns about.</param>
+  /// <param name="slide">Way that it slides along X.</param>
+  private static Leaf Make(float angle = 90, EnDimension axis = EnDimension.Z, float slide = 0) =>
+    new(EnPieceSource.Entity, 5, 2, new LeafMotion(axis, angle, new NumVector3(slide, 0, 0)));
 
   /// <summary>
   /// A new leaf is closed and at rest.
@@ -23,10 +29,10 @@ public sealed class LeafTests
     Leaf leaf = Make();
 
     // Assert
-    Assert.Equal((5, 2, 90.0f), (leaf.OpeningId, leaf.Number, leaf.OpenAngle));
+    Assert.Equal((EnPieceSource.Entity, 5, 2, 90.0f), (leaf.Owner, leaf.OwnerId, leaf.Number, leaf.Motion.OpenAngle));
     Assert.Equal((0.0f, 0.0f, false), (leaf.Openness, leaf.Target, leaf.IsMoving));
     Assert.False(leaf.Advance(1.0f));
-    Assert.Equal(Quaternion.Identity, leaf.Turn);
+    Assert.Equal((Quaternion.Identity, Vector3.Zero), (leaf.Turn, leaf.Offset));
   }
 
   /// <summary>
@@ -130,6 +136,30 @@ public sealed class LeafTests
   }
 
   /// <summary>
+  /// What slides moves as softly as what turns, and what does both does them together.
+  /// </summary>
+  [Fact]
+  public void Offset_FollowsOpenness()
+  {
+    // Arrange
+    Leaf drawer = Make(angle: 0, slide: 0.4f), flap = Make(angle: 60, slide: 0.4f);
+
+    // Act
+    foreach (Leaf leaf in new[] { drawer, flap })
+    {
+      leaf.MoveTo(1.0f);
+      leaf.Advance(Leaf.SecondsToOpen / 3);
+    }
+
+    // Assert
+    Assert.InRange(drawer.Openness, 0.1f, 0.9f);
+    Assert.Equal(0.4f * drawer.Openness, drawer.Offset.X, 5);
+    Assert.Equal(Quaternion.Identity, drawer.Turn);
+    Assert.Equal(drawer.Offset, flap.Offset);
+    Assert.Equal(MathUtil.DegreesToRadians(60 * flap.Openness), flap.Turn.Angle, 3);
+  }
+
+  /// <summary>
   /// What makes no sense is refused.
   /// </summary>
   [Fact]
@@ -138,6 +168,7 @@ public sealed class LeafTests
     // Act + Assert
     Assert.Throws<ArgumentException>(() => Make(angle: 0));
     Assert.Throws<ArgumentException>(() => Make(angle: float.NaN));
+    Assert.Throws<ArgumentException>(() => new Leaf(EnPieceSource.Faces, 5, 2, new LeafMotion(EnDimension.Z, 90, NumVector3.Zero)));
     Assert.Throws<ArgumentOutOfRangeException>(() => Make().MoveTo(1.1f));
     Assert.Throws<ArgumentOutOfRangeException>(() => Make().MoveTo(float.NaN));
   }

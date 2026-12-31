@@ -3,6 +3,7 @@ using System.Linq;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Common;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using Stride.Core.Mathematics;
@@ -11,8 +12,8 @@ using Stride.Engine;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 
 /// <summary>
-/// Puts what a realizer spawned for a piece into an entity of its own when the piece is more than something to look at: a lamp, or a part of a
-/// door or window that opens. Everything keeps its place in the level.
+/// Puts what a realizer spawned for a piece into an entity of its own when the piece is more than something to look at: a lamp, a part of a
+/// door or window that opens, or a moving part of an entity. Everything keeps its place in the level.
 /// </summary>
 public static class PieceObjects
 {
@@ -54,10 +55,11 @@ public static class PieceObjects
     LilPiece piece = map.Pieces[pieceIndex];
     int number = OpeningLeaves.NumberOf(model, component);
     Entity? leaf = context.LayerEntity.Transform.Children.Take(spawnedBefore).Select(child => child.Entity)
-      .FirstOrDefault(entity => entity.Get<LeafComponent>()?.Leaf is { } known && known.OpeningId == piece.Source.Id && known.Number == number);
+      .FirstOrDefault(entity => entity.Get<LeafComponent>()?.Leaf is { } known && known.OwnerId == piece.Source.Id && known.Owner == EnPieceSource.Opening && known.Number == number);
     if (leaf == null)
     {
-      leaf = LeafComponent.Create($"Leaf {number} of opening #{piece.Source.Id}", new Leaf(piece.Source.Id, number, component.Hinge!), // checked by IsOnHinge
+      leaf = LeafComponent.Create($"Leaf {number} of opening #{piece.Source.Id}",
+                                  new Leaf(EnPieceSource.Opening, piece.Source.Id, number, LeafMotion.Of(component.Hinge!)), // checked by IsOnHinge
                                   LevelCoordinates.ToStridePosition(piece.Position), LevelCoordinates.ToStrideRotation(piece.Rotation));
       Adopt(context, leaf, spawnedBefore);
       context.LayerEntity.AddChild(leaf);
@@ -66,6 +68,27 @@ public static class PieceObjects
     {
       Adopt(context, leaf, spawnedBefore);
     }
+  }
+
+  /// <summary>
+  /// Puts everything spawned for a moving part of an entity under an entity of its own that opens. A part that can't move stays where it is.
+  /// </summary>
+  /// <param name="context">The layer's context.</param>
+  /// <param name="piece">The part as if it were a piece of its own: the piece of its entity, moved to the pivot of the closed part.</param>
+  /// <param name="number">Its number within the entity, from 1.</param>
+  /// <param name="part">What the catalog says about it.</param>
+  /// <param name="spawnedBefore">Number of entities in the layer before the part was spawned.</param>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static void AddMovingPart(RealizerContext context, LilPiece piece, int number, ThmMovingPart part, int spawnedBefore)
+  {
+    ArgumentNullException.ThrowIfNull(context);
+    ArgumentNullException.ThrowIfNull(piece);
+    LeafMotion motion = LeafMotion.Of(part);
+    if (context.SpawnedCount == spawnedBefore || !motion.Moves) return;
+    Entity leaf = LeafComponent.Create($"Part {number} of entity #{piece.Source.Id}", new Leaf(EnPieceSource.Entity, piece.Source.Id, number, motion),
+                                       LevelCoordinates.ToStridePosition(piece.Position), LevelCoordinates.ToStrideRotation(piece.Rotation));
+    Adopt(context, leaf, spawnedBefore);
+    context.LayerEntity.AddChild(leaf);
   }
 
   /// <summary>

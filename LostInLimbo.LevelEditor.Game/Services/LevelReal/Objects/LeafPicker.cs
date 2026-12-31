@@ -8,7 +8,7 @@ using Stride.Engine;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 
 /// <summary>
-/// Finds the leaf of a door or window that lies under a point of the picture, as the leaf stands now. Needs no graphics device.
+/// Finds what can be opened, such as the leaf of a door, that lies under a point of the picture, as the leaf stands now. Needs no graphics device.
 /// </summary>
 public static class LeafPicker
 {

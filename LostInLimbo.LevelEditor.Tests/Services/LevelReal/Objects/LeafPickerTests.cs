@@ -16,7 +16,7 @@ public sealed class LeafPickerTests
   /// <param name="hinge">Place of the hinge.</param>
   private static LeafComponent MakeLeaf(int id, Vector3 hinge)
   {
-    Entity entity = LeafComponent.Create("Leaf", new Leaf(id, 1, HingedOpenings.Left), hinge, Quaternion.Identity);
+    Entity entity = LeafComponent.Create("Leaf", HingedOpenings.Leaf(id, 1, HingedOpenings.Left), hinge, Quaternion.Identity);
     entity.AddChild(new Entity("Part") { new ModelComponent(new Model { BoundingBox = new BoundingBox(new Vector3(0, 0, -0.02f), new Vector3(0.8f, 2, 0.02f)) }) });
     return entity.Get<LeafComponent>();
   }

@@ -127,8 +127,8 @@ public interface ILevelRealService
   LevelWear Wear { get; set; }
 
   /// <summary>
-  /// The leaves of doors and casements of windows that can be opened, by the id of their opening and their number. Without those that
-  /// <see cref="HeightLimit"/> hides.
+  /// What can be opened: leaves of doors and casements of windows, then the moving parts of entities, such as sliding doors of showers. Each
+  /// by the id of its opening or entity and its number. Without those that <see cref="HeightLimit"/> hides.
   /// </summary>
   /// <remarks>
   /// Every draw makes new, closed ones: of the whole level, or of the chunks that changed. Tell them to move on the game thread; what they do
@@ -920,7 +920,8 @@ public sealed class LevelRealService : GameServiceBase, ILevelRealService, IDisp
 
   /// <inheritdoc />
   public IReadOnlyList<Leaf> Leaves =>
-    [.. ComponentsOf<LeafComponent>(isHiddenToo: false).Select(component => component.Leaf).OfType<Leaf>().OrderBy(leaf => leaf.OpeningId).ThenBy(leaf => leaf.Number)];
+    [.. ComponentsOf<LeafComponent>(isHiddenToo: false).Select(component => component.Leaf).OfType<Leaf>()
+      .OrderBy(leaf => leaf.Owner).ThenBy(leaf => leaf.OwnerId).ThenBy(leaf => leaf.Number)];
 
   /// <inheritdoc />
   public Leaf? LeafAt(Vector2 point)

@@ -14,7 +14,7 @@ namespace LostInLimbo.LevelEditor.Input;
 /// <summary>
 /// Editor-wide keyboard shortcuts of the Gum UI: Esc (see <see cref="EscapeKeyRouter"/>), Enter in the confirmation
 /// dialog, F5 (quick generate), Ctrl+D (debug overlay) those of the height slider (see <see cref="HeightSliderKeys"/>) and F
-/// (opens doors and windows, see <see cref="LeafKey"/>).
+/// (opens doors, windows and moving parts of furniture, see <see cref="LeafKey"/>).
 /// </summary>
 /// <remarks>
 /// Created by <c>UiMain</c> once the Gum UI is built and updated by it every frame, before the panels' own updates.

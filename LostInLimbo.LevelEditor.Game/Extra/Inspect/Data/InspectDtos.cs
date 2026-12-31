@@ -466,13 +466,15 @@ public sealed record DatInspectMapFiles(string Folder, string? Parent, DatInspec
 /// <param name="Path">Full path, as the import takes it.</param>
 public sealed record DatInspectMapEntry(string Name, bool IsFolder, string Path);
 
-/// <summary>What turns on one hinge of a door or window.</summary>
-/// <param name="Opening">Id of the door or window in the map.</param>
+/// <summary>What opens as one: a leaf of a door or window, or a moving part of an entity.</summary>
+/// <param name="Opening">Id of the door or window in the map; null for a part of an entity.</param>
+/// <param name="Entity">Id of the entity in the map; null for a leaf of a door or window.</param>
 /// <param name="Leaf">Its number there, from 1.</param>
 /// <param name="Openness">How far open it is now, 0 to 1.</param>
 /// <param name="Target">How far open it will be when it comes to rest.</param>
-/// <param name="OpenAngle">Angle from closed to fully open, degrees; the sign is the direction.</param>
-public sealed record DatInspectLeaf(int Opening, int Leaf, float Openness, float Target, float OpenAngle);
+/// <param name="OpenAngle">Angle from closed to fully open, degrees; the sign is the direction. Null when it only slides.</param>
+/// <param name="Slide">How far it slides from closed to fully open, meters; null when it only turns.</param>
+public sealed record DatInspectLeaf(int? Opening, int? Entity, int Leaf, float Openness, float Target, float? OpenAngle, float? Slide);
 
 /// <summary>Answer to the request to open or close leaves.</summary>
 /// <param name="Leaves">How many were told to.</param>

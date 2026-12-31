@@ -50,11 +50,11 @@ public sealed class PieceBoxesTests
   [Fact]
   public void Of_GeneratedRooms_AsManyAsAreDrawn()
   {
-    // Arrange: The kinds to meet. Only some rooms have dressings, so these are left out here, see below. Other kinds are missing in some
-    // rooms too, so rooms are made until each was met.
+    // Arrange: The kinds to meet. Only some rooms have dressings, so these are left out here, see below. A moving part of an entity is
+    // no piece at all. Other kinds are missing in some rooms too, so rooms are made until each was met.
     const int leastRooms = 4;
     const int mostRooms = 200;
-    HashSet<EnThmAssetKind> missing = [.. Enum.GetValues<EnThmAssetKind>().Except([EnThmAssetKind.None, EnThmAssetKind.Dressing])];
+    HashSet<EnThmAssetKind> missing = [.. Enum.GetValues<EnThmAssetKind>().Except([EnThmAssetKind.None, EnThmAssetKind.EntityPart, EnThmAssetKind.Dressing])];
 
     for (int seed = 0; seed < leastRooms || (missing.Count > 0 && seed < mostRooms); seed++)
     {

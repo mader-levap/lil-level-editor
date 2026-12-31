@@ -69,6 +69,21 @@ public class ModelFileChecksTests
   public void Bounds_Inside_IsWarning() =>
     AssertSingle(false, "doesn't fill its box at -X by 50 mm.", Check(TestGlb.Box(Min + new Vector3(0.05f, 0f, 0f), Max, "body")));
 
+  /// <summary>A closed moving part fills the box as the model does. It excuses nothing that sticks out.</summary>
+  [Fact]
+  public void Bounds_MovingPart_FillsToo()
+  {
+    // Arrange: The door of a cabinet, 5 cm deep.
+    AssetBrief brief = TestCatalogs.Of((TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).Brief(TestCatalogs.Chair);
+    AssetBrief cabinet = brief with { MovingParts = [new BriefBox("moving part 1", Max - new Vector3(0.5f, 0.05f, 1f), Max)] };
+    TestGlb corpus = TestGlb.Box(Min, Max - new Vector3(0f, 0.05f, 0f), "body");
+
+    // Act, Assert
+    AssertSingle(false, "at +Y by 50 mm.", Check(corpus, brief));
+    Assert.Empty(Check(corpus, cabinet));
+    AssertSingle(true, "outside of its box at +Y", Check(TestGlb.Box(Min, Max + new Vector3(0f, 0.01f, 0f), "body"), cabinet));
+  }
+
   /// <summary>Only a frame without a lower edge may reach further down.</summary>
   [Fact]
   public void Bounds_OpenBelow_MayReachDown()

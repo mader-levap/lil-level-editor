@@ -68,8 +68,11 @@ public sealed record AssetBrief
   /// <summary>Material slots in the order of the catalog.</summary>
   public IReadOnlyList<BriefSlot> Slots { get; init; } = [];
 
-  /// <summary>Places where things stand, the clear area of an opening, and the box that stays out of walls.</summary>
+  /// <summary>Places where things stand, the clear area of an opening, the box that stays out of walls, and <see cref="MovingParts"/>.</summary>
   public IReadOnlyList<BriefBox> Boxes { get; init; } = [];
+
+  /// <summary>Where the moving parts are while closed. They are models of their own, but belong into the box of this one.</summary>
+  public IReadOnlyList<BriefBox> MovingParts { get; init; } = [];
 
   /// <summary>Further things to know.</summary>
   public IReadOnlyList<string> Notes { get; init; } = [];

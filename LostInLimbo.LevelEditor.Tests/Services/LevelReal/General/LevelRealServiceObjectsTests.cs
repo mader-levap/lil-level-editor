@@ -157,7 +157,7 @@ public sealed class LevelRealServiceObjectsTests : IDisposable
     Assert.Empty(_service.Leaves);
     Show();
     IReadOnlyList<Leaf> leaves = _service.Leaves;
-    Assert.Equal([(_door, 1), (_door, 2)], leaves.Select(leaf => (leaf.OpeningId, leaf.Number)));
+    Assert.Equal([(_door, 1), (_door, 2)], leaves.Select(leaf => (leaf.OwnerId, leaf.Number)));
 
     // Act + Assert: Above the limit they are hidden.
     _service.HeightLimit = 1;

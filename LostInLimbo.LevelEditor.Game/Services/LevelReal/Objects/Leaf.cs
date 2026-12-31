@@ -1,24 +1,19 @@
 using System;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
-using LostInLimbo.LevelGen.Data.Theme.Assets;
-using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using Stride.Core.Mathematics;
-using NumQuaternion = System.Numerics.Quaternion;
-using NumVector3 = System.Numerics.Vector3;
 
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 
 /// <summary>
-/// What turns on one hinge of a door or window: a door's leaf or a window's casement, with its handle. Knows how far open it is and moves
-/// slowly to where it was told to. Engine-free; <see cref="LeafComponent"/> turns the entity.
+/// What opens as one: a door's leaf or a window's casement, with its handle, or a moving part of an entity, such as the sliding door of a
+/// shower or a drawer. Knows how far open it is and moves slowly to where it was told to. Engine-free; <see cref="LeafComponent"/> moves the
+/// entity.
 /// </summary>
 public sealed class Leaf
 {
   /// <summary>Time from closed to fully open, seconds.</summary>
   public const float SecondsToOpen = 0.8f;
-
-  /// <summary>Axis it turns about, in its own (library) axes.</summary>
-  private readonly NumVector3 _axis;
 
   /// <summary>Where the current movement began.</summary>
   private float _from;
@@ -29,34 +24,36 @@ public sealed class Leaf
   /// <summary>
   /// Creates a closed one.
   /// </summary>
-  /// <param name="openingId">Id of its door or window in the map.</param>
-  /// <param name="number">Its number within the door or window, from 1 (see <see cref="OpeningLeaves"/>).</param>
-  /// <param name="hinge">How it turns.</param>
-  /// <exception cref="ArgumentNullException"><paramref name="hinge"/> is null.</exception>
-  /// <exception cref="ArgumentException">The hinge can't turn anything (<see cref="OpeningLeaves.Turns"/>).</exception>
-  public Leaf(int openingId, int number, ThmHinge hinge)
+  /// <param name="owner">What it belongs to: <see cref="EnPieceSource.Opening"/> or <see cref="EnPieceSource.Entity"/>.</param>
+  /// <param name="ownerId">Id of that door, window or entity in the map.</param>
+  /// <param name="number">
+  /// Its number there, from 1: see <see cref="OpeningLeaves"/> for doors and windows; for entities the place in the asset's list of moving parts.
+  /// </param>
+  /// <param name="motion">How it opens.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="motion"/> is null.</exception>
+  /// <exception cref="ArgumentException">Nothing moves that way (<see cref="LeafMotion.Moves"/>), or the owner has no leaves.</exception>
+  public Leaf(EnPieceSource owner, int ownerId, int number, LeafMotion motion)
   {
-    ArgumentNullException.ThrowIfNull(hinge);
-    if (!OpeningLeaves.Turns(hinge)) throw new ArgumentException($"Nothing turns by {hinge.OpenAngle} degrees.", nameof(hinge));
-    OpeningId = openingId;
+    ArgumentNullException.ThrowIfNull(motion);
+    if (owner is not (EnPieceSource.Opening or EnPieceSource.Entity)) throw new ArgumentException($"A source of the kind {owner} has no leaves.", nameof(owner));
+    if (!motion.Moves) throw new ArgumentException($"Nothing moves by {motion.OpenAngle} degrees and {motion.Slide} meters.", nameof(motion));
+    Owner = owner;
+    OwnerId = ownerId;
     Number = number;
-    OpenAngle = hinge.OpenAngle;
-    _axis = hinge.Axis switch
-    {
-      EnDimension.X => NumVector3.UnitX,
-      EnDimension.Y => NumVector3.UnitY,
-      _ => NumVector3.UnitZ,
-    };
+    Motion = motion;
   }
 
-  /// <summary>Id of its door or window in the map.</summary>
-  public int OpeningId { get; }
+  /// <summary>What it belongs to: an opening (door or window) or an entity.</summary>
+  public EnPieceSource Owner { get; }
 
-  /// <summary>Its number within the door or window, from 1.</summary>
+  /// <summary>Id of that opening or entity in the map. Both count for themselves.</summary>
+  public int OwnerId { get; }
+
+  /// <summary>Its number within the opening or entity, from 1.</summary>
   public int Number { get; }
 
-  /// <summary>Angle from closed to fully open, degrees; the sign is the direction.</summary>
-  public float OpenAngle { get; }
+  /// <summary>How it opens.</summary>
+  public LeafMotion Motion { get; }
 
   /// <summary>How far open it is, 0 (closed) to 1.</summary>
   public float Openness { get; private set; }
@@ -68,8 +65,10 @@ public sealed class Leaf
   public bool IsMoving => _done < 1.0f;
 
   /// <summary>How it is turned away from closed, Stride axes of its parts.</summary>
-  public Quaternion Turn =>
-    LevelCoordinates.ToStrideRotation(NumQuaternion.CreateFromAxisAngle(_axis, MathUtil.DegreesToRadians(OpenAngle * Openness)));
+  public Quaternion Turn => Motion.TurnAt(Openness);
+
+  /// <summary>How far it has slid away from closed, meters, Stride axes that its parts have while closed.</summary>
+  public Vector3 Offset => Motion.SlideAt(Openness);
 
   /// <summary>
   /// Tells it how far to open. It starts from where it is, also while it moves.

@@ -22,7 +22,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <summary>
 /// Realizer that builds everything made of flat sides as production will: rectangles instead of boxes, only for the sides that
 /// can be seen, all of one surface in one layer of a chunk drawn together. Each surface has a pattern (<see cref="SurfacePatterns"/>).
-/// Entities, doors with their thresholds, windows and dressings are drawn as the model that their asset names (<see cref="ModelLook"/>).
+/// Entities, doors with their thresholds, windows and dressings are drawn as the model that their asset names (<see cref="ModelLook"/>), and
+/// the moving parts of an entity as models of their own.
 /// </summary>
 /// <remarks>
 /// Draws levels of the editor's own catalogs, whose materials name the patterns; without one, a material is a plain color. What has no model, or one that can't be used, is drawn
@@ -71,6 +72,8 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     if (asset.Model != null && TrySpawnModel(context, map, pieceIndex, piece, key, asset, light != null, out ModelLook? look))
     {
       if (light != null) PlaceholderRealizer.SpawnLamp(context, key, piece, light, spawnedBefore, ShadeOf(context, piece, light, look.Url), look.Shade);
+      // Last, as the parts of a lamp belong to the lamp, but what moves has to stay a part of the layer.
+      if (asset.Kind == EnThmAssetKind.Entity) SpawnMovingParts(context, map, piece, key, asset);
       return PieceRealization.Drawn($"{PlaceholderRealizer.KindOf(piece, asset)} (model)");
     }
     // A sphere is not made of rectangles, although the box around it could be.
@@ -105,8 +108,29 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     bool isSound = asset.Kind == EnThmAssetKind.Entity
       ? EntityPieceReader.TryRead(map, piece, out _, out _)
       : BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out _, out _);
-    if (!isSound) return false;
+    return isSound && TrySpawnModel(context, map, piece, key, asset, givesLight, out look);
 
+    bool Refuse(string reason)
+    {
+      ReportUnused(context, key, asset, reason);
+      return false;
+    }
+  }
+
+  /// <summary>
+  /// Spawns the model of a piece that was checked, or of a part of it. Reports as the other method does.
+  /// </summary>
+  /// <param name="context">The layer's context; its world has a catalog.</param>
+  /// <param name="map">The map holding the piece.</param>
+  /// <param name="piece">The piece, or one that stands for its part.</param>
+  /// <param name="key">Key of the asset.</param>
+  /// <param name="asset">The asset, which names a model and is of a kind that uses one.</param>
+  /// <param name="givesLight">Whether the piece gives light.</param>
+  /// <param name="look">How the model is drawn; null when it isn't used.</param>
+  /// <returns>False, with nothing spawned, when the model can't be used.</returns>
+  private bool TrySpawnModel(RealizerContext context, LilMap map, LilPiece piece, string key, ThmAsset asset, bool givesLight, [NotNullWhen(true)] out ModelLook? look)
+  {
+    look = null;
     if (!ModelLook.TryRead(map, context.Catalog!, piece, asset, givesLight, out ModelLook? read, out string? problem)) return Refuse(problem); // drawn worlds have a catalog, see RealizePiece
     if (context.Models.GetModel(read.Url) is not { } model)
     {
@@ -119,7 +143,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
     var materials = new Material?[read.Slots.Count];
     for (int slot = 0; slot < materials.Length; slot++) materials[slot] = MaterialOf(read.Slots[slot], model.Materials[slot].Material);
     // The size of an entity is fixed, whatever its piece says.
-    Vector3 scale = asset.Kind == EnThmAssetKind.Entity ? Vector3.One : LevelCoordinates.ToStrideScale(piece.Scale);
+    Vector3 scale = asset.Kind is EnThmAssetKind.Entity or EnThmAssetKind.EntityPart ? Vector3.One : LevelCoordinates.ToStrideScale(piece.Scale);
     // The light of a lamp lies inside or close to it, so few of its parts cast a shadow, if any.
     bool?[] shadows = [.. read.Slots.Select(slot => slot.CastsShadow)];
     bool castsShadow = shadows.Any(shadow => shadow != false);
@@ -131,7 +155,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
 
     bool Refuse(string reason)
     {
-      Report(context, $"the model {asset.Model} of {key} is not used: {reason}.");
+      ReportUnused(context, key, asset, reason);
       return false;
     }
 
@@ -152,6 +176,47 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
   }
 
   /// <summary>
+  /// Spawns the moving parts of an entity that is drawn as its model, closed. One without a usable model is drawn as its box. Their catalog may
+  /// never have been checked, so what makes no sense is reported and left out.
+  /// </summary>
+  /// <param name="context">The layer's context; its world has a catalog.</param>
+  /// <param name="map">The map holding the piece.</param>
+  /// <param name="piece">Piece of the entity.</param>
+  /// <param name="key">Its key.</param>
+  /// <param name="asset">Its asset.</param>
+  private void SpawnMovingParts(RealizerContext context, LilMap map, LilPiece piece, string key, ThmAsset asset)
+  {
+    for (int index = 0; index < asset.MovingParts.Count; index++)
+    {
+      ThmMovingPart part = asset.MovingParts[index];
+      NumVector3 place = piece.Position + NumVector3.Transform(part.Position, piece.Rotation);
+      if (!context.TryGetAsset(part.Asset, out ThmAsset? own) || own.Kind != EnThmAssetKind.EntityPart || !float.IsFinite(place.X + place.Y + place.Z))
+      {
+        Report(context, $"moving part {index + 1} of {key} is not drawn: its asset or position is wrong.");
+        continue;
+      }
+
+      // The part gets the look of its entity, as parts of a door do; the first one when it doesn't have so many.
+      LilPiece closed = piece with { Position = place, Variant = piece.Variant <= own.Variants.Count ? piece.Variant : 0 };
+      int spawnedBefore = context.SpawnedCount;
+      if (own.Model == null || !TrySpawnModel(context, map, closed, part.Asset, own, givesLight: false, out _)) SpawnPartBox(context, map, closed, part.Asset, own);
+      PieceObjects.AddMovingPart(context, closed, index + 1, part, spawnedBefore);
+    }
+  }
+
+  /// <summary>Spawns a moving part without a model as its box, in the color of its first material.</summary>
+  private void SpawnPartBox(RealizerContext context, LilMap map, LilPiece part, string key, ThmAsset asset)
+  {
+    if (!PieceBoxReader.TryReadBox(asset, out PieceBox? box, out string? problem) || box is not { } sound || !SlotMaterials.TryResolveFirst(map, part, asset, out string? material, out problem))
+    {
+      Report(context, $"{key} is not drawn: {problem ?? "it has neither a model nor a box"}.");
+      return;
+    }
+    context.SpawnBox(context.LayerEntity, PlaceholderRealizer.NameOf(key, part), LocalFrame.ToStrideBox(part.Position, part.Rotation, sound.Min, sound.Max),
+                     context.Materials.Get(EnMaterialKind.Standard, MaterialColors.Of(context.Catalog, material)));
+  }
+
+  /// <summary>
   /// Finds the shade through which a lamp shines. Only a lamp that shines in all directions can have one.
   /// </summary>
   /// <param name="context">The layer's context.</param>
@@ -166,6 +231,10 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
 
   /// <summary>Turns a direction of a model as its piece is turned.</summary>
   private static Vector3 Turned(NumVector3 direction, LilPiece piece) => LevelCoordinates.ToStridePosition(NumVector3.Transform(direction, piece.Rotation));
+
+  /// <summary>Logs why the model of an asset isn't used, once for the level shown.</summary>
+  private void ReportUnused(RealizerContext context, string key, ThmAsset asset, string reason) =>
+    Report(context, $"the model {asset.Model} of {key} is not used: {reason}.");
 
   /// <summary>
   /// Logs how many models the level lacks, in one line: a new catalog names many before the first is made. Logs again only when a

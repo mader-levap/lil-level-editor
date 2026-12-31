@@ -36,6 +36,7 @@ public static class BriefBuilder
     IReadOnlyList<string> sharing = SharingModel(key, asset, assets);
     KeyValuePair<string, ThmAsset>[] others = [.. sharing.Select(other => KeyValuePair.Create(other, assets[other]))];
     ModelLimit? size = ModelLimits.TextureSize(asset, others);
+    IReadOnlyList<BriefBox> movingParts = MovingPartsOf(asset, assets);
     return new AssetBrief
     {
       Key = key,
@@ -58,7 +59,8 @@ public static class BriefBuilder
       Light = asset.Light is { } light ? new BriefLight(light.Kind.ToString(), light.Color, light.Offset, light.Direction, light.Angle, light.Profile) : null,
       Related = RelatedTo(key, asset, assets),
       Slots = new BriefSlotBuilder(assets, materials).Build(asset, sharing),
-      Boxes = BoxesOf(asset),
+      Boxes = [.. BoxesOf(asset), .. movingParts],
+      MovingParts = movingParts,
       Notes = [.. NotesOf(asset, bounds, problem), .. outlineProblem != null ? [outlineProblem] : Array.Empty<string>()],
     };
   }
@@ -87,6 +89,7 @@ public static class BriefBuilder
     var related = new List<string>();
     foreach (ThmOpeningComponent component in asset.Components)
       related.Add($"has the part {component.Asset} (place {component.Place}{(component.Moves ? ", moves" : string.Empty)}){InsteadOf(component)}");
+    foreach (ThmMovingPart part in asset.MovingParts) related.Add($"has the moving part {part.Asset}, closed at {BriefText.Point(part.Position)}; {MotionOf(part)}");
     if (asset.Parts is { } parts) related.Add($"joined in a row, it is replaced by {parts.Left}, {parts.Middle} and {parts.Right}");
     if (asset.Mirror is { } mirror) related.Add($"mirrored, it is {mirror}");
     foreach ((string opening, ThmAsset other) in assets.OrderBy(entry => entry.Key, StringComparer.Ordinal))
@@ -96,7 +99,26 @@ public static class BriefBuilder
         bool isOwn = string.Equals(component.Asset, key, StringComparison.OrdinalIgnoreCase);
         related.Add($"is a part of {opening} (place {component.Place}){(isOwn ? string.Empty : $", instead of {component.Asset}")}");
       }
+    foreach ((string entity, ThmAsset other) in assets.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+      foreach (ThmMovingPart part in other.MovingParts)
+        if (IsMovingPart(part, key)) related.Add($"is a moving part of {entity}, closed at {BriefText.Point(part.Position)}; {MotionOf(part)}");
     return related;
+  }
+
+  /// <summary>Whether a moving part is a certain asset. Keys are compared in any spelling, as elsewhere.</summary>
+  private static bool IsMovingPart(ThmMovingPart part, string key) => string.Equals(part.Asset, key, StringComparison.OrdinalIgnoreCase);
+
+  /// <summary>
+  /// Says how a moving part opens.
+  /// </summary>
+  /// <param name="part">Part.</param>
+  /// <returns>For example <c>it opens by sliding [0.4, 0, 0]</c>.</returns>
+  private static string MotionOf(ThmMovingPart part)
+  {
+    var ways = new List<string>();
+    if (part.Slide != Vector3.Zero) ways.Add($"sliding {BriefText.Point(part.Slide)}");
+    if (part.OpenAngle != 0f) ways.Add(FormattableString.Invariant($"turning about {part.Axis} by {part.OpenAngle:0.###} degrees (right-handed)"));
+    return ways.Count == 0 ? "it doesn't move" : $"it opens by {string.Join(" and ", ways)}";
   }
 
   /// <summary>
@@ -124,6 +146,24 @@ public static class BriefBuilder
   }
 
   /// <summary>
+  /// Works out where the moving parts of an entity are while closed.
+  /// </summary>
+  /// <param name="asset">Asset.</param>
+  /// <param name="assets">All assets of the catalog.</param>
+  /// <returns>The box of each part that has one.</returns>
+  private static IReadOnlyList<BriefBox> MovingPartsOf(ThmAsset asset, IReadOnlyDictionary<string, ThmAsset> assets)
+  {
+    var boxes = new List<BriefBox>();
+    for (int i = 0; i < asset.MovingParts.Count; i++)
+    {
+      ThmMovingPart part = asset.MovingParts[i];
+      if (assets.FirstOrDefault(entry => IsMovingPart(part, entry.Key)).Value?.Box is { } box)
+        boxes.Add(new BriefBox($"moving part {i + 1}", box.Min + part.Position, box.Max + part.Position));
+    }
+    return boxes;
+  }
+
+  /// <summary>
   /// Says where the pivot is.
   /// </summary>
   /// <param name="key">Key of the asset.</param>
@@ -146,6 +186,7 @@ public static class BriefBuilder
     // Only the threshold of a door is stretched along all axes; the others are strips along an edge.
     EnThmAssetKind.Seam when asset.Stretch == (EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z) => "The lower corner, at the -X end, of the gap below the door. Y = 0 is the middle of the wall.",
     EnThmAssetKind.Seam => "The -X end of the edge that it covers. Y = 0 is the surface on which it lies, Z = 0 is where the two finishes meet.",
+    EnThmAssetKind.EntityPart => "The origin of the box's numbers. A part that turns has its axis there.",
     _ => "The origin of the box's numbers.",
   };
 
@@ -199,6 +240,8 @@ public static class BriefBuilder
       notes.Add(asset.Kind == EnThmAssetKind.Opening
         ? "The glass is a flat pane over the clear area, in the middle of the depth: two faces 4 mm apart, without edges. It ends 1 cm inside the boards, and exactly at the end of the clear area where there is no board."
         : "The glass is a flat pane in the middle of the depth: two faces 4 mm apart, without edges. It ends 1 cm inside the bars around it.");
+    if (asset.MovingParts.Count > 0) notes.Add("Its moving parts are models of their own: leave their place free, also on the way they take.");
+    if (asset.Kind == EnThmAssetKind.EntityPart) notes.Add("The game moves it. Model it closed, with what gets visible when it opens, and nothing that hits its entity on the way.");
     if (asset.Kind == EnThmAssetKind.Opening) notes.Add("The model is never scaled. Its outer edge has to be solid, or a gap to the wall shows.");
     return notes;
   }

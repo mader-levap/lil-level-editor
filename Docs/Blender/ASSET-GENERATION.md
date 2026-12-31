@@ -47,6 +47,7 @@ Read before the first asset:
 | `materialSlots` | Names and order of the slots. Every face belongs to one of them. |
 | `variants` | Other looks: they only replace materials, by slot. So there is one shape for all looks. Worn and broken looks are no variants, see "Wear and degeneration". |
 | `components`, `parts`, `mirror` | Back, lining, leaf and handle of a door, joined openings and mirrored twins are assets of their own. Don't model them into this one. |
+| `movingParts` | The same for what the game may move on an entity, such as the sliding door of a shower: an asset of the kind `EntityPart`, its place while closed, and how it opens. Leave its place free, also on the way it takes. |
 | `light` | Position, color and direction of the light. It isn't part of the model and may be outside of it. What glows, such as a shade, should look as if the light came from it. |
 | `innerBox` | The part of the box that stays out of walls. What lies between it and `box` may disappear in a wall. |
 | `mapCollisions`, `clearance`, `occupancy`, `mount` | Only for placing things in a level. They aren't the size of the model, but `mount` tells which side nobody sees. |
@@ -92,6 +93,32 @@ Only an entry that names a `model`. When it is missing, look at the description 
 - **Glass** in a leaf follows the rule for windows: a flat pane that is part of the model, with the slot `glass`. It is in the middle of the leaf's depth, 1 cm inside the wood on every side. The molding around it is the same on both faces, and both end in the middle of the leaf, inside the pane, so there is no gap. Keep the flat strip beside it wide enough for the plate of the handle (`leaf_glass`, `leaf_bathroom_glass`).
 - **Another leaf for the same door** is an alternative, not another door: a new part in the catalog, named in `alternatives` of the door's component with a `weight`. It needs the same box, hinge and number of variants as the first one, and one more for the mirrored twin, in the same place of its list. `brief` of the door names the alternatives, and `brief` of the part says what it stands for. The same works for every part of an opening, for example handles; with `"alternativeScope": "Unit"` a whole flat gets the same one.
 - Frame, lining and leaf usually have the same material and the same variants. So it has to be a shared one, or they won't match.
+
+## What becomes a component
+
+Most objects are only looked at, and their model is all there is. **An object that does something in the game, or changes while it is played, needs a component**: an entity of its own in the level that holds its models, and a Stride component with its state (`Services/LevelReal/Objects/`). This has nothing to do with `components` in the catalog, which are the parts of a door or window.
+
+Ask of each new asset: does it open, move, switch, give light, or can the player use it? If so, it belongs here:
+
+| Object | Component | What it does | What the asset needs |
+|---|---|---|---|
+| Doors | `LeafComponent`, one for each leaf | Turns the leaf with its handle | Leaf and handle as assets of their own, with the pivot at the hinge. In the catalog both have `moves` and the same `hinge`, `place` and `anchor`; what differs in one of these turns on its own |
+| Windows that open | `LeafComponent`, one for each casement | Turns the casement with its handle | The same |
+| Moving parts of entities; so far the sliding doors of glass showers and the shower cabin | `LeafComponent`, one for each part | Slides the part, turns it, or both at once | The part as an asset of the kind `EntityPart`, and an entry in `movingParts` of its entity, see below |
+| Lamps | `LampComponent` | Holds model and light together. The light gets darker with the damage of the shade | `light` in the catalog, and a `lightThrough` in the material of the shade or glass (see "Lampshades") |
+
+- **The editor makes them from the catalog.** Another door, window or lamp with these entries needs no code.
+- **Not a component:** what never changes, such as frames, linings, thresholds, sills, windows that don't open, and furniture without moving parts. Wear and corruption are no reason either: the material shows them.
+- **Moving parts work for everything that slides or turns**: sliding doors, drawers, doors of cabinets, lids. Only the catalog and the models are needed, no code:
+  - `position` is the pivot of the closed part in the frame of its entity. A part that turns has it on its axis.
+  - `slide` is the way to fully open, a vector in meters: `[0, 0.35, 0]` pulls a drawer to the front. `axis` and `openAngle` turn it, right-handed.
+  - Closed, it has to lie within the box of its entity. Open, it may stick out; nothing checks what is in its way.
+  - Several entities may share a part. It takes the look (variant) of its entity, so it needs as many variants.
+  - Check the whole way, not only its ends: what is on the back of a sliding door has to pass the edge of the pane behind it.
+- **What moves is a model of its own**, with its pivot where it turns or slides from, and modelled closed or at rest. A part that is baked into the model can't be moved later without making the model anew.
+- **Model what gets visible**, such as the edges of a leaf and the inside of a cabinet that opens.
+
+**There will be more kinds.** Doors of cabinets and washing machines, drawers and lids of toilets only need `movingParts`. Taps, light switches, and curtains and blinds need more than that: the finished shower curtains are one piece and don't move. When an asset looks like one of all these, ask the user before modelling whether it should move. A new kind needs a component in the editor, often a new field in the catalog, which is a change of the library, and a line in the table above.
 
 ## Choosing materials
 
@@ -321,7 +348,7 @@ In `Art/AdvPlaceholder/`, below `Models/` unless said otherwise. Most folders al
 | Cloth that is stretched | `props/debug/curtain` |
 | Parts of a door, with the pivot at the hinge | `doors/debug/leaf`, `doors/debug/handle` |
 | All parts of a door, made by one script | `doors/home` in `Art/Home/Models/`, with `Art/Common/door_parts.py` |
-| Sanitary ware, and one thing built for every combination of walls around it | `props/home/shower_*` in `Art/Home/Models/`, with `Art/Common/bath_parts.py` |
+| Sanitary ware with sliding doors as moving parts, and one thing built for every combination of walls around it | `props/home/shower_*` in `Art/Home/Models/`, with `Art/Common/bath_parts.py` |
 | Windows | `windows/debug`; with casement, handle and sill in `Art/Home/Models/windows/home` |
 | Small details of several things on one image: ribs, holes, marks | `Art/Home/Materials/build-fittings-material.py`, with `Art/Common/fittings.py` |
 | Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain`; cloth with and without a pattern: `Art/Home/Materials/build-lamp-materials.py` |
@@ -348,5 +375,7 @@ Take the way of working from these examples, not their style. The style is in th
 - They don't warn about triangles or textures either. If a model really needs more, propose an exception in the `meta` of its asset instead of leaving the warning. When there is no budget, propose a tag that has one. With a `textureSize`, look at the pixels per meter that both print too: a number far from what the size of the model suggests means that it is badly laid out on its image.
 - The picture of `look` and the screenshot from a level were really looked at.
 - No seam shows from where a player looks, also with wear at 0.9.
+- What has a component was tried in a level: doors, windows and moving parts closed, half open and open (`set_leaves`), without cutting into frame, wall or the rest of the entity, and lamps with and without wear.
+- An object that could move or be used, but has no component, was mentioned to the user.
 - `dotnet test LostInLimbo.LevelEditor.AssetGen.Tests` passes.
 - The user was told what was made up because no description said it, which images were left out and why, and which warnings remain.

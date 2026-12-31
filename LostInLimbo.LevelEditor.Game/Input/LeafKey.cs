@@ -6,7 +6,7 @@ using Stride.Input;
 namespace LostInLimbo.LevelEditor.Input;
 
 /// <summary>
-/// The key F: opens and closes the door or window under the pointer. While the mouse turns the camera, the pointer is hidden, and the middle of
+/// The key F: opens and closes the door or window under the pointer, or what else moves there, such as the door of a shower. While the mouse turns the camera, the pointer is hidden, and the middle of
 /// the picture counts instead. Engine-free but for the names of the keys.
 /// </summary>
 public static class LeafKey

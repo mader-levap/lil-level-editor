@@ -49,12 +49,12 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
   /// Whether models are used for an asset. Walls, floors, stairs and ladders are drawn in code.
   /// </summary>
   /// <param name="asset">The asset.</param>
-  /// <returns>True for entities, dressings, doors and windows with their parts, and seams, such as the threshold of a door.</returns>
+  /// <returns>True for entities with their moving parts, dressings, doors and windows with their parts, and seams, such as the threshold of a door.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="asset"/> is null.</exception>
   public static bool IsUsedFor(ThmAsset asset)
   {
     ArgumentNullException.ThrowIfNull(asset);
-    return asset.Kind is EnThmAssetKind.Entity or EnThmAssetKind.Opening or EnThmAssetKind.OpeningPart or EnThmAssetKind.Dressing or EnThmAssetKind.Seam;
+    return asset.Kind is EnThmAssetKind.Entity or EnThmAssetKind.EntityPart or EnThmAssetKind.Opening or EnThmAssetKind.OpeningPart or EnThmAssetKind.Dressing or EnThmAssetKind.Seam;
   }
 
   /// <summary>

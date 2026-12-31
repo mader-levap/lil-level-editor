@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelEditor.Tests.Input;
 public sealed class LeafKeyTests
 {
   /// <summary>Leaf at every point.</summary>
-  private readonly Leaf _leaf = new(1, 1, HingedOpenings.Left);
+  private readonly Leaf _leaf = HingedOpenings.Leaf(1, 1, HingedOpenings.Left);
 
   /// <summary>Points that were asked for.</summary>
   private readonly List<Vector2> _asked = [];

@@ -35,6 +35,13 @@ shader FrostedGlass : IMaterialSurfacePixel, MaterialPixelShadingStream, Positio
     // Level from which the distance is read: soft enough that no outlines show, and still close to the place.
     static const float DistanceLevel = 3.0f;
 
+    // How much nearer than the glass something has to be to count as in front of it, as a share of the distance. Slanted glass itself
+    // is a little nearer a few pixels away.
+    static const float DistanceTolerance = 0.005f;
+
+    // Level up to which things in front of the glass are looked for as far as its blur reaches. A stronger blur hides their outlines anyway.
+    static const float WidestSearch = 2.0f;
+
     // Place on the image of a point in the world.
     float2 PlaceOf(float3 position)
     {
@@ -62,6 +69,28 @@ shader FrostedGlass : IMaterialSurfacePixel, MaterialPixelShadingStream, Positio
                     lerp(BackdropImage.SampleLevel(BackdropSampler, float2(low.x, high.y), level), BackdropImage.SampleLevel(BackdropSampler, high, level), share.x), share.y);
     }
 
+    // Whether something in front of the glass is in the image where it is read. The first level is asked: in the others near and far
+    // things are mixed, and the mixture may seem to be behind the glass.
+    bool IsInFront(float2 place, float level, float distance)
+    {
+        float width, height, levels;
+        BackdropImage.GetDimensions(0, width, height, levels);
+        // As far as SmoothLevel reads: four pixels of the level in each direction.
+        float spacing = exp2(min(level, WidestSearch));
+        float2 first = place * float2(width, height) - 1.5f * spacing;
+        int2 last = int2((int)width - 1, (int)height - 1);
+        float nearest = distance;
+        for (int y = 0; y < 4; y++)
+        {
+            for (int x = 0; x < 4; x++)
+            {
+                int2 at = clamp(int2(floor(first + float2(x, y) * spacing)), int2(0, 0), last);
+                nearest = min(nearest, BackdropImage.Load(int3(at.x, at.y, 0)).a);
+            }
+        }
+        return nearest < distance * (1.0f - DistanceTolerance);
+    }
+
     override void Compute()
     {
         // The color doesn't matter there, and opaque glass would block all light.
@@ -83,6 +112,9 @@ shader FrostedGlass : IMaterialSurfacePixel, MaterialPixelShadingStream, Positio
         float blur = spread * Projection[1][1] * height; // The image is half as high as the screen, and so is the unit of the projection.
         float level = clamp(log2(max(blur, 0.001f) / FirstBlur), 0.0f, levels - 1.0f);
         float2 place = PlaceOf(beyond);
+        // Bent by fine relief, the view would hit a thing in front of the glass at one pixel and miss it at the next, which looks like
+        // noise around the thing. So it goes straight on there.
+        if (IsInFront(place, level, distance)) place = PlaceOf(position);
         float lower = floor(level);
         float3 color = lerp(SmoothLevel(place, lower), SmoothLevel(place, min(lower + 1.0f, levels - 1.0f)), level - lower).rgb;
 

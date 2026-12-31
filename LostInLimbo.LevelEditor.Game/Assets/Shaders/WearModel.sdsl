@@ -9,10 +9,16 @@
 /// </remarks>
 shader WearModel : WearSurface, Transformation, ColorBase, DynamicTextureStream<TEXCOORD0>
 {
-    // One strength for the whole object, which stays when it turns, as doors do.
+    cbuffer PerDraw
+    {
+        // Where the object rests (m, in the level). It stays when the object turns or slides, as doors and drawers do. From RestPlaceFeature.
+        stage float3 RestPlace;
+    }
+
+    // One strength for the whole object.
     override float3 WherePlaced()
     {
-        return World[3].xyz;
+        return RestPlace;
     }
 
     override float2 MarksAt()
@@ -24,7 +30,7 @@ shader WearModel : WearSurface, Transformation, ColorBase, DynamicTextureStream<
     // Another number between 0 and 1 for every place in the level, by centimeters.
     float2 ShiftOfObject()
     {
-        float3 origin = round(World[3].xyz * 100.0f);
+        float3 origin = round(RestPlace * 100.0f);
         return frac(sin(float2(dot(origin, float3(12.9898f, 78.233f, 37.719f)), dot(origin, float3(39.346f, 11.135f, 83.155f)))) * 4375.5453f);
     }
 
