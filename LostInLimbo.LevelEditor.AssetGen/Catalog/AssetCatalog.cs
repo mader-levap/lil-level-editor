@@ -5,6 +5,7 @@ using System.Linq;
 using LostInLimbo.LevelEditor.AssetGen.Repo;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Api.Map;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
@@ -36,19 +37,31 @@ public sealed class AssetCatalog
   /// <summary>Technical facts that hold for all assets; null for none.</summary>
   private readonly ThmCatalogMeta? _meta;
 
+  /// <summary>Name of the file with each asset.</summary>
+  private readonly Dictionary<string, string> _assetFiles = new(StringComparer.OrdinalIgnoreCase);
+
+  /// <summary>Name of the file with each material.</summary>
+  private readonly Dictionary<string, string> _materialFiles = new(StringComparer.OrdinalIgnoreCase);
+
   /// <summary>
   /// Uses the data of a catalog.
   /// </summary>
   /// <param name="theme">Folder of the theme.</param>
   /// <param name="data">Materials and assets.</param>
+  /// <param name="parts">Files from which the data was joined; null when all of it is in the main one.</param>
   /// <exception cref="AssetGenException">Two keys differ only in case.</exception>
-  public AssetCatalog(string theme, ThmAssets data)
+  public AssetCatalog(string theme, ThmAssets data, IReadOnlyList<(string File, ThmAssets Assets)>? parts = null)
   {
     ArgumentException.ThrowIfNullOrWhiteSpace(theme);
     ArgumentNullException.ThrowIfNull(data);
     Theme = theme;
     _general = Text(data.Description);
     _meta = data.Meta;
+    foreach ((string file, ThmAssets assets) in parts ?? [])
+    {
+      foreach (string key in assets.Assets.Keys) _assetFiles[key] = file;
+      foreach (string key in assets.Materials.Keys) _materialFiles[key] = file;
+    }
     try
     {
       _assets = new Dictionary<string, ThmAsset>(data.Assets, StringComparer.OrdinalIgnoreCase);
@@ -62,7 +75,7 @@ public sealed class AssetCatalog
     {
       throw new AssetGenException($"The catalog of {theme} has two keys that differ only in case.", exception);
     }
-    (Models, IReadOnlyList<string> problems) = FindModels();
+    (Models, IReadOnlyList<CatalogProblem> problems) = FindModels();
     SharedMaterials = FindSharedMaterials();
     Problems = [.. problems, .. FindWrongNumbers()];
     Wears =
@@ -89,23 +102,53 @@ public sealed class AssetCatalog
   public IReadOnlyList<(string Name, IReadOnlyList<string> Keys)> Wears { get; }
 
   /// <summary>Models and materials that aren't written like ids, and wrong numbers of materials.</summary>
-  public IReadOnlyList<string> Problems { get; }
+  public IReadOnlyList<CatalogProblem> Problems { get; }
+
+  /// <summary>Name of the file with an asset.</summary>
+  /// <param name="key">Key of the asset, in any case.</param>
+  /// <returns>Name; the main file's when it isn't known.</returns>
+  public string FileOfAsset(string key) => _assetFiles.GetValueOrDefault(key, AssetsParts.MainFile);
+
+  /// <summary>Name of the file with a material.</summary>
+  /// <param name="key">Key of the material, in any case.</param>
+  /// <returns>Name; the main file's when it isn't known.</returns>
+  public string FileOfMaterial(string key) => _materialFiles.GetValueOrDefault(key, AssetsParts.MainFile);
 
   /// <summary>
-  /// Reads the catalog of a theme.
+  /// Reads the catalog of a theme from all its files.
   /// </summary>
   /// <param name="paths">Repository.</param>
   /// <param name="theme">Folder of the theme.</param>
   /// <returns>Catalog.</returns>
-  /// <exception cref="AssetGenException">The file is missing or wrong.</exception>
+  /// <exception cref="AssetGenException">The main file is missing, a file is wrong, or two have the same entry.</exception>
   public static AssetCatalog Read(RepoPaths paths, string theme)
   {
     ArgumentNullException.ThrowIfNull(paths);
     string file = paths.CatalogFile(theme);
     if (!File.Exists(file)) throw new AssetGenException($"There is no catalog \"{theme}\": {paths.Show(file)} is missing.");
+    (string File, ThmAssets Assets)[] parts = [.. paths.CatalogFiles(theme).Select(name => (name, ReadPart(paths, paths.CatalogFile(theme, name))))];
     try
     {
-      return new AssetCatalog(theme, LevelGenSerializer.DeserializeAssets(File.ReadAllText(file)));
+      return new AssetCatalog(theme, AssetsParts.Join(parts), parts);
+    }
+    catch (ArgumentException exception)
+    {
+      throw new AssetGenException($"{paths.Show(Path.GetDirectoryName(file)!)}: {exception.Message}", exception);
+    }
+  }
+
+  /// <summary>
+  /// Reads one file of a catalog.
+  /// </summary>
+  /// <param name="paths">Repository.</param>
+  /// <param name="file">Path of the file.</param>
+  /// <returns>Its content.</returns>
+  /// <exception cref="AssetGenException">The file is wrong.</exception>
+  private static ThmAssets ReadPart(RepoPaths paths, string file)
+  {
+    try
+    {
+      return LevelGenSerializer.DeserializeAssets(File.ReadAllText(file));
     }
     catch (ArgumentException exception)
     {
@@ -161,29 +204,29 @@ public sealed class AssetCatalog
   /// Finds numbers that are wrong, or that differ although the Stride material is the same: only the color can.
   /// </summary>
   /// <returns>Problems.</returns>
-  private IEnumerable<string> FindWrongNumbers()
+  private IEnumerable<CatalogProblem> FindWrongNumbers()
   {
     foreach (string key in _materials.Keys.Order(StringComparer.Ordinal))
-      foreach (string problem in MaterialNumbers.Read(_materials[key]).Problems.Concat(MaterialLight.Read(_materials[key]).Problems)) yield return $"materials/{key}: {problem}";
+      foreach (string problem in MaterialNumbers.Read(_materials[key]).Problems.Concat(MaterialLight.Read(_materials[key]).Problems)) yield return new CatalogProblem(FileOfMaterial(key), $"materials/{key}: {problem}");
     foreach ((AssetLocation location, IReadOnlyList<string> keys) in SharedMaterials)
       if (keys.Select(key => MaterialNumbers.Read(_materials[key]).Numbers).Distinct().Count() > 1)
-        yield return $"{string.Join(", ", keys)} name the same material \"{location.Id}\", but have different numbers for {MaterialNumbers.OpacityParameter}, {MaterialNumbers.RoughnessParameter}, {MaterialNumbers.FrostParameter}, {MaterialNumbers.GlowParameter}, {MaterialNumbers.MetalParameter} or {MaterialNumbers.RepeatParameter}.";
+        yield return new CatalogProblem(FileOfMaterial(keys[0]), $"{string.Join(", ", keys)} name the same material \"{location.Id}\", but have different numbers for {MaterialNumbers.OpacityParameter}, {MaterialNumbers.RoughnessParameter}, {MaterialNumbers.FrostParameter}, {MaterialNumbers.GlowParameter}, {MaterialNumbers.MetalParameter} or {MaterialNumbers.RepeatParameter}.");
   }
 
   /// <summary>
   /// Groups the assets by their model.
   /// </summary>
   /// <returns>Models, and the ones that aren't written like ids.</returns>
-  private (IReadOnlyList<CatalogModel> Models, IReadOnlyList<string> Problems) FindModels()
+  private (IReadOnlyList<CatalogModel> Models, IReadOnlyList<CatalogProblem> Problems) FindModels()
   {
     var models = new SortedDictionary<string, List<AssetBrief>>(StringComparer.Ordinal);
-    var problems = new List<string>();
+    var problems = new List<CatalogProblem>();
     foreach (string key in _assets.Keys.Order(StringComparer.Ordinal))
     {
       if (Text(_assets[key].Model) is not { } id) continue;
       if (!AssetLocation.IsId(id))
       {
-        problems.Add($"assets/{key}: the model \"{id}\" is not written like an id (small letters, digits, \"_\" and \"/\").");
+        problems.Add(new CatalogProblem(FileOfAsset(key), $"assets/{key}: the model \"{id}\" is not written like an id (small letters, digits, \"_\" and \"/\")."));
         continue;
       }
       if (!models.TryGetValue(id, out List<AssetBrief>? users)) models[id] = users = [];
@@ -191,7 +234,7 @@ public sealed class AssetCatalog
     }
     foreach (string key in _materials.Keys.Order(StringComparer.Ordinal))
       if (Shared(_materials[key]) is { } id && !AssetLocation.IsId(id))
-        problems.Add($"materials/{key}: the material \"{id}\" is not written like an id (small letters, digits, \"_\" and \"/\").");
+        problems.Add(new CatalogProblem(FileOfMaterial(key), $"materials/{key}: the material \"{id}\" is not written like an id (small letters, digits, \"_\" and \"/\")."));
 
     var lights = new LightPictureFinder(_data);
     return ([.. models.Select(entry =>

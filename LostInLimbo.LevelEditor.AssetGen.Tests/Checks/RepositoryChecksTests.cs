@@ -636,4 +636,20 @@ public class RepositoryChecksTests
     AssertFound(repo, true, "_assets.json", "different slots");
     AssertFound(repo, true, "chair.glb", "\"wrong\" is no slot");
   }
+
+  /// <summary>When the catalog is split into several files, a problem names the one that has the entry.</summary>
+  [Fact]
+  public void SplitCatalog_ProblemNamesTheFile()
+  {
+    // Arrange: The material in a file of its own.
+    const string part = "_assets-materials.json";
+    using TestRepo repo = Good();
+    repo.SetCatalog(TestCatalogs.Data("Wrong Id",
+      (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")), ("test.other", TestCatalogs.ChairAsset("other"))));
+    repo.SplitMaterials(part);
+
+    // Act, Assert: The material there, the assets in the main file.
+    AssertFound(repo, true, part, "not written like an id");
+    AssertFound(repo, true, RepoPaths.AssetsFile, "different slots");
+  }
 }

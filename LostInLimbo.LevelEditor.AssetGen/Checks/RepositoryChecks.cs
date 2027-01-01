@@ -53,10 +53,10 @@ public sealed class RepositoryChecks
     ArgumentNullException.ThrowIfNull(catalog);
     var checks = new RepositoryChecks(paths, catalog);
     checks.ReadPackage();
-    foreach (string problem in catalog.Problems) checks._findings.Add(Finding.Error(paths.Show(paths.CatalogFile(catalog.Theme)), problem));
+    foreach (CatalogProblem problem in catalog.Problems) checks._findings.Add(Finding.Error(paths.Show(paths.CatalogFile(catalog.Theme, problem.File)), problem.Message));
     foreach ((string wear, IReadOnlyList<string> keys) in catalog.Wears)
       if (!paths.HasWear(wear))
-        checks._findings.Add(Finding.Error(paths.Show(paths.CatalogFile(catalog.Theme)), $"{string.Join(", ", keys)} name(s) the wear \"{wear}\", but the editor has no images for it."));
+        checks._findings.Add(Finding.Error(paths.Show(paths.CatalogFile(catalog.Theme, catalog.FileOfMaterial(keys[0]))), $"{string.Join(", ", keys)} name(s) the wear \"{wear}\", but the editor has no images for it."));
     foreach (CatalogModel model in catalog.Models) checks.CheckModel(model);
     foreach ((AssetLocation material, IReadOnlyList<string> keys) in catalog.SharedMaterials) checks.CheckMaterial(material, keys);
     checks.CheckLeftovers();
@@ -128,9 +128,10 @@ public sealed class RepositoryChecks
   /// <param name="model">Model.</param>
   private void CheckModel(CatalogModel model)
   {
-    foreach (string problem in model.Problems) Error(_paths.CatalogFile(_catalog.Theme), problem);
+    string catalogFile = _paths.CatalogFile(_catalog.Theme, _catalog.FileOfAsset(model.Main.Key));
+    foreach (string problem in model.Problems) Error(catalogFile, problem);
     if (_catalog.HasTriangleBudgets && model.Main.TriangleLimit == null)
-      Warning(_paths.CatalogFile(_catalog.Theme), $"The model \"{model.Location.Id}\" has no triangle budget. {string.Join(", ", model.Assets.Select(asset => asset.Key))} need(s) a tag from \"triangleBudget\", or \"triangles\" in \"meta\".");
+      Warning(catalogFile, $"The model \"{model.Location.Id}\" has no triangle budget. {string.Join(", ", model.Assets.Select(asset => asset.Key))} need(s) a tag from \"triangleBudget\", or \"triangles\" in \"meta\".");
     string file = _paths.GlbFile(model.Location);
     if (!File.Exists(file))
     {

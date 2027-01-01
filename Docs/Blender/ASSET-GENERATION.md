@@ -1,6 +1,6 @@
 # Asset generation
 
-How to get from an entry of `_assets.json` to a finished 3D model with textures.
+How to get from an entry of the theme catalog to a finished 3D model with textures.
 
 **The catalog is the contract.** Size, pivot, front and material slots come from it. Where a model differs, the model is wrong. Finished example for everything below: the theme `AdvPlaceholder`.
 
@@ -17,13 +17,14 @@ Read before the first asset:
 
 | What | Where |
 |---|---|
-| Catalog | `LostInLimbo.LevelEditor.Game/Resources/Game/<theme>/Catalog/_assets.json` |
+| Catalog | `LostInLimbo.LevelEditor.Game/Resources/Game/<theme>/Catalog/_assets.json`, and `_assets-<name>.json` beside it when it is split |
 | Blender file, the source of the model | `Art/<theme>/Models/<model id>/<name>.blend` |
 | Exported model and its own images | `LostInLimbo.LevelEditor.Game/Resources/Game/<theme>/Models/<model id>/` |
 | Images of shared materials | `LostInLimbo.LevelEditor.Game/Resources/Game/<theme>/Materials/<material id>/` |
 | Stride assets of both | the same paths, with `Assets/` instead of `Resources/` |
 
 - **The catalog of `Home` is a copy.** Change it in `../lil-level-gen/Catalog/Home/`, then copy it as described in "Theme catalog" of `README.md`. Tell the user, since that is another repository. The catalog of `AdvPlaceholder` is edited in place.
+- **Which file of a split catalog:** in `Home`, materials and assets that many themes can use go into `_assets-common.json` with a key that begins with `shared.`, those only for homes into `_assets-home.json`. Search all files for a key before adding it: one that is in two files is an error.
 - **Only sources in `Art/` are in Git:** `.blend`, `.py`, `.js` and `.svg`. Everything else there is ignored, such as the pictures of `look` and the `.blend1` backups, so nothing that can't be made again may be only there. Another kind of source needs a line in `.gitignore`.
 
 ## Reading an entry

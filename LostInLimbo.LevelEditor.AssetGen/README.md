@@ -25,7 +25,7 @@ The exit code is 0 without errors, 1 with errors and 2 for a wrong call.
 
 ## A new model
 
-1. Set `model` of the asset in `_assets.json`, for example `"model": "props/debug/chair"`.
+1. Set `model` of the asset in the catalog (`_assets.json`, or the file `_assets-<name>.json` that has the asset), for example `"model": "props/debug/chair"`.
 2. `new debug.ent.chair`
 3. Model it in the collection `Model`, inside the box of the guides, and save.
 4. `export props/debug/chair`

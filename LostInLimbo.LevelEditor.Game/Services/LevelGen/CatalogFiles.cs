@@ -19,8 +19,10 @@ namespace LostInLimbo.LevelEditor.Services.LevelGen;
 /// </summary>
 /// <remarks>
 /// The Game project copies <c>Resources/Game/&lt;folder&gt;/Catalog/*.json</c> to the output folder (<see cref="ContentFolderOf"/>),
-/// one folder for each catalog of <see cref="ThemeCatalogs"/>. The files are <see cref="AssetsFile"/>, <see cref="DegenerationFile"/>
-/// and one file per theme, named after its key, in the format of the library's <see cref="LevelGenSerializer"/>. Only files of themes have names without <see cref="SharedPrefix"/>.
+/// one folder for each catalog of <see cref="ThemeCatalogs"/>. The files are <see cref="AssetsFile"/>, any number of files
+/// <c>_assets-&lt;name&gt;.json</c> that are joined with it (<see cref="AssetsParts"/>), <see cref="DegenerationFile"/> and one file per
+/// theme, named after its key, in the format of the library's <see cref="LevelGenSerializer"/>. Only files of themes have names without
+/// <see cref="SharedPrefix"/>.
 /// </remarks>
 public static class CatalogFiles
 {
@@ -33,8 +35,8 @@ public static class CatalogFiles
   /// <summary>Beginning of the names of all files that are not themes, but shared by them.</summary>
   public const string SharedPrefix = "_";
 
-  /// <summary>File of the boundary types, materials and assets.</summary>
-  public const string AssetsFile = SharedPrefix + "assets.json";
+  /// <summary>File of the id, boundary types, materials and assets, as far as they are in no other file.</summary>
+  public const string AssetsFile = AssetsParts.MainFile;
 
   /// <summary>File of the degeneration data.</summary>
   public const string DegenerationFile = SharedPrefix + "degeneration.json";
@@ -96,14 +98,14 @@ public static class CatalogFiles
     }
 
     var problems = new List<string>();
-    ThmAssets? assets = Read(folder, AssetsFile, LevelGenSerializer.DeserializeAssets, problems);
+    ThmAssets? assets = ReadAssets(folder, files, problems);
     ThmDegeneration? degeneration = Read(folder, DegenerationFile, LevelGenSerializer.DeserializeDegeneration, problems);
     // A missing id is reported by the library's checks.
     if (assets is { Id.Length: > 0 } && !string.Equals(assets.Id, id, StringComparison.OrdinalIgnoreCase))
       problems.Add($"{AssetsFile}: The catalog's id is \"{assets.Id}\", but it must be \"{id}\".");
     // Probably a misspelled name; ignored, it would only seem to be used.
-    foreach (string file in files.Where(file => IsShared(file) && !IsFile(file, AssetsFile) && !IsFile(file, DegenerationFile)))
-      problems.Add($"{file}: Unknown file. With \"{SharedPrefix}\" begin only {AssetsFile} and {DegenerationFile}; the file of a theme has the name of its key.");
+    foreach (string file in files.Where(file => IsShared(file) && !AssetsParts.IsPart(file) && !IsFile(file, DegenerationFile)))
+      problems.Add($"{file}: Unknown file. With \"{SharedPrefix}\" begin only {AssetsFile}, _assets-<name>.json and {DegenerationFile}; the file of a theme has the name of its key.");
 
     string[] themeFiles = files.Where(file => !IsShared(file)).ToArray();
     var themes = new List<ThmTheme>();
@@ -119,6 +121,32 @@ public static class CatalogFiles
     // With a part missing, everything that refers to it would be reported as well.
     if (assets == null || degeneration == null || themes.Count < themeFiles.Length) return LoadedCatalog.Unusable(problems);
     return Check(assets, degeneration, themes, problems);
+  }
+
+  /// <summary>
+  /// Reads all files with assets and joins them.
+  /// </summary>
+  /// <param name="folder">Folder of the files.</param>
+  /// <param name="files">Names of all files in it.</param>
+  /// <param name="problems">Gets the problems of each file, and what two files have.</param>
+  /// <returns>Assets; null when there is a problem.</returns>
+  private static ThmAssets? ReadAssets(string folder, IReadOnlyList<string> files, List<string> problems)
+  {
+    // The main file is read even when it is missing, so that this is told.
+    string[] names = [AssetsFile, .. files.Where(file => AssetsParts.IsPart(file) && !IsFile(file, AssetsFile))];
+    var parts = new List<(string File, ThmAssets Assets)>();
+    foreach (string name in names)
+      if (Read(folder, name, LevelGenSerializer.DeserializeAssets, problems) is { } part) parts.Add((name, part));
+    if (parts.Count < names.Length) return null;
+    try
+    {
+      return AssetsParts.Join(parts);
+    }
+    catch (ArgumentException exception)
+    {
+      problems.Add(MessageOf(exception));
+      return null;
+    }
   }
 
   /// <summary>

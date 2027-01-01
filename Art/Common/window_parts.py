@@ -345,9 +345,23 @@ def show(material, catalog, theme, key):
 
 
 def load(theme, model_id):
-    """The catalog, and the first asset that uses the model."""
-    with open(os.path.join(GAME, theme, 'Catalog/_assets.json'), encoding='utf-8') as file:
-        catalog = json.load(file)
+    """The catalog, joined from all its files, and the first asset that uses the model."""
+    folder = os.path.join(GAME, theme, 'Catalog')
+    catalog = {}
+    for name in sorted(os.listdir(folder)):
+        if name != '_assets.json' and not (name.startswith('_assets-') and name.endswith('.json')):
+            continue
+        with open(os.path.join(folder, name), encoding='utf-8') as file:
+            part = json.load(file)
+        for field, value in part.items():
+            if isinstance(value, dict) and field != 'meta':
+                table = catalog.setdefault(field, {})
+                twice = table.keys() & value.keys()
+                assert not twice, f'{name}: {field} {sorted(twice)} is in another file too'
+                table.update(value)
+            else:
+                assert field == 'catalogVersion' or field not in catalog, f'{name}: {field} is in another file too'
+                catalog[field] = value
     return (catalog, *next((k, a) for k, a in catalog['assets'].items() if a.get('model') == model_id))
 
 

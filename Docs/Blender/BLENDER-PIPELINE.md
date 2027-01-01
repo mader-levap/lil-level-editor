@@ -17,11 +17,11 @@ We will make two kinds of assets:
 - **Placeholders** for testing and debugging (catalog `placeholder`). So a model is good enough when it is recognizable, fits the catalog and is cheap to make; polish isn't worth the time.
 - **Actual assets**. The final game gets a catalog and a realizer of its own.
 
-`_assets.json` contains `description` fields that describe both general style and details about particular assets.
+The theme catalog (`_assets.json` and the files `_assets-<name>.json` beside it) contains `description` fields that describe both general style and details about particular assets.
 
 ## Descriptions
 
-`_assets.json` says in words what numbers can't, in the field `description`: once for everything (style, level of detail, texture
+The catalog says in words what numbers can't, in the field `description`: once for everything (style, level of detail, texture
 sizes), and for each asset and material. References are links or paths from the root of the repository.
 
 - A description may be missing or empty. Then Claude works out the look from the key, box, slots and general description.

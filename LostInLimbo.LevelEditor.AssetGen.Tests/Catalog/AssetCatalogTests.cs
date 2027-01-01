@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using LostInLimbo.LevelEditor.AssetGen.Catalog;
+using LostInLimbo.LevelEditor.AssetGen.Repo;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Tests.Catalog;
@@ -10,6 +11,9 @@ namespace LostInLimbo.LevelEditor.AssetGen.Tests.Catalog;
 /// </summary>
 public class AssetCatalogTests
 {
+  /// <summary>A second file with materials and assets.</summary>
+  private const string PartFile = "_assets-materials.json";
+
   /// <summary>The brief has everything about an asset, found in any case.</summary>
   [Fact]
   public void Brief_HasEverything()
@@ -131,7 +135,7 @@ public class AssetCatalogTests
 
       // Assert
       if (isRight) Assert.Empty(catalog.Problems);
-      else Assert.Contains($"the {parameter} \"{text}\"", Assert.Single(catalog.Problems));
+      else Assert.Contains($"the {parameter} \"{text}\"", Assert.Single(catalog.Problems).Message);
     }
   }
 
@@ -152,7 +156,7 @@ public class AssetCatalogTests
     // Assert
     Assert.Equal(repeat, Assert.Single(catalog.Brief(TestCatalogs.Chair).Slots).Numbers.Repeat);
     if (problem == null) Assert.Empty(catalog.Problems);
-    else Assert.Contains(problem, Assert.Single(catalog.Problems));
+    else Assert.Contains(problem, Assert.Single(catalog.Problems).Message);
   }
 
   /// <summary>Frost has to be a number from 0 to 1, and only makes sense for something transparent.</summary>
@@ -175,7 +179,7 @@ public class AssetCatalogTests
 
     // Assert
     if (problem == null) Assert.Empty(catalog.Problems);
-    else Assert.Contains(problem, Assert.Single(catalog.Problems));
+    else Assert.Contains(problem, Assert.Single(catalog.Problems).Message);
   }
 
   /// <summary>Something transparent may glow in its own color, like cloth around a lamp, but not when it also blurs: both need the same place in a material.</summary>
@@ -196,7 +200,7 @@ public class AssetCatalogTests
 
     // Assert
     if (problem == null) Assert.Empty(catalog.Problems);
-    else Assert.Contains(problem, Assert.Single(catalog.Problems));
+    else Assert.Contains(problem, Assert.Single(catalog.Problems).Message);
   }
 
   /// <summary>Materials with the same Stride material can only differ in color.</summary>
@@ -221,7 +225,48 @@ public class AssetCatalogTests
     // Assert
     Assert.Empty(same.Problems);
     Assert.Equal(new MaterialNumbers(0.3f, null), same.NumbersOf(TestRepo.Wood));
-    Assert.StartsWith("test.other, test.wood name the same material", Assert.Single(different.Problems));
+    Assert.StartsWith("test.other, test.wood name the same material", Assert.Single(different.Problems).Message);
+  }
+
+  /// <summary>A catalog in several files is like one in a single file, and remembers which file has an entry.</summary>
+  [Fact]
+  public void Read_SeveralFiles_AreJoined()
+  {
+    // Arrange: The materials in a second file.
+    using var repo = new TestRepo();
+    AssetBrief whole = repo.Catalog().Brief(TestCatalogs.Chair);
+    repo.SplitMaterials(PartFile);
+
+    // Act
+    AssetCatalog catalog = repo.Catalog();
+
+    // Assert: The same brief, which has the materials; and the files, whatever the case of a key.
+    Assert.Equal(BriefJson.Write(whole), BriefJson.Write(catalog.Brief(TestCatalogs.Chair)));
+    Assert.Equal(RepoPaths.AssetsFile, catalog.FileOfAsset(TestCatalogs.Chair.ToUpperInvariant()));
+    Assert.Equal(PartFile, catalog.FileOfMaterial("TEST.wood"));
+    Assert.Equal([TestCatalogs.Theme], repo.Paths.Themes());
+  }
+
+  /// <summary>An entry in two files is refused with both, a broken file with its path, and only the main one must be there.</summary>
+  [Fact]
+  public void Read_WrongParts_AreRefused()
+  {
+    // Arrange
+    using var repo = new TestRepo();
+    string main = repo.Paths.CatalogFile(TestCatalogs.Theme), part = repo.Paths.CatalogFile(TestCatalogs.Theme, PartFile);
+
+    // Act
+    File.Copy(main, part);
+    string twice = Assert.Throws<AssetGenException>(repo.Catalog).Message;
+    File.WriteAllText(part, "{ nonsense");
+    string broken = Assert.Throws<AssetGenException>(repo.Catalog).Message;
+    File.Move(main, part, overwrite: true);
+    string missing = Assert.Throws<AssetGenException>(repo.Catalog).Message;
+
+    // Assert
+    Assert.Contains($"{TestCatalogs.Chair} is in {PartFile} and in {RepoPaths.AssetsFile}", twice);
+    Assert.Contains($"{PartFile}: ", broken);
+    Assert.Contains($"{RepoPaths.AssetsFile} is missing", missing);
   }
 
   /// <summary>A missing or broken file is refused with its path.</summary>

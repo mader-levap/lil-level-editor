@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using LostInLimbo.LevelGen.Api.Theme;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Repo;
 
@@ -35,8 +36,8 @@ public sealed class RepoPaths
   /// <summary>Ends of the names of a pattern's roughness, ambient occlusion, specular and metalness images.</summary>
   private static readonly string[] PatternValueEndings = ["_R", "_AO", "_S", "_M"];
 
-  /// <summary>File of the materials and assets of a catalog.</summary>
-  public const string AssetsFile = "_assets.json";
+  /// <summary>File that every catalog has. Others beside it may have materials and assets too (<see cref="CatalogFiles"/>).</summary>
+  public const string AssetsFile = AssetsParts.MainFile;
 
   /// <summary>End of the name of a color texture, without extension.</summary>
   public const string ColorEnding = "_color";
@@ -143,10 +144,23 @@ public sealed class RepoPaths
       .Order(StringComparer.Ordinal)
       .ToArray();
 
-  /// <summary>File of a theme's materials and assets.</summary>
+  /// <summary>A file with materials and assets of a theme.</summary>
   /// <param name="theme">Folder of the theme.</param>
+  /// <param name="file">Name of the file.</param>
   /// <returns>Path.</returns>
-  public string CatalogFile(string theme) => Path.Combine(ResourcesRoot, theme, CatalogFolder, AssetsFile);
+  public string CatalogFile(string theme, string file = AssetsFile) => Path.Combine(ResourcesRoot, theme, CatalogFolder, file);
+
+  /// <summary>
+  /// Finds all files with materials and assets of a theme.
+  /// </summary>
+  /// <param name="theme">Folder of the theme, which has a catalog.</param>
+  /// <returns>Names, sorted.</returns>
+  public IReadOnlyList<string> CatalogFiles(string theme) =>
+    Directory.EnumerateFiles(Path.Combine(ResourcesRoot, theme, CatalogFolder))
+      .Select(path => Path.GetFileName(path))
+      .Where(AssetsParts.IsPart)
+      .Order(StringComparer.OrdinalIgnoreCase)
+      .ToArray();
 
   /// <summary>
   /// Whether the editor has images for a way to wear out.

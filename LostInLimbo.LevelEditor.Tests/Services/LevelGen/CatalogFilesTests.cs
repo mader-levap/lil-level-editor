@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelGen;
@@ -140,6 +141,87 @@ public sealed class CatalogFilesTests : IDisposable
 
     // Act + Assert
     Assert.Equal($"{file}: The file is missing.", Assert.Single(Problems()));
+  }
+
+  /// <summary>A second file with assets.</summary>
+  private const string PartFile = "_assets-materials.json";
+
+  /// <summary>
+  /// Moves the materials to a file of their own.
+  /// </summary>
+  /// <param name="file">File name.</param>
+  private void SplitMaterials(string file)
+  {
+    Write(file, LevelGenSerializer.SerializeAssets(new ThmAssets { Materials = _catalog.Assets.Materials }));
+    Write(CatalogFiles.AssetsFile, LevelGenSerializer.SerializeAssets(_catalog.Assets with { Materials = new Dictionary<string, ThmMaterial>() }));
+  }
+
+  /// <summary>
+  /// Assets in several files give the same catalog as in one.
+  /// </summary>
+  [Fact]
+  public void Load_AssetsInTwoFiles_SameCatalog()
+  {
+    // Arrange
+    SplitMaterials(PartFile);
+
+    // Act
+    LoadedCatalog loaded = CatalogFiles.Load(_folder, ThemeCatalogs.PlaceholderId);
+
+    // Assert
+    Assert.Empty(loaded.Problems);
+    Assert.True(CatalogContent.AreEqual(_catalog, loaded.Catalog), "The files must give the same catalog.");
+  }
+
+  /// <summary>
+  /// An entry that two files have is refused, not overwritten.
+  /// </summary>
+  [Fact]
+  public void Load_EntryInTwoFiles_NamesBoth()
+  {
+    // Arrange: One material is in the main file as well.
+    SplitMaterials(PartFile);
+    KeyValuePair<string, ThmMaterial> copy = _catalog.Assets.Materials.First();
+    Write(CatalogFiles.AssetsFile, LevelGenSerializer.SerializeAssets(_catalog.Assets with { Materials = new Dictionary<string, ThmMaterial>([copy]) }));
+
+    // Act
+    string problem = Assert.Single(Problems());
+
+    // Assert
+    Assert.StartsWith($"materials/{copy.Key} is in {CatalogFiles.AssetsFile} and in {PartFile}", problem);
+    Assert.DoesNotContain("Parameter", problem);
+  }
+
+  /// <summary>
+  /// Problems of all files with assets are listed at once, each with its file and line. The main file must be there.
+  /// </summary>
+  [Fact]
+  public void Load_SeveralWrongParts_All()
+  {
+    // Arrange: The main file is missing, and the other one is broken in its second line.
+    File.Delete(Path.Combine(_folder, CatalogFiles.AssetsFile));
+    Write(PartFile, "{\n  oops\n}");
+
+    // Act
+    IReadOnlyList<string> problems = Problems();
+
+    // Assert
+    Assert.Equal(2, problems.Count);
+    Assert.Equal($"{CatalogFiles.AssetsFile}: The file is missing.", problems[0]);
+    Assert.StartsWith($"{PartFile}, line 2: ", problems[1]);
+  }
+
+  /// <summary>
+  /// A file whose name is nearly that of one with assets is reported, not ignored.
+  /// </summary>
+  [Fact]
+  public void Load_MisspelledPart_Named()
+  {
+    // Arrange
+    SplitMaterials("_asset-materials.json");
+
+    // Act + Assert
+    Assert.Contains(Problems(), problem => problem.StartsWith("_asset-materials.json: Unknown file."));
   }
 
   /// <summary>

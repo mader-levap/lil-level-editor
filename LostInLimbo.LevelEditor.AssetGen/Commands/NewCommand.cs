@@ -36,7 +36,7 @@ public sealed class NewCommand : ICommand
   {
     AssetCatalog catalog = context.Catalog();
     AssetBrief brief = catalog.Brief(line.Arguments[0]);
-    if (brief.Model == null) throw new AssetGenException($"{brief.Key} names no model. Set \"model\" in {context.Paths.Show(context.Paths.CatalogFile(catalog.Theme))} first.");
+    if (brief.Model == null) throw new AssetGenException($"{brief.Key} names no model. Set \"model\" in {context.Paths.Show(context.Paths.CatalogFile(catalog.Theme, catalog.FileOfAsset(brief.Key)))} first.");
     if (brief.Bounds == null) throw new AssetGenException($"{brief.Key} can't have a model: {string.Join(" ", brief.Notes)}");
     var location = new AssetLocation(catalog.Theme, EnAssetGroup.Models, brief.Model);
     string file = context.Paths.BlendFile(location);

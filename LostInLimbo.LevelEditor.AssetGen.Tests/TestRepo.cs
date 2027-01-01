@@ -64,6 +64,17 @@ internal sealed class TestRepo : IDisposable
   public void SetCatalog(ThmAssets data) => Write(Paths.CatalogFile(TestCatalogs.Theme), System.Text.Encoding.UTF8.GetBytes(LevelGenSerializer.SerializeAssets(data)));
 
   /// <summary>
+  /// Moves the materials of the catalog to a file of their own.
+  /// </summary>
+  /// <param name="file">Name of the file.</param>
+  public void SplitMaterials(string file)
+  {
+    ThmAssets data = LevelGenSerializer.DeserializeAssets(File.ReadAllText(Paths.CatalogFile(TestCatalogs.Theme)));
+    Write(Paths.CatalogFile(TestCatalogs.Theme, file), System.Text.Encoding.UTF8.GetBytes(LevelGenSerializer.SerializeAssets(new ThmAssets { Materials = data.Materials })));
+    SetCatalog(data with { Materials = new Dictionary<string, ThmMaterial>() });
+  }
+
+  /// <summary>
   /// Reads the catalog.
   /// </summary>
   /// <returns>Catalog.</returns>

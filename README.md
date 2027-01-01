@@ -74,13 +74,23 @@ What new levels are made of (boundary types, materials, assets and themes) is sa
 
 Each catalog is a folder of JSON files, `LostInLimbo.LevelEditor.Game/Resources/Game/<folder>/Catalog/`:
 
-- `_assets.json`: the catalog's `id`, boundary types, materials and assets.
+- `_assets.json`: the catalog's `id`, boundary types, materials and assets. Every catalog has this file.
+- `_assets-<name>.json`, any number of them: more of the same, so that no file gets too long (see below).
 - `_degeneration.json`: what degeneration does to every theme.
 - One file per theme, named after its key, such as `debug.json` or `home.json`.
 
-Only files that themes share begin with `_`, so every other file is a theme.
+Only files that themes share begin with `_`, so every other file is a theme. Any other name with `_` is an error, because it is probably misspelled.
 
-`_assets.json` also describes how things look, for whoever makes the models and textures (see `Docs/Blender/BLENDER-PIPELINE.md`). The texts are in the field `description`:
+**Splitting `_assets.json`** only makes editing easier: all its files have the same format, every field in them may be left out, and the result is as if they were one file. Entries may refer to entries of other files, and may be moved between them freely. Nothing is ever overwritten: a key that is in two files is an error, and so are two files with `id`, `description` or `meta`. A new file needs no code. "Home" has these:
+
+| File | What is in it |
+|---|---|
+| `_assets.json` | `catalogVersion`, `id` and `description` |
+| `_assets-helpers.json` | `meta`, `boundaryTypes` and `colorSets` |
+| `_assets-common.json` | Materials and assets for many themes: markers and basic materials, such as glass, chrome and ceramic. Their keys begin with `shared.`, those of graph markers with `debug.` |
+| `_assets-home.json` | Materials and assets of the theme `home` |
+
+The catalog also describes how things look, for whoever makes the models and textures (see `Docs/Blender/BLENDER-PIPELINE.md`). The texts are in the field `description`:
 
 - below `id`: what holds for everything, such as style, level of detail and texture sizes;
 - in every material and asset: what it looks like. It may name references, as a link or as a path from the root of this repository.
@@ -94,6 +104,8 @@ The id is saved in every level made from the catalog. It says which realizers ca
 ```bash
 cp ../lil-level-gen/Catalog/Home/*.json LostInLimbo.LevelEditor.Game/Resources/Game/Home/Catalog/
 ```
+
+After renaming or removing a file there, delete the old one here too: the command doesn't, and its entries would then be in two files.
 
 The copy must fit the version of the library that the editor uses: a newer catalog may hold fields which that version doesn't know.
 

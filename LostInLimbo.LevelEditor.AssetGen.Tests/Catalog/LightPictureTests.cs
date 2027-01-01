@@ -68,7 +68,7 @@ public class LightPictureTests
     Assert.Empty(new AssetCatalog(TestCatalogs.Theme, data).Problems);
 
     // Act + Assert
-    Assert.Contains(name, Assert.Single(new AssetCatalog(TestCatalogs.Theme, data.With((name, value))).Problems));
+    Assert.Contains(name, Assert.Single(new AssetCatalog(TestCatalogs.Theme, data.With((name, value))).Problems).Message);
   }
 
   /// <summary>
