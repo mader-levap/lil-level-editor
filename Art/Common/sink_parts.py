@@ -7,8 +7,8 @@ Usage, from the root of the editor repository, with the theme and the ids of the
   blender --background --factory-startup --python-exit-code 1 --python Art/Common/sink_parts.py -- Home props/home/sink props/home/bidet
 Then export each: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- export props/home/sink --catalog Home
 
-Ceramic is made with bowl of toilet_parts.py: one image lies on the whole basin and runs on over the rim down to its lower edge, and another one goes around
-what is below and meets itself. Bidets have the foot, the rim and the tiled box of the toilets, so that both match.
+Ceramic is made with bowl of toilet_parts.py: one image lies on the whole basin and runs on over the rim down to its lower edge, or to the lower part of the
+bulge where that edge is seen, and another one goes around what is below and meets itself. Bidets have the foot, the rim and the tiled box of the toilets, so that both match.
 Images of taps begin and end at the back or below. Their marks and the covers over drains are on the images of shared materials (fittings.py).
 The doors of the cabinet are models of their own, as the game moves them, with their pivot at the hinge, in front. Open by 85 degrees, door and knob stay within
 the width of the cabinet, so a wall beside it is not in the way.
@@ -57,22 +57,29 @@ def slab(half, back, front, corners, z, mark=NONE, parts=(6, 7), stops=(), at=()
 class Sink(Toilet):
     """A mesh with slots, which can also have boards."""
 
-    def board(self, slot, low, high, axis, seam):
+    def board(self, slot, low, high, axis, seam, lay=None):
         """A board with closed ends and slightly broken edges. low, high = opposite corners of its box; axis = along which its grain runs. seam = the side, as
-        a direction, near which the image begins and ends. Its faces are cut near the edges, so that wear begins only there."""
+        a direction, near which the image begins and ends. Its faces are cut near the edges, so that wear begins only there.
+        lay = gives the place on the image for a point and the side of the board it is on, as the normal of that side, so that the image can go on from board
+        to board. It may use only coordinates that change along that side, as it is also asked for places on the bevel next to it. Without it, each board has an
+        image of its own."""
         self.slot = slot
         low, high = Vector(low), Vector(high)
         one, two = [i for i in range(3) if i != axis]
         along = Vector([float(i == axis) for i in range(3)])
         (a0, a1), (b0, b1), c = (low[one], high[one]), (low[two], high[two]), BEVEL
         sides = [((a0 + c, b0), (a1 - c, b0)), ((a1, b0 + c), (a1, b1 - c)), ((a1 - c, b1), (a0 + c, b1)), ((a0, b1 - c), (a0, b0 + c))]
-        outline = []
-        for p, q in sides:
+        outline, flats = [], []
+        for number, (p, q) in enumerate(sides):
+            first = len(outline)
             outline.append((p, 1))
             length = math.dist(p, q)
             if length > 3 * MARK_REACH:
                 outline += [(tuple(a + (b - a) * s / length for a, b in zip(p, q)), 0) for s in (MARK_REACH, length - MARK_REACH)]
             outline.append((q, 1))
+            outward = [0., 0., 0.]
+            outward[(two, one)[number % 2]] = (-1., 1., 1., -1.)[number]
+            flats += [Vector(outward)] * (len(outline) - first)
 
         def at(place, end):
             p = [0, 0, 0]
@@ -81,14 +88,32 @@ class Sink(Toilet):
 
         middle = (low + high) / 2
         first = max((n for n, (_, mark) in enumerate(outline) if mark), key=lambda n: (at(outline[n][0], middle[axis]) - middle).dot(seam))
-        outline = outline[first:] + outline[:first + 1]
+        outline, flats = outline[first:] + outline[:first + 1], flats[first:] + flats[:first + 1]
         ends = [low[axis], low[axis] + MARK_REACH, high[axis] - MARK_REACH, high[axis]]
         rows = [[at(p, end) for end in ends] for p, _ in outline]
         marks = [[EDGE, EDGE if mark else NONE, EDGE if mark else NONE, EDGE] for _, mark in outline]
         normals = [(q[0] - p[0]).cross(along).normalized() * (-1 if axis == 1 else 1) for p, q in zip(rows, rows[1:])]
+        begin = len(self.uvs)
         self.strip(rows, normals, along, (low[0] * 1.3 + low[1] * 2.1 + low[2] * .7, low[0] * .6 + low[1] * 1.7), marks)
+        if lay:
+            def place(i, row, end):
+                """Each corner belongs to the flat side on which its row lies. Where the image ends at an edge, it goes on over the bevel from the side before."""
+                here, before = (Vector((*lay(rows[row][end], flats[n]), 0)) for n in (row, i))
+                return tuple((here if (here - before).length < 4 * BEVEL else before)[:2])
+            # The strip has made the faces row by row.
+            corners = [(i, j) for i in range(len(normals)) for k in range(len(ends) - 1) for j in self.corners_of(rows, i, k, normals[i])]
+            assert len(corners) == len(self.uvs) - begin
+            self.uvs[begin:] = [place(i, *corner) for i, corner in corners]
         for end, outward in ((low[axis], -along), (high[axis], along)):
             self.add([at(p, end) for p, _ in outline[:-1]], outward, X if axis else Y, (0, 0), marks=[EDGE] * (len(outline) - 1))
+
+    @staticmethod
+    def corners_of(rows, i, k, normal):
+        """The corners of face k between rows i and i + 1, as (row, place in it), in the order in which add stores them."""
+        corners = [(i, k), (i, k + 1), (i + 1, k + 1), (i + 1, k)]
+        points = [rows[row][place] for row, place in corners]
+        turn = sum((a.cross(b) for a, b in zip(points, points[1:] + points[:1])), Vector())
+        return corners[::-1] if turn.dot(normal) < 0 else corners
 
 
 def drain(shape, x, y, z):
@@ -148,7 +173,7 @@ def pillar(shape, at, reach, number, has_cross):
     foot(shape, at, .019)
     shape.lathe('tap', [(0, .004, NONE), (.0135, .004, CORNER), (.0125, .05, CORNER), (.016, .054, EDGE), (.016, .061, EDGE), (.008, .066, CORNER), (.007, .08, NONE), (0, .08, NONE)], 14, at, seam=-Y)
     place = lambda y, z: at + Y * y + Z * z
-    outlet(shape, [place(.006, .03), *bend([place(reach * .45, .037), place(reach * .8, .042), place(reach, .04), place(reach, .016)], 4)], .0085)
+    outlet(shape, [place(.006, .03), *bend([place(reach * .45, .037), place(reach * .8, .042), place(reach, .04), place(reach, .016)], 4 if has_cross else 5)], .0085)
     if has_cross:
         for way in (X, Y):
             arm(shape, at + Z * .079, way)
@@ -178,13 +203,43 @@ def sink(shape, low, high):
     outside = [slab(.07, -.13, .06, (.03, .063), .655, CORNER), slab(.125, -.18, .1, (.03, .09), .67), slab(.19, -.208, .145, (.025, .1), .7), ring(.05, .735), ring(.018, .768), ring(.004, .792), ring(0, .812),
                ring(0, TOP - .009), ring(.0015, TOP - .003, EDGE), ring(.006, TOP, EDGE), ring(.014, TOP)]
     inside = [hollow(1.04, TOP), hollow(1, TOP - .0008, EDGE), hollow(.975, TOP - .005, EDGE), hollow(.945, TOP - .018), hollow(.89, TOP - .05), hollow(.77, TOP - .087), hollow(.55, TOP - .113), hollow(.3, TOP - .124), hollow(.15, TOP - .1265)]
-    shape.bowl('body', outside + inside, 5, even=EVEN)
+    shape.bowl('body', outside + inside, 3, even=EVEN, fits=True)  # the images meet low on the bulge, not at the rim, where it would be in plain view
     foot_ring = lambda half, back, front, z, mark=NONE: slab(half, back, front, (.025, half * .9), z, mark)
     pedestal(shape, [foot_ring(.108, -.19, .055, 0, CORNER), foot_ring(.11, -.192, .057, .004, EDGE), foot_ring(.11, -.192, .057, .03), foot_ring(.098, -.184, .042, .07), foot_ring(.084, -.176, .025, .2),
                      foot_ring(.078, -.172, .018, .38), foot_ring(.082, -.174, .024, .53), foot_ring(.095, -.18, .045, .64), foot_ring(.1, -.18, .06, .7)])
     drain(shape, 0, .04, TOP - .1265)
     overflow(shape, inside, TOP - .035)
     mixer(shape, Vector((0, -.163, TOP)), .15, .995)
+
+
+def around_cabinet(half, back):
+    """How one image runs around the sides and the back of a cabinet, seen from above: from the back along the inside of the side at -X to the front, over its
+    front edge, outside along the side, the back and the other side, and inside back to where it began. half = half its width outside; back = Y of its back.
+    Gives functions for the place along the image: for the sides, by point and normal; for the back, by point and normal; for what goes on from the inside
+    of the back, by X; and for what goes on from the inside of the side at +X, by Y. All this is a little less than 3 m, and is made as long as that: then
+    images of 1 m and of 1.5 m, for wear and for corruption, meet themselves."""
+    inner, behind = half - BOARD, back + BOARD
+    lengths = [FACE - behind, BOARD, FACE - back, 2 * half, FACE - back, BOARD, FACE - behind, 2 * inner]
+    at = [sum(lengths[:n]) for n in range(len(lengths) + 1)]
+    size = 3 / at[-1]
+    assert .9 < size < 1.1, 'the image would be too narrow or too wide'
+
+    def side(p, normal):
+        if normal.y:
+            return size * (at[3] + p.x + half if normal.y < 0 else at[1] - inner - p.x if p.x < 0 else at[5] + half - p.x)
+        if p.x < 0:
+            return size * (p.y - behind if normal.x > 0 else at[2] + FACE - p.y)
+        return size * (at[4] + p.y - back if normal.x > 0 else at[6] + FACE - p.y)
+
+    def from_back(x):
+        return size * (at[7] + inner - x)
+
+    def from_side(y):
+        return size * (at[6] + FACE - y)
+
+    def rear(p, normal):
+        return from_back(p.x) if normal.y > 0 else size * (at[3] + half + (normal.x * (inner + p.y - back) if normal.x else p.x))
+    return side, rear, from_back, from_side
 
 
 def cabinet_sink(shape, low, high, has_wall=False):
@@ -203,18 +258,40 @@ def cabinet_sink(shape, low, high, has_wall=False):
     overflow(shape, inside, TOP - .035)
     lever_tap(shape, Vector((0, -.165, TOP)), .13)
 
-    # The boards: sides and back down to the floor, a bottom, and a narrow one below the doors that stands back.
+    # The boards: sides and back down to the floor, a bottom, and a narrow one below the doors that stands back. One image runs around sides and back, outside
+    # and inside, and goes on over the bottom: from the back, or without one from the side at +X.
     half, back, top, bottom = .297, low.y + (0 if has_wall else .005), under - .0004, .096
+    around, rear, from_back, from_side = around_cabinet(half, back)
     for side in (-1, 1):
         a, b = sorted((side * half, side * (half - BOARD)))
-        shape.board('cabinet', (a, back, 0), (b, FACE, top), 2, X * -side - Y * .5)
+        shape.board('cabinet', (a, back, 0), (b, FACE, top), 2, X * -side - Y * .5, lambda p, normal: (around(p, normal), p.z))
     inner = half - BOARD + .0005
+
+    def across(run, low, high):
+        """Lays the image on a board from side to side: upright on its front, and on from there over its lower and upper edges. run = place along it, by X."""
+        up = lambda p, normal: p.z if normal.y > 0 else low.z - high.y + p.y if normal.z < 0 else high.z + high.y - p.y if normal.z > 0 else 2 * high.z + high.y - low.y - p.z
+        return lambda p, normal: (run(p.x), up(p, normal))
+
+    def bottom_from_back(p, normal):
+        """Down the back, over the bottom to the front, and over its edge."""
+        behind, edge = back + BOARD, FACE - .0005
+        down = p.y - behind if normal.z > 0 else edge - behind + bottom - p.z if normal.y > 0 else edge - behind + BOARD + edge - p.y if normal.z < 0 else p.z - bottom
+        return from_back(p.x), bottom - down
+
+    def bottom_from_side(p, normal):
+        """Down the side at +X and over the bottom to the other side; also over the front edge."""
+        edge = FACE - .0005
+        run = from_side(p.y) if normal.z > 0 else from_side(edge) - bottom + p.z if normal.y > 0 else from_side(edge) - BOARD - edge + p.y if normal.z < 0 else from_side(back) + bottom - p.z
+        return run, bottom - half + BOARD + p.x
     if has_wall:  # only the narrow board by which it is fixed to the wall
-        shape.board('cabinet', (-inner, back, top - .08), (inner, back + BOARD, top - .0005), 0, Z - Y)
+        ends = Vector((-inner, back, top - .08)), Vector((inner, back + BOARD, top - .0005))
+        shape.board('cabinet', *ends, 0, Z - Y, across(from_back, *ends))
     else:
-        shape.board('cabinet', (-inner, back + .0005, 0), (inner, back + BOARD, top - .0005), 2, X * .1 + Y)
-    shape.board('cabinet', (-inner, back if has_wall else back + BOARD - .0005, bottom - BOARD), (inner, FACE - .0005, bottom), 0, -Z - Y)
-    shape.board('cabinet', (-inner, FACE - .055, 0), (inner, FACE - .055 + BOARD, bottom - BOARD + .0005), 0, -Y - Z)
+        shape.board('cabinet', (-inner, back + .0005, 0), (inner, back + BOARD, top - .0005), 2, X - Y * .1, lambda p, normal: (rear(p, normal), p.z))
+    shape.board('cabinet', (-inner, back if has_wall else back + BOARD - .0005, bottom - BOARD), (inner, FACE - .0005, bottom), 0, -Z - Y,
+                bottom_from_side if has_wall else bottom_from_back)
+    ends = Vector((-inner, FACE - .055, 0)), Vector((inner, FACE - .055 + BOARD, bottom - BOARD + .0005))
+    shape.board('cabinet', *ends, 0, -Y - Z, across(lambda x: from_side(ends[1].y) + half - BOARD - x, *ends))
 
     # The drain: a pipe into a bottle trap, and from that one back into the wall, or back and down through the bottom.
     y, z = .03, .4
@@ -228,7 +305,7 @@ def cabinet_sink(shape, low, high, has_wall=False):
         shape.tube('pipe', [corner(y - .02, z + .078), corner(back + .002, z + .078)], .016, 14, seam=-Z)
         shape.lathe('pipe', [(0, 0, NONE), (.036, 0, CORNER), (.036, .003, EDGE), (.031, .0075, EDGE), (.0165, .0095, CORNER), (0, .0095, NONE)], 20, corner(back, z + .078), Y, flat=True, seam=-Y)
         return
-    shape.tube('pipe', [corner(y - .02, z + .078), *bend([corner(y - .095, z + .078), corner(y - .12, z + .078), corner(y - .135, z + .063), corner(y - .135, z + .038)], 5), corner(y - .135, bottom - .004)], .016, 14, seam=-Z)
+    shape.tube('pipe', [corner(y - .02, z + .078), *bend([corner(y - .095, z + .078), corner(y - .12, z + .078), corner(y - .135, z + .063), corner(y - .135, z + .038)], 5), corner(y - .135, bottom - .004)], .016, 14, seam=Z)  # behind the trap, and at the back where it goes down
     shape.lathe('pipe', [(0, bottom - .002, NONE), (.027, bottom - .002, CORNER), (.027, bottom + .003, EDGE), (.022, bottom + .007, EDGE), (0, bottom + .007, NONE)], 18, Y * (y - .135), flat=True, seam=-Z)
 
 
@@ -288,7 +365,7 @@ def iron_sink(shape, low, high, has_wall=False):
     if has_wall:
         behind, height = y - 2 * turn, .54
         shape.tube('iron', [at(y, .61), *bend([at(y, low_end), at(y, low_end - k), at(behind, low_end - k), at(behind, low_end)], 5),
-                            *bend([at(behind, height - turn), at(behind, height - turn * .45), at(behind - turn * .55, height), at(behind - turn, height)], 5), at(low.y + .002, height)], r, 14, seam=-Z)
+                            *bend([at(behind, height - turn), at(behind, height - turn * .45), at(behind - turn * .55, height), at(behind - turn, height)], 5), at(low.y + .002, height)], r, 14, seam=-Y)
         shape.lathe('iron', [(0, 0, NONE), (.034, 0, CORNER), (.034, .006, EDGE), (.03, .01, EDGE), (r - .001, .013, CORNER), (0, .013, NONE)], 16, at(low.y, height), Y, flat=True, seam=-Y)
         return
     shape.tube('iron', [at(y, .61), *bend([at(y, low_end), at(y, low_end - k), at(y - 2 * turn, low_end - k), at(y - 2 * turn, low_end)], 5),
@@ -304,7 +381,7 @@ def handbasin(shape, low, high):
     outside = [slab(.045, -.085, .045, (.02, .043), .64, CORNER), slab(.08, -.115, .07, (.02, .07), .655), ring(.055, .682), ring(.02, .712), ring(.004, .738), ring(0, .76), ring(0, top - .008), ring(.0015, top - .0025, EDGE),
                ring(.005, top, EDGE), ring(.011, top)]
     inside = [hollow(1.05, top), hollow(1, top - .0008, EDGE), hollow(.965, top - .0045, EDGE), hollow(.93, top - .016), hollow(.86, top - .045), hollow(.72, top - .075), hollow(.5, top - .094), hollow(.28, top - .101)]
-    shape.bowl('body', outside + inside, 4, even=EVEN)
+    shape.bowl('body', outside + inside, 2, even=EVEN, fits=True)
     foot_ring = lambda half, back, front, z, mark=NONE: slab(half, back, front, (.02, half * .9), z, mark)
     pedestal(shape, [foot_ring(.068, -.125, .03, 0, CORNER), foot_ring(.07, -.127, .032, .004, EDGE), foot_ring(.07, -.127, .032, .022), foot_ring(.058, -.117, .018, .055), foot_ring(.048, -.108, .005, .2), foot_ring(.046, -.106, .002, .38),
                      foot_ring(.05, -.108, .01, .53), foot_ring(.058, -.112, .025, .63), foot_ring(.062, -.112, .035, .68)])
@@ -324,7 +401,7 @@ def bidet_bowl(shape, back, front, rings, shift=(0., 0.)):
     hollow = lambda half, y0, y1, z, mark=NONE: egg(FINE, half, y0 + front, y1 + front, half * .93, (y1 - y0) * .5, z, mark)
     inside = [hollow(*place) for place in ((.133, -.385, -.045, RIM), (.128, -.38, -.05, RIM - .0008, EDGE), (.124, -.376, -.054, RIM - .005, EDGE), (.119, -.37, -.06, RIM - .018), (.109, -.358, -.074, RIM - .055), (.091, -.336, -.105, RIM - .09),
                                            (.063, -.302, -.152, RIM - .112), (.035, -.265, -.195, RIM - .119))]
-    shape.bowl('body', outside + inside, brim, even=EVEN)
+    shape.bowl('body', outside + inside, brim, even=EVEN, fits=True)
     drain(shape, 0, front - .23, RIM - .119)
     overflow(shape, inside, RIM - .035)
 

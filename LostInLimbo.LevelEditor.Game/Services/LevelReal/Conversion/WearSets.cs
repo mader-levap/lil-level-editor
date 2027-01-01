@@ -16,6 +16,12 @@ public static class WearSets
   /// <summary>Parameter of a catalog's material that names how it wears out: one of <see cref="Natural"/>. Without it, the material stays new.</summary>
   public const string WearParameter = "wear";
 
+  /// <summary>
+  /// Parameter of a catalog's material that says whether corruption follows the texture coordinates of models: true or false. Without it, the way it
+  /// wears out decides (<see cref="WearSet.CorruptionFollowsImage"/>).
+  /// </summary>
+  public const string CorruptionFollowsImageParameter = "corruptionFollowsImage";
+
   /// <summary>Painted or varnished wood: chips and cracks along the grain down to grey wood, grime.</summary>
   public static readonly WearSet WoodPaint = new("wood_paint", 1.0f)
   {
@@ -226,8 +232,8 @@ public static class WearSets
   /// <param name="catalog">Catalog of the drawn world; null for one without materials.</param>
   /// <param name="materialKey">Material key; empty for none.</param>
   /// <returns>
-  /// Its set; null when it has no natural wear: it can still be corrupted. And what is wrong with the name it gives, for the log; null
-  /// when nothing is.
+  /// Its set; null when it has no natural wear: it can still be corrupted. And what is wrong with the name it gives, or with how it wants
+  /// corruption to lie, for the log; null when nothing is.
   /// </returns>
   /// <exception cref="ArgumentNullException"><paramref name="materialKey"/> is null.</exception>
   public static (WearSet? Set, string? Problem) Of(ThmCatalog? catalog, string materialKey)
@@ -237,8 +243,15 @@ public static class WearSets
       return (null, null);
 
     // The catalog may come from a file, and the library doesn't check these texts.
-    if (Natural.FirstOrDefault(set => set.Name == name) is { } known) return (known, null);
-    return (null, $"material {materialKey}: unknown wear '{name}', it doesn't wear out (known: {string.Join(", ", Natural.Select(set => set.Name))})");
+    if (Natural.FirstOrDefault(set => set.Name == name) is not { } known)
+      return (null, $"material {materialKey}: unknown wear '{name}', it doesn't wear out (known: {string.Join(", ", Natural.Select(set => set.Name))})");
+    if (!material.Params.TryGetValue(CorruptionFollowsImageParameter, out string? follows)) return (known, null);
+    return follows switch
+    {
+      "true" => (known with { CorruptionFollowsImage = true }, null),
+      "false" => (known with { CorruptionFollowsImage = false }, null),
+      _ => (known, $"material {materialKey}: {CorruptionFollowsImageParameter} is '{follows}' instead of true or false, so it is ignored"),
+    };
   }
 
   /// <summary>

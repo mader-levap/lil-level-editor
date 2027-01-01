@@ -183,7 +183,8 @@ class Lamp(Part):
 
     def tube(self, slot, path, radius, sides, seam, start=None, is_loop=False):
         """A pipe or wire with closed ends along a bent path that lies in one plane, or straight. A loop ends where it begins, in a straight part.
-        seam = the side, as a direction where the path begins, near which the image begins and ends."""
+        seam = the side, as a direction where the path begins, near which the image begins and ends. It turns with the path: what is below a pipe that goes to
+        the back is in front of it once it has bent down. It must not point along the path."""
         self.slot = slot
         start = start or place_on_image(path[0])
         ways = [(b - a).normalized() for a, b in zip(path, path[1:])]
@@ -192,6 +193,7 @@ class Lamp(Part):
             off = max((ways[0].cross(way) for way in ways), key=lambda turn: turn.length)
         off = off.normalized() if off.length > .01 else (Z if abs(ways[0].z) < .7 else X).cross(ways[0]).normalized()
         sides_of = [off, ways[0].cross(off), -off, off.cross(ways[0])]
+        assert max(side.dot(seam) for side in sides_of) > .01, 'the seam points along the path, so it says no side'
         begin = math.pi / 2 * max(range(4), key=lambda i: sides_of[i].dot(seam))
         rings, run = [], [0.]
         for n, p in enumerate(path):

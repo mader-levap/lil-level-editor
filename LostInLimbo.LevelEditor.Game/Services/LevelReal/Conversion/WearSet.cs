@@ -53,7 +53,8 @@ public sealed record WearSet(string Name, float SizeMetres)
   /// <summary>
   /// Whether corruption follows the texture coordinates of models that wear out in this way, as the wear itself does. For what is cast,
   /// turned, bent or sewn, and so often round. Otherwise it is laid on from six sides, which shows as breaks on round things, but runs on over parts
-  /// whose texture coordinates have different directions, like boards. Walls and floors don't use it.
+  /// whose texture coordinates have different directions, like boards. Walls and floors don't use it. A material can have it otherwise
+  /// (<see cref="WearSets.CorruptionFollowsImageParameter"/>).
   /// </summary>
   public bool CorruptionFollowsImage { get; init; }
 }

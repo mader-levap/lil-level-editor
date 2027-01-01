@@ -4,7 +4,6 @@
   - Add all versions of bathtub.
   - Place mats at bidets. Same chances and colorset as for toilets.
   - Things to stand on sinks. For now soap, cup.
-  - There are very visible seam (when corruption hits) in front for certain sinks. Investigate. I have camera so it shows it off. Is it possible to do something about it?
 
 - We need to think on how to preload needed data (mainly textures) during/after generation, as it will only get worse.
   - Panel with progress of asset loading? Or maybe implement stream texture loading, unless Stride has that feature. We do not want entire editor hang up when we load textures.

@@ -363,7 +363,7 @@
     "home.mat.furniture.white": {
       "description": "Smooth white boards of simple furniture, painted with a roller, satin, like white doors.",
       "tags": ["o.home"],
-      "params": { "color": "#E8E6DF", "material": "wood/rolled", "wear": "wood_paint" }
+      "params": { "color": "#E8E6DF", "material": "wood/rolled", "wear": "wood_paint", "corruptionFollowsImage": "true" }
     },
     "home.mat.furniture.brown": {
       "description": "Brown wood veneer of old furniture, half glossy, with a fine straight grain.",

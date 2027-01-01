@@ -69,6 +69,43 @@ public sealed class WearSetsTests
   }
 
   /// <summary>
+  /// A material can say how corruption lies on models, whatever is usual for the way it wears out. Nothing else of the set changes.
+  /// </summary>
+  /// <param name="name">Name of the set.</param>
+  /// <param name="text">What the material says.</param>
+  /// <param name="follows">Whether corruption follows the texture coordinates.</param>
+  [Theory]
+  [InlineData("wood_paint", "true", true)]
+  [InlineData("wood_paint", "false", false)]
+  [InlineData("ceramic", "false", false)]
+  public void Of_CorruptionFollowsImage_AsTheMaterialSays(string name, string text, bool follows)
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.WithParams(Material, (WearSets.WearParameter, name), (WearSets.CorruptionFollowsImageParameter, text));
+
+    // Act
+    (WearSet? set, string? problem) = WearSets.Of(catalog, Material);
+
+    // Assert
+    Assert.Null(problem);
+    Assert.Equal(WearSets.Natural.Single(known => known.Name == name) with { CorruptionFollowsImage = follows }, set);
+  }
+
+  /// <summary>
+  /// A wrong text is told along with the material, and the set stays as it is.
+  /// </summary>
+  [Fact]
+  public void Of_WrongCorruptionFollowsImage_IsReportedAndIgnored()
+  {
+    // Act
+    (WearSet? set, string? problem) = WearSets.Of(TestCatalogs.WithParams(Material, (WearSets.WearParameter, "wood_paint"), (WearSets.CorruptionFollowsImageParameter, "yes")), Material);
+
+    // Assert
+    Assert.Same(WearSets.WoodPaint, set);
+    Assert.Contains($"{Material}: {WearSets.CorruptionFollowsImageParameter} is 'yes'", problem);
+  }
+
+  /// <summary>
   /// The editor's own catalogs name only sets that exist.
   /// </summary>
   /// <param name="id">Id of the catalog.</param>

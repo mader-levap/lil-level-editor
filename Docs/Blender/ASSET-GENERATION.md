@@ -206,6 +206,7 @@ Making a shared material: put the images into its folder in `Resources/`, run `m
 - `repeat` is how many meters the images of a shared material cover, 1 without it. Use less for fine things: at 1 m, a pixel is 1 mm, too coarse for the ribs of a hose. Texture coordinates stay meters all the same, because wear follows them; the material scales its images. The tool then no longer warns about too many pixels per meter.
 - `glow` lets a material glow in its own color, that is its color image times `color`: 1 for milk glass with a lamp in it, 0.05 for cloth that light shines through. Such a material can wear out and be corrupted, and glows less where it is damaged. It works together with `opacity`, as on lampshades, where damage doesn't change how much shows through, but not with `frost`. For something that glows only in places, use an `_emissive` image instead; that can't be damaged. Never give a material both.
 - `castsShadow` is `true` or `false` instead of a number. It changes whether parts with this material cast shadows; only the editor reads it. Without it all do, except for transparent ones and parts of lamps. Something transparent lets light through its shadow by its `opacity`, rounded to quarters: 0.25 takes a quarter of the light, 0.85 three quarters. Dirt on it counts. The light doesn't take on its color. This doesn't work together with `glow`: such a shadow shows a pattern of dots. All other shadows are black, so on lamps only thin parts look right, such as wires. A lamp's light ignores what is closer than 10 cm to it.
+- `corruptionFollowsImage` is `true` or `false` as well, needs `wear`, and only the editor reads it. It says whether corruption of models follows the texture coordinates, instead of what is usual for its `wear` (see "Rules for materials and models"). `home.mat.furniture.white` has `true`: its boards have their image laid around them (`board` in `sink_parts.py`), so a patch goes on around their edges *(2027-01-01)*.
 - Materials that share one Stride material can only differ in `color`. Glass with another opacity needs a shared material of its own, such as `glass/clear` and `glass/frosted`.
 - **Where only part of a surface is transparent,** such as a lampshade without its edges, the rest needs a slot and an opaque material of its own. For the same cloth, its folder gets the same images again: Git stores equal files only once. The model stays one closed surface, so image and shading run on (`pendant` in `Art/Common/lamp_parts.py`).
 - **Transparent faces of a model are drawn in the order in which they are stored**, and hide each other in that order. So where a model has several behind each other, such as a shower, store those that look inward first, the farthest ones before the nearest, and then those that look outward, the nearest first. `Lamp.in_order` in `Art/Common/lamp_parts.py` does that.
@@ -253,15 +254,16 @@ A seam here is a line on the surface where the image doesn't fit together: where
 - **Think of all sides from which it is seen.** A thing in the middle of a room has no back, and a door handle has a front on both sides of the leaf.
 - **On parts with edges, put the seam on an edge**, never in the middle of a flat face.
 - **Flat parts need no seam in view:** lay the image on the face that is seen and let it go on over the edges, down to the side that lies on something. This suits handle plates, discs on a wall or ceiling, lids, basins and globes. It stretches the image where the part is deep, so it doesn't suit long necks and high walls.
+- **Where two images have to meet in view, make them fit at the place that is seen most.** On the front of a sink, one image comes down over the rim and another one goes around below. Turned and moved so that both are at the same place in the middle of the front, they run on there without a line, and drift apart only toward the sides. Also let them meet low, where the part faces down. `fits=True` of `bowl` does the first, `brim` says where they meet *(2027-01-01)*.
 - **Seams that are real may show:** where two boards, tiles or pieces of cloth meet, the pattern should even change.
-- **Where a seam can't be hidden, make the image meet itself:** let a whole number of its repeats go around. A shared image is 1 m wide, so this changes its scale. It suits lampshades, not thin pipes.
+- **Where a seam can't be hidden, make the image meet itself:** let a whole number of its repeats go around. A shared image is 1 m wide, so this changes its scale. It suits lampshades, not thin pipes. For corruption, whose images are 1.5 m wide, the way around must be a multiple of 3 m, so that wear and corruption both meet themselves. That suits hollow furniture: on the cabinet of the sink, one image runs outside around sides and back, over the front edges, and back along the inside. That way is 2.78 m long and stretched to 3 m, so it has no seam at all.
 
 ### Laying it out
 
 - **Shared materials: in meters, in real size, along the grain.** For parts that are stretched, use the size they have in the level. Every face has the same scale, or rust is coarse on one part and fine on the next.
 - **V points up on upright faces**, because dirt runs down along it.
 - **Don't let the image shrink to a point or smear.** Lay it on flat ends and flat discs from above, not around the axis.
-- **Follow the path on bent parts**, so that the image runs along a pipe and isn't projected through it.
+- **Follow the path on bent parts**, so that the image runs along a pipe and isn't projected through it. The seam turns with the path: `seam` of `tube` is the side where the path begins. On a pipe that goes to the back and then down, a seam below ends up in front; it has to begin on top. Choose it for the longest part that is seen.
 - **Begin at different places of the image** on equal parts that stand side by side, or all of them show the same spots. Take the place from the position of the part, not from chance.
 - **Never mirror coordinates** where there is a normal map: its relief would be turned inside out. Shared materials get relief from wear as well.
 - **Images of the model's own (0 to 1):** the same rules for seams. Leave a gap of some pixels between the pieces and continue the color into it, or lines show at a distance.
@@ -275,8 +277,8 @@ Use these helpers of `Art/Common/` instead of laying out faces one by one. `seam
 | Pipes, bars, posts, levers | `tube` and `lathe` in `lamp_parts.py`, `rod` in `door_parts.py`, `beam` in `bath_parts.py`, `loft` in `window_parts.py` |
 | Flat round parts | `lathe` with `flat=True`: the image lies on the visible end. `seam` points to the hidden end, `cut` says where the images of both ends meet when both are seen. |
 | Plates with any outline | `unfolded` in `window_parts.py` |
-| Globes, basins | `globe` in `lamp_parts.py`, `basin` in `bath_parts.py`; `bowl` in `toilet_parts.py` for deep ones of any outline, or with a foot |
-| Boards and doors of furniture | `board` in `sink_parts.py` |
+| Globes, basins | `globe` in `lamp_parts.py`, `basin` in `bath_parts.py`; `bowl` in `toilet_parts.py` for deep ones of any outline, or with a foot, with `fits=True` where its two images meet in view |
+| Boards and doors of furniture | `board` in `sink_parts.py`. With `lay`, the image goes on from board to board; `around_cabinet` gives the places for sides and back of a cabinet. |
 | Rings of a rectangle with rounded corners, for `bowl` | `slab` in `sink_parts.py` |
 | Flat things with rounded edges and any outline, also with a hole: lids, seats, mats | `drape` in `toilet_parts.py` |
 | Thin, bent sheets | `sheet` in `toilet_parts.py` |
@@ -297,7 +299,7 @@ Every level has numbers for it, and the editor shows it that way; the button "We
 - **Make every material clean.** Its images show the thing as new: no chips, cracks, stains, dust, rust, yellowing or scratches. Whatever is baked in shows without any wear too, and twice with it. What belongs to the material itself stays: grain, pores, weave, brush marks.
 - **Make no worn materials and no worn variants.** The shader does that.
 - **Make a separate model only for damage that changes the shape:** a cup with a piece missing, a broken chair leg. Variants can't name a model yet, so propose it instead of making it.
-- **Lay texture coordinates in meters and along the grain** where the material is shared: wear follows them, and on metal, ceramic, plastic and cloth corruption does so too. Neither works on coordinates laid out from 0 to 1. Only corruption of wood, and of materials without a `wear`, works with any coordinates.
+- **Lay texture coordinates in meters and along the grain** where the material is shared: wear follows them, and on metal, ceramic, plastic and cloth corruption does so too. Neither works on coordinates laid out from 0 to 1. Only corruption of wood, and of materials without a `wear`, works with any coordinates, but it breaks at every edge. Where all models with a wooden material have their image laid around each board, give it `corruptionFollowsImage`.
 - **Marking edges is optional** (see "Vertex colors" below).
 - **Say in the catalog how each material wears out** (next section), and describe there how it looks clean.
 

@@ -80,6 +80,19 @@ class Toilet(Fixture):
                 laid[b].append(laid[a][i] + away * step.length)
         return laid
 
+    @staticmethod
+    def fitted(laid, ring, edge, run, height):
+        """Turns an image that lies on a part from above by 180 degrees, so that its up is that of the one around the part, and moves it so that both are at the
+        same place in the middle of the front of a ring. edge = where the corners of this ring are on it; run, height = where they are on the one around."""
+        count = len(ring)
+        crossings = [i for i in range(count) if ring[i].x >= 0 > ring[(i + 1) % count].x]  # one in front, and maybe one at the back
+        first = max(crossings, key=lambda i: ring[i].y)
+        after = (first + 1) % count
+        share = ring[first].x / (ring[first].x - ring[after].x)
+        middle = edge[first].lerp(edge[after], share)
+        place = Vector((run[first] + (run[first + 1] - run[first]) * share, height, 0))
+        return {n: [place + middle - p for p in points] for n, points in laid.items()}
+
     def rounded(self, rings, is_loop=False):
         """Makes the surface smooth across all rings but corners, and the ends of what is no loop. Their faces often turn by more than SHARP there, and without
         this a rounded edge gets a crease, or only parts of one where the turn is close to that."""
@@ -93,13 +106,15 @@ class Toilet(Fixture):
         super().basin(slot, rings)
         self.rounded(rings)
 
-    def bowl(self, slot, rings, brim, inside=None, even=1):
+    def bowl(self, slot, rings, brim, inside=None, even=1, fits=False):
         """A closed part of rings as in basin, whose outside may bulge and have steps, and which may be deep and of any outline.
         One image goes around the outside, follows its surface up, and meets itself, so it is a little wider or narrower than it should be. From ring number
         brim on another one lies on the top from above. inside = number of the ring at which the hollow begins, whose image is laid on it from its lowest place
         outward, a little too small there and too large above: the seat hides where it meets the one on the rim. Without it, the upper image begins on the last
         ring and runs on over everything up to ring brim: for a part without a hollow, or with one that isn't deep. There it gets wider than it should be
-        toward the rim, so even = a size for all of it, a little below 1."""
+        toward the rim, so even = a size for all of it, a little below 1.
+        fits = the upper image is turned and moved so that it meets the other one in the middle of the front without a seam. Toward the sides they drift apart.
+        For parts on which ring brim is seen."""
         self.slot = slot
         count, last = len(rings[0][0]), len(rings) - 1
         length = lambda points: sum((q - p).length for p, q in zip(points, points[1:] + points[:1]))
@@ -110,6 +125,8 @@ class Toilet(Fixture):
         for (a, _), (b, _) in zip(rings, rings[1:]):
             up.append(up[-1] + sum((q - p).length for p, q in zip(a, b)) / count)
         laid = {n: [p * even for p in ring] for n, ring in self.unrolled(rings, range(last if inside is None else inside, brim - 1, -1), 1).items()}
+        if fits:
+            laid = self.fitted(laid, rings[brim][0], laid[brim], run, up[brim])
         if inside is not None:
             center = sum(rings[last][0], Vector()) / count
             toward = [(p - center).normalized() for p in rings[last][0]]
@@ -232,7 +249,7 @@ def pan(shape, parts, back, foot, waist):
     rings += [hollow(*place) for place in (
         (.122, -.061, .287, RIM), (.117, -.056, .282, .396, EDGE), (.113, -.052, .275, .37), (.107, -.047, .262, .325), (.094, -.04, .23, .27),
         (.076, -.033, .185, .225), (.062, -.028, .148, WATER, CORNER), (.049, -.022, .1, .14), (.036, -.014, .065, .1))]
-    shape.bowl('body', rings, brim, inside)
+    shape.bowl('body', rings, brim, inside, fits=True)
     shape.slots[-1] = 'hole'  # what is seen of the outlet: the last ring
     # The water ends inside the ceramic, so no gap can show.
     around = next(points for points, _ in rings if abs(points[0].z - WATER) < 1e-6)
