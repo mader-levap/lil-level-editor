@@ -1,0 +1,13 @@
+!Model
+Id: a4b26875-13d6-41d4-9eb2-4e121df8d3ad
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/paperroll_tube/paperroll_tube.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    c412cd1b21b3bd8a404fd6a5bb12278d:
+        Name: tube
+        MaterialInstance:
+            Material: 2d5a2e73-2dc1-4c81-b6a2-d8d896b00900:Game/Home/Materials/paper/cardboard/cardboard
+Modifiers: {}

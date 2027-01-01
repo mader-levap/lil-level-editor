@@ -1,0 +1,17 @@
+!Model
+Id: c9b48a80-18ad-431f-bf91-0d6dff0ada77
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/toilet_lid_wood/toilet_lid_wood.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    fcb04a1c1662d33f320a13683de651a3:
+        Name: body
+        MaterialInstance:
+            Material: 1255a9f5-779b-4a28-b036-b1bbbf9bab7b:Game/Home/Materials/wood/varnished/varnished
+    e9b8fa084651ae89bed654518b0148ae:
+        Name: metal
+        MaterialInstance:
+            Material: da121c7c-b9ba-40df-99cb-d198748f42d9:Game/Home/Materials/metal/brushed/brushed
+Modifiers: {}

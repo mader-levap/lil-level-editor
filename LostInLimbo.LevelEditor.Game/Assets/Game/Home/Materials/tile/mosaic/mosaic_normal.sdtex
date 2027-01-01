@@ -1,0 +1,7 @@
+!Texture
+Id: 367f9944-655b-4791-b2e3-95f83f5eb3e4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/tile/mosaic/mosaic_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

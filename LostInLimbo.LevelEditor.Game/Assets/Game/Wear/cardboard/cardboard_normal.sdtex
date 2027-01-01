@@ -1,0 +1,7 @@
+!Texture
+Id: 356f86b4-1a69-483a-b5a5-6ba1b07410ea
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/cardboard/cardboard_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

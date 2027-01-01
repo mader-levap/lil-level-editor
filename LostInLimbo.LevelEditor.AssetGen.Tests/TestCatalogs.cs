@@ -89,6 +89,22 @@ internal static class TestCatalogs
   }
 
   /// <summary>
+  /// Gives a material a color set, <c>test.set</c>, with the colors <c>#102030</c> and, three times as often, <c>#405060</c>.
+  /// </summary>
+  /// <param name="data">Data.</param>
+  /// <param name="material">Key of the material.</param>
+  /// <returns>Changed data.</returns>
+  public static ThmAssets WithColorSet(this ThmAssets data, string material)
+  {
+    var parameters = new Dictionary<string, string>(data.Materials[material].Params) { ["color"] = "TEST.set" };
+    return data with
+    {
+      ColorSets = new Dictionary<string, IReadOnlyList<ThmColor>> { ["test.set"] = [new ThmColor { Color = "#102030" }, new ThmColor { Color = "#405060", Weight = 3f }] },
+      Materials = new Dictionary<string, ThmMaterial>(data.Materials) { [material] = data.Materials[material] with { Params = parameters } },
+    };
+  }
+
+  /// <summary>
   /// Data with the material <c>test.wood</c>.
   /// </summary>
   /// <param name="shared">Id of its shared material; null for none.</param>

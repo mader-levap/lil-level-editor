@@ -13,7 +13,8 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 public static class SlotMaterials
 {
   /// <summary>
-  /// Resolves one slot: the material it names or the piece's material it reads, unless the look of the piece replaces it.
+  /// Resolves one slot: the material it names or the piece's material it reads, unless the look of the piece replaces it. A slot that takes the
+  /// finish of a wall has that whatever the look, and the others only without a wall.
   /// </summary>
   /// <param name="map">The map holding the piece.</param>
   /// <param name="piece">The piece.</param>
@@ -34,10 +35,16 @@ public static class SlotMaterials
       return false;
     }
 
+    if (HasWallFinish(piece, slot))
+    {
+      if (!FinishKeys.TryResolve(map, piece.Materials.M0, out key)) problem = $"the wall at the piece has a finish out of range ({piece.Materials.M0})";
+      return key != null;
+    }
+
     // Look 0 is the asset itself, look i its variant i − 1.
     if (piece.Variant > 0 && asset.Variants[piece.Variant - 1].Materials.TryGetValue(slot.Slot, out key)) return true;
 
-    if (slot.From == EnThmMaterialSource.Fixed)
+    if (slot.From is EnThmMaterialSource.Fixed or EnThmMaterialSource.Wall)
     {
       key = slot.Material;
       if (key == null) problem = $"material slot \"{slot.Slot}\" names no material";
@@ -60,6 +67,20 @@ public static class SlotMaterials
     if (FinishKeys.TryResolve(map, finish.Value, out key)) return true;
     problem = $"material {slot.Index} of the piece has an index out of range ({finish})";
     return false;
+  }
+
+  /// <summary>
+  /// Whether a slot of a piece has the finish of a wall: it takes one, and the piece touches a wall that has one.
+  /// </summary>
+  /// <param name="piece">The piece.</param>
+  /// <param name="slot">A slot of its asset.</param>
+  /// <returns>True when it has.</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static bool HasWallFinish(LilPiece piece, ThmMaterialSlot slot)
+  {
+    ArgumentNullException.ThrowIfNull(piece);
+    ArgumentNullException.ThrowIfNull(slot);
+    return slot.From == EnThmMaterialSource.Wall && piece.Materials.M0 != 0;
   }
 
   /// <summary>

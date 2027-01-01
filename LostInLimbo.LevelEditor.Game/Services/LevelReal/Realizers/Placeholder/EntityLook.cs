@@ -41,7 +41,7 @@ public sealed record EntityLook(EnMaterialKind Kind, Color Body, Color? Tab)
     ArgumentNullException.ThrowIfNull(catalog);
     look = null;
     if (!SlotMaterials.TryResolveFirst(map, piece, asset, out string? material, out problem)) return false;
-    Color body = MaterialColors.Of(catalog, material);
+    Color body = MaterialColors.Of(catalog, material, piece.ColorSeed);
     look = new EntityLook(light != null ? EnMaterialKind.Emissive : EnMaterialKind.Standard, body,
                           light is { Cone: null } ? null : MaterialColors.Scaled(body, TabBrightness));
     return true;

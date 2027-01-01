@@ -1,0 +1,13 @@
+!Model
+Id: 49174e98-353a-4d97-a432-1b6b61ccb787
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/toiletmat_narrow/toiletmat_narrow.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    d99b1f406d19e006d8a87322283dd0d2:
+        Name: body
+        MaterialInstance:
+            Material: 244e03de-d019-4fbd-b942-41048b32311a:Game/Home/Materials/cloth/terry/terry
+Modifiers: {}

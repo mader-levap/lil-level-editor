@@ -1,0 +1,34 @@
+!Model
+Id: 9e2175d2-dd59-44f9-87ca-626f6e6f6f88
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/toilet_enclosed/toilet_enclosed.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    ada3d4b8a1fe61db076fca878b72c7a5:
+        Name: body
+        MaterialInstance:
+            Material: 644a3ee1-6fef-4d69-871a-dcf4f0930806:Game/Home/Materials/ceramic/glazed/glazed
+    5dd999f942adf51ce14c2b65f2fb9f3b:
+        Name: seat
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    830f7c5546dae63985320c97266892ee:
+        Name: box
+        MaterialInstance:
+            Material: 1f327503-22f2-4ffc-9532-d459dea77705:Game/Home/Materials/wood/rolled/rolled
+    6058a56d97d73deb5adec82bbc1ee31e:
+        Name: plate
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    810b02449f68080c8d228875effc7787:
+        Name: hole
+        MaterialInstance:
+            Material: null
+    7509eb2b572812c5408162df1e59353f:
+        Name: water
+        MaterialInstance:
+            Material: 6c21c904-5e6b-4ccb-8c0c-27829298ce46:Game/Home/Materials/glass/water/water
+            IsShadowCaster: false
+Modifiers: {}

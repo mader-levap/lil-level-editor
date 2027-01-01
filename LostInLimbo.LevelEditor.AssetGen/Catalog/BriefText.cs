@@ -91,10 +91,12 @@ public static class BriefText
   /// <returns>Lines.</returns>
   private static IEnumerable<string> Slot(BriefSlot slot)
   {
-    string material = slot.Material == null ? "material of the place in the level" : Material(slot.Material, slot.Color, slot.Shared, slot.Wear, slot.Numbers, slot.Description);
+    string material = slot.Material == null ? "material of the place in the level" : Material(slot.Material, ColorOf(slot.Color, slot.ColorSet), slot.Shared, slot.Wear, slot.Numbers, slot.Description);
     yield return $"    {slot.Name}: {material}";
+    if (slot.TakesWall)
+      yield return "      only where it stands free. At a wall it has the finish of that wall, with any tiles or pattern: texture coordinates in meters, upright, going on around the edges";
     foreach (BriefReplacement other in slot.Replacements)
-      yield return $"      {string.Join(", ", other.UsedBy)}: {Material(other.Material, other.Color, other.Shared, other.Wear, other.Numbers, other.Description)}";
+      yield return $"      {string.Join(", ", other.UsedBy)}: {Material(other.Material, ColorOf(other.Color, other.ColorSet), other.Shared, other.Wear, other.Numbers, other.Description)}";
     if (slot.OtherModels.Count > 0)
     {
       string more = slot.OtherModels.Count > MaxModels ? $" and {slot.OtherModels.Count - MaxModels} more" : string.Empty;
@@ -122,17 +124,29 @@ public static class BriefText
   }
 
   /// <summary>
+  /// Writes the color of a material, or all colors it can have.
+  /// </summary>
+  /// <param name="color">Color; null when it has none.</param>
+  /// <param name="set">Its color set; null when it names none.</param>
+  /// <returns>Text; null when there is no color.</returns>
+  private static string? ColorOf(string? color, BriefColorSet? set) =>
+    set == null ? color == null ? null : $"color {color}"
+    : set.Colors.Count == 0 ? $"color set {set.Name}, which the catalog lacks"
+    : $"a color of the set {set.Name}, tinted in the level, so its image has to be light grey ("
+      + string.Join(", ", set.Colors.Select(choice => FormattableString.Invariant($"{choice.Color} weight {choice.Weight}"))) + ")";
+
+  /// <summary>
   /// Writes a material.
   /// </summary>
   /// <param name="key">Key.</param>
-  /// <param name="color">Color; null when it has none.</param>
+  /// <param name="color">What it says about its color (<see cref="ColorOf"/>); null when it has none.</param>
   /// <param name="shared">Id of its shared material; null when it names none.</param>
   /// <param name="wear">How it wears out; null when it doesn't say.</param>
   /// <param name="numbers">Opacity, roughness, frost, glow, metalness and size of the images, as far as it has them.</param>
   /// <param name="description">What it looks like; null when nobody wrote it.</param>
   /// <returns>Text.</returns>
   private static string Material(string key, string? color, string? shared, string? wear, MaterialNumbers numbers, string? description) =>
-    key + (color != null ? $", color {color}" : string.Empty) + (shared != null ? $", shared material {shared}" : string.Empty)
+    key + (color != null ? $", {color}" : string.Empty) + (shared != null ? $", shared material {shared}" : string.Empty)
     + (wear != null ? $", wears out as {wear}" : string.Empty)
     + (numbers.Opacity is { } opacity ? FormattableString.Invariant($", opacity {opacity}") : string.Empty)
     + (numbers.Roughness is { } roughness ? FormattableString.Invariant($", roughness {roughness}") : string.Empty)

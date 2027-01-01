@@ -21,7 +21,7 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 internal static class CatalogInspector
 {
   /// <summary>Kinds accepted by <c>catalog/entries</c>.</summary>
-  public static readonly IReadOnlyList<string> Kinds = [AssetsPath, MaterialsPath, BoundaryTypesPath, "themes"];
+  public static readonly IReadOnlyList<string> Kinds = [AssetsPath, MaterialsPath, BoundaryTypesPath, ColorSetsPath, "themes"];
 
   /// <summary>Path of the assets.</summary>
   private const string AssetsPath = "assets";
@@ -31,6 +31,9 @@ internal static class CatalogInspector
 
   /// <summary>Path of the boundary types.</summary>
   private const string BoundaryTypesPath = "boundaryTypes";
+
+  /// <summary>Path of the color sets.</summary>
+  private const string ColorSetsPath = "colorSets";
 
   /// <summary>Path of the degeneration data.</summary>
   private const string DegenerationPath = "degeneration";
@@ -60,6 +63,8 @@ internal static class CatalogInspector
         new DatInspectCatalogItem($"{MaterialsPath}/{pair.Key}", null, null, NullIfEmpty(pair.Value.Tags))),
       "boundarytypes" => WorldInspector.Page(request, catalog.Assets.BoundaryTypes.ToList(), pair =>
         new DatInspectCatalogItem($"{BoundaryTypesPath}/{pair.Key}", null, pair.Value.Kind.ToString(), null)),
+      "colorsets" => WorldInspector.Page(request, catalog.Assets.ColorSets.Keys.ToList(), key =>
+        new DatInspectCatalogItem($"{ColorSetsPath}/{key}", null, null, null)),
       "themes" => WorldInspector.Page(request, catalog.Themes.Values.ToList(), theme =>
         new DatInspectCatalogItem(PathOf(theme), theme.Name, null, null)),
       _ => throw new InspectException($"Unknown kind '{kind}'. Kinds: {string.Join(", ", Kinds)}."),
@@ -78,7 +83,7 @@ internal static class CatalogInspector
     string key = request.Text("key") ?? throw new InspectException(
       $"Parameter 'key' is required: the path of an entry, for example '{AssetsPath}/<key>', '<theme>/zones/<key>', '{DegenerationPath}' or '{DescriptionPath}'.");
     ThmCatalog catalog = RequireCatalog(world);
-    if (key is AssetsPath or MaterialsPath or BoundaryTypesPath)
+    if (IsTable(key))
       throw new InspectException($"'{key}' is a whole table. List it with catalog/entries, or name an entry: '{key}/<key>'.");
 
     if (key == DescriptionPath)
@@ -87,7 +92,7 @@ internal static class CatalogInspector
         : throw new InspectException("The catalog has no general description.", InspectResponse.NotFound));
 
     string[] parts = key.Split('/');
-    if (parts[0] is AssetsPath or MaterialsPath or BoundaryTypesPath)
+    if (IsTable(parts[0]))
       return new DatInspectCatalogEntry(key, Follow(Parse(LevelGenSerializer.SerializeAssets(catalog.Assets)), key, parts, 0, false));
     if (parts[0] == DegenerationPath)
       return new DatInspectCatalogEntry(key, Follow(Parse(LevelGenSerializer.SerializeDegeneration(catalog.Degeneration)), key, parts, 1, false));
@@ -101,6 +106,13 @@ internal static class CatalogInspector
     }
     throw new InspectException($"No catalog entry '{key}': there is no theme '{parts[0]}'.{Hint(catalog, key)}", InspectResponse.NotFound);
   }
+
+  /// <summary>
+  /// Whether a path names one of the shared tables.
+  /// </summary>
+  /// <param name="path">First part of a path.</param>
+  /// <returns>True for a table.</returns>
+  private static bool IsTable(string path) => path is AssetsPath or MaterialsPath or BoundaryTypesPath or ColorSetsPath;
 
   /// <summary>
   /// Follows a path through the JSON of a catalog file.
@@ -173,7 +185,8 @@ internal static class CatalogInspector
   {
     string? path = catalog.Assets.Assets.ContainsKey(key) ? AssetsPath
       : catalog.Assets.Materials.ContainsKey(key) ? MaterialsPath
-      : catalog.Assets.BoundaryTypes.ContainsKey(key) ? BoundaryTypesPath : null;
+      : catalog.Assets.BoundaryTypes.ContainsKey(key) ? BoundaryTypesPath
+      : catalog.Assets.ColorSets.ContainsKey(key) ? ColorSetsPath : null;
     return path == null ? "" : $" Did you mean '{path}/{key}'?";
   }
 

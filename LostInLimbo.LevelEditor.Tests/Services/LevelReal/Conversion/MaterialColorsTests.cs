@@ -30,6 +30,24 @@ public sealed class MaterialColorsTests
   }
 
   /// <summary>
+  /// A material with a color set has the color that the library picks for a piece: the first one without a seed.
+  /// </summary>
+  [Fact]
+  public void Of_ColorSet_IsTheColorOfThePiece()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.WithColorSet(TestCatalogs.Wood);
+    (int first, int second) = (TestCatalogs.SeedFor(catalog, TestCatalogs.Wood, TestCatalogs.FirstColor), TestCatalogs.SeedFor(catalog, TestCatalogs.Wood, TestCatalogs.SecondColor));
+
+    // Act + Assert
+    Assert.Equal(new Color(0x10, 0x20, 0x30), MaterialColors.Of(catalog, TestCatalogs.Wood));
+    Assert.Equal(new Color(0x10, 0x20, 0x30), MaterialColors.Of(catalog, TestCatalogs.Wood, first));
+    Assert.Equal(new Color(0x40, 0x50, 0x60), MaterialColors.Of(catalog, TestCatalogs.Wood, second));
+    // Assert: The seed means nothing for a material with a color of its own.
+    Assert.Equal(new Color(10, 20, 30), MaterialColors.Of(catalog, TestCatalogs.Facade, second));
+  }
+
+  /// <summary>
   /// No material and one without a color are gray; one the catalog lacks and one whose color is none have the error color.
   /// </summary>
   [Fact]
@@ -84,7 +102,7 @@ public sealed class MaterialColorsTests
   }
 
   /// <summary>
-  /// A material whose color isn't exactly <c>#rrggbb</c> has the error color.
+  /// A material whose color isn't exactly <c>#rrggbb</c>, and no color set either, has the error color.
   /// </summary>
   [Theory]
   [InlineData("")]
@@ -100,9 +118,14 @@ public sealed class MaterialColorsTests
   [InlineData("#c3-ad3")]
   public void Of_InvalidColor_IsError(string color)
   {
+    // Arrange: Without the #, it names a color set that doesn't exist, which the library allows only in a catalog from a file.
+    const string placeholder = "\"#written later\"";
+    ThmCatalog catalog = TestCatalogs.Broken(TestCatalogs.WithParams("test.mat", (MaterialColors.ColorParameter, placeholder.Trim('"'))),
+                                             (placeholder, $"\"{color}\"".PadRight(placeholder.Length)));
+    Assert.Equal(color, catalog.Assets.Materials["test.mat"].Params[MaterialColors.ColorParameter]);
+
     // Act + Assert
-    ThmCatalog catalog = TestCatalogs.WithParams("test.mat", (MaterialColors.ColorParameter, color));
-    Assert.Equal(Error, MaterialColors.Of(catalog, "test.mat"));
+    Assert.Equal(Error, MaterialColors.Of(catalog, "test.mat", colorSeed: 5));
   }
 
   /// <summary>

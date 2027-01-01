@@ -1,0 +1,7 @@
+!Texture
+Id: e97370a4-795a-4c0b-8e54-d7128456d17d
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/cast/cast_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

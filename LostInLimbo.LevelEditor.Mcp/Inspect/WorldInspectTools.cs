@@ -147,7 +147,7 @@ public sealed class WorldInspectTools
     "facades (outer walls that are designed as one), openings with the keys of their asset and dressings (no assetName: " +
     "the theme's default; passableFrom None: a door that never opens; frame: how far its frame reaches past the clear area; " +
     "dressingFrontDepth and dressingBackDepth: how far its dressings stand off the wall, meters), entities with the key of their type (also that of their asset, except for reservations), pieces with their asset key, the keys of their materials 0 to 2 " +
-    "(materialNames) and the sides others cover (hiddenSides, along the piece's own axes), table entries with their key; entity types with box (as drawn, relative to the pivot) and " +
+    "(materialNames), the colors they got from color sets of the catalog (colors, by material slot; left out without any) and the sides others cover (hiddenSides, along the piece's own axes), table entries with their key; entity types with box (as drawn, relative to the pivot) and " +
     "mapCollisions (what counts when things are placed; clear: space kept free; empty: the box). Look up keys of " +
     "assets, entity types and materials with catalog_entry. Removed objects (tombstones) are skipped unless asked.")]
   public Task<string> MapObjects(
@@ -240,7 +240,7 @@ public sealed class WorldInspectTools
     "Entries of the theme catalog the world was generated with and is drawn by (paged, in key order), short form: key (a path, as " +
     "catalog_entry takes it), kind of an asset or boundary type, tags, name of a theme. An imported map brings its own catalog; a world made by hand may have none.")]
   public Task<string> CatalogEntries(
-    [Description("assets, materials, boundaryTypes or themes.")] string kind,
+    [Description("assets, materials, boundaryTypes, colorSets or themes.")] string kind,
     [Description("First item (default 0).")] int? offset = null,
     [Description("Page size (default 100, max 1000).")] int? limit = null,
     CancellationToken cancellationToken = default) =>
@@ -252,9 +252,10 @@ public sealed class WorldInspectTools
   /// <returns>JSON answer.</returns>
   [McpServerTool(Name = "catalog_entry", ReadOnly = true), Description(
     "One entry of the world's theme catalog in full, in the canonical LevelGen JSON format; empty lists and unset fields are left out. " +
-    "Assets and materials may have a description of how they look, for whoever makes them.")]
+    "Assets and materials may have a description of how they look, for whoever makes them. " +
+    "A material whose color (in its params) doesn't start with # names a color set: each room, or each thing, gets one of its colors, drawn by weight.")]
   public Task<string> CatalogEntry(
-    [Description("Path of the entry: 'assets/<key>', 'materials/<key>', 'boundaryTypes/<key>', 'degeneration', '<theme>', 'description' (style of all assets and materials), or a part of one " +
+    [Description("Path of the entry: 'assets/<key>', 'materials/<key>', 'boundaryTypes/<key>', 'colorSets/<key>', 'degeneration', '<theme>', 'description' (style of all assets and materials), or a part of one " +
                  "such as '<theme>/zones/<key>', '<theme>/subthemes/<key>', '<theme>/knobs/<knob>/<value>' or '<theme>/assets/0' (first include). " +
                  "The key of an issue's subject is such a path. Upper and lower case make no difference in keys.")] string key,
     CancellationToken cancellationToken = default) =>

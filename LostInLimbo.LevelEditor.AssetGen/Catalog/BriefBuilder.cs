@@ -15,19 +15,17 @@ public static class BriefBuilder
   /// <summary>
   /// Collects the data.
   /// </summary>
-  /// <param name="key">Key of the asset, as in <paramref name="assets"/>.</param>
-  /// <param name="assets">All assets of the catalog.</param>
-  /// <param name="materials">All materials of the catalog.</param>
+  /// <param name="key">Key of the asset, as in <paramref name="data"/>.</param>
+  /// <param name="data">Shared tables of the catalog, in which upper and lower case of keys make no difference.</param>
   /// <param name="general">What holds for all assets; null when nobody wrote it.</param>
   /// <param name="meta">Technical facts that hold for all assets; null for none.</param>
   /// <returns>Brief.</returns>
-  public static AssetBrief Build(
-    string key, IReadOnlyDictionary<string, ThmAsset> assets, IReadOnlyDictionary<string, ThmMaterial> materials, string? general, ThmCatalogMeta? meta)
+  public static AssetBrief Build(string key, ThmAssets data, string? general, ThmCatalogMeta? meta)
   {
     ArgumentNullException.ThrowIfNull(key);
-    ArgumentNullException.ThrowIfNull(assets);
-    ArgumentNullException.ThrowIfNull(materials);
+    ArgumentNullException.ThrowIfNull(data);
 
+    IReadOnlyDictionary<string, ThmAsset> assets = data.Assets;
     ThmAsset asset = assets[key];
     ModelBounds? bounds = BoundsRules.Find(key, asset, assets, out string? problem);
     string? topDown = AssetCatalog.Text(asset.TopDown), outlineProblem = null;
@@ -60,9 +58,10 @@ public static class BriefBuilder
       Outlines = outlines,
       Light = asset.Light is { } light ? new BriefLight(light.Kind.ToString(), light.Color, light.Offset, light.Direction, light.Angle, light.Profile) : null,
       Related = RelatedTo(key, asset, assets),
-      Slots = new BriefSlotBuilder(assets, materials).Build(asset, sharing),
+      Slots = new BriefSlotBuilder(data).Build(asset, sharing),
       Boxes = [.. BoxesOf(asset), .. movingParts],
       MovingParts = movingParts,
+      Holds = [.. asset.Holds.Select(hold => hold.Position)],
       Notes = [.. NotesOf(asset, bounds, problem), .. WallNotesOf(key, asset, assets), .. outlineProblem != null ? [outlineProblem] : Array.Empty<string>()],
     };
   }
@@ -107,7 +106,23 @@ public static class BriefBuilder
     foreach ((string entity, ThmAsset other) in assets.OrderBy(entry => entry.Key, StringComparer.Ordinal))
       foreach (ThmMovingPart part in other.MovingParts)
         if (IsMovingPart(part, key)) related.Add($"is a moving part of {entity}, closed at {BriefText.Point(part.Position)}; {MotionOf(part)}");
+    foreach (ThmHold hold in asset.Holds) related.Add($"holds {HeldBy(hold, assets)} at {BriefText.Point(hold.Position)}");
+    foreach ((string entity, ThmAsset other) in assets.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+      foreach (ThmHold hold in other.Holds)
+        if (asset.Kind == EnThmAssetKind.Entity && asset.Tags.Contains(hold.Takes)) related.Add($"is held by {entity}, its pivot at {BriefText.Point(hold.Position)} there");
     return related;
+  }
+
+  /// <summary>
+  /// Names what may be held at a place.
+  /// </summary>
+  /// <param name="hold">The place.</param>
+  /// <param name="assets">All assets of the catalog.</param>
+  /// <returns>Keys of the assets with its tag, sorted; the tag when there are none.</returns>
+  private static string HeldBy(ThmHold hold, IReadOnlyDictionary<string, ThmAsset> assets)
+  {
+    string[] keys = [.. assets.Where(entry => entry.Value.Kind == EnThmAssetKind.Entity && entry.Value.Tags.Contains(hold.Takes)).Select(entry => entry.Key).Order(StringComparer.Ordinal)];
+    return keys.Length > 0 ? string.Join(" or ", keys) : $"what has the tag {hold.Takes}";
   }
 
   /// <summary>
@@ -294,6 +309,7 @@ public static class BriefBuilder
         ? "The glass is a flat pane over the clear area, in the middle of the depth: two faces 4 mm apart, without edges. It ends 1 cm inside the boards, and exactly at the end of the clear area where there is no board."
         : "The glass is a flat pane in the middle of the depth: two faces 4 mm apart, without edges. It ends 1 cm inside the bars around it.");
     if (asset.MovingParts.Count > 0) notes.Add("Its moving parts are models of their own: leave their place free, also on the way they take.");
+    if (asset.Holds.Count > 0) notes.Add("What it holds is a model of its own with its pivot at the given place: leave room for it, and let the two touch where one carries the other. It is often missing, so the model has to look right without it.");
     if (asset.Kind == EnThmAssetKind.EntityPart) notes.Add("The game moves it. Model it closed, with what gets visible when it opens, and nothing that hits its entity on the way.");
     if (asset.Kind == EnThmAssetKind.Opening) notes.Add("The model is never scaled. Its outer edge has to be solid, or a gap to the wall shows.");
     return notes;

@@ -429,6 +429,36 @@ public sealed class AdvPlaceholderRealizerTests
   }
 
   /// <summary>
+  /// Pieces with different color seeds are never collected together, so that each keeps its color; that goes for boxes and for stairs.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_ColorSeed_HasASurfaceOfItsOwn()
+  {
+    // Arrange: Straight stairs, which have steps and edges, and the same as a box.
+    ThmCatalog catalog = TestCatalogs.WithColorSet(TestCatalogs.Wood);
+    LilMap map = Conversion.FeaturePieceReaderTests.BuildMap().Editor.Map;
+    map.Features[0].Kind = EnFeatureKind.Stairs;
+    foreach (EnFeatureShape shape in new[] { EnFeatureShape.Straight, EnFeatureShape.Spiral })
+    {
+      map.Features[0].Shape = shape;
+      RealizerContext context = ThrowingContext(catalog, map);
+
+      // Act: The same piece without a seed and with two seeds.
+      foreach (int seed in new[] { 0, 7, -7 })
+      {
+        map.Pieces[0].ColorSeed = seed;
+        Assert.Equal(PieceRealization.Drawn("feature"), _realizer.RealizePiece(context, map, 0, map.Pieces[0], TestCatalogs.StairsKey));
+      }
+
+      // Assert
+      string[] expected = [TestCatalogs.Wood, SurfacePatterns.InColorOf(TestCatalogs.Wood, 7), SurfacePatterns.InColorOf(TestCatalogs.Wood, -7)];
+      if (shape == EnFeatureShape.Straight) expected = [.. expected, .. expected.Select(SurfacePatterns.EdgeOf)];
+      Assert.Equal(expected.Order(StringComparer.Ordinal), _realizer.CollectedSurfaces.Order(StringComparer.Ordinal));
+      _realizer.Clear();
+    }
+  }
+
+  /// <summary>
   /// An unknown pattern name is logged once for the level shown, not for every chunk, and again for the next level.
   /// </summary>
   [Fact]

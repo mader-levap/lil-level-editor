@@ -1,0 +1,7 @@
+!Texture
+Id: 77978e5d-25bf-4505-a250-35d49cfbdd6d
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/paper/cardboard/cardboard_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

@@ -52,7 +52,8 @@ public static class ShapeRectangles
 
     foreach (ShapeBox box in shape.Boxes)
     {
-      EnDimension? grain = SurfacePatterns.Of(box.Material, catalog).LineSpacing > 0.0f
+      string surface = SurfacePatterns.InColorOf(box.Material, piece.ColorSeed);
+      EnDimension? grain = SurfacePatterns.Of(surface, catalog).LineSpacing > 0.0f
         ? box.Max.X - box.Min.X > box.Max.Z - box.Min.Z ? EnDimension.X : EnDimension.Z
         : null;
       foreach (EnDimension normal in Axes)
@@ -60,15 +61,15 @@ public static class ShapeRectangles
         foreach (EnPieceSides side in (ReadOnlySpan<EnPieceSides>)[MinSideOf(normal), MaxSideOf(normal)])
         {
           if ((box.Covered & side) != 0) continue;
-          if (grain is { } along && along != normal) AddBoards(box, side, normal, along);
-          else target.Add(box.Material, box.ToStride(piece), side);
+          if (grain is { } along && along != normal) AddBoards(box, surface, side, normal, along);
+          else target.Add(surface, box.ToStride(piece), side);
         }
       }
     }
     return true;
 
     // One side of a wooden box, as one or more boards beside each other. Behind each joint lies another board.
-    void AddBoards(ShapeBox box, EnPieceSides side, EnDimension normal, EnDimension grain)
+    void AddBoards(ShapeBox box, string surface, EnPieceSides side, EnDimension normal, EnDimension grain)
     {
       EnDimension across = Array.Find(Axes, axis => axis != normal && axis != grain);
       NumVector3 size = box.Max - box.Min;
@@ -86,7 +87,7 @@ public static class ShapeRectangles
         NumVector3 boardMin = With(box.Min, across, from), boardMax = With(box.Max, across, from + boardWidth);
         if (side == MinSideOf(normal)) boardMin = With(boardMin, normal, Along(boardMin, normal) + below);
         else boardMax = With(boardMax, normal, Along(boardMax, normal) - below);
-        target.AddStrip(box.Material, (box with { Min = boardMin, Max = boardMax }).ToStride(piece), grain, side);
+        target.AddStrip(surface, (box with { Min = boardMin, Max = boardMax }).ToStride(piece), grain, side);
       }
     }
   }

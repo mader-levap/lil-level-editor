@@ -1,0 +1,7 @@
+!Texture
+Id: 07a17216-539b-4fab-a7e5-628da3dea9e9
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/cloth/terry/terry_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

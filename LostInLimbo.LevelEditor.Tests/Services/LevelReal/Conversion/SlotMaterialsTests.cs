@@ -82,6 +82,30 @@ public sealed class SlotMaterialsTests
   }
 
   /// <summary>
+  /// A slot that takes the finish of a wall has it in every look. Without a wall it has the material it names, or that of the look.
+  /// </summary>
+  [Theory]
+  [InlineData(true, 0, First)]
+  [InlineData(true, 1, First)]
+  [InlineData(false, 0, "test.fixed")]
+  [InlineData(false, 1, "test.worn")]
+  public void TryResolveSlot_Wall(bool hasWall, int variant, string expected)
+  {
+    // Arrange
+    ThmMaterialSlot slot = TestCatalogs.Fixed("trim", "test.fixed") with { From = EnThmMaterialSource.Wall };
+    _piece.Variant = variant;
+    if (!hasWall) _piece.Materials = default;
+
+    // Act
+    bool ok = SlotMaterials.TryResolveSlot(_map, _piece, Asset(slot), slot, out string? key, out string? problem);
+
+    // Assert
+    Assert.True(ok, problem);
+    Assert.Equal(expected, key);
+    Assert.Equal(hasWall, SlotMaterials.HasWallFinish(_piece, slot));
+  }
+
+  /// <summary>
   /// A side has the material of the slot that reads its number, whatever the order of the slots. Without one it has that of
   /// the first fixed slot, in the piece's look, and without any slot none.
   /// </summary>
@@ -140,10 +164,10 @@ public sealed class SlotMaterialsTests
   public void UnusableSlot_IsReported()
   {
     // Arrange
-    _piece.Materials = _piece.Materials with { M1 = 99 };
+    _piece.Materials = _piece.Materials with { M0 = 98, M1 = 99 };
     (ThmMaterialSlot Slot, string Expected)[] cases =
     [
-      (TestCatalogs.FromPiece("a", 1), "out of range"), (TestCatalogs.FromPiece("a", 3), "material 3"),
+      (TestCatalogs.Fixed("a", "test.fixed") with { From = EnThmMaterialSource.Wall }, "98"), (TestCatalogs.FromPiece("a", 1), "out of range"), (TestCatalogs.FromPiece("a", 3), "material 3"),
       (new ThmMaterialSlot { Slot = "a", From = EnThmMaterialSource.Fixed }, "names no material"),
     ];
 

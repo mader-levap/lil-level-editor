@@ -1,0 +1,7 @@
+!Texture
+Id: a0c6c5c0-c297-44dc-852a-c02455e0af42
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/paper/paper_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

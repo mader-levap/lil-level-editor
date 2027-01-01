@@ -47,7 +47,7 @@ public static class FeatureRectangles
     if (!CanConvert(target, piece, feature)) return false;
 
     NumVector3 foot = feature.FootOf(piece);
-    (string material, string edge) = (feature.Material, SurfacePatterns.EdgeOf(feature.Material));
+    string material = SurfacePatterns.InColorOf(feature.Material, piece.ColorSeed), edge = SurfacePatterns.EdgeOf(material);
     StairsMeasures stairs = StairsMeasures.Of(feature.Size);
     int last = stairs.StepCount - 1;
     float edgeDepth = MathF.Min(EdgeDepth, stairs.Run * MaxEdgeShare);
@@ -85,11 +85,11 @@ public static class FeatureRectangles
     // Before the layout: the number of rungs follows the height.
     if (!CanConvert(target, piece, feature)) return false;
 
-    string rungs = SurfacePatterns.RungOf(feature.Material);
+    string rails = SurfacePatterns.InColorOf(feature.Material, piece.ColorSeed), rungs = SurfacePatterns.RungOf(rails);
     LadderParts ladder = LadderLayout.Layout(feature.FootOf(piece), piece.Rotation, feature.Size);
     foreach (LevelBox rail in ladder.Rails)
       foreach (EnPieceSides side in (ReadOnlySpan<EnPieceSides>)[EnPieceSides.MinX, EnPieceSides.MaxX, EnPieceSides.MinY, EnPieceSides.MaxY, EnPieceSides.MinZ, EnPieceSides.MaxZ])
-        target.Add(feature.Material, rail, side);
+        target.Add(rails, rail, side);
     foreach (LevelBox rung in ladder.Rungs)
       target.AddStrip(rungs, rung, EnDimension.X, EnPieceSides.MinY, EnPieceSides.MaxY, EnPieceSides.MinZ, EnPieceSides.MaxZ);
     return true;

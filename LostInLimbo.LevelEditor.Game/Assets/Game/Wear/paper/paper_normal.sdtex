@@ -1,0 +1,7 @@
+!Texture
+Id: 4a134456-d67e-4897-96c4-e87276043222
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/paper/paper_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

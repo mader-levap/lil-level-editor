@@ -1,4 +1,4 @@
-"""Draws what the catalog says about an asset into Blender: box, pivot, front, surfaces, clear area, needed walls, outline from above and light.
+"""Draws what the catalog says about an asset into Blender: box, pivot, front, surfaces, holds, clear area, needed walls, outline from above and light.
 
 The numbers come from the JSON file that "AssetGen brief <asset key> --json <file>" writes. Catalog and Blender have the same axes
 (X to the right, +Y the front, Z up, meters), so they are used as they are.
@@ -82,6 +82,9 @@ def draw_guides(brief, collection):
     for wall in brief["walls"]:
         add_wall("guide " + wall["name"], wall["min"], wall["max"], collection)
 
+    for number, place in enumerate(brief["holds"], 1):
+        add_hold(f"guide hold {number}", place, collection)
+
     # On the ground of the box; seen from above, the model should look like it.
     ground = 0.0 if box is None else box["min"][2]
     for number, corners in enumerate(brief["outlines"], 1):
@@ -101,6 +104,15 @@ def draw_guides(brief, collection):
     middle = 0.0 if box is None else (box["min"][0] + box["max"][0]) / 2
     points = [(middle, front, top), (middle, tip, top), (middle - side, tip - side, top), (middle + side, tip - side, top)]
     add_lines("guide front (+Y)", points, [(0, 1), (1, 2), (1, 3)], collection)
+
+
+def add_hold(name, place, collection):
+    """Draws the pivot of something that the asset holds."""
+    hold = bpy.data.objects.new(name, None)
+    hold.empty_display_type = "ARROWS"
+    hold.empty_display_size = PIVOT_SIZE / 2
+    hold.location = place
+    add_guide(hold, collection)
 
 
 def add_light(light, collection):
@@ -172,7 +184,7 @@ def add_materials(brief):
 
 
 def slot_color(slot):
-    """The color of a slot in the catalog; its alpha is the opacity."""
+    """The color of a slot in the catalog, or the first one of its color set; its alpha is the opacity."""
     opacity = slot["numbers"]["opacity"]
     return parse_color(slot["color"])[:3] + (1.0 if opacity is None else opacity,)
 

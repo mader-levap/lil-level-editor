@@ -165,6 +165,8 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       if (slot.WearProblem != null) Report(context, slot.WearProblem);
       if (slot.OpacityProblem != null) Report(context, slot.OpacityProblem);
       if (slot.ShadowProblem != null) Report(context, slot.ShadowProblem);
+      if (slot.PatternProblem != null) Report(context, slot.PatternProblem);
+      if (slot.Pattern is { } pattern) return context.Materials.GetTexturedForModel(pattern.File, pattern.SizeMetres, slot.Color, slot.Wear);
       if (slot.SharedUrl != null)
       {
         if (context.Models.GetMaterial(slot.SharedUrl, slot.Color, slot.Wear) is { } shared) return shared;
@@ -213,7 +215,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       return;
     }
     context.SpawnBox(context.LayerEntity, PlaceholderRealizer.NameOf(key, part), LocalFrame.ToStrideBox(part.Position, part.Rotation, sound.Min, sound.Max),
-                     context.Materials.Get(EnMaterialKind.Standard, MaterialColors.Of(context.Catalog, material)));
+                     context.Materials.Get(EnMaterialKind.Standard, MaterialColors.Of(context.Catalog, material, part.ColorSeed)));
   }
 
   /// <summary>

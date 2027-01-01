@@ -72,6 +72,22 @@ public class LightPictureTests
   }
 
   /// <summary>
+  /// The picture of a lamp's light has one color, so what the light shines through can't have a color set. Other parts can.
+  /// </summary>
+  [Fact]
+  public void ShadeWithAColorSet_IsAProblem()
+  {
+    // Act
+    CatalogModel Model(string material) => Assert.Single(new AssetCatalog(TestCatalogs.Theme, TestCatalogs.LampData().WithColorSet(material)).Models);
+
+    // Assert: The shade of one look; the wire casts a real shadow, and the bulb lets all light pass.
+    string problem = Assert.Single(Model("test.cloth").Problems);
+    Assert.Contains("\"shade\"", problem);
+    Assert.Contains("\"TEST.set\"", problem);
+    Assert.All(["test.wire", "test.bulb"], material => Assert.Empty(Model(material).Problems));
+  }
+
+  /// <summary>
   /// Pictures belong to the model, so lamps with the same model have to need the same.
   /// </summary>
   [Fact]

@@ -42,6 +42,7 @@ Read before the first asset:
 | `clear`, `frame`, `depth`, `frameProtrusion` | Give the size of openings, and of their parts without a `box`. `brief` has worked it out. |
 | `topDown` | The outline seen from above, simplified for drawn plans. A strong hint for the shape, but nothing checks it; box and description count more. |
 | `surfaces` | Where other things stand on it. Real, flat faces have to be exactly there, with free space above. |
+| `holds` | Where another object hangs on it, such as a roll on the bar of a paper holder: the place of that object's pivot. It is an asset of its own. See "Objects that hold others". |
 | `restFaces` | Sides on which it may lie. These have to look right and be flat enough. |
 | `stretch` | Axes along which the model is scaled. Nothing on them may look wrong when stretched. |
 | `materialSlots` | Names and order of the slots. Every face belongs to one of them. |
@@ -62,7 +63,7 @@ Only an entry that names a `model`. When it is missing, look at the description 
 
 **There has to be a version of every entity that looks right in the middle of a room, seen from all sides**, also of what normally stands against a wall or in a corner, such as a toilet, a wardrobe or a built-in tub. Degeneration can and will put things anywhere.
 
-Often one model does for all places. Where a wall changes the shape, there are several versions, each an asset of its own: one without any wall, and one for each combination of walls that matters. The showers are the example: `home.bath.shower.screen` stands free, `home.bath.shower.screen.back` needs a wall behind it, `home.bath.shower.screen.back.left` another one at its -X side. The built-in tub and the toilet with a high cistern have versions in the catalog, too, but no models yet.
+Often one model does for all places. Where a wall changes the shape, there are several versions, each an asset of its own: one without any wall, and one for each combination of walls that matters. The showers are the example: `home.bath.shower.screen` stands free, `home.bath.shower.screen.back` needs a wall behind it, `home.bath.shower.screen.back.left` another one at its -X side. The old toilet with a high cistern has two: `home.bath.toilet.highcistern` carries its cistern on posts, `.back` on brackets on the wall. The built-in tub has versions in the catalog, too, but no models yet.
 
 Two fields of the catalog make an asset a version, for every kind of furniture:
 
@@ -138,7 +139,7 @@ Ask of each new asset: does it open, move, switch, give light, or can the player
 |---|---|---|---|
 | Doors | `LeafComponent`, one for each leaf | Turns the leaf with its handle | Leaf and handle as assets of their own, with the pivot at the hinge. In the catalog both have `moves` and the same `hinge`, `place` and `anchor`; what differs in one of these turns on its own |
 | Windows that open | `LeafComponent`, one for each casement | Turns the casement with its handle | The same |
-| Moving parts of entities; so far the sliding doors of glass showers and the shower cabin | `LeafComponent`, one for each part | Slides the part, turns it, or both at once | The part as an asset of the kind `EntityPart`, and an entry in `movingParts` of its entity, see below |
+| Moving parts of entities; so far the sliding doors of glass showers and the shower cabin, and the lids of toilets | `LeafComponent`, one for each part | Slides the part, turns it, or both at once | The part as an asset of the kind `EntityPart`, and an entry in `movingParts` of its entity, see below |
 | Lamps | `LampComponent` | Holds model and light together. The light gets darker with the damage of the shade | `light` in the catalog, and a `lightThrough` in the material of the shade or glass (see "Lampshades") |
 
 - **The editor makes them from the catalog.** Another door, window or lamp with these entries needs no code.
@@ -147,12 +148,31 @@ Ask of each new asset: does it open, move, switch, give light, or can the player
   - `position` is the pivot of the closed part in the frame of its entity. A part that turns has it on its axis.
   - `slide` is the way to fully open, a vector in meters: `[0, 0.35, 0]` pulls a drawer to the front. `axis` and `openAngle` turn it, right-handed.
   - Closed, it has to lie within the box of its entity. Open, it may stick out; nothing checks what is in its way.
+  - Parts of one entity know nothing of each other. So a part that can only move after another one, such as the seat of a toilet under its lid, stays fixed: opened alone, it would pass through the other.
   - Several entities may share a part. It takes the look (variant) of its entity, so it needs as many variants.
   - Check the whole way, not only its ends: what is on the back of a sliding door has to pass the edge of the pane behind it.
 - **What moves is a model of its own**, with its pivot where it turns or slides from, and modelled closed or at rest. A part that is baked into the model can't be moved later without making the model anew.
 - **Model what gets visible**, such as the edges of a leaf and the inside of a cabinet that opens.
 
-**There will be more kinds.** Doors of cabinets and washing machines, drawers and lids of toilets only need `movingParts`. Taps, light switches, and curtains and blinds need more than that: the finished shower curtains are one piece and don't move. When an asset looks like one of all these, ask the user before modelling whether it should move. A new kind needs a component in the editor, often a new field in the catalog, which is a change of the library, and a line in the table above.
+### Objects that hold others
+
+One object may depend on another in two ways. Neither needs a component or code:
+
+| | Stands on a surface | Is held |
+|---|---|---|
+| Example | A spare roll on the box of a toilet | A roll on the bar of a paper holder |
+| Catalog | `surfaces` of the one below, `restFaces` of the one above | `holds` of the holder: `position`, and in `takes` the tag of what may be there |
+| Where | Anywhere on the surface | Exactly at that place, turned like the holder |
+| Who can carry it | Only what has a body | Also what hangs flat on a wall |
+
+- **Make two assets when one can be there without the other**, or when the player may take it or use it up: a roll and its holder, a towel and its rail, a coat and its hook. One model for both would need a second one without it, and both would share one budget of triangles.
+- **Make one asset** when they always belong together, such as a shower head and its pipe. What only slides or turns is a moving part.
+- **The pivot of what is held is where it is held**: the middle of a roll's tube, the loop of a coat.
+- **Both models have to touch where the weight rests.** A roll hangs with the upper inside of its tube on the bar, so the middle of the tube is below the middle of the bar. Our scripts work out the place once for both models and stop when the catalog says something else (`Art/Common/toilet_parts.py`).
+- **The holder has to look right when it is empty**, also where the other one usually hides it.
+- **The box of the holder is without what it holds.** `brief` names the partner of each, and the guides in Blender show the place.
+
+**There will be more kinds.** Doors of cabinets and washing machines, and drawers only need `movingParts`, as lids of toilets have them. Taps, light switches, and curtains and blinds need more than that: the finished shower curtains are one piece and don't move. When an asset looks like one of all these, ask the user before modelling whether it should move. A new kind needs a component in the editor, often a new field in the catalog, which is a change of the library, and a line in the table above.
 
 ## Choosing materials
 
@@ -160,13 +180,18 @@ Decide this for each slot before modelling, because texture coordinates depend o
 
 | Slot | Material | Images and texture coordinates |
 |---|---|---|
-| Its material is used by several models, or a variant replaces it | **Shared**: the material in the catalog names it, `"params": { "color": "#966437", "material": "wood/plain" }` | Seamless, in light grays, tinted by `color`. Coordinates in meters. |
-| Only this model uses it, and no variant replaces it | **The model's own**: files are named `<name>_<slot>_color.png` and so on | Real colors, not tinted. Laid out from 0 to 1. |
+| Its material is used by several models, a variant replaces it, or its color comes from a color set | **Shared**: the material in the catalog names it, `"params": { "color": "#966437", "material": "wood/plain" }` | Seamless, in light grays, tinted by `color`. Coordinates in meters. |
+| It takes the finish of the wall the thing stands at: `"from": "Wall"` | **Shared**: the one it names, for places without a wall | As above, and like a wall: upright, going on around the edges. Any tiles or wallpaper may come on it. |
+| Only this model uses it, in one color, and no variant replaces it | **The model's own**: files are named `<name>_<slot>_color.png` and so on | Real colors, not tinted. Laid out from 0 to 1. |
 | The description says that it is plain or has no texture | None | The flat `color` of the catalog. |
 
 - **An own material is not used for a variant that replaces that slot:** it gets a flat color instead. So slots with variants need shared materials, in the base look and in every variant. In `Home` that is nearly every slot.
+- **Different colors at random: a color set** (`colorSets` in the catalog, such as `bathmat`), instead of more materials and variants. It is a list of colors with weights; the `color` of a material is then the name of the set, without `#`. The level picks the color: one per room, or one per thing if the asset has `"variantScope": "Piece"`.
+  - Such a slot needs a shared material with images in light grays that suits every color of the set, also when only one model uses it. A model's own material would hide the color. `brief` lists the colors.
+  - Not for walls, floors, fillers and seams, and not for what a lamp shines through (`lightThrough`), because the picture of its light has one color. `check` reports these.
+  - Use variants if more than the color differs, such as a pattern.
 - Materials that differ only in color share one. One that also differs in relief or pattern needs images of its own, and so its own shared material. Wear is no such reason: see "Wear and degeneration".
-- `pattern` works only on walls and floors. On models it does nothing.
+- `pattern` works only on walls and floors. In the material of a model it does nothing. A model that should look like the wall behind it has a slot with `"from": "Wall"`; the box of the modern toilet is the example. It then has the tiles, paint or wallpaper of the wall it touches all along: the one behind it, otherwise one beside it or in front. Only entities can have such a slot. For the material without a wall, copy the images of the pattern into a shared material, as `tile/mosaic` does for the box of the modern toilet (`tiled_box` in `toilet_parts.py`). A material of an image with its own colors is white in the catalog. Make the sides whole numbers of tiles long, and let the edges lie on joints.
 
 Making a shared material: put the images into its folder in `Resources/`, run `material <material id>`, set `material` in the catalog, and `wear` if one fits (see "How a material wears out"), then run `assets`. In this order, because `check` reports a catalog that names a missing material as an error.
 
@@ -249,7 +274,9 @@ Use these helpers of `Art/Common/` instead of laying out faces one by one. `seam
 | Pipes, bars, posts, levers | `tube` and `lathe` in `lamp_parts.py`, `rod` in `door_parts.py`, `beam` in `bath_parts.py`, `loft` in `window_parts.py` |
 | Flat round parts | `lathe` with `flat=True`: the image lies on the visible end. `seam` points to the hidden end, `cut` says where the images of both ends meet when both are seen. |
 | Plates with any outline | `unfolded` in `window_parts.py` |
-| Globes, basins | `globe` in `lamp_parts.py`, `basin` in `bath_parts.py` |
+| Globes, basins | `globe` in `lamp_parts.py`, `basin` in `bath_parts.py`; `bowl` in `toilet_parts.py` for deep ones of any outline, or with a foot |
+| Flat things with rounded edges and any outline, also with a hole: lids, seats, mats | `drape` in `toilet_parts.py` |
+| Thin, bent sheets | `sheet` in `toilet_parts.py` |
 | An image that meets itself | `turn` of `lathe`, see `FULL_TURN` in `lamp_parts.py` |
 | Any face on which the image of its neighbor goes on | `laid` of `Mesh.add` in `window_parts.py`: the same face, unfolded into the plane of the neighbor |
 | Plain boxes in a script of their own, or without any | `box_layout.py` |
@@ -291,11 +318,13 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
 | `plastic` | Plastic, laminate, shower curtains | Scratches, rubbed patches, yellowed, greasy |
 | `lino` | Linoleum | Cracks, pieces gone down to the felt, scuffs |
 | `cloth` | Cloth and carpet | Worn thin down to the threads, stains with dark rims |
+| `paper` | Soft paper: toilet rolls, towels, napkins. Wallpaper is `plaster` | Yellowed early, brown rims of damp, rusty specks, torn patches that show the next, yellowed layer |
+| `cardboard` | Cardboard: tubes, boxes | Dark patches of damp with mould, the top layer peels off in strips down to rough, fuzzy pulp |
 | `mirror` | Mirrors | Black spots where the silver is gone, dust |
 | `glass` | Transparent glass: clear, frosted, patterned | Dust, smears, finger marks, dried drops, dirt that ran down, fine scratches |
 | `roof` | Roofs | Moss, lichen |
 
-- **If none fits, leave it out and report it.** The material then has no natural wear, and only corruption can damage it. That is the case for wicker, paper and earth.
+- **If none fits, leave it out and report it.** The material then has no natural wear, and only corruption can damage it. That is the case for wicker and earth.
 - **A material whose images already show damage names none**, or it would show twice.
 - `check` reports a name without images, and a shared material that lacks the setting to be damaged; `assets` adds that setting. `brief` shows the `wear` of each slot.
 - It has no effect on a material that belongs to one model.
@@ -314,7 +343,7 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
   - color, normal and roughness of what appears there.
 - **Damage grows, it doesn't fade in.** A pixel changes once the number passes its value in the mask, so chips appear, get larger and merge. The values of a mask are spread evenly: at 0.3, about 30 % of its pixels have changed.
 - **Three kinds of change**, each with its own range of the number: the surface itself (yellowed, faded, dull), what lies on it (dust, grime, limescale, mould, rust), and what is lost (scratches, cracks, chips that show what is beneath).
-- **Wear profiles:** the sets for natural wear are made once per kind of material (painted wood, varnished wood, painted metal, bare metal, chrome, plaster, ceramic, plastic, cloth and so on). A material only names its profile. All images of a set are seamless and shared.
+- **Wear profiles:** the sets for natural wear are made once per kind of material (painted wood, varnished wood, painted metal, bare metal, chrome, plaster, ceramic, plastic, cloth, paper, cardboard and so on). A material only names its profile. All images of a set are seamless and shared.
 - **The pattern sticks to the object**, also when a door opens, and starts at another place on each one.
 - **Damage is uneven**: some places of a wall, and some objects, are worse than others. On walls the pattern is also laid anew from place to place, so that it doesn't show as rows.
 - **The numbers apply to the whole level for now.** The library already allows areas to have their own, but no builder sets any, and the editor doesn't show them. The shader reads them in one place, so that a gradient, such as a corridor that gets worse along its way, can be added later.
@@ -338,7 +367,7 @@ They tell the shader where wear begins: **red = edge** (chips first), **green = 
 - **Transparent glass can't be corrupted.** Cracks and broken panes would be models of their own.
 - **Glass that the editor draws itself**, where a model is missing, stays clean.
 - **Joined windows of the placeholder theme** have no marks, so their dirt changes at the joints.
-- **No wear for wicker and paper**, which have no set yet.
+- **No wear for wicker**, which has no set yet.
 - **Natural wear on models with their own images** laid out from 0 to 1.
 - **A material that glows by an `_emissive` image can't be damaged.** Only one with `glow` in the catalog can (see section 10 of `Docs/Stride/STRIDE-RENDERING.md`).
 - **Stains of a damaged lampshade don't show in its light.** The light only gets darker and changes its color as a whole, by the average damage of the shade.
@@ -383,6 +412,7 @@ In `Art/AdvPlaceholder/`, below `Models/` unless said otherwise. Most folders al
 | Parts of a door, with the pivot at the hinge | `doors/debug/leaf`, `doors/debug/handle` |
 | All parts of a door, made by one script | `doors/home` in `Art/Home/Models/`, with `Art/Common/door_parts.py` |
 | Sanitary ware with sliding doors as moving parts, and one thing built for every combination of walls around it | `props/home/shower_*` in `Art/Home/Models/`, with `Art/Common/bath_parts.py` |
+| Toilets with a lid that opens, what is under it, still water, mats | `props/home/toilet*` in `Art/Home/Models/`, with `Art/Common/toilet_parts.py` |
 | Windows | `windows/debug`; with casement, handle and sill in `Art/Home/Models/windows/home` |
 | Small details of several things on one image: ribs, holes, marks | `Art/Home/Materials/build-fittings-material.py` and `build-drain-material.py`, with `Art/Common/fittings.py` |
 | Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain`; cloth with and without a pattern: `Art/Home/Materials/build-lamp-materials.py` |
@@ -395,6 +425,7 @@ Take the way of working from these examples, not their style. The style is in th
 
 - **The triangle budget is a limit, not a target.** Use as many triangles as the shape needs and no more: a tag covers simple and complex things alike, so a plain board stays far below the number that a towel rail with the same tag may need. Never add triangles only because the budget has room for them.
 - **Thin round parts need few sides, but smooth shading.** A hose with 7 sides looks round when the edges along it are smooth, and like a bar with flat faces when they are not. A limit by angle makes them sharp below 9 sides, so set them smooth yourself (`lathe` and `tube` do). Spend the triangles on the bends instead, and put the points closer together where the part bends more (`evenly` in `bath_parts.py`).
+- **Rounded edges need smooth shading set by hand too.** A rim, seat or lid is rounded in two or three steps, which often turn by more than the limit of 40° (`SHARP`). Such an edge gets a crease, and where the turn is close to 40° only parts of it do, which looks like a dent. `Toilet.rounded` in `toilet_parts.py` makes them smooth; real corners stay hard. Where a large flat face ends in a smooth edge, put another ring about 1 cm inside it, or its shading bends across the whole face.
 - Never write or edit `.sdm3d`, `.sdmat` and `.sdtex` files by hand; see "Assets and Game Studio" in `AGENTS.md`.
 - Never change a size in the catalog to make a model fit. If the size itself is wrong, ask.
 - **The `.blend` is the source.** Scripts that build a model are kept next to it, but once the `.blend` was changed by hand, don't run its script again: the changes would be lost.

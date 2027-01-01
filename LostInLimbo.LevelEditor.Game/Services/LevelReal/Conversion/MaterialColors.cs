@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using Stride.Core.Mathematics;
@@ -7,13 +8,14 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
-/// Colors of materials, for every realizer that draws them as colored surfaces. Engine-free: the shell turns colors into
-/// materials.
+/// Colors of materials, for every realizer that draws them as colored surfaces. A material may name a color set of the catalog instead
+/// of a color; which color of it a piece gets is decided by the library (<see cref="MaterialColorSets"/>). Engine-free: the shell turns
+/// colors into materials.
 /// </summary>
 public static class MaterialColors
 {
-  /// <summary>Parameter of a catalog's material that holds its color, <c>#rrggbb</c>.</summary>
-  public const string ColorParameter = "color";
+  /// <summary>Parameter of a catalog's material that holds its color, <c>#rrggbb</c>, or the key of a color set.</summary>
+  public const string ColorParameter = MaterialColorSets.ColorParameter;
 
   /// <summary>Color of a surface without a material, and of a material without a color: gray.</summary>
   public static readonly Color None = new(128, 128, 128);
@@ -29,19 +31,23 @@ public static class MaterialColors
   /// </summary>
   /// <param name="catalog">Catalog of the drawn world; null for one without materials.</param>
   /// <param name="materialKey">Material key; empty for none.</param>
+  /// <param name="colorSeed">
+  /// <see cref="LevelGen.Data.Result.Map.LilPiece.ColorSeed"/> of the piece, which picks the color when the material has a color set; 0, for what
+  /// belongs to no piece, gives the first one.
+  /// </param>
   /// <returns>
   /// The material's color, or <see cref="None"/>; <see cref="LevelRealColors.Error"/> for an unknown
-  /// material and for a color that is none.
+  /// material or color set, and for a color that is none.
   /// </returns>
   /// <exception cref="ArgumentNullException"><paramref name="materialKey"/> is null.</exception>
-  public static Color Of(ThmCatalog? catalog, string materialKey)
+  public static Color Of(ThmCatalog? catalog, string materialKey, int colorSeed = 0)
   {
     ArgumentNullException.ThrowIfNull(materialKey);
     if (materialKey.Length == 0) return None;
 
     if (catalog == null || !catalog.Assets.Materials.TryGetValue(materialKey, out ThmMaterial? material)) return LevelRealColors.Error;
-    if (!material.Params.TryGetValue(ColorParameter, out string? text)) return None;
-    return TryParse(text, out Color color) ? color : LevelRealColors.Error;
+    if (!material.Params.ContainsKey(ColorParameter)) return None;
+    return TryParse(MaterialColorSets.ColorOf(catalog.Assets, material, colorSeed), out Color color) ? color : LevelRealColors.Error;
   }
 
   /// <summary>

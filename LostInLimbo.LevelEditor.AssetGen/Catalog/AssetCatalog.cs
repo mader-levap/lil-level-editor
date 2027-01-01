@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using LostInLimbo.LevelEditor.AssetGen.Repo;
 using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
@@ -25,6 +26,9 @@ public sealed class AssetCatalog
 
   /// <summary>All materials; upper and lower case make no difference.</summary>
   private readonly Dictionary<string, ThmMaterial> _materials;
+
+  /// <summary>The same assets and materials, and the color sets, whose keys may be written in any case too.</summary>
+  private readonly ThmAssets _data;
 
   /// <summary>What holds for all assets; null when nobody wrote it.</summary>
   private readonly string? _general;
@@ -49,6 +53,10 @@ public sealed class AssetCatalog
     {
       _assets = new Dictionary<string, ThmAsset>(data.Assets, StringComparer.OrdinalIgnoreCase);
       _materials = new Dictionary<string, ThmMaterial>(data.Materials, StringComparer.OrdinalIgnoreCase);
+      _data = data with
+      {
+        Assets = _assets, Materials = _materials, ColorSets = new Dictionary<string, IReadOnlyList<ThmColor>>(data.ColorSets, StringComparer.OrdinalIgnoreCase),
+      };
     }
     catch (ArgumentException exception)
     {
@@ -117,7 +125,7 @@ public sealed class AssetCatalog
     // The key as written in the catalog.
     string? known = _assets.Keys.FirstOrDefault(candidate => string.Equals(candidate, key, StringComparison.OrdinalIgnoreCase));
     if (known == null) throw new AssetGenException($"The catalog of {Theme} has no asset \"{key}\".{Similar(key)}");
-    return BriefBuilder.Build(known, _assets, _materials, _general, _meta);
+    return BriefBuilder.Build(known, _data, _general, _meta);
   }
 
   /// <summary>
@@ -185,19 +193,31 @@ public sealed class AssetCatalog
       if (Shared(_materials[key]) is { } id && !AssetLocation.IsId(id))
         problems.Add($"materials/{key}: the material \"{id}\" is not written like an id (small letters, digits, \"_\" and \"/\").");
 
-    var lights = new LightPictureFinder(_materials);
+    var lights = new LightPictureFinder(_data);
     return ([.. models.Select(entry =>
     {
       IReadOnlyList<LightPicture>[] pictures = [.. entry.Value.Select(user => lights.Find(_assets[user.Key]))];
       string[] others = [.. entry.Value.Where((_, i) => !LightPictureFinder.IsSame(pictures[0], pictures[i])).Select(user => user.Key)];
       return new CatalogModel(
         new AssetLocation(Theme, EnAssetGroup.Models, entry.Key), entry.Value,
-        [.. Differences(entry.Value), .. others.Select(other => $"{entry.Value[0].Key} and {other} name the same model, but need different pictures of their light.")])
+        [
+          .. Differences(entry.Value), .. others.Select(other => $"{entry.Value[0].Key} and {other} name the same model, but need different pictures of their light."),
+          .. entry.Value.SelectMany((user, i) => ColorSetsOf(pictures[i]).Select(slot =>
+            $"{user.Key}: light shines through \"{slot.Name}\", whose material has the color set \"{slot.ColorSet}\". The picture of that light is made in one color, so the material needs a color of its own.")),
+        ])
       {
         LightPictures = pictures[0],
       };
     })], problems);
   }
+
+  /// <summary>
+  /// Finds the parts of a lamp that color its light in a color of a set.
+  /// </summary>
+  /// <param name="pictures">Pictures of its light.</param>
+  /// <returns>Each part once, also when several looks have it.</returns>
+  private static IEnumerable<(string Name, string ColorSet)> ColorSetsOf(IReadOnlyList<LightPicture> pictures) =>
+    pictures.SelectMany(picture => picture.Slots).Where(slot => slot.ColorSet != null).Select(slot => (slot.Name, slot.ColorSet!)).Distinct();
 
   /// <summary>
   /// Groups the materials by their shared Stride material.
@@ -238,6 +258,14 @@ public sealed class AssetCatalog
   /// <param name="material">Material of the catalog.</param>
   /// <returns>Id as written; null for none.</returns>
   internal static string? Shared(ThmMaterial material) => Text(material.Params.GetValueOrDefault(SharedMaterialParameter));
+
+  /// <summary>
+  /// Color of a material.
+  /// </summary>
+  /// <param name="data">Shared tables of its catalog.</param>
+  /// <param name="material">Material.</param>
+  /// <returns>Color as written, or the first one of its color set; null for none.</returns>
+  internal static string? Color(ThmAssets data, ThmMaterial material) => Text(MaterialColorSets.ColorOf(data, material, 0));
 
   /// <summary>
   /// Name of the way in which a material wears out.

@@ -34,4 +34,8 @@ public sealed record LightPicture(int Look, Vector3 Light, IReadOnlyList<LightPi
 /// <param name="Shared">Id of its shared Stride material; null when it names none.</param>
 /// <param name="Through">Share of the light that gets through, 0 to 1. The color and the image of the material color it.</param>
 /// <param name="Blur">How soft it is in the picture, degrees.</param>
-public sealed record LightPictureSlot(string Name, string? Color, string? Shared, float Through, float Blur);
+public sealed record LightPictureSlot(string Name, string? Color, string? Shared, float Through, float Blur)
+{
+  /// <summary>Key of the color set its material names; null for none. Such a part can't have a picture, which has one color.</summary>
+  public string? ColorSet { get; init; }
+}

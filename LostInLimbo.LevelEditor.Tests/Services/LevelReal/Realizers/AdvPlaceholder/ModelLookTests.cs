@@ -2,9 +2,11 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using Stride.Core.Mathematics;
 using NumVector3 = System.Numerics.Vector3;
 
@@ -109,6 +111,27 @@ public sealed class ModelLookTests
   }
 
   /// <summary>
+  /// A material with a color set gets the color of the piece, and never the model's own material, which isn't tinted.
+  /// </summary>
+  /// <param name="hasShared">Whether the material names a shared one.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void TryRead_ColorSet_IsTintedForThePiece(bool hasShared)
+  {
+    // Arrange
+    ThmCatalog catalog = hasShared ? TestCatalogs.WithColorSet(TestCatalogs.Wood, (ModelLook.MaterialParameter, "wood/door")) : TestCatalogs.WithColorSet(TestCatalogs.Wood);
+    int seed = TestCatalogs.SeedFor(catalog, TestCatalogs.Wood, TestCatalogs.SecondColor);
+
+    // Act
+    ModelLook look = Read(catalog, Chair(catalog), new LilPiece { ColorSeed = seed });
+
+    // Assert: The other slot has a color of its own.
+    Assert.Equal((hasShared, false, new Color(0x40, 0x50, 0x60)), (look.Slots[0].SharedUrl != null, look.Slots[0].MayBeOwn, look.Slots[0].Color));
+    Assert.Equal((true, new Color(0x0A, 0x14, 0x1E)), (look.Slots[1].MayBeOwn, look.Slots[1].Color));
+  }
+
+  /// <summary>
   /// A variant replaces the material of one slot, so the model's own no longer fits there. The other slot keeps it.
   /// </summary>
   [Fact]
@@ -123,6 +146,33 @@ public sealed class ModelLookTests
     // Assert
     Assert.Equal((false, new Color(0x64, 0x6E, 0x78)), (look.Slots[0].MayBeOwn, look.Slots[0].Color));
     Assert.True(look.Slots[1].MayBeOwn);
+  }
+
+  /// <summary>
+  /// A slot that takes the finish of a wall is drawn with the pattern, color and wear of the wall. Without a wall it is drawn like any other, but
+  /// never with the model's own material.
+  /// </summary>
+  [Fact]
+  public void TryRead_Wall_TakesItsPattern()
+  {
+    // Arrange: The first slot of the chair takes the finish of a wall, which is concrete with a pattern.
+    ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Concrete, (SurfacePatterns.PatternParameter, "tile.small"), (WearSets.WearParameter, "ceramic"));
+    ThmAsset chair = Chair(catalog);
+    chair = chair with { MaterialSlots = [chair.MaterialSlots[0] with { From = EnThmMaterialSource.Wall }, .. chair.MaterialSlots.Skip(1)] };
+    var map = new LilMap();
+    var atWall = new LilPiece { Materials = new LilPieceMaterials(new LevelMapEditor(map, 1L).AddFinish(TestCatalogs.Concrete), 0, 0) };
+
+    // Act
+    Assert.True(ModelLook.TryRead(map, catalog, atWall, chair, false, out ModelLook? look, out string? problem), problem);
+    ModelSlotLook free = Read(catalog, chair).Slots[0];
+
+    // Assert
+    ModelSlotLook tiled = look.Slots[0];
+    Assert.Equal(SurfacePatterns.Of(TestCatalogs.Concrete, catalog), tiled.Pattern);
+    Assert.Equal(SurfacePatterns.TintOf(TestCatalogs.Concrete, catalog), tiled.Color);
+    Assert.Equal((WearSets.Of(catalog, TestCatalogs.Concrete).Set, (string?)null, false), (tiled.Wear, tiled.PatternProblem, tiled.MayBeOwn));
+    Assert.Null(look.Slots[1].Pattern);
+    Assert.Equal(((SurfacePattern?)null, false, new Color(0x46, 0x50, 0x5A)), (free.Pattern, free.MayBeOwn, free.Color));
   }
 
   /// <summary>

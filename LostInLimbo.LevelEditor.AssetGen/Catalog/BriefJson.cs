@@ -63,6 +63,7 @@ public static class BriefJson
       brief.Related,
       brief.Slots,
       Boxes = brief.Boxes.Select(box => new { box.Name, Min = Numbers(box.Min), Max = Numbers(box.Max) }),
+      Holds = brief.Holds.Select(Numbers),
       brief.Notes,
       Images = images,
     }, Options);

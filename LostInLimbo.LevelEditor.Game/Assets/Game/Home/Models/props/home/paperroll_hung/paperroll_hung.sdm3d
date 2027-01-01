@@ -1,0 +1,17 @@
+!Model
+Id: a789b576-8b1a-4bc9-9323-f8b72d295be8
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/paperroll_hung/paperroll_hung.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    f18a4b81e8b48e68c8ee3f6282024fbd:
+        Name: paper
+        MaterialInstance:
+            Material: 25b2a0a4-c415-4000-92ef-c0451644f259:Game/Home/Materials/paper/soft/soft
+    6ef7f9591f74335a071de5d4e53349a5:
+        Name: tube
+        MaterialInstance:
+            Material: 2d5a2e73-2dc1-4c81-b6a2-d8d896b00900:Game/Home/Materials/paper/cardboard/cardboard
+Modifiers: {}

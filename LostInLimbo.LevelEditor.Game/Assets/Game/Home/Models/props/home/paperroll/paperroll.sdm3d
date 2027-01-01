@@ -1,0 +1,17 @@
+!Model
+Id: 197b80ed-1cca-46ac-bfd7-8fce6a34b0e1
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/paperroll/paperroll.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    9555f76a4d6ca0018e7a5f75774ab655:
+        Name: paper
+        MaterialInstance:
+            Material: 25b2a0a4-c415-4000-92ef-c0451644f259:Game/Home/Materials/paper/soft/soft
+    646d0efe2f87270841d972d2fdfca88b:
+        Name: tube
+        MaterialInstance:
+            Material: 2d5a2e73-2dc1-4c81-b6a2-d8d896b00900:Game/Home/Materials/paper/cardboard/cardboard
+Modifiers: {}

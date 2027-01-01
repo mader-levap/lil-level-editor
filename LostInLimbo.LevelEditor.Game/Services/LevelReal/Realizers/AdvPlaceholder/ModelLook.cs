@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
@@ -13,7 +14,7 @@ using Stride.Core.Mathematics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 
 /// <summary>
-/// What one material slot of a model gets: the shared material if there is one, otherwise the model's own if that is allowed and
+/// What one material slot of a model gets: the pattern of a wall if it takes one, otherwise the shared material if there is one, otherwise the model's own if that is allowed and
 /// there, otherwise a flat color.
 /// </summary>
 /// <param name="SharedUrl">URL of the shared Stride material, to be tinted with <paramref name="Color"/>; null for none.</param>
@@ -27,9 +28,11 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <param name="CastsShadow">Whether it casts a shadow; null for as the model itself says. Parts of a lamp cast one only if the catalog says so.</param>
 /// <param name="ShadowProblem">What is wrong with what the catalog's material says about that, for the log; null when nothing is.</param>
 /// <param name="LetsLightThrough">Whether a lamp shines through it (<see cref="MaterialTransmission"/>).</param>
+/// <param name="Pattern">Pattern of the wall whose finish it takes, to be tinted with <paramref name="Color"/>; null for a material of models.</param>
+/// <param name="PatternProblem">What is wrong with the pattern of that finish, for the log; null when nothing is.</param>
 public sealed record ModelSlotLook(string? SharedUrl, bool MayBeOwn, EnMaterialKind FlatKind, Color Color, WearSet? Wear, string? WearProblem,
                                    float? Opacity = null, string? OpacityProblem = null, bool? CastsShadow = null, string? ShadowProblem = null,
-                                   bool LetsLightThrough = false);
+                                   bool LetsLightThrough = false, SurfacePattern? Pattern = null, string? PatternProblem = null);
 
 /// <summary>
 /// How the model of a piece is drawn. Engine-free: the model itself isn't looked at.
@@ -92,6 +95,14 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
     foreach (ThmMaterialSlot slot in asset.MaterialSlots)
     {
       if (!SlotMaterials.TryResolveSlot(map, piece, asset, slot, out string? key, out problem)) return false;
+      if (SlotMaterials.HasWallFinish(piece, slot))
+      {
+        // It looks as on the wall, so it is drawn in the same way, also without a pattern of its own.
+        (WearSet? wallWear, string? wallWearProblem) = WearSets.Of(catalog, key);
+        slots.Add(new ModelSlotLook(null, false, EnMaterialKind.Standard, SurfacePatterns.TintOf(key, catalog), wallWear, wallWearProblem,
+                                    Pattern: SurfacePatterns.Of(key, catalog), PatternProblem: SurfacePatterns.ProblemOf(key, catalog)));
+        continue;
+      }
       string? sharedUrl = null;
       if (catalog.Assets.Materials.TryGetValue(key, out ThmMaterial? material) && material.Params.TryGetValue(MaterialParameter, out string? id)
           && !ModelUrls.TryGetMaterial(folder, id, out sharedUrl))
@@ -99,15 +110,16 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
         problem = $"the shared material \"{id}\" of {key} is not written like an id";
         return false;
       }
-      // The model's own material was made for the material that the asset itself names, not for that of a variant or the piece.
-      bool mayBeOwn = slot.From == EnThmMaterialSource.Fixed && slot.Material == key;
+      // The model's own material was made for the material that the asset itself names, not for that of a variant or the piece. It isn't
+      // tinted, so it can't show a color of a set.
+      bool mayBeOwn = slot.From == EnThmMaterialSource.Fixed && slot.Material == key && (material == null || MaterialColorSets.SetOf(material) == null);
       (WearSet? wear, string? wearProblem) = WearSets.Of(catalog, key);
       (float? opacity, string? opacityProblem) = MaterialOpacity.Of(catalog, key);
       if (OpeningPieceReader.IsGlass(asset, slot)) opacity ??= MaterialOpacity.Default;
       EnMaterialKind flatKind = givesLight ? EnMaterialKind.Emissive : opacity != null ? EnMaterialKind.Glass : EnMaterialKind.Standard;
       (bool? castsShadow, string? shadowProblem) = MaterialShadow.Of(catalog, key);
       if (givesLight) castsShadow ??= false;
-      slots.Add(new ModelSlotLook(sharedUrl, mayBeOwn, flatKind, MaterialColors.Of(catalog, key), wear, wearProblem, opacity, opacityProblem, castsShadow, shadowProblem,
+      slots.Add(new ModelSlotLook(sharedUrl, mayBeOwn, flatKind, MaterialColors.Of(catalog, key, piece.ColorSeed), wear, wearProblem, opacity, opacityProblem, castsShadow, shadowProblem,
                                   MaterialTransmission.LetsLightThrough(catalog, key)));
     }
 

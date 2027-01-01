@@ -13,6 +13,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
 
@@ -129,8 +130,8 @@ public sealed class WorldInspector
         "graph/node" => GraphNode(request, RequireWorld(snapshot)),
         "graph/edges" => Page(request, RequireWorld(snapshot).Graph.Edges, edge => edge),
         "graph/edge" => GraphEdge(request, RequireWorld(snapshot)),
-        "map/objects" => MapObjects(request, RequireWorld(snapshot).Map),
-        "map/object" => MapObject(request, RequireWorld(snapshot).Map),
+        "map/objects" => MapObjects(request, RequireWorld(snapshot)),
+        "map/object" => MapObject(request, RequireWorld(snapshot)),
         "map/cells" => Cells(request, RequireWorld(snapshot).Map),
         "map/cell" => Cell(request, RequireWorld(snapshot).Map),
         "map/chunks" => Chunks(request, RequireWorld(snapshot).Map),
@@ -375,12 +376,13 @@ public sealed class WorldInspector
   /// Lists map objects of one kind.
   /// </summary>
   /// <param name="request">Request (<c>kind</c>, <c>space</c>, <c>includeRemoved</c>, paging).</param>
-  /// <param name="map">Map.</param>
+  /// <param name="world">World.</param>
   /// <returns>Page of objects.</returns>
   /// <exception cref="InspectException">Bad parameter, no such space, or a kind whose objects lie in none.</exception>
-  private static DatInspectPage MapObjects(InspectRequest request, LilMap map)
+  private static DatInspectPage MapObjects(InspectRequest request, LilWorld world)
   {
-    IReadOnlyList<MapItem> items = MapItems(request, map);
+    LilMap map = world.Map;
+    IReadOnlyList<MapItem> items = MapItems(request, world);
     bool includeRemoved = request.Bool("includeRemoved", false);
     int? spaceId = null;
     if (request.Text("space") != null)
@@ -401,12 +403,12 @@ public sealed class WorldInspector
   /// Finds one map object by id.
   /// </summary>
   /// <param name="request">Request (<c>kind</c>, <c>id</c>).</param>
-  /// <param name="map">Map.</param>
+  /// <param name="world">World.</param>
   /// <returns>Object (removed ones included).</returns>
   /// <exception cref="InspectException">Bad parameter, or no such object.</exception>
-  private static object MapObject(InspectRequest request, LilMap map)
+  private static object MapObject(InspectRequest request, LilWorld world)
   {
-    IReadOnlyList<MapItem> items = MapItems(request, map);
+    IReadOnlyList<MapItem> items = MapItems(request, world);
     int id = request.RequiredInt("id");
     foreach (MapItem item in items)
     {
@@ -419,11 +421,12 @@ public sealed class WorldInspector
   /// Prepares the objects of the requested kind.
   /// </summary>
   /// <param name="request">Request (<c>kind</c>).</param>
-  /// <param name="map">Map.</param>
+  /// <param name="world">World.</param>
   /// <returns>Objects in list order.</returns>
   /// <exception cref="InspectException">Missing or unknown kind.</exception>
-  private static IReadOnlyList<MapItem> MapItems(InspectRequest request, LilMap map)
+  private static IReadOnlyList<MapItem> MapItems(InspectRequest request, LilWorld world)
   {
+    LilMap map = world.Map;
     string kind = request.Text("kind") ?? throw new InspectException(
       $"Parameter 'kind' is required: {string.Join(", ", MapKinds)}.");
     return NormalizeKind(kind) switch
@@ -436,8 +439,7 @@ public sealed class WorldInspector
       "portals" => map.Portals.Select(portal => new MapItem(portal.Id, portal.Removed, null, portal)).ToList(),
       "entities" => map.Entities.Select(entity => new MapItem(entity.Id, entity.Removed, entity.SpaceId, EntityDto(map, entity))).ToList(),
       "objectlinks" => map.ObjectLinks.Select(link => new MapItem(link.Id, link.Removed, null, link)).ToList(),
-      "pieces" => map.Pieces.Select((piece, index) => new MapItem(
-        index + 1, false, piece.SpaceId, new DatInspectPiece(index + 1, StringOf(map, piece.AssetKey), MaterialNames(map, piece.Materials), piece))).ToList(),
+      "pieces" => map.Pieces.Select((piece, index) => new MapItem(index + 1, false, piece.SpaceId, PieceDto(world, index + 1, piece))).ToList(),
       "strings" => map.Strings.Select((value, index) => new MapItem(index, false, null, new DatInspectString(index, value))).ToList(),
       "boundarytypes" => map.BoundaryTypes.Select((entry, index) => new MapItem(
         index, false, null, new DatInspectTableEntry(index, StringOf(map, entry.Key), entry))).ToList(),
@@ -750,6 +752,39 @@ public sealed class WorldInspector
   /// <returns>Entity.</returns>
   private static DatInspectEntity EntityDto(LilMap map, LilEntity entity) =>
     new(entity.Type < map.EntityTypes.Count ? StringOf(map, map.EntityTypes[entity.Type].Key) : null, entity);
+
+  /// <summary>
+  /// Builds a piece with its asset key, materials and colors resolved.
+  /// </summary>
+  /// <param name="world">World.</param>
+  /// <param name="id">List index + 1.</param>
+  /// <param name="piece">Piece.</param>
+  /// <returns>Piece.</returns>
+  private static DatInspectPiece PieceDto(LilWorld world, int id, LilPiece piece)
+  {
+    string? key = StringOf(world.Map, piece.AssetKey);
+    return new DatInspectPiece(id, key, MaterialNames(world.Map, piece.Materials), ColorsOf(world, key, piece), piece);
+  }
+
+  /// <summary>
+  /// Finds the colors that a piece got from color sets.
+  /// </summary>
+  /// <param name="world">World.</param>
+  /// <param name="key">Key of its asset; null when unknown.</param>
+  /// <param name="piece">Piece.</param>
+  /// <returns>One entry per slot whose material has a color set, in the order of the asset; null for none.</returns>
+  private static IReadOnlyList<DatInspectPieceColor>? ColorsOf(LilWorld world, string? key, LilPiece piece)
+  {
+    if (key == null || world.Meta.Catalog is not { } catalog || catalog.Assets.ColorSets.Count == 0 || !catalog.Assets.Assets.TryGetValue(key, out ThmAsset? asset)) return null;
+    List<DatInspectPieceColor>? colors = null;
+    foreach (ThmMaterialSlot slot in asset.MaterialSlots)
+    {
+      if (SlotMaterials.TryResolveSlot(world.Map, piece, asset, slot, out string? name, out _) && catalog.Assets.Materials.TryGetValue(name, out ThmMaterial? material)
+          && MaterialColorSets.SetOf(material) is { } set)
+        (colors ??= []).Add(new DatInspectPieceColor(slot.Slot, name, set, MaterialColorSets.ColorOf(catalog.Assets, material, piece.ColorSeed)));
+    }
+    return colors;
+  }
 
   /// <summary>
   /// Resolves the materials of a piece.

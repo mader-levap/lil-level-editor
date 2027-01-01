@@ -1,0 +1,9 @@
+!Texture
+Id: dc798536-42e6-4133-ba56-2eb136f094ce
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/paper/paper_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

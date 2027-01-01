@@ -163,7 +163,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
       if (!BoxLayout.TryLayout(map, context.Openings, pieceIndex, asset, out PieceShape? shape, out problem)) return false;
       if (IsSphere(context, map, piece, key, asset))
         // A dressing is one box.
-        SpawnSphere(context, context.LayerEntity, NameOf(key, piece), shape.Boxes[0].ToStride(piece), MaterialOf(context, shape.Boxes[0].Material));
+        SpawnSphere(context, context.LayerEntity, NameOf(key, piece), shape.Boxes[0].ToStride(piece), MaterialOf(context, shape.Boxes[0].Material, piece.ColorSeed));
       else
         SpawnShape(context, key, piece, shape);
       return true;
@@ -250,9 +250,9 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     model.Materials[AxisCubeSplit.SlotZ] = MaterialOf(context, filler.Material2);
   }
 
-  /// <summary>Stride material in the color the drawn world's catalog gives a material.</summary>
-  private static Material MaterialOf(RealizerContext context, string materialKey) =>
-    context.Materials.Get(EnMaterialKind.Standard, MaterialColors.Of(context.Catalog, materialKey));
+  /// <summary>Stride material in the color the drawn world's catalog gives a material; the piece's color seed picks it from a color set.</summary>
+  private static Material MaterialOf(RealizerContext context, string materialKey, int colorSeed = 0) =>
+    context.Materials.Get(EnMaterialKind.Standard, MaterialColors.Of(context.Catalog, materialKey, colorSeed));
 
   /// <summary>
   /// Name of the entity of a piece: its key and what it was made for.
@@ -275,7 +275,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
     var entity = new Entity(NameOf(key, piece));
     for (int index = 0; index < shape.Boxes.Count; index++)
     {
-      context.SpawnBox(entity, $"Box {index}", shape.Boxes[index].ToStride(piece), MaterialOf(context, shape.Boxes[index].Material));
+      context.SpawnBox(entity, $"Box {index}", shape.Boxes[index].ToStride(piece), MaterialOf(context, shape.Boxes[index].Material, piece.ColorSeed));
     }
     if (shape.Glass != null) SpawnGlass(context, entity, "Glass", piece, shape.Glass, Report);
     context.LayerEntity.AddChild(entity);
@@ -294,7 +294,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   {
     (float? opacity, string? problem) = MaterialOpacity.Of(context.Catalog, glass.Material);
     if (problem != null) report(context, problem);
-    Material material = context.Materials.Get(EnMaterialKind.Glass, MaterialColors.Of(context.Catalog, glass.Material), opacity ?? MaterialOpacity.Default);
+    Material material = context.Materials.Get(EnMaterialKind.Glass, MaterialColors.Of(context.Catalog, glass.Material, piece.ColorSeed), opacity ?? MaterialOpacity.Default);
     // A flat two-sided pane (not a cube): no end faces, so the panes of a wide window meet without a seam.
     // The glass box's across-plane axis is Stride local Z, the pane's normal.
     Entity entity = context.SpawnMesh(parent, name, context.Meshes.UnitPane, LevelEntities.UnitHalfExtent, glass.ToStride(piece), material);
@@ -385,7 +385,7 @@ public sealed class PlaceholderRealizer : ILevelRealizer
   /// <param name="data">Data of straight stairs or a ladder.</param>
   private static void SpawnFeaturePiece(RealizerContext context, string key, LilPiece piece, FeaturePieceData data)
   {
-    Material material = MaterialOf(context, data.Material);
+    Material material = MaterialOf(context, data.Material, piece.ColorSeed);
     var entity = new Entity(NameOf(key, piece));
 
     if (data.IsStraightStairs)

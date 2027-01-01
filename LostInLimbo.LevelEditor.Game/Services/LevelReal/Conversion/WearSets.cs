@@ -139,6 +139,32 @@ public static class WearSets
     CorruptionFollowsImage = true,
   };
 
+  /// <summary>
+  /// Soft paper: soon yellowed, brown rims that damp left, rusty specks, then torn patches that show the next layer. Things of paper are
+  /// small; that is why the images repeat after half a meter.
+  /// </summary>
+  public static readonly WearSet Paper = new("paper", 0.5f)
+  {
+    BeneathColor = new Color(203, 187, 153),
+    LossDepth = 0.0003f, LossStart = 0.3f, LossShare = 0.4f,
+    DepositStart = 0.0f, DepositShare = 0.6f, DepositSoftness = 0.25f, DepositOpacity = 0.6f, DepositColor = new Color(142, 88, 22), DepositRoughness = 1.0f,
+    AgeTint = new Color(222, 202, 152), AgeRoughness = 0.0f,
+    CorruptionFollowsImage = true,
+  };
+
+  /// <summary>
+  /// Cardboard: dark patches of damp with mould, its smooth top layer peels off in strips down to rough, fuzzy pulp. Its images repeat after
+  /// half a meter, like those of paper.
+  /// </summary>
+  public static readonly WearSet Cardboard = new("cardboard", 0.5f)
+  {
+    BeneathColor = new Color(144, 118, 84),
+    LossDepth = 0.0004f, LossStart = 0.2f, LossShare = 0.3f,
+    DepositStart = 0.05f, DepositShare = 0.6f, DepositSoftness = 0.5f, DepositOpacity = 0.65f, DepositColor = new Color(58, 44, 28), DepositRoughness = 1.0f,
+    AgeTint = new Color(206, 192, 164), AgeRoughness = 0.0f,
+    CorruptionFollowsImage = true,
+  };
+
   /// <summary>Mirrors: black spots where the silver is gone, dust.</summary>
   public static readonly WearSet Mirror = new("mirror", 1.0f)
   {
@@ -186,7 +212,7 @@ public static class WearSets
 
   /// <summary>Sets for natural wear, which materials can name.</summary>
   public static IReadOnlyList<WearSet> Natural { get; } =
-    [WoodPaint, WoodFloor, Plaster, Brick, Concrete, ConcreteFlat, Ceramic, CeramicFlat, MetalPaint, Metal, Chrome, Plastic, Lino, Cloth, Mirror, Glass, Roof];
+    [WoodPaint, WoodFloor, Plaster, Brick, Concrete, ConcreteFlat, Ceramic, CeramicFlat, MetalPaint, Metal, Chrome, Plastic, Lino, Cloth, Paper, Cardboard, Mirror, Glass, Roof];
 
   /// <summary>Sets for what should not be there, in the order to show them; the first is the default.</summary>
   public static IReadOnlyList<WearSet> Corruptions { get; } = [Meat, Veins];

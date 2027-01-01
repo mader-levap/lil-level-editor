@@ -1,0 +1,7 @@
+!Texture
+Id: 4e81fbcf-7d87-4642-8887-6e6896cb2469
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/metal/cast/cast_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

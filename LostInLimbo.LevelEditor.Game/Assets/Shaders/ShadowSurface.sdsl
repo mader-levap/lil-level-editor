@@ -3,21 +3,13 @@
 /// </summary>
 shader ShadowSurface : NormalStream
 {
-    // Square of the cosine of 2 degrees.
-    static const float SameDirection = 0.99878f;
-
     /// <summary>
-    /// Tells how the surface lies. The result can have any length and point to either side. It compares neighboring pixels, so it must
-    /// not be called where some of them don't get.
+    /// Tells how the surface lies.
     /// </summary>
-    /// <param name="positionWS">Place on the surface.</param>
-    float3 GetSurfaceNormal(float3 positionWS)
+    float3 GetSurfaceNormal()
     {
-        // The normal of the model is exact on flat things, but not on round ones: it follows the round shape, and the triangles don't.
-        // That of the triangle is always right, but coarse close to the camera.
-        float3 face = cross(ddx(positionWS), ddy(positionWS));
-        float3 mesh = normalize(streams.meshNormalWS);
-        float along = dot(face, mesh);
-        return along * along >= SameDirection * dot(face, face) ? mesh : face;
+        // The normal of the model, also on round things, where the triangles lie a little differently. With the normal of the triangle,
+        // the edge of a shadow jumps from triangle to triangle, and where the light falls flat on them they look like blocks.
+        return normalize(streams.meshNormalWS);
     }
 };

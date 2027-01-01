@@ -5,11 +5,10 @@ shader LampSpotShadowReceiver<int TLightCount, bool TCascadeDebug> : ShadowMapRe
 {
     override float3 ComputeShadow(float3 positionWS, int lightIndex)
     {
-        // Before the first way out: it compares neighboring pixels, so all of them have to get here.
-        float3 normal = GetSurfaceNormal(positionWS);
         streams.thicknessWS = 0.0f;
         [branch]
         if (!IsReached()) return 0.0f;
+        float3 normal = GetSurfaceNormal();
 
         float4x4 toMap = WorldToShadowCascadeUV[lightIndex];
         float4 place = mul(float4(positionWS, 1.0f), toMap);

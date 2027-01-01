@@ -1,0 +1,9 @@
+!Texture
+Id: 13abf9f1-ef8a-47ce-a32a-d6c692ad751f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/cardboard/cardboard_mask.png
+IsCompressed: false
+Type: !ColorTextureType
+    UseSRgbSampling: false
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

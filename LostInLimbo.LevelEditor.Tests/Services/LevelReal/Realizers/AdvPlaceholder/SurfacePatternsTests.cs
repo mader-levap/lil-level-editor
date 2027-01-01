@@ -192,6 +192,33 @@ public sealed class SurfacePatternsTests
   }
 
   /// <summary>
+  /// A surface with the color seed of its piece has the pattern and the material of the same surface without it, but the color that the piece
+  /// gets from a color set. That goes for its parts too.
+  /// </summary>
+  [Fact]
+  public void InColorOf_KeepsPatternAndMaterial_AndPicksTheColor()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.WithColorSet(Material, (SurfacePatterns.PatternParameter, "concrete"));
+    int seed = TestCatalogs.SeedFor(catalog, Material, TestCatalogs.SecondColor);
+    string key = SurfacePatterns.InColorOf(Material, seed), other = SurfacePatterns.InColorOf(Material, -seed);
+
+    // Act + Assert: Nothing is added without a seed or a material, and different seeds are different surfaces.
+    Assert.Equal((Material, ""), (SurfacePatterns.InColorOf(Material, 0), SurfacePatterns.InColorOf("", seed)));
+    Assert.Equal(3, new[] { Material, key, other }.Distinct().Count());
+    foreach ((string plain, string colored, string negative) in new[]
+             { (Material, key, other), (Edge, SurfacePatterns.EdgeOf(key), SurfacePatterns.EdgeOf(other)), (Rung, SurfacePatterns.RungOf(key), SurfacePatterns.RungOf(other)) })
+    {
+      Assert.Equal(SurfacePatterns.Of(plain, catalog), SurfacePatterns.Of(colored, catalog));
+      Assert.Equal((Material, Material), (SurfacePatterns.MaterialOf(colored), SurfacePatterns.MaterialOf(negative)));
+      Assert.Null(SurfacePatterns.ProblemOf(colored, catalog));
+      // Assert: As for a material with exactly that color.
+      Assert.Equal(SurfacePatterns.TintOf(plain, Naming("concrete", TestCatalogs.SecondColor)), SurfacePatterns.TintOf(colored, catalog));
+      Assert.Equal(SurfacePatterns.TintOf(plain, Naming("concrete", TestCatalogs.FirstColor)), SurfacePatterns.TintOf(plain, catalog));
+    }
+  }
+
+  /// <summary>
   /// The ladder is mostly paint, on average in the ladder's color, with some spots of brighter, bare metal.
   /// </summary>
   /// <param name="surfaceKey">Surface of the ladder.</param>

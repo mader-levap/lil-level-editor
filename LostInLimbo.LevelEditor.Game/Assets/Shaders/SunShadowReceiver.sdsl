@@ -10,16 +10,14 @@ shader SunShadowReceiver<int TCascadeCount, int TLightCount, bool TBlendCascades
     // How far a surface is moved toward the sun, meters.
     static const float Offset = 0.003f;
 
-    // How the surface lies, of any length.
+    // How the surface lies.
     stream float3 SunSurfaceNormal;
 
     override float3 ComputeShadow(float3 position, int lightIndex)
     {
-        // Before the way out, see there.
-        streams.SunSurfaceNormal = GetSurfaceNormal(position);
-
         // Stride makes NdotL at least 0.0001, also on the side that faces away.
         streams.thicknessWS = 0.0f;
+        streams.SunSurfaceNormal = GetSurfaceNormal();
         [branch]
         if (streams.NdotL <= 0.0001f) return 0.0f;
 

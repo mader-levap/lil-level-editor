@@ -1,0 +1,30 @@
+!Model
+Id: 2b3cd60e-8313-4015-8b6b-ab391b2e1486
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/toilet/toilet.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    19e360f4de454a433dd17f011110c8be:
+        Name: body
+        MaterialInstance:
+            Material: 644a3ee1-6fef-4d69-871a-dcf4f0930806:Game/Home/Materials/ceramic/glazed/glazed
+    eb66ff08643e12266267168d74c958a9:
+        Name: seat
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    2d78405c99cb71eab3aeed74183cdabb:
+        Name: knob
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    5a98ecc36a4da6508e271fb3b6886e0f:
+        Name: hole
+        MaterialInstance:
+            Material: null
+    7e825f70599d289bdeb0bf446a044a79:
+        Name: water
+        MaterialInstance:
+            Material: 6c21c904-5e6b-4ccb-8c0c-27829298ce46:Game/Home/Materials/glass/water/water
+            IsShadowCaster: false
+Modifiers: {}

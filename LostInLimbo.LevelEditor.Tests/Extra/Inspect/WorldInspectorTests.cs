@@ -1,3 +1,5 @@
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Data.Theme;
 using System.Text.Json;
 using LostInLimbo.LevelEditor.Extra.Inspect;
 using LostInLimbo.LevelEditor.Services.LevelGen;
@@ -646,6 +648,39 @@ public sealed class WorldInspectorTests
   }
 
   /// <summary>
+  /// Held entities tell where they are held, and entity types where they hold something.
+  /// </summary>
+  [Fact]
+  public void MapObjects_Held_ShowsHoldAndHolds()
+  {
+    // Arrange: A stand in one owned cell that holds a ring at its tip.
+    var editor = new LevelMapEditor(new LilMap(), worldSeed: 1);
+    int space = editor.AddSpace();
+    editor.SetOwner(space, new LilPoint(0, 0, 0), editor.AddArea(new LilAreaSpec { SpaceId = space }));
+    ushort standType = editor.AddEntityType(new LilEntityTypeSpec
+    {
+      Key = "stand", Box = new(new NumVector3(-0.1f, -0.1f, 0.0f), new NumVector3(0.1f, 0.1f, 0.5f)), Occupancy = EnOccupancy.Body, Holds = [new NumVector3(0.0f, 0.0f, 0.5f)],
+    });
+    ushort ringType = editor.AddEntityType(new LilEntityTypeSpec
+    {
+      Key = "ring", Box = new(new NumVector3(-0.05f), new NumVector3(0.05f)), Occupancy = EnOccupancy.Body,
+    });
+    var spec = new LilEntitySpec { Kind = EnEntityKind.Prop, Type = standType, SpaceId = space, Position = new NumVector3(0.5f, 0.5f, 0.0f), Anchor = new LilPoint(0, 0, 0) };
+    int stand = editor.AddEntity(spec);
+    editor.AddEntity(spec with { Type = ringType, Position = new NumVector3(0.5f, 0.5f, 0.5f), Support = stand, Hold = 0 });
+    InspectSnapshot snapshot = Snapshot(new LilWorld { Map = editor.Map, RunId = 1 });
+
+    // Act: The entities and the entity types.
+    JsonElement entities = Ok(Ask(snapshot, "map/objects", ("kind", "entities"))).GetProperty("items");
+    JsonElement types = Ok(Ask(snapshot, "map/objects", ("kind", "entityTypes"))).GetProperty("items");
+
+    // Assert: Only the ring is held; the place is in the type of the stand.
+    Assert.False(entities[0].GetProperty("entity").TryGetProperty("hold", out _));
+    Assert.Equal((stand, 0), (entities[1].GetProperty("entity").GetProperty("support").GetInt32(), entities[1].GetProperty("entity").GetProperty("hold").GetInt32()));
+    Assert.Equal("[[0,0,0.5]]", types[standType].GetProperty("entry").GetProperty("holds").GetRawText());
+  }
+
+  /// <summary>
   /// Features and openings tell their kind, shape and measures, in lists and with a cell.
   /// </summary>
   [Fact]
@@ -989,6 +1024,37 @@ public sealed class WorldInspectorTests
     Assert.Equal(3, page.GetProperty("total").GetInt32());
     Assert.All(page.GetProperty("items").EnumerateArray(), area => Assert.False(
       area.TryGetProperty("effectiveDegeneration", out _) || area.TryGetProperty("effectiveWear", out _), $"Area: {area.GetRawText()}"));
+  }
+
+  /// <summary>
+  /// Pieces tell the colors they got from color sets, by slot, in the look they have; without any, and without a catalog, there is nothing.
+  /// </summary>
+  [Fact]
+  public void MapObjects_PiecesTellTheirColors()
+  {
+    // Arrange: The wood of a chair's body has a color set; its second look has concrete there, which has one color.
+    ThmCatalog catalog = TestCatalogs.WithColorSet(TestCatalogs.Wood);
+    int seed = TestCatalogs.SeedFor(catalog, TestCatalogs.Wood, TestCatalogs.SecondColor);
+    var map = new LilMap { Strings = ["", TestCatalogs.ChairKey, "gone"] };
+    map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1, ColorSeed = seed });
+    map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1 });
+    map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1, ColorSeed = seed, Variant = 1 });
+    map.Pieces.Add(new LilPiece { AssetKey = 2, SpaceId = 1, ColorSeed = seed });
+    var world = new LilWorld { Map = map, Meta = { Catalog = catalog } };
+
+    // Act
+    string[] colors = Colors();
+    JsonElement single = Ok(Ask(Snapshot(world), "map/object", ("kind", "pieces"), ("id", "1")));
+    world.Meta.Catalog = null;
+
+    // Assert
+    string Expected(string color) => $$"""[{"slot":"body","material":"{{TestCatalogs.Wood}}","colorSet":"{{TestCatalogs.ColorSetKey}}","color":"{{color}}"}]""";
+    Assert.Equal([Expected(TestCatalogs.SecondColor), Expected(TestCatalogs.FirstColor), "-", "-"], colors);
+    Assert.Equal(colors[0], single.GetProperty("colors").GetRawText());
+    Assert.All(Colors(), text => Assert.Equal("-", text));
+
+    string[] Colors() => [.. Ok(Ask(Snapshot(world), "map/objects", ("kind", "pieces"))).GetProperty("items").EnumerateArray()
+      .Select(piece => piece.TryGetProperty("colors", out JsonElement value) ? value.GetRawText() : "-")];
   }
 
   /// <summary>

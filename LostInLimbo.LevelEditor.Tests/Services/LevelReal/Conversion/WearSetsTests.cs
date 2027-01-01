@@ -126,6 +126,8 @@ public sealed class WearSetsTests
   [InlineData("ceramic", true)]
   [InlineData("plastic", true)]
   [InlineData("cloth", true)]
+  [InlineData("paper", true)]
+  [InlineData("cardboard", true)]
   [InlineData("wood_paint", false)]
   [InlineData("wood_floor", false)]
   public void Natural_CorruptionFollowsImageOnRoundThings(string name, bool follows)

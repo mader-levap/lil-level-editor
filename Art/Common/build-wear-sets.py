@@ -90,6 +90,8 @@ def save(name, lost, settled, height, picture, roughness):
     store(os.path.join(folder, f'{name}_mask.png'), np.dstack([first(lost), first(settled), np.broadcast_to(np.clip(roughness, 0, 1), lost.shape)]))
     store(os.path.join(folder, f'{name}_color.png'), picture)
     store(os.path.join(folder, f'{name}_normal.png'), normal)
+    linear = np.where(picture <= .04045, picture / 12.92, ((picture + .055) / 1.055) ** 2.4).reshape(-1, 3).mean(0)
+    print('INFO', name, 'BeneathColor', [int(round(c * 255)) for c in np.where(linear <= .0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - .055)])
     print('INFO', name, 'steepest slope', round(float(np.degrees(np.arctan(slopes.max()))), 1))
 
 
@@ -261,6 +263,36 @@ def cloth():
     save('cloth', thin, .75 * wet + .9 * rings(wet, .5, 1.25) + .12 * fine, .5 * height, threads, .97)
 
 
+def paper():
+    """Soft paper, for 0.5 m, so all sizes here are twice the real ones: torn patches with frayed edges, beneath which the next layer shows, yellowed and
+    creased; rims that damp left, and rusty specks in crowds."""
+    rng = np.random.default_rng(233)
+    frayed = flow(noise(rng, .9, .9), 2.5 * noise(rng, 7, 7), 7)
+    tears = strokes(branches(rng, 16, .16, 1.4, .09, .8, 1))
+    near = np.clip(blur(tears, 5) * 5, 0, 1)
+    loose = .7 * noise(rng, 22, 30) + .45 * noise(rng, 6, 9) + .25 * noise(rng, 2.4, 3) + .22 * frayed + 1.1 * near
+    creases = blur(np.abs(noise(rng, 11, 11)), .6)
+    beneath = color((176, 158, 122), (226, 212, 180), .55 + .1 * frayed + .16 * noise(rng, 16, 16) - .25 * np.exp(-creases / .12))
+    wet = noise(rng, 34, 34) + .3 * noise(rng, 10, 10) + .07 * noise(rng, 2.5, 2.5)
+    rims = sum(np.exp(-((wet - level) / .11) ** 2) for level in (.5, 1.25))
+    specks = strokes(dots(rng, 1100, 1.4, 6, step(noise(rng, 26, 26), .5, 1.6)))
+    save('paper', loose + 6 * tears, .6 * wet + 2.4 * rims + 3.2 * specks + .12 * frayed, .1 * frayed + .5 * np.minimum(creases, .8), beneath, .96)
+
+
+def cardboard():
+    """Cardboard, for 0.5 m, so all sizes here are twice the real ones: its smooth top layer peels off in strips along the fibers, which run to the right,
+    down to rough, fuzzy pulp, a bit paler; it softens in dark patches of damp, with mould."""
+    rng = np.random.default_rng(239)
+    fuzz = flow(noise(rng, .7, .7), .45 * noise(rng, 7, 7), 7)
+    strips = noise(rng, 34, 9)
+    loose = .9 * strips + .5 * noise(rng, 14, 4) + .25 * noise(rng, 3, 1.4) + .22 * fuzz
+    flecks = step(noise(rng, 2, .9), 1.7, .6)
+    beneath = over(color((116, 92, 62), (172, 144, 106), .5 + .15 * fuzz + .15 * noise(rng, 18, 9)), (84, 64, 42), .3 * flecks)
+    damp = noise(rng, 40, 40) + .35 * noise(rng, 11, 11) + .12 * noise(rng, 2.5, 2.5)
+    mould = strokes(dots(rng, 1500, 1, 4.5, step(damp, .4, 1.4)))
+    save('cardboard', loose, damp + .35 * rings(damp, .8) + 1.6 * mould, .22 * fuzz + .25 * noise(rng, 5, 2.5), beneath, .98)
+
+
 def lino():
     """Linoleum: cracks that tear open, pieces gone down to the dark felt, black scuffs."""
     rng = np.random.default_rng(149)
@@ -384,7 +416,7 @@ def roof():
     save('roof', moss, lichen, 2.6 * cushion + .3 * fine, green, .97)
 
 
-ALL = {make.__name__: make for make in (wood_paint, wood_floor, plaster, brick, concrete, concrete_flat, ceramic, ceramic_flat, metal_paint, metal, chrome, plastic, lino, cloth, mirror, glass, roof, meat, veins)}
+ALL = {make.__name__: make for make in (wood_paint, wood_floor, plaster, brick, concrete, concrete_flat, ceramic, ceramic_flat, metal_paint, metal, chrome, plastic, lino, cloth, paper, cardboard, mirror, glass, roof, meat, veins)}
 wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 for name in wanted or ALL:
     ALL[name]()

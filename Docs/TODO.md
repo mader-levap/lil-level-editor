@@ -1,6 +1,7 @@
 # Current
 
 - Finish creating assets for bathroom.
+  - Everything sink-related.
 
 - We need to think on how to preload needed data (mainly textures) during/after generation, as it will only get worse.
   - Panel with progress of asset loading? Or maybe implement stream texture loading, unless Stride has that feature. We do not want entire editor hang up when we load textures.

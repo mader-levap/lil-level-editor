@@ -75,6 +75,22 @@ public class BriefBuilderTests
     Assert.True(slot.NeedsShared, "two more models use the material");
   }
 
+  /// <summary>A slot that takes the finish of a wall needs a shared material, and the brief says what has to fit on it.</summary>
+  [Fact]
+  public void Slot_TakesWall_NeedsShared()
+  {
+    // Arrange: Nothing else uses the material.
+    ThmAsset box = Made("props/box", "test.red");
+    AssetCatalog catalog = Catalog(null, ("test.box", box with { MaterialSlots = [box.MaterialSlots[0] with { From = EnThmMaterialSource.Wall }] }));
+
+    // Act
+    AssetBrief brief = catalog.Brief("test.box");
+
+    // Assert
+    Assert.True(brief.Slots[0].TakesWall && brief.Slots[0].NeedsShared);
+    Assert.Contains("finish of that wall", string.Join("\n", BriefText.Lines(brief)));
+  }
+
   /// <summary>The brief says which kind of material a slot needs, unless the catalog names shared ones for all looks.</summary>
   [Fact]
   public void Text_SaysWhichMaterialIsNeeded()
@@ -119,6 +135,38 @@ public class BriefBuilderTests
     Assert.Null(brief.Slots[0].Wear);
     Assert.Equal("bark", brief.Slots[0].Replacements[0].Wear);
     Assert.Single(BriefText.Lines(brief), line => line.Contains("test.red, wears out as bark"));
+  }
+
+  /// <summary>
+  /// A material with a color set tells all colors with their weights. Scripts get the first one. It needs a shared material even if only this
+  /// model uses it, because the editor doesn't tint a model's own.
+  /// </summary>
+  [Fact]
+  public void ColorSet_IsListed_AndNeedsASharedMaterial()
+  {
+    // Arrange: The same material in the asset itself, and in a look.
+    ThmAssets data = TestCatalogs.Data(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("seat"))).WithColorSet("test.wood");
+    ThmAssets inLook = Changed(data, chair => chair with { MaterialSlots = [chair.MaterialSlots[0] with { Material = null }], Variants = [Look("test.wood", "c.red")] });
+
+    // Act
+    AssetBrief brief = new AssetCatalog(TestCatalogs.Theme, data).Brief(TestCatalogs.Chair);
+    AssetBrief other = new AssetCatalog(TestCatalogs.Theme, inLook).Brief(TestCatalogs.Chair);
+    using JsonDocument json = JsonDocument.Parse(BriefJson.Write(brief));
+
+    // Assert
+    BriefSlot slot = Assert.Single(brief.Slots);
+    Assert.Equal("#102030", slot.Color);
+    Assert.Equal([new BriefColor("#102030", 1f), new BriefColor("#405060", 3f)], slot.ColorSet!.Colors);
+    Assert.True(slot.NeedsShared);
+    Assert.Equal(slot.ColorSet.Colors, Assert.Single(other.Slots[0].Replacements).ColorSet!.Colors);
+    foreach (AssetBrief written in new[] { brief, other })
+      Assert.Contains(BriefText.Lines(written), line => line.Contains("light grey (#102030 weight 1, #405060 weight 3)"));
+    JsonElement inJson = json.RootElement.GetProperty("slots")[0];
+    Assert.Equal("#102030", inJson.GetProperty("color").GetString());
+    Assert.Equal("#405060", inJson.GetProperty("colorSet").GetProperty("colors")[1].GetProperty("color").GetString());
+
+    static ThmAssets Changed(ThmAssets data, Func<ThmAsset, ThmAsset> change) =>
+      data with { Assets = new Dictionary<string, ThmAsset> { [TestCatalogs.Chair] = change(data.Assets[TestCatalogs.Chair]) } };
   }
 
   /// <summary>The text lists only some of many models.</summary>
@@ -306,6 +354,26 @@ public class BriefBuilderTests
     Assert.Equal((part.Box!.Min + new Vector3(0, 0.1f, 0.2f), part.Box.Max + new Vector3(0, 0.1f, 0.2f)), (whole.MovingParts[0].Min, whole.MovingParts[0].Max));
     Assert.All(whole.MovingParts, box => Assert.Contains(box, whole.Boxes));
     Assert.Empty(drawer.MovingParts);
+  }
+
+  /// <summary>An entity names what it holds and where, that one its holders, and a place for which there is nothing its tag.</summary>
+  [Fact]
+  public void Holds_AreNamed()
+  {
+    // Arrange: A rail for a towel and for something the catalog lacks.
+    ThmAsset plain = TestCatalogs.ChairAsset("body"), towel = plain with { Tags = ["t.towel"] };
+    ThmAsset rail = plain with { Holds = [new ThmHold { Position = new Vector3(0, 0.1f, 0.2f), Takes = "t.towel" }, new ThmHold { Takes = "t.hook" }] };
+    AssetCatalog catalog = Catalog(null, ("test.rail", rail), ("test.towel", towel), ("test.towel.red", towel), ("test.other", plain));
+
+    // Act
+    AssetBrief holder = catalog.Brief("test.rail"), held = catalog.Brief("test.towel"), other = catalog.Brief("test.other");
+
+    // Assert: Both sides, the places for the guides, and what to mind.
+    Assert.Equal(["holds test.towel or test.towel.red at [0, 0.1, 0.2]", "holds what has the tag t.hook at [0, 0, 0]"], holder.Related);
+    Assert.Equal([new Vector3(0, 0.1f, 0.2f), Vector3.Zero], holder.Holds);
+    Assert.Contains(holder.Notes, note => note.Contains("look right without it"));
+    Assert.Equal(["is held by test.rail, its pivot at [0, 0.1, 0.2] there"], held.Related);
+    Assert.Empty(other.Related);
   }
 
   /// <summary>An asset with versions for walls names them, each version its base and the others, and all what they may rely on.</summary>

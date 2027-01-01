@@ -1,0 +1,6 @@
+!Texture
+Id: e22129db-495c-4517-a9c9-76b4394111dc
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/cloth/terry/terry_ao.png
+Type: !GrayscaleTextureType {}

@@ -61,6 +61,9 @@ public sealed class LevelMaterials : IDisposable
   /// <summary>Created textured materials by image, size, tint, wear and distance of its lines.</summary>
   private readonly Dictionary<(string File, float SizeMetres, Color Tint, WearSet? Wear, float LineSpacing), Material> _texturedCache = [];
 
+  /// <summary>Created textured materials for models by image, size, tint and wear.</summary>
+  private readonly Dictionary<(string File, float SizeMetres, Color Tint, WearSet? Wear), Material> _modelCache = [];
+
   /// <summary>Textures of the textured materials.</summary>
   private readonly PatternTextures _textures;
 
@@ -120,7 +123,7 @@ public sealed class LevelMaterials : IDisposable
     if (_textures.Get(file, EnPatternMap.Color) is not { } color) return Get(EnMaterialKind.Standard, tint);
     if (_texturedCache.TryGetValue((file, sizeMetres, tint, wear, lineSpacing), out Material? material)) return material;
 
-    var descriptor = new MaterialDescriptor { Attributes = PatternAttributes(file, color, tint) };
+    var descriptor = new MaterialDescriptor { Attributes = PatternAttributes(file, color, tint, new WorldTiling()) };
     material = Material.New(_graphicsDevice, descriptor, _content);
     // Parameters, not part of the shader: every other value would compile a shader of its own.
     foreach (MaterialPass pass in material.Passes)
@@ -130,6 +133,27 @@ public sealed class LevelMaterials : IDisposable
     }
     _wear.Add(material, wear, isWorldTiled: true);
     _texturedCache[(file, sizeMetres, tint, wear, lineSpacing)] = material;
+    return material;
+  }
+
+  /// <summary>
+  /// Gets the material of <see cref="GetTextured"/> for a model that is covered like a wall, creating it on first request. The pattern follows the
+  /// texture coordinates of the model, which are in meters, instead of the world position.
+  /// </summary>
+  /// <param name="file">File name of the pattern's color image (see <see cref="PatternMaps"/>).</param>
+  /// <param name="sizeMetres">Edge length of one repeat, meters.</param>
+  /// <param name="tint">Color (sRGB) the pattern is multiplied by.</param>
+  /// <param name="wear">How it wears out; null when it can only be corrupted.</param>
+  /// <returns>Shared material, do not change its parameters; the flat one of the tint when the color image can't be used.</returns>
+  /// <exception cref="ObjectDisposedException">The cache was disposed.</exception>
+  public Material GetTexturedForModel(string file, float sizeMetres, Color tint, WearSet? wear)
+  {
+    if (_textures.Get(file, EnPatternMap.Color) is not { } color) return Get(EnMaterialKind.Standard, tint);
+    if (_modelCache.TryGetValue((file, sizeMetres, tint, wear), out Material? material)) return material;
+
+    material = Material.New(_graphicsDevice, new MaterialDescriptor { Attributes = PatternAttributes(file, color, tint, new ModelTiling(1.0f / sizeMetres)) }, _content);
+    _wear.Add(material, wear, isWorldTiled: false);
+    _modelCache[(file, sizeMetres, tint, wear)] = material;
     return material;
   }
 
@@ -144,26 +168,26 @@ public sealed class LevelMaterials : IDisposable
   /// <param name="file">File name of the pattern's color image.</param>
   /// <param name="color">Texture of the color image.</param>
   /// <param name="tint">Color (sRGB) it is multiplied by.</param>
+  /// <param name="tiling">How the images are laid on the surface.</param>
   /// <returns>Material attributes.</returns>
-  private MaterialAttributes PatternAttributes(string file, Texture color, Color tint)
+  private MaterialAttributes PatternAttributes(string file, Texture color, Color tint, ITiling tiling)
   {
-    IComputeScalar metalness = _textures.Get(file, EnPatternMap.Metalness) is { } map ? TiledValue(map) : new ComputeFloat(Metalness);
+    IComputeScalar metalness = _textures.Get(file, EnPatternMap.Metalness) is { } map ? tiling.Value(map) : new ComputeFloat(Metalness);
     return new MaterialAttributes
     {
-      Diffuse = new MaterialDiffuseMapFeature(new ComputeBinaryColor(TiledColor("ComputeColorWorldTiled", color), new ComputeColor(tint), BinaryOperator.Multiply)),
+      Diffuse = new MaterialDiffuseMapFeature(new ComputeBinaryColor(tiling.Color(color), new ComputeColor(tint), BinaryOperator.Multiply)),
       DiffuseModel = new MaterialDiffuseLambertModelFeature(),
-      // The shader returns the finished normal.
-      Surface = new MaterialNormalMapFeature(TiledColor("ComputeNormalWorldTiled", RequiredMap(file, EnPatternMap.Normal))) { ScaleAndBias = false, IsXYNormal = false },
-      MicroSurface = new MaterialGlossinessMapFeature(TiledValue(RequiredMap(file, EnPatternMap.Roughness))) { Invert = true },
-      Specular = new SpecularMetalnessFeature { SpecularMap = TiledValue(RequiredMap(file, EnPatternMap.Specular)), MetalnessMap = metalness },
+      Surface = tiling.Normal(RequiredMap(file, EnPatternMap.Normal)),
+      MicroSurface = new MaterialGlossinessMapFeature(tiling.Value(RequiredMap(file, EnPatternMap.Roughness))) { Invert = true },
+      Specular = new SpecularMetalnessFeature { SpecularMap = tiling.Value(RequiredMap(file, EnPatternMap.Specular)), MetalnessMap = metalness },
       SpecularModel = new MaterialSpecularMicrofacetModelFeature(),
       Occlusion = new MaterialOcclusionMapFeature
       {
-        AmbientOcclusionMap = TiledValue(RequiredMap(file, EnPatternMap.Occlusion)),
+        AmbientOcclusionMap = tiling.Value(RequiredMap(file, EnPatternMap.Occlusion)),
         DirectLightingFactor = new ComputeFloat(DirectOcclusion),
         CavityMap = null,
       },
-      Emissive = new WearFeature { IsWorldTiled = true },
+      Emissive = new WearFeature { IsWorldTiled = tiling is WorldTiling },
     };
   }
 
@@ -177,42 +201,85 @@ public sealed class LevelMaterials : IDisposable
   private Texture RequiredMap(string file, EnPatternMap map) =>
     _textures.Get(file, map) ?? throw new InvalidOperationException($"{map} of {file} has no stand-in.");
 
-  /// <summary>
-  /// Creates a color or normal that a shader reads from a texture by world position.
-  /// </summary>
-  /// <param name="shader">Shader with a texture and a sampler as parameters.</param>
-  /// <param name="texture">Texture.</param>
-  /// <returns>The source.</returns>
-  private static ComputeShaderClassColor TiledColor(string shader, Texture texture)
+  /// <summary>How the images of a pattern are laid on a surface.</summary>
+  private interface ITiling
   {
-    var source = new ComputeShaderClassColor { MixinReference = shader };
-    AddTexture(source.Generics, texture);
-    return source;
+    /// <summary>Creates a color that is read from a texture.</summary>
+    /// <param name="texture">Texture.</param>
+    /// <returns>The source.</returns>
+    IComputeColor Color(Texture texture);
+
+    /// <summary>Creates a number that is read from a texture's red channel.</summary>
+    /// <param name="texture">Texture.</param>
+    /// <returns>The source.</returns>
+    IComputeScalar Value(Texture texture);
+
+    /// <summary>Creates the relief that is read from a normal map.</summary>
+    /// <param name="texture">Texture.</param>
+    /// <returns>The feature.</returns>
+    MaterialNormalMapFeature Normal(Texture texture);
   }
 
-  /// <summary>
-  /// Creates a number that is read from a texture's red channel by world position.
-  /// </summary>
-  /// <param name="texture">Texture.</param>
-  /// <returns>The source.</returns>
-  private static ComputeShaderClassScalar TiledValue(Texture texture)
+  /// <summary>Images that follow the world position, on instanced rectangles.</summary>
+  private sealed class WorldTiling : ITiling
   {
-    var source = new ComputeShaderClassScalar { MixinReference = "ComputeColorWorldTiled" };
-    AddTexture(source.Generics, texture);
-    return source;
+    /// <inheritdoc />
+    public IComputeColor Color(Texture texture) => TiledColor("ComputeColorWorldTiled", texture);
+
+    /// <inheritdoc />
+    public IComputeScalar Value(Texture texture)
+    {
+      var source = new ComputeShaderClassScalar { MixinReference = "ComputeColorWorldTiled" };
+      AddTexture(source.Generics, texture);
+      return source;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>The shader returns the finished normal.</remarks>
+    public MaterialNormalMapFeature Normal(Texture texture) => new(TiledColor("ComputeNormalWorldTiled", texture)) { ScaleAndBias = false, IsXYNormal = false };
+
+    /// <summary>
+    /// Creates a color or normal that a shader reads from a texture by world position.
+    /// </summary>
+    /// <param name="shader">Shader with a texture and a sampler as parameters.</param>
+    /// <param name="texture">Texture.</param>
+    /// <returns>The source.</returns>
+    private static ComputeShaderClassColor TiledColor(string shader, Texture texture)
+    {
+      var source = new ComputeShaderClassColor { MixinReference = shader };
+      AddTexture(source.Generics, texture);
+      return source;
+    }
+
+    /// <summary>
+    /// Fills in the parameters of a tiling shader, in the order of its declaration.
+    /// </summary>
+    /// <param name="parameters">Parameters.</param>
+    /// <param name="texture">Texture.</param>
+    private static void AddTexture(ComputeColorParameters parameters, Texture texture)
+    {
+      var parameter = new ComputeColorParameterTexture();
+      parameter.Texture.Texture = texture;
+      parameters.Add("TTexture", parameter);
+      parameters.Add("TSampler", new ComputeColorParameterSampler());
+    }
   }
 
-  /// <summary>
-  /// Fills in the parameters of a tiling shader, in the order of its declaration.
-  /// </summary>
-  /// <param name="parameters">Parameters.</param>
-  /// <param name="texture">Texture.</param>
-  private static void AddTexture(ComputeColorParameters parameters, Texture texture)
+  /// <summary>Images that follow the texture coordinates of a model, as in the materials made by the asset tool.</summary>
+  /// <param name="repeatsPerMetre">How often an image repeats in one meter.</param>
+  private sealed class ModelTiling(float repeatsPerMetre) : ITiling
   {
-    var parameter = new ComputeColorParameterTexture();
-    parameter.Texture.Texture = texture;
-    parameters.Add("TTexture", parameter);
-    parameters.Add("TSampler", new ComputeColorParameterSampler());
+    /// <summary>Scale of the texture coordinates.</summary>
+    private readonly Vector2 _scale = new(repeatsPerMetre);
+
+    /// <inheritdoc />
+    public IComputeColor Color(Texture texture) => new ComputeTextureColor(texture, TextureCoordinate.Texcoord0, _scale, Vector2.Zero);
+
+    /// <inheritdoc />
+    public IComputeScalar Value(Texture texture) => new ComputeTextureScalar(texture, TextureCoordinate.Texcoord0, _scale, Vector2.Zero);
+
+    /// <inheritdoc />
+    public MaterialNormalMapFeature Normal(Texture texture) => new(Color(texture));
   }
 
   /// <summary>

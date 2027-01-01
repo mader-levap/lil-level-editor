@@ -3,6 +3,7 @@ using System.Text;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -145,6 +146,39 @@ internal static class TestCatalogs
     return ThmCatalog.Create(catalog.Assets with { Materials = materials }, new ThmDegeneration(), []);
   }
 
+  /// <summary>Key of the color set of <see cref="WithColorSet"/>, and its colors.</summary>
+  public const string ColorSetKey = "test.set", FirstColor = "#102030", SecondColor = "#405060";
+
+  /// <summary>
+  /// The catalog of <see cref="Surfaces"/> with a color set of two colors, from which one material gets its color.
+  /// </summary>
+  /// <param name="materialKey">Key of the material; added when the catalog lacks it.</param>
+  /// <param name="parameters">Its other parameters.</param>
+  /// <returns>A new catalog.</returns>
+  public static ThmCatalog WithColorSet(string materialKey, params (string Name, string Value)[] parameters)
+  {
+    ThmCatalog catalog = Surfaces();
+    var materials = new Dictionary<string, ThmMaterial>(catalog.Assets.Materials)
+    {
+      [materialKey] = new() { Params = parameters.Append(("color", ColorSetKey)).ToDictionary(parameter => parameter.Item1, parameter => parameter.Item2) },
+    };
+    return ThmCatalog.Create(catalog.Assets with
+    {
+      Materials = materials,
+      ColorSets = new Dictionary<string, IReadOnlyList<ThmColor>> { [ColorSetKey] = [new ThmColor { Color = FirstColor }, new ThmColor { Color = SecondColor }] },
+    }, new ThmDegeneration(), []);
+  }
+
+  /// <summary>
+  /// A color seed for which the library picks a color of <see cref="WithColorSet"/>.
+  /// </summary>
+  /// <param name="catalog">That catalog.</param>
+  /// <param name="materialKey">Key of the material with the set.</param>
+  /// <param name="color">One of its colors.</param>
+  /// <returns>The smallest such seed above 0.</returns>
+  public static int SeedFor(ThmCatalog catalog, string materialKey, string color) =>
+    Enumerable.Range(1, 1000).First(seed => MaterialColorSets.ColorOf(catalog.Assets, catalog.Assets.Materials[materialKey], seed) == color);
+
   /// <summary>
   /// A catalog made by hand, with assets of every kind, and without a theme: enough to draw pieces with, but
   /// not to generate.
@@ -159,7 +193,7 @@ internal static class TestCatalogs
       Materials = new Dictionary<string, ThmMaterial>
       {
         [Facade] = Colored("#0A141E"), [Wallpaper] = Colored("#28323c"), [Wood] = Colored("#46505A"), [Concrete] = Colored("#646E78"),
-        [ColorlessMaterial] = new(), [BrokenMaterial] = Colored("red"),
+        [ColorlessMaterial] = new(), [BrokenMaterial] = Colored("#red"),
       },
       Assets = new Dictionary<string, ThmAsset>
       {
@@ -263,7 +297,7 @@ internal static class TestCatalogs
   public const string WallKey = "test.wall";
 
   /// <summary>
-  /// <see cref="Surfaces"/> with a boundary type, a theme and degeneration data, each with entries of every sort.
+  /// <see cref="Surfaces"/> with a boundary type, a color set, a theme and degeneration data, each with entries of every sort.
   /// </summary>
   /// <returns>A new catalog.</returns>
   public static ThmCatalog Themed()
@@ -276,6 +310,7 @@ internal static class TestCatalogs
       {
         [WallKey] = new() { Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.25f },
       },
+      ColorSets = new Dictionary<string, IReadOnlyList<ThmColor>> { [ColorSetKey] = [new ThmColor { Color = FirstColor }, new ThmColor { Color = SecondColor, Weight = 3.0f }] },
       Materials = new Dictionary<string, ThmMaterial>(assets.Materials) { [Wood] = assets.Materials[Wood] with { Tags = [EveryTag] } },
       Assets = new Dictionary<string, ThmAsset>(assets.Assets) { [ChairKey] = Entity() with { Tags = [EveryTag] } },
     }, new ThmDegeneration

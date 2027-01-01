@@ -1,0 +1,7 @@
+!Texture
+Id: 8b0cdc72-6c70-4585-835d-d2ffd6c87a5c
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/paper/cardboard/cardboard_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

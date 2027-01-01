@@ -15,9 +15,9 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Realizers.Placeholder
 public sealed class EntityLookTests
 {
   /// <summary>Reads the look of an asset's piece.</summary>
-  private static EntityLook Read(ThmCatalog catalog, string key, int variant = 0, LightData? light = null)
+  private static EntityLook Read(ThmCatalog catalog, string key, int variant = 0, LightData? light = null, int colorSeed = 0)
   {
-    Assert.True(EntityLook.TryRead(new LilMap(), catalog, new LilPiece { Variant = variant }, catalog.Assets.Assets[key], light, out EntityLook? look, out string? problem), problem);
+    Assert.True(EntityLook.TryRead(new LilMap(), catalog, new LilPiece { Variant = variant, ColorSeed = colorSeed }, catalog.Assets.Assets[key], light, out EntityLook? look, out string? problem), problem);
     return look;
   }
 
@@ -54,6 +54,21 @@ public sealed class EntityLookTests
     // Assert: Wood is (70, 80, 90), concrete (100, 110, 120).
     Assert.Equal(variant == 0 ? new EntityLook(EnMaterialKind.Standard, new Color(70, 80, 90), new Color(28, 32, 36))
                               : new EntityLook(EnMaterialKind.Standard, new Color(100, 110, 120), new Color(40, 44, 48)), look);
+  }
+
+  /// <summary>
+  /// A body whose material has a color set has the color of its piece.
+  /// </summary>
+  [Fact]
+  public void TryRead_ColorSet_IsTheColorOfThePiece()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.WithColorSet(TestCatalogs.Wood);
+    int seed = TestCatalogs.SeedFor(catalog, TestCatalogs.Wood, TestCatalogs.SecondColor);
+
+    // Act + Assert
+    Assert.Equal(new Color(0x40, 0x50, 0x60), Read(catalog, TestCatalogs.ChairKey, colorSeed: seed).Body);
+    Assert.Equal(new Color(0x10, 0x20, 0x30), Read(catalog, TestCatalogs.ChairKey).Body);
   }
 
   /// <summary>

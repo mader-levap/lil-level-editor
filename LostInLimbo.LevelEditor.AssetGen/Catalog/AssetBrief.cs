@@ -80,6 +80,9 @@ public sealed record AssetBrief
   /// <summary>Where the moving parts are while closed. They are models of their own, but belong into the box of this one.</summary>
   public IReadOnlyList<BriefBox> MovingParts { get; init; } = [];
 
+  /// <summary>Where the pivot of each thing is that the asset holds.</summary>
+  public IReadOnlyList<Vector3> Holds { get; init; } = [];
+
   /// <summary>Further things to know.</summary>
   public IReadOnlyList<string> Notes { get; init; } = [];
 }

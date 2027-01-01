@@ -288,7 +288,8 @@ def sill(mesh, asset, style):
 
 
 def show(material, catalog, theme, key):
-    """The nodes of the material: the shared images, tinted with the color of the catalog as the editor does it, or its numbers without images."""
+    """The nodes of the material: the shared images, tinted with the color of the catalog as the editor does it, or its numbers without images.
+    Of a color set it shows the first color, because the level chooses only when it is generated."""
     entry = catalog['materials'][key]['params']
     shared = entry.get('material')
     stem = shared and os.path.join(GAME, theme, 'Materials', shared, shared.split('/')[-1])
@@ -300,7 +301,10 @@ def show(material, catalog, theme, key):
         bpy.data.images.remove(old)
     shader = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED')
     linear = lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
-    color = [*(linear(int(entry['color'][i:i + 2], 16) / 255) for i in (1, 3, 5)), 1]
+    chosen = entry['color']
+    if not chosen.startswith('#'):  # upper and lower case make no difference in keys
+        chosen = next(colors for name, colors in catalog['colorSets'].items() if name.lower() == chosen.lower())[0]['color']
+    color = [*(linear(int(chosen[i:i + 2], 16) / 255) for i in (1, 3, 5)), 1]
     shader.inputs['Base Color'].default_value = color
     material.diffuse_color = color[:3] + [float(entry.get('opacity', 1))]
     for name, socket in {'opacity': 'Alpha', 'roughness': 'Roughness'}.items():

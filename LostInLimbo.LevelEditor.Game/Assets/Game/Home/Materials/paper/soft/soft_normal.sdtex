@@ -1,0 +1,7 @@
+!Texture
+Id: 43daa00a-01e8-4ff3-b475-a43c6aef32d9
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/paper/soft/soft_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

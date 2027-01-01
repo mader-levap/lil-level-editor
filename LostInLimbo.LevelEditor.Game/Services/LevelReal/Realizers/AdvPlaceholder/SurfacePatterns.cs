@@ -32,7 +32,8 @@ public sealed record SurfacePattern(string File, float SizeMetres, float Brightn
 
 /// <summary>
 /// Patterns of surfaces. A surface is named by its key: a material, or a material on a part of a
-/// feature that has a pattern of its own (step edges, rungs). A material says
+/// feature that has a pattern of its own (step edges, rungs), either with the color seed of its piece if it has one
+/// (<see cref="InColorOf"/>). A material says
 /// by name which pattern it has (<see cref="PatternParameter"/>); which image that is, and how it is drawn, is decided here.
 /// Engine-free.
 /// </summary>
@@ -63,11 +64,17 @@ public static class SurfacePatterns
   /// <summary>Folder of the patterns made for Home, with a folder for each kind of material, by <c>Art/Home/Geometry/build-bathroom-patterns.py</c>.</summary>
   private const string HomeFolder = "Home/Geometry/";
 
+  /// <summary>Between the surface of the whole and the name of its part.</summary>
+  private const char PartMark = '|';
+
   /// <summary>End of the surface key of a step's front edge, after the material. No material key has such a character.</summary>
   private const string EdgeSuffix = "|edge";
 
   /// <summary>End of the surface key of a ladder's rungs, after the material.</summary>
   private const string RungSuffix = "|rung";
+
+  /// <summary>Between the material and the color seed of a surface key. No material key has such a character either.</summary>
+  private const char SeedMark = '@';
 
   /// <summary>
   /// Brightness of painted steel: that of its bare metal, as images only darken a tint. The paint's gray in the image makes it
@@ -121,16 +128,26 @@ public static class SurfacePatterns
   public static IReadOnlyCollection<SurfacePattern> All { get; } = [.. ByName.Values, StairsEdge, LadderRung];
 
   /// <summary>
+  /// Gets the surface of a piece whose colors may come from color sets. Pieces with different seeds have different surfaces, so they
+  /// are never drawn together in one color.
+  /// </summary>
+  /// <param name="materialKey">Material; empty for none.</param>
+  /// <param name="colorSeed"><see cref="LevelGen.Data.Result.Map.LilPiece.ColorSeed"/> of the piece; 0 for none.</param>
+  /// <returns>Its surface key: the material itself without a seed.</returns>
+  public static string InColorOf(string materialKey, int colorSeed) =>
+    colorSeed == 0 || materialKey.Length == 0 ? materialKey : string.Create(CultureInfo.InvariantCulture, $"{materialKey}{SeedMark}{colorSeed}");
+
+  /// <summary>
   /// Gets the surface of the strip along the front edge of every step.
   /// </summary>
-  /// <param name="materialKey">Material of the stairs; empty for none.</param>
+  /// <param name="materialKey">Material of the stairs, or its <see cref="InColorOf"/>; empty for none.</param>
   /// <returns>Its surface key.</returns>
   public static string EdgeOf(string materialKey) => materialKey + EdgeSuffix;
 
   /// <summary>
   /// Gets the surface of a ladder's rungs.
   /// </summary>
-  /// <param name="materialKey">Material of the ladder; empty for none.</param>
+  /// <param name="materialKey">Material of the ladder, or its <see cref="InColorOf"/>; empty for none.</param>
   /// <returns>Its surface key.</returns>
   public static string RungOf(string materialKey) => materialKey + RungSuffix;
 
@@ -160,8 +177,8 @@ public static class SurfacePatterns
   /// </returns>
   public static Color TintOf(string surfaceKey, ThmCatalog? catalog)
   {
-    (SurfacePattern pattern, string material, _) = Resolve(surfaceKey, catalog);
-    return pattern.HasOwnColors ? Color.White : MaterialColors.Scaled(MaterialColors.Of(catalog, material), pattern.Brightness);
+    (SurfacePattern pattern, string material, int colorSeed, _) = Resolve(surfaceKey, catalog);
+    return pattern.HasOwnColors ? Color.White : MaterialColors.Scaled(MaterialColors.Of(catalog, material, colorSeed), pattern.Brightness);
   }
 
   /// <summary>
@@ -172,30 +189,48 @@ public static class SurfacePatterns
   /// <returns>The problem, for the log; null when there is none.</returns>
   public static string? ProblemOf(string surfaceKey, ThmCatalog? catalog) => Resolve(surfaceKey, catalog).Problem;
 
-  /// <summary>Pattern and material of a surface, and what is wrong with the material's parameters, if anything.</summary>
-  private static (SurfacePattern Pattern, string Material, string? Problem) Resolve(string surfaceKey, ThmCatalog? catalog)
+  /// <summary>Pattern, material and color seed of a surface, and what is wrong with the material's parameters, if anything.</summary>
+  private static (SurfacePattern Pattern, string Material, int ColorSeed, string? Problem) Resolve(string surfaceKey, ThmCatalog? catalog)
   {
-    if (surfaceKey.EndsWith(EdgeSuffix, StringComparison.Ordinal)) return (StairsEdge, surfaceKey[..^EdgeSuffix.Length], null);
-    if (surfaceKey.EndsWith(RungSuffix, StringComparison.Ordinal)) return (LadderRung, surfaceKey[..^RungSuffix.Length], null);
+    SurfacePattern? ofPart = surfaceKey.EndsWith(EdgeSuffix, StringComparison.Ordinal) ? StairsEdge : surfaceKey.EndsWith(RungSuffix, StringComparison.Ordinal) ? LadderRung : null;
+    string whole = ofPart == null ? surfaceKey : surfaceKey[..surfaceKey.LastIndexOf(PartMark)];
+    (string key, int colorSeed) = SplitSeed(whole);
+    if (ofPart != null) return (ofPart, key, colorSeed, null);
 
+    (SurfacePattern pattern, string? problem) = PatternOf(key, catalog);
+    return (pattern, key, colorSeed, problem);
+  }
+
+  /// <summary>Takes the color seed off a surface key; 0 when it has none.</summary>
+  private static (string Material, int ColorSeed) SplitSeed(string surfaceKey)
+  {
+    int mark = surfaceKey.LastIndexOf(SeedMark);
+    return mark >= 0 && int.TryParse(surfaceKey.AsSpan(mark + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int seed)
+      ? (surfaceKey[..mark], seed)
+      : (surfaceKey, 0);
+  }
+
+  /// <summary>Pattern of a material, and what is wrong with its parameters, if anything.</summary>
+  private static (SurfacePattern Pattern, string? Problem) PatternOf(string key, ThmCatalog? catalog)
+  {
     SurfacePattern pattern = Plain;
-    if (catalog == null || !catalog.Assets.Materials.TryGetValue(surfaceKey, out ThmMaterial? material)) return (pattern, surfaceKey, null);
+    if (catalog == null || !catalog.Assets.Materials.TryGetValue(key, out ThmMaterial? material)) return (pattern, null);
 
     // The catalog may come from a file, and the library doesn't check these texts.
     if (material.Params.TryGetValue(PatternParameter, out string? name))
     {
       if (!ByName.TryGetValue(name, out SurfacePattern? named))
-        return (Plain, surfaceKey, $"material {surfaceKey}: unknown pattern '{name}', drawn plain (known: {string.Join(", ", Names)})");
+        return (Plain, $"material {key}: unknown pattern '{name}', drawn plain (known: {string.Join(", ", Names)})");
       pattern = named;
     }
-    if (!material.Params.TryGetValue(SizeParameter, out string? text)) return (pattern, surfaceKey, null);
+    if (!material.Params.TryGetValue(SizeParameter, out string? text)) return (pattern, null);
     if (!TryParseSize(text, out float size))
     {
       string range = string.Create(CultureInfo.InvariantCulture, $"{MinSizeMetres} to {MaxSizeMetres}");
-      return (pattern, surfaceKey, $"material {surfaceKey}: pattern size '{text}' is not a number from {range} (meters), the pattern's own size is used");
+      return (pattern, $"material {key}: pattern size '{text}' is not a number from {range} (meters), the pattern's own size is used");
     }
     // Lines are part of the image, so their distance grows with it.
-    return (pattern with { SizeMetres = size, LineSpacing = pattern.LineSpacing * (size / pattern.SizeMetres) }, surfaceKey, null);
+    return (pattern with { SizeMetres = size, LineSpacing = pattern.LineSpacing * (size / pattern.SizeMetres) }, null);
   }
 
   /// <summary>Reads the size of a pattern, meters, with a point as decimal separator.</summary>

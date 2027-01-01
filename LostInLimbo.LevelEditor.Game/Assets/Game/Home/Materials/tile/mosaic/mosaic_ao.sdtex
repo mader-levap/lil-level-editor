@@ -1,0 +1,6 @@
+!Texture
+Id: 7bebdcfd-20bd-4cd8-8650-a528c32c9cbe
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/tile/mosaic/mosaic_ao.png
+Type: !GrayscaleTextureType {}

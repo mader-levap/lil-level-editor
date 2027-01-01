@@ -1,0 +1,13 @@
+!Model
+Id: 1c8f74e7-c334-4235-9af1-438f36f93040
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/paperholder/paperholder.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    8d5cb82ec9aa10ea747254f141939e74:
+        Name: body
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+Modifiers: {}
