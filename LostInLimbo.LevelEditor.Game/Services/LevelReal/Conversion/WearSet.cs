@@ -57,4 +57,10 @@ public sealed record WearSet(string Name, float SizeMetres)
   /// (<see cref="WearSets.CorruptionFollowsImageParameter"/>).
   /// </summary>
   public bool CorruptionFollowsImage { get; init; }
+
+  /// <summary>
+  /// URL of the texture asset of a picture that this set shows instead of damage: opaque, flat and everywhere (<see cref="LevelWear.DebugUv"/>). Such
+  /// a set has no images of its own. Null for all others.
+  /// </summary>
+  public string? Picture { get; init; }
 }

@@ -190,7 +190,8 @@ public sealed class UiMain : SyncScript
       LevelGen = _gumLevelGenPanel?.CaptureSettings() ?? _loadedSettings.LevelGen,
       Ui = UiStateSettings.Capture(_overlaySwitcher.Current, _levelRealService.DebugOverlayVisible,
                                    _levelRealService.DebugOverlayParts, _levelRealService.RealizerChoices,
-                                   _renderingEffectsService.Effects, _sceneLightingService.Lighting, _levelRealService.HeightLimit),
+                                   _renderingEffectsService.Effects, _sceneLightingService.Lighting, _levelRealService.HeightLimit,
+                                   _levelRealService.Wear),
       Options = _optionsService?.Current ?? _loadedSettings.Options,
       Window = _windowService?.CapturePlacement() ?? _loadedSettings.Window,
       Camera = _camera?.CapturePose(_loadedSettings.Camera) ?? _loadedSettings.Camera,
@@ -250,6 +251,7 @@ public sealed class UiMain : SyncScript
     levelRealService.DebugOverlayVisible = _loadedSettings.Ui.DebugOverlayVisible;
     levelRealService.DebugOverlayParts = UiStateSettings.RestoreDebugOverlayParts(_loadedSettings.Ui);
     levelRealService.HeightLimit = _loadedSettings.Ui.HeightLimit;
+    levelRealService.Wear = UiStateSettings.RestoreWear(_loadedSettings.Ui);
     levelRealService.RestoreRealizerChoices(_loadedSettings.Ui.Realizers);
     renderingEffectsService.Effects = UiStateSettings.RestoreRenderingEffects(_loadedSettings.Ui);
     sceneLightingService.Lighting = UiStateSettings.RestoreSceneLighting(_loadedSettings.Ui);

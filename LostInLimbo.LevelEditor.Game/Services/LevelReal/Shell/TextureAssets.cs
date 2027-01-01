@@ -9,7 +9,7 @@ using Stride.Graphics;
 namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 
 /// <summary>
-/// Textures of the images in <c>Resources/Game/</c> that are drawn on surfaces. Each is loaded once, when it is first needed.
+/// Textures of the images that are drawn on surfaces, most of them in <c>Resources/Game/</c>. Each is loaded once, when it is first needed.
 /// </summary>
 /// <remarks>
 /// Stride reads a small version at once and brings the full one in the background, also when nothing draws it yet. The asset tool makes
@@ -32,7 +32,7 @@ public sealed class TextureAssets(GraphicsDevice graphicsDevice, ContentManager 
   /// <summary>Gets told about each image that is no asset.</summary>
   private readonly Action<string> _warn = warn ?? throw new ArgumentNullException(nameof(warn));
 
-  /// <summary>Loaded textures by image; null for one that is no asset.</summary>
+  /// <summary>Loaded textures by URL; null for one that is no asset.</summary>
   private readonly Dictionary<string, Texture?> _loaded = new(StringComparer.Ordinal);
 
   /// <summary>Textures of one pixel by its color.</summary>
@@ -60,14 +60,22 @@ public sealed class TextureAssets(GraphicsDevice graphicsDevice, ContentManager 
   /// <param name="isOptional">Whether it may be missing without a warning.</param>
   /// <returns>The shared texture; null when the image is no asset.</returns>
   /// <exception cref="ObjectDisposedException">This was disposed.</exception>
-  public Texture? Get(string file, bool isOptional = false)
+  public Texture? Get(string file, bool isOptional = false) => GetAsset(UrlOf(file), isOptional);
+
+  /// <summary>
+  /// Gets a texture by the URL of its asset, also one that isn't made from an image in <c>Resources/Game/</c>.
+  /// </summary>
+  /// <param name="url">URL of the asset.</param>
+  /// <param name="isOptional">Whether it may be missing without a warning.</param>
+  /// <returns>The shared texture; null when there is no such asset.</returns>
+  /// <exception cref="ObjectDisposedException">This was disposed.</exception>
+  public Texture? GetAsset(string url, bool isOptional = false)
   {
     ObjectDisposedException.ThrowIf(_disposed, this);
-    string url = UrlOf(file);
-    if (_loaded.TryGetValue(file, out Texture? texture)) return texture;
+    if (_loaded.TryGetValue(url, out Texture? texture)) return texture;
     if (_content.Exists(url)) texture = _content.Load<Texture>(url);
     else if (!isOptional) _warn($"there is no texture asset {url}.");
-    return _loaded[file] = texture;
+    return _loaded[url] = texture;
   }
 
   /// <summary>
@@ -77,9 +85,17 @@ public sealed class TextureAssets(GraphicsDevice graphicsDevice, ContentManager 
   /// <param name="standIn">What every pixel is then, as the shader reads it: plain numbers, no sRGB.</param>
   /// <returns>The shared texture.</returns>
   /// <exception cref="ObjectDisposedException">This was disposed.</exception>
-  public Texture Get(string file, Color standIn)
+  public Texture Get(string file, Color standIn) => Get(file) ?? Even(standIn);
+
+  /// <summary>
+  /// Gets an even texture.
+  /// </summary>
+  /// <param name="standIn">What every pixel is, as the shader reads it: plain numbers, no sRGB.</param>
+  /// <returns>The shared texture.</returns>
+  /// <exception cref="ObjectDisposedException">This was disposed.</exception>
+  public Texture Even(Color standIn)
   {
-    if (Get(file) is { } texture) return texture;
+    ObjectDisposedException.ThrowIf(_disposed, this);
     if (_standIns.TryGetValue(standIn, out Texture? even)) return even;
     return _standIns[standIn] = Texture.New2D(_graphicsDevice, 1, 1, PixelFormat.R8G8B8A8_UNorm, new[] { standIn });
   }

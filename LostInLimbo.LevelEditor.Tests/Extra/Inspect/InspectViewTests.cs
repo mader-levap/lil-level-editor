@@ -49,7 +49,7 @@ public sealed class InspectViewTests
     Assert.True(answer.StatusCode == InspectResponse.Ok, answer.Json);
     Assert.Equal("""{"debugOverlay":true,"chunkBorders":true,"areas":false,"reservations":true,"collisions":false,"pois":true""" +
                  ""","realizer":"First","screenSpaceAo":true,"lensFlare":true,"nearLampShadowsFirst":true,"lightProfiles":true,"skyLightProbe":true""" +
-                 ""","sceneLighting":"Daylight","height":"all","heightInEffect":"all","wearFromLevel":false,"wear":0,"corruption":0,"corruptionSet":"meat","corruptionSets":["meat","veins"],"wearUnevenness":0.7,"wearScaleWalls":2,"wearScaleModels":1""" +
+                 ""","sceneLighting":"Daylight","height":"all","heightInEffect":"all","wearFromLevel":false,"wear":0,"corruption":0,"corruptionSet":"meat","corruptionSets":["meat","veins"],"debugUv":"None","wearUnevenness":0.7,"wearScaleWalls":2,"wearScaleModels":1""" +
                  ""","realizers":["First","Second one"],"catalog":"debug"}""", answer.Json);
   }
 
@@ -139,7 +139,7 @@ public sealed class InspectViewTests
     };
     _editor.SceneLighting.Lighting = EnSceneLighting.Darkbox;
     _editor.LevelReal.HeightLimit = 9; // none of the level's: there is no level
-    _editor.LevelReal.Wear = new LevelWear(0.25f, 0.5f, WearSets.Veins.Name) { Unevenness = 0.1f, WallPatternScale = 3.0f, ModelPatternScale = 2.0f };
+    _editor.LevelReal.Wear = new LevelWear(0.25f, 0.5f, WearSets.Veins.Name) { DebugUv = EnDebugUv.Wear, Unevenness = 0.1f, WallPatternScale = 3.0f, ModelPatternScale = 2.0f };
     var before = State;
 
     // Act: Two different values, so that each one is once not given.
@@ -169,6 +169,9 @@ public sealed class InspectViewTests
   [InlineData("wearScaleWalls", "5", "0.5 to 4")]
   [InlineData("wearScaleModels", "0", "0.5 to 4")]
   [InlineData("corruptionSet", "plaster", "meat, veins")]
+  [InlineData("corruptionSet", "debug", "meat, veins")]
+  [InlineData("debugUv", "grid", "None, Wear, Corruption")]
+  [InlineData("debugUv", "1", "None, Wear, Corruption")]
   public async Task SetView_BadValue_NothingChanged(string name, string value, string expectedInMessage)
   {
     // Arrange
@@ -204,6 +207,28 @@ public sealed class InspectViewTests
 
     // Assert: The answer tells them.
     Assert.Contains("\"wear\":0.25,\"corruption\":1,\"corruptionSet\":\"veins\"", answer.Json);
+  }
+
+  /// <summary>
+  /// The test picture is turned on and off without touching the other values, also while they follow the level.
+  /// </summary>
+  [Fact]
+  public async Task SetView_DebugUv_KeepsTheRest()
+  {
+    // Arrange
+    LevelWear before = new LevelWear(0.25f, 0.5f, "veins") { IsFromLevel = true, Unevenness = 0.1f };
+    _editor.LevelReal.Wear = before;
+
+    // Act + Assert: On; upper and lower case are the same.
+    InspectResponse answer = await _editor.Send(_actions, "set-view", ("debugUv", "corruption"));
+    Assert.Equal(before with { DebugUv = EnDebugUv.Corruption }, _editor.LevelReal.Wear);
+    Assert.Contains("\"debugUv\":\"Corruption\"", answer.Json);
+
+    // Act + Assert: It stays when it isn't given, and goes off.
+    await _editor.Send(_actions, "set-view", ("wearUnevenness", "0.3"));
+    Assert.Equal(EnDebugUv.Corruption, _editor.LevelReal.Wear.DebugUv);
+    await _editor.Send(_actions, "set-view", ("debugUv", "None"));
+    Assert.Equal(before with { Unevenness = 0.3f }, _editor.LevelReal.Wear);
   }
 
   /// <summary>

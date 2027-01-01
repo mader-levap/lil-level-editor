@@ -17,7 +17,7 @@ public sealed record DatUiSettings
 
   /// <summary>
   /// Default instance: no overlay open, debug overlay off with every part of it checked but the collision boxes, default realizers, rendering
-  /// effects on, daylight, nothing hidden above a height.
+  /// effects on, daylight, nothing hidden above a height, every level as damaged as it is.
   /// </summary>
   public static DatUiSettings Default { get; } = new();
 
@@ -75,6 +75,9 @@ public sealed record DatUiSettings
   /// doesn't have is fitted to it.
   /// </summary>
   public int? HeightLimit { get; init; }
+
+  /// <summary>How damaged the level was shown. Null, or missing, restores as the default.</summary>
+  public DatWearSettings? Wear { get; init; } = DatWearSettings.Default;
 
   #endregion
 }

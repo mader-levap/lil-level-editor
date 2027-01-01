@@ -152,6 +152,78 @@ public sealed class WearSetsTests
   }
 
   /// <summary>
+  /// The looks of corruption; the test picture is none of them, nor any other set of damage.
+  /// </summary>
+  [Fact]
+  public void Corruptions_HaveNoTestPicture()
+  {
+    // Act + Assert
+    Assert.Equal(["meat", "veins"], WearSets.Corruptions.Select(set => set.Name));
+    Assert.All(WearSets.All, set => Assert.Null(set.Picture));
+    Assert.Null(WearSets.FindCorruption(WearSets.Debug.Name));
+    Assert.NotNull(WearSets.Debug.Picture);
+  }
+
+  /// <summary>
+  /// A test picture is drawn alone, everywhere and at full strength, whatever the numbers say. Without one, everything is drawn as the numbers say.
+  /// </summary>
+  /// <param name="wear">Wear.</param>
+  /// <param name="corruption">Corruption.</param>
+  /// <param name="unevenness">Unevenness.</param>
+  [Theory]
+  [InlineData(0.0f, 0.0f, 0.7f)]
+  [InlineData(0.3f, 0.4f, 1.0f)]
+  public void LevelWear_Drawn_TestPictureIsAlone(float wear, float corruption, float unevenness)
+  {
+    // Arrange
+    LevelWear shown = new LevelWear(wear, corruption, WearSets.Veins.Name) { Unevenness = unevenness, ModelPatternScale = 1.5f };
+    LevelWear ofWear = shown with { DebugUv = EnDebugUv.Wear }, ofCorruption = shown with { DebugUv = EnDebugUv.Corruption };
+
+    // Act + Assert: Everything else stays.
+    Assert.Equal(shown, shown.Drawn());
+    Assert.Equal(ofWear with { Wear = 1.0f, Corruption = 0.0f, Unevenness = 0.0f }, ofWear.Drawn());
+    Assert.Equal(ofCorruption with { Wear = 0.0f, Corruption = 1.0f, Unevenness = 0.0f }, ofCorruption.Drawn());
+  }
+
+  /// <summary>
+  /// The test picture is as large as the images it stands for, and only the chosen one is replaced. What doesn't wear out has no wear to show.
+  /// </summary>
+  [Fact]
+  public void LevelWear_DrawnSets_TestPictureHasTheirSize()
+  {
+    foreach (EnDebugUv debugUv in Enum.GetValues<EnDebugUv>())
+    {
+      foreach (WearSet natural in WearSets.Natural)
+      {
+        foreach (WearSet look in WearSets.Corruptions)
+        {
+          // Arrange
+          LevelWear shown = LevelWear.None with { CorruptionSet = look.Name, DebugUv = debugUv };
+
+          // Act
+          WearSet? wear = shown.DrawnWear(natural), corruption = shown.DrawnCorruption();
+
+          // Assert
+          Assert.Equal(debugUv == EnDebugUv.Wear ? WearSets.Debug with { SizeMetres = natural.SizeMetres } : natural, wear);
+          Assert.Equal(debugUv == EnDebugUv.Corruption ? WearSets.Debug with { SizeMetres = look.SizeMetres } : look, corruption);
+          Assert.Null(shown.DrawnWear(null));
+        }
+      }
+    }
+  }
+
+  /// <summary>
+  /// A choice of the test picture that doesn't exist is a problem.
+  /// </summary>
+  [Fact]
+  public void LevelWear_UnknownDebugUv_IsProblem()
+  {
+    // Act + Assert
+    Assert.All(Enum.GetValues<EnDebugUv>(), known => Assert.Null((LevelWear.None with { DebugUv = known }).Problem()));
+    Assert.Contains("77", (LevelWear.None with { DebugUv = (EnDebugUv)77 }).Problem());
+  }
+
+  /// <summary>
   /// Corruption follows the texture coordinates on what is often round. Not on wood, whose boards have coordinates in different directions.
   /// </summary>
   /// <param name="name">Name of the set.</param>

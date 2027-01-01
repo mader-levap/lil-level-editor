@@ -12,7 +12,7 @@ public sealed class WearImagesTests
   /// <summary>Values of one color channel.</summary>
   private const int Values = 256;
 
-  /// <summary>Names of all sets.</summary>
+  /// <summary>Names of all sets that have images of their own.</summary>
   public static TheoryData<string> Sets => [.. WearSets.All.Select(set => set.Name)];
 
   /// <summary>Reads an image of a set in full size.</summary>

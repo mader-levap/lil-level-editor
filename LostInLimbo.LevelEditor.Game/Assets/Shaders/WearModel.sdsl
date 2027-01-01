@@ -5,20 +5,38 @@
 /// Wear follows the texture coordinates, which are meters on shared materials, so cracks run along the grain. So does corruption
 /// where CorruptionFollowsImage says so: on round things, whose coordinates run around them. On all others it is laid on along the
 /// main axis of each face. That works with any texture coordinates and runs on over boards of any direction, but breaks at 45 degrees.
+/// A model may bring second texture coordinates, in meters, for corruption only, which then follows them on every material: it covers
+/// doors and windows as one piece, though each of their boards has an image of its own. Wear stays with the boards, because what it lays
+/// bare has a grain. A model without second coordinates has zeros there, so real ones never come near 0.
+/// Joined windows and their sills look like one object, so damage has to go on from one to the next. Their second coordinates are larger
+/// by a fixed number that says so (see window_parts.py). Corruption then lies along the row by the place in the level. They never move.
 /// Vertex colors hold the marks: red at edges, green in corners. Black means none, and that is what models without vertex colors give.
 /// </remarks>
 shader WearModel : WearSurface, Transformation, ColorBase, DynamicTextureStream<TEXCOORD0>
 {
+    // Second texture coordinates, for corruption only; 0 where the model has none.
+    stage stream float2 CorruptionAt : TEXCOORD1;
+
+    // From this first one of the second coordinates on, the model is one of a row, and that coordinate runs along the row. From the second on, the other one does.
+    static const float RowAcross = 15.0f;
+    static const float RowAlong = 45.0f;
+
     cbuffer PerDraw
     {
         // Where the object rests (m, in the level). It stays when the object turns or slides, as doors and drawers do. From RestPlaceFeature.
         stage float3 RestPlace;
     }
 
-    // One strength for the whole object.
+    // Whether the next object of the same kind goes on from this one.
+    bool IsInRow()
+    {
+        return streams.CorruptionAt.x > RowAcross;
+    }
+
+    // One strength for the whole object. In a row it changes along the way, or damage would end at the joint.
     override float3 WherePlaced()
     {
-        return RestPlace;
+        return IsInRow() ? streams.PositionWS.xyz : RestPlace;
     }
 
     override float2 MarksAt()
@@ -28,25 +46,69 @@ shader WearModel : WearSurface, Transformation, ColorBase, DynamicTextureStream<
     }
 
     // Another number between 0 and 1 for every place in the level, by centimeters.
-    float2 ShiftOfObject()
+    float2 NumbersOf(float3 place)
     {
-        float3 origin = round(RestPlace * 100.0f);
+        float3 origin = round(place * 100.0f);
         return frac(sin(float2(dot(origin, float3(12.9898f, 78.233f, 37.719f)), dot(origin, float3(39.346f, 11.135f, 83.155f)))) * 4375.5453f);
     }
 
-    // Place on the texture coordinates, without the shift of the object.
-    float2 ImagePlace(out float2 stepX, out float2 stepY, out float3x3 frame)
+    // Shift of the images in meters, for images of this size. In a row it is the same for all.
+    float2 ShiftOfObject(float size)
+    {
+        if (!IsInRow()) return NumbersOf(RestPlace) * size;
+        float3 along = normalize(World[0].xyz);
+        // Not rounded right at a centimeter, where objects of one row could end up on both sides.
+        return NumbersOf(RestPlace - along * dot(RestPlace, along) + 0.0013f) * size;
+    }
+
+    // How far along a row the object is, as a shift of coordinates that run along it.
+    float2 ShiftInRow()
+    {
+        if (!IsInRow()) return 0.0f;
+        float way = dot(RestPlace, normalize(World[0].xyz));
+        return streams.CorruptionAt.x > RowAlong ? float2(0.0f, -way) : float2(way, 0.0f);
+    }
+
+    // Whether the model has texture coordinates for corruption.
+    bool HasOwnPlace()
+    {
+        return streams.CorruptionAt.x > 0.5f;
+    }
+
+    // Right and up of the image for corruption in tangent space, as the tangents belong to the first texture coordinates.
+    float3x3 FrameOfOwnPlace(float2 stepX, float2 stepY)
+    {
+        float3 normal = normalize(streams.meshNormalWS);
+        float3 positionX = ddx(streams.PositionWS.xyz);
+        float3 positionY = ddy(streams.PositionWS.xyz);
+
+        // Where each coordinate grows on the surface. Only the direction counts, so the area is not divided by.
+        float3 alongX = cross(positionY, normal);
+        float3 alongY = cross(normal, positionX);
+        float side = dot(positionX, alongX) < 0.0f ? -1.0f : 1.0f;
+        float3 right = (alongX * stepX.x + alongY * stepY.x) * side;
+        float3 up = (alongX * stepX.y + alongY * stepY.y) * -side;
+        right /= max(length(right), 1e-20f);
+        up /= max(length(up), 1e-20f);
+
+        float3 tangent = normalize(streams.tangentToWorld[0]);
+        float3 bitangent = normalize(streams.tangentToWorld[1]);
+        float3 face = normalize(streams.tangentToWorld[2]);
+        return float3x3(dot(right, tangent), dot(right, bitangent), dot(right, face),
+                        dot(up, tangent), dot(up, bitangent), dot(up, face),
+                        0, 0, 1);
+    }
+
+    override float2 WearPlace(out float2 stepX, out float2 stepY, out float3x3 frame)
     {
         float2 place = streams.TexCoord;
         stepX = ddx(place);
         stepY = ddy(place);
         frame = float3x3(1, 0, 0, 0, 1, 0, 0, 0, 1);
-        return place;
-    }
 
-    override float2 WearPlace(out float2 stepX, out float2 stepY, out float3x3 frame)
-    {
-        return ImagePlace(stepX, stepY, frame) + ShiftOfObject() * WearLoss.x;
+        // The grain of boards in a row is laid out so that it goes on at the joints without a shift. Sills have it along the row, by their own place.
+        if (streams.CorruptionAt.x > RowAlong) place += ShiftInRow();
+        return place + ShiftOfObject(WearLoss.x);
     }
 
     override float2 CorruptionPlace(out float2 stepX, out float2 stepY, out float3x3 frame)
@@ -92,17 +154,26 @@ shader WearModel : WearSurface, Transformation, ColorBase, DynamicTextureStream<
                          0, 0, 1);
         float2 place = float2(dot(position, right), -dot(position, up));
 
-        // Both are worked out, because steps between pixels must not be taken in a branch.
-        float2 imageX, imageY;
-        float3x3 imageFrame;
-        float2 image = ImagePlace(imageX, imageY, imageFrame);
-        if (CorruptionFollowsImage > 0.0f)
+        // All are worked out, because steps between pixels must not be taken in a branch.
+        float2 imageX = ddx(streams.TexCoord);
+        float2 imageY = ddy(streams.TexCoord);
+        float2 ownX = ddx(streams.CorruptionAt);
+        float2 ownY = ddy(streams.CorruptionAt);
+        float3x3 ownFrame = FrameOfOwnPlace(ownX, ownY);
+        if (HasOwnPlace())
         {
-            place = image;
+            place = streams.CorruptionAt + ShiftInRow();
+            stepX = ownX;
+            stepY = ownY;
+            frame = ownFrame;
+        }
+        else if (CorruptionFollowsImage > 0.0f)
+        {
+            place = streams.TexCoord;
             stepX = imageX;
             stepY = imageY;
-            frame = imageFrame;
+            frame = float3x3(1, 0, 0, 0, 1, 0, 0, 0, 1);
         }
-        return place + ShiftOfObject() * CorruptionLoss.x;
+        return place + ShiftOfObject(CorruptionLoss.x);
     }
 };

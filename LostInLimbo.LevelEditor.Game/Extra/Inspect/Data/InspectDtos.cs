@@ -387,6 +387,7 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="Corruption">How much is shown of what should not be there, 0 to 1.</param>
 /// <param name="CorruptionSet">What corruption looks like.</param>
 /// <param name="CorruptionSets">Looks of corruption to choose from.</param>
+/// <param name="DebugUv">Whether a test picture is shown instead of wear and corruption, and whose place it shows.</param>
 /// <param name="WearUnevenness">How much both differ from place to place, 0 to 1.</param>
 /// <param name="WearScaleWalls">Factor on the size of the patterns of both on walls, floors and the like.</param>
 /// <param name="WearScaleModels">Factor on the size of the patterns of both on models.</param>
@@ -396,7 +397,7 @@ public sealed record DatInspectLogCleared(int Removed);
 public sealed record DatInspectView(
   bool DebugOverlay, bool ChunkBorders, bool Areas, bool Reservations, bool Collisions, bool Pois, string Realizer,
   bool ScreenSpaceAo, bool LensFlare, bool NearLampShadowsFirst, bool LightProfiles, bool SkyLightProbe, EnSceneLighting SceneLighting, string Height, string HeightInEffect, DatInspectHeightRange? HeightRange,
-  bool WearFromLevel, float Wear, float Corruption, string CorruptionSet, IReadOnlyList<string> CorruptionSets,
+  bool WearFromLevel, float Wear, float Corruption, string CorruptionSet, IReadOnlyList<string> CorruptionSets, EnDebugUv DebugUv,
   float WearUnevenness, float WearScaleWalls, float WearScaleModels,
   IReadOnlyList<string> Realizers, string Catalog, string? Problem);
 

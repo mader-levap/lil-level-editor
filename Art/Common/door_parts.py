@@ -13,8 +13,9 @@ and .lining are what they say. A leaf with the slot "grille" is a plain board wi
 first also has a small window, and the upper panel of the other is a pane. A handle with the slot
 "keyhole" has keyholes, any other a knob in front and a slotted disc at the back. A model whose box is at -X is a mirrored twin: only its shape is
 mirrored, never the images on it. Images run on over the edges of everything that is one piece, and begin and end where nobody looks: levers toward the
-leaf, plates on it, and the leaf at the edge between its narrow side and its back. Only boards that meet have images of their own. Vertex colors are
-those of window_parts.py: red at edges, green in corners.
+leaf, plates on it, and the leaf at the edge between its narrow side and its back. Only boards that meet have images of their own, for the sake of the grain.
+Wear follows it too. Corruption must not break there, so it has coordinates of its own: around the whole leaf, over its moldings and panels, from the hinges to the
+hinges; from the front over all boards of the frame; and along the lining. Vertex colors are those of window_parts.py: red at edges, green in corners.
 """
 import math, os, sys
 
@@ -43,6 +44,7 @@ PLATE_WIDTH, PLATE_HEIGHT, PLATE_TOP, LOCK_DROP = .04, .19, .05, .07  # size; fr
 BAR, LEVER_HEIGHT, LEVER_DEPTH, LEVER_RIM = .008, .02, .012, .003  # radius of the bar; section of the lever, and how far its ends are rounded
 HOLE = .002  # depth of a keyhole
 TURNS = 12  # sides of round parts
+WRAP = 1.5  # size of the images of corruption. An image that goes around a multiple of it meets itself
 
 
 class Part(Mesh):
@@ -52,11 +54,11 @@ class Part(Mesh):
         super().__init__()
         self.slot, self.slots, self.round, self.side = slot, [], False, Vector((-1 if mirrored else 1, 1, 1))
 
-    def add(self, points, normal, along, start, scale=1, marks=None, laid=None):
+    def add(self, points, normal, along, start, scale=1, marks=None, laid=None, corruption=None):
         """As in Mesh, for the slot that is set now. The coordinates on the image follow from the mirrored points, so they are never mirrored."""
         before = len(self.faces)
         super().add([p * self.side for p in points], normal * self.side, along * self.side, start, scale, marks,
-                    laid and ([p * self.side for p in laid[0]], laid[1] * self.side))
+                    laid and ([p * self.side for p in laid[0]], laid[1] * self.side), corruption)
         if len(self.faces) > before:
             self.slots.append(self.slot)
             if self.round:
@@ -135,7 +137,18 @@ def frame(part, asset):
     assert edge['maxU'] == w and edge['maxV'] == w and edge['minV'] == 0, 'boards of different width need other joints'
     profile = [(0, back, CORNER), (0, front - b, EDGE), (b, front, EDGE), (b + MARK_REACH, front, NONE), (w - b - MARK_REACH, front, NONE), (w - b, front, EDGE),
                (w, front - b, EDGE), (w, back, CORNER)]
-    part.ring(clear['width'] + 2 * w, clear['height'] + w + DROP, profile, 'rtl')
+    width, height = clear['width'] + 2 * w, clear['height'] + w + DROP
+    part.ring(width, height, profile, 'rtl')
+
+    def place(p):
+        """Corruption lies on the front of all boards. Over the edges it goes on away from them, from corners in both directions."""
+        over, x, z = front - p.y, p.x, p.z
+        if over > 1e-6:
+            over += b * (math.sqrt(2) - 2)  # over the broken edge it is shorter than along both sides of it
+            x += sum(way * over for at, way in ((0, -1), (w, 1), (width - w, -1), (width, 1)) if abs(x - at) < 1e-6)
+            z += sum(way * over for at, way in ((height - w, -1), (height, 1)) if abs(z - at) < 1e-6)
+        return -x, z
+    part.corruption = {number: [place(part.points[corner]) for corner in face] for number, face in enumerate(part.faces)}
     part.points[:] = [p - Z * DROP for p in part.points]
 
 
@@ -143,6 +156,15 @@ def lining(part, asset, opening):
     """Boards as wide as those of the frame, from one side of the wall to the other. The model is 1 m deep and gets stretched."""
     clear, w, half = opening['clear'], opening['frame']['minU'], WALL / 2
     part.ring(clear['width'] + 2 * w, clear['height'] + w + DROP, [(0, -half, NONE), (0, half, NONE), (w, half, NONE), (w, -half, NONE)], 'rtl')
+    top, right = clear['height'] + DROP, clear['width'] + w  # Z and X of the inner faces, the only ones that are seen
+
+    def along(p, points):
+        """Corruption runs up one side, along the top and down the other."""
+        return p.z if all(q.x < w + 1e-6 for q in points) else top + right - w + top - p.z if all(q.x > right - 1e-6 for q in points) else top + p.x - w
+    for number, face in enumerate(part.faces):
+        points = [part.points[corner] for corner in face]
+        if all(w - 1e-6 < p.x < right + 1e-6 and p.z < top + 1e-6 for p in points):
+            part.corruption[number] = [(-p.y, along(p, points)) for p in points]
     part.points[:] = [Vector((p.x, p.y / WALL, p.z - DROP)) for p in part.points]
 
 
@@ -155,7 +177,9 @@ def threshold(part, asset):
 
 
 def leaf(part, asset):
-    """A board with panels, panes or a grille in it, from the hinges at X = 0. Both faces are cut in the same way, and the edges join them."""
+    """A board with panels, panes or a grille in it, from the hinges at X = 0. Both faces are cut in the same way, and the edges join them.
+    Corruption runs around it: from the back edge at the hinges over the narrow side there, the front, the lock and the back. Above and below, that of the front
+    goes on up to the back."""
     low, high = asset['box']['min'], asset['box']['max']
     width, height, back, front = high[0] - low[0], high[2], low[1], high[1]
     m, b = MARK_REACH, LEAF_BEVEL
@@ -186,6 +210,22 @@ def leaf(part, asset):
         n = (1 + sum(top <= z for top in (panels[0][3], panels[-1][3])) if is_rail else 5 if x >= x1 and not has_grille else 0) + number * 7
         return X if is_rail else Z, (n * .37 % 1, n * .61 % 1)
 
+    # How far it is over a broken edge, and over a narrow side with the first of its broken edges. Then the place of the back: around the leaf, X = 0 of its
+    # back is this far from that of its front.
+    fold, side = b * math.sqrt(2), b * math.sqrt(2) + front - back - 2 * b
+    edge, at_lock = width - LOCK_SLANT * (front - back - b) / (front - back), width - b - LOCK_SLANT  # of the back: where its broken edge ends and begins
+    around = width - b + side + at_lock + (edge - at_lock) * math.sqrt(2)
+    length = around + 2 * (fold - b) + side - fold
+    size = max(1, round(length / WRAP)) * WRAP / length
+    size = size if .9 < size < 1.1 else 1
+
+    def put(points, normal, grain, marks=None, laid=None, places=None, is_back=None):
+        """Adds a face, and its place for corruption. grain = its direction, and place on the image. places = where the corners would be in the plane of the front
+        or the back, if they are not there."""
+        is_back = normal.y < 0 if is_back is None else is_back
+        corruption = [(-part.side.x * size * (around - p.x if is_back else p.x), p.z) for p in places or points]
+        part.add(points, normal, *grain, marks=marks, laid=laid, corruption=corruption)
+
     for y, normal, slant, number in ((front, Y, 0, 0), (back, -Y, 1, 1)):
         for i in range(len(xs) - 1):
             for k in range(len(zs) - 1):
@@ -193,15 +233,15 @@ def leaf(part, asset):
                     continue
                 corners = [(xs[i], zs[k]), (xs[i + 1], zs[k]), (xs[i + 1], zs[k + 1]), (xs[i], zs[k + 1])]
                 marks = [EDGE if x in ends['x'] or z in ends['z'] else NONE for x, z in corners]
-                part.add([Vector((narrow(x, slant), y, z)) for x, z in corners], normal, *board(xs[i], zs[k], number), marks=marks)
+                put([Vector((narrow(x, slant), y, z)) for x, z in corners], normal, board(xs[i], zs[k], number), marks)
         for count, area in enumerate(panels):
             a, b1, c, d = area[0], area[2], area[1], area[3]
-            around = [board(at_x, at_z, number) for at_x, at_z in (((a + c) / 2, b1 - m), (c, (b1 + d) / 2), ((a + c) / 2, d), (a - m, (b1 + d) / 2))]
+            beside = [board(at_x, at_z, number) for at_x, at_z in (((a + c) / 2, b1 - m), (c, (b1 + d) / 2), ((a + c) / 2, d), (a - m, (b1 + d) / 2))]
             if area in panes:
                 molding = [(d, (front - back) / 2 if deep is None else deep, mark) for d, deep, mark in GLASS_MOLDING]
-                panel(part, area, y, normal, count + 2 * number, around, molding, False)
+                panel(put, area, y, normal, count + 2 * number, beside, molding, False)
             elif not has_grille:
-                panel(part, area, y, normal, count + 2 * number, around)
+                panel(put, area, y, normal, count + 2 * number, beside)
 
     # The narrow sides, with broken edges. The image goes on from the front, around the narrow side, up to the edge at the back; the broken edge there
     # belongs to the back.
@@ -218,56 +258,61 @@ def leaf(part, asset):
         # The board beside it: the one that begins at the lower of both ends, and at the upper and right side the last before the edge.
         beside = min(x, nx) if out.z else xs[-2] if out.x > 0 else xs[0], min(z, nz) if out.x else zs[-2] if out.z > 0 else zs[0]
         for r, lean in ((0, Y), (1, Vector()), (2, -Y)):
-            face, toward, inner, outer = (rows[3], -Y, 3, 2) if r == 2 else (rows[0], Y, 0, 1)
-            fold = lambda k: face[k] + (rows[outer][k] - face[k]) * Vector((1, 0, 1)) * math.sqrt(2)  # of the broken edge
-            places = {(inner, k): face[k] for k in (i, j)} | {(outer, k): fold(k) for k in (i, j)}
-            places |= {(2, k): fold(k) + out * (front - back - 2 * b) for k in (i, j)} if r == 1 else {}
+            face, inner, outer = (rows[3], 3, 2) if r == 2 else (rows[0], 0, 1)
+            unfolded = lambda k: face[k] + (rows[outer][k] - face[k]) * Vector((1, 0, 1)) * math.sqrt(2)  # of the broken edge
+            places = {(inner, k): face[k] for k in (i, j)} | {(outer, k): unfolded(k) for k in (i, j)}
+            places |= {(2, k): unfolded(k) + out * (front - back - 2 * b) for k in (i, j)} if r == 1 else {}
             corners = [(r, i), (r, j), (r + 1, j), (r + 1, i)]
-            part.add([rows[m][k] for m, k in corners], out + lean, *board(*beside, r // 2), marks=[EDGE] * 4 if r != 1 else [NONE] * 4, laid=([places[c] for c in corners], toward))
+            there = [places[c] for c in corners]
+            put([rows[m][k] for m, k in corners], out + lean, board(*beside, r // 2), [EDGE] * 4 if r != 1 else [NONE] * 4, (there, -Y if r == 2 else Y), there, r == 2)
     if has_grille:
-        grille(part, GRILLE, back, front, xs)
+        grille(part, GRILLE, back, front, xs, put)
     part.slot, inset = GLASS, GLASS_MOLDING[-1][0] - GLASS_INSET
     for x0, x1, z0, z1 in panes:
         part.pane((x0 + inset, z0 + inset), (x1 - inset, z1 - inset), (front + back) / 2)
 
 
-def panel(part, area, y, normal, number, around, molding=MOLDING, has_board=True):
-    """A shallow panel with a frame of molding around it, or only the molding. around = grain and place on the image of the boards below, right, above and
-    left. The molding is cut into them, so their image goes on over it, unless the grain runs across."""
+def panel(put, area, y, normal, number, around, molding=MOLDING, has_board=True):
+    """A shallow panel with a frame of molding around it, or only the molding. put = adds a face, as in leaf. around = grain and place on the image of the
+    boards below, right, above and left. The molding is cut into them, so their image goes on over it, unless the grain runs across.
+    Corruption lies flat on all of it, so it goes on from the leaf into the panel. Around glass the molding is deep, and there it follows its surface instead."""
     x0, x1, z0, z1 = area
-    rings = [[Vector((x, y, z)) - normal * deep for x, z in ((x0 + d, z0 + d), (x1 - d, z0 + d), (x1 - d, z1 - d), (x0 + d, z1 - d))] for d, deep, _ in molding]
+    ring = lambda d, deep: [Vector((x, y, z)) - normal * deep for x, z in ((x0 + d, z0 + d), (x1 - d, z0 + d), (x1 - d, z1 - d), (x0 + d, z1 - d))]
+    rings = [ring(d, deep) for d, deep, _ in molding]
     inward = [Z, -X, -Z, X]
     start = (number * .31 + .15) % 1, (number * .47 + .2) % 1
     over = [0.]  # how far it is over the molding, up to each ring
     for (d, deep, _), (dd, deeper, _) in zip(molding, molding[1:]):
         over.append(over[-1] + math.hypot(dd - d, deeper - deep))
+    flat = rings if has_board else [ring(far, 0) for far in over]  # for corruption
     for r, (outer, inner) in enumerate(zip(rings, rings[1:])):
         step, drop = molding[r + 1][0] - molding[r][0], molding[r + 1][1] - molding[r][1]
         a, b = molding[r][2], molding[r + 1][2]
         for i in range(4):
             j = (i + 1) % 4
-            corners, lean = [outer[i], outer[j], inner[j], inner[i]], normal * step + inward[i] * drop
+            corners, lean, places = [outer[i], outer[j], inner[j], inner[i]], normal * step + inward[i] * drop, [flat[r][i], flat[r][j], flat[r + 1][j], flat[r + 1][i]]
             if has_board and r == len(rings) - 2:  # the last ring belongs to the panel itself
-                part.add(corners, lean, Z, start, marks=[a, a, b, b], laid=(corners, normal))
+                put(corners, lean, (Z, start), [a, a, b, b], (corners, normal), places, normal.y < 0)
                 continue
             way = X if inward[i].z else Z
-            along, place = around[i] if around[i][0] == way else (way, start)
             low, high = [inward[i] * (over[k] - molding[k][0]) for k in (r, r + 1)]
-            part.add(corners, lean, along, place, marks=[a, a, b, b], laid=([outer[i] + low, outer[j] + low, inner[j] + high, inner[i] + high], normal))
+            put(corners, lean, around[i] if around[i][0] == way else (way, start), [a, a, b, b], ([outer[i] + low, outer[j] + low, inner[j] + high, inner[i] + high], normal), places, normal.y < 0)
     if has_board:
-        part.add(rings[-1], normal, Z, start)
+        put(rings[-1], normal, (Z, start))
 
 
-def grille(part, area, back, front, stops):
+def grille(part, area, back, front, stops, put):
     """A hole through the leaf with a rim and bent slats in it. They are higher in the middle than half a gap, so nobody sees through.
-    stops = where the faces of the leaf are cut along X, so that the sides of the hole have corners there, too."""
+    stops = where the faces of the leaf are cut along X, so that the sides of the hole have corners there, too. put = adds a face of the leaf; corruption
+    goes on from its front into the hole."""
     x0, x1, z0, z1 = area
     corners = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
     for i, normal in enumerate((Z, -X, -Z, X)):
         (xa, za), (xb, zb) = corners[i], corners[(i + 1) % 4]
         cuts = [xa, *sorted((x for x in stops if min(xa, xb) < x < max(xa, xb)), reverse=xb < xa), xb]
         for xc, xd in zip(cuts, cuts[1:]) if normal.z else [(xa, xb)]:
-            part.add([Vector((xc, front, za)), Vector((xd, front, zb)), Vector((xd, back, zb)), Vector((xc, back, za))], normal, X if normal.z else Z, (.43, .19))
+            sides = [Vector((xc, front, za)), Vector((xd, front, zb)), Vector((xd, back, zb)), Vector((xc, back, za))]
+            put(sides, normal, (X if normal.z else Z, (.43, .19)), places=[p + normal * (front - p.y) for p in sides], is_back=False)
     part.slot = 'grille'
     low, high = back + RIM_INSET, front - RIM_INSET
     outer, inner = corners, [(x0 + RIM, z0 + RIM), (x1 - RIM, z0 + RIM), (x1 - RIM, z1 - RIM), (x0 + RIM, z1 - RIM)]

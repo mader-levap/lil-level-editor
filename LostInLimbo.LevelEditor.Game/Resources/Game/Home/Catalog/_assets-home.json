@@ -1178,6 +1178,7 @@
       "description": "Old toilet for a place without a wall behind it: a ceramic bowl on a waisted foot with a wider plinth, and high up behind it a cast iron cistern with a flat lid and two raised bands around it. The cistern stands on two slender iron posts with round feet on the floor behind the bowl, joined by two bars. A painted iron pipe runs straight down from it and bends into the back of the bowl. A metal lever on its lid reaches forward over the edge, a little toward +X, and from it hangs a chain with a ceramic handle to pull. Seat of varnished wood on metal hinges. Under the lid is a seat ring, and in the bowl water that stands over the dark outlet. The lid is an asset of its own. The same with a wall behind it is an asset of its own.",
       "topDown": "rect -0.183 -0.25 0.183 0.35 r0.05/0.18; rect -0.175 -0.35 0.175 -0.15 r0.02",
       "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern", "c.old"],
+      "meta": { "triangles": 4600 },
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.9] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
@@ -1200,6 +1201,7 @@
       "description": "The old toilet for a place with a wall behind it: the same as the one without, but the cistern stands on two iron brackets on the wall instead of posts, and two clips hold the pipe to the wall.",
       "topDown": "rect -0.183 -0.25 0.183 0.35 r0.05/0.18; rect -0.175 -0.35 0.175 -0.15 r0.02",
       "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern", "c.old"],
+      "meta": { "triangles": 4600 },
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.9] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
@@ -1336,6 +1338,7 @@
       "description": "Old bathroom sink: a heavy rectangular sink of white ceramic with rounded corners, a high front edge and, at the back, an edge that is raised by 10 cm and bends around both corners. It lies on a frame of cast iron, painted dark green, with four slender turned legs on round feet, bars below the sink, and lower down a bar on each side and one at the back. So it stands freely. The basin is oval, with a flat rim about 7 cm wide on both sides. Behind it stand two separate chromed taps, each with a short spout and a cross handle on top with a disc of enamel in its middle: the hot one with a red disc on the left, seen from the front, the cold one with a blue disc on the right. A small overflow is in the back of the basin, and a round steel cover lies over its drain. Below it everything can be seen: an iron drain pipe goes down, through a trap bent like an S, and into the floor.",
       "topDown": "rect -0.3 -0.225 0.3 0.225 r0.03/0.05; rect -0.28 -0.205 0.28 0.205 r0.02/0.03; ellipse -0.222 -0.098 0.222 0.178; ellipse -0.145 -0.175 -0.085 -0.115; ellipse 0.085 -0.175 0.145 -0.115",
       "tags": ["o.home", "t.sink", "t.sink.iron", "t.sanitary", "f.bathroom", "c.old", "c.soviet"],
+      "meta": { "triangles": 4600 },
       "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.95] },
       "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, -0.225, 0.85], "max": [0.3, -0.05, 0.95] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
       "materialSlots": [
@@ -1359,6 +1362,7 @@
       "description": "The old sink on an iron frame for a place with a wall behind it: the same as the one without, but the drain pipe, painted like the frame, bends down and up again below the sink and then goes straight back into the wall, with a flat round collar there. Nothing goes into the floor but the four legs.",
       "topDown": "rect -0.3 -0.225 0.3 0.225 r0.03/0.05; rect -0.28 -0.205 0.28 0.205 r0.02/0.03; ellipse -0.222 -0.098 0.222 0.178; ellipse -0.145 -0.175 -0.085 -0.115; ellipse 0.085 -0.175 0.145 -0.115",
       "tags": ["o.home", "t.sink", "t.sink.iron", "t.sanitary", "f.bathroom", "c.old", "c.soviet"],
+      "meta": { "triangles": 4600 },
       "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.95] },
       "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, -0.225, 0.85], "max": [0.3, -0.05, 0.95] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
       "materialSlots": [

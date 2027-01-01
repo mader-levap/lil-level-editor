@@ -27,6 +27,9 @@ public sealed class ShadeLightTests
     // Act + Assert
     Assert.Equal(new Color3(1.0f), ShadeLight.Through(Shade, Even(0, 0), Vector3.One));
     Assert.Equal(new Color3(1.0f), ShadeLight.Through(Shade with { Wear = null }, Even(1, 0), Vector3.One));
+    // A test picture is no damage, and hides what there is.
+    foreach (EnDebugUv debugUv in new[] { EnDebugUv.Wear, EnDebugUv.Corruption })
+      Assert.Equal(new Color3(1.0f), ShadeLight.Through(Shade, Even(1, 1) with { DebugUv = debugUv }, Vector3.One));
   }
 
   /// <summary>

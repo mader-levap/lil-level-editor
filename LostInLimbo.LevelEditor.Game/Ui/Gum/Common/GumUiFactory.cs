@@ -654,6 +654,19 @@ public static class GumUiFactory
   }
 
   /// <summary>
+  /// Fills a rectangle with a left-to-right color gradient.
+  /// </summary>
+  /// <param name="rectangle">Rectangle to fill.</param>
+  /// <param name="left">Color at the left edge.</param>
+  /// <param name="right">Color at the right edge.</param>
+  public static void ApplyHorizontalGradient(RectangleRuntime rectangle, UiRgba left, UiRgba right)
+  {
+    ApplyVerticalGradient(rectangle, left, right); // colors; only the way differs
+    rectangle.GradientX2Units = GeneralUnitType.PixelsFromLarge;
+    rectangle.GradientY2Units = GeneralUnitType.PixelsFromSmall;
+  }
+
+  /// <summary>
   /// Creates a thin vertical separator line. With <paramref name="fadeEnds"/>, both ends get
   /// more translucent toward the tips (<see cref="SeparatorFadePercent"/> of the length each,
   /// down to <see cref="SeparatorTipAlphaFactor"/> of the alpha).
@@ -709,7 +722,43 @@ public static class GumUiFactory
   }
 
   /// <summary>
-  /// Creates one piece of a separator: full width, a share of the separator's height.
+  /// Creates a thin horizontal separator line, the counterpart of <see cref="CreateVerticalSeparator"/> with the same faded ends.
+  /// </summary>
+  /// <param name="color">Line color (at full strength, in the middle).</param>
+  /// <param name="thickness">Line height, in pixels.</param>
+  /// <returns>
+  /// Container of the given height, as wide as its parent. In a top-to-bottom stack whose width comes from its children, the other
+  /// children decide how wide it is.
+  /// </returns>
+  public static ContainerRuntime CreateHorizontalSeparator(UiRgba color, float thickness)
+  {
+    var separator = new ContainerRuntime
+    {
+      Width = 0,
+      WidthUnits = DimensionUnitType.RelativeToParent,
+      Height = thickness,
+      HeightUnits = DimensionUnitType.Absolute,
+      ChildrenLayout = ChildrenLayout.LeftToRightStack,
+    };
+    UiRgba tip = color.WithAlphaScaled(SeparatorTipAlphaFactor);
+
+    RectangleRuntime left = CreateHorizontalSeparatorPiece(SeparatorFadePercent);
+    ApplyHorizontalGradient(left, tip, color);
+    separator.AddChild(left);
+
+    RectangleRuntime middle = CreateHorizontalSeparatorPiece(FullPercent - 2 * SeparatorFadePercent);
+    ApplyColor(middle, color);
+    separator.AddChild(middle);
+
+    RectangleRuntime right = CreateHorizontalSeparatorPiece(SeparatorFadePercent);
+    ApplyHorizontalGradient(right, color, tip);
+    separator.AddChild(right);
+
+    return separator;
+  }
+
+  /// <summary>
+  /// Creates one piece of a vertical separator: full width, a share of the separator's height.
   /// </summary>
   /// <param name="heightPercent">Height, in percent of the separator's height.</param>
   /// <returns>Rectangle (no color yet).</returns>
@@ -719,5 +768,18 @@ public static class GumUiFactory
     WidthUnits = DimensionUnitType.RelativeToParent,
     Height = heightPercent,
     HeightUnits = DimensionUnitType.PercentageOfParent,
+  };
+
+  /// <summary>
+  /// Creates one piece of a horizontal separator: full height, a share of the separator's width.
+  /// </summary>
+  /// <param name="widthPercent">Width, in percent of the separator's width.</param>
+  /// <returns>Rectangle (no color yet).</returns>
+  private static RectangleRuntime CreateHorizontalSeparatorPiece(float widthPercent) => new()
+  {
+    Width = widthPercent,
+    WidthUnits = DimensionUnitType.PercentageOfParent,
+    Height = 0,
+    HeightUnits = DimensionUnitType.RelativeToParent,
   };
 }

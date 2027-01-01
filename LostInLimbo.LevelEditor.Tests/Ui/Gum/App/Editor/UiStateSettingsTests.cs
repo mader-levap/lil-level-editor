@@ -1,6 +1,8 @@
 using LostInLimbo.LevelEditor.Services.Effects;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Services.Lighting;
+using LostInLimbo.LevelEditor.Services.Settings;
 using LostInLimbo.LevelEditor.Services.Settings.Data;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Editor;
 
@@ -28,7 +30,7 @@ public sealed class UiStateSettingsTests
   {
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(overlay, debugOverlayVisible, DebugOverlayParts.Default, Realizers,
-                                                     RenderingEffects.Default, EnSceneLighting.Daylight, heightLimit: null);
+                                                     RenderingEffects.Default, EnSceneLighting.Daylight, heightLimit: null, LevelWear.Default);
     EnOverlay restored = UiStateSettings.RestoreOverlay(settings);
 
     // Assert: Same overlay; the toggle kept; the overlay stored by name.
@@ -63,7 +65,7 @@ public sealed class UiStateSettingsTests
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, parts, Realizers,
-                                                     RenderingEffects.Default, EnSceneLighting.Daylight, heightLimit: null);
+                                                     RenderingEffects.Default, EnSceneLighting.Daylight, heightLimit: null, LevelWear.Default);
     DebugOverlayParts restored = UiStateSettings.RestoreDebugOverlayParts(settings);
 
     // Assert: Same parts.
@@ -76,7 +78,7 @@ public sealed class UiStateSettingsTests
   [Fact]
   public void Capture_KeepsRealizers() =>
     Assert.Same(Realizers, UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default, Realizers,
-                                                   RenderingEffects.Default, EnSceneLighting.Daylight, heightLimit: null).Realizers);
+                                                   RenderingEffects.Default, EnSceneLighting.Daylight, heightLimit: null, LevelWear.Default).Realizers);
 
   /// <summary>
   /// The height limit is saved as it is; by default there is none.
@@ -89,7 +91,7 @@ public sealed class UiStateSettingsTests
   {
     // Act + Assert
     Assert.Equal(limit, UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default, Realizers,
-                                                RenderingEffects.Default, EnSceneLighting.Daylight, limit).HeightLimit);
+                                                RenderingEffects.Default, EnSceneLighting.Daylight, limit, LevelWear.Default).HeightLimit);
     Assert.Null(DatUiSettings.Default.HeightLimit);
   }
 
@@ -113,7 +115,7 @@ public sealed class UiStateSettingsTests
 
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default,
-                                                     Realizers, effects, EnSceneLighting.Daylight, heightLimit: null);
+                                                     Realizers, effects, EnSceneLighting.Daylight, heightLimit: null, LevelWear.Default);
     RenderingEffects restored = UiStateSettings.RestoreRenderingEffects(settings);
 
     // Assert: Same effects, except those that aren't saved.
@@ -132,7 +134,7 @@ public sealed class UiStateSettingsTests
   {
     // Act: Capture, then restore.
     DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default,
-                                                     Realizers, RenderingEffects.Default, lighting, heightLimit: null);
+                                                     Realizers, RenderingEffects.Default, lighting, heightLimit: null, LevelWear.Default);
 
     // Assert: The same one.
     Assert.Equal(lighting.ToString(), settings.SceneLighting);
@@ -153,6 +155,73 @@ public sealed class UiStateSettingsTests
   {
     // Act + Assert: As expected.
     Assert.Equal(expected, UiStateSettings.RestoreSceneLighting(new DatUiSettings { SceneLighting = name }));
+  }
+
+  /// <summary>
+  /// Every value of the "Wear and corruption" panel survives a save to the file and a load, also whether it follows the level.
+  /// </summary>
+  /// <param name="isFromLevel">Whether it follows the level.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void Wear_SavedAndRestored(bool isFromLevel)
+  {
+    // Arrange: No value is the default one.
+    var wear = new LevelWear(0.35f, 0.72f, WearSets.Corruptions[^1].Name)
+    {
+      IsFromLevel = isFromLevel, DebugUv = EnDebugUv.Wear, Unevenness = 0.2f, WallPatternScale = 3.25f, ModelPatternScale = 0.75f,
+    };
+    Assert.NotEqual(LevelWear.Default.CorruptionSet, wear.CorruptionSet);
+
+    // Act: Capture, write, read, restore.
+    DatUiSettings settings = UiStateSettings.Capture(EnOverlay.None, debugOverlayVisible: true, DebugOverlayParts.Default, Realizers,
+                                                     RenderingEffects.Default, EnSceneLighting.Daylight, heightLimit: null, wear);
+    string json = EditorSettingsSerializer.Serialize(DatEditorSettings.Default with { Ui = settings });
+    LevelWear restored = UiStateSettings.RestoreWear(EditorSettingsSerializer.Deserialize(json).Ui);
+
+    // Assert: The same values.
+    Assert.Equal(wear, restored);
+  }
+
+  /// <summary>
+  /// Without saved values, as in older files, every level is shown as damaged as it is. A value that is missing has its default.
+  /// </summary>
+  /// <param name="ui">UI section of the file.</param>
+  [Theory]
+  [InlineData("{}")]
+  [InlineData("""{ "wear": null }""")]
+  [InlineData("""{ "wear": {} }""")]
+  public void RestoreWear_NothingSaved_Default(string ui)
+  {
+    // Act
+    DatEditorSettings settings = EditorSettingsSerializer.Deserialize($$"""{ "settingsVersion": 1, "ui": {{ui}} }""", out IReadOnlyList<string> problems);
+
+    // Assert
+    Assert.Empty(problems);
+    Assert.Equal(LevelWear.Default, UiStateSettings.RestoreWear(settings.Ui));
+  }
+
+  /// <summary>
+  /// Wrong values in the file, such as those edited by hand, are corrected, and the others are kept: the service refuses wrong ones.
+  /// </summary>
+  [Fact]
+  public void RestoreWear_WrongValues_Corrected()
+  {
+    // Arrange
+    var saved = new DatWearSettings
+    {
+      FromLevel = false, Wear = -1.0f, Corruption = 7.0f, CorruptionSet = WearSets.Debug.Name, DebugUv = "gone", Unevenness = 0.4f, WallPatternScale = 100.0f, ModelPatternScale = 0.0f,
+    };
+
+    // Act
+    LevelWear restored = UiStateSettings.RestoreWear(new DatUiSettings { Wear = saved });
+
+    // Assert
+    Assert.Null(restored.Problem());
+    Assert.Equal(new LevelWear(0.0f, 1.0f, LevelWear.Default.CorruptionSet)
+    {
+      Unevenness = 0.4f, WallPatternScale = LevelWear.MaxPatternScale, ModelPatternScale = LevelWear.MinPatternScale,
+    }, restored);
   }
 
   /// <summary>

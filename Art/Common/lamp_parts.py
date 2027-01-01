@@ -72,7 +72,7 @@ class Lamp(Part):
         now = {face: i for i, face in enumerate(turn)}
         self.panes, self.smooth, self.order = [now[i] for i in self.panes], {now[i] for i in self.smooth}, {}
 
-    def lathe(self, slot, profile, sides, origin=Vector(), axis=Z, seam=-Y, turn=None, flat=False, cut=None, start=None, is_loop=False, image=None, places={}):
+    def lathe(self, slot, profile, sides, origin=Vector(), axis=Z, seam=-Y, turn=None, flat=False, cut=None, start=None, is_loop=False, image=None, places={}, repeat=None):
         """A closed round part. profile = its outline as (radius, height, mark), going up on the outside; it begins and ends on the axis, unless it is
         a loop around it. seam = the side, as a direction, where the image begins and ends; it doesn't fit there, so it should be where nobody looks.
         turn = meters of the image that go around it; as many as its widest place is around without it. start = place on the image; without it, it follows
@@ -81,13 +81,22 @@ class Lamp(Part):
         lies on something: seam has to point along the axis to that end, and to the side where the seam of a long, thin neck should be. When both ends can
         be seen, cut = the number of the point in the outline where the images of both ends meet.
         image = gives the places on the image for the corners of a face instead of all this.
-        places = for steps of the outline, by their number, another slot, and where its image begins there: for an end its middle, else the lower edge."""
+        places = for steps of the outline, by their number, another slot, and where its image begins there: for an end its middle, else the lower edge.
+        repeat = after how many meters the image of these places repeats. Then the rest of the part goes on from there, so that wear and corruption run over
+        from one slot to the other. Where the image can't fit between two places, cut = the number of the point in the outline where it breaks."""
         usual = slot
         side = seam - axis * seam.dot(axis)
         side = side.normalized() if side.length > .1 else X if abs(axis.x) < .5 else Y
         first, second = side, axis.cross(side)
         turn = turn or 2 * math.pi * max(r for r, _, _ in profile)
         start = start or place_on_image(origin)
+        rows = None
+        if repeat and flat:
+            (_, begin), = places.values()
+            start = tuple(b + repeat * round((s - b) / repeat) for s, b in zip(start, begin))
+            places = {n: (other, start) for n, (other, _) in places.items()}
+        elif repeat:
+            start, rows = self.joined(profile, places, start, turn, repeat, cut)
         spread = self.spread(profile, seam.dot(axis), cut, is_loop) if flat else {}
         at = lambda r, z, i: origin + axis * z + (first * math.cos(2 * math.pi * i / sides) + second * math.sin(2 * math.pi * i / sides)) * r
         ring = profile if is_loop else [(0, profile[0][1], NONE), *profile, (0, profile[-1][1], NONE)]
@@ -100,7 +109,10 @@ class Lamp(Part):
                 assert z0 == z1, 'a round part has to end flat'
                 r, mark, outward = (r1, m1, -axis) if r0 == 0 else (r0, m0, axis)
                 corners = [at(r, z0, i) for i in range(sides)]
-                on_image = image(corners) if image else [self.above(p - origin, outward, upright(outward) if flat else first, begin or start) for p in corners]
+                if rows:  # it meets the image around the part at the side opposite to the seam
+                    on_image = [(start[0] + turn / 2 - (p - origin).dot(second), rows[n] + ((p - origin).dot(first) + r) * (1 if r1 == 0 else -1)) for p in corners]
+                else:
+                    on_image = image(corners) if image else [self.above(p - origin, outward, upright(outward) if flat else first, begin or start) for p in corners]
                 self.face(corners, outward, [mark] * sides, lambda p, i: on_image[i])
             else:
                 reach = spread.get(n)
@@ -115,10 +127,47 @@ class Lamp(Part):
                         on_image = [self.above(at(r, 0, k) - origin, outward, upright(outward), start) for r, k in ((reach[1], i), (reach[1], i + 1), (reach[2], i + 1), (reach[2], i))]
                     else:
                         wide = 2 * math.pi * max(r0, r1) if flat else turn
-                        left, low = begin or (start[0], run)
-                        on_image = [(left + wide * k / sides, low + (length if end else 0)) for k, end in ((i, 0), (i + 1, 0), (i + 1, 1), (i, 1))]
+                        left, low = (start[0], rows[n][0]) if rows else begin or (start[0], run)
+                        high = rows[n][1] if rows else low + length
+                        on_image = [(left + wide * k / sides, high if end else low) for k, end in ((i, 0), (i + 1, 0), (i + 1, 1), (i, 1))]
                     self.side_face(points, lean, [m0, m0, m1, m1], on_image)
             run += length
+
+    @staticmethod
+    def joined(profile, places, start, turn, repeat, cut):
+        """How the image of a round part goes on from those of its places (see lathe). Gives where it begins around the part, and for each step of the outline
+        where it is along the part: at its lower and upper point, or for an end at its edge."""
+        near = lambda place, wish: place + repeat * round((wish - place) / repeat)
+        run = [0.]
+        for (r0, z0, _), (r1, z1, _) in zip(profile, profile[1:]):
+            run.append(run[-1] + math.hypot(r1 - r0, z1 - z0))
+        around, fixed = [], []  # fixed = (number of a point, where it is along the image)
+        for n in sorted(places):
+            (left, low), (r0, _, _), (r1, _, _) = places[n][1], profile[n], profile[n + 1]
+            is_end = r0 == 0 or r1 == 0
+            around.append(near(left - turn / 2 if is_end else left, start[0]))
+            points = [(n + 1, low + r1)] if r0 == 0 else [(n, low - r0)] if r1 == 0 else [(n, low), (n + 1, low + run[n + 1] - run[n])]
+            wish = fixed[-1][1] + run[points[0][0]] - run[fixed[-1][0]] if fixed else start[1] + run[points[0][0]]
+            shift = near(points[0][1], wish) - points[0][1]
+            fixed += [(k, v + shift) for k, v in points]
+        assert max(around) - min(around) < 1e-6, 'the places begin at different sides of the part'
+
+        def value(k, side):
+            """side = -1 for a step that ends at this point, 1 for one that begins there."""
+            is_low = cut is not None and (k < cut or k == cut and side < 0)
+            usable = [f for f in fixed if cut is None or (f[0] < cut) == is_low]
+            before, after = [f for f in usable if f[0] <= k], [f for f in usable if f[0] >= k]
+            if before and after and before[-1][0] != after[0][0]:
+                (a, u), (b, v) = before[-1], after[0]
+                size = (v - u) / (run[b] - run[a])
+                assert .8 < size < 1.25, f'the image does not fit between its places ({size:.2f}); use cut'
+                return u + (run[k] - run[a]) * size
+            a, u = before[-1] if before else after[0]
+            return u + run[k] - run[a]
+        rows = []
+        for n, ((r0, _, _), (r1, _, _)) in enumerate(zip(profile, profile[1:])):
+            rows.append(value(n + 1, 1) if r0 == 0 else value(n, -1) if r1 == 0 else (value(n, 1), value(n + 1, -1)))
+        return (around[0], start[1]), rows
 
     @staticmethod
     def spread(profile, hidden, cut, is_loop):

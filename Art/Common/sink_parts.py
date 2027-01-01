@@ -8,7 +8,7 @@ Usage, from the root of the editor repository, with the theme and the ids of the
 Then export each: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- export props/home/sink --catalog Home
 
 Ceramic is made with bowl of toilet_parts.py: one image lies on the whole basin and runs on over the rim down to its lower edge, or to the lower part of the
-bulge where that edge is seen, and another one goes around what is below and meets itself. Bidets have the foot, the rim and the tiled box of the toilets, so that both match.
+bulge where that edge is seen, and another one goes around what is below and meets itself. On bidets the first one covers everything. Bidets have the foot, the rim and the tiled box of the toilets, so that both match.
 Images of taps begin and end at the back or below. Their marks and the covers over drains are on the images of shared materials (fittings.py).
 The doors of the cabinet are models of their own, as the game moves them, with their pivot at the hinge, in front. Open by 85 degrees, door and knob stay within
 the width of the cabinet, so a wall beside it is not in the way.
@@ -21,8 +21,8 @@ from functools import partial
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bath_parts import FITTINGS, bend
 from door_parts import NONE
-from fittings import CAPS, DRAIN_SMALL, DRAIN_SMALL_RADIUS, KNOBS
-from toilet_parts import BOX, FINE, HUNG, RIM, STANDING, Toilet, egg
+from fittings import CAPS, DRAIN_SMALL, DRAIN_SMALL_RADIUS, KNOBS, REPEAT
+from toilet_parts import BOX, FINE, HUNG, LONGEST, RIM, STANDING, Toilet, egg
 from window_parts import CORNER, EDGE, MARK_REACH, Vector, X, Y, Z, load, store
 
 # Meters.
@@ -151,8 +151,8 @@ def mixer(shape, at, reach, up=1.):
     bar = at + Z * .041
     foot(shape, at, .026)
     shape.lathe('tap', [(0, .004, NONE), (.0165, .004, CORNER), (.0165, .068 * up, EDGE), (.0145, .0715 * up, EDGE), (0, .0715 * up, NONE)], 16, at, seam=-Y)
-    shape.lathe('tap', [(0, -.075, NONE), (.021, -.075, EDGE), (.0235, -.072, EDGE), (.0235, -.032, EDGE), (.0195, -.029, CORNER), (.0125, -.028, CORNER), (.0125, .028, CORNER), (.0195, .029, CORNER),
-                        (.0235, .032, EDGE), (.0235, .072, EDGE), (.021, .075, EDGE), (0, .075, NONE)], 16, bar, X, seam=-Y, places={2: (FITTINGS, KNOBS[1]), 8: (FITTINGS, KNOBS[0])})
+    shape.lathe('tap', [(0, -.075, NONE), (.021, -.075, EDGE), (.0235, -.072, EDGE), (.0235, -.032, EDGE), (.0195, -.029, CORNER), (.0125, -.028, CORNER), (.0125, 0, NONE), (.0125, .028, CORNER), (.0195, .029, CORNER),
+                        (.0235, .032, EDGE), (.0235, .072, EDGE), (.021, .075, EDGE), (0, .075, NONE)], 16, bar, X, seam=-Y, places={2: (FITTINGS, KNOBS[1]), 9: (FITTINGS, KNOBS[0])}, repeat=REPEAT, cut=6)  # its image breaks inside the body
     place = lambda y, z: at + Y * y + Z * z * up
     outlet(shape, [place(0, .064), *bend([place(0, .08), place(0, .112), place(reach * .45, .118), place(reach * .8, .104), place(reach * .95, .098), place(reach, .09), place(reach, .068)], 5)], .0095)
 
@@ -177,9 +177,9 @@ def pillar(shape, at, reach, number, has_cross):
     if has_cross:
         for way in (X, Y):
             arm(shape, at + Z * .079, way)
-        shape.lathe('tap', [(0, .07, NONE), (.0092, .07, EDGE), (.0112, .073, NONE), (.0112, .088, EDGE), (.0098, .0905, EDGE), (0, .0905, NONE)], 16, at, seam=-Y, places={4: (FITTINGS, CAPS[number])})
+        shape.lathe('tap', [(0, .07, NONE), (.0092, .07, EDGE), (.0112, .073, NONE), (.0112, .088, EDGE), (.0098, .0905, EDGE), (0, .0905, NONE)], 16, at, flat=True, seam=-Y - Z, places={4: (FITTINGS, CAPS[number])}, repeat=REPEAT)
     else:
-        shape.lathe('tap', [(0, .072, NONE), (.013, .072, CORNER), (.0195, .0755, EDGE), (.021, .08, NONE), (.021, .092, EDGE), (.019, .0965, EDGE), (.0108, .0985, EDGE), (0, .0985, NONE)], 20, at, seam=-Y, places={6: (FITTINGS, CAPS[number])})
+        shape.lathe('tap', [(0, .072, NONE), (.013, .072, CORNER), (.0195, .0755, EDGE), (.021, .08, NONE), (.021, .092, EDGE), (.019, .0965, EDGE), (.0108, .0985, EDGE), (0, .0985, NONE)], 20, at, flat=True, seam=-Y - Z, places={6: (FITTINGS, CAPS[number])}, repeat=REPEAT)
 
 
 def arm(shape, middle, way):
@@ -203,7 +203,8 @@ def sink(shape, low, high):
     outside = [slab(.07, -.13, .06, (.03, .063), .655, CORNER), slab(.125, -.18, .1, (.03, .09), .67), slab(.19, -.208, .145, (.025, .1), .7), ring(.05, .735), ring(.018, .768), ring(.004, .792), ring(0, .812),
                ring(0, TOP - .009), ring(.0015, TOP - .003, EDGE), ring(.006, TOP, EDGE), ring(.014, TOP)]
     inside = [hollow(1.04, TOP), hollow(1, TOP - .0008, EDGE), hollow(.975, TOP - .005, EDGE), hollow(.945, TOP - .018), hollow(.89, TOP - .05), hollow(.77, TOP - .087), hollow(.55, TOP - .113), hollow(.3, TOP - .124), hollow(.15, TOP - .1265)]
-    shape.bowl('body', outside + inside, 3, even=EVEN, fits=True)  # the images meet low on the bulge, not at the rim, where it would be in plain view
+    outside += shape.between(outside[-1], inside[0], 1)
+    shape.bowl('body', outside + inside, 3, even=EVEN, fits=True, longest=LONGEST)  # the images meet low on the bulge, not at the rim, where it would be in plain view
     foot_ring = lambda half, back, front, z, mark=NONE: slab(half, back, front, (.025, half * .9), z, mark)
     pedestal(shape, [foot_ring(.108, -.19, .055, 0, CORNER), foot_ring(.11, -.192, .057, .004, EDGE), foot_ring(.11, -.192, .057, .03), foot_ring(.098, -.184, .042, .07), foot_ring(.084, -.176, .025, .2),
                      foot_ring(.078, -.172, .018, .38), foot_ring(.082, -.174, .024, .53), foot_ring(.095, -.18, .045, .64), foot_ring(.1, -.18, .06, .7)])
@@ -248,12 +249,13 @@ def cabinet_sink(shape, low, high, has_wall=False):
     flat = (3, 3)
     hollow = lambda d, z, mark=NONE: slab(.2 - d, -.11 + d, .17 - d, (max(.06 - d * .5, .02),) * 2, z, mark, flat)
     ring = lambda d, z, mark=NONE: slab(.3 - d, -.225 + d, .225 - d, (max(.012 - d * .5, .004),) * 2, z, mark, flat)
-    small = lambda r, z, mark=NONE: slab(r, .03 - r, .03 + r, (r * .999,) * 2, z, mark, flat)
+    small = lambda r, z, mark=NONE: slab(r, .03 - r, .03 + r, (r * .7,) * 2, z, mark, flat)  # not round, or corners added to its straight sides would meet
     under = TOP - .03
     outside = [small(.045, .712, CORNER), hollow(.04, .723), hollow(.012, .735), hollow(-.01, .76), hollow(-.014, .8), hollow(-.014, under, CORNER), ring(.004, under, EDGE), ring(0, under + .003, EDGE),
                ring(0, TOP - .004), ring(.0012, TOP - .0012, EDGE), ring(.004, TOP, EDGE), ring(.012, TOP)]
     inside = [hollow(-.008, TOP), hollow(0, TOP - .001, EDGE), hollow(.004, TOP - .005, EDGE), hollow(.007, TOP - .016), hollow(.014, TOP - .075), hollow(.022, TOP - .091), hollow(.036, TOP - .1), hollow(.065, TOP - .105), small(.03, TOP - .11)]
-    shape.bowl('body', outside + inside, 6, even=.9)
+    outside += shape.between(outside[-1], inside[0], 1)
+    shape.bowl('body', outside + inside, 6, even=.9, longest=2 * LONGEST, from_below=True)
     drain(shape, 0, .03, TOP - .11)
     overflow(shape, inside, TOP - .035)
     lever_tap(shape, Vector((0, -.165, TOP)), .13)
@@ -337,7 +339,9 @@ def iron_sink(shape, low, high, has_wall=False):
     outside = [hollow(.25, .662, CORNER), hollow(.55, .672), hollow(.78, .698), hollow(.93, under, CORNER), ring(.008, under, CORNER), ring(0, under + .006, EDGE), ring(0, edge(1, .012)),
                ring(.002, edge(1, .0035), EDGE), ring(.007, edge(1), EDGE), ring(.014, edge(1), EDGE), ring(.02, edge(.95, .002), EDGE), ring(.0255, edge(.13), CORNER), ring(.032, edge(.02)), ring(.04, TOP)]
     inside = [hollow(1.02, TOP), hollow(.99, TOP - .003, EDGE), hollow(.95, TOP - .018), hollow(.88, TOP - .055), hollow(.74, TOP - .091), hollow(.52, TOP - .114), hollow(.28, TOP - .1245), hollow(.14, TOP - .1265)]
-    shape.bowl('body', outside + inside, 4, even=EVEN)
+    outside += shape.between(outside[-1], inside[0], 1)
+    outside[6:6] = shape.between(outside[5], outside[6], 3)  # up the outside, which is high at the back
+    shape.bowl('body', outside + inside, 4, even=EVEN, longest=.3, from_below=True, spread=.35)
     drain(shape, 0, .04, TOP - .1265)
     overflow(shape, inside, TOP - .035)
     shape.fineness = .7  # round parts have few sides, as there are so many
@@ -381,7 +385,8 @@ def handbasin(shape, low, high):
     outside = [slab(.045, -.085, .045, (.02, .043), .64, CORNER), slab(.08, -.115, .07, (.02, .07), .655), ring(.055, .682), ring(.02, .712), ring(.004, .738), ring(0, .76), ring(0, top - .008), ring(.0015, top - .0025, EDGE),
                ring(.005, top, EDGE), ring(.011, top)]
     inside = [hollow(1.05, top), hollow(1, top - .0008, EDGE), hollow(.965, top - .0045, EDGE), hollow(.93, top - .016), hollow(.86, top - .045), hollow(.72, top - .075), hollow(.5, top - .094), hollow(.28, top - .101)]
-    shape.bowl('body', outside + inside, 2, even=EVEN, fits=True)
+    outside += shape.between(outside[-1], inside[0], 2)
+    shape.bowl('body', outside + inside, 2, even=EVEN, fits=True, longest=LONGEST)
     foot_ring = lambda half, back, front, z, mark=NONE: slab(half, back, front, (.02, half * .9), z, mark)
     pedestal(shape, [foot_ring(.068, -.125, .03, 0, CORNER), foot_ring(.07, -.127, .032, .004, EDGE), foot_ring(.07, -.127, .032, .022), foot_ring(.058, -.117, .018, .055), foot_ring(.048, -.108, .005, .2), foot_ring(.046, -.106, .002, .38),
                      foot_ring(.05, -.108, .01, .53), foot_ring(.058, -.112, .025, .63), foot_ring(.062, -.112, .035, .68)])
@@ -395,13 +400,14 @@ def bidet_bowl(shape, back, front, rings, shift=(0., 0.)):
     shift = of their backs and fronts."""
     ring = lambda half, y0, y1, corner, z, mark=NONE: egg(FINE, half, y0, y1, corner, min(.24, (y1 - y0) * .55), z, mark)
     outside = [ring(half, y0 + shift[0], y1 + shift[1], *rest) for part in rings for half, y0, y1, *rest in part]
-    brim = len(outside)
+    edge = len(outside) + 1
     outside += [ring(*place) for place in ((.170, back, front - .0085, .04, .362), (.1755, back, front - .001, .04, .385), (.1765, back, front, .04, .393, EDGE), (.1745, back + .002, front - .002, .04, .3985, EDGE),
                                            (.170, back + .006, front - .0065, .04, RIM), (.163, back + .013, front - .0135, .04, RIM))]
     hollow = lambda half, y0, y1, z, mark=NONE: egg(FINE, half, y0 + front, y1 + front, half * .93, (y1 - y0) * .5, z, mark)
     inside = [hollow(*place) for place in ((.133, -.385, -.045, RIM), (.128, -.38, -.05, RIM - .0008, EDGE), (.124, -.376, -.054, RIM - .005, EDGE), (.119, -.37, -.06, RIM - .018), (.109, -.358, -.074, RIM - .055), (.091, -.336, -.105, RIM - .09),
                                            (.063, -.302, -.152, RIM - .112), (.035, -.265, -.195, RIM - .119))]
-    shape.bowl('body', outside + inside, brim, even=EVEN, fits=True)
+    outside += shape.between(outside[-1], inside[0], 2)
+    shape.bowl('body', outside + inside, 0, even=EVEN, longest=LONGEST, ease=edge)  # one image down to the floor: a line where two meet would be in plain view on the steep sides
     drain(shape, 0, front - .23, RIM - .119)
     overflow(shape, inside, RIM - .035)
 

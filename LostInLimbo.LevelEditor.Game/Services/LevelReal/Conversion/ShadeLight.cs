@@ -32,7 +32,7 @@ public static class ShadeLight
   private const float AgeShare = 0.75f;
 
   /// <summary>
-  /// Calculates the share of the light that gets through, compared to an undamaged shade.
+  /// Calculates the share of the light that gets through, compared to an undamaged shade. A test picture on it (<see cref="LevelWear.DebugUv"/>) takes none away.
   /// </summary>
   /// <param name="shade">Material of the shade.</param>
   /// <param name="wear">How damaged the level is shown.</param>
@@ -43,6 +43,7 @@ public static class ShadeLight
   {
     ArgumentNullException.ThrowIfNull(shade);
     ArgumentNullException.ThrowIfNull(wear);
+    if (wear.DebugUv != EnDebugUv.None) return new Color3(1.0f);
     Color3 surface = Color3.Max(shade.Color.ToColor3().ToLinear(), new Color3(Darkest)), through = new(1.0f);
     Vector2 strength = StrengthAt(wear, place);
     if (shade.Wear != null) through *= Damage(shade.Wear, strength.X, ref surface);

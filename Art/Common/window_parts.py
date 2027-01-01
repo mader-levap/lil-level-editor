@@ -14,6 +14,9 @@ What a model is follows from its asset: an Opening is a frame, a part with the t
 are what they say. An asset with the slot "glass" gets a pane: a frame over its clear area, a casement between its bars.
 
 Images run on over the edges of everything that is one piece, and begin and end where nobody looks: in the wall, on the frame, or at the back of a handle.
+Each board of a frame has its own, along its grain, and wear follows it. Corruption has second coordinates that take no notice of
+boards: they lie over the whole front and back, and go straight on from there into the opening. They break at the pane or where the frame hides it, and in
+the corners of the opening. Those of joined windows and their sills say so, so that wear and corruption go on in the next one.
 
 door_parts.py and lamp_parts.py use Mesh, load and store of this script. Marks may have a third number, for blue; only lamps need it.
 """
@@ -42,6 +45,8 @@ GLASS_THICKNESS, GLASS_INSET = .004, .01  # of a pane; how far it reaches into t
 DIRT = {'b': 1, 'l': .8, 'r': .8, 't': .7}  # how much dirt gathers along each side of a pane
 DIRT_REACH = .07  # how far from the edge of the pane
 SHARP = 40  # degrees; round parts are smooth where their faces turn by less, and always along the edges in Mesh.soft
+CORRUPTION_START = 3  # added to coordinates that are only for corruption, so that none is near 0, which means that a model has none. Images of 1 and 1.5 m don't notice
+ROW_ACROSS, ROW_ALONG = 30, 60  # the same for the first one of joined windows: it runs along the row, or the second one does (on sills). See WearModel.sdsl
 SILL_ROUND, SILL_STEPS = .012, 3  # radius of the front edge, and its parts
 
 
@@ -51,18 +56,21 @@ class Mesh:
     def __init__(self):
         self.index, self.points, self.faces, self.uvs, self.marks, self.panes = {}, [], [], [], [], []
         self.smooth = set()  # faces that belong to something round
+        self.corruption = {}  # by face: where its corners are on the images of corruption, if not at the same place as on its own image
+        self.corruption_start = None  # what to add to the first coordinate for corruption; None if the model has no such coordinates, or for CORRUPTION_START
         self.soft = set()  # edges, as pairs of vertices, that are smooth however much the faces turn there
 
-    def add(self, points, normal, along, start, scale=1, marks=None, laid=None):
+    def add(self, points, normal, along, start, scale=1, marks=None, laid=None, corruption=None):
         """One flat face. along = where the grain (V) goes; start = place of the coordinate origin on the image. Coordinates are in meters and never
         mirrored. scale = of the lengths across the grain. marks = for each point how much it is at an edge and in a corner.
-        laid = (points, normal) of the same face, unfolded into the plane of another one, so that the image goes on from there without a seam."""
+        laid = (points, normal) of the same face, unfolded into the plane of another one, so that the image goes on from there without a seam.
+        corruption = for each point its place on the images of corruption, in meters, for parts whose boards have images of their own."""
         places, toward = laid or (points, normal)
         turn = sum((a.cross(b) for a, b in zip(points, points[1:] + points[:1])), Vector())
         if turn.length < FOLD:
             return  # nothing left of it, for example at the end of a bevel
         if turn.dot(normal) < 0:
-            points, places, marks = points[::-1], places[::-1], marks and marks[::-1]
+            points, places, marks, corruption = points[::-1], places[::-1], marks and marks[::-1], corruption and corruption[::-1]
         toward = toward.normalized()
         along = (along - toward * along.dot(toward)).normalized()
         across = along.cross(toward)
@@ -74,19 +82,29 @@ class Mesh:
                 self.points.append(p)
             corners.append(self.index[key])
             self.uvs.append((place.dot(across) * scale + start[0], place.dot(along) + start[1]))
+        if corruption:
+            self.corruption[len(self.faces)] = corruption
         self.faces.append(corners)
         self.marks += marks or [(0, 0)] * len(points)
 
-    def bar(self, number, profile, origin, along, inward, length, start_joined, end_joined):
+    def bar(self, number, profile, origin, along, inward, length, start_joined, end_joined, around=None):
         """A board along one side of a ring. profile = its outline as (distance from the outer edge, Y, mark), clockwise. Joined ends are mitred
         and are corners. At an open end, where the next window of a row goes on, the grain is at 0. The images repeat every meter, and the middle of
-        a row is 1 m wide, so the grain runs on across all of its joints."""
-        rows, marks, inner = [], [], max(u for u, _, _ in profile) + END_REACH
+        a row is 1 m wide, so the grain runs on across all of its joints.
+        around = for corruption, for each side of the profile: how far from the outer edge its two corners are when everything is unfolded into the plane
+        of the frame, and 1, or -1 to mirror it (see unrolled). The image then goes on around the corners of the frame on its flat front and back. On the
+        sides of the opening it runs straight and breaks in the corners: to go on there, it would have to bend along the whole board."""
+        rows, marks, inner, places = [], [], max(u for u, _, _ in profile) + END_REACH, []
+
+        def place(stop, far, sign):
+            p = origin + along * stop + inward * far
+            return p.x * sign, p.z
         for u, y, mark in profile:
             base = origin + inward * u + Y * y
             stops = [u, inner] if start_joined else [0]
             stops += [length - inner, length - u] if end_joined else [length]
             rows.append([base + along * stop for stop in stops])
+            places.append(stops)
             joined = [start_joined] + [False] * (len(stops) - 2) + [end_joined]
             marks.append([(mark[0], 1 if end else mark[1]) for end in joined])
         shift, run = Vector((number * .37 % 1, number * .61 % 1)), 0
@@ -100,21 +118,37 @@ class Mesh:
             # The grain goes on around the edges of the board.
             step, begin = (rows[j][0] - rows[i][0]).dot(across), run - rows[i][0].dot(across)
             for k in range(len(rows[i]) - 1):
+                corruption = around and [place(places[r][n], around[i][r != i], around[i][2]) for r, n in ((i, k), (i, k + 1), (j, k + 1), (j, k))]
                 self.add([rows[i][k], rows[i][k + 1], rows[j][k + 1], rows[j][k]], normal, along, (shift.x + begin, shift.y - origin.dot(along)),
-                         marks=[marks[i][k], marks[i][k + 1], marks[j][k + 1], marks[j][k]])
+                         marks=[marks[i][k], marks[i][k + 1], marks[j][k + 1], marks[j][k]], corruption=corruption)
             run += step
         for joined, side, normal in ((start_joined, 0, -along), (end_joined, -1, along)):
             if not joined:
                 self.add([row[side] for row in rows], normal, inward, shift)
 
-    def ring(self, width, height, profile, sides='brtl'):
-        """Boards around a rectangle that starts at the origin. sides = which there are: bottom, right, top, left."""
+    @staticmethod
+    def unrolled(profile, *parts):
+        """For bar: the profile of a board, unfolded into the plane of the frame. parts = sides of the profile that share an image: the first corner, how
+        many sides, the corner that stays where it is, 1 when they lead inward and -1 when they lead outward, and -1 to mirror the image."""
+        count, around = len(profile), [None] * len(profile)
+        for first, sides, fixed, way, sign in parts:
+            far = [0.]
+            for i in range(first, first + sides):
+                (u, y, _), (v, z, _) = profile[i % count], profile[(i + 1) % count]
+                far.append(far[-1] + way * math.hypot(v - u, z - y))
+            shift = profile[fixed % count][0] - far[fixed - first]
+            for n in range(sides):
+                around[(first + n) % count] = far[n] + shift, far[n + 1] + shift, sign
+        return around
+
+    def ring(self, width, height, profile, sides='brtl', around=None):
+        """Boards around a rectangle that starts at the origin. sides = which there are: bottom, right, top, left. around = see bar."""
         O, R, T, L = Vector(), X * width, X * width + Z * height, Z * height
         for number, (side, origin, along, inward, length, before, after) in enumerate((
                 ('b', O, X, Z, width, 'l', 'r'), ('r', R, Z, -X, height, 'b', 't'),
                 ('t', T, -X, -Z, width, 'r', 'l'), ('l', L, -Z, X, height, 't', 'b'))):
             if side in sides:
-                self.bar(number, profile, origin, along, inward, length, before in sides, after in sides)
+                self.bar(number, profile, origin, along, inward, length, before in sides, after in sides, around)
 
     def pane(self, low, high, y, sides='lbrt', marked=True):
         """Glass from low to high (X and Z): two sides and no edges, so the panes of a row meet without a seam. sides = which have a bar;
@@ -189,15 +223,34 @@ def frame(mesh, asset, style):
     none = (0, 0)
     profile = [(0, -half, CORNER), (0, half, CORNER), (w - b / 2, half, EDGE), (w, half - b / 2, EDGE), (w, half - b / 2 - MARK_REACH, none), (w, b - half + MARK_REACH, none),
                (w, b - half, EDGE), (w - b, -half, EDGE)] if b else [(0, -half, none), (0, half, none), (w, half, none), (w, -half, none)]
+    around = None
+    if b and has_glass(asset):
+        # Corruption breaks at the pane. The side in the wall belongs to the outer part, which is mirrored, so that both run along a row alike.
+        profile.insert(5, (w, 0, none))
+        around = mesh.unrolled(profile, (0, 5, 1, 1, 1), (5, 4, 8, -1, 1))
+        mesh.corruption_start = ROW_ACROSS if min(sides.values()) == 0 else CORRUPTION_START
+    elif b:
+        # It breaks at the bevel on the side of the room, which is behind the lip of the casement.
+        around = mesh.unrolled(profile, (0, 6, 1, 1, -1), (6, 2, 7, -1, 1))
     width, height = clear['width'] + sides['l'] + sides['r'], clear['height'] + sides['b'] + sides['t']
-    mesh.ring(width, height, profile, ''.join(s for s in 'brtl' if sides[s] > 0))
+    mesh.ring(width, height, profile, ''.join(s for s in 'brtl' if sides[s] > 0), around)
     if sum('.casement' in c['asset'] for c in asset.get('components', [])) == 2:
         # A millimeter less deep than the frame, so that its ends disappear in it.
         at, d, start = sides['l'] + clear['width'] / 2 - POST / 2, half - .001, w - b
         across = [(0, b - d), (0, d - b / 2), (b / 2, d), (POST - b / 2, d), (POST, d - b / 2), (POST, b - d), (POST - b, -d), (b, -d)]
+        first = len(mesh.faces)
         mesh.loft([[Vector((at + x, y, z)) for x, y in across] for z in (start, height - start)], Z, (.45, .77), X)  # its sides are behind the casements
-
-
+        if b:
+            # Corruption goes on from the boards to the front and the back of the post, and breaks as on the boards.
+            sides_of = mesh.unrolled([(x, y, none) for x, y in across], (0, 5, 2, 1, -1), (5, 3, 6, -1, 1))
+            corner = lambda p: min(range(len(across)), key=lambda i: math.dist((p.x - at, p.y), across[i]))
+            for number in range(first, len(mesh.faces)):
+                points = [mesh.points[i] for i in mesh.faces[number]]
+                near = [corner(p) for p in points]
+                if len(set(near)) != 2:
+                    continue  # an end, inside the boards
+                i = next(i for i in set(near) if (i + 1) % len(across) in near)
+                mesh.corruption[number] = [((at + sides_of[i][n != i]) * sides_of[i][2], p.z) for n, p in zip(near, points)]
     if has_glass(asset):
         # At an open side it ends with the frame.
         l, b, r, t = (sides[s] - GLASS_INSET if sides[s] else 0 for s in 'lbrt')
@@ -223,9 +276,10 @@ def casement(mesh, asset, style, overlap, lip_depth):
     pane, body, inner, slope = depth / 2, overlap + GAP, overlap + SASH, b * 1.4
     # It begins where the lip lies on the frame, because the image does, too, and doesn't fit there.
     profile = [(0, lip_depth, EDGE), (body, lip_depth, CORNER), (body, depth, CORNER), (inner - b, depth, EDGE), (inner, depth - slope, EDGE),
-               (inner, pane + .006, CORNER), (inner, pane - .006, CORNER), (inner, slope, EDGE), (inner - b * .75, 0, EDGE), (b / 2, 0, EDGE), (0, b / 2, EDGE)]
+               (inner, pane + .006, CORNER), (inner, pane, CORNER), (inner, pane - .006, CORNER), (inner, slope, EDGE), (inner - b * .75, 0, EDGE), (b / 2, 0, EDGE), (0, b / 2, EDGE)]
     width, height, inset = high[0] - low[0], high[2], inner - GLASS_INSET
-    mesh.ring(width, height, profile)
+    # Corruption breaks at the pane, and in the corner where the lip begins, which lies on the frame.
+    mesh.ring(width, height, profile, around=mesh.unrolled(profile, (1, 5, 2, 1, -1), (6, 7, 10, -1, 1)) if b else None)
     if has_glass(asset):
         mesh.pane((inset, inset), (width - inset, height - inset), pane, marked=style['bevel'] > 0)
     mesh.points[:] = [p + X * low[0] for p in mesh.points]
@@ -264,12 +318,14 @@ def handle(mesh, asset, style):
                for l, half, inset in ((neck - .011, .009, .002), (neck - .009, .009, 0), (length - .002, .007, 0), (length, .007, .002))], down, (.83, .35), Y)
 
 
-def sill(mesh, asset, style):
-    """A board with a rounded front edge at -Y, stretched along Y to the wall. The grain runs along it."""
+def sill(mesh, asset, style, is_in_row):
+    """A board with a rounded front edge at -Y, stretched along Y to the wall. The grain runs along it, and so does damage, which goes on in the next sill of
+    a row."""
     low, high = asset['box']['min'], asset['box']['max']
     front, top, r = low[1], high[2], SILL_ROUND
     corner = lambda t: (front + (r - r * math.sin(t)) / WALL, top - r + r * math.cos(t))
     outline = [(high[1], 0), (high[1], top)] + [corner(math.pi / 2 * i / SILL_STEPS) for i in range(SILL_STEPS + 1)] + [(front, .004), (front + .004 / WALL, 0)]
+    mesh.corruption_start = ROW_ALONG if is_in_row else CORRUPTION_START
     run = 0
     for i, (y, z) in enumerate(outline):
         yy, zz = outline[(i + 1) % len(outline)]
@@ -379,6 +435,15 @@ def store(theme, model_id, catalog, asset, shape, slot_of):
     layer = mesh.uv_layers.new(name='UVMap')
     for i, uv in enumerate(shape.uvs):
         layer.data[i].uv = uv
+    if shape.corruption or shape.corruption_start:
+        # The shader for damage (WearModel.sdsl) uses these coordinates for corruption. Faces without any stay as they are.
+        own, corner, start = mesh.uv_layers.new(name='Corruption'), 0, shape.corruption_start or CORRUPTION_START
+        for number, face in enumerate(shape.faces):
+            for u, v in shape.corruption.get(number) or shape.uvs[corner:corner + len(face)]:
+                assert .6 < u + CORRUPTION_START < ROW_ACROSS / 2, 'the shader takes coordinates near 0 for missing ones, and large ones for rows'
+                own.data[corner].uv = u + start, v + CORRUPTION_START
+                corner += 1
+        mesh.uv_layers.active = layer
     # Black at every corner of a face without marks, so linear numbers and no palette of colors.
     colors = mesh.color_attributes.new(name='Wear', type='FLOAT_COLOR', domain='CORNER')
     for i, mark in enumerate(shape.marks):
@@ -410,13 +475,20 @@ def store(theme, model_id, catalog, asset, shape, slot_of):
           [round(min(p[i] for p in shape.points), 4) for i in range(3)], [round(max(p[i] for p in shape.points), 4) for i in range(3)])
 
 
+def is_sill_of_row(key, catalog):
+    """Whether a window that is joined to others has this sill."""
+    windows = catalog['assets']
+    joined = {part for window in windows.values() for part in window.get('parts', {}).values()}
+    return any(component['asset'] == key for part in joined for component in windows[part].get('components', []))
+
+
 def build(theme, model_id):
     """Makes one model."""
     catalog, key, asset = load(theme, model_id)
     make = frame if asset['kind'] == 'Opening' else casement if 't.window.leaf' in asset['tags'] else handle if '.handle' in key else sill if key.endswith('.sill') else None
     assert make, f'{key} is no part of a window'
     shape = Mesh()
-    make(shape, asset, STYLES[theme], *(lip(key, catalog) if make is casement else ()))
+    make(shape, asset, STYLES[theme], *(lip(key, catalog) if make is casement else [is_sill_of_row(key, catalog)] if make is sill else ()))
     names = [slot['slot'] for slot in asset['materialSlots']]
     bodies = [name for name in names if name != GLASS]
     assert len(bodies) == 1 and (GLASS in names) == bool(shape.panes), f'{key} has other slots than one body and glass'

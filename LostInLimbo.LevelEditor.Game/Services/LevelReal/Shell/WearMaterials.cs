@@ -77,28 +77,29 @@ public sealed class WearMaterials(GraphicsDevice graphicsDevice, ContentManager 
   /// <summary>Writes the current values into one material.</summary>
   private void Apply(Material material, WearSet? wear, bool isWorldTiled)
   {
-    float scale = isWorldTiled ? _wear.WallPatternScale : _wear.ModelPatternScale;
-    float wearAmount = wear == null ? 0.0f : _wear.Wear;
+    LevelWear drawn = _wear.Drawn();
+    float scale = isWorldTiled ? drawn.WallPatternScale : drawn.ModelPatternScale;
+    float wearAmount = wear == null ? 0.0f : drawn.Wear;
     foreach (MaterialPass pass in material.Passes)
     {
       ParameterCollection parameters = pass.Parameters;
       parameters.Set(WearSurfaceKeys.WearAmount, wearAmount);
-      parameters.Set(WearSurfaceKeys.CorruptionAmount, _wear.Corruption);
-      parameters.Set(WearSurfaceKeys.WearUnevenness, _wear.Unevenness);
+      parameters.Set(WearSurfaceKeys.CorruptionAmount, drawn.Corruption);
+      parameters.Set(WearSurfaceKeys.WearUnevenness, drawn.Unevenness);
       parameters.Set(WearSurfaceKeys.CorruptionFollowsImage, wear is { CorruptionFollowsImage: true } ? 1.0f : 0.0f);
-      if (wear != null && wearAmount > 0.0f)
+      if (drawn.DrawnWear(wear) is { } natural && wearAmount > 0.0f)
       {
-        WearImages images = _textures.Get(wear);
+        WearImages images = _textures.Get(natural);
         parameters.Set(WearSurfaceKeys.WearMask, images.Mask);
         parameters.Set(WearSurfaceKeys.WearColor, images.Color);
         parameters.Set(WearSurfaceKeys.WearNormal, images.Normal);
-        parameters.Set(WearSurfaceKeys.WearLoss, LossOf(wear, scale));
-        parameters.Set(WearSurfaceKeys.WearDeposit, DepositOf(wear));
-        parameters.Set(WearSurfaceKeys.WearDepositLook, Linear(wear.DepositColor, wear.DepositRoughness));
-        parameters.Set(WearSurfaceKeys.WearAge, Linear(wear.AgeTint, wear.AgeRoughness));
+        parameters.Set(WearSurfaceKeys.WearLoss, LossOf(natural, scale));
+        parameters.Set(WearSurfaceKeys.WearDeposit, DepositOf(natural));
+        parameters.Set(WearSurfaceKeys.WearDepositLook, Linear(natural.DepositColor, natural.DepositRoughness));
+        parameters.Set(WearSurfaceKeys.WearAge, Linear(natural.AgeTint, natural.AgeRoughness));
       }
       // The setter lets only known sets through.
-      if (_wear.Corruption > 0.0f && WearSets.FindCorruption(_wear.CorruptionSet) is { } corruption)
+      if (drawn.Corruption > 0.0f && drawn.DrawnCorruption() is { } corruption)
       {
         WearImages images = _textures.Get(corruption);
         parameters.Set(WearSurfaceKeys.CorruptionMask, images.Mask);

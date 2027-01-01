@@ -64,6 +64,9 @@ def oblong(half, deep, corner, z, mark=NONE, sides=3):
     return points, mark
 
 
+LONGEST = .07  # how wide faces of a bowl may be, in meters
+
+
 class Toilet(Fixture):
     """A mesh with slots, which can also have flat parts of any outline, and bent sheets."""
 
@@ -78,6 +81,34 @@ class Toilet(Fixture):
                 away, flat = Vector((along.y, -along.x, 0)).normalized() * way, Vector((step.x, step.y, 0))
                 away = away if flat.length < .5 * step.length else flat.normalized() if flat.dot(away) > 0 else -flat.normalized()
                 laid[b].append(laid[a][i] + away * step.length)
+        return laid
+
+    @staticmethod
+    def unrolled_outward(rings, numbers, spread):
+        """Like unrolled with way = 1, for rings that get larger and run around a basin. On a flat top, each corner straight outward squeezes the image into
+        the narrow corners at its outside. Going on from the nearest place of the ring at which the flat top begins spreads that over all of it, but folds the
+        image over where the top is narrow and the basin is round. spread = how much of the second way is used, from 0 to 1."""
+        def nearest(p, ring, places):
+            """Where a place beside a flat ring is on the image."""
+            best = None
+            for i, a in enumerate(ring):
+                j = (i + 1) % len(ring)
+                side = Vector((ring[j].x - a.x, ring[j].y - a.y, 0))
+                off = Vector((p.x - a.x, p.y - a.y, 0))
+                t = min(1, max(0, off.dot(side) / side.length_squared)) if side.length > 1e-9 else 0
+                far = off - side * t
+                if best is None or far.length < best[0] - 1e-9:
+                    best = far.length, places[i].lerp(places[j], t) + far
+            return best[1]
+        laid, begin = {numbers[0]: [Vector((p.x, p.y, 0)) for p in rings[numbers[0]][0]]}, None
+        for a, b in zip(numbers, numbers[1:]):
+            straight = Toilet.unrolled([(rings[a][0], NONE), (rings[b][0], NONE)], (0, 1), 1)[1]  # each corner straight outward
+            laid[b] = [Vector((q.x + was.x - p.x, q.y + was.y - p.y, 0)) for q, was, p in zip(straight, laid[a], rings[a][0])]
+            if max(abs(q.z - p.z) for p, q in zip(rings[a][0], rings[b][0])) > 1e-6:
+                begin = None
+            else:
+                begin = a if begin is None else begin
+                laid[b] = [q.lerp(nearest(p, rings[begin][0], laid[begin]), spread) for p, q in zip(rings[b][0], laid[b])]
         return laid
 
     @staticmethod
@@ -106,15 +137,23 @@ class Toilet(Fixture):
         super().basin(slot, rings)
         self.rounded(rings)
 
-    def bowl(self, slot, rings, brim, inside=None, even=1, fits=False):
+    def bowl(self, slot, rings, brim, inside=None, even=1, fits=False, longest=None, from_below=False, spread=.7, ease=None):
         """A closed part of rings as in basin, whose outside may bulge and have steps, and which may be deep and of any outline.
-        One image goes around the outside, follows its surface up, and meets itself, so it is a little wider or narrower than it should be. From ring number
+        One image goes around the outside, follows its surface up, and meets itself at the back, so it is a little wider or narrower than it should be. From ring number
         brim on another one lies on the top from above. inside = number of the ring at which the hollow begins, whose image is laid on it from its lowest place
         outward, a little too small there and too large above: the seat hides where it meets the one on the rim. Without it, the upper image begins on the last
         ring and runs on over everything up to ring brim: for a part without a hollow, or with one that isn't deep. There it gets wider than it should be
         toward the rim, so even = a size for all of it, a little below 1.
         fits = the upper image is turned and moved so that it meets the other one in the middle of the front without a seam. Toward the sides they drift apart.
-        For parts on which ring brim is seen."""
+        For parts on which ring brim is seen.
+        longest = faces are not wider than that, in meters. Where a part gets narrower, so does the image, and then its lines bend at the diagonal of each
+        face, by as much as the face is wide.
+        from_below = no image goes around: what is below ring brim looks down, and an image lies on it from there.
+        spread = see unrolled_outward; less for a narrow rim around a round basin, if the export finds mirrored triangles.
+        ease = number of a ring above brim: between them the image is eased, so that the one on top can run on far down the outside, for a part that stands or
+        hangs free. With brim = 0 it covers everything but the lower side, and no images meet where it can be seen.
+        Returns of how many faces its end on the last ring is made; they are the last ones of the mesh."""
+        rings = self.from_back(self.split(rings, longest) if longest else rings)
         self.slot = slot
         count, last = len(rings[0][0]), len(rings) - 1
         length = lambda points: sum((q - p).length for p, q in zip(points, points[1:] + points[:1]))
@@ -124,7 +163,10 @@ class Toilet(Fixture):
         run = [r * max(1, round(run[-1])) / run[-1] for r in run]
         for (a, _), (b, _) in zip(rings, rings[1:]):
             up.append(up[-1] + sum((q - p).length for p, q in zip(a, b)) / count)
-        laid = {n: [p * even for p in ring] for n, ring in self.unrolled(rings, range(last if inside is None else inside, brim - 1, -1), 1).items()}
+        laid = {n: [p * even for p in ring] for n, ring in self.unrolled_outward(rings, range(last if inside is None else inside, brim - 1, -1), spread).items()}
+        if ease is not None:
+            laid.update(self.eased(rings, laid[ease], range(ease, brim - 1, -1)))
+        below = self.unrolled_outward(rings, range(brim + 1), spread) if from_below else {}
         if fits:
             laid = self.fitted(laid, rings[brim][0], laid[brim], run, up[brim])
         if inside is not None:
@@ -134,21 +176,36 @@ class Toilet(Fixture):
             for n in range(last - 1, inside - 1, -1):
                 far[n] = [far[n + 1][i] + (rings[n][0][i] - rings[n + 1][0][i]).length for i in range(count)]
             shrink = math.sqrt(length(rings[inside][0]) / (2 * math.pi * sum(far[inside]) / count))
-        self.face(rings[0][0], -Z, [rings[0][1]] * count, lambda p, i: self.above(p, -Z, X, (0, 0)))
+
+        def close(ring, normal, places):
+            """The flat end at a ring. With added corners it is made from its middle: they lie on straight lines, between which faces would have no area."""
+            points, mark = ring
+            if not longest:
+                self.face(points, normal, [mark] * count, lambda p, i: places[i])
+                return
+            middle, place = sum(points, Vector()) / count, sum((Vector(p[:2]) for p in places), Vector((0, 0))) / count
+            for i in range(count):
+                j = (i + 1) % count
+                self.face([points[i], points[j], middle], normal, [mark, mark, NONE], lambda p, k: (places[i], places[j], place)[k])
+
+        close(rings[0], -Z, [self.above(p, -Z, X, (0, 0)) for p in rings[0][0]])
         for n, ((low, m0), (high, m1)) in enumerate(zip(rings, rings[1:])):
             for i in range(count):
                 j = (i + 1) % count
                 corners = [(n, i), (n, i + 1), (n + 1, i + 1), (n + 1, i)]
                 normal = (low[j] - low[i] + high[j] - high[i]).cross(high[i] - low[i] + high[j] - low[j])
-                if n < brim:
+                if n < brim and from_below:
+                    places = [self.above(below[m][k % count], -Z, X, (0, 0)) for m, k in corners]
+                elif n < brim:
                     places = [(run[k], up[m]) for m, k in corners]
                 elif inside is None or n < inside:
                     places = [laid[m][k % count][:2] for m, k in corners]
                 else:
                     places = [(toward[k % count] * far[m][k % count] * shrink)[:2] for m, k in corners]
                 self.face([rings[m][0][k % count] for m, k in corners], normal, [m0, m0, m1, m1], lambda p, k: places[k])
-        self.face(rings[last][0], Z, [rings[last][1]] * count, lambda p, i: (laid[last][i] if inside is None else toward[i] * far[last][i] * shrink)[:2])
+        close(rings[last], Z, [(laid[last][i] if inside is None else toward[i] * far[last][i] * shrink)[:2] for i in range(count)])
         self.rounded(rings)
+        return count if longest else 1
 
     def drape(self, slot, rings, top, below=1, is_loop=False):
         """A flat, closed part of rings around Z, as in basin: over the outside up and inward on top. The image lies on ring number top from above and goes on
@@ -249,10 +306,10 @@ def pan(shape, parts, back, foot, waist):
     rings += [hollow(*place) for place in (
         (.122, -.061, .287, RIM), (.117, -.056, .282, .396, EDGE), (.113, -.052, .275, .37), (.107, -.047, .262, .325), (.094, -.04, .23, .27),
         (.076, -.033, .185, .225), (.062, -.028, .148, WATER, CORNER), (.049, -.022, .1, .14), (.036, -.014, .065, .1))]
-    shape.bowl('body', rings, brim, inside, fits=True)
-    shape.slots[-1] = 'hole'  # what is seen of the outlet: the last ring
-    # The water ends inside the ceramic, so no gap can show.
-    around = next(points for points, _ in rings if abs(points[0].z - WATER) < 1e-6)
+    end = shape.bowl('body', rings, brim, inside, fits=True, longest=LONGEST)
+    shape.slots[-end:] = ['hole'] * end  # what is seen of the outlet: the last ring
+    # The water ends inside the ceramic, so no gap can show. The outside may have a ring at this height as well.
+    around = next(points for points, _ in rings[inside:] if abs(points[0].z - WATER) < 1e-6)
     center = sum(around, Vector()) / len(around)
     shape.slot = 'water'
     shape.order[len(shape.faces)] = 0
@@ -348,7 +405,7 @@ def high_cistern(shape, low, high, walls):
     behind it the cistern stands on brackets there, otherwise on two posts."""
     width, front = FOOT
     pan(shape, COARSE, low.y + .1, [(width, -.225, front, .03, 0, CORNER), (width, -.225, front, .03, .026, EDGE), (width - .004, -.221, front - .004, .03, .031, EDGE), (width - .017, -.21, front - .017, .03, .036, CORNER)],
-        [(.088, -.2, .135, .03, .075), (.08, -.195, .122, .03, .14), (.09, -.205, .15, .035, .195), (.11, -.22, .205, .04, .235), (.135, -.238, .262, .04, .275), (.158, -.246, .312, .04, .325)])
+        [(.088, -.2, .137, .03, .075), (.08, -.195, .134, .03, .14), (.09, -.205, .167, .035, .195), (.11, -.22, .214, .04, .235), (.135, -.238, .262, .04, .275), (.158, -.246, .312, .04, .325)])
     seat(shape, COARSE, 'metal')
 
     # The cistern: walls that lean out a little, with a raised band near each end, and a flat lid that lies over their edge.

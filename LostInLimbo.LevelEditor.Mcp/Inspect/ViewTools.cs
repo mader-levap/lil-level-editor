@@ -34,7 +34,7 @@ public sealed class ViewTools
     "levels of this catalog), screen-space ambient occlusion, whether near lamps get shadows first, whether the light of the sky comes in through windows only, and the scene lighting. 'height' is the chosen height, in cells, above which " +
     "the level is hidden, or 'all'. It is kept over levels that don't have it; 'heightInEffect' is what it means for this one, and with 'all' " +
     "nothing is hidden. 'heightRange' has the lowest and highest number possible for this level. 'wear' and 'corruption' are how damaged the " +
-    "level is shown, 0 to 1. With 'wearFromLevel' they are the level's own and follow each new one: its wear (see summary), and corruption made from its degeneration. 'corruptionSet' is what corruption looks like, one of 'corruptionSets'; 'wearUnevenness' is how much both differ from place to place, and 'wearScaleWalls' and 'wearScaleModels' are factors on the size of their patterns. 'problem' is there only when no level is shown " +
+    "level is shown, 0 to 1. With 'wearFromLevel' they are the level's own and follow each new one: its wear (see summary), and corruption made from its degeneration. 'corruptionSet' is what corruption looks like, one of 'corruptionSets'; 'debugUv' is None, or Wear or Corruption while a test picture shows their place instead of both; 'wearUnevenness' is how much both differ from place to place, and 'wearScaleWalls' and 'wearScaleModels' are factors on the size of their patterns. 'problem' is there only when no level is shown " +
     "because the theme catalog picked in the forms can't be used; the level comes back when another one is picked with set_forms.")]
   public Task<string> View(CancellationToken cancellationToken = default) => _client.Get("view", cancellationToken);
 
@@ -57,6 +57,7 @@ public sealed class ViewTools
   /// <param name="wear">Natural ageing.</param>
   /// <param name="corruption">What should not be there.</param>
   /// <param name="corruptionSet">Look of corruption.</param>
+  /// <param name="debugUv">Test picture.</param>
   /// <param name="wearUnevenness">Unevenness of the damage.</param>
   /// <param name="wearScaleWalls">Size of the patterns on walls.</param>
   /// <param name="wearScaleModels">Size of the patterns on models.</param>
@@ -100,6 +101,10 @@ public sealed class ViewTools
     [Description("How much is shown of what should not be there, 0 (none) to 1, such as meat under the paint. Also turns wearFromLevel off. " +
                  "Nearly all materials can show it.")] float? corruption = null,
     [Description("What corruption looks like, one of 'corruptionSets' in view.")] string? corruptionSet = null,
+    [Description("Shows a test picture instead of wear and corruption, to find seams: a grid with numbers that covers everything evenly, whatever the numbers for both and for " +
+                 "unevenness are. Wear: it lies and repeats as the wear of each material does, on all that can wear out; on glass it is see-through. Corruption: as corruption " +
+                 "does, on everything but glass. None: no test picture. Where its lines break, there is a seam; where the picture repeats, only its colors jump. Set it back to None afterwards.")]
+    string? debugUv = null,
     [Description("How much wear and corruption differ from place to place, 0 (the same everywhere) to 1. On average there is as much damage.")]
     float? wearUnevenness = null,
     [Description("Factor on the size of the patterns of wear and corruption on walls, floors and the like, 0.5 to 4. Above 1 they repeat less often, but the damage gets larger and " +
@@ -111,6 +116,6 @@ public sealed class ViewTools
                  ("realizer", realizer), ("screenSpaceAo", Text(screenSpaceAo)), ("lensFlare", Text(lensFlare)),
                  ("nearLampShadowsFirst", Text(nearLampShadowsFirst)), ("lightProfiles", Text(lightProfiles)),
                  ("skyLightProbe", Text(skyLightProbe)), ("sceneLighting", sceneLighting), ("height", height),
-                 ("wearFromLevel", Text(wearFromLevel)), ("wear", Text(wear)), ("corruption", Text(corruption)), ("corruptionSet", corruptionSet),
+                 ("wearFromLevel", Text(wearFromLevel)), ("wear", Text(wear)), ("corruption", Text(corruption)), ("corruptionSet", corruptionSet), ("debugUv", debugUv),
                  ("wearUnevenness", Text(wearUnevenness)), ("wearScaleWalls", Text(wearScaleWalls)), ("wearScaleModels", Text(wearScaleModels)));
 }

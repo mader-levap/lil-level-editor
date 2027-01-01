@@ -38,6 +38,12 @@ public sealed class WearTextures(GraphicsDevice graphicsDevice, ContentManager c
   /// <summary>Stands in for a relief: a flat one.</summary>
   private static readonly Color NoNormal = new(128, 128, 255);
 
+  /// <summary>
+  /// Stands for the mask of a mere picture (<see cref="WearSet.Picture"/>): it is seen everywhere, nothing settles on it, and it is rough, so that
+  /// reflections don't hide it.
+  /// </summary>
+  private static readonly Color PictureMask = new(0, 255, 200);
+
   /// <summary>The textures.</summary>
   private readonly TextureAssets _assets = new(graphicsDevice, content, warn);
 
@@ -59,9 +65,14 @@ public sealed class WearTextures(GraphicsDevice graphicsDevice, ContentManager c
   /// </summary>
   /// <param name="set">The set.</param>
   /// <returns>Shared textures; neutral ones for images that are missing.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="set"/> is null.</exception>
   /// <exception cref="ObjectDisposedException">This was disposed.</exception>
-  public WearImages Get(WearSet set) =>
-    new(_assets.Get(FileOf(set, Mask), NoMask), _assets.Get(FileOf(set, Color), NoColor), _assets.Get(FileOf(set, Normal), NoNormal));
+  public WearImages Get(WearSet set)
+  {
+    ArgumentNullException.ThrowIfNull(set);
+    if (set.Picture is { } picture) return new WearImages(_assets.Even(PictureMask), _assets.GetAsset(picture) ?? _assets.Even(NoColor), _assets.Even(NoNormal));
+    return new WearImages(_assets.Get(FileOf(set, Mask), NoMask), _assets.Get(FileOf(set, Color), NoColor), _assets.Get(FileOf(set, Normal), NoNormal));
+  }
 
   /// <summary>
   /// Disposes the textures. Nothing drawn may use them any more.

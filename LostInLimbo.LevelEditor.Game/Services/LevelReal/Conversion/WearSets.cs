@@ -216,6 +216,16 @@ public static class WearSets
     AgeTint = new Color(204, 206, 214),
   };
 
+  /// <summary>
+  /// No damage, but a grid with numbers that covers everything, to find seams (<see cref="EnDebugUv"/>): where it breaks, so does the set that it stands for.
+  /// It is drawn in the size of that set. Where the picture repeats, its colors jump but its lines go on; that is no seam. In none of the lists.
+  /// </summary>
+  public static readonly WearSet Debug = new("debug", Veins.SizeMetres)
+  {
+    BeneathColor = new Color(147, 113, 149), LossShare = 1.0f,
+    Picture = "Graphics/Textures/Test/TEX_UV_Grid_Coord",
+  };
+
   /// <summary>Sets for natural wear, which materials can name.</summary>
   public static IReadOnlyList<WearSet> Natural { get; } =
     [WoodPaint, WoodFloor, Plaster, Brick, Concrete, ConcreteFlat, Ceramic, CeramicFlat, MetalPaint, Metal, Chrome, Plastic, Lino, Cloth, Paper, Cardboard, Mirror, Glass, Roof];
@@ -223,7 +233,7 @@ public static class WearSets
   /// <summary>Sets for what should not be there, in the order to show them; the first is the default.</summary>
   public static IReadOnlyList<WearSet> Corruptions { get; } = [Meat, Veins];
 
-  /// <summary>All sets.</summary>
+  /// <summary>All sets of damage.</summary>
   public static IReadOnlyList<WearSet> All { get; } = [.. Natural, .. Corruptions];
 
   /// <summary>

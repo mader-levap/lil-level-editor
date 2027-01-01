@@ -1,5 +1,6 @@
 using System;
-using System.Collections.Generic;
+using System.Collections;
+using System.Linq;
 using Gum.DataTypes;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
@@ -8,13 +9,15 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.General;
 using LostInLimbo.LevelEditor.Ui.Gum.App.Menu.Options;
 using LostInLimbo.LevelEditor.Ui.Gum.Common;
+using LostInLimbo.LevelEditor.Ui.Gum.Theme;
 using Orientation = Gum.Forms.Controls.Orientation;
 
 namespace LostInLimbo.LevelEditor.Ui.Gum.App.View;
 
 /// <summary>
-/// Dropdown that sets how damaged the level is shown: whether as the level says, a slider each for wear, corruption, the sizes of the
-/// pattern and its unevenness, and what corruption looks like. Moving one of the first two sliders ends following the level.
+/// Dropdown that sets how damaged the level is shown: whether as the level says, and whether a test picture is shown instead; below a
+/// line a slider each for wear, corruption, the sizes of the pattern and its unevenness, and what corruption looks like. Moving one of the
+/// first two sliders ends following the level.
 /// </summary>
 public sealed class GumWearPanel : GumDropDownPanel
 {
@@ -33,11 +36,23 @@ public sealed class GumWearPanel : GumDropDownPanel
   /// <summary>Step of the slider for the size of the pattern.</summary>
   private const float ScaleStep = 0.25f;
 
+  /// <summary>Width of the combo boxes, in pixels.</summary>
+  private const float ComboBoxWidth = 220;
+
+  /// <summary>Names of the looks of corruption, in the order of the combo box.</summary>
+  private static readonly string[] SetNames = [.. WearSets.Corruptions.Select(set => set.Name)];
+
+  /// <summary>Choices of the test picture with their texts, in the order of the combo box.</summary>
+  private static readonly (EnDebugUv Value, string Text)[] DebugUvs = [(EnDebugUv.None, "None"), (EnDebugUv.Wear, "Wear UV"), (EnDebugUv.Corruption, "Corruption UV")];
+
   /// <summary>Level realization that holds the values.</summary>
   private readonly ILevelRealService _levelReal;
 
-  /// <summary>One button for each look of corruption.</summary>
-  private readonly List<(string Set, RadioButton Button)> _sets = [];
+  /// <summary>Combo box with the looks of corruption; null until built.</summary>
+  private ComboBox? _set;
+
+  /// <summary>Combo box for the test picture; null until built.</summary>
+  private ComboBox? _debugUv;
 
   /// <summary>Box for following the level; null until built.</summary>
   private CheckBox? _fromLevel;
@@ -94,6 +109,8 @@ public sealed class GumWearPanel : GumDropDownPanel
     _fromLevel.Checked += (_, _) => Follow(true);
     _fromLevel.Unchecked += (_, _) => Follow(false);
     stack.AddChild(_fromLevel);
+    _debugUv = AddComboBox(stack, "Debug UV", [.. DebugUvs.Select(choice => choice.Text)], index => _levelReal.Wear with { DebugUv = DebugUvs[index].Value });
+    stack.AddChild(GumUiFactory.CreateHorizontalSeparator(EditorTheme.Palette.Separator, GumUiFactory.SeparatorThickness));
     _wear = AddSlider(stack, "Wear", 0.0f, 1.0f, Step, value => _levelReal.Wear with { Wear = value, IsFromLevel = false });
     _corruption = AddSlider(stack, "Corruption", 0.0f, 1.0f, Step, value => _levelReal.Wear with { Corruption = value, IsFromLevel = false });
     _unevenness = AddSlider(stack, "Unevenness", 0.0f, 1.0f, Step, value => _levelReal.Wear with { Unevenness = value });
@@ -101,13 +118,7 @@ public sealed class GumWearPanel : GumDropDownPanel
                            value => _levelReal.Wear with { WallPatternScale = value });
     _modelScale = AddSlider(stack, "Pattern size: models", LevelWear.MinPatternScale, LevelWear.MaxPatternScale, ScaleStep,
                             value => _levelReal.Wear with { ModelPatternScale = value });
-    foreach (WearSet set in WearSets.Corruptions)
-    {
-      var button = new RadioButton { Text = $"Corruption: {set.Name}", Width = GumOptionSliderRow.LabelWidth };
-      button.Checked += (_, _) => Change(_levelReal.Wear with { CorruptionSet = set.Name });
-      _sets.Add((set.Name, button));
-      stack.AddChild(button);
-    }
+    _set = AddComboBox(stack, "Corruption look", SetNames, index => _levelReal.Wear with { CorruptionSet = SetNames[index] });
 
     card.AddChild(stack.Visual);
     return card;
@@ -117,7 +128,8 @@ public sealed class GumWearPanel : GumDropDownPanel
   public override void Refresh()
   {
     LevelWear wear = _levelReal.Wear;
-    if (_fromLevel == null || _wear == null || _corruption == null || _wallScale == null || _modelScale == null || _unevenness == null || wear == _shown) return;
+    if (_fromLevel == null || _wear == null || _corruption == null || _wallScale == null || _modelScale == null || _unevenness == null || _set == null ||
+        _debugUv == null || wear == _shown) return;
     _shown = wear;
     _isShowing = true;
     _fromLevel.IsChecked = wear.IsFromLevel;
@@ -126,9 +138,14 @@ public sealed class GumWearPanel : GumDropDownPanel
     _unevenness.Value = wear.Unevenness;
     _wallScale.Value = wear.WallPatternScale;
     _modelScale.Value = wear.ModelPatternScale;
-    foreach ((string set, RadioButton button) in _sets) button.IsChecked = string.Equals(set, wear.CorruptionSet, StringComparison.OrdinalIgnoreCase);
+    _set.SelectedIndex = Array.FindIndex(SetNames, name => string.Equals(name, wear.CorruptionSet, StringComparison.OrdinalIgnoreCase));
+    _debugUv.SelectedIndex = Array.FindIndex(DebugUvs, choice => choice.Value == wear.DebugUv);
     _isShowing = false;
   }
+
+  /// <inheritdoc />
+  public override bool Contains(GraphicalUiElement? element) =>
+    base.Contains(element) || IsInList(_set, element) || IsInList(_debugUv, element);
 
   /// <inheritdoc />
   protected override void OnClosed()
@@ -140,7 +157,9 @@ public sealed class GumWearPanel : GumDropDownPanel
     _unevenness?.ReleaseInput();
     _wallScale?.ReleaseInput();
     _modelScale?.ReleaseInput();
-    foreach ((_, RadioButton button) in _sets) button.IsFocused = false;
+    // Their lists aren't parts of the panel and would stay.
+    if (_set != null) _set.IsDropDownOpen = false;
+    if (_debugUv != null) _debugUv.IsDropDownOpen = false;
   }
 
   /// <summary>
@@ -160,6 +179,32 @@ public sealed class GumWearPanel : GumDropDownPanel
     stack.AddChild(row.Root);
     return row;
   }
+
+  /// <summary>
+  /// Adds a combo box.
+  /// </summary>
+  /// <param name="stack">Where to add it.</param>
+  /// <param name="text">Its label.</param>
+  /// <param name="entries">Its entries.</param>
+  /// <param name="picked">Gives the values with the entry of a number.</param>
+  /// <returns>The combo box.</returns>
+  private ComboBox AddComboBox(StackPanel stack, string text, string[] entries, Func<int, LevelWear> picked)
+  {
+    ComboBox box = GumUiFactory.CreateComboBox(ComboBoxWidth);
+    IList items = box.Items ?? throw new InvalidOperationException("Gum ComboBox has no item list.");
+    foreach (string entry in entries) items.Add(entry);
+    box.SelectionChanged += (_, _) =>
+    {
+      if (box.SelectedIndex >= 0 && box.SelectedIndex < entries.Length) Change(picked(box.SelectedIndex));
+    };
+    stack.AddChild(GumUiFactory.CreateFormRow(text, box, GumOptionSliderRow.LabelWidth));
+    return box;
+  }
+
+  /// <summary>Whether an element is in the open list of a combo box, which isn't a part of the panel.</summary>
+  /// <param name="box">Combo box; null when it isn't built.</param>
+  /// <param name="element">Element; null for none.</param>
+  private static bool IsInList(ComboBox? box, GraphicalUiElement? element) => box?.ListBox?.Visual is { } list && GumViewToolbar.IsInside(element, list);
 
   /// <summary>Starts or ends following the level; its values stay when it ends.</summary>
   /// <param name="isFromLevel">Whether to follow it.</param>

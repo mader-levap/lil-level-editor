@@ -66,7 +66,8 @@ public abstract class GumDropDownPanel
   /// </summary>
   /// <param name="element">Element to test (for example the one under the Gum cursor); null gives false.</param>
   /// <returns><see langword="true"/> when the element is the dropdown or one of its descendants.</returns>
-  public bool Contains(GraphicalUiElement? element) => Root != null && GumViewToolbar.IsInside(element, Root);
+  /// <remarks>Override it for a panel with a combo box: Gum shows the open list of one outside of the panel.</remarks>
+  public virtual bool Contains(GraphicalUiElement? element) => Root != null && GumViewToolbar.IsInside(element, Root);
 
   /// <summary>
   /// Creates the visuals of the dropdown. Place and visibility are set by <see cref="Build"/>.

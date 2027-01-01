@@ -182,6 +182,7 @@ RootAssets:
     - 75b07a2d-d954-4114-8184-b185f8989616:Game/AdvPlaceholder/Models/windows/debug/single/single
     - 76ccfcec-cb7f-4534-a471-5cad363b227d:Game/Home/Geometry/Lino/LinoParquet_N
     - 78d00c81-49b8-4e6c-9edb-f149ea34f743:Game/Home/Materials/metal/fittings/fittings
+    - 799b0b93-c820-46f0-891f-05d4d2ce8367:Graphics/Textures/Test/TEX_UV_Grid_Coord
     - 79a01a1b-bf3c-4efe-a1bb-a1e4723e01e8:Game/AdvPlaceholder/Geometry/DoorWood_S
     - 79ee1b70-8424-41ba-a1fe-e15b31e44153:Game/Home/Geometry/Plaster/PlasterTextured_AO
     - 7bf4a6cb-41c4-4aba-a202-c6f4ea032050:Game/Home/Geometry/Tile/TileChecker_AO

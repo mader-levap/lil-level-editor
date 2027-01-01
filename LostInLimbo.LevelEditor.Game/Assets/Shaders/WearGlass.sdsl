@@ -77,10 +77,16 @@ shader WearGlass : WearModel, SeeThroughShadow
             float2 other = place + ShiftOf(laying.x + 1.0f);
             place += ShiftOf(laying.x);
             float3 order = WearMask.SampleGrad(WearSampler, place, stepX, stepY).rgb;
-            [branch]
-            if (laying.y > 0.0f) order = lerp(order, WearMask.SampleGrad(WearSampler, other, stepX, stepY).rgb, laying.y);
             float3 relief = NormalOf(WearNormal.SampleGrad(WearSampler, place, stepX, stepY).xy);
             float3 scratch = WearColor.SampleGrad(WearSampler, place, stepX, stepY).rgb;
+            [branch]
+            if (laying.y > 0.0f)
+            {
+                // All three fade into the next laying, or there is an edge where it takes over.
+                order = lerp(order, WearMask.SampleGrad(WearSampler, other, stepX, stepY).rgb, laying.y);
+                relief = lerp(relief, NormalOf(WearNormal.SampleGrad(WearSampler, other, stepX, stepY).xy), laying.y);
+                scratch = lerp(scratch, WearColor.SampleGrad(WearSampler, other, stepX, stepY).rgb, laying.y);
+            }
 
             // The glass itself.
             streams.matDiffuse.rgb *= lerp(1.0f, WearAge.rgb, saturate(amount));

@@ -28,11 +28,11 @@ public sealed class InspectView : IInspectArea
   public static IReadOnlyList<InspectRoute> AllRoutes { get; } =
   [
     InspectRoute.Read(ViewRoute, "What the 3D view shows: debug overlay and its parts, theme catalog of the level, realizer and those to choose from, " +
-                                 "screen-space AO, lens flare, whether near lamps get shadows first, whether lamps have light profiles, whether the sky's light comes in through windows only, scene lighting, height above which the level is hidden, how damaged the level is shown (wear, corruption, 0 to 1, and whether they are the level's own; their unevenness and the sizes of their patterns), " +
+                                 "screen-space AO, lens flare, whether near lamps get shadows first, whether lamps have light profiles, whether the sky's light comes in through windows only, scene lighting, height above which the level is hidden, how damaged the level is shown (wear, corruption, 0 to 1, and whether they are the level's own; their unevenness, the sizes of their patterns, and whether a test picture shows their place instead), " +
                                  "and why no level is shown (problem), if so."),
     InspectRoute.Change(SetViewRoute, $"Changes what the 3D view shows. What isn't given stays. Answers like '{ViewRoute}'.",
                         EnInspectBlock.Busy, "debugOverlay", "chunkBorders", "areas", "reservations", "collisions", "pois",
-                        "realizer", "screenSpaceAo", "lensFlare", "nearLampShadowsFirst", "lightProfiles", "skyLightProbe", "sceneLighting", "height", "wearFromLevel", "wear", "corruption", "corruptionSet",
+                        "realizer", "screenSpaceAo", "lensFlare", "nearLampShadowsFirst", "lightProfiles", "skyLightProbe", "sceneLighting", "height", "wearFromLevel", "wear", "corruption", "corruptionSet", "debugUv",
                         "wearUnevenness", "wearScaleWalls", "wearScaleModels"),
   ];
 
@@ -139,7 +139,7 @@ public sealed class InspectView : IInspectArea
   /// <param name="request">Request.</param>
   /// <returns>The values; what isn't given is as now.</returns>
   /// <exception cref="InspectException">
-  /// A number is out of range, there is no such look of corruption, or numbers are given although those of the level are asked for.
+  /// A number is out of range, there is no such look of corruption or test picture, or numbers are given although those of the level are asked for.
   /// </exception>
   private LevelWear ReadWear(InspectRequest request)
   {
@@ -150,6 +150,7 @@ public sealed class InspectView : IInspectArea
       set = WearSets.FindCorruption(name)?.Name
         ?? throw new InspectException($"There is no corruptionSet '{name}'. Possible: {string.Join(", ", WearSets.Corruptions.Select(known => known.Name))}.");
     }
+    EnDebugUv debugUv = request.Choice<EnDebugUv>("debugUv") ?? current.DebugUv;
     // A number of one's own ends following the level, as moving a slider does.
     bool isOwn = request.Text("wear") != null || request.Text("corruption") != null;
     bool isFromLevel = request.Bool("wearFromLevel", current.IsFromLevel && !isOwn);
@@ -158,6 +159,7 @@ public sealed class InspectView : IInspectArea
     var wear = new LevelWear(request.Float("wear", current.Wear), request.Float("corruption", current.Corruption), set)
     {
       IsFromLevel = isFromLevel,
+      DebugUv = debugUv,
       Unevenness = request.Float("wearUnevenness", current.Unevenness),
       WallPatternScale = request.Float("wearScaleWalls", current.WallPatternScale),
       ModelPatternScale = request.Float("wearScaleModels", current.ModelPatternScale),
@@ -202,7 +204,7 @@ public sealed class InspectView : IInspectArea
       _host.RenderingEffects.Effects.LightProfiles, _host.RenderingEffects.Effects.SkyLightProbe, _host.SceneLighting.Lighting,
       HeightText(level.HeightLimit), HeightText(level.ShownHeightLimit),
       level.Heights is { } heights ? new DatInspectHeightRange(heights.LowestLimit, heights.HighestLimit) : null,
-      wear.IsFromLevel, wear.Wear, wear.Corruption, wear.CorruptionSet, [.. WearSets.Corruptions.Select(set => set.Name)],
+      wear.IsFromLevel, wear.Wear, wear.Corruption, wear.CorruptionSet, [.. WearSets.Corruptions.Select(set => set.Name)], wear.DebugUv,
       wear.Unevenness, wear.WallPatternScale, wear.ModelPatternScale,
       level.RealizerNames, level.CatalogId, LevelGenStatusMessages.CatalogReason(level.Problems));
   }

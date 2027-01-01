@@ -21,9 +21,11 @@ What is transparent is drawn in the order of its faces, so they are sorted (in_o
 """
 import math, os, sys
 
+import numpy
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from door_parts import NONE
-from fittings import DRAIN, FACE, HOSE, HOSE_RADIUS, KNOBS
+from fittings import DRAIN, FACE, HOSE, HOSE_RADIUS, KNOBS, REPEAT
 from lamp_parts import Lamp
 from window_parts import CORNER, DIRT, DIRT_REACH, EDGE, GLASS, GLASS_INSET, GLASS_THICKNESS, Vector, X, Y, Z, load, store
 
@@ -106,12 +108,109 @@ class Fixture(Lamp):
                     self.add([Vector((at, stops[0][n], stops[1][m]) if axis == 0 else (stops[0][n], at, stops[1][m])) for n, m in corners],
                              (Y if axis else X) * outward, Z, (0, 0), marks=[mark(n, m) for n, m in corners])
 
-    def basin(self, slot, rings):
+    @staticmethod
+    def from_back(rings):
+        """The same rings, beginning at the corner nearest to the middle of the back. An image that goes around them begins and ends there."""
+        widest = max((points for points, _ in rings), key=lambda points: max(p.x for p in points))
+        start = min(range(len(widest)), key=lambda i: (round(widest[i].y, 4), round(abs(widest[i].x), 4)))
+        return [(points[start:] + points[:start], mark) for points, mark in rings]
+
+    @staticmethod
+    def eased(rings, edge, numbers, rounds=400):
+        """Where the corners of rings are on an image that goes on from a rim down a part which gets narrower. Straight on, it would fan out at the round places
+        and be squeezed there only. This looks for the places at which all faces together show it as little stretched and squeezed as possible. Nothing can fold
+        over, as a face without any width counts as infinitely bad.
+        edge = where the corners of the first ring are on the image, which stay there; numbers = of the rings."""
+        count, rows = len(edge), len(numbers)
+        points = numpy.array([p[:] for n in numbers for p in rings[n][0]])
+        # To begin with, each ring is as far outside the last one as it is on average.
+        places, far = [p.copy() for p in edge], 0
+        outward = [(lambda along: Vector((along.y, -along.x, 0)).normalized())(edge[(i + 1) % count] - edge[i - 1]) for i in range(count)]
+        for a, b in zip(numbers, numbers[1:]):
+            far += sum((q - p).length for p, q in zip(rings[a][0], rings[b][0])) / count
+            places += [p + way * far for p, way in zip(edge, outward)]
+        places = numpy.array([p[:2] for p in places])
+        corners = [[row * count + i, row * count + (i + 1) % count, (row + 1) * count + (i + 1) % count, (row + 1) * count + i] for row in range(rows - 1) for i in range(count)]
+        # Both ways of cutting each face, so that left and right stay alike.
+        triangles = numpy.array([[c[k] for k in cut] for c in corners for cut in ((0, 1, 2), (0, 2, 3), (0, 1, 3), (1, 2, 3))])
+        one, two = points[triangles[:, 1]] - points[triangles[:, 0]], points[triangles[:, 2]] - points[triangles[:, 0]]
+        wide = numpy.linalg.norm(one, axis=1)
+        across = (one * two).sum(1) / wide
+        high = numpy.sqrt(numpy.maximum((two * two).sum(1) - across ** 2, 1e-12))
+        size = wide * high / 2
+        # slopes = how much each corner of a triangle adds to the change of the image along and across its first side.
+        slopes = numpy.stack([numpy.stack([-1 / wide, across / (wide * high) - 1 / high], 1), numpy.stack([1 / wide, -across / (wide * high)], 1), numpy.stack([0 * wide, 1 / high], 1)], 1)
+        first = places[triangles].transpose(0, 2, 1) @ slopes
+        way = numpy.sign(numpy.linalg.det(first).sum())  # a part seen from above and its outside can run in opposite directions
+
+        def badness(now):
+            """How stretched and squeezed the image is, and in which direction that grows for each place."""
+            change = now[triangles].transpose(0, 2, 1) @ slopes
+            area = (change[:, 0, 0] * change[:, 1, 1] - change[:, 0, 1] * change[:, 1, 0]) * way
+            if area.min() <= 1e-9:
+                return math.inf, None
+            squares = (change ** 2).sum((1, 2))
+            turned = way * numpy.stack([numpy.stack([change[:, 1, 1], -change[:, 1, 0]], 1), numpy.stack([-change[:, 0, 1], change[:, 0, 0]], 1)], 1)
+            grows = size[:, None, None] * 2 * (change * (1 + 1 / area ** 2)[:, None, None] - turned * (squares / area ** 3)[:, None, None])
+            result = numpy.zeros_like(now)
+            numpy.add.at(result, triangles, (grows @ slopes.transpose(0, 2, 1)).transpose(0, 2, 1))
+            result[:count] = 0
+            return float((size * squares * (1 + 1 / area ** 2)).sum()), result
+
+        total = numpy.zeros((rows * count, rows * count))
+        for i in range(3):
+            for j in range(3):
+                numpy.add.at(total, (triangles[:, i], triangles[:, j]), size * (slopes[:, i] * slopes[:, j]).sum(1))
+        inverse = numpy.linalg.inv(total[count:, count:]) / 4
+        value, grows = badness(places)
+        assert value < math.inf, 'The image folds over before it is eased'
+        steps = []  # the last moves, and how the growth has changed by them, from which the next one is guessed (L-BFGS)
+        for _ in range(rounds):
+            move, shares = grows.copy(), []
+            for s, y in reversed(steps):
+                shares.append((s * move).sum() / (s * y).sum())
+                move -= shares[-1] * y
+            move[count:] = inverse @ move[count:]
+            for (s, y), share in zip(steps, reversed(shares)):
+                move += s * (share - (y * move).sum() / (s * y).sum())
+            slope, step = (move * grows).sum(), 1.
+            while step > 1e-8:
+                after, grown = badness(places - step * move)
+                if after <= value - 1e-4 * step * slope:
+                    break
+                step /= 2
+            else:
+                break
+            s, y = -step * move, grown - grows
+            steps = (steps + [(s, y)])[-12:] if (s * y).sum() > 0 else []
+            places, done = places + s, value - after < 1e-9 * value
+            value, grows = after, grown
+            if done:
+                break
+        return {n: [Vector((*map(float, places[row * count + i]), 0)) for i in range(count)] for row, n in enumerate(numbers)}
+
+    @staticmethod
+    def split(rings, longest):
+        """The same rings with more corners, so that no side between two of them is longer than that. Shapes stay as they are."""
+        count = len(rings[0][0])
+        parts = [max(1, math.ceil(max((points[(i + 1) % count] - points[i]).length for points, _ in rings) / longest - 1e-6)) for i in range(count)]
+        return [([points[i].lerp(points[(i + 1) % count], k / parts[i]) for i in range(count) for k in range(parts[i])], mark) for points, mark in rings]
+
+    @staticmethod
+    def between(one, other, count):
+        """So many more rings between two that lie in one plane. Where a flat top is deep in some places only, they spread the bend of its image over more faces."""
+        return [([p.lerp(q, k / (count + 1)) for p, q in zip(one[0], other[0])], NONE) for k in range(1, count + 1)]
+
+    def basin(self, slot, rings, ease=None, longest=.12):
         """A closed part of rings around Z, from the middle of its underside outward, up and into the middle of its inside.
         rings = for each its points, counterclockwise from above and equally many, and its mark.
-        One image goes around the outside and meets itself, so it is a little wider or narrower than it should be. Another lies on everything that is seen
-        from above. It is stretched away from the middle, by as much as slopes are longer than they look from there, so it has no seam at all."""
-        self.slot = slot
+        One image goes around the outside and meets itself at the back, so it is a little wider or narrower than it should be. Another lies on everything that is seen
+        from above. Toward the outside it is moved away from the sides, by as much as slopes are longer than they look from above, so it has no seam at all. Along
+        straight sides it keeps its size, or its lines would bend at the diagonal of each long face. That leaves round corners, where it gets narrower.
+        ease = number of a flat ring of the rim: from there the image on top runs on down the outside to the lower side, eased, and no image goes around. For a low
+        part, whose upper edge is in plain view. What it gets narrower at the corners is spread over the sides, for which those get more corners, up to
+        longest meters apart; the inside stays as it is."""
+        self.slot, rings = slot, self.from_back(rings)
         first = max((points for points, _ in rings), key=lambda points: max(p.x for p in points))
         run = [0.]
         for p, q in zip(first, first[1:] + first[:1]):
@@ -122,21 +221,45 @@ class Fixture(Lamp):
         over_it = [far[-1]]
         for n in range(len(rings) - 2, -1, -1):
             over_it.insert(0, over_it[0] + math.hypot(far[n] - far[n + 1], rings[n][0][0].z - rings[n + 1][0][0].z))
-        rim = max(range(len(rings)), key=lambda n: (round(rings[n][0][0].z, 6), far[n]))
-        even = math.sqrt(far[rim] / over_it[rim])  # so the image is as much too large outside as it is too small in the middle
-        flat = lambda n: lambda p: self.above(p * (over_it[n] / far[n] * even), Z, X, (0, 0))
-        self.face(rings[0][0], -Z, [rings[0][1]] * len(first), lambda p, i: self.above(p, -Z, X, (0, 0)))
-        is_above = False
+
+        def away(points, i):
+            """The direction to the outside at a corner of a ring. Where a straight side ends, that of the side."""
+            before, after = points[i] - points[i - 1], points[(i + 1) % len(points)] - points[i]
+            along = before if before.length > 2 * after.length else after if after.length > 2 * before.length else before.normalized() + after.normalized()
+            return Vector((along.y, -along.x, 0)).normalized()
+        laid = [[p + away(points, i) * (over_it[n] - far[n]) for i, p in enumerate(points)] for n, (points, _) in enumerate(rings)]
+        flat = lambda n, i: self.above(laid[n][i], Z, X, (0, 0))
+        outer = rings[:1]
+        if ease is not None:
+            *outer, (edge, _) = self.split([*rings[:ease + 1], (laid[ease], NONE)], longest)
+            lower, count = self.eased(outer, edge, range(ease, -1, -1)), len(edge)
+            for n, ((low, below), (high, over)) in enumerate(zip(outer, outer[1:])):
+                for i in range(count):
+                    j = (i + 1) % count
+                    places = [self.above(lower[m][k], Z, X, (0, 0)) for m, k in ((n, i), (n, j), (n + 1, j), (n + 1, i))]
+                    self.face([low[i], low[j], high[j], high[i]], (low[j] - low[i] + high[j] - high[i]).cross(high[i] - low[i] + high[j] - low[j]), [below, below, over, over], lambda p, k: places[k])
+            # The next faces are flat. Their outside has all of the added corners, their inside none.
+            (_, below), (high, over), rim = rings[ease], rings[ease + 1], outer[ease][0]
+            starts = [rim.index(p) for p in rings[ease][0]]
+            for i, start in enumerate(starts):
+                j = (i + 1) % len(high)
+                around = [(start + k) % count for k in range((starts[j] - start) % count + 1)]
+                places = [self.above(edge[k], Z, X, (0, 0)) for k in around] + [flat(ease + 1, j), flat(ease + 1, i)]
+                self.face([rim[k] for k in around] + [high[j], high[i]], Z, [below] * len(around) + [over, over], lambda p, k: places[k])
+        self.face(outer[0][0], -Z, [outer[0][1]] * len(outer[0][0]), lambda p, i: self.above(p, -Z, X, (0, 0)))
+        is_above = ease is not None
         for n, ((low, below), (high, over)) in enumerate(zip(rings, rings[1:])):
+            if ease is not None and n <= ease:
+                continue
             for i in range(len(low)):
                 j = (i + 1) % len(low)
                 corners = [low[i], low[j], high[j], high[i]]
                 # Rings go counterclockwise, so outward is to the right of the way around, whatever way the part goes from ring to ring.
                 normal = (low[j] - low[i] + high[j] - high[i]).cross(high[i] - low[i] + high[j] - low[j]).normalized()
                 is_above = is_above or normal.z > .4  # from the broken edge of the rim on
-                places = [flat(m)(p) for m, p in zip((n, n, n + 1, n + 1), corners)] if is_above else [(run[k], p.z) for k, p in zip((i, i + 1, i + 1, i), corners)]
+                places = [flat(m, k) for m, k in ((n, i), (n, j), (n + 1, j), (n + 1, i))] if is_above else [(run[k], p.z) for k, p in zip((i, i + 1, i + 1, i), corners)]
                 self.face(corners, normal, [below, below, over, over], lambda p, k: places[k])
-        self.face(rings[-1][0], Z, [rings[-1][1]] * len(first), lambda p, i: flat(-1)(p))
+        self.face(rings[-1][0], Z, [rings[-1][1]] * len(first), lambda p, i: flat(-1, i))
 
 
 class Way:
@@ -203,11 +326,11 @@ def tray(shape, half, top, sides=SIDES):
     some = (0, .5)
     inner = lambda size, *rest, **more: square(half - .4 + size, *rest, **more)  # so the rim is always as wide
     shape.basin('body', [ring(*place, sides=sides) for ring, *place in (
-        (square, half, .04, 0, CORNER), (square, half, .04, .015), (square, half, .04, top - .016), (square, half, .04, top - .006, EDGE),
+        (square, half, .04, 0, CORNER), (square, half, .04, .015), (square, half, .04, .03 + top * .15), (square, half, .04, top * .6), (square, half, .04, top - .016), (square, half, .04, top - .006, EDGE),
         (square, half - .002, .038, top - .002, EDGE), (square, half - .006, .034, top, EDGE), (square, half - .016, .034, top),
         (inner, .342, .05, top), (inner, .334, .05, top, EDGE), (inner, .330, .05, top - .002, EDGE), (inner, .327, .05, top - .007, EDGE), (inner, .324, .052, top - .016),
         (inner, .312, .062, top - .056), (inner, .303, .07, top - .071, some), (inner, .288, .08, top - .079, CORNER), (inner, .265, .09, top - .082, some), (inner, .22, .09, top - .084),
-        (circle, .075, top - .092), (circle, .06, top - .0935, EDGE), (circle, .056, top - .096, EDGE), (circle, .054, top - .101, CORNER))])
+        (circle, .075, top - .092), (circle, .06, top - .0935, EDGE), (circle, .056, top - .096, EDGE), (circle, .054, top - .101, CORNER))], ease=8)
     shape.lathe('drain', [(.048, 0, CORNER), (.048, .005, EDGE), (.0465, .0075, EDGE), (.043, .0095, EDGE), (.036, .0105, NONE), (0, .0105, NONE)], 32,
                 Z * (top - .101), flat=True, seam=-Z, start=DRAIN)
 
@@ -258,7 +381,7 @@ def shower_set(shape, slot, back, widest=.031, holder=1.57, feet=RAIL_FEET):
     # The tap: a bar with a knob at each end, on two round plates.
     shape.lathe(slot, [(0, -.135, NONE), (.021, -.135, EDGE), (.0235, -.132, EDGE), (.0235, -.092, EDGE), (.0185, -.088, CORNER), (.0185, .088, CORNER), (.0235, .092, EDGE),
                        (.0235, .132, EDGE), (.021, .135, EDGE), (0, .135, NONE)], 16, Vector((0, tap, .95)), X, seam=-Y,
-                places={2: (FITTINGS, KNOBS[1]), 6: (FITTINGS, KNOBS[0])})  # hot is on the left of who looks at it
+                places={2: (FITTINGS, KNOBS[1]), 6: (FITTINGS, KNOBS[0])}, repeat=REPEAT)  # hot is on the left of who looks at it
     for side in (-1, 1):
         r = widest - .0005
         shape.lathe(slot, [(0, 0, NONE), (r, 0, CORNER), (r, .006, EDGE), (max(.013, r - .005), .011, EDGE), (.0125, .013, CORNER), (.0125, .06, NONE), (0, .06, NONE)], 16,
@@ -282,7 +405,7 @@ def shower_set(shape, slot, back, widest=.031, holder=1.57, feet=RAIL_FEET):
     shape.tube(slot, [foot, *bend([neck, neck + lean * .03, head - Y * .045 + Z * .004, head - Y * .012 + Z * .004], 4)], .0105, 10, seam=-Y)
     shape.lathe(slot, [(0, -.014, NONE), (.039, -.014, EDGE), (.041, -.0115, CORNER), (.047, -.0115, EDGE), (.052, -.006, EDGE), (.05, .002, NONE), (.034, .011, NONE), (.016, .016, NONE),
                        (0, .016, NONE)], 20, head, face, flat=True, cut=5,  # behind its widest place, seen from the front
-                places={0: (FITTINGS, FACE)})
+                places={0: (FITTINGS, FACE)}, repeat=REPEAT)
     # The hose hangs in a plane, from below the tap to the foot of the handle.
     shape.lathe(slot, [(0, -.034, NONE), (.0095, -.034, EDGE), (.0095, -.01, NONE), (0, -.01, NONE)], 10, Vector((0, tap, .95)), seam=-Y)
     start = Vector((0, tap, .92))
@@ -483,7 +606,7 @@ def cabin(shape, low, high):
     shape.tube('frame', [Vector((0, front + .002, pipe)), *bend([Vector((0, y - .045, pipe)), Vector((0, y - .02, pipe)), Vector((0, y, pipe - .02)), Vector((0, y, pipe - .045))], 6)], .009, 14, seam=-Z)
     shape.lathe('frame', [(0, face, NONE), (.082, face, EDGE), (.09, face + .006, EDGE), (.09, face + .01, EDGE), (.083, face + .015, NONE), (.02, face + .021, CORNER), (.013, face + .026, EDGE),
                           (.013, face + .04, EDGE), (0, face + .04, NONE)], 24, Vector((0, y, 0)), flat=True, cut=3,  # above its edge
-                places={0: (FITTINGS, FACE)})
+                places={0: (FITTINGS, FACE)}, repeat=REPEAT)
     shape.shift = Vector()
 
 

@@ -1,0 +1,7 @@
+!Texture
+Id: 799b0b93-c820-46f0-891f-05d4d2ce8367
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Graphics/Textures/Test/TEX_UV_Grid_Coord.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}
