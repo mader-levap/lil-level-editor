@@ -64,7 +64,7 @@ Only an entry that names a `model`. When it is missing, look at the description 
 
 **There has to be a version of every entity that looks right in the middle of a room, seen from all sides**, also of what normally stands against a wall or in a corner, such as a toilet, a wardrobe or a built-in tub. Degeneration can and will put things anywhere.
 
-Often one model does for all places. Where a wall changes the shape, there are several versions, each an asset of its own: one without any wall, and one for each combination of walls that matters. The showers are the example: `home.bath.shower.screen` stands free, `home.bath.shower.screen.back` needs a wall behind it, `home.bath.shower.screen.back.left` another one at its -X side. The old toilet with a high cistern has two: `home.bath.toilet.highcistern` carries its cistern on posts, `.back` on brackets on the wall. The built-in tub has versions in the catalog, too, but no models yet.
+Often one model does for all places. Where a wall changes the shape, there are several versions, each an asset of its own: one without any wall, and one for each combination of walls that matters. The showers are the example: `home.bath.shower.screen` stands free, `home.bath.shower.screen.back` needs a wall behind it, `home.bath.shower.screen.back.left` another one at its -X side. The old toilet with a high cistern has two: `home.bath.toilet.highcistern` carries its cistern on posts, `.back` on brackets on the wall. So have two sinks: the drains of `home.bath.sink.cabinet` and `home.bath.sink.iron` go into the floor, those of `.back` into the wall, which is seen inside the cabinet, as it has no back there. The built-in tub has versions in the catalog, too, but no models yet.
 
 Two fields of the catalog make an asset a version, for every kind of furniture:
 
@@ -140,7 +140,7 @@ Ask of each new asset: does it open, move, switch, give light, or can the player
 |---|---|---|---|
 | Doors | `LeafComponent`, one for each leaf | Turns the leaf with its handle | Leaf and handle as assets of their own, with the pivot at the hinge. In the catalog both have `moves` and the same `hinge`, `place` and `anchor`; what differs in one of these turns on its own |
 | Windows that open | `LeafComponent`, one for each casement | Turns the casement with its handle | The same |
-| Moving parts of entities; so far the sliding doors of glass showers and the shower cabin, and the lids of toilets | `LeafComponent`, one for each part | Slides the part, turns it, or both at once | The part as an asset of the kind `EntityPart`, and an entry in `movingParts` of its entity, see below |
+| Moving parts of entities; so far the sliding doors of glass showers and the shower cabin, the lids of toilets, and the doors of the cabinet below a sink | `LeafComponent`, one for each part | Slides the part, turns it, or both at once | The part as an asset of the kind `EntityPart`, and an entry in `movingParts` of its entity, see below |
 | Lamps | `LampComponent` | Holds model and light together. The light gets darker with the damage of the shade | `light` in the catalog, and a `lightThrough` in the material of the shade or glass (see "Lampshades") |
 
 - **The editor makes them from the catalog.** Another door, window or lamp with these entries needs no code.
@@ -173,7 +173,7 @@ One object may depend on another in two ways. Neither needs a component or code:
 - **The holder has to look right when it is empty**, also where the other one usually hides it.
 - **The box of the holder is without what it holds.** `brief` names the partner of each, and the guides in Blender show the place.
 
-**There will be more kinds.** Doors of cabinets and washing machines, and drawers only need `movingParts`, as lids of toilets have them. Taps, light switches, and curtains and blinds need more than that: the finished shower curtains are one piece and don't move. When an asset looks like one of all these, ask the user before modelling whether it should move. A new kind needs a component in the editor, often a new field in the catalog, which is a change of the library, and a line in the table above.
+**There will be more kinds.** Doors of washing machines, and drawers only need `movingParts`, as lids of toilets and doors of cabinets have them. Let a door open by less than 90 degrees where a wall may be right beside it, as at the sink with a cabinet. Taps, light switches, and curtains and blinds need more than that: the finished shower curtains are one piece and don't move. When an asset looks like one of all these, ask the user before modelling whether it should move. A new kind needs a component in the editor, often a new field in the catalog, which is a change of the library, and a line in the table above.
 
 ## Choosing materials
 
@@ -213,7 +213,7 @@ Making a shared material: put the images into its folder in `Resources/`, run `m
 
 ### Small details
 
-What is too small for triangles, such as holes, ribs, grooves, and marks of paint, belongs on images: color, normal, roughness, and `_metal` where paint or rubber is on metal. Put the details of related things together on one image, as on `metal/fittings` (hose, face of a shower head, marks on taps), so that they cost one slot, one material and one set of textures for all models. Another related image is `metal/drain`: covers over drains, so far that of shower trays, with room for those of tubs and basins.
+What is too small for triangles, such as holes, ribs, grooves, and marks of paint, belongs on images: color, normal, roughness, and `_metal` where paint or rubber is on metal. Put the details of related things together on one image, as on `metal/fittings` (hose, face of a shower head, marks on taps), so that they cost one slot, one material and one set of textures for all models. Another related image is `metal/drain`: covers over drains, a large one for shower trays and a small one for sinks and bidets, with room for more.
 
 - It is a shared material like others, so it can be tinted and damaged. `repeat` makes it fine enough.
 - The places of the parts are in a file of their own (`Art/Common/fittings.py`), which both the script that draws the image and the scripts for models read. `places` of `lathe` and `start` of `tube` put faces there.
@@ -276,6 +276,8 @@ Use these helpers of `Art/Common/` instead of laying out faces one by one. `seam
 | Flat round parts | `lathe` with `flat=True`: the image lies on the visible end. `seam` points to the hidden end, `cut` says where the images of both ends meet when both are seen. |
 | Plates with any outline | `unfolded` in `window_parts.py` |
 | Globes, basins | `globe` in `lamp_parts.py`, `basin` in `bath_parts.py`; `bowl` in `toilet_parts.py` for deep ones of any outline, or with a foot |
+| Boards and doors of furniture | `board` in `sink_parts.py` |
+| Rings of a rectangle with rounded corners, for `bowl` | `slab` in `sink_parts.py` |
 | Flat things with rounded edges and any outline, also with a hole: lids, seats, mats | `drape` in `toilet_parts.py` |
 | Thin, bent sheets | `sheet` in `toilet_parts.py` |
 | An image that meets itself | `turn` of `lathe`, see `FULL_TURN` in `lamp_parts.py` |
@@ -414,6 +416,7 @@ In `Art/AdvPlaceholder/`, below `Models/` unless said otherwise. Most folders al
 | All parts of a door, made by one script | `doors/home` in `Art/Home/Models/`, with `Art/Common/door_parts.py` |
 | Sanitary ware with sliding doors as moving parts, and one thing built for every combination of walls around it | `props/home/shower_*` in `Art/Home/Models/`, with `Art/Common/bath_parts.py` |
 | Toilets with a lid that opens, what is under it, still water, mats | `props/home/toilet*` in `Art/Home/Models/`, with `Art/Common/toilet_parts.py` |
+| Sinks and bidets: basins with an overflow and a drain, taps, doors of a cabinet | `props/home/sink*`, `handbasin` and `bidet*` in `Art/Home/Models/`, with `Art/Common/sink_parts.py` |
 | Windows | `windows/debug`; with casement, handle and sill in `Art/Home/Models/windows/home` |
 | Small details of several things on one image: ribs, holes, marks | `Art/Home/Materials/build-fittings-material.py` and `build-drain-material.py`, with `Art/Common/fittings.py` |
 | Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain`; cloth with and without a pattern: `Art/Home/Materials/build-lamp-materials.py` |

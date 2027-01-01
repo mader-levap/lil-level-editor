@@ -5,9 +5,23 @@
 /// A pixel of a shadow map covers a piece of a wall whose parts are not equally far from the lamp, but the map has one distance for all of it. So
 /// a wall shadows itself in stripes. Stride moves surfaces toward the lamp until that is gone, and all shadows begin too late. Here the surface
 /// is taken for the flat thing it nearly always is, so its distance is known for the middle of each pixel, which is what the map has.
+/// The inside of a basin isn't flat: around each place it is nearer to the lamp than a plane, and would get smudges. So it alone is moved farther.
 /// </remarks>
 shader LampShadowPlane : ShadowMapCommon<PerDraw.Lighting>, ShadowSurface, LightStream
 {
+    // How much farther a surface that curves inward is moved toward the lamp, meters, and from which curvature on by all of it, 1 / meters.
+    static const float HollowOffset = 0.009f;
+    static const float FullHollowness = 4.0f;
+
+    /// <summary>
+    /// Tells how much farther than others a surface is moved toward the lamp because it curves inward, meters.
+    /// </summary>
+    /// <param name="positionWS">Place on the surface.</param>
+    float GetHollowOffset(float3 positionWS)
+    {
+        return HollowOffset * saturate(GetHollowness(positionWS) / FullHollowness);
+    }
+
     /// <summary>
     /// Tells whether the lamp shines on the surface at all. If not, looking for a shadow would be wasted time.
     /// </summary>

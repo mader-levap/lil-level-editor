@@ -12,6 +12,7 @@ ResourceFolders:
     - !dir Resources
 RootAssets:
     - 0040cf40-2340-4699-b8b4-f953e486353a:Game/Home/Materials/wood/glossy/glossy
+    - 01a30e9e-a924-499e-8e72-4ce6fc7279f6:Game/Home/Models/props/home/bidet/bidet
     - 0279512e-7b37-464c-a968-240ac819bfa1:Game/Home/Models/props/home/shower_curtain_left_right/shower_curtain_left_right
     - 02f25f6b-8ad8-4213-9df0-6e52a8f8fa90:Game/Home/Models/props/home/lamp_pendant/lamp_pendant_light_1
     - 03bcc242-af2e-44c4-9f2f-82a3d8f58958:Game/Home/Models/props/home/lamp_flush/lamp_flush
@@ -84,6 +85,7 @@ RootAssets:
     - 2df2b20a-f820-4eaf-a6fa-2d8f6567611c:Game/Home/Geometry/Lino/LinoSpeckled_R
     - 2ea408ed-5157-457d-869f-05b0c9ab59b3:Game/Home/Geometry/Lino/LinoParquet_S
     - 2f578185-0c3b-4917-8347-a9ac85d58c0b:Game/Home/Geometry/Tile/TileChecker
+    - 2ffe3485-eb90-4cc0-aed3-9b0db1f6e512:Game/Home/Models/props/home/sink_cabinet_door_right/sink_cabinet_door_right
     - 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
     - 30dfc3d6-2638-4b0a-9194-e83590d73361:Game/AdvPlaceholder/Models/props/debug/books/encyclopedia/encyclopedia
     - 321219cf-9124-442c-b73a-357e72df2ad9:Game/AdvPlaceholder/Geometry/PaintedRung_AO
@@ -141,9 +143,11 @@ RootAssets:
     - 59213062-07a3-4065-832b-b1907a91047a:Game/AdvPlaceholder/Geometry/SmoothMetal_R
     - 5a1a2e33-4dec-4103-b699-dbd5c32d5091:Game/AdvPlaceholder/Geometry/Ceiling_S
     - 5a93504b-4975-4f03-ba28-ec99a3049342:Game/Home/Materials/wood/painted/painted
+    - 5aabf144-0910-447d-8621-fb9b64f27f7e:Game/Home/Models/props/home/sink_cabinet_back/sink_cabinet_back
     - 5b0b47c3-54b0-4ade-8211-317abe64453c:Game/Wear/chrome/chrome_color
     - 5b6d5cbd-73eb-4005-8a25-202414be721e:Game/AdvPlaceholder/Models/windows/debug/right/right
     - 5bfd2389-9afb-4537-ae10-784bf3709152:Game/Wear/roof/roof_normal
+    - 5d006860-b3bc-4d0f-90cf-ccce925193bf:Game/Home/Models/props/home/bidet_hung/bidet_hung
     - 5d086952-3641-4ae8-971b-6375b1665af7:Game/Home/Models/doors/home/frame/frame
     - 5d7297d3-9292-4f71-9d35-7d6a05a16262:Game/Home/Geometry/Tile/TileSoviet_AO
     - 5e133314-2412-49e1-beb5-67f2449cf72c:Game/AdvPlaceholder/Geometry/FloorWood
@@ -199,6 +203,7 @@ RootAssets:
     - 89e07b98-ee46-46ed-9dbe-7ae31e4c9ed4:Game/Wear/concrete/concrete_mask
     - 8a6a7e5e-2b17-498c-843f-06d7f0c1bea7:Game/Home/Models/doors/home/threshold/threshold
     - 8b780da5-e49b-4b4a-a539-66761c615108:Game/Home/Geometry/Lino/LinoMarbled_AO
+    - 8dbbc8f7-77af-42e6-a175-daba7c28d42d:Game/Home/Models/props/home/handbasin/handbasin
     - 8e3fcb2f-6dff-4107-9aa7-f830e39b35cf:Game/AdvPlaceholder/Geometry/Roof_S
     - 905b56be-42bc-4dbc-95b9-574ec1e1c1be:Game/Home/Geometry/Lino/LinoMarbled_R
     - 90a299a1-b8b0-4cb9-bd83-a027d48568b0:Game/Home/Models/windows/home/small/small
@@ -208,6 +213,7 @@ RootAssets:
     - 933a14ba-1b94-46cd-95f8-26436613a29f:Game/Wear/wood_paint/wood_paint_normal
     - 9348cab5-eace-4dd8-af9d-43b166658301:Game/Home/Materials/glass/shower/shower
     - 940f44aa-3d14-427f-81af-1a99748ccd99:Game/Wear/concrete/concrete_color
+    - 956e820b-6e41-46ac-87c7-5b659b195776:Game/Home/Models/props/home/sink_iron/sink_iron
     - 95bbfc21-5151-40dc-80c6-0c9e3084d6ef:Game/Wear/wood_floor/wood_floor_mask
     - 96c17559-1f71-40cf-aca2-0e88762f3e32:Game/AdvPlaceholder/Geometry/Plain
     - 970ee514-607c-4451-87fa-2208fa952a24:Game/Wear/veins/veins_mask
@@ -244,6 +250,7 @@ RootAssets:
     - aabd4cff-67fb-4f1c-afc0-81dfb1628a71:Game/Home/Models/props/home/toiletmat_whole/toiletmat_whole
     - ab1bccf8-3edd-4abe-9953-71ab995425a0:Game/Home/Geometry/Lino/LinoSpeckled_N
     - ab7b127f-a726-4395-bca1-d41520cbe6e1:Game/AdvPlaceholder/Geometry/Plain_R
+    - ad1e24d3-897f-4a95-90b6-7b932b79e78a:Game/Home/Models/props/home/sink_iron_back/sink_iron_back
     - adc91f3a-407b-44bd-a29c-842ac4809edc:Game/Wear/glass/glass_mask
     - aee5cedf-4186-465d-ac1a-9620b6687a06:Game/Home/Geometry/Plaster/Paint_N
     - afc2015b-5b00-4f52-acdf-578ff73cb13b:Game/Wear/glass/glass_normal
@@ -261,6 +268,7 @@ RootAssets:
     - b7035db4-8ebc-4850-8156-a1e5a5b68796:Game/Home/Geometry/Plaster/PlasterTextured_R
     - ba520c13-19a5-4c61-9100-ed6a14396a84:Game/Wear/metal_paint/metal_paint_mask
     - badba786-17a1-4d8b-b433-988df6f04807:Game/AdvPlaceholder/Materials/glass/clear/clear
+    - bb2d4cbb-bed8-4d6c-9851-4e57a340646f:Game/Home/Models/props/home/sink/sink
     - bc135f1d-3213-4a40-b839-3f59b9fdc452:Game/Home/Models/windows/home/high_casement/high_casement
     - bca90d99-dd4e-469d-8d68-eefc46f98f19:Game/AdvPlaceholder/Models/props/debug/books/novel/novel
     - bd51aa8f-ccd8-4f5d-9c91-72dce7bc38e8:Game/Home/Models/windows/home/large_handle_right/large_handle_right
@@ -276,6 +284,7 @@ RootAssets:
     - c9a2a719-bd93-4008-b8da-963455748087:Game/AdvPlaceholder/Models/doors/debug/lock/lock
     - c9b48a80-18ad-431f-bf91-0d6dff0ada77:Game/Home/Models/props/home/toilet_lid_wood/toilet_lid_wood
     - c9cb18a2-2548-48f9-ae24-411de15f82bf:Game/AdvPlaceholder/Models/doors/debug/handle/handle
+    - ca1239c8-7208-4173-9afb-ec1e9f50386b:Game/Home/Models/props/home/sink_cabinet_door_left/sink_cabinet_door_left
     - cb3ab855-c2f4-4a23-93dc-0a17598f5a15:Game/Wear/ceramic_flat/ceramic_flat_normal
     - ce5d6e2e-0036-4a62-902b-fcb307128a44:Game/Wear/ceramic_flat/ceramic_flat_color
     - ce71787e-4e61-4d2f-bc92-72a9a52a07e7:Game/Wear/brick/brick_mask
@@ -329,6 +338,7 @@ RootAssets:
     - f8c34244-682f-4be4-b0dd-ae2603d096c4:Game/Home/Models/windows/home/narrow_casement/narrow_casement
     - fbaaa9ae-497f-4e56-b155-6bf2ea08937d:Game/AdvPlaceholder/Geometry/Plain_N
     - fd6b217c-5430-4af5-8235-d24506f255c7:Game/AdvPlaceholder/Geometry/Wallpaper_AO
+    - fe7192a6-97ab-4cdb-8dd4-47ac8667c23d:Game/Home/Models/props/home/sink_cabinet/sink_cabinet
     - fe9ae2ec-b186-40b9-bf3c-eac34dca49ca:Game/Home/Geometry/Tile/TileFloor_S
     - feb9e7b8-9b40-4592-80cd-0b403128eae3:Game/Home/Geometry/Tile/TileLarge_R
     - ffd130e6-8148-41fb-bcf9-734814207608:Game/AdvPlaceholder/Geometry/Ceiling_AO

@@ -1,0 +1,17 @@
+!Model
+Id: 2ffe3485-eb90-4cc0-aed3-9b0db1f6e512
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/sink_cabinet_door_right/sink_cabinet_door_right.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    9622050aaa3eb027c283d58303cd8098:
+        Name: body
+        MaterialInstance:
+            Material: 1f327503-22f2-4ffc-9532-d459dea77705:Game/Home/Materials/wood/rolled/rolled
+    6d3ee3291d5860b47140e91bbff5fc9d:
+        Name: knob
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+Modifiers: {}

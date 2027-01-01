@@ -12,6 +12,7 @@ shader LampShadowReceiver<int TLightCount> : ShadowMapReceiverPointCubeMap<TLigh
         [branch]
         if (!IsReached()) return 0.0f;
         float3 normal = GetSurfaceNormal();
+        float hollowOffset = GetHollowOffset(positionWS);
 
         float3 fromLight = positionWS - LightPointGroup<TLightCount>.Lights[lightIndex].PositionWS.xyz;
         float3 distances = abs(fromLight);
@@ -39,6 +40,6 @@ shader LampShadowReceiver<int TLightCount> : ShadowMapReceiverPointCubeMap<TLigh
         if (farthest < 0.0f || farthest > 1.0f) return 1.0f;
 
         float4 place = mul(float4(positionWS, 1.0f), WorldToShadow[map]);
-        return ShadowOnPlane(fromLight, normal, place.xy / place.w, WorldToShadow[map], DepthParameters[lightIndex], DepthBiases[lightIndex]);
+        return ShadowOnPlane(fromLight, normal, place.xy / place.w, WorldToShadow[map], DepthParameters[lightIndex], DepthBiases[lightIndex] + hollowOffset);
     }
 };

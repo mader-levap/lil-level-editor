@@ -33,6 +33,12 @@ FINE, COARSE = (24, 5), (16, 4)  # flat parts of the round front of bowl, seat a
 PIPE, PIPE_AT = .016, -.285  # radius of the pipe of a high cistern, and where it is
 CISTERN, CISTERN_AT = 1.53, -.25  # height of its lower side, and its middle
 POSTS = .12  # how far from the middle posts and brackets are
+BOX = -.2  # Y of the front of the tiled box of what hangs
+# Rings of the two bowls below their rim, as pan takes them: foot and waist. sink_parts.py makes bidets of the same.
+STANDING = (((FOOT[0] - .012, -.3, FOOT[1] - .002, .03, 0, CORNER), (FOOT[0] - .01, -.302, FOOT[1], .03, .004, EDGE), (FOOT[0] - .01, -.302, FOOT[1], .03, .012)),
+            ((.098, -.298, .158, .03, .05), (.092, -.296, .148, .03, .12), (.1, -.3, .172, .035, .185), (.115, -.31, .215, .04, .23), (.135, -.322, .262, .04, .275), (.158, -.332, .312, .04, .325)))
+HUNG = (((.068, BOX - .003, .085, .03, .083, EDGE), (.08, BOX - .003, .108, .03, .0885, EDGE)),
+        ((.1, BOX - .003, .155, .035, .115), (.12, BOX - .003, .205, .04, .16), (.138, BOX - .003, .25, .04, .215), (.154, BOX - .003, .287, .04, .275), (.165, BOX - .003, .318, .04, .33)))
 
 
 def egg(parts, half, back, front, corner, length, z, mark=NONE):
@@ -87,11 +93,13 @@ class Toilet(Fixture):
         super().basin(slot, rings)
         self.rounded(rings)
 
-    def bowl(self, slot, rings, brim, inside=None):
+    def bowl(self, slot, rings, brim, inside=None, even=1):
         """A closed part of rings as in basin, whose outside may bulge and have steps, and which may be deep and of any outline.
         One image goes around the outside, follows its surface up, and meets itself, so it is a little wider or narrower than it should be. From ring number
         brim on another one lies on the top from above. inside = number of the ring at which the hollow begins, whose image is laid on it from its lowest place
-        outward, a little too small there and too large above: the seat hides where it meets the one on the rim. Without it, the part has no hollow."""
+        outward, a little too small there and too large above: the seat hides where it meets the one on the rim. Without it, the upper image begins on the last
+        ring and runs on over everything up to ring brim: for a part without a hollow, or with one that isn't deep. There it gets wider than it should be
+        toward the rim, so even = a size for all of it, a little below 1."""
         self.slot = slot
         count, last = len(rings[0][0]), len(rings) - 1
         length = lambda points: sum((q - p).length for p, q in zip(points, points[1:] + points[:1]))
@@ -101,14 +109,14 @@ class Toilet(Fixture):
         run = [r * max(1, round(run[-1])) / run[-1] for r in run]
         for (a, _), (b, _) in zip(rings, rings[1:]):
             up.append(up[-1] + sum((q - p).length for p, q in zip(a, b)) / count)
-        laid = self.unrolled(rings, range(last if inside is None else inside, brim - 1, -1), 1)
+        laid = {n: [p * even for p in ring] for n, ring in self.unrolled(rings, range(last if inside is None else inside, brim - 1, -1), 1).items()}
         if inside is not None:
             center = sum(rings[last][0], Vector()) / count
             toward = [(p - center).normalized() for p in rings[last][0]]
             far = {last: [(p - center).length for p in rings[last][0]]}
             for n in range(last - 1, inside - 1, -1):
                 far[n] = [far[n + 1][i] + (rings[n][0][i] - rings[n + 1][0][i]).length for i in range(count)]
-            even = math.sqrt(length(rings[inside][0]) / (2 * math.pi * sum(far[inside]) / count))
+            shrink = math.sqrt(length(rings[inside][0]) / (2 * math.pi * sum(far[inside]) / count))
         self.face(rings[0][0], -Z, [rings[0][1]] * count, lambda p, i: self.above(p, -Z, X, (0, 0)))
         for n, ((low, m0), (high, m1)) in enumerate(zip(rings, rings[1:])):
             for i in range(count):
@@ -120,9 +128,9 @@ class Toilet(Fixture):
                 elif inside is None or n < inside:
                     places = [laid[m][k % count][:2] for m, k in corners]
                 else:
-                    places = [(toward[k % count] * far[m][k % count] * even)[:2] for m, k in corners]
+                    places = [(toward[k % count] * far[m][k % count] * shrink)[:2] for m, k in corners]
                 self.face([rings[m][0][k % count] for m, k in corners], normal, [m0, m0, m1, m1], lambda p, k: places[k])
-        self.face(rings[last][0], Z, [rings[last][1]] * count, lambda p, i: (laid[last][i] if inside is None else toward[i] * far[last][i] * even)[:2])
+        self.face(rings[last][0], Z, [rings[last][1]] * count, lambda p, i: (laid[last][i] if inside is None else toward[i] * far[last][i] * shrink)[:2])
         self.rounded(rings)
 
     def drape(self, slot, rings, top, below=1, is_loop=False):
@@ -275,10 +283,7 @@ def wooden_lid(shape, low, high):
 
 def low_cistern(shape, low, high):
     """A bowl on the floor whose rim goes on to the back, a ceramic cistern on it, its lid, and a knob to pull."""
-    width, front = FOOT
-    back = low.y + .012
-    pan(shape, FINE, back, [(width - .012, -.3, front - .002, .03, 0, CORNER), (width - .01, -.302, front, .03, .004, EDGE), (width - .01, -.302, front, .03, .012)],
-        [(.098, -.298, .158, .03, .05), (.092, -.296, .148, .03, .12), (.1, -.3, .172, .035, .185), (.115, -.31, .215, .04, .23), (.135, -.322, .262, .04, .275), (.158, -.332, .312, .04, .325)])
+    pan(shape, FINE, low.y + .012, *STANDING)
     top, middle = high.z - .022, (low.y + OPEN_LID) / 2
     deep = OPEN_LID - middle
     shape.shift = Vector((0, middle, 0))
@@ -306,9 +311,8 @@ def flush_plate(shape, wall, across, up):
 
 def enclosed(shape, low, high):
     """A bowl that hangs on a tiled box for the cistern, with a flush plate."""
-    front = -.2
-    pan(shape, FINE, front - .003, [(.068, front - .003, .085, .03, .083, EDGE), (.08, front - .003, .108, .03, .0885, EDGE)],
-        [(.1, front - .003, .155, .035, .115), (.12, front - .003, .205, .04, .16), (.138, front - .003, .25, .04, .215), (.154, front - .003, .287, .04, .275), (.165, front - .003, .318, .04, .33)])
+    front = BOX
+    pan(shape, FINE, front - .003, *HUNG)
     shape.tiled_box('box', low, Vector((high.x, front, high.z)))
     # Far above an open lid, which ends at 0.89 m.
     flush_plate(shape, front, (-.085, .085), (1.039, 1.147))

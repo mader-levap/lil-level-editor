@@ -12,4 +12,33 @@ shader ShadowSurface : NormalStream
         // the edge of a shadow jumps from triangle to triangle, and where the light falls flat on them they look like blocks.
         return normalize(streams.meshNormalWS);
     }
+
+    /// <summary>
+    /// Tells how much the surface curves inward, like the inside of a basin, in 1 / meters: 0 on flat things and on those that curve outward,
+    /// 10 in a hollow ball of 10 cm. It compares neighboring pixels.
+    /// </summary>
+    /// <param name="positionWS">Place on the surface.</param>
+    float GetHollowness(float3 positionWS)
+    {
+        float3 normal = GetSurfaceNormal();
+        float3 stepX = ddx(positionWS);
+        float3 stepY = ddy(positionWS);
+        float3 turnX = ddx(normal);
+        float3 turnY = ddy(normal);
+
+        // Also along both diagonals: something may be round in one direction only, like a gutter.
+        float alongAxes = max(GetInwardTurn(stepX, turnX), GetInwardTurn(stepY, turnY));
+        float alongDiagonals = max(GetInwardTurn(stepX + stepY, turnX + turnY), GetInwardTurn(stepX - stepY, turnX - turnY));
+        return max(max(alongAxes, alongDiagonals), 0.0f);
+    }
+
+    /// <summary>
+    /// Tells how much the normal turns inward on a way along the surface, in 1 / meters. Less than 0 when it turns outward.
+    /// </summary>
+    /// <param name="way">The way, meters.</param>
+    /// <param name="turn">How the normal changes on it.</param>
+    float GetInwardTurn(float3 way, float3 turn)
+    {
+        return -dot(turn, way) / max(dot(way, way), 1e-12f);
+    }
 };

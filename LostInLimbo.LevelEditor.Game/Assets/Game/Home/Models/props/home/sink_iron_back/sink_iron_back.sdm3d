@@ -1,0 +1,33 @@
+!Model
+Id: ad1e24d3-897f-4a95-90b6-7b932b79e78a
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/sink_iron_back/sink_iron_back.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    29ff2b2518b328a3f7bbaa8d29fa56c0:
+        Name: body
+        MaterialInstance:
+            Material: 644a3ee1-6fef-4d69-871a-dcf4f0930806:Game/Home/Materials/ceramic/glazed/glazed
+    3022b15324cb5e4b77074c14e5ff6984:
+        Name: iron
+        MaterialInstance:
+            Material: 208f3191-78dc-452e-9190-477e48a0fd12:Game/Home/Materials/metal/cast/cast
+    7ca9aabecee199d390a2ad77623c7cbf:
+        Name: tap
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    9ed6f3c3b0003b1db57145e1a5dbaca8:
+        Name: fittings
+        MaterialInstance:
+            Material: 78d00c81-49b8-4e6c-9edb-f149ea34f743:Game/Home/Materials/metal/fittings/fittings
+    a33988b1f1c7afc236bb1cf8531aca13:
+        Name: drain
+        MaterialInstance:
+            Material: 84d8238a-7742-45f8-aeda-9b6cb27ce707:Game/Home/Materials/metal/drain/drain
+    63b2bec643a3649b03b47a35bb0f617d:
+        Name: hole
+        MaterialInstance:
+            Material: null
+Modifiers: {}

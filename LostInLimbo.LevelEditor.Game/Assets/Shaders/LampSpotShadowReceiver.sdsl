@@ -9,6 +9,7 @@ shader LampSpotShadowReceiver<int TLightCount, bool TCascadeDebug> : ShadowMapRe
         [branch]
         if (!IsReached()) return 0.0f;
         float3 normal = GetSurfaceNormal();
+        float hollowOffset = GetHollowOffset(positionWS);
 
         float4x4 toMap = WorldToShadowCascadeUV[lightIndex];
         float4 place = mul(float4(positionWS, 1.0f), toMap);
@@ -20,6 +21,6 @@ shader LampSpotShadowReceiver<int TLightCount, bool TCascadeDebug> : ShadowMapRe
         float2 depthOfDistance = float2(growth, place.z - growth * place.w);
 
         float3 fromLight = positionWS - LightSpotGroup<TLightCount>.Lights[lightIndex].PositionWS.xyz;
-        return ShadowOnPlane(fromLight, normal, place.xy / place.w, toMap, depthOfDistance, DepthBiases[lightIndex]);
+        return ShadowOnPlane(fromLight, normal, place.xy / place.w, toMap, depthOfDistance, DepthBiases[lightIndex] + hollowOffset);
     }
 };

@@ -1,0 +1,33 @@
+!Model
+Id: 5aabf144-0910-447d-8621-fb9b64f27f7e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/sink_cabinet_back/sink_cabinet_back.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    8e11c72fab7a349a6b2fec496eae7385:
+        Name: body
+        MaterialInstance:
+            Material: 644a3ee1-6fef-4d69-871a-dcf4f0930806:Game/Home/Materials/ceramic/glazed/glazed
+    cc4a6242058d0471cac30214bf92569b:
+        Name: cabinet
+        MaterialInstance:
+            Material: 1f327503-22f2-4ffc-9532-d459dea77705:Game/Home/Materials/wood/rolled/rolled
+    1fed095075cc9a99c4f8416c0a96fe66:
+        Name: tap
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    cba4f5a1d682a649217fcd2f1bbf6cc5:
+        Name: pipe
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    01ab88be03e8f9fac8767070fb29bcce:
+        Name: drain
+        MaterialInstance:
+            Material: 84d8238a-7742-45f8-aeda-9b6cb27ce707:Game/Home/Materials/metal/drain/drain
+    b57db72b4127665abc8c4a58251d34bd:
+        Name: hole
+        MaterialInstance:
+            Material: null
+Modifiers: {}

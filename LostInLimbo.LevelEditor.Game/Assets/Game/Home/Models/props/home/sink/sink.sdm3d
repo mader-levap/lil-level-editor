@@ -1,0 +1,29 @@
+!Model
+Id: bb2d4cbb-bed8-4d6c-9851-4e57a340646f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/sink/sink.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    e7bb06e5a1c827412bb4a95c8e4eea8e:
+        Name: body
+        MaterialInstance:
+            Material: 644a3ee1-6fef-4d69-871a-dcf4f0930806:Game/Home/Materials/ceramic/glazed/glazed
+    8642a463074581386902cc4fa2507206:
+        Name: tap
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    e22f11eca82ccbff68ed7f0dce2827c6:
+        Name: fittings
+        MaterialInstance:
+            Material: 78d00c81-49b8-4e6c-9edb-f149ea34f743:Game/Home/Materials/metal/fittings/fittings
+    ebcaa0f41e9904847366c65bf3d26f91:
+        Name: drain
+        MaterialInstance:
+            Material: 84d8238a-7742-45f8-aeda-9b6cb27ce707:Game/Home/Materials/metal/drain/drain
+    5278b5ed5cf8e4fcad8c41d43b5d7fc7:
+        Name: hole
+        MaterialInstance:
+            Material: null
+Modifiers: {}

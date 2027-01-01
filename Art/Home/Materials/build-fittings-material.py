@@ -5,6 +5,7 @@ Art/Common/fittings.py has. They are:
 - ribs of a shower hose: a strip that repeats along V and is as wide as a hose is around
 - the face of a shower head: a disc with rings of rubber nozzles. A smaller head shows its middle; the gaps between the rings suit both sizes
 - the sides of two tap knobs, one above the other: plain chrome with a red mark for hot, and with a blue one for cold
+- the round ends of two taps with a handle on top, one above the other: chrome with a large disc of enamel, red for hot and blue for cold
 Between them is chrome like metal/chrome. The images are color, normal, roughness and metal; paint and rubber are no metal. Nothing here is random.
 
 Usage, from the root of the editor repository:
@@ -18,12 +19,12 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 OUT = os.path.join(ROOT, 'LostInLimbo.LevelEditor.Game/Resources/Game/Home/Materials/metal/fittings')
 sys.path.insert(0, os.path.join(ROOT, 'Art/Common'))
 from seamless import *  # N, u, v, noise, blur and so on
-from fittings import FACE, FACE_RADIUS, HOSE, HOSE_WIDTH, KNOB_LENGTH, KNOB_WIDTH, KNOBS, MARK, REPEAT
+from fittings import CAPS, FACE, FACE_RADIUS, HOSE, HOSE_WIDTH, KNOB_LENGTH, KNOB_WIDTH, KNOBS, MARK, REPEAT
 
 ZOOM = 1 / REPEAT  # the helpers of seamless.py measure as if the image were 1 m wide, so all lengths are this much larger for them
 RIB, RIB_HEIGHT = 5, .75  # mm from rib to rib of the hose, and how high they are. A whole number of them fits on the image
 RINGS, RING, NOZZLE = 9, 8.5, 1.75  # rings of nozzles, mm from ring to ring, radius of a nozzle; ring n has 6n of them
-MARK_RADIUS = 4.5  # mm
+MARK_RADIUS, DISC_RADIUS = 4.5, 6.5  # mm, on the side of a knob and on the end of a tap
 RED, BLUE = (.86, .07, .05), (.06, .22, .78)
 RUBBER, PLATE = (.17, .175, .18), .80
 
@@ -63,6 +64,12 @@ for (left, low), tint in zip(KNOBS, (RED, BLUE)):
     d = np.hypot(x - (left + MARK * KNOB_WIDTH) * 1000, y - (low + KNOB_LENGTH / 2) * 1000)
     height = height - .25 * (1 - step(d, MARK_RADIUS, .6))
     lay(1 - step(d, MARK_RADIUS - .2, .4), tint, .22, 0)
+
+# The ends of taps: the same, but the enamel bulges a little in its groove.
+for (left, low), tint in zip(CAPS, (RED, BLUE)):
+    d = np.hypot(x - left * 1000, y - low * 1000)
+    height = height - .25 * (1 - step(np.abs(d - DISC_RADIUS), .2, .5)) + .2 * np.clip(1 - (d / DISC_RADIUS) ** 2, 0, 1)
+    lay(1 - step(d, DISC_RADIUS - .2, .4), tint, .22, 0)
 
 normal, slopes = relief(height * ZOOM)
 for kind, values in dict(color=color, normal=normal, roughness=roughness, metal=metal).items():

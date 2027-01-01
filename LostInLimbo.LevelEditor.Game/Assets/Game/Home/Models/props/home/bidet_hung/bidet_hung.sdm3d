@@ -1,0 +1,29 @@
+!Model
+Id: 5d006860-b3bc-4d0f-90cf-ccce925193bf
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/bidet_hung/bidet_hung.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    27c0e3a2bc1402197d4fa3aa58d85f12:
+        Name: body
+        MaterialInstance:
+            Material: 644a3ee1-6fef-4d69-871a-dcf4f0930806:Game/Home/Materials/ceramic/glazed/glazed
+    bd140e492a00474a21de9ffc2bb6f01f:
+        Name: box
+        MaterialInstance:
+            Material: 686209f1-772b-4da0-acc1-dc4b2f7a7745:Game/Home/Materials/tile/mosaic/mosaic
+    8497da05b8440c02f8981b23a005cfe1:
+        Name: tap
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    188452caa1d75fd05ad81c6e73cdd3a6:
+        Name: drain
+        MaterialInstance:
+            Material: 84d8238a-7742-45f8-aeda-9b6cb27ce707:Game/Home/Materials/metal/drain/drain
+    9bffcf8ed4828f7a910c08b77b309888:
+        Name: hole
+        MaterialInstance:
+            Material: null
+Modifiers: {}

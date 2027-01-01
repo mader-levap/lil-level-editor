@@ -1,0 +1,29 @@
+!Model
+Id: 01a30e9e-a924-499e-8e72-4ce6fc7279f6
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/bidet/bidet.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    e0eb6c6685e52b05bd66cf31739c4f4e:
+        Name: body
+        MaterialInstance:
+            Material: 644a3ee1-6fef-4d69-871a-dcf4f0930806:Game/Home/Materials/ceramic/glazed/glazed
+    57a846eaf889be5a59c66d0a084292e6:
+        Name: tap
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    6bf23e7e1cbd0d6c5c357bc7e291b99a:
+        Name: fittings
+        MaterialInstance:
+            Material: 78d00c81-49b8-4e6c-9edb-f149ea34f743:Game/Home/Materials/metal/fittings/fittings
+    adf14ad9e11a9fa30ff2916a54574ff1:
+        Name: drain
+        MaterialInstance:
+            Material: 84d8238a-7742-45f8-aeda-9b6cb27ce707:Game/Home/Materials/metal/drain/drain
+    d0b6e657ceb3ee805d5a77b2d8926b02:
+        Name: hole
+        MaterialInstance:
+            Material: null
+Modifiers: {}
