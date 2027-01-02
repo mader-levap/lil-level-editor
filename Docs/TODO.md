@@ -1,8 +1,11 @@
 # Current
 
+- Corruption and wear options
+  - 
+  - At 1.0, at least some level of wear should be everywhere.
+
 - Finish creating assets for bathroom.
-  - Place mats at bidets. Same chances and colorset as for toilets.
-  - Things to stand on sinks. For now soap, cup.
+
   - Add all versions of bathtub.
 
 - We need to think on how to preload needed data (mainly textures) during/after generation, as it will only get worse.

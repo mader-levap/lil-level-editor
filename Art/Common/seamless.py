@@ -94,12 +94,24 @@ def relief(height):
     return normal / np.linalg.norm(normal, axis=2, keepdims=True) * .5 + .5, np.hypot(dx, dy)
 
 
-def store(path, values):
-    """Saves numbers from 0 to 1, gray or in three channels, as a PNG. The first row is the lowest one of the picture."""
-    values = np.broadcast_to(np.asarray(values, float), (N, N)) if np.ndim(values) < 3 else values
+def shrink(values, size):
+    """The same image with fewer pixels along each side, as averages. N has to be a multiple of size."""
+    some = N // size
+    return values.reshape(size, some, size, some, *values.shape[2:]).mean((1, 3))
+
+
+def shrink_normal(normal, size):
+    """The same for a normal map."""
+    normal = shrink(normal * 2 - 1, size)
+    return normal / np.linalg.norm(normal, axis=2, keepdims=True) * .5 + .5
+
+
+def store(path, values, size=N):
+    """Saves numbers from 0 to 1, gray or in three channels, as a PNG with this many pixels along each side. The first row is the lowest one of the picture."""
+    values = np.broadcast_to(np.asarray(values, float), (size, size)) if np.ndim(values) < 3 else values
     values = values if values.ndim == 3 else np.repeat(values[..., None], 3, 2)
-    picture = bpy.data.images.new('tmp', N, N, alpha=False)
-    picture.pixels.foreach_set(np.dstack([np.rint(np.clip(values, 0, 1) * 255) / 255, np.ones((N, N))]).astype(np.float32).ravel())
+    picture = bpy.data.images.new('tmp', size, size, alpha=False)
+    picture.pixels.foreach_set(np.dstack([np.rint(np.clip(values, 0, 1) * 255) / 255, np.ones((size, size))]).astype(np.float32).ravel())
     os.makedirs(os.path.dirname(path), exist_ok=True)
     picture.filepath_raw = path
     picture.file_format = 'PNG'

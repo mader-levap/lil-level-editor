@@ -1,0 +1,13 @@
+!Model
+Id: 5a6cff34-8123-40d2-a2ca-f68c11dea22e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/soap/soap.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    b4c9daaaf55b2c7975da11648c43fa56:
+        Name: body
+        MaterialInstance:
+            Material: c095a4c1-ef9e-4feb-ab10-c3b3c1930b7d:Game/Home/Materials/soap/bar/bar
+Modifiers: {}

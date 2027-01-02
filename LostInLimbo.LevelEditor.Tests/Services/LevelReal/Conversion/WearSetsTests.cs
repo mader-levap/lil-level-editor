@@ -234,6 +234,8 @@ public sealed class WearSetsTests
   [InlineData("chrome", true)]
   [InlineData("ceramic", true)]
   [InlineData("plastic", true)]
+  [InlineData("plastic_colored", true)]
+  [InlineData("soap", true)]
   [InlineData("cloth", true)]
   [InlineData("paper", true)]
   [InlineData("cardboard", true)]
@@ -260,7 +262,11 @@ public sealed class WearSetsTests
       Assert.InRange(set.LossStart, 0.0f, 0.99f);
       Assert.InRange(set.DepositStart, 0.0f, 0.99f);
       Assert.InRange(set.LossShare, 0.0f, 1.0f);
+      Assert.InRange(set.OwnColor, 0.0f, 1.0f);
     });
+
+    // Assert: The shader has no number of its own for what corruption lays bare, and the test picture shows its real colors.
+    Assert.All([.. WearSets.Corruptions, WearSets.Debug], set => Assert.Equal(0.0f, set.OwnColor));
   }
 
   /// <summary>

@@ -91,12 +91,12 @@ public static class BriefText
   /// <returns>Lines.</returns>
   private static IEnumerable<string> Slot(BriefSlot slot)
   {
-    string material = slot.Material == null ? "material of the place in the level" : Material(slot.Material, ColorOf(slot.Color, slot.ColorSet), slot.Shared, slot.Wear, slot.Numbers, slot.Description);
+    string material = slot.Material == null ? "material of the place in the level" : Material(slot.Material, LookOf(slot.Color, slot.ColorSet, slot.TextureSet), slot.Shared, slot.Wear, slot.Numbers, slot.Description);
     yield return $"    {slot.Name}: {material}";
     if (slot.TakesWall)
       yield return "      only where it stands free. At a wall it has the finish of that wall, with any tiles or pattern: texture coordinates in meters, upright, going on around the edges";
     foreach (BriefReplacement other in slot.Replacements)
-      yield return $"      {string.Join(", ", other.UsedBy)}: {Material(other.Material, ColorOf(other.Color, other.ColorSet), other.Shared, other.Wear, other.Numbers, other.Description)}";
+      yield return $"      {string.Join(", ", other.UsedBy)}: {Material(other.Material, LookOf(other.Color, other.ColorSet, other.TextureSet), other.Shared, other.Wear, other.Numbers, other.Description)}";
     if (slot.OtherModels.Count > 0)
     {
       string more = slot.OtherModels.Count > MaxModels ? $" and {slot.OtherModels.Count - MaxModels} more" : string.Empty;
@@ -136,10 +136,29 @@ public static class BriefText
       + string.Join(", ", set.Colors.Select(choice => FormattableString.Invariant($"{choice.Color} weight {choice.Weight}"))) + ")";
 
   /// <summary>
+  /// Writes the color of a material and the pictures it can show.
+  /// </summary>
+  /// <param name="color">Color; null when it has none.</param>
+  /// <param name="colors">Its color set; null when it names none.</param>
+  /// <param name="pictures">Its texture set; null when it names none.</param>
+  /// <returns>Text; null when there is neither.</returns>
+  private static string? LookOf(string? color, BriefColorSet? colors, BriefTextureSet? pictures)
+  {
+    string? text = ColorOf(color, colors);
+    if (pictures == null) return text;
+    string what = pictures.Textures.Count == 0
+      ? $"texture set {pictures.Name}, which the catalog lacks"
+      : FormattableString.Invariant($"a picture of the set {pictures.Name}, {pictures.Width} x {pictures.Height} m with its lower left corner at texture coordinates 0, 0, from an image of {pictures.ImageWidth} x {pictures.ImageHeight} pixels (")
+        + string.Join("; ", pictures.Textures.Select(picture => FormattableString.Invariant($"{picture.Width} x {picture.Height} at {picture.Left}, {picture.Top} weight {picture.Weight}")
+          + (picture.Description == null ? string.Empty : $": {picture.Description}"))) + ")";
+    return text == null ? what : $"{text}, {what}";
+  }
+
+  /// <summary>
   /// Writes a material.
   /// </summary>
   /// <param name="key">Key.</param>
-  /// <param name="color">What it says about its color (<see cref="ColorOf"/>); null when it has none.</param>
+  /// <param name="color">What it says about its color and pictures (<see cref="LookOf"/>); null when it has none.</param>
   /// <param name="shared">Id of its shared material; null when it names none.</param>
   /// <param name="wear">How it wears out; null when it doesn't say.</param>
   /// <param name="numbers">Opacity, roughness, frost, glow, metalness and size of the images, as far as it has them.</param>

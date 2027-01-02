@@ -1,0 +1,7 @@
+!Texture
+Id: b93b91d1-7777-4af3-93fe-0eab5cb7675e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/soap/bar/bar_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

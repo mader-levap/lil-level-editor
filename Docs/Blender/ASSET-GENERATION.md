@@ -35,7 +35,7 @@ Read before the first asset:
 |---|---|
 | `description` of the catalog | Style of the whole theme. |
 | `meta` of the catalog | `triangleBudget`: most triangles a model should have, by tag; tags match exactly, and the highest number counts. It is a limit, not a target (see "Rules"). `textureRes`: pixels per meter of all textures, along each side; the size of an image follows from that of the model. |
-| `meta` of an asset | Metadata for this asset, overriding `meta` of the catalog. `triangles`: comes before the budget of the tags. `textureSize`: longest side of its color images in pixels, for all slots and looks; `textureRes` of the catalog doesn't count then. When assets share a model, the highest number counts. `brief` has worked it all out and says where it comes from. |
+| `meta` of an asset | Metadata for this asset, overriding `meta` of the catalog. `triangles`: comes before the budget of the tags. `textureSize`: longest side of its color images in pixels, for all slots and looks; `textureRes` of the catalog doesn't count then. An asset with a shared material that has a `repeat` needs it. When assets share a model, the highest number counts. `brief` has worked it all out and says where it comes from. |
 | `description` of asset and material | What it looks like. If catalog description contradicts asset description, asset wins. When it contradicts a number, the number is right; report it. |
 | `kind` | Which rules apply: "What each kind of asset demands" in `BLENDER-PIPELINE.md`. |
 | `model` | Id of the model. Assets with the same id share one model, which has to suit all of them. |
@@ -189,7 +189,7 @@ Decide this for each slot before modelling, because texture coordinates depend o
 
 | Slot | Material | Images and texture coordinates |
 |---|---|---|
-| Its material is used by several models, a variant replaces it, or its color comes from a color set | **Shared**: the material in the catalog names it, `"params": { "color": "#966437", "material": "wood/plain" }` | Seamless, in light grays, tinted by `color`. Coordinates in meters. |
+| Its material is used by several models, a variant replaces it, its color comes from a color set, or its picture from a texture set | **Shared**: the material in the catalog names it, `"params": { "color": "#966437", "material": "wood/plain" }` | Seamless, in light grays, tinted by `color`. Coordinates in meters. |
 | It takes the finish of the wall the thing stands at: `"from": "Wall"` | **Shared**: the one it names, for places without a wall | As above, and like a wall: upright, going on around the edges. Any tiles or wallpaper may come on it. |
 | Only this model uses it, in one color, and no variant replaces it | **The model's own**: files are named `<name>_<slot>_color.png` and so on | Real colors, not tinted. Laid out from 0 to 1. |
 | The description says that it is plain or has no texture | None | The flat `color` of the catalog. |
@@ -199,6 +199,13 @@ Decide this for each slot before modelling, because texture coordinates depend o
   - Such a slot needs a shared material with images in light grays that suits every color of the set, also when only one model uses it. A model's own material would hide the color. `brief` lists the colors.
   - Not for walls, floors, fillers and seams, and not for what a lamp shines through (`lightThrough`), because the picture of its light has one color. `check` reports these.
   - Use variants if more than the color differs, such as a pattern.
+- **Different pictures at random: a texture set** (`textureSets` in the catalog, such as `label.detergent`), for labels, and later for books, cans or paintings. It lists the pictures in one image, with weights; the parameter `textureSet` of a material names it, next to `material`, which is the shared material with the image. `color` tints it as always, so it is white for a picture with its own colors. The level picks a picture as it picks a color, and independently of it.
+  - In the set, `image` is the size of the image in pixels, `size` that of a picture on the thing in meters, and `rect` the place of a picture: left, top, width, height in pixels, counted from the upper left corner. Give all pictures of a set the proportions of `size`.
+  - **The picture is a slot of its own, and begins at 0, 0 of the texture coordinates with its lower left corner.** Coordinates are in meters as always and end at `size`, where the next picture of the image would begin. `check` reports corners outside.
+  - Let the coordinates of the surface around it go on from there, so that wear and corruption run over the edge. Wear does so only if both materials have the same `wear`; a paper label on plastic has its own. Cut the picture into the surface: two faces at the same place flicker. If its corners lie on a round surface, let the edges at their height go all the way around, or the light changes beside it.
+  - Leave space between pictures, here 16 pixels, and fill it with the colors of the nearest picture. Otherwise they run into each other from afar.
+  - Several sets may share one image: `label/household` has the labels of detergent and of soap, drawn by `Art/Home/Materials/build-labels.py`.
+  - Not for walls, floors, fillers and seams. No `repeat` with it.
 - Materials that differ only in color share one. One that also differs in relief or pattern needs images of its own, and so its own shared material. Wear is no such reason: see "Wear and degeneration".
 - `pattern` works only on walls and floors. In the material of a model it does nothing. A model that should look like the wall behind it has a slot with `"from": "Wall"`; the box of the modern toilet is the example. It then has the tiles, paint or wallpaper of the wall it touches all along: the one behind it, otherwise one beside it or in front. Only entities can have such a slot. For the material without a wall, copy the images of the pattern into a shared material, as `tile/mosaic` does for the box of the modern toilet (`tiled_box` in `toilet_parts.py`). A material of an image with its own colors is white in the catalog. Make the sides whole numbers of tiles long, and let the edges lie on joints.
 
@@ -211,7 +218,7 @@ Making a shared material: put the images into its folder in `Resources/`, run `m
 - **The normal map of frosted glass also bends what is behind it.** `glass/frosted` has a fine grain (slopes of about 3°), `glass/rippled` has dimples of 1 cm (about 6°, 18° at most). Both are made by `Art/Home/Materials/build-glass-materials.py`. No window uses `glass/rippled` yet.
 - `roughness` is one number from 0 (mirror) to 1, for an even surface without a roughness image. It works for opaque materials too.
 - `metal` is 1 for metal without an image of its metalness, such as `metal/chrome`. Values between look like plastic.
-- `repeat` is how many meters the images of a shared material cover, 1 without it. Use less for fine things: at 1 m, a pixel is 1 mm, too coarse for the ribs of a hose. Texture coordinates stay meters all the same, because wear follows them; the material scales its images. The tool then no longer warns about too many pixels per meter.
+- `repeat` is how many meters the images of a shared material cover, 1 without it. Use less for fine things: at 1 m, a pixel is 1 mm, too coarse for the ribs of a hose. Texture coordinates stay meters all the same, because wear follows them; the material scales its images. `textureRes` says nothing about such images, so every asset that uses one needs a `textureSize` in its `meta`: that of the image, mostly 1024; 512 for what only small things have, like soap. Otherwise `check` warns.
 - `glow` lets a material glow in its own color, that is its color image times `color`: 1 for milk glass with a lamp in it, 0.05 for cloth that light shines through. Such a material can wear out and be corrupted, and glows less where it is damaged. It works together with `opacity`, as on lampshades, where damage doesn't change how much shows through, but not with `frost`. For something that glows only in places, use an `_emissive` image instead; that can't be damaged. Never give a material both.
 - `castsShadow` is `true` or `false` instead of a number. It changes whether parts with this material cast shadows; only the editor reads it. Without it all do, except for transparent ones and parts of lamps. Something transparent lets light through its shadow by its `opacity`, rounded to quarters: 0.25 takes a quarter of the light, 0.85 three quarters. Dirt on it counts. The light doesn't take on its color. This doesn't work together with `glow`: such a shadow shows a pattern of dots. All other shadows are black, so on lamps only thin parts look right, such as wires. A lamp's light ignores what is closer than 10 cm to it.
 - `corruptionFollowsImage` is `true` or `false` as well, needs `wear`, and only the editor reads it. It says whether corruption of models follows the texture coordinates, instead of what is usual for its `wear` (see "Rules for materials and models"). `home.mat.furniture.white` has `true`: its boards have their image laid around them (`board` in `sink_parts.py`), so a patch goes on around their edges *(2027-01-01)*. Doors do without it, because their models have second coordinates for corruption.
@@ -355,10 +362,12 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
 | `metal_paint` | Painted or enamelled metal: radiators, railings, ladders, enamel | Blisters, rust, brown water that ran down |
 | `metal` | Bare metal: handles, locks, strips on floors | Tarnish that takes the shine, pits of rust |
 | `chrome` | Chromed metal: taps, rails, profiles of showers, lamp arms. Chrome itself never rusts | Rims of dried drops and limescale, small dark pits, flakes that come off down to dull metal |
-| `plastic` | Plastic, laminate, shower curtains | Scratches, rubbed patches, yellowed, greasy |
+| `plastic` | White plastic, laminate, shower curtains | Scratches, rubbed patches, yellowed, greasy |
+| `plastic_colored` | Small things of plastic that is colored all the way through: bottles, cups | Dull, pale scratches and scuffs in a lighter tone of its own color, dust, dried drips |
+| `soap` | Bars of soap. They don't crack | Round, shallow hollows washed out by water, in a duller tone of its own color, with opened bubbles; yellowed, a film of dried suds and dirt |
 | `lino` | Linoleum | Cracks, pieces gone down to the felt, scuffs |
 | `cloth` | Cloth and carpet | Worn thin down to the threads, stains with dark rims |
-| `paper` | Soft paper: toilet rolls, towels, napkins. Wallpaper is `plaster` | Yellowed early, brown rims of damp, rusty specks, torn patches that show the next, yellowed layer |
+| `paper` | Paper: toilet rolls, towels, napkins, labels. Wallpaper is `plaster` | Yellowed early, brown rims of damp, rusty specks, torn patches that show the next, yellowed layer |
 | `cardboard` | Cardboard: tubes, boxes | Dark patches of damp with mould, the top layer peels off in strips down to rough, fuzzy pulp |
 | `mirror` | Mirrors | Black spots where the silver is gone, dust |
 | `glass` | Transparent glass: clear, frosted, patterned | Dust, smears, finger marks, dried drops, dirt that ran down, fine scratches |
@@ -383,7 +392,7 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
   - color, normal and roughness of what appears there.
 - **Damage grows, it doesn't fade in.** A pixel changes once the number passes its value in the mask, so chips appear, get larger and merge. The values of a mask are spread evenly: at 0.3, about 30 % of its pixels have changed.
 - **Three kinds of change**, each with its own range of the number: the surface itself (yellowed, faded, dull), what lies on it (dust, grime, limescale, mould, rust), and what is lost (scratches, cracks, chips that show what is beneath).
-- **Wear profiles:** the sets for natural wear are made once per kind of material (painted wood, varnished wood, painted metal, bare metal, chrome, plaster, ceramic, plastic, cloth, paper, cardboard and so on). A material only names its profile. All images of a set are seamless and shared.
+- **Wear profiles:** the sets for natural wear are made once per kind of material (painted wood, varnished wood, painted metal, bare metal, chrome, plaster, ceramic, white plastic, colored plastic, soap, cloth, paper, cardboard and so on). A material only names its profile. All images of a set are seamless and shared. They have 1024 × 1024 pixels; 512 × 512 are enough for a set that only small things have, such as `soap`.
 - **The pattern sticks to the object**, also when a door opens, and starts at another place on each one.
 - **Damage is uneven**: some places of a wall, and some objects, are worse than others. On walls the pattern is also laid anew from place to place, so that it doesn't show as rows.
 - **The numbers apply to the whole level for now.** The library already allows areas to have their own, but no builder sets any, and the editor doesn't show them. The shader reads them in one place, so that a gradient, such as a corridor that gets worse along its way, can be added later.
@@ -454,6 +463,7 @@ In `Art/AdvPlaceholder/`, below `Models/` unless said otherwise. Most folders al
 | Sanitary ware with sliding doors as moving parts, and one thing built for every combination of walls around it | `props/home/shower_*` in `Art/Home/Models/`, with `Art/Common/bath_parts.py` |
 | Toilets with a lid that opens, what is under it, still water, mats | `props/home/toilet*` in `Art/Home/Models/`, with `Art/Common/toilet_parts.py` |
 | Sinks and bidets: basins with an overflow and a drain, taps, doors of a cabinet | `props/home/sink*`, `handbasin` and `bidet*` in `Art/Home/Models/`, with `Art/Common/sink_parts.py` |
+| Small things of closed rings with any outline, two with labels of a texture set | `props/home/soap*`, `cup` and `detergent` in `Art/Home/Models/`, with `Art/Common/sink_things.py` |
 | Windows | `windows/debug`; with casement, handle and sill in `Art/Home/Models/windows/home` |
 | Small details of several things on one image: ribs, holes, marks | `Art/Home/Materials/build-fittings-material.py` and `build-drain-material.py`, with `Art/Common/fittings.py` |
 | Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain`; cloth with and without a pattern: `Art/Home/Materials/build-lamp-materials.py` |

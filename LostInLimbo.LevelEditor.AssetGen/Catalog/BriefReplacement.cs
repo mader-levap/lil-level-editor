@@ -20,4 +20,7 @@ public sealed record BriefReplacement(string Material, IReadOnlyList<string> Use
 {
   /// <summary>The colors it can have, when it names a color set; otherwise null.</summary>
   public BriefColorSet? ColorSet { get; init; }
+
+  /// <summary>The pictures it can show, when it names a texture set; otherwise null.</summary>
+  public BriefTextureSet? TextureSet { get; init; }
 }

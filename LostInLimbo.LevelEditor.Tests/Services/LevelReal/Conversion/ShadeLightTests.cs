@@ -92,6 +92,26 @@ public sealed class ShadeLightTests
   }
 
   /// <summary>
+  /// What is lost darkens the light only as far as it has the color of the image: not at all when it has that of the surface.
+  /// </summary>
+  [Fact]
+  public void Through_OwnColor_KeepsLight()
+  {
+    // Arrange: A surface that only loses something, down to something darker.
+    WearSet set = new("test", 1.0f) { BeneathColor = new Color(20, 20, 20), LossShare = 0.5f };
+    Color3 With(float ownColor) => ShadeLight.Through(Shade with { Wear = set with { OwnColor = ownColor } }, Even(1, 0), Vector3.One);
+
+    // Act
+    Color3 none = With(0.0f), half = With(0.5f), all = With(1.0f);
+
+    // Assert
+    Assert.True(Brightness(none) < Brightness(half) && Brightness(half) < Brightness(all), $"{none}, {half}, {all}");
+    Assert.Equal(1.0f, all.R, 1e-4f);
+    Assert.Equal(1.0f, all.G, 1e-4f);
+    Assert.Equal(1.0f, all.B, 1e-4f);
+  }
+
+  /// <summary>
   /// With unevenness lamps differ from each other, one stays the same, and on average the damage is as strong as without.
   /// </summary>
   [Fact]

@@ -23,7 +23,7 @@ shader WearModel : WearSurface, Transformation, ColorBase, DynamicTextureStream<
 
     cbuffer PerDraw
     {
-        // Where the object rests (m, in the level). It stays when the object turns or slides, as doors and drawers do. From RestPlaceFeature.
+        // Where the object was spawned (m, in the level). It stays when the object moves, as doors, drawers and things that fall do. From RestPlaceFeature.
         stage float3 RestPlace;
     }
 

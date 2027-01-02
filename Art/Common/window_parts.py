@@ -345,7 +345,7 @@ def sill(mesh, asset, style, is_in_row):
 
 def show(material, catalog, theme, key):
     """The nodes of the material: the shared images, tinted with the color of the catalog as the editor does it, or its numbers without images.
-    Of a color set it shows the first color, because the level chooses only when it is generated."""
+    Of a color set it shows the first color and of a texture set the first picture, because the level chooses only when it is generated."""
     entry = catalog['materials'][key]['params']
     shared = entry.get('material')
     stem = shared and os.path.join(GAME, theme, 'Materials', shared, shared.split('/')[-1])
@@ -366,6 +366,13 @@ def show(material, catalog, theme, key):
     for name, socket in {'opacity': 'Alpha', 'roughness': 'Roughness'}.items():
         if name in entry:
             shader.inputs[socket].default_value = float(entry[name])
+    # Scale and offset from texture coordinates, in meters, to those in the image. Pictures of a set are counted from above, Blender counts from below.
+    scaling, offset = [1 / float(entry.get('repeat', 1))] * 2, (0, 0)
+    if 'textureSet' in entry:
+        pictures = next(s for name, s in catalog['textureSets'].items() if name.lower() == entry['textureSet'].lower())
+        (left, top, width, height), (wide, high) = pictures['textures'][0]['rect'], pictures['image']
+        scaling = width / wide / pictures['size'][0], height / high / pictures['size'][1]
+        offset = left / wide, 1 - (top + height) / high
     sockets = {'color': 'Base Color', 'normal': 'Normal', 'specular': 'Specular IOR Level', 'metal': 'Metallic', 'roughness': 'Roughness'}
     for row, (kind, socket) in enumerate(sockets.items()):
         path = f'{stem}_{kind}.png'
@@ -376,10 +383,11 @@ def show(material, catalog, theme, key):
         node.image = bpy.data.images.load(path)
         node.image.filepath = bpy.path.relpath(path)
         output = node.outputs[0]
-        if 'repeat' in entry:
+        if 'repeat' in entry or 'textureSet' in entry:
             place, scale = nodes.new('ShaderNodeTexCoord'), nodes.new('ShaderNodeMapping')
             place.location, scale.location = (-1200, 300 - 300 * row), (-950, 300 - 300 * row)
-            scale.inputs['Scale'].default_value = [1 / float(entry['repeat'])] * 3
+            scale.inputs['Scale'].default_value = [*scaling, 1]
+            scale.inputs['Location'].default_value = [*offset, 0]
             links.new(place.outputs['UV'], scale.inputs['Vector'])
             links.new(scale.outputs['Vector'], node.inputs['Vector'])
         if kind == 'color':

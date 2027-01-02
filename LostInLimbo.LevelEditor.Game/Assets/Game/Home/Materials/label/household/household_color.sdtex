@@ -1,0 +1,7 @@
+!Texture
+Id: 0425cdf0-0ec1-49c2-b684-52086d71e60e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/label/household/household_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

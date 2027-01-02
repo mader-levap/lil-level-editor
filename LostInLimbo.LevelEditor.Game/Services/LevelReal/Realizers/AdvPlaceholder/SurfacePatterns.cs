@@ -132,10 +132,10 @@ public static class SurfacePatterns
   /// are never drawn together in one color.
   /// </summary>
   /// <param name="materialKey">Material; empty for none.</param>
-  /// <param name="colorSeed"><see cref="LevelGen.Data.Result.Map.LilPiece.ColorSeed"/> of the piece; 0 for none.</param>
+  /// <param name="setSeed"><see cref="LostInLimbo.LevelGen.Data.Result.Map.LilPiece.SetSeed"/> of the piece; 0 for none.</param>
   /// <returns>Its surface key: the material itself without a seed.</returns>
-  public static string InColorOf(string materialKey, int colorSeed) =>
-    colorSeed == 0 || materialKey.Length == 0 ? materialKey : string.Create(CultureInfo.InvariantCulture, $"{materialKey}{SeedMark}{colorSeed}");
+  public static string InColorOf(string materialKey, int setSeed) =>
+    setSeed == 0 || materialKey.Length == 0 ? materialKey : string.Create(CultureInfo.InvariantCulture, $"{materialKey}{SeedMark}{setSeed}");
 
   /// <summary>
   /// Gets the surface of the strip along the front edge of every step.
@@ -177,8 +177,8 @@ public static class SurfacePatterns
   /// </returns>
   public static Color TintOf(string surfaceKey, ThmCatalog? catalog)
   {
-    (SurfacePattern pattern, string material, int colorSeed, _) = Resolve(surfaceKey, catalog);
-    return pattern.HasOwnColors ? Color.White : MaterialColors.Scaled(MaterialColors.Of(catalog, material, colorSeed), pattern.Brightness);
+    (SurfacePattern pattern, string material, int setSeed, _) = Resolve(surfaceKey, catalog);
+    return pattern.HasOwnColors ? Color.White : MaterialColors.Scaled(MaterialColors.Of(catalog, material, setSeed), pattern.Brightness);
   }
 
   /// <summary>
@@ -190,19 +190,19 @@ public static class SurfacePatterns
   public static string? ProblemOf(string surfaceKey, ThmCatalog? catalog) => Resolve(surfaceKey, catalog).Problem;
 
   /// <summary>Pattern, material and color seed of a surface, and what is wrong with the material's parameters, if anything.</summary>
-  private static (SurfacePattern Pattern, string Material, int ColorSeed, string? Problem) Resolve(string surfaceKey, ThmCatalog? catalog)
+  private static (SurfacePattern Pattern, string Material, int SetSeed, string? Problem) Resolve(string surfaceKey, ThmCatalog? catalog)
   {
     SurfacePattern? ofPart = surfaceKey.EndsWith(EdgeSuffix, StringComparison.Ordinal) ? StairsEdge : surfaceKey.EndsWith(RungSuffix, StringComparison.Ordinal) ? LadderRung : null;
     string whole = ofPart == null ? surfaceKey : surfaceKey[..surfaceKey.LastIndexOf(PartMark)];
-    (string key, int colorSeed) = SplitSeed(whole);
-    if (ofPart != null) return (ofPart, key, colorSeed, null);
+    (string key, int setSeed) = SplitSeed(whole);
+    if (ofPart != null) return (ofPart, key, setSeed, null);
 
     (SurfacePattern pattern, string? problem) = PatternOf(key, catalog);
-    return (pattern, key, colorSeed, problem);
+    return (pattern, key, setSeed, problem);
   }
 
   /// <summary>Takes the color seed off a surface key; 0 when it has none.</summary>
-  private static (string Material, int ColorSeed) SplitSeed(string surfaceKey)
+  private static (string Material, int SetSeed) SplitSeed(string surfaceKey)
   {
     int mark = surfaceKey.LastIndexOf(SeedMark);
     return mark >= 0 && int.TryParse(surfaceKey.AsSpan(mark + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int seed)

@@ -59,20 +59,127 @@ public class TextureChecksTests
     return new MappedSlots(slots, slots) { ColorImages = new Dictionary<string, IReadOnlyList<ColorImage>> { ["body"] = images } };
   }
 
-  /// <summary>Images that cover less than 1 m are finer than others. That is wanted, so it is only told.</summary>
+  /// <summary>
+  /// Images that cover less than 1 m are finer than others on purpose. The resolution of the catalog says nothing about them, so the asset has to say how
+  /// large they are.
+  /// </summary>
   [Fact]
-  public void Check_WithRepeat_IsFinerOnPurpose()
+  public void Check_WithRepeat_NeedsSizeOfItsOwn()
   {
     // Arrange: 1 m of the model shows the image once, or four times if it covers 0.25 m.
     GlbModel model = Model(("body", 1f, 1f));
     var image = new ColorImage("fine.png", 128, 128);
     AssetBrief brief = Brief() with { TextureResolution = new ModelLimit(128, "default of the catalog") };
     AssetBrief fine = brief with { Slots = [.. brief.Slots.Select(slot => slot with { Numbers = slot.Numbers with { Repeat = 0.25f } })] };
+    AssetBrief sized = fine with { TextureResolution = null, TextureSize = new ModelLimit(128, "set for this asset") };
 
     // Act, Assert
-    Assert.Empty(TextureChecks.Check("chair.glb", model, fine, Mapped([image])));
+    Finding finding = Assert.Single(TextureChecks.Check("chair.glb", model, fine, Mapped([image])));
+    Assert.False(finding.IsError, "only a warning");
+    Assert.Equal("On \"body\", fine.png covers 0.25 m (\"repeat\"), so nothing in the catalog says how many pixels it should have. Give the asset a \"textureSize\".", finding.Message);
+    Assert.Empty(TextureChecks.Check("chair.glb", model, sized, Mapped([image])));
+    Assert.Empty(TextureChecks.Check("chair.glb", model, fine with { TextureResolution = null }, Mapped([image])));
     Assert.Contains(", 128 pixels per meter", Assert.Single(TextureChecks.Describe(model, brief, Mapped([image]))));
     Assert.Contains(", 512 pixels per meter", Assert.Single(TextureChecks.Describe(model, fine, Mapped([image]))));
+  }
+
+  /// <summary>
+  /// With a size, an image of a shared material still has to lie on the model in meters. One that belongs to the model may lie on it in any way.
+  /// </summary>
+  /// <param name="side">Width and height of the model, which shows the image once, meters.</param>
+  /// <param name="repeat">How many meters the image covers; null for the usual size.</param>
+  /// <param name="isFine">Whether nothing is said about a shared material.</param>
+  [Theory]
+  [InlineData(1f, null, true)]
+  [InlineData(1.4f, null, true)]
+  [InlineData(2f, null, false)]
+  [InlineData(0.5f, null, false)]
+  [InlineData(1f, 0.25f, true)]
+  [InlineData(2f, 0.25f, false)]
+  public void Check_WithSize_SharedImagesLieInMeters(float side, float? repeat, bool isFine)
+  {
+    // Arrange: Texture coordinates go from 0 to 1, which stands for 1 m.
+    GlbModel model = Model(("body", side, side));
+    MappedSlots mapped = Mapped([new ColorImage("fine.png", 128, 128)]);
+    AssetBrief own = Brief() with { TextureSize = new ModelLimit(128, "set for this asset"), TextureResolution = null };
+    AssetBrief shared = own with { Slots = [.. own.Slots.Select(slot => slot with { Shared = "metal/fine", Numbers = slot.Numbers with { Repeat = repeat } })] };
+
+    // Act
+    Finding[] findings = [.. TextureChecks.Check("chair.glb", model, shared, mapped)];
+
+    // Assert
+    Assert.Empty(TextureChecks.Check("chair.glb", model, own, mapped));
+    if (isFine) Assert.Empty(findings);
+    else
+    {
+      Assert.False(Assert.Single(findings).IsError, "only a warning");
+      Assert.Contains("Are the texture coordinates in meters?", findings[0].Message, StringComparison.Ordinal);
+    }
+  }
+
+  /// <summary>
+  /// A model whose slot <c>body</c> shows a picture of a texture set, which is 0.5 x 0.25 m.
+  /// </summary>
+  /// <param name="low">Lower left corner in the texture coordinates of Blender, meters.</param>
+  /// <param name="high">Upper right corner.</param>
+  /// <returns>Model.</returns>
+  private static GlbModel Labelled(Vector2 low, Vector2 high)
+  {
+    var glb = new TestGlb();
+    glb.Add([Vector3.Zero, new(0.5f, 0f, 0f), new(0.5f, 0f, 0.25f), new(0f, 0f, 0.25f)], null,
+      [low, new(high.X, low.Y), high, new(low.X, high.Y)], [0, 1, 2, 0, 2, 3], "body");
+    return GlbReader.Parse(glb.ToBytes());
+  }
+
+  /// <summary>What the catalog says about a chair whose slots have a texture set with 200 pixels per meter.</summary>
+  private static AssetBrief LabelledBrief => new AssetCatalog(TestCatalogs.Theme,
+    TestCatalogs.Data("paper/label", (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).WithTextureSet("test.wood")).Brief(TestCatalogs.Chair);
+
+  /// <summary>A slot with a texture set needs an image of the right size, and texture coordinates within the picture.</summary>
+  /// <param name="left">Left end of the texture coordinates, meters.</param>
+  /// <param name="top">Upper end of the texture coordinates, meters.</param>
+  /// <param name="width">Width of the image, pixels.</param>
+  /// <param name="problem">Part of the error; null for none.</param>
+  [Theory]
+  [InlineData(0f, 0.25f, 256, null)]
+  [InlineData(0.1f, 0.2f, 256, null)] // not all of the picture is shown
+  [InlineData(-0.01f, 0.25f, 256, "-0.01, 0")]
+  [InlineData(0f, 0.3f, 256, "0.5, 0.3")]
+  [InlineData(0f, 0.25f, 512, "512 x 128 pixels, but the texture set test.label is for an image of 256 x 128")]
+  public void Check_TextureSet_FitsImageAndModel(float left, float top, int width, string? problem)
+  {
+    // Act
+    Finding[] findings = [.. TextureChecks.Check("chair.glb", Labelled(new Vector2(left, 0f), new Vector2(0.5f, top)), LabelledBrief, Mapped([new ColorImage("label.png", width, 128)]))];
+
+    // Assert
+    if (problem == null) Assert.Empty(findings);
+    else
+    {
+      Assert.True(Assert.Single(findings).IsError);
+      Assert.Contains(problem, findings[0].Message, StringComparison.OrdinalIgnoreCase);
+    }
+  }
+
+  /// <summary>The resolution of a texture set is that of its pictures, not of the whole image. They may be finer than usual, but not coarser.</summary>
+  /// <param name="wanted">Pixels per meter that the catalog wants.</param>
+  /// <param name="isFine">Whether nothing is said.</param>
+  [Theory]
+  [InlineData(50, true)]
+  [InlineData(300, true)]
+  [InlineData(301, false)]
+  public void Check_TextureSet_IsNotTooCoarse(int wanted, bool isFine)
+  {
+    // Arrange
+    GlbModel model = Labelled(Vector2.Zero, new Vector2(0.5f, 0.25f));
+    MappedSlots mapped = Mapped([new ColorImage("label.png", 256, 128)]);
+
+    // Act
+    Finding[] findings = [.. TextureChecks.Check("chair.glb", model, LabelledBrief with { TextureResolution = new ModelLimit(wanted, "default of the catalog") }, mapped)];
+
+    // Assert
+    Assert.Equal(isFine ? 0 : 1, findings.Length);
+    Assert.All(findings, finding => Assert.False(finding.IsError, "only a warning"));
+    Assert.Equal(["  body: label.png, 256 x 128, 200 pixels per meter"], TextureChecks.Describe(model, LabelledBrief, mapped));
   }
 
   /// <summary>With a size, only the longest side of the image counts, exactly, and no resolution.</summary>

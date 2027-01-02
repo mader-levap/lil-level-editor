@@ -169,6 +169,42 @@ internal static class TestCatalogs
     }, new ThmDegeneration(), []);
   }
 
+  /// <summary>Key of the texture set of <see cref="WithTextureSet"/>.</summary>
+  public const string TextureSetKey = "test.label";
+
+  /// <summary>A texture set of two pictures, in an image of 200 x 100 pixels.</summary>
+  public static ThmTextureSet TextureSet => new()
+  {
+    Image = new ThmPixelSize(200, 100), Size = new System.Numerics.Vector2(0.5f, 0.25f),
+    Textures = [new ThmTexture { Rect = new ThmPixelRect(0, 0, 80, 40), Description = "first" }, new ThmTexture { Rect = new ThmPixelRect(100, 50, 80, 40), Description = "second" }],
+  };
+
+  /// <summary>
+  /// The catalog of <see cref="Surfaces"/> with a texture set, from which one material gets its picture.
+  /// </summary>
+  /// <param name="materialKey">Key of the material; added when the catalog lacks it.</param>
+  /// <param name="parameters">Its other parameters.</param>
+  /// <returns>A new catalog.</returns>
+  public static ThmCatalog WithTextureSet(string materialKey, params (string Name, string Value)[] parameters)
+  {
+    ThmCatalog catalog = Surfaces();
+    var materials = new Dictionary<string, ThmMaterial>(catalog.Assets.Materials)
+    {
+      [materialKey] = new() { Params = parameters.Append(("textureSet", TextureSetKey)).ToDictionary(parameter => parameter.Item1, parameter => parameter.Item2) },
+    };
+    return ThmCatalog.Create(catalog.Assets with { Materials = materials, TextureSets = new Dictionary<string, ThmTextureSet> { [TextureSetKey] = TextureSet } }, new ThmDegeneration(), []);
+  }
+
+  /// <summary>
+  /// A number for which the library picks a picture of <see cref="WithTextureSet"/>.
+  /// </summary>
+  /// <param name="catalog">That catalog.</param>
+  /// <param name="materialKey">Key of the material with the set.</param>
+  /// <param name="index">Number of the picture.</param>
+  /// <returns>The smallest such number above 0.</returns>
+  public static int SeedForPicture(ThmCatalog catalog, string materialKey, int index) => Enumerable.Range(1, 1000).First(seed =>
+    MaterialTextureSets.TextureOf(catalog.Assets, catalog.Assets.Materials[materialKey], seed)!.Value.Texture.Rect == TextureSet.Textures[index].Rect);
+
   /// <summary>
   /// A color seed for which the library picks a color of <see cref="WithColorSet"/>.
   /// </summary>
@@ -297,7 +333,7 @@ internal static class TestCatalogs
   public const string WallKey = "test.wall";
 
   /// <summary>
-  /// <see cref="Surfaces"/> with a boundary type, a color set, a theme and degeneration data, each with entries of every sort.
+  /// <see cref="Surfaces"/> with a boundary type, a color set, a texture set, a theme and degeneration data, each with entries of every sort.
   /// </summary>
   /// <returns>A new catalog.</returns>
   public static ThmCatalog Themed()
@@ -311,6 +347,7 @@ internal static class TestCatalogs
         [WallKey] = new() { Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = 0.25f },
       },
       ColorSets = new Dictionary<string, IReadOnlyList<ThmColor>> { [ColorSetKey] = [new ThmColor { Color = FirstColor }, new ThmColor { Color = SecondColor, Weight = 3.0f }] },
+      TextureSets = new Dictionary<string, ThmTextureSet> { [TextureSetKey] = TextureSet },
       Materials = new Dictionary<string, ThmMaterial>(assets.Materials) { [Wood] = assets.Materials[Wood] with { Tags = [EveryTag] } },
       Assets = new Dictionary<string, ThmAsset>(assets.Assets) { [ChairKey] = Entity() with { Tags = [EveryTag] } },
     }, new ThmDegeneration

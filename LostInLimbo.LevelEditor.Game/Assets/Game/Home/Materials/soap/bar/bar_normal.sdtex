@@ -1,0 +1,7 @@
+!Texture
+Id: 190dd44b-1435-4740-aa94-db3a987e095f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/soap/bar/bar_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

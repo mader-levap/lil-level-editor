@@ -83,7 +83,7 @@ public static class ShadeLight
     float settled = set.DepositOpacity * Covered(Reached(strength, set.DepositStart) * set.DepositShare, set.DepositSoftness);
     float lost = Covered(Reached(strength, set.LossStart) * set.LossShare, softness: 0.0f);
 
-    Color3 before = surface, deposit = Linear(set.DepositColor), beneath = Linear(set.BeneathColor);
+    Color3 before = surface, deposit = Linear(set.DepositColor), beneath = Color3.Lerp(Linear(set.BeneathColor), before, set.OwnColor);
     surface = Color3.Max(Color3.Lerp(Color3.Lerp(before * aged, deposit, settled), beneath, lost), new Color3(Darkest));
     // What is brighter than the surface lets no more light through.
     return Color3.Lerp(Color3.Lerp(aged, ShareOf(deposit, before), settled), ShareOf(beneath, before), lost);

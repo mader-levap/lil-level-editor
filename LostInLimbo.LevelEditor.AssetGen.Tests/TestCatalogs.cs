@@ -105,6 +105,30 @@ internal static class TestCatalogs
   }
 
   /// <summary>
+  /// Gives a material a texture set, <c>test.label</c>, with two pictures of 0.5 x 0.25 m in an image of 256 x 128 pixels.
+  /// </summary>
+  /// <param name="data">Data.</param>
+  /// <param name="material">Key of the material.</param>
+  /// <param name="second">Place of the second picture; null for one beside the first.</param>
+  /// <returns>Changed data.</returns>
+  public static ThmAssets WithTextureSet(this ThmAssets data, string material, ThmPixelRect? second = null)
+  {
+    var parameters = new Dictionary<string, string>(data.Materials[material].Params) { ["textureSet"] = "TEST.label" };
+    return data with
+    {
+      TextureSets = new Dictionary<string, ThmTextureSet>
+      {
+        ["test.label"] = new()
+        {
+          Image = new ThmPixelSize(256, 128), Size = new Vector2(0.5f, 0.25f),
+          Textures = [new ThmTexture { Rect = new ThmPixelRect(0, 0, 100, 50), Description = "Lemon" }, new ThmTexture { Rect = second ?? new ThmPixelRect(128, 0, 100, 50), Weight = 3f }],
+        },
+      },
+      Materials = new Dictionary<string, ThmMaterial>(data.Materials) { [material] = data.Materials[material] with { Params = parameters } },
+    };
+  }
+
+  /// <summary>
   /// Data with the material <c>test.wood</c>.
   /// </summary>
   /// <param name="shared">Id of its shared material; null for none.</param>

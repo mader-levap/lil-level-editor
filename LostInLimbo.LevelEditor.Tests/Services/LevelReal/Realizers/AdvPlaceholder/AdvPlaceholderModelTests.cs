@@ -68,8 +68,15 @@ public sealed class AdvPlaceholderModelTests
     /// <inheritdoc />
     public Model? GetModel(string url, IReadOnlyList<bool?> castsShadow) => GetModel(url) is { } model ? ModelShadows.Copy(model, castsShadow) : null;
 
+    /// <summary>The parts of their images that materials were asked for, in order.</summary>
+    public List<TextureArea?> Pictures { get; } = [];
+
     /// <inheritdoc />
-    public Material? GetMaterial(string url, Color tint, WearSet? wear) => Materials.GetValueOrDefault((url, tint, wear));
+    public Material? GetMaterial(string url, Color tint, WearSet? wear, TextureArea? picture)
+    {
+      Pictures.Add(picture);
+      return Materials.GetValueOrDefault((url, tint, wear));
+    }
   }
 
   /// <summary>Adds the test model.</summary>
@@ -148,6 +155,37 @@ public sealed class AdvPlaceholderModelTests
     // Act + Assert
     AssertDrawnAsBefore(TestCatalogs.Surfaces(), map, TestCatalogs.ChairKey);
     Assert.Empty(_warnings);
+  }
+
+  /// <summary>
+  /// The shared material of a slot is asked for the picture that the piece got from a texture set; a set that doesn't exist is reported and the
+  /// material isn't used.
+  /// </summary>
+  [Fact]
+  public void RealizePiece_TextureSet_AsksForThePicture()
+  {
+    // Arrange: A chair whose body has a texture set.
+    const string named = "\"textureSet\":\"test.label\"", url = "Game/AdvPlaceholder/Materials/label/bottle/bottle";
+    LilMap map = EntityPieceReaderTests.BuildMap().Map;
+    AddModel(slots: 2);
+    ThmCatalog catalog = WithModel(TestCatalogs.ChairKey, TestCatalogs.WithTextureSet(TestCatalogs.Wood, ("color", "#FFFFFF"), (ModelLook.MaterialParameter, "label/bottle")));
+    map.Pieces[0].SetSeed = TestCatalogs.SeedForPicture(catalog, TestCatalogs.Wood, 1);
+    _models.Materials[(url, Color.White, null)] = new Material();
+
+    // Act
+    _realizer.RealizePiece(Context(catalog, map), map, 0, map.Pieces[0], TestCatalogs.ChairKey);
+
+    // Assert
+    Assert.Equal([TextureArea.Of(TestCatalogs.TextureSet, TestCatalogs.TextureSet.Textures[1].Rect)], _models.Pictures);
+    Assert.Empty(_warnings);
+
+    // Act: A catalog from a file that names a set it doesn't have. Its flat color needs a graphics device.
+    ThmCatalog broken = TestCatalogs.Broken(catalog, (named, named.Replace("test", "gone")));
+    Assert.ThrowsAny<Exception>(() => _realizer.RealizePiece(Context(broken, map), map, 0, map.Pieces[0], TestCatalogs.ChairKey));
+
+    // Assert: The material wasn't asked for again.
+    Assert.Single(_models.Pictures);
+    Assert.Contains("gone.label", Assert.Single(_warnings));
   }
 
   /// <summary>

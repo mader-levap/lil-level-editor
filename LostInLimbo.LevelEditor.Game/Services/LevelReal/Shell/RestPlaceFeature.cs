@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Runtime.InteropServices;
-using LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering;
@@ -11,7 +10,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 
 /// <summary>
 /// Tells the shader of damaged models (<c>WearModel</c>) where each model rests. Its damage lies at another place on each object, which follows
-/// from where the object is. Without this it would change all the time while something slides, such as a drawer.
+/// from where the object is. Without this it would change all the time while something moves, such as a drawer or a falling cup.
 /// </summary>
 public sealed class RestPlaceFeature : SubRenderFeature
 {
@@ -37,12 +36,12 @@ public sealed class RestPlaceFeature : SubRenderFeature
   }
 
   /// <summary>
-  /// Finds out where a model rests: where it is, or for a part of something that opens, where it is while that is closed.
+  /// Finds out which place decides about the damage of a model: where it was spawned, if that is known (<see cref="RestPlaceComponent"/>).
   /// </summary>
   /// <param name="model">Entity of the model; null when it isn't known.</param>
-  /// <param name="current">Where it is now, in the level.</param>
-  /// <returns>Place in the level. It stays exactly the same while the model moves.</returns>
-  public static Vector3 Of(Entity? model, Vector3 current) => model?.GetParent()?.Get<LeafComponent>()?.ClosedPlaceOf(model) ?? current;
+  /// <param name="current">Where it is now, in the level; the answer for a model that remembers nothing.</param>
+  /// <returns>Place in the level. It stays exactly the same while a model that remembers it moves.</returns>
+  public static Vector3 Of(Entity? model, Vector3 current) => model?.Get<RestPlaceComponent>()?.Place ?? current;
 
   /// <inheritdoc />
   protected override void InitializeCore()

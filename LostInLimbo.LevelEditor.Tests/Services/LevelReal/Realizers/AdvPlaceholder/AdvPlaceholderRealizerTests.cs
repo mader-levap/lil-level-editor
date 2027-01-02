@@ -199,7 +199,7 @@ public sealed class AdvPlaceholderRealizerTests
     public LampPicture? GetLightPicture(string url) => null;
 
     /// <inheritdoc />
-    public Material? GetMaterial(string url, Color tint, WearSet? wear) => null;
+    public Material? GetMaterial(string url, Color tint, WearSet? wear, TextureArea? picture) => null;
   }
 
   /// <summary>
@@ -432,7 +432,7 @@ public sealed class AdvPlaceholderRealizerTests
   /// Pieces with different color seeds are never collected together, so that each keeps its color; that goes for boxes and for stairs.
   /// </summary>
   [Fact]
-  public void RealizePiece_ColorSeed_HasASurfaceOfItsOwn()
+  public void RealizePiece_SetSeed_HasASurfaceOfItsOwn()
   {
     // Arrange: Straight stairs, which have steps and edges, and the same as a box.
     ThmCatalog catalog = TestCatalogs.WithColorSet(TestCatalogs.Wood);
@@ -446,7 +446,7 @@ public sealed class AdvPlaceholderRealizerTests
       // Act: The same piece without a seed and with two seeds.
       foreach (int seed in new[] { 0, 7, -7 })
       {
-        map.Pieces[0].ColorSeed = seed;
+        map.Pieces[0].SetSeed = seed;
         Assert.Equal(PieceRealization.Drawn("feature"), _realizer.RealizePiece(context, map, 0, map.Pieces[0], TestCatalogs.StairsKey));
       }
 

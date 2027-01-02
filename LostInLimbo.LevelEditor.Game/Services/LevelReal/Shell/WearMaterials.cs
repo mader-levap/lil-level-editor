@@ -94,6 +94,7 @@ public sealed class WearMaterials(GraphicsDevice graphicsDevice, ContentManager 
         parameters.Set(WearSurfaceKeys.WearColor, images.Color);
         parameters.Set(WearSurfaceKeys.WearNormal, images.Normal);
         parameters.Set(WearSurfaceKeys.WearLoss, LossOf(natural, scale));
+        parameters.Set(WearSurfaceKeys.WearOwnColor, natural.OwnColor);
         parameters.Set(WearSurfaceKeys.WearDeposit, DepositOf(natural));
         parameters.Set(WearSurfaceKeys.WearDepositLook, Linear(natural.DepositColor, natural.DepositRoughness));
         parameters.Set(WearSurfaceKeys.WearAge, Linear(natural.AgeTint, natural.AgeRoughness));

@@ -48,16 +48,26 @@ def prepare(brief):
     for material in bpy.data.materials:
         material.diffuse_color = colors.get(material.name, guides["parse_color"](None))
     tints = {slot["name"]: slot["color"] for slot in brief["slots"]}
-    repeats = {slot["name"]: slot["numbers"].get("repeat") or 1 for slot in brief["slots"]}
+    places = {slot["name"]: place_in_image(slot) for slot in brief["slots"]}
     for entry in brief["images"]:
         material = bpy.data.materials.get(entry["slot"])
         if material is not None:
-            show_image(material, entry["file"], tints[entry["slot"]] if entry["isTinted"] else None, repeats[entry["slot"]])
+            show_image(material, entry["file"], tints[entry["slot"]] if entry["isTinted"] else None, places[entry["slot"]])
 
 
-def show_image(material, path, tint, repeat):
-    """Gives a material a texture, multiplied with a color "#RRGGBB" if there is one. repeat = how many meters it covers. Workbench ignores nodes that scale
-    it, so the texture coordinates are scaled instead: the model is only shown, never saved."""
+def place_in_image(slot):
+    """Scale and offset from texture coordinates, in meters, to those in the image of a slot. Of a texture set, the first picture is shown."""
+    pictures = slot.get("textureSet")
+    if not pictures or not pictures["textures"]:
+        return (1 / (slot["numbers"].get("repeat") or 1),) * 2, (0, 0)
+    first, wide, high = pictures["textures"][0], pictures["imageWidth"], pictures["imageHeight"]
+    scale = first["width"] / wide / pictures["width"], first["height"] / high / pictures["height"]
+    return scale, (first["left"] / wide, 1 - (first["top"] + first["height"]) / high)  # The image is counted from above, Blender from below.
+
+
+def show_image(material, path, tint, place):
+    """Gives a material a texture, multiplied with a color "#RRGGBB" if there is one. place = scale and offset from texture coordinates
+    to those in the image. Workbench ignores nodes that do that, so the texture coordinates are changed instead: the model is only shown, never saved."""
     image = bpy.data.images.load(path)
     if tint is not None:
         pixels = numpy.empty(len(image.pixels), dtype=numpy.float32)
@@ -71,12 +81,14 @@ def show_image(material, path, tint, repeat):
     node = material.node_tree.nodes.new("ShaderNodeTexImage")
     node.image = image
     material.node_tree.nodes.active = node  # Workbench draws the texture of the active node.
-    if repeat != 1:
+    scale, offset = place
+    if place != ((1, 1), (0, 0)):
         for mesh in bpy.data.meshes:
             for polygon in mesh.polygons if mesh.uv_layers.active else ():
                 if mesh.materials[polygon.material_index] == material:
                     for corner in polygon.loop_indices:
-                        mesh.uv_layers.active.data[corner].uv /= repeat
+                        uv = mesh.uv_layers.active.data[corner].uv
+                        uv[0], uv[1] = uv[0] * scale[0] + offset[0], uv[1] * scale[1] + offset[1]
 
 
 def corners():

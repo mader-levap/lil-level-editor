@@ -159,6 +159,49 @@ public class AssetCatalogTests
     else Assert.Contains(problem, Assert.Single(catalog.Problems).Message);
   }
 
+  /// <summary>A material with a texture set needs the image of a shared material, and no size for it.</summary>
+  /// <param name="shared">Id of its shared material; null for none.</param>
+  /// <param name="repeat">Value of the parameter; null for none.</param>
+  /// <param name="problem">Part of the only problem; null for none.</param>
+  [Theory]
+  [InlineData("paper/label", null, null)]
+  [InlineData(null, null, "but no \"material\" with the image")]
+  [InlineData("paper/label", "0.25", "so \"repeat\" makes no sense")]
+  public void MaterialWithATextureSet_NeedsItsImage(string? shared, string? repeat, string? problem)
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(shared, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).WithTextureSet("test.wood");
+    if (repeat != null) data = data.With((MaterialNumbers.RepeatParameter, repeat));
+
+    // Act
+    IReadOnlyList<CatalogProblem> problems = new AssetCatalog(TestCatalogs.Theme, data).Problems;
+
+    // Assert
+    if (problem == null) Assert.Empty(problems);
+    else Assert.Contains(problem, Assert.Single(problems).Message);
+  }
+
+  /// <summary>Pictures in one image must not overlap, or a thing would show a part of another one. The same place twice is meant.</summary>
+  /// <param name="left">First column of the second picture; the first one has columns 0 to 99 and rows 0 to 49.</param>
+  /// <param name="top">Its first row.</param>
+  /// <param name="isRight">Whether nothing is said.</param>
+  [Theory]
+  [InlineData(100, 0, true)]
+  [InlineData(0, 50, true)]
+  [InlineData(99, 49, false)]
+  [InlineData(1, 0, false)]
+  [InlineData(0, 0, true)]
+  public void PicturesThatOverlap_AreTold(int left, int top, bool isRight)
+  {
+    // Act
+    IReadOnlyList<CatalogProblem> problems = new AssetCatalog(TestCatalogs.Theme,
+      TestCatalogs.Data("paper/label").WithTextureSet("test.wood", new ThmPixelRect(left, top, 100, 50))).Problems;
+
+    // Assert
+    if (isRight) Assert.Empty(problems);
+    else Assert.Contains("picture 1 overlaps picture 0", Assert.Single(problems).Message);
+  }
+
   /// <summary>Frost has to be a number from 0 to 1, and only makes sense for something transparent.</summary>
   /// <param name="opacity">Opacity; null for none.</param>
   /// <param name="frost">Frost.</param>

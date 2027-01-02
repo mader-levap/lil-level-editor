@@ -30,9 +30,12 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 /// <param name="LetsLightThrough">Whether a lamp shines through it (<see cref="MaterialTransmission"/>).</param>
 /// <param name="Pattern">Pattern of the wall whose finish it takes, to be tinted with <paramref name="Color"/>; null for a material of models.</param>
 /// <param name="PatternProblem">What is wrong with the pattern of that finish, for the log; null when nothing is.</param>
+/// <param name="Picture">Part of the images of the shared material that it shows, when its catalog's material has a texture set; null for all of them.</param>
+/// <param name="PictureProblem">What is wrong with the texture set, for the log; null when nothing is. Such a slot is drawn in the color for errors.</param>
 public sealed record ModelSlotLook(string? SharedUrl, bool MayBeOwn, EnMaterialKind FlatKind, Color Color, WearSet? Wear, string? WearProblem,
                                    float? Opacity = null, string? OpacityProblem = null, bool? CastsShadow = null, string? ShadowProblem = null,
-                                   bool LetsLightThrough = false, SurfacePattern? Pattern = null, string? PatternProblem = null);
+                                   bool LetsLightThrough = false, SurfacePattern? Pattern = null, string? PatternProblem = null,
+                                   TextureArea? Picture = null, string? PictureProblem = null);
 
 /// <summary>
 /// How the model of a piece is drawn. Engine-free: the model itself isn't looked at.
@@ -111,16 +114,20 @@ public sealed record ModelLook(string Url, IReadOnlyList<ModelSlotLook> Slots, P
         return false;
       }
       // The model's own material was made for the material that the asset itself names, not for that of a variant or the piece. It isn't
-      // tinted, so it can't show a color of a set.
-      bool mayBeOwn = slot.From == EnThmMaterialSource.Fixed && slot.Material == key && (material == null || MaterialColorSets.SetOf(material) == null);
+      // tinted, so it can't show a color of a set, nor a picture of one.
+      bool mayBeOwn = slot.From == EnThmMaterialSource.Fixed && slot.Material == key
+        && (material == null || (MaterialColorSets.SetOf(material) == null && MaterialTextureSets.SetOf(material) == null));
+      (TextureArea? picture, string? pictureProblem) = MaterialPictures.Of(catalog, key, piece.SetSeed);
+      Color color = pictureProblem == null ? MaterialColors.Of(catalog, key, piece.SetSeed) : LevelRealColors.Error;
+      if (pictureProblem != null) sharedUrl = null; // all pictures at once would be no better
       (WearSet? wear, string? wearProblem) = WearSets.Of(catalog, key);
       (float? opacity, string? opacityProblem) = MaterialOpacity.Of(catalog, key);
       if (OpeningPieceReader.IsGlass(asset, slot)) opacity ??= MaterialOpacity.Default;
       EnMaterialKind flatKind = givesLight ? EnMaterialKind.Emissive : opacity != null ? EnMaterialKind.Glass : EnMaterialKind.Standard;
       (bool? castsShadow, string? shadowProblem) = MaterialShadow.Of(catalog, key);
       if (givesLight) castsShadow ??= false;
-      slots.Add(new ModelSlotLook(sharedUrl, mayBeOwn, flatKind, MaterialColors.Of(catalog, key, piece.ColorSeed), wear, wearProblem, opacity, opacityProblem, castsShadow, shadowProblem,
-                                  MaterialTransmission.LetsLightThrough(catalog, key)));
+      slots.Add(new ModelSlotLook(sharedUrl, mayBeOwn, flatKind, color, wear, wearProblem, opacity, opacityProblem, castsShadow, shadowProblem,
+                                  MaterialTransmission.LetsLightThrough(catalog, key), Picture: picture, PictureProblem: pictureProblem));
     }
 
     look = new ModelLook(url, slots, box);

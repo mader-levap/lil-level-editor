@@ -1,0 +1,21 @@
+!Model
+Id: 434a7829-6404-478e-aff9-a0edc0e64ae4
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/detergent/detergent.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    5b6dc75e591318d0eeaec840be373bc8:
+        Name: body
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    aa6cd15bd772d259bdea7395591ef864:
+        Name: label
+        MaterialInstance:
+            Material: f7f1edaf-2729-4e60-b903-c8fa9244a71e:Game/Home/Materials/label/household/household
+    f20fc4aad5ff0ad2b68fb63ca6f5d23b:
+        Name: cap
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+Modifiers: {}

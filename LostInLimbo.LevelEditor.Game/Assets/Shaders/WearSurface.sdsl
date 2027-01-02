@@ -39,6 +39,9 @@ shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
         stage float4 WearLoss = float4(1.0f, 0.0f, 0.0f, 1.0f);
         stage float4 CorruptionLoss = float4(1.0f, 0.0f, 0.0f, 1.0f);
 
+        // How much of what wear lays bare has the color of the surface itself, 0 to 1. At 0 it has only that of the image.
+        stage float WearOwnColor = 0.0f;
+
         // What settles on the surface: strength at which it starts, share covered at 1, softness of its edge, opacity.
         stage float4 WearDeposit = float4(0.0f, 0.0f, 0.2f, 0.0f);
         stage float4 CorruptionDeposit = float4(0.0f, 0.0f, 0.2f, 0.0f);
@@ -58,9 +61,6 @@ shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
         AddressU = Wrap;
         AddressV = Wrap;
     };
-
-    // Pixels along each side of the images of a set.
-    static const float ImageSize = 1024.0f;
 
     // Steepest relief at the edge of what is lost: 45 degrees.
     static const float SteepestEdge = 1.0f;
@@ -125,6 +125,14 @@ shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
         return amount;
     }
 
+    // Pixels along each side of the images of a set; all three have the same.
+    float SizeOf(Texture2D mask)
+    {
+        float width, height, levels;
+        mask.GetDimensions(0, width, height, levels);
+        return width;
+    }
+
     // Shift of the images (in repeats) for one way to lay them.
     float2 ShiftOf(float way)
     {
@@ -180,7 +188,7 @@ shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
         return order;
     }
 
-    void Damage(Texture2D mask, Texture2D color, Texture2D normal, float amount, float4 loss, float4 deposit, float4 depositLook, float4 age, float2 place,
+    void Damage(Texture2D mask, Texture2D color, Texture2D normal, float amount, float4 loss, float ownColor, float4 deposit, float4 depositLook, float4 age, float2 place,
                 float2 stepX, float2 stepY, float3x3 frame, float2 marks, float2 laying)
     {
         float2 at = place / loss.x + ShiftOf(laying.x);
@@ -199,6 +207,8 @@ shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
             colorBeneath = lerp(colorBeneath, color.SampleGrad(WearSampler, other, stepX, stepY).rgb, next);
         }
 
+        colorBeneath = lerp(colorBeneath, streams.matDiffuse.rgb, ownColor);
+
         // The surface itself. The color of bare metal is that of its reflection.
         float3 aged = lerp(1.0f, age.rgb, saturate(amount) * (0.5f + 0.5f * order.g));
         streams.matDiffuse.rgb *= aged;
@@ -216,12 +226,13 @@ shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
         // What is lost, first at edges. Far away, one pixel covers many of the image, so the change gets softer.
         float reached = Reached(amount, loss.z);
         float level = reached * (loss.w + 0.45f * marks.x);
-        float detail = max(length(stepX), length(stepY)) * ImageSize;
+        float size = SizeOf(mask);
+        float detail = max(length(stepX), length(stepY)) * size;
         float softness = 0.02f + 0.05f * saturate(log2(max(detail, 1.0f)) / 4.0f);
         float lost = Covered(order.r, level, softness);
 
         // Its edge moves, so its relief can't be in an image.
-        float texel = 1.0f / ImageSize;
+        float texel = 1.0f / size;
         float right = Covered(OrderAt(mask, at + float2(texel, 0.0f), other + float2(texel, 0.0f), next, stepX, stepY), level, softness);
         float up = Covered(OrderAt(mask, at - float2(0.0f, texel), other - float2(0.0f, texel), next, stepX, stepY), level, softness);
         float2 slope = clamp(float2(right - lost, up - lost) * loss.y / (texel * loss.x), -SteepestEdge, SteepestEdge);
@@ -245,12 +256,12 @@ shader WearSurface : IMaterialSurfacePixel, PositionStream4, NormalStream
         float2 place = WearPlace(stepX, stepY, frame);
         [branch]
         if (amount.x > 0.0f)
-            Damage(WearMask, WearColor, WearNormal, amount.x, WearLoss, WearDeposit, WearDepositLook, WearAge, place, stepX, stepY, frame, marks, laying);
+            Damage(WearMask, WearColor, WearNormal, amount.x, WearLoss, WearOwnColor, WearDeposit, WearDepositLook, WearAge, place, stepX, stepY, frame, marks, laying);
 
         place = CorruptionPlace(stepX, stepY, frame);
         [branch]
         if (amount.y > 0.0f)
-            Damage(CorruptionMask, CorruptionColor, CorruptionNormal, amount.y, CorruptionLoss, CorruptionDeposit, CorruptionDepositLook, CorruptionAge,
+            Damage(CorruptionMask, CorruptionColor, CorruptionNormal, amount.y, CorruptionLoss, 0.0f, CorruptionDeposit, CorruptionDepositLook, CorruptionAge,
                    place, stepX, stepY, frame, 0.0f, laying);
     }
 };

@@ -39,6 +39,7 @@ public interface ILevelModels
   /// <param name="url">URL of the material. Its diffuse color is a plain color, or a texture times one.</param>
   /// <param name="tint">The color (sRGB) that takes the place of the plain one.</param>
   /// <param name="wear">How it wears out; null when it can only be corrupted.</param>
+  /// <param name="picture">Part of its images that it shows, in place of the scale and offset that the material itself has; null to keep those.</param>
   /// <returns>Shared copy, do not change its parameters; null when there is no such asset.</returns>
-  Material? GetMaterial(string url, Color tint, WearSet? wear);
+  Material? GetMaterial(string url, Color tint, WearSet? wear, TextureArea? picture);
 }

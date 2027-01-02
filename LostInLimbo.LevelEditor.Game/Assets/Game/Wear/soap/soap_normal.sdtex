@@ -1,0 +1,7 @@
+!Texture
+Id: a24ca655-1777-4219-8205-172c420e8918
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/soap/soap_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

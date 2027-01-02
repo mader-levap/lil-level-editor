@@ -138,6 +138,29 @@ public class BriefBuilderTests
   }
 
   /// <summary>
+  /// A material with a texture set tells its image and all pictures, for people and for scripts. It needs a shared material.
+  /// </summary>
+  [Fact]
+  public void TextureSet_IsListed_AndNeedsASharedMaterial()
+  {
+    // Arrange: The same material in two slots of looks: the asset's own, and one that replaces it.
+    ThmAssets data = TestCatalogs.Data("paper/label", (TestCatalogs.Chair, TestCatalogs.ChairAsset("seat"))).WithTextureSet("test.wood");
+
+    // Act
+    AssetBrief brief = new AssetCatalog(TestCatalogs.Theme, data).Brief(TestCatalogs.Chair);
+    using JsonDocument json = JsonDocument.Parse(BriefJson.Write(brief));
+
+    // Assert
+    BriefSlot slot = Assert.Single(brief.Slots);
+    Assert.True(slot.NeedsShared);
+    Assert.Equal((256, 128, 0.5f, 0.25f), (slot.TextureSet!.ImageWidth, slot.TextureSet.ImageHeight, slot.TextureSet.Width, slot.TextureSet.Height));
+    Assert.Equal([new BriefTexture(0, 0, 100, 50, 1f, "Lemon"), new BriefTexture(128, 0, 100, 50, 3f, null)], slot.TextureSet.Textures);
+    Assert.Equal(200.0, slot.TextureSet.PixelsPerMeter!.Value, 3);
+    Assert.Contains(BriefText.Lines(brief), line => line.Contains("0.5 x 0.25 m") && line.Contains("256 x 128 pixels (100 x 50 at 0, 0 weight 1: Lemon; 100 x 50 at 128, 0 weight 3)"));
+    Assert.Equal(128, json.RootElement.GetProperty("slots")[0].GetProperty("textureSet").GetProperty("textures")[1].GetProperty("left").GetInt32());
+  }
+
+  /// <summary>
   /// A material with a color set tells all colors with their weights. Scripts get the first one. It needs a shared material even if only this
   /// model uses it, because the editor doesn't tint a model's own.
   /// </summary>

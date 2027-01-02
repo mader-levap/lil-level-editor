@@ -86,7 +86,7 @@ Only files that themes share begin with `_`, so every other file is a theme. Any
 | File | What is in it |
 |---|---|
 | `_assets.json` | `catalogVersion`, `id` and `description` |
-| `_assets-helpers.json` | `meta`, `boundaryTypes` and `colorSets` |
+| `_assets-helpers.json` | `meta`, `boundaryTypes`, `colorSets` and `textureSets` |
 | `_assets-common.json` | Materials and assets for many themes: markers and basic materials, such as glass, chrome and ceramic. Their keys begin with `shared.`, those of graph markers with `debug.` |
 | `_assets-home.json` | Materials and assets of the theme `home` |
 
@@ -192,7 +192,7 @@ For user interface we use **Gum**. It is open-source (MIT) game UI: WYSIWYG tool
   - To change one, replace its PNG (square, side a power of two, seamless), build and restart. The command `check` of the asset tool finds missing ones. A pattern without an asset gets the flat colour and a warning in the log.
   - Each pattern `X.png` has further images of the same size for its surface: `X_N.png` (normal map), `X_R.png` (roughness), `X_AO.png` (ambient occlusion) and `X_S.png` (strength of reflection, 0 to 1 for 0 to 8 %). `X_M.png` (metalness) is optional; only the ladder's patterns have one. If one has no asset, only its effect is missing.
   - **Normal maps have green pointing up**, as Blender exports them (also called OpenGL). Maps for DirectX or Unreal need their green channel inverted first.
-  - Which pattern a material has is said by the material itself, in its `Params` in the theme catalog: `pattern` is the name of the pattern, `patternSize` (optional) the length of one repeat in metres, 0.05 to 16. `color` is its colour, or the name of a colour set of the catalog (`colorSets`), from which the level picks one for each room or thing; not for walls and floors. For example `"params": { "color": "#966941", "pattern": "wood.floor" }`.
+  - Which pattern a material has is said by the material itself, in its `Params` in the theme catalog: `pattern` is the name of the pattern, `patternSize` (optional) the length of one repeat in metres, 0.05 to 16. `color` is its colour, or the name of a colour set of the catalog (`colorSets`), from which the level picks one for each room or thing; not for walls and floors. `textureSet` names a texture set of the catalog (`textureSets`) in the same way: pictures in one image, such as labels, of which the level shows one; only for models. For example `"params": { "color": "#966941", "pattern": "wood.floor" }`.
     - The names are `plain`, `wallpaper`, `ceiling`, `roof`, `facade`, `fundament`, `concrete`, `steel.painted` (worn paint), `metal.smooth` (even paint), `wood.floor`, `wood` and `wood.painted`. The last two are for boards, like the parts of doors and windows: their grain follows the longer side of each rectangle, so they don't suit walls and floors.
     - Made for Home, with at least 1024 pixels per meter: `tile.small` (10 cm), `tile.large` (60 × 30 cm), `tile.mosaic` (2.5 cm, blue), `tile.soviet` (15 cm, beige), `tile.floor` (30 cm), `tile.checker` (20 cm, black and white), `lino.marbled`, `lino.speckled`, `lino.parquet` (printed squares), `plaster.textured` and `paint`.
     - `tile.mosaic`, `tile.soviet`, `tile.checker` and `lino.parquet` have colours of their own (`HasOwnColors`): no single tint can give light joints between blue tiles. They aren't tinted, and `color` of the material should be their average, because the simple realizer shows only that.

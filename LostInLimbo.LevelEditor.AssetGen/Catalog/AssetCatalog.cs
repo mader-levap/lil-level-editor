@@ -28,7 +28,10 @@ public sealed class AssetCatalog
   /// <summary>All materials; upper and lower case make no difference.</summary>
   private readonly Dictionary<string, ThmMaterial> _materials;
 
-  /// <summary>The same assets and materials, and the color sets, whose keys may be written in any case too.</summary>
+  /// <summary>Name of the file with each texture set.</summary>
+  private readonly Dictionary<string, string> _textureSetFiles = new(StringComparer.OrdinalIgnoreCase);
+
+  /// <summary>The same assets and materials, and the color and texture sets, whose keys may be written in any case too.</summary>
   private readonly ThmAssets _data;
 
   /// <summary>What holds for all assets; null when nobody wrote it.</summary>
@@ -61,6 +64,7 @@ public sealed class AssetCatalog
     {
       foreach (string key in assets.Assets.Keys) _assetFiles[key] = file;
       foreach (string key in assets.Materials.Keys) _materialFiles[key] = file;
+      foreach (string key in assets.TextureSets.Keys) _textureSetFiles[key] = file;
     }
     try
     {
@@ -69,6 +73,7 @@ public sealed class AssetCatalog
       _data = data with
       {
         Assets = _assets, Materials = _materials, ColorSets = new Dictionary<string, IReadOnlyList<ThmColor>>(data.ColorSets, StringComparer.OrdinalIgnoreCase),
+        TextureSets = new Dictionary<string, ThmTextureSet>(data.TextureSets, StringComparer.OrdinalIgnoreCase),
       };
     }
     catch (ArgumentException exception)
@@ -77,7 +82,7 @@ public sealed class AssetCatalog
     }
     (Models, IReadOnlyList<CatalogProblem> problems) = FindModels();
     SharedMaterials = FindSharedMaterials();
-    Problems = [.. problems, .. FindWrongNumbers()];
+    Problems = [.. problems, .. FindWrongNumbers(), .. FindWrongTextureSets()];
     Wears =
     [
       .. _materials.Select(entry => (entry.Key, Name: Wear(entry.Value))).Where(entry => entry.Name != null)
@@ -101,7 +106,7 @@ public sealed class AssetCatalog
   /// <summary>Ways to wear out that materials name, sorted, with the keys of those materials.</summary>
   public IReadOnlyList<(string Name, IReadOnlyList<string> Keys)> Wears { get; }
 
-  /// <summary>Models and materials that aren't written like ids, and wrong numbers of materials.</summary>
+  /// <summary>Models and materials that aren't written like ids, wrong numbers of materials, and texture sets that can't be drawn.</summary>
   public IReadOnlyList<CatalogProblem> Problems { get; }
 
   /// <summary>Name of the file with an asset.</summary>
@@ -212,6 +217,39 @@ public sealed class AssetCatalog
       if (keys.Select(key => MaterialNumbers.Read(_materials[key]).Numbers).Distinct().Count() > 1)
         yield return new CatalogProblem(FileOfMaterial(keys[0]), $"{string.Join(", ", keys)} name the same material \"{location.Id}\", but have different numbers for {MaterialNumbers.OpacityParameter}, {MaterialNumbers.RoughnessParameter}, {MaterialNumbers.FrostParameter}, {MaterialNumbers.GlowParameter}, {MaterialNumbers.MetalParameter} or {MaterialNumbers.RepeatParameter}.");
   }
+
+  /// <summary>
+  /// Finds materials with a texture set that the editor can't draw as meant, and pictures that overlap in their image. Whether each set makes
+  /// sense by itself is checked by the library.
+  /// </summary>
+  /// <returns>Problems.</returns>
+  private IEnumerable<CatalogProblem> FindWrongTextureSets()
+  {
+    var users = _materials.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => (entry.Key, Set: MaterialTextureSets.SetOf(entry.Value), Shared: Shared(entry.Value)))
+      .Where(user => user.Set != null).ToList();
+    foreach ((string key, string? set, string? shared) in users)
+    {
+      if (shared == null) yield return new CatalogProblem(FileOfMaterial(key), $"materials/{key}: it has the texture set \"{set}\", but no \"{SharedMaterialParameter}\" with the image.");
+      if (MaterialNumbers.Read(_materials[key]).Numbers.Repeat != null)
+        yield return new CatalogProblem(FileOfMaterial(key), $"materials/{key}: it has the texture set \"{set}\", which says how large its pictures are, so \"{MaterialNumbers.RepeatParameter}\" makes no sense.");
+    }
+
+    // Sets may share an image. A part that is the same in both is meant.
+    foreach (var image in users.Where(user => user.Shared != null).GroupBy(user => user.Shared!, user => user.Set!, StringComparer.Ordinal))
+    {
+      var pictures = image.Distinct(StringComparer.OrdinalIgnoreCase)
+        .SelectMany(set => (_data.TextureSets.GetValueOrDefault(set)?.Textures ?? []).Select((texture, index) => (Set: set, Index: index, texture.Rect))).ToList();
+      for (int first = 0; first < pictures.Count; first++)
+        for (int second = first + 1; second < pictures.Count; second++)
+          if (pictures[first].Rect != pictures[second].Rect && Overlap(pictures[first].Rect, pictures[second].Rect))
+            yield return new CatalogProblem(_textureSetFiles.GetValueOrDefault(pictures[second].Set, AssetsParts.MainFile),
+              $"textureSets/{pictures[second].Set}: picture {pictures[second].Index} overlaps picture {pictures[first].Index} of {pictures[first].Set} in the image of \"{image.Key}\".");
+    }
+  }
+
+  /// <summary>Whether two places in an image have pixels in common.</summary>
+  private static bool Overlap(ThmPixelRect first, ThmPixelRect second) => first.Left < second.Left + second.Width && second.Left < first.Left + first.Width
+    && first.Top < second.Top + second.Height && second.Top < first.Top + first.Height;
 
   /// <summary>
   /// Groups the assets by their model.

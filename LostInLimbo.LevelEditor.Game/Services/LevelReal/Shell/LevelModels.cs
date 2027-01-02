@@ -40,8 +40,11 @@ public sealed class LevelModels(ContentManager content, WearMaterials wear) : IL
   /// <summary>Requested materials by URL, as they were loaded; null for one that doesn't exist.</summary>
   private readonly Dictionary<string, Material?> _materials = [];
 
-  /// <summary>Copies of materials by URL, color and wear.</summary>
-  private readonly Dictionary<(string Url, Color Tint, WearSet? Wear), Material> _tinted = [];
+  /// <summary>Names with which Stride begins the parameters for the scale and the offset of a material's images; each image has one of both.</summary>
+  private const string TextureScale = "Material.TextureScale", TextureOffset = "Material.TextureOffset";
+
+  /// <summary>Copies of materials by URL, color, wear and the part of their images they show.</summary>
+  private readonly Dictionary<(string Url, Color Tint, WearSet? Wear, TextureArea? Picture), Material> _tinted = [];
 
   /// <summary>Whether the content manager can read the pixels of textures.</summary>
   private bool _readsPixels;
@@ -77,15 +80,16 @@ public sealed class LevelModels(ContentManager content, WearMaterials wear) : IL
 
   /// <inheritdoc />
   /// <exception cref="ObjectDisposedException">This was disposed.</exception>
-  public Material? GetMaterial(string url, Color tint, WearSet? wear)
+  public Material? GetMaterial(string url, Color tint, WearSet? wear, TextureArea? picture)
   {
     if (Load(_materials, url) is not { } material) return null;
-    if (_tinted.TryGetValue((url, tint, wear), out Material? copy)) return copy;
+    if (_tinted.TryGetValue((url, tint, wear, picture), out Material? copy)) return copy;
     copy = Tint(material, tint);
+    if (picture is { } area && !TryShow(copy, area)) Log.Warning($"The material {url} can't show a part of its images: it has none, or they are not scaled by parameters.");
     // Glass can only wear out, not be corrupted. What glows can be corrupted also when it is transparent, but not without a way to wear out, which all of these have so far.
     // A material without the feature for wear has no use for these parameters; the asset tool reports it.
     if (wear != null || !copy.Passes.Any(pass => pass.HasTransparency)) _wear.Add(copy, wear, isWorldTiled: false);
-    return _tinted[(url, tint, wear)] = copy;
+    return _tinted[(url, tint, wear, picture)] = copy;
   }
 
   /// <summary>
@@ -155,6 +159,27 @@ public sealed class LevelModels(ContentManager content, WearMaterials wear) : IL
     ObjectDisposedException.ThrowIf(_disposed, this);
     if (!loaded.TryGetValue(url, out T? asset)) loaded[url] = asset = _content.Exists(url) ? _content.Load<T>(url) : null;
     return asset;
+  }
+
+  /// <summary>
+  /// Makes all images of a material show one part of them. The images of its damage are not meant: they have parameters of their own.
+  /// </summary>
+  /// <param name="material">A copy of a material, without damage so far.</param>
+  /// <param name="area">The part.</param>
+  /// <returns>False when nothing changed.</returns>
+  private static bool TryShow(Material material, TextureArea area)
+  {
+    bool isChanged = false;
+    foreach (MaterialPass pass in material.Passes)
+      foreach (ParameterKeyInfo info in pass.Parameters.ParameterKeyInfos.ToArray())
+      {
+        if (info.Key is not ValueParameterKey<Vector2> key) continue;
+        if (key.Name.StartsWith(TextureScale, StringComparison.Ordinal)) pass.Parameters.Set(key, area.Scale);
+        else if (key.Name.StartsWith(TextureOffset, StringComparison.Ordinal)) pass.Parameters.Set(key, area.Offset);
+        else continue;
+        isChanged = true;
+      }
+    return isChanged;
   }
 
   /// <summary>

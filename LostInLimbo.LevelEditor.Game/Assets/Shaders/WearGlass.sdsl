@@ -93,7 +93,7 @@ shader WearGlass : WearModel, SeeThroughShadow
             streams.matGlossiness = saturate(streams.matGlossiness - WearAge.a * amount);
 
             // Scratches are in the glass, so dirt lies on them. Far away, one pixel covers many of the image, so the change gets softer.
-            float detail = max(length(stepX), length(stepY)) * ImageSize;
+            float detail = max(length(stepX), length(stepY)) * SizeOf(WearMask);
             float softness = 0.02f + 0.05f * saturate(log2(max(detail, 1.0f)) / 4.0f);
             float lost = Covered(order.r, Reached(amount, WearLoss.z) * WearLoss.w, softness);
             streams.matNormal = lerp(streams.matNormal, mul(relief, frame), lost);

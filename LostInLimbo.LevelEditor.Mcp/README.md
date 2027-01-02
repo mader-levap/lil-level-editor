@@ -58,7 +58,7 @@ General hints for the client are in `Inspect/ServerGuide.cs`; the server sends t
 | `portals`       | Portal id         |                                                                                                            |
 | `entities`      | Entity id         | Key of the entity type resolved, which is also the asset's (a reservation has none).                       |
 | `objectLinks`   | Link id           |                                                                                                            |
-| `pieces`        | List index + 1    | Asset key and materials 0 to 2 resolved. `colors`: what it got from color sets of the catalog, by slot.     |
+| `pieces`        | List index + 1    | Asset key and materials 0 to 2 resolved. `colors` and `textures`: what it got from color and texture sets of the catalog, by slot. |
 | `strings`       | String id (index) | The map's string table.                                                                                    |
 | `boundaryTypes` | Table index       | Key resolved.                                                                                              |
 | `finishes`      | Table index       | Key resolved, which is the material's.                                                                     |
@@ -72,7 +72,7 @@ Kinds may also be written with hyphens or underscores, case ignored (`boundary-t
 
 | Path                                                        | Entry                                       |
 |-------------------------------------------------------------|---------------------------------------------|
-| `assets/<key>`, `materials/<key>`, `boundaryTypes/<key>`, `colorSets/<key>` | Entry of a shared table.    |
+| `assets/<key>`, `materials/<key>`, `boundaryTypes/<key>`, `colorSets/<key>`, `textureSets/<key>` | Entry of a shared table.    |
 | `<theme>`                                                   | Whole theme.                                |
 | `<theme>/zones/<key>`, `<theme>/subthemes/<key>`            | Part of a theme.                            |
 | `<theme>/knobs/<knob>/<value>`                              | Value of a knob.                            |

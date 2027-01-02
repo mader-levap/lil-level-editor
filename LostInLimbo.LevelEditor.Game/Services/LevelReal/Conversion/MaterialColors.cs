@@ -31,8 +31,8 @@ public static class MaterialColors
   /// </summary>
   /// <param name="catalog">Catalog of the drawn world; null for one without materials.</param>
   /// <param name="materialKey">Material key; empty for none.</param>
-  /// <param name="colorSeed">
-  /// <see cref="LevelGen.Data.Result.Map.LilPiece.ColorSeed"/> of the piece, which picks the color when the material has a color set; 0, for what
+  /// <param name="setSeed">
+  /// <see cref="LostInLimbo.LevelGen.Data.Result.Map.LilPiece.SetSeed"/> of the piece, which picks the color when the material has a color set; 0, for what
   /// belongs to no piece, gives the first one.
   /// </param>
   /// <returns>
@@ -40,14 +40,14 @@ public static class MaterialColors
   /// material or color set, and for a color that is none.
   /// </returns>
   /// <exception cref="ArgumentNullException"><paramref name="materialKey"/> is null.</exception>
-  public static Color Of(ThmCatalog? catalog, string materialKey, int colorSeed = 0)
+  public static Color Of(ThmCatalog? catalog, string materialKey, int setSeed = 0)
   {
     ArgumentNullException.ThrowIfNull(materialKey);
     if (materialKey.Length == 0) return None;
 
     if (catalog == null || !catalog.Assets.Materials.TryGetValue(materialKey, out ThmMaterial? material)) return LevelRealColors.Error;
     if (!material.Params.ContainsKey(ColorParameter)) return None;
-    return TryParse(MaterialColorSets.ColorOf(catalog.Assets, material, colorSeed), out Color color) ? color : LevelRealColors.Error;
+    return TryParse(MaterialColorSets.ColorOf(catalog.Assets, material, setSeed), out Color color) ? color : LevelRealColors.Error;
   }
 
   /// <summary>

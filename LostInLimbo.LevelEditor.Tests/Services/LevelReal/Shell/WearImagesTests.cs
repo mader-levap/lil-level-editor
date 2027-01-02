@@ -19,22 +19,22 @@ public sealed class WearImagesTests
   private static LevelImage Read(string name, string image) => LevelImage.Read(WearTextures.FileOf(WearSets.All.Single(set => set.Name == name), image));
 
   /// <summary>
-  /// Every set has its three images, all of the same size: the shader reckons with one.
+  /// Every set has its three images, all square and of the same size: the shader asks only the mask for it. Sets that only small things have may be smaller.
   /// </summary>
   /// <param name="name">Name of the set.</param>
   [Theory]
   [MemberData(nameof(Sets))]
-  public void Images_HaveSizeOfShader(string name)
+  public void Images_HaveSameSize(string name)
   {
-    // Arrange: ImageSize in WearSurface.sdsl.
-    const int imageSize = 1024;
+    // Arrange
+    int[] allowed = [512, 1024];
 
-    // Act + Assert
-    foreach (string image in new[] { WearTextures.Mask, WearTextures.Color, WearTextures.Normal })
-    {
-      LevelImage level = Read(name, image);
-      Assert.Equal((imageSize, imageSize), (level.Width, level.Height));
-    }
+    // Act
+    (int Width, int Height)[] sizes = [.. new[] { WearTextures.Mask, WearTextures.Color, WearTextures.Normal }.Select(image => Read(name, image)).Select(level => (level.Width, level.Height))];
+
+    // Assert
+    Assert.Contains(sizes[0].Width, allowed);
+    Assert.All(sizes, size => Assert.Equal((sizes[0].Width, sizes[0].Width), size));
   }
 
   /// <summary>

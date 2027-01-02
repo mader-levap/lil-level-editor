@@ -213,8 +213,8 @@ All in the asset's own frame: Z up, front at +Y. The details are in `UNDERTAKING
 | No flipped faces and no pieces that are inside out: Stride doesn't draw backs, so there would be holes | error; warning for a piece with open edges, which may be meant so |
 | The model has a triangle budget, from a tag or of its own (`meta` in the catalog). Only for catalogs with a `triangleBudget`, also before the model exists | warning |
 | It has no more triangles than that | warning |
-| The longest side of each color image is what the asset wants (`textureSize`). Also for stretched models | warning |
-| Without that, the color image of each slot has the resolution that the catalog wants (`textureRes`), at most 1.5 times finer or coarser, as an average over the slot's surfaces, hidden ones too. Not for stretched models | warning |
+| The longest side of each color image is what the asset wants (`textureSize`). Also for stretched models. Images of shared materials must also lie on the model in meters | warning |
+| Without that, the color image of each slot has the resolution that the catalog wants (`textureRes`), at most 1.5 times finer or coarser, as an average over the slot's surfaces, hidden ones too. Not for stretched models. Where the material has a `repeat`, this says nothing, so the asset needs a `textureSize` | warning |
 | The file holds nothing else: guides, cameras, lights, animations | warning |
 
 It also lists size and pixels per meter of each color image, and the images that a material lacks (see [Textures](#textures)), and warns about models and materials that nothing uses, assets that name a model without a file, and files with the wrong name. Assets

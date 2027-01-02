@@ -17,6 +17,9 @@ public sealed record BriefSlot(string Name, string? Material, string? Descriptio
   /// <summary>The colors <see cref="Material"/> can have, when it names a color set; otherwise null.</summary>
   public BriefColorSet? ColorSet { get; init; }
 
+  /// <summary>The pictures <see cref="Material"/> can show, when it names a texture set; otherwise null.</summary>
+  public BriefTextureSet? TextureSet { get; init; }
+
   /// <summary>Other materials the slot can have, in the order of the looks.</summary>
   public IReadOnlyList<BriefReplacement> Replacements { get; init; } = [];
 
@@ -28,7 +31,7 @@ public sealed record BriefSlot(string Name, string? Material, string? Descriptio
 
   /// <summary>
   /// Whether an image made for this model alone isn't enough: the editor uses the model's own material only where the slot has
-  /// <see cref="Material"/>, identical materials aren't made twice, and only a shared one is tinted in a color of a set.
+  /// <see cref="Material"/>, identical materials aren't made twice, and only a shared one is tinted in a color of a set or shows a picture of one.
   /// </summary>
-  public bool NeedsShared => Material == null || TakesWall || ColorSet != null || Replacements.Count > 0 || OtherModels.Count > 0;
+  public bool NeedsShared => Material == null || TakesWall || ColorSet != null || TextureSet != null || Replacements.Count > 0 || OtherModels.Count > 0;
 }

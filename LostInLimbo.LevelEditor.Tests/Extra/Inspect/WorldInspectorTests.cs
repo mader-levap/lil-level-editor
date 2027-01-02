@@ -1036,10 +1036,10 @@ public sealed class WorldInspectorTests
     ThmCatalog catalog = TestCatalogs.WithColorSet(TestCatalogs.Wood);
     int seed = TestCatalogs.SeedFor(catalog, TestCatalogs.Wood, TestCatalogs.SecondColor);
     var map = new LilMap { Strings = ["", TestCatalogs.ChairKey, "gone"] };
-    map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1, ColorSeed = seed });
+    map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1, SetSeed = seed });
     map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1 });
-    map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1, ColorSeed = seed, Variant = 1 });
-    map.Pieces.Add(new LilPiece { AssetKey = 2, SpaceId = 1, ColorSeed = seed });
+    map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1, SetSeed = seed, Variant = 1 });
+    map.Pieces.Add(new LilPiece { AssetKey = 2, SpaceId = 1, SetSeed = seed });
     var world = new LilWorld { Map = map, Meta = { Catalog = catalog } };
 
     // Act
@@ -1055,6 +1055,30 @@ public sealed class WorldInspectorTests
 
     string[] Colors() => [.. Ok(Ask(Snapshot(world), "map/objects", ("kind", "pieces"))).GetProperty("items").EnumerateArray()
       .Select(piece => piece.TryGetProperty("colors", out JsonElement value) ? value.GetRawText() : "-")];
+  }
+
+  /// <summary>
+  /// Pieces tell the pictures they got from texture sets, by slot, in the look they have, also in a catalog without color sets.
+  /// </summary>
+  [Fact]
+  public void MapObjects_PiecesTellTheirTextures()
+  {
+    // Arrange: The wood of a chair's body has a texture set; its second look has concrete there, which has none.
+    ThmCatalog catalog = TestCatalogs.WithTextureSet(TestCatalogs.Wood);
+    int seed = TestCatalogs.SeedForPicture(catalog, TestCatalogs.Wood, 1);
+    var map = new LilMap { Strings = ["", TestCatalogs.ChairKey] };
+    map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1, SetSeed = seed });
+    map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1 });
+    map.Pieces.Add(new LilPiece { AssetKey = 1, SpaceId = 1, SetSeed = seed, Variant = 1 });
+
+    // Act
+    JsonElement page = Ok(Ask(Snapshot(new LilWorld { Map = map, Meta = { Catalog = catalog } }), "map/objects", ("kind", "pieces")));
+
+    // Assert
+    string Expected(int index, string text) =>
+      $$"""[{"slot":"body","material":"{{TestCatalogs.Wood}}","textureSet":"{{TestCatalogs.TextureSetKey}}","index":{{index}},"description":"{{text}}"}]""";
+    Assert.Equal([Expected(1, "second"), Expected(0, "first"), "-"], page.GetProperty("items").EnumerateArray()
+      .Select(piece => piece.TryGetProperty("textures", out JsonElement value) ? value.GetRawText() : "-"));
   }
 
   /// <summary>

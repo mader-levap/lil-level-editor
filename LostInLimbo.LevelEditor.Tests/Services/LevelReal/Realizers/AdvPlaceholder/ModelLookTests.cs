@@ -124,11 +124,52 @@ public sealed class ModelLookTests
     int seed = TestCatalogs.SeedFor(catalog, TestCatalogs.Wood, TestCatalogs.SecondColor);
 
     // Act
-    ModelLook look = Read(catalog, Chair(catalog), new LilPiece { ColorSeed = seed });
+    ModelLook look = Read(catalog, Chair(catalog), new LilPiece { SetSeed = seed });
 
     // Assert: The other slot has a color of its own.
     Assert.Equal((hasShared, false, new Color(0x40, 0x50, 0x60)), (look.Slots[0].SharedUrl != null, look.Slots[0].MayBeOwn, look.Slots[0].Color));
     Assert.Equal((true, new Color(0x0A, 0x14, 0x1E)), (look.Slots[1].MayBeOwn, look.Slots[1].Color));
+  }
+
+  /// <summary>
+  /// A material with a texture set shows the picture of the piece, and never the model's own material. Other slots show their whole image.
+  /// </summary>
+  [Fact]
+  public void TryRead_TextureSet_ShowsThePictureOfThePiece()
+  {
+    // Arrange
+    ThmCatalog catalog = TestCatalogs.WithTextureSet(TestCatalogs.Wood, ("color", "#FFFFFF"), (ModelLook.MaterialParameter, "label/bottle"));
+    TextureArea[] areas = [.. TestCatalogs.TextureSet.Textures.Select(texture => TextureArea.Of(TestCatalogs.TextureSet, texture.Rect))];
+
+    for (int index = 0; index < areas.Length; index++)
+    {
+      // Act
+      ModelLook look = Read(catalog, Chair(catalog), new LilPiece { SetSeed = TestCatalogs.SeedForPicture(catalog, TestCatalogs.Wood, index) });
+
+      // Assert
+      Assert.Equal((true, false, areas[index], Color.White), (look.Slots[0].SharedUrl != null, look.Slots[0].MayBeOwn, look.Slots[0].Picture!.Value, look.Slots[0].Color));
+      Assert.Equal((true, null), (look.Slots[1].MayBeOwn, look.Slots[1].Picture));
+      Assert.All(look.Slots, slot => Assert.Null(slot.PictureProblem));
+    }
+  }
+
+  /// <summary>
+  /// A texture set that doesn't exist, which only a catalog nobody checked has, is told, and the slot gets the color of errors.
+  /// </summary>
+  [Fact]
+  public void TryRead_UnknownTextureSet_IsAnError()
+  {
+    // Arrange
+    const string named = "\"textureSet\":\"test.label\"";
+    ThmCatalog catalog = TestCatalogs.Broken(TestCatalogs.WithTextureSet(TestCatalogs.Wood, ("color", "#FFFFFF"), (ModelLook.MaterialParameter, "label/bottle")),
+                                             (named, named.Replace("test", "gone")));
+
+    // Act
+    ModelSlotLook slot = Read(catalog, Chair(catalog)).Slots[0];
+
+    // Assert
+    Assert.Equal((null, false, null, LevelRealColors.Error), (slot.SharedUrl, slot.MayBeOwn, slot.Picture, slot.Color));
+    Assert.Contains("gone.label", slot.PictureProblem);
   }
 
   /// <summary>

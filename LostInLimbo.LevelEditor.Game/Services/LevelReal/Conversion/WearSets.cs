@@ -116,13 +116,40 @@ public static class WearSets
     CorruptionFollowsImage = true,
   };
 
-  /// <summary>Plastic: scratches, rubbed patches, yellowed and greasy.</summary>
+  /// <summary>White plastic: scratches, rubbed patches, yellowed and greasy.</summary>
   public static readonly WearSet Plastic = new("plastic", 1.0f)
   {
     BeneathColor = new Color(185, 172, 144),
     LossDepth = 0.0002f, LossStart = 0.05f, LossShare = 0.13f,
     DepositStart = 0.05f, DepositShare = 0.7f, DepositSoftness = 0.7f, DepositOpacity = 0.6f, DepositColor = new Color(88, 62, 18), DepositRoughness = 0.7f,
     AgeTint = new Color(222, 196, 138), AgeRoughness = 0.3f,
+    CorruptionFollowsImage = true,
+  };
+
+  /// <summary>
+  /// Small things of plastic that is colored all the way through, such as bottles: dull, pale scratches and scuffs in a lighter tone of their own color,
+  /// dust, dried drips. They are small; that is why the images repeat after half a meter.
+  /// </summary>
+  public static readonly WearSet PlasticColored = new("plastic_colored", 0.5f)
+  {
+    BeneathColor = new Color(213, 213, 209), OwnColor = 0.8f,
+    LossDepth = 0.0001f, LossStart = 0.05f, LossShare = 0.2f,
+    DepositStart = 0.0f, DepositShare = 0.8f, DepositSoftness = 0.9f, DepositOpacity = 0.65f, DepositColor = new Color(116, 101, 78), DepositRoughness = 0.9f,
+    AgeTint = new Color(222, 218, 206), AgeRoughness = 0.35f,
+    CorruptionFollowsImage = true,
+  };
+
+  /// <summary>
+  /// Bars of soap, which don't crack: round, shallow hollows washed out by water, with opened bubbles, in a duller tone of their own color; yellowed, a
+  /// film of dried suds and dirt. What is beneath is as dark as old soap with that film. Nothing large has it; that is why the images repeat after a
+  /// quarter of a meter and have only 512 x 512 pixels.
+  /// </summary>
+  public static readonly WearSet Soap = new("soap", 0.25f)
+  {
+    BeneathColor = new Color(153, 142, 117), OwnColor = 0.68f,
+    LossDepth = 0.0001f, LossStart = 0.05f, LossShare = 0.42f,
+    DepositStart = 0.0f, DepositShare = 0.7f, DepositSoftness = 0.9f, DepositOpacity = 0.45f, DepositColor = new Color(122, 108, 86), DepositRoughness = 0.85f,
+    AgeTint = new Color(248, 242, 226), AgeRoughness = 0.35f,
     CorruptionFollowsImage = true,
   };
 
@@ -228,7 +255,7 @@ public static class WearSets
 
   /// <summary>Sets for natural wear, which materials can name.</summary>
   public static IReadOnlyList<WearSet> Natural { get; } =
-    [WoodPaint, WoodFloor, Plaster, Brick, Concrete, ConcreteFlat, Ceramic, CeramicFlat, MetalPaint, Metal, Chrome, Plastic, Lino, Cloth, Paper, Cardboard, Mirror, Glass, Roof];
+    [WoodPaint, WoodFloor, Plaster, Brick, Concrete, ConcreteFlat, Ceramic, CeramicFlat, MetalPaint, Metal, Chrome, Plastic, PlasticColored, Soap, Lino, Cloth, Paper, Cardboard, Mirror, Glass, Roof];
 
   /// <summary>Sets for what should not be there, in the order to show them; the first is the default.</summary>
   public static IReadOnlyList<WearSet> Corruptions { get; } = [Meat, Veins];

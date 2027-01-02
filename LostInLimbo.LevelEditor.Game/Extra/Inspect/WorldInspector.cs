@@ -763,27 +763,34 @@ public sealed class WorldInspector
   private static DatInspectPiece PieceDto(LilWorld world, int id, LilPiece piece)
   {
     string? key = StringOf(world.Map, piece.AssetKey);
-    return new DatInspectPiece(id, key, MaterialNames(world.Map, piece.Materials), ColorsOf(world, key, piece), piece);
+    (IReadOnlyList<DatInspectPieceColor>? colors, IReadOnlyList<DatInspectPieceTexture>? textures) = SetsOf(world, key, piece);
+    return new DatInspectPiece(id, key, MaterialNames(world.Map, piece.Materials), colors, textures, piece);
   }
 
   /// <summary>
-  /// Finds the colors that a piece got from color sets.
+  /// Finds the colors and pictures that a piece got from color and texture sets.
   /// </summary>
   /// <param name="world">World.</param>
   /// <param name="key">Key of its asset; null when unknown.</param>
   /// <param name="piece">Piece.</param>
-  /// <returns>One entry per slot whose material has a color set, in the order of the asset; null for none.</returns>
-  private static IReadOnlyList<DatInspectPieceColor>? ColorsOf(LilWorld world, string? key, LilPiece piece)
+  /// <returns>Of each, one entry per slot whose material has such a set, in the order of the asset; null for none.</returns>
+  private static (IReadOnlyList<DatInspectPieceColor>? Colors, IReadOnlyList<DatInspectPieceTexture>? Textures) SetsOf(LilWorld world, string? key, LilPiece piece)
   {
-    if (key == null || world.Meta.Catalog is not { } catalog || catalog.Assets.ColorSets.Count == 0 || !catalog.Assets.Assets.TryGetValue(key, out ThmAsset? asset)) return null;
+    if (key == null || world.Meta.Catalog is not { } catalog || catalog.Assets.ColorSets.Count + catalog.Assets.TextureSets.Count == 0
+        || !catalog.Assets.Assets.TryGetValue(key, out ThmAsset? asset)) return (null, null);
     List<DatInspectPieceColor>? colors = null;
+    List<DatInspectPieceTexture>? textures = null;
     foreach (ThmMaterialSlot slot in asset.MaterialSlots)
     {
-      if (SlotMaterials.TryResolveSlot(world.Map, piece, asset, slot, out string? name, out _) && catalog.Assets.Materials.TryGetValue(name, out ThmMaterial? material)
-          && MaterialColorSets.SetOf(material) is { } set)
-        (colors ??= []).Add(new DatInspectPieceColor(slot.Slot, name, set, MaterialColorSets.ColorOf(catalog.Assets, material, piece.ColorSeed)));
+      if (!SlotMaterials.TryResolveSlot(world.Map, piece, asset, slot, out string? name, out _) || !catalog.Assets.Materials.TryGetValue(name, out ThmMaterial? material)) continue;
+      if (MaterialColorSets.SetOf(material) is { } colorSet)
+        (colors ??= []).Add(new DatInspectPieceColor(slot.Slot, name, colorSet, MaterialColorSets.ColorOf(catalog.Assets, material, piece.SetSeed)));
+      if (MaterialTextureSets.SetOf(material) is not { } textureSet) continue;
+      (ThmTextureSet Set, ThmTexture Texture)? drawn = MaterialTextureSets.TextureOf(catalog.Assets, material, piece.SetSeed);
+      int? index = drawn is { } found ? found.Set.Textures.TakeWhile(texture => !ReferenceEquals(texture, found.Texture)).Count() : null;
+      (textures ??= []).Add(new DatInspectPieceTexture(slot.Slot, name, textureSet, index, drawn?.Texture.Description));
     }
-    return colors;
+    return (colors, textures);
   }
 
   /// <summary>

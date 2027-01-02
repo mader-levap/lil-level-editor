@@ -84,12 +84,16 @@ def rings(values, *levels):
     return sum(np.exp(-((values - level) / .05) ** 2) + .45 * step(values, level + .1, .3) for level in levels)
 
 
-def save(name, lost, settled, height, picture, roughness):
+def save(name, lost, settled, height, picture, roughness, size=N):
+    """size = pixels along each side; 512 is enough for a set that only small things have. The helpers always reckon with N."""
     folder = os.path.join(OUT, name)
     normal, slopes = relief(height)
-    store(os.path.join(folder, f'{name}_mask.png'), np.dstack([first(lost), first(settled), np.broadcast_to(np.clip(roughness, 0, 1), lost.shape)]))
-    store(os.path.join(folder, f'{name}_color.png'), picture)
-    store(os.path.join(folder, f'{name}_normal.png'), normal)
+    if size != N:  # before first(), so that the mask stays evenly spread
+        lost, settled, picture, roughness = [shrink(np.broadcast_to(values, lost.shape) if np.ndim(values) < 3 else values, size) for values in (lost, settled, picture, roughness)]
+        normal = shrink_normal(normal, size)
+    store(os.path.join(folder, f'{name}_mask.png'), np.dstack([first(lost), first(settled), np.broadcast_to(np.clip(roughness, 0, 1), lost.shape)]), size)
+    store(os.path.join(folder, f'{name}_color.png'), picture, size)
+    store(os.path.join(folder, f'{name}_normal.png'), normal, size)
     linear = np.where(picture <= .04045, picture / 12.92, ((picture + .055) / 1.055) ** 2.4).reshape(-1, 3).mean(0)
     print('INFO', name, 'BeneathColor', [int(round(c * 255)) for c in np.where(linear <= .0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - .055)])
     print('INFO', name, 'steepest slope', round(float(np.degrees(np.arctan(slopes.max()))), 1))
@@ -245,6 +249,44 @@ def plastic():
     save('plastic', rubbed + 5 * lines, grime, .06 * fine - .1 * lines, beneath, .75 + .04 * fine)
 
 
+def scuffs(rng, count, reach, longest, crowd):
+    """Bundles of short scratches side by side, where a thing rubbed against another one. reach = how far they spread, in meters. They crowd as in dots."""
+    for at_u, at_v, _, strength in dots(rng, count, 1, 2, crowd):
+        angle, wide = rng.uniform(0, np.pi), reach * rng.uniform(.4, 1)
+        for _ in range(int(rng.uniform(5, 22))):
+            length, turn = longest * rng.uniform(.2, 1), angle + rng.normal(0, .06)
+            t = np.linspace(-.5, .5, max(6, int(length * N * 1.5)))
+            along, across = rng.normal(0, .5) * wide, rng.normal(0, .5) * wide
+            yield (at_u[0] + np.cos(angle) * along - np.sin(angle) * across + np.cos(turn) * length * t, at_v[0] + np.sin(angle) * along + np.cos(angle) * across + np.sin(turn) * length * t,
+                   np.full(t.size, rng.uniform(.4, .9)), strength * rng.uniform(.2, 1) * np.cos(np.pi * t * .98) ** .5)
+
+
+def plastic_colored():
+    """Small things of plastic that is colored all the way through, for 0.5 m, so all sizes here are twice the real ones: pale scratches, scuffs and
+    whitened creases, dust, and drips that ran down and dried. What is beneath is light and gray; the shader mixes the color of the thing into it. Only the
+    deepest scratches hold dirt."""
+    rng = np.random.default_rng(241)
+    place = noise(rng, 34, 34)
+    crowd = step(place + .6 * noise(rng, 12, 12), .3, 2.2)
+    rubbed = strokes(scuffs(rng, 420, .03, .04, crowd))
+    lines = np.maximum(strokes(scratches(rng, 420, .2)), .8 * strokes(scratches(rng, 900, .07)))
+    deep = strokes(scratches(rng, 60, .12))
+    creases = strokes(branches(rng, 22, .07, 1.8, .05, .8, 1))
+    near = np.clip(blur(np.maximum(rubbed, creases), 2.5) * 2.5, 0, 1)
+    fine = noise(rng, .8, .8)
+    # Lines first, then the plastic between them, close to where there are many.
+    loose = 4.5 * rubbed + 4 * lines + 6 * deep + 5 * creases + .9 * near + .3 * place + .25 * noise(rng, 3, 3) + .35 * noise(rng, .7, .7)
+    beneath = color((190, 190, 186), (240, 240, 236), .45 + .1 * fine + .45 * np.clip(rubbed + lines + creases, 0, 1))
+    beneath = over(beneath, (70, 62, 50), .85 * np.clip(deep * 1.3, 0, 1))
+    # Drips begin as drops, get thinner on their way down, and dry with a rim.
+    sources = strokes(dots(rng, 150, 2, 7, step(place, -1, 1.5)))
+    trails = runs(sources, 110)
+    wet = blur(np.clip(sources + 2.2 * trails / trails.max(), 0, 1), .7)
+    drips = step(wet, .25, .3) * (.6 + .5 * wet) + .5 * np.exp(-((wet - .3) / .1) ** 2)
+    dust = .8 * noise(rng, 45, 45) + .35 * noise(rng, 12, 12) + .12 * noise(rng, 1.6, 1.6)
+    save('plastic_colored', loose, dust + 2.6 * drips, .05 * fine - .05 * np.maximum(rubbed, lines) - .12 * deep, beneath, .7 + .04 * fine)
+
+
 def weave(threads):
     """A plain weave with this many threads on 1 m: its height from 0 to 1, and how much each pixel belongs to upright threads."""
     a, b = np.sin(np.pi * u * threads) ** 2, np.sin(np.pi * v * threads) ** 2
@@ -291,6 +333,24 @@ def cardboard():
     damp = noise(rng, 40, 40) + .35 * noise(rng, 11, 11) + .12 * noise(rng, 2.5, 2.5)
     mould = strokes(dots(rng, 1500, 1, 4.5, step(damp, .4, 1.4)))
     save('cardboard', loose, damp + .35 * rings(damp, .8) + 1.6 * mould, .22 * fuzz + .25 * noise(rng, 5, 2.5), beneath, .98)
+
+
+def soap():
+    """Soap, for 0.25 m, so all sizes here are four times the real ones. It doesn't crack: water washes round, shallow hollows into it, whose swollen
+    surface dries dull, and lays open bubbles in it. Suds and dirt dry on it as a film. The shader mixes the color of the bar into what is beneath.
+    Nothing here may be a line, or it would look like a crack."""
+    rng = np.random.default_rng(251)
+    place = noise(rng, 34, 34)
+    dimples = strokes(dots(rng, 420, 9, 34, step(place, -.6, 2.6)))
+    hollows = even(1.5 * dimples + .28 * noise(rng, 11, 11) + .2 * place)
+    bubbles = strokes(dots(rng, 800, 3, 13, step(hollows, -.4, 2.6)))
+    fine, waves = noise(rng, 1.6, 1.6), noise(rng, 7, 7)
+    drops = strokes(circles(rng, 60, 7, 24, 1))
+    film = .8 * noise(rng, 24, 24) + .45 * noise(rng, 9, 9) + .16 * noise(rng, 2.5, 2.5) + .5 * blur(drops, 1.5)
+    # The shader shows neither film nor age on what is beneath, so the image has both: else old soap would be cleanest where it is worn most.
+    beneath = color((84, 72, 52), (196, 185, 156), .62 + .12 * waves + .05 * fine - .22 * np.clip(film, -1, 2))
+    beneath = over(beneath, (16, 12, 8), step(bubbles, .4, .6))
+    save('soap', hollows + 1.6 * bubbles, film + .5 * np.clip(hollows, 0, None), .03 * fine + .3 * waves - 3.4 * dimples - 2.8 * bubbles, beneath, .78 + .03 * fine, 512)
 
 
 def lino():
@@ -416,7 +476,7 @@ def roof():
     save('roof', moss, lichen, 2.6 * cushion + .3 * fine, green, .97)
 
 
-ALL = {make.__name__: make for make in (wood_paint, wood_floor, plaster, brick, concrete, concrete_flat, ceramic, ceramic_flat, metal_paint, metal, chrome, plastic, lino, cloth, paper, cardboard, mirror, glass, roof, meat, veins)}
+ALL = {make.__name__: make for make in (wood_paint, wood_floor, plaster, brick, concrete, concrete_flat, ceramic, ceramic_flat, metal_paint, metal, chrome, plastic, plastic_colored, soap, lino, cloth, paper, cardboard, mirror, glass, roof, meat, veins)}
 wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 for name in wanted or ALL:
     ALL[name]()

@@ -125,7 +125,7 @@ public sealed class MaterialColorsTests
     Assert.Equal(color, catalog.Assets.Materials["test.mat"].Params[MaterialColors.ColorParameter]);
 
     // Act + Assert
-    Assert.Equal(Error, MaterialColors.Of(catalog, "test.mat", colorSeed: 5));
+    Assert.Equal(Error, MaterialColors.Of(catalog, "test.mat", setSeed: 5));
   }
 
   /// <summary>

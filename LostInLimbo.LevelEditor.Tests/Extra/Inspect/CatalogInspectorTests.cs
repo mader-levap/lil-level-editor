@@ -79,6 +79,7 @@ public sealed class CatalogInspectorTests
   [InlineData("materials")]
   [InlineData("boundaryTypes")]
   [InlineData("colorSets")]
+  [InlineData("textureSets")]
   [InlineData("themes")]
   public void Entries_ListAllInOrderWithWorkingPaths(string kind)
   {
@@ -90,6 +91,7 @@ public sealed class CatalogInspectorTests
       "materials" => catalog.Assets.Materials.Keys.Select(key => $"materials/{key}"),
       "boundaryTypes" => catalog.Assets.BoundaryTypes.Keys.Select(key => $"boundaryTypes/{key}"),
       "colorSets" => catalog.Assets.ColorSets.Keys.Select(key => $"colorSets/{key}"),
+      "textureSets" => catalog.Assets.TextureSets.Keys.Select(key => $"textureSets/{key}"),
       _ => catalog.Themes.Keys,
     }).Order(StringComparer.Ordinal).ToArray();
 
@@ -180,6 +182,7 @@ public sealed class CatalogInspectorTests
   [InlineData("materials/test.mat.floor.wood", "params/color", "\"#46505A\"")]
   [InlineData("boundaryTypes/test.wall", "kind", "\"Wall\"")]
   [InlineData("colorSets/test.set", "1/weight", "3")]
+  [InlineData("textureSets/test.label", "textures/1/rect/0", "100")]
   [InlineData("degeneration", "materials/0/minDegeneration", "0.5")]
   [InlineData("degeneration/assets/1", "minDegeneration", "0.75")]
   [InlineData("cottage", "name", "\"Cottage\"")]
@@ -245,6 +248,7 @@ public sealed class CatalogInspectorTests
   [InlineData("test.mat.concrete", "Did you mean 'materials/test.mat.concrete'?")]
   [InlineData("test.wall", "Did you mean 'boundaryTypes/test.wall'?")]
   [InlineData("test.set", "Did you mean 'colorSets/test.set'?")]
+  [InlineData("test.label", "Did you mean 'textureSets/test.label'?")]
   public void Entry_Unknown_NotFound(string key, string message)
   {
     // Act + Assert
@@ -269,7 +273,7 @@ public sealed class CatalogInspectorTests
   public void Entry_WholeTableOrNoKey_Refused()
   {
     // Act + Assert
-    foreach (string table in new[] { "assets", "materials", "boundaryTypes", "colorSets" })
+    foreach (string table in new[] { "assets", "materials", "boundaryTypes", "colorSets", "textureSets" })
       Assert.Contains("catalog/entries", Fails(Ask(TestCatalogs.Themed(), "catalog/entry", ("key", table)), InspectResponse.BadRequest));
     Assert.Contains("'key' is required", Fails(Ask(TestCatalogs.Themed(), "catalog/entry"), InspectResponse.BadRequest));
   }

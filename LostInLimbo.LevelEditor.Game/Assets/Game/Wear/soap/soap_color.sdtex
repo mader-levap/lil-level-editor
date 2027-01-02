@@ -1,0 +1,7 @@
+!Texture
+Id: 497edefd-27b5-4289-8bfa-e9e73d92fd9b
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/soap/soap_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

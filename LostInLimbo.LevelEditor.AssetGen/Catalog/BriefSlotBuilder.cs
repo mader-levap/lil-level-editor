@@ -43,10 +43,11 @@ internal sealed class BriefSlotBuilder(ThmAssets data)
   /// <returns>Slot of the brief.</returns>
   private BriefSlot Build(ThmAsset asset, ThmMaterialSlot slot, IReadOnlyList<string> sharing)
   {
-    (string? description, string? color, BriefColorSet? colorSet, string? shared, string? wear, MaterialNumbers numbers) = Look(slot.Material);
+    (string? description, string? color, BriefColorSet? colorSet, BriefTextureSet? textureSet, string? shared, string? wear, MaterialNumbers numbers) = Look(slot.Material);
     return new BriefSlot(slot.Slot, slot.Material, description, color, shared, wear, numbers)
     {
       ColorSet = colorSet,
+      TextureSet = textureSet,
       TakesWall = slot.From == EnThmMaterialSource.Wall,
       Replacements = Replacements(asset, slot, sharing),
       OtherModels = slot.Material == null ? [] : ModelsWith(slot.Material, AssetCatalog.Text(asset.Model)),
@@ -76,8 +77,8 @@ internal sealed class BriefSlotBuilder(ThmAssets data)
     [
       .. uses.Where(use => use.Material != slot.Material).GroupBy(use => use.Material, use => use.UsedBy, StringComparer.Ordinal).Select(group =>
       {
-        (string? description, string? color, BriefColorSet? colorSet, string? shared, string? wear, MaterialNumbers numbers) = Look(group.Key);
-        return new BriefReplacement(group.Key, [.. group], description, color, shared, wear, numbers) { ColorSet = colorSet };
+        (string? description, string? color, BriefColorSet? colorSet, BriefTextureSet? textureSet, string? shared, string? wear, MaterialNumbers numbers) = Look(group.Key);
+        return new BriefReplacement(group.Key, [.. group], description, color, shared, wear, numbers) { ColorSet = colorSet, TextureSet = textureSet };
       }),
     ];
   }
@@ -115,13 +116,13 @@ internal sealed class BriefSlotBuilder(ThmAssets data)
   /// </summary>
   /// <param name="key">Its key; null for none.</param>
   /// <returns>
-  /// Description, color, color set, id of the shared Stride material, way to wear out, and numbers; null where the catalog doesn't say.
+  /// Description, color, color set, texture set, id of the shared Stride material, way to wear out, and numbers; null where the catalog doesn't say.
   /// </returns>
-  private (string? Description, string? Color, BriefColorSet? ColorSet, string? Shared, string? Wear, MaterialNumbers Numbers) Look(string? key) =>
+  private (string? Description, string? Color, BriefColorSet? ColorSet, BriefTextureSet? TextureSet, string? Shared, string? Wear, MaterialNumbers Numbers) Look(string? key) =>
     key != null && data.Materials.TryGetValue(key, out ThmMaterial? material)
-      ? (AssetCatalog.Text(material.Description), AssetCatalog.Color(data, material), ColorSetOf(material), AssetCatalog.Shared(material), AssetCatalog.Wear(material),
+      ? (AssetCatalog.Text(material.Description), AssetCatalog.Color(data, material), ColorSetOf(material), TextureSetOf(material), AssetCatalog.Shared(material), AssetCatalog.Wear(material),
          MaterialNumbers.Read(material).Numbers)
-      : (null, null, null, null, null, MaterialNumbers.None);
+      : (null, null, null, null, null, null, MaterialNumbers.None);
 
   /// <summary>
   /// Reads the color set of a material.
@@ -131,4 +132,12 @@ internal sealed class BriefSlotBuilder(ThmAssets data)
   private BriefColorSet? ColorSetOf(ThmMaterial material) => MaterialColorSets.SetOf(material) is { } name
     ? new BriefColorSet(name, [.. data.ColorSets.GetValueOrDefault(name, []).Select(color => new BriefColor(color.Color, color.Weight))])
     : null;
+
+  /// <summary>
+  /// Reads the texture set of a material.
+  /// </summary>
+  /// <param name="material">Material.</param>
+  /// <returns>Set; null when the material names none.</returns>
+  private BriefTextureSet? TextureSetOf(ThmMaterial material) =>
+    MaterialTextureSets.SetOf(material) is { } name ? BriefTextureSet.Of(name, data.TextureSets.GetValueOrDefault(name)) : null;
 }

@@ -172,9 +172,11 @@ public sealed record DatInspectEntity(string? TypeName, LilEntity Entity);
 /// Keys of its materials 0 to 2, which its asset's slots refer to by number; null for one it lacks. Null when it has none at all.
 /// </param>
 /// <param name="Colors">What it got from color sets of the catalog; null when none of its materials has one.</param>
+/// <param name="Textures">What it got from texture sets of the catalog; null when none of its materials has one.</param>
 /// <param name="Piece">Piece as stored.</param>
 public sealed record DatInspectPiece(
-  int Id, string? AssetKeyName, IReadOnlyList<string?>? MaterialNames, IReadOnlyList<DatInspectPieceColor>? Colors, LilPiece Piece);
+  int Id, string? AssetKeyName, IReadOnlyList<string?>? MaterialNames, IReadOnlyList<DatInspectPieceColor>? Colors, IReadOnlyList<DatInspectPieceTexture>? Textures,
+  LilPiece Piece);
 
 /// <summary>The color that a piece got from a color set of the catalog.</summary>
 /// <param name="Slot">Material slot of its asset.</param>
@@ -182,6 +184,14 @@ public sealed record DatInspectPiece(
 /// <param name="ColorSet">Key of the color set that the material names.</param>
 /// <param name="Color">The color; null when the set is missing or empty, which only a faulty catalog has.</param>
 public sealed record DatInspectPieceColor(string Slot, string Material, string ColorSet, string? Color);
+
+/// <summary>The picture that a piece got from a texture set of the catalog, such as a label.</summary>
+/// <param name="Slot">Material slot of its asset.</param>
+/// <param name="Material">Key of the material in that slot.</param>
+/// <param name="TextureSet">Key of the texture set that the material names.</param>
+/// <param name="Index">Number of the picture in the set, from 0; null when the set is missing or empty, which only a faulty catalog has.</param>
+/// <param name="Description">What the picture shows; null when unknown.</param>
+public sealed record DatInspectPieceTexture(string Slot, string Material, string TextureSet, int? Index, string? Description);
 
 /// <summary>An entry of a map table (boundary types, finishes, entity types), with its key resolved.</summary>
 /// <param name="Id">Table index.</param>

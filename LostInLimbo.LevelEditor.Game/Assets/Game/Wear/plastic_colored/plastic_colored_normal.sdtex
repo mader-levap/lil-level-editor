@@ -1,0 +1,7 @@
+!Texture
+Id: 87d368c8-34dc-4da2-98df-370aa81498c0
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../Resources/Game/Wear/plastic_colored/plastic_colored_normal.png
+Type: !NormalMapTextureType
+    InvertY: false

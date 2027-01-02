@@ -166,10 +166,11 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       if (slot.OpacityProblem != null) Report(context, slot.OpacityProblem);
       if (slot.ShadowProblem != null) Report(context, slot.ShadowProblem);
       if (slot.PatternProblem != null) Report(context, slot.PatternProblem);
+      if (slot.PictureProblem != null) Report(context, slot.PictureProblem);
       if (slot.Pattern is { } pattern) return context.Materials.GetTexturedForModel(pattern.File, pattern.SizeMetres, slot.Color, slot.Wear);
       if (slot.SharedUrl != null)
       {
-        if (context.Models.GetMaterial(slot.SharedUrl, slot.Color, slot.Wear) is { } shared) return shared;
+        if (context.Models.GetMaterial(slot.SharedUrl, slot.Color, slot.Wear, slot.Picture) is { } shared) return shared;
         Report(context, $"there is no Stride asset {slot.SharedUrl}, a material of {key}.");
       }
       else if (slot.MayBeOwn && own != null) return null;
@@ -215,7 +216,7 @@ public sealed class AdvPlaceholderRealizer : ILevelRealizer
       return;
     }
     context.SpawnBox(context.LayerEntity, PlaceholderRealizer.NameOf(key, part), LocalFrame.ToStrideBox(part.Position, part.Rotation, sound.Min, sound.Max),
-                     context.Materials.Get(EnMaterialKind.Standard, MaterialColors.Of(context.Catalog, material, part.ColorSeed)));
+                     context.Materials.Get(EnMaterialKind.Standard, MaterialColors.Of(context.Catalog, material, part.SetSeed)));
   }
 
   /// <summary>

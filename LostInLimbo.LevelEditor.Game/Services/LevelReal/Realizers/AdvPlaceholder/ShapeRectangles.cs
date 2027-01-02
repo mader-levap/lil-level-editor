@@ -52,7 +52,7 @@ public static class ShapeRectangles
 
     foreach (ShapeBox box in shape.Boxes)
     {
-      string surface = SurfacePatterns.InColorOf(box.Material, piece.ColorSeed);
+      string surface = SurfacePatterns.InColorOf(box.Material, piece.SetSeed);
       EnDimension? grain = SurfacePatterns.Of(surface, catalog).LineSpacing > 0.0f
         ? box.Max.X - box.Min.X > box.Max.Z - box.Min.Z ? EnDimension.X : EnDimension.Z
         : null;

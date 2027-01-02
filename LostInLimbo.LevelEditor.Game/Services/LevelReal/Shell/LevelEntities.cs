@@ -43,7 +43,7 @@ public static class LevelEntities
     // Material slot 0 overridden for this component only; the shared model stays untouched.
     model.Materials[0] = material;
 
-    var entity = new Entity(name) { model };
+    var entity = new Entity(name) { model, new RestPlaceComponent { Place = box.Center } };
     entity.Transform.Position = box.Center;
     entity.Transform.Rotation = box.Rotation;
     entity.Transform.Scale = box.Scale;
@@ -86,7 +86,7 @@ public static class LevelEntities
       if (materials[slot] is { } material) model.Materials[slot] = material;
     }
 
-    var entity = new Entity(name) { model };
+    var entity = new Entity(name) { model, new RestPlaceComponent { Place = position } };
     entity.Transform.Position = position;
     entity.Transform.Rotation = rotation;
     entity.Transform.Scale = scale;

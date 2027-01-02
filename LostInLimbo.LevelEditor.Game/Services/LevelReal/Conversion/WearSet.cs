@@ -26,6 +26,12 @@ public sealed record WearSet(string Name, float SizeMetres)
   /// </summary>
   public required Color BeneathColor { get; init; }
 
+  /// <summary>
+  /// How much of what is beneath has the color of the surface itself, 0 to 1: for what is colored all the way through, where a scratch is only paler. At 0
+  /// it has only the color of the image. Transparent materials don't know it (<c>GlassWearFeature</c>).
+  /// </summary>
+  public float OwnColor { get; init; }
+
   /// <summary>Strength from which on something settles on the surface, 0 to 1.</summary>
   public float DepositStart { get; init; }
 

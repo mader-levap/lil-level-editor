@@ -40,18 +40,6 @@ public sealed class LeafComponent : SyncScript
     return entity;
   }
 
-  /// <summary>
-  /// Tells where a part is while the leaf is closed, whether it is or not.
-  /// </summary>
-  /// <param name="part">Child of the leaf's entity.</param>
-  /// <returns>Place in the level, Stride coordinates.</returns>
-  /// <exception cref="ArgumentNullException"><paramref name="part"/> is null.</exception>
-  public Vector3 ClosedPlaceOf(Entity part)
-  {
-    ArgumentNullException.ThrowIfNull(part);
-    return _pivot + Vector3.Transform(part.Transform.Position, _closed);
-  }
-
   /// <inheritdoc />
   public override void Update() => Advance((float)Game.UpdateTime.Elapsed.TotalSeconds);
 
