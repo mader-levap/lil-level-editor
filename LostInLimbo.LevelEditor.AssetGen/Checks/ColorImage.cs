@@ -12,8 +12,8 @@ namespace LostInLimbo.LevelEditor.AssetGen.Checks;
 /// <param name="Height">Height in pixels.</param>
 public sealed record ColorImage(string Name, int Width, int Height)
 {
-  /// <summary>The longer one of width and height.</summary>
-  public int LongestSide => Math.Max(Width, Height);
+  /// <summary>Pixels along each side of a square with as many pixels: the root of width times height.</summary>
+  public double MeanSide => Math.Sqrt((double)Width * Height);
 
   /// <summary>The 8 bytes that every PNG starts with.</summary>
   private static ReadOnlySpan<byte> Signature => [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];

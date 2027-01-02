@@ -1,0 +1,21 @@
+!Model
+Id: fda81478-ecb9-400d-8bf2-f441c5464c85
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/showergel/showergel.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    48e3d8223c5545622cc699fcb5cd52ce:
+        Name: body
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    e3b12eea3b28a5e5ce6a823c984bdb39:
+        Name: label
+        MaterialInstance:
+            Material: d9f44e64-ffcc-457d-baf4-03d1f3414a48:Game/Home/Materials/label/bathroom/bathroom
+    3add8747498f5c81d01df3ba2acecbac:
+        Name: cap
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+Modifiers: {}

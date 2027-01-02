@@ -217,13 +217,8 @@ public sealed class AssetPlanner(RepoPaths paths)
   private AssetId CreateMaterial(MaterialPlace place, MaterialNumbers numbers, List<AssetChange> changes)
   {
     IComputeColor color = new ComputeColor(Color4.White);
-    Texture? texture = TextureOf(place.Color, new ColorTextureType(), changes);
-    if (texture != null)
-    {
-      var map = new ComputeTextureColor(texture);
-      // The tint is on the right side; the editor finds it by the key of the color (see BLENDER-NOTES.md).
-      color = new ComputeBinaryColor(map, color, BinaryOperator.Multiply);
-    }
+    Texture? texture = TextureOf(place.Color, ColorMaps.CreateType(numbers.IsPrinted), changes);
+    if (texture != null) color = ColorMaps.Create(texture, numbers.IsPrinted);
     IMaterialSpecularFeature reflection = ReflectionOf(place, numbers, changes);
     IMaterialEmissiveFeature? ownGlow = OwnGlowOf(place, texture, numbers);
     var asset = new MaterialAsset
@@ -260,7 +255,7 @@ public sealed class AssetPlanner(RepoPaths paths)
   private AssetId CompleteMaterial(MaterialPlace place, MaterialNumbers numbers, List<AssetChange> changes)
   {
     AssetLoadResult<MaterialAsset> loaded = Read<MaterialAsset>(place.AssetFile);
-    Texture? color = TextureOf(place.Color, new ColorTextureType(), changes);
+    Texture? color = TextureOf(place.Color, ColorMaps.CreateType(numbers.IsPrinted), changes);
     MaterialAttributes attributes = loaded.Asset.Attributes;
     var added = new List<string>();
     if (NormalMapOf(place, changes) is { } normalMap && !NormalMaps.HasMap(attributes.Surface))

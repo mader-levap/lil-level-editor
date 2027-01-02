@@ -1,14 +1,16 @@
-"""Makes the image of the shared material label/household: all labels of bottles in one image, of which the level picks one for each bottle.
+"""Makes the images of the shared materials label/household and label/bathroom: each has the labels of one or several kinds of bottles, of which the level picks one
+for each. What is printed on a thing itself is drawn by build-prints.py, which uses the class Label, too.
 
 Where each label is, how large it is on a bottle and what it shows is in the catalog ("textureSets" in _assets-helpers.json). This script draws the labels
-of LABELS there, in the same order. Around each, its edge is repeated up to the next one, so that colors don't run into each other when it is seen from afar.
+of IMAGES there, in the same order. Around each, its edge is repeated up to the next one, so that colors don't run into each other when it is seen from afar.
 Names of brands are made up. Lettering is Inter, a free font that comes with Blender. Nothing here is random.
 
 A label is drawn in units of 1/64 of its width: x from -32 to 32, y from -42 (below) to 42.
 
 Usage, from the root of the editor repository:
   blender --background --factory-startup --python-exit-code 1 --python Art/Home/Materials/build-labels.py
-Its Stride assets were created once with: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- material label/household --catalog Home
+Add -- and names, such as bathroom, to make only these images.
+The Stride assets of each were created once with: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- material label/household --catalog Home
 """
 import json, math, os, sys
 import bpy
@@ -16,7 +18,7 @@ import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *['..'] * 3))
 GAME = os.path.join(ROOT, 'LostInLimbo.LevelEditor.Game/Resources/Game/Home')
-OUT = os.path.join(GAME, 'Materials/label/household/household_color.png')
+OUT = os.path.join(GAME, 'Materials/label')
 FINE = 4  # so many times larger it is drawn, for smooth edges
 WIDE = 64  # units
 WHITE = (.97, .97, .96)
@@ -26,9 +28,10 @@ class Label:
     """One label. Colors are sRGB, 0 to 1. What is drawn later covers what was there."""
     font = None
 
-    def __init__(self, width, height):
-        self.width, self.height = width * FINE, height * FINE
-        self.scale = self.width / WIDE  # pixels per unit
+    def __init__(self, width, height, wide=WIDE, fine=FINE):
+        """width, height = pixels. wide = units along the width. fine = so many times larger it is drawn."""
+        self.fine, self.width, self.height = fine, width * fine, height * fine
+        self.scale = self.width / wide  # pixels per unit
         columns, rows = np.meshgrid(np.arange(self.width) + .5, np.arange(self.height) + .5)
         self.x, self.y = (columns - self.width / 2) / self.scale, (self.height / 2 - rows) / self.scale
         self.image = np.ones((self.height, self.width, 3))
@@ -78,7 +81,23 @@ class Label:
 
     def text(self, words, y, wide, high, color, bold=0., x=0., under=None):
         """A line of text around a place, as large as fits into wide and high (of a capital letter). bold = how much thicker. under = color of a shadow."""
+        points, corners = self.letters(words)
+        low, large = points.min(0), points.max(0)
+        size = min(wide / (large[0] - low[0]), high / .727)  # a capital letter is .727 of the size of the font
+        mask = self.stamp((points - [(low[0] + large[0]) / 2, .727 / 2]) * size + [x, y], corners)
+        reach = bold * size * self.scale
+        near = range(-math.ceil(reach), math.ceil(reach) + 1)
+        mask = np.any([np.roll(mask, (i, j), (0, 1)) for i in near for j in near if math.hypot(i, j) <= reach], 0)
+        if under:
+            moved = round(.5 * self.scale)
+            self.fill(np.roll(mask, (moved, moved), (0, 1)), under)
+        self.fill(mask, color)
+
+    @staticmethod
+    def letters(words, parts=12):
+        """Corners and triangles of lettering, as large as the font is at size 1. parts = of each curve; few are enough for small letters."""
         curve = bpy.data.curves.new('text', 'FONT')
+        curve.resolution_u = parts
         curve.body = words  # its own offset would lose the bar of an A
         curve.font = Label.font = Label.font or bpy.data.fonts.load(os.path.join(bpy.utils.system_resource('DATAFILES'), 'fonts', 'Inter.woff2'))
         item = bpy.data.objects.new('text', curve)
@@ -88,25 +107,20 @@ class Label:
         points = np.array([v.co[:2] for v in mesh.vertices])
         corners = [tuple(t.vertices) for t in mesh.loop_triangles]
         bpy.data.objects.remove(item)
-        low, large = points.min(0), points.max(0)
-        size = min(wide / (large[0] - low[0]), high / .727)  # a capital letter is .727 of the size of the font
-        points = (points - [(low[0] + large[0]) / 2, .727 / 2]) * size + [x, y]
+        return points, corners
+
+    def stamp(self, points, corners):
+        """Inside of triangles."""
         mask = np.zeros(self.x.shape, bool)
         for a, b, c in (points[list(t)] for t in corners):
             # Only the pixels around the triangle are looked at.
-            first = np.floor([(min(a[0], b[0], c[0]) + WIDE / 2) * self.scale, self.height / 2 - max(a[1], b[1], c[1]) * self.scale]).astype(int) - 1
-            last = np.ceil([(max(a[0], b[0], c[0]) + WIDE / 2) * self.scale, self.height / 2 - min(a[1], b[1], c[1]) * self.scale]).astype(int) + 1
+            first = np.floor([min(a[0], b[0], c[0]) * self.scale + self.width / 2, self.height / 2 - max(a[1], b[1], c[1]) * self.scale]).astype(int) - 1
+            last = np.ceil([max(a[0], b[0], c[0]) * self.scale + self.width / 2, self.height / 2 - min(a[1], b[1], c[1]) * self.scale]).astype(int) + 1
             part = np.s_[max(first[1], 0):max(last[1], 0), max(first[0], 0):max(last[0], 0)]
             px, py = self.x[part], self.y[part]
             sides = [(q[0] - p[0]) * (py - p[1]) - (q[1] - p[1]) * (px - p[0]) for p, q in ((a, b), (b, c), (c, a))]
             mask[part] |= np.all([s >= 0 for s in sides], 0) | np.all([s <= 0 for s in sides], 0)
-        reach = bold * size * self.scale
-        near = range(-math.ceil(reach), math.ceil(reach) + 1)
-        mask = np.any([np.roll(mask, (i, j), (0, 1)) for i in near for j in near if math.hypot(i, j) <= reach], 0)
-        if under:
-            moved = round(.5 * self.scale)
-            self.fill(np.roll(mask, (moved, moved), (0, 1)), under)
-        self.fill(mask, color)
+        return mask
 
     def name(self, words, y, color, under=None):
         self.text(words, y, 55, 10.5, color, .018, under=under)
@@ -123,7 +137,7 @@ class Label:
         self.fill(self.star(x, y, 4, size, size * .17), color)
 
     def done(self):
-        return self.image.reshape(self.height // FINE, FINE, self.width // FINE, FINE, 3).mean((1, 3))
+        return self.image.reshape(self.height // self.fine, self.fine, self.width // self.fine, self.fine, 3).mean((1, 3))
 
 
 def blixoda(l):
@@ -297,17 +311,228 @@ def petaluna(l):
     l.foot('LIQUID SOAP  ·  ROSE PETALS', (.62, .08, .26))
 
 
-LABELS = {'label.detergent': (blixoda, zitrella, plimso, foamundo, klarvo, grundex, blankitol), 'label.soap': (melunda, lavinelle, camomilda, petaluna)}
+def marelune(l):
+    l.ground((.03, .10, .26), (.12, .30, .52))
+    l.fill(l.disk(5, 5, 11.5), (.45, .62, .80), .35)
+    l.fill(l.disk(5, 5, 9.5), (.98, .95, .82))
+    for x, y, r in ((2, 8, 1.7), (8, 3, 2.2), (4, 0, 1.1), (9, 9, 1)):
+        l.fill(l.disk(x, y, r), (.90, .86, .70))
+    for x, y, size in ((-20, 13, 3), (-12, 4, 1.8), (22, 15, 2.2), (-24, -2, 1.6), (24, 1, 1.8)):
+        l.shine(x, y, size, (.95, .97, 1))
+    for top, lean, color in ((-9, 0., (.10, .38, .62)), (-15, 2.2, (.20, .55, .74)), (-21, 4.1, (.45, .76, .86)), (-27, 6., (.88, .96, .97))):
+        l.fill(l.y < top + 2.2 * np.sin(l.x / 6.5 + lean), color)
+    l.name('MARELUNE', 29, WHITE, (.01, .04, .14))
+    l.foot('SHOWER GEL  ·  SEA MINERALS', (.05, .18, .38))
 
 
-if __name__ == '__main__':
-    with open(os.path.join(GAME, 'Catalog/_assets-helpers.json'), encoding='utf-8') as file:
-        sets = json.load(file)['textureSets']
-    wide, high = sets['label.detergent']['image']
-    places = [(label.__name__, label, *entry['rect']) for key, labels in LABELS.items() for label, entry in zip(labels, sets[key]['textures'], strict=True)]
+def mintorell(l):
+    l.ground((.66, .90, .80), (.95, .99, .97))
+    l.fill(l.disk(0, -7, 24), (1, 1, 1), .45)
+    for x, y, long, wide, turn in ((0, -24, 25, 7.5, 148), (0, -24, 25, 7.5, 32), (0, -15, 23, 7, 122), (0, -15, 23, 7, 58), (0, -11, 27, 7, 90)):
+        a, b = l.turned(x, y, turn)
+        leaf = l.leaf(x, y, long, wide, turn)
+        l.fill(leaf, (.08, .42, .27))
+        l.fill(l.leaf(x + .7 * math.cos(math.radians(turn)), y + .7 * math.sin(math.radians(turn)), long - 1.6, wide - .9, turn), (.22, .64, .40))
+        l.fill(leaf & (b > 0), (.45, .80, .55), .5)
+        l.fill(leaf & (np.abs(np.mod(a - np.abs(b) * .9, 4.2) - 2.1) < .28) & (a > 3) & (a < long - 3), (.08, .42, .27), .55)
+        l.fill(leaf & (np.abs(b) < .4), (.08, .42, .27))
+    l.name('MINTORELL', 29, (.03, .32, .22))
+    l.foot('SHOWER GEL  ·  COOL MINT', (.03, .32, .22))
+
+
+def oranzella(l):
+    l.ground((.99, .72, .42), (1, .93, .80))
+    l.fill(l.leaf(-4, 8, 22, 6, 148), (.24, .55, .22))
+    l.fill(l.leaf(-4, 8, 22, .5, 148), (.62, .80, .42))
+    l.fill(l.disk(8, -3, 15), (.90, .42, .05))  # a whole orange behind
+    l.fill(l.disk(7, -2, 13.6), (.97, .55, .10))
+    l.fill(l.oval(12, 4, 3.6, 2.2, -40), (1, .80, .50), .8)
+    l.fill(l.disk(-7, -11, 16.5), (.90, .42, .05))
+    l.fill(l.disk(-7, -11, 15.2), (1, .93, .78))
+    a, b = l.x + 7, l.y + 11
+    far, turn = np.hypot(a, b), np.mod(np.arctan2(b, a), math.pi / 5) - math.pi / 10
+    l.fill((far < 13.9) & (far > 1.6) & (far * np.abs(np.sin(math.pi / 10 - np.abs(turn))) > .55), (.97, .52, .08))
+    l.fill((far < 12.6) & (far > 5) & (np.abs(turn) < .05), (1, .74, .36))
+    l.fill(l.y < -30.5, (.84, .33, .05))
+    l.name('ORANZELLA', 29, (.78, .28, .03))
+    l.foot('SHOWER GEL  ·  SWEET ORANGE', WHITE)
+
+
+def kokovella(l):
+    l.ground((.90, .81, .66), (.99, .96, .89))
+    for turn, long in ((62, 30), (88, 27), (116, 30), (38, 27), (142, 27)):  # leaves of a palm
+        l.fill(l.leaf(0, -12, long, 4.4, turn), (.30, .52, .30))
+        l.fill(l.leaf(0, -12, long, .4, turn), (.58, .75, .48))
+    l.fill(l.disk(0, -11, 17.5), (.30, .18, .10))
+    l.fill((np.mod(np.arctan2(l.y + 11, l.x), math.pi / 30) < math.pi / 60) & l.disk(0, -11, 17.5), (.43, .27, .16))
+    l.fill(l.disk(0, -11, 15.4), (.99, .98, .95))
+    l.fill(l.disk(0, -11, 10.6), (.84, .82, .76))
+    l.fill(l.disk(-.6, -11.8, 9.9), (.93, .92, .88))
+    l.fill(l.oval(-3.4, -7.4, 3.2, 1.6, 40), (1, 1, 1))
+    l.fill(l.y < -31, (.36, .22, .13))
+    l.name('KOKOVELLA', 29, (.36, .22, .13))
+    l.foot('SHOWER CREAM  ·  COCONUT', WHITE)
+
+
+def alpivaro(l):
+    l.ground((.55, .66, .74), (.20, .27, .34))
+    l.fill((l.y < 19) & (l.y > -14), (.72, .81, .87), .35)
+    peaks = ((((-34, -14), (-20, 6), (-13, -1), (-4, 10), (12, -14)), (.36, .46, .55)), (((-10, -14), (5, 3), (10, -2), (20, 12), (34, -6), (34, -14)), (.24, .33, .42)))
+    for points, color in peaks:
+        l.fill(l.shape(list(points)), color)
+    for points in (((-20, 6), (-24.2, 0), (-21, 1), (-19, -1.5), (-16.5, 2.5)), ((-4, 10), (-9, 4.4), (-5.5, 5.5), (-3, 2), (-.3, 4.3)),
+                   ((20, 12), (14.3, 4), (18, 5.5), (20.5, 1.5), (23, 5), (25.5, 4.8))):  # snow
+        l.fill(l.shape(list(points)), WHITE)
+    l.fill(l.y < -14, (.16, .33, .45))
+    for x, y, wide in ((-14, -17, 9), (10, -19, 12), (-6, -22, 7), (18, -24, 8), (-19, -26, 9), (4, -27, 10)):
+        l.fill(l.oval(x, y, wide, .55), (.62, .78, .86))
+    l.fill(l.y < -31, (.10, .15, .20))
+    l.name('ALPIVARO', 29, WHITE, (.06, .09, .13))
+    l.foot('BODY + HAIR  ·  MOUNTAIN AIR', WHITE)
+
+
+def alovinda(l):
+    l.ground((.80, .92, .66), (.98, .99, .93))
+    l.fill(l.disk(0, -8, 23), (1, 1, 1), .5)
+    for turn, long in ((90, 31), (68, 30), (112, 30), (46, 27), (134, 27), (24, 23), (156, 23)):  # from behind to the front
+        a, b = l.turned(0, -27, turn)
+        reach = 3.5 * np.clip(1 - a / long, 0, 1) ** .7
+        teeth = .7 * (np.mod(a, 3) < 1.1)
+        l.fill((a > -1) & (a < long) & (np.abs(b) < reach + teeth), (.16, .42, .24))
+        l.fill((a > -1) & (a < long - 1.2) & (np.abs(b) < reach - .5), (.36, .66, .38))
+        l.fill((a > -1) & (a < long - 3) & (b > 0) & (b < reach - .9), (.56, .80, .50))
+    l.fill(l.oval(0, -28, 9, 2.6), (.45, .33, .20))
+    l.bubble(20, 8, 3.6, (.45, .72, .60), (.85, .96, .92), .6)
+    l.bubble(-22, 3, 2.6, (.45, .72, .60), (.85, .96, .92), .6)
+    l.name('ALOVINDA', 29, (.14, .42, .20))
+    l.foot('SHOWER GEL  ·  ALOE', (.14, .42, .20))
+
+
+def vellorina(l):
+    l.ground((.20, .08, .28), (.38, .19, .47))
+    for i in range(40):  # strands of hair that run side by side in waves, and apart toward their ends
+        share = i / 39
+        middle = (5.5 + 2 * share) * np.sin((l.y + 30) / 6.8 + .5 * share) + (share - .5) * (23 + 5 * np.sin((l.y + 22) / 11))
+        light = .5 + .32 * math.sin(i * 1.9) + .18 * math.sin(i * .55)
+        l.fill((np.abs(l.x - middle) < .55) & (l.y < 20) & (l.y > -32), tuple(a + (b - a) * light for a, b in zip((.66, .42, .16), (.98, .84, .52))))
+    l.fill(l.y > 19, (.38, .19, .47))
+    l.fill(l.y < -31, (.16, .06, .23))
+    for x, y, size in ((-23, 11, 4), (24, -4, 3.2), (-25, -18, 2.4), (19, 14, 2)):
+        l.shine(x, y, size, (1, .93, .72))
+    l.name('VELLORINA', 29, (.98, .84, .52), (.10, .03, .15))
+    l.foot('SHAMPOO  ·  SILKY SHINE', (.98, .88, .66))
+
+
+def betulinda(l):
+    l.ground((.84, .93, .74), (.98, .99, .94))
+    for x, wide in ((-22, 4.5), (23, 5.5)):  # trunks of birches
+        l.fill((np.abs(l.x - x) < wide) & (l.y < 20), (.97, .97, .95))
+        l.fill((l.x - x < wide) & (l.x - x > wide * .45) & (l.y < 20), (.85, .86, .84))
+        for i, y in enumerate((-27, -19, -10, -3, 6, 14)):
+            l.fill(l.oval(x + (-.45, .4)[i % 2] * wide, y, wide * .5, .8) & (np.abs(l.x - x) < wide), (.25, .25, .24))
+    for x, y, size, turn in ((0, -24, 24, 104), (-2, -10, 19, 158), (3, -12, 20, 48)):
+        a, b = l.turned(x, y, turn)
+        along = np.clip(a / size, 0, 1)
+        reach = size * .36 * np.minimum(along / .28, (1 - along) / .72) ** .8
+        leaf = (a > 0) & (a < size) & (np.abs(b) < reach + .5 * (np.mod(a, 2) < 1) * (along > .2))
+        l.fill(leaf, (.22, .50, .20))
+        l.fill((a > 0) & (a < size) & (np.abs(b) < reach - .7), (.40, .69, .29))
+        l.fill((a > 0) & (a < size) & (b > 0) & (b < reach - .7), (.53, .78, .38))
+        l.fill(leaf & (np.abs(np.mod(a - np.abs(b) * .8, 3.6) - 1.8) < .25) & (along > .12), (.22, .50, .20), .6)
+        l.fill((a > -5) & (a < size) & (np.abs(b) < .45), (.22, .50, .20))
+    l.fill(l.y < -31, (.22, .50, .20))
+    l.name('BETULINDA', 29, (.15, .40, .15))
+    l.foot('SHAMPOO  ·  BIRCH LEAVES', WHITE)
+
+
+def honivelle(l):
+    l.ground((.98, .74, .22), (1, .93, .66))
+    size = 6.6
+    for row in range(-3, 3):
+        for column in range(-3, 4):
+            x, y = (column + .5 * (row % 2)) * size * 1.78, -7 + row * size * 1.54
+            if math.hypot(x, y + 9) > 24:
+                continue
+            l.fill(l.star(x, y, 3, size, size), (.74, .42, .06))
+            l.fill(l.star(x, y, 3, size - 1, size - 1), (.99, .80, .28) if (row * 2 + column) % 3 else (.95, .62, .10))
+            l.fill(l.oval(x - 1.6, y + 2, 1.5, .8, 30), (1, .95, .72), .8)
+    l.fill(l.disk(10, -18, 6.5) | l.shape([(4.3, -15), (10, -2), (15.7, -15)]), (.74, .42, .06))  # a drop
+    l.fill(l.disk(10, -18, 5.5) | l.shape([(5.2, -14.8), (10, -4.2), (14.8, -14.8)]), (.97, .58, .06))
+    l.fill(l.oval(7.6, -18, 1.1, 2.6, 20), (1, .90, .62))
+    l.fill(l.y < -31, (.42, .22, .06))
+    l.name('HONIVELLE', 29, (.42, .22, .06))
+    l.foot('SHAMPOO  ·  MILK AND HONEY', (1, .93, .74))
+
+
+def granatinda(l):
+    l.ground((.50, .04, .12), (.80, .15, .22))
+    l.fill(l.leaf(6, 4, 22, 5, 28), (.20, .46, .22))
+    l.fill(l.leaf(6, 4, 22, .45, 28), (.55, .76, .44))
+    l.fill(l.shape([(-7, 8), (-9, 18), (-4.5, 14), (-1, 19), (2.5, 14), (7, 18), (5, 8)]), (.90, .42, .30))  # its crown
+    l.fill(l.disk(-1, -9, 20), (.90, .42, .30))
+    l.fill(l.disk(-1, -9, 18.2), (.99, .90, .76))
+    for i in range(6):
+        turn = math.radians(60 * i + 30)
+        for out, side in ((6, 0), (10.2, -2.2), (10.2, 2.2), (14.2, -4.3), (14.2, 0), (14.2, 4.3)):
+            x, y = -1 + out * math.cos(turn) - side * math.sin(turn), -9 + out * math.sin(turn) + side * math.cos(turn)
+            l.fill(l.oval(x, y, 2.35, 1.85, math.degrees(turn)), (.62, .03, .12))
+            l.fill(l.oval(x, y, 1.8, 1.35, math.degrees(turn)), (.84, .10, .20))
+            l.fill(l.disk(x - .5, y + .6, .5), (1, .78, .78))
+    l.fill(l.y < -31, (.34, .02, .08))
+    l.name('GRANATINDA', 29, WHITE, (.30, .01, .06))
+    l.foot('SHAMPOO  ·  FOR COLORED HAIR', WHITE)
+
+
+def hopsalinda(l):
+    l.ground((.93, .90, .76), (.99, .98, .92))
+    l.fill(l.disk(0, -8, 22.5), (.84, .88, .62), .7)
+    for x, y, turn in ((0, 12, 200), (0, 12, 340)):
+        l.fill(l.leaf(x, y, 21, 6, turn), (.20, .43, .18))
+        l.fill(l.leaf(x, y, 21, .45, turn), (.55, .73, .40))
+    for x, top, size in ((-11, 5, .82), (12, 4, .78), (0, 9, 1.12)):  # cones, each of scales that cover those below
+        for row in range(7, -1, -1):
+            y, wide = top - (4 + 3.3 * row) * size, 8.6 * size * math.sin(math.pi * (row + 1.6) / 10.2)
+            for column in (-1, 1, 0):
+                place = l.leaf(x + column * wide * .55, y + 4.2 * size, 8.4 * size, 3.3 * size, 270 + 14 * column)
+                inner = l.leaf(x + column * wide * .55, y + 3.6 * size, 7 * size, 2.6 * size, 270 + 14 * column)
+                l.fill(place, (.33, .52, .16))
+                l.fill(inner, (.66, .80, .34) if row % 2 else (.58, .74, .28))
+    l.fill(l.y < -31, (.16, .34, .15))
+    l.name('HOPSALINDA', 29, (.16, .34, .15))
+    l.foot('SHAMPOO  ·  HOPS AND MALT', WHITE)
+
+
+def mirtillova(l):
+    l.ground((.62, .72, .92), (.93, .96, 1))
+    for x, y, long, turn in ((-3, 1, 25, 152), (4, 1, 25, 30), (0, 3, 17, 96)):
+        l.fill(l.leaf(x, y, long, 5.6, turn), (.18, .44, .30))
+        l.fill(l.leaf(x, y, long, .45, turn), (.55, .76, .58))
+    for x, y, r in ((-13, -5, 9.5), (13, -6, 9.5), (0, -2, 10), (-7, -18, 9.5), (8, -19, 10)):
+        l.fill(l.disk(x, y, r), (.10, .13, .36))
+        l.fill(l.disk(x - .4, y + .5, r - 1), (.22, .30, .62))
+        l.fill(l.disk(x - 1.2, y + 1.6, r - 3.4), (.36, .46, .77), .6)
+        l.fill(l.star(x + .8, y + .4, 5, 3.3, 1.7, 75), (.10, .13, .36))
+        l.fill(l.disk(x + .8, y + .4, 1.1), (.30, .38, .68))
+        l.fill(l.oval(x - .5 * r, y + .5 * r, 1.7, .9, 40), (.85, .90, 1), .9)
+    l.fill(l.y < -31, (.13, .17, .42))
+    l.name('MIRTILLOVA', 29, (.13, .17, .42))
+    l.foot('SHAMPOO  ·  WILD BLUEBERRY', WHITE)
+
+
+IMAGES = {  # the images, and for each the texture sets that are in it
+    'household': {'label.detergent': (blixoda, zitrella, plimso, foamundo, klarvo, grundex, blankitol), 'label.soap': (melunda, lavinelle, camomilda, petaluna)},
+    'bathroom': {'label.showergel': (marelune, mintorell, oranzella, kokovella, alpivaro, alovinda),
+                 'label.shampoo': (vellorina, betulinda, honivelle, granatinda, hopsalinda, mirtillova)},
+}
+
+
+def build(name, labels, sets):
+    """Makes one image."""
+    (wide, high), = {tuple(sets[key]['image']) for key in labels}
+    places = [(label.__name__, label, *entry['rect']) for key, drawn in labels.items() for label, entry in zip(drawn, sets[key]['textures'], strict=True)]
     image, free = np.full((high, wide, 3), .5), np.full((high, wide), np.inf)
     rows, columns = np.mgrid[:high, :wide]
-    for name, draw, left, top, width, height in places:
+    for brand, draw, left, top, width, height in places:
         label = Label(width, height)
         draw(label)
         # Every pixel belongs to the nearest label and shows its nearest pixel.
@@ -315,10 +540,18 @@ if __name__ == '__main__':
         far = np.hypot(rows - row, columns - column)
         nearer = far < free
         image[nearer], free[nearer] = label.done()[row[nearer] - top, column[nearer] - left], far[nearer]
-        print('INFO', name, 'at', left, top, 'mean', label.image.mean((0, 1)).round(2))
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    result = bpy.data.images.new('labels', wide, high, alpha=False)
+        print('INFO', brand, 'at', left, top, 'mean', label.image.mean((0, 1)).round(2))
+    out = os.path.join(OUT, name, f'{name}_color.png')
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    result = bpy.data.images.new(name, wide, high, alpha=False)
     result.pixels.foreach_set(np.dstack([image[::-1], np.ones((high, wide))]).astype(np.float32).ravel())
-    result.filepath_raw, result.file_format = OUT, 'PNG'
+    result.filepath_raw, result.file_format = out, 'PNG'
     result.save()
-    print('INFO', OUT)
+    print('INFO', out)
+
+
+if __name__ == '__main__':
+    with open(os.path.join(GAME, 'Catalog/_assets-helpers.json'), encoding='utf-8') as file:
+        sets = json.load(file)['textureSets']
+    for name in sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else IMAGES:
+        build(name, IMAGES[name], sets)

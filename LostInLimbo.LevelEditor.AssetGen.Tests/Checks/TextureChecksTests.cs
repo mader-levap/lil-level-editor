@@ -2,6 +2,7 @@ using System.Numerics;
 using LostInLimbo.LevelEditor.AssetGen.Catalog;
 using LostInLimbo.LevelEditor.AssetGen.Checks;
 using LostInLimbo.LevelEditor.AssetGen.Glb;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Tests.Checks;
 
@@ -31,14 +32,22 @@ public class TextureChecksTests
   /// <param name="images">Images of the slot <c>body</c>.</param>
   /// <param name="stretch">Axes along which it is stretched.</param>
   /// <param name="wanted">Pixels per meter; null for none.</param>
-  /// <param name="size">Longest side; null for none.</param>
+  /// <param name="size">Width and height that the images should have; null for none.</param>
   /// <returns>Findings.</returns>
-  private static IReadOnlyList<Finding> Check(GlbModel model, ColorImage[] images, string stretch = "None", int? wanted = 128, int? size = null) =>
+  private static IReadOnlyList<Finding> Check(GlbModel model, ColorImage[] images, string stretch = "None", int? wanted = 128, (int Width, int Height)? size = null) =>
     [.. TextureChecks.Check("chair.glb", model, Brief(stretch) with
     {
-      TextureSize = size is { } side ? new ModelLimit(side, "set for this asset") : null,
+      TextureSize = size is { } sides ? Size(sides.Width, sides.Height) : null,
       TextureResolution = wanted is { } number ? new ModelLimit(number, "default of the catalog") : null,
     }, Mapped(images))];
+
+  /// <summary>
+  /// A size that an asset gives.
+  /// </summary>
+  /// <param name="width">Width.</param>
+  /// <param name="height">Height.</param>
+  /// <returns>Limit.</returns>
+  private static SizeLimit Size(int width, int height) => new(new ThmPixelSize(width, height), "set for this asset");
 
   /// <summary>
   /// What the catalog says about a chair with the slots <c>body</c> and <c>legs</c>.
@@ -71,7 +80,7 @@ public class TextureChecksTests
     var image = new ColorImage("fine.png", 128, 128);
     AssetBrief brief = Brief() with { TextureResolution = new ModelLimit(128, "default of the catalog") };
     AssetBrief fine = brief with { Slots = [.. brief.Slots.Select(slot => slot with { Numbers = slot.Numbers with { Repeat = 0.25f } })] };
-    AssetBrief sized = fine with { TextureResolution = null, TextureSize = new ModelLimit(128, "set for this asset") };
+    AssetBrief sized = fine with { TextureResolution = null, TextureSize = Size(128, 128) };
 
     // Act, Assert
     Finding finding = Assert.Single(TextureChecks.Check("chair.glb", model, fine, Mapped([image])));
@@ -101,7 +110,7 @@ public class TextureChecksTests
     // Arrange: Texture coordinates go from 0 to 1, which stands for 1 m.
     GlbModel model = Model(("body", side, side));
     MappedSlots mapped = Mapped([new ColorImage("fine.png", 128, 128)]);
-    AssetBrief own = Brief() with { TextureSize = new ModelLimit(128, "set for this asset"), TextureResolution = null };
+    AssetBrief own = Brief() with { TextureSize = Size(128, 128), TextureResolution = null };
     AssetBrief shared = own with { Slots = [.. own.Slots.Select(slot => slot with { Shared = "metal/fine", Numbers = slot.Numbers with { Repeat = repeat } })] };
 
     // Act
@@ -182,23 +191,27 @@ public class TextureChecksTests
     Assert.Equal(["  body: label.png, 256 x 128, 200 pixels per meter"], TextureChecks.Describe(model, LabelledBrief, mapped));
   }
 
-  /// <summary>With a size, only the longest side of the image counts, exactly, and no resolution.</summary>
+  /// <summary>With a size, width and height of the image count, exactly, and no resolution.</summary>
   /// <param name="width">Width of the image.</param>
   /// <param name="height">Height of the image.</param>
+  /// <param name="wantedWidth">Width it should have.</param>
+  /// <param name="wantedHeight">Height it should have.</param>
   /// <param name="isFine">Whether nothing is said.</param>
   [Theory]
-  [InlineData(512, 512, true)]
-  [InlineData(512, 64, true)]
-  [InlineData(64, 512, true)]
-  [InlineData(1024, 512, false)]
-  [InlineData(513, 512, false)]
-  [InlineData(256, 256, false)]
-  [InlineData(128, 128, false)]
-  public void Check_WithSize_ComparesLongestSide(int width, int height, bool isFine)
+  [InlineData(512, 512, 512, 512, true)]
+  [InlineData(512, 64, 512, 512, false)]
+  [InlineData(64, 512, 512, 512, false)]
+  [InlineData(513, 512, 512, 512, false)]
+  [InlineData(128, 128, 512, 512, false)]
+  [InlineData(1024, 512, 1024, 512, true)]
+  [InlineData(512, 1024, 1024, 512, false)]
+  [InlineData(1024, 1024, 1024, 512, false)]
+  [InlineData(1024, 256, 1024, 512, false)]
+  public void Check_WithSize_ComparesBothSides(int width, int height, int wantedWidth, int wantedHeight, bool isFine)
   {
     // Act: On 1 square meter, 128 pixels would be the right resolution. Stretching makes no difference.
-    IReadOnlyList<Finding> findings = Check(Model(("body", 1f, 1f)), [new ColorImage("a_color.png", width, height)], size: 512);
-    IReadOnlyList<Finding> stretched = Check(Model(("body", 1f, 1f)), [new ColorImage("a_color.png", width, height)], stretch: "X, Z", size: 512);
+    IReadOnlyList<Finding> findings = Check(Model(("body", 1f, 1f)), [new ColorImage("a_color.png", width, height)], size: (wantedWidth, wantedHeight));
+    IReadOnlyList<Finding> stretched = Check(Model(("body", 1f, 1f)), [new ColorImage("a_color.png", width, height)], stretch: "X, Z", size: (wantedWidth, wantedHeight));
 
     // Assert
     Assert.Equal(findings, stretched);
@@ -207,8 +220,22 @@ public class TextureChecksTests
     {
       Finding finding = Assert.Single(findings);
       Assert.False(finding.IsError, "only a warning");
-      Assert.Equal($"On \"body\", a_color.png has {width} x {height} pixels, but its longest side should have 512 (set for this asset).", finding.Message);
+      Assert.Equal($"On \"body\", a_color.png has {width} x {height} pixels, but should have {wantedWidth} x {wantedHeight} (set for this asset).", finding.Message);
     }
+  }
+
+  /// <summary>A narrow image of a shared material that lies on the model in meters is fine, however much its sides differ.</summary>
+  [Fact]
+  public void Check_NarrowSharedImage_IsFineInMeters()
+  {
+    // Arrange: The image covers 1 m along each side, so 1 square meter shows it once.
+    AssetBrief brief = Brief() with { TextureSize = Size(1024, 128), TextureResolution = null };
+    brief = brief with { Slots = [.. brief.Slots.Select(slot => slot with { Shared = "metal/fine" })] };
+    MappedSlots mapped = Mapped([new ColorImage("fine.png", 1024, 128)]);
+
+    // Act, Assert: Twice as large, it isn't in meters.
+    Assert.Empty(TextureChecks.Check("chair.glb", Model(("body", 1f, 1f)), brief, mapped));
+    Assert.Contains("should be 362.", Assert.Single(TextureChecks.Check("chair.glb", Model(("body", 2f, 2f)), brief, mapped)).Message, StringComparison.Ordinal);
   }
 
   /// <summary>Size and resolution of each image are told, without the resolution when it can't be measured.</summary>
@@ -281,7 +308,7 @@ public class TextureChecksTests
     Assert.Equal(2, findings.Count);
     Assert.Contains("worn.png", findings[0].Message);
     Assert.Contains("old.png", findings[1].Message);
-    Assert.Equal(2, Check(Model(("body", 1f, 1f)), [new("plain.png", 512, 512), new("worn.png", 256, 256), new("old.png", 32, 32)], size: 512).Count);
+    Assert.Equal(2, Check(Model(("body", 1f, 1f)), [new("plain.png", 512, 512), new("worn.png", 256, 256), new("old.png", 32, 32)], size: (512, 512)).Count);
   }
 
   /// <summary>Nothing is said without a wanted resolution, for stretched models, without images, and without surfaces or texture coordinates.</summary>

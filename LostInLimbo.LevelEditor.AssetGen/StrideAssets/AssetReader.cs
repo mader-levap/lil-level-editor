@@ -50,6 +50,7 @@ public static class AssetReader
       ComputeTextureColor => (false, true),
       ComputeBinaryColor { Operator: BinaryOperator.Multiply, LeftChild: ComputeTextureColor, RightChild: ComputeColor } => (true, true),
       ComputeBinaryColor { Operator: BinaryOperator.Multiply, LeftChild: ComputeColor, RightChild: ComputeTextureColor } => (true, true),
+      _ when ColorMaps.IsPrint(diffuse) => (true, true),
       // Anything may be in there, so rather ask for texture coordinates than draw smeared textures.
       _ => (false, true),
     };
@@ -66,7 +67,8 @@ public static class AssetReader
       Number((attributes.Transparency as MaterialTransparencyBlendFeature)?.Alpha), frost != null, Number(frost?.Frost),
       SurfaceMaps.OwnGlow(attributes.Emissive), Number((attributes.Specular as MaterialMetalnessMapFeature)?.MetalnessMap), TextureScale.RepeatOf(attributes),
       // What glows is damaged by the same part, transparent or not.
-      (isTransparent && attributes.Emissive is not GlowingWearFeature ? (object?)attributes.ClearCoat : attributes.Emissive) == null || NormalMaps.IsMissing(attributes));
+      (isTransparent && attributes.Emissive is not GlowingWearFeature ? (object?)attributes.ClearCoat : attributes.Emissive) == null || NormalMaps.IsMissing(attributes),
+      ColorMaps.IsPrint(diffuse));
 
     static float? Number(IComputeScalar? value) => (value as ComputeFloat)?.Value;
   }
@@ -80,7 +82,7 @@ public static class AssetReader
   public static TextureAssetInfo ReadTexture(string path)
   {
     TextureAsset asset = StrideFiles.Load<TextureAsset>(path).Asset;
-    return new TextureAssetInfo(asset.Id.ToString(), StrideFiles.FullSource(path, asset.Source), NormalMaps.IsRight(asset.Type), SurfaceMaps.IsRight(asset.Type));
+    return new TextureAssetInfo(asset.Id.ToString(), StrideFiles.FullSource(path, asset.Source), NormalMaps.IsRight(asset.Type), SurfaceMaps.IsRight(asset.Type), ColorMaps.IsRightForPrint(asset.Type));
   }
 
   /// <summary>

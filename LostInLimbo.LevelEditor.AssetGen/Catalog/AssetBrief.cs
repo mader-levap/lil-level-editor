@@ -65,8 +65,8 @@ public sealed record AssetBrief
   /// <summary>Number of triangles that should be enough; null when the catalog gives none.</summary>
   public ModelLimit? TriangleLimit { get; init; }
 
-  /// <summary>Longest side its color images should have, in pixels; null when only <see cref="TextureResolution"/> counts.</summary>
-  public ModelLimit? TextureSize { get; init; }
+  /// <summary>Size its color images should have, in pixels; null when only <see cref="TextureResolution"/> counts.</summary>
+  public SizeLimit? TextureSize { get; init; }
 
   /// <summary>Resolution its textures should have, in pixels per meter; null when the catalog gives none, or there is a <see cref="TextureSize"/>.</summary>
   public ModelLimit? TextureResolution { get; init; }

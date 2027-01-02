@@ -1,0 +1,21 @@
+!Model
+Id: 781a8bcd-946b-4e44-a3c0-b4bcf85b8784
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/shavingfoam/shavingfoam.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    da60592e9170b31d7109d88dc047d494:
+        Name: body
+        MaterialInstance:
+            Material: f8365b73-5f80-4c32-8a98-0c0e9acfc58d:Game/Home/Materials/print/cans/cans
+    ab8436fc8c63cb63eee9f37821852b22:
+        Name: rim
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    0e14f11709c1458cc95a67b68b82a7dc:
+        Name: cap
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+Modifiers: {}

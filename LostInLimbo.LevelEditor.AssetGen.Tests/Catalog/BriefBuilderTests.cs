@@ -258,6 +258,12 @@ public class BriefBuilderTests
     Assert.Contains(BriefText.Lines(fine), line => line.Contains("images of 0.25 m"));
     Assert.Contains("\"repeat\": 0.25", BriefJson.Write(fine));
     Assert.DoesNotContain(BriefText.Lines(opaque), line => line.Contains("opacity"));
+
+    // Act, Assert: That it is printed, which look.py reads, too.
+    AssetBrief can = new AssetCatalog(TestCatalogs.Theme, data.With((MaterialNumbers.PrintedParameter, "true"))).Brief(TestCatalogs.Chair);
+    Assert.Contains(BriefText.Lines(can), line => line.Contains("printed: its color shows where the image is transparent"));
+    Assert.Contains("\"isPrinted\": true", BriefJson.Write(can));
+    Assert.DoesNotContain(BriefText.Lines(opaque), line => line.Contains("printed"));
   }
 
   /// <summary>Everything else that helps to model a lamp is there, in the text and for the Blender scripts.</summary>

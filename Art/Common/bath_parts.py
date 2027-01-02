@@ -8,7 +8,7 @@ Usage, from the root of the editor repository, with the theme and the ids of the
 Then export each: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- export props/home/shower_tray --catalog Home
 
 Shower screens and curtains exist for every combination of walls at the back and the sides; needsWalls of an asset in the catalog says which
-it needs. The cabin is closed all around and needs none. Their sliding doors are models of their own, as the game moves them: the same door serves every
+it needs. The cabin is closed all around; its versions for walls have opaque panes there instead of clear ones. Their sliding doors are models of their own, as the game moves them: the same door serves every
 enclosure where it has the same size. Where it goes and how far it slides is in the catalog (movingParts).
 
 Vertex colors: red at edges and green in corners, as in window_parts.py; green along the edges of glass and at the hem of a curtain. What is
@@ -40,6 +40,8 @@ WALLS = {'YMinus': 'back', 'XMinus': 'left', 'XPlus': 'right'}  # what the sides
 SIDES = 6  # flat parts of each rounded corner of a tray
 RAIL, RAIL_AT, RAIL_TOP, RAIL_TURN = .011, .383, 1.882, .12  # rail of a curtain: its radius, how far from the middle, how high, and the radius of its corners
 LONG_PARTS = .8  # of a hose: how much its length counts for where its corners are, compared to how much it bends
+PANEL = 'panel'  # name of the slot of the opaque panes of a cabin
+SHELF_LOW, SHELF_HIGH, SHELF_TOP, SHELF_ROUND = (.196, -.4195), (.4195, -.305), 1.15, .024  # of a cabin: the corners of the one at +X, seen from above, its height above the floor, and the radius of its free corner
 CLOTH_AT, CLOTH_TOP, HEM = .3735, 1.864, .004  # the middle of the folds, and where the curtain begins and ends
 FOLD_LENGTH, FOLD_STEPS, FOLD_DEPTH, CLOTH = .12, 8, .0235, .0005  # how far from fold to fold, in how many flat parts, how deep, and half as thick as the curtain
 
@@ -86,10 +88,10 @@ class Fixture(Lamp):
         for end, outward in ((low[axis], -along), (high[axis], along)):
             self.add([at(p, end) for p in outline], outward, X if axis else Y, (0, 0), marks=[EDGE] * 8)
 
-    def glass(self, low, high, axis, place):
+    def glass(self, low, high, axis, place, slot=GLASS):
         """A flat pane without edges, across X (axis 0) or Y (axis 1). low, high = its corners along the wall and up; place = its middle on the axis.
-        Dirt gathers along its edges, so it is cut near them."""
-        self.slot = GLASS
+        Dirt gathers along its edges, so it is cut near them. An opaque one has another slot, and needs no order."""
+        self.slot = slot
         stops = [[low[i], low[i] + DIRT_REACH, high[i] - DIRT_REACH, high[i]] for i in (0, 1)]
         across, up = [[DIRT[side] for side in pair] for pair in ('lr', 'bt')]
 
@@ -103,7 +105,8 @@ class Fixture(Lamp):
                 for k in range(3):
                     corners = [(i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1)]
                     # Sides that look inward come first, from the farthest to the nearest, and then those that look outward, from the nearest to the farthest.
-                    self.order[len(self.faces)] = at * outward
+                    if slot == GLASS:
+                        self.order[len(self.faces)] = at * outward
                     self.panes.append(len(self.faces))
                     self.add([Vector((at, stops[0][n], stops[1][m]) if axis == 0 else (stops[0][n], at, stops[1][m])) for n, m in corners],
                              (Y if axis else X) * outward, Z, (0, 0), marks=[mark(n, m) for n, m in corners])
@@ -414,10 +417,11 @@ def shower_set(shape, slot, back, widest=.031, holder=1.57, feet=RAIL_FEET):
     shape.tube(FITTINGS, evenly(way, round(25 * shape.fineness)), HOSE_RADIUS, 7, seam=-Y, start=HOSE)
 
 
-def screen(shape, low, high, walls, has_shower=True):
+def screen(shape, low, high, walls, has_shower=True, opaque=frozenset()):
     """Glass around a tray. In front are rails, a fixed pane at +X, and at -X the place of the sliding door, a model of its own (door).
     walls = the sides where a wall stands: back, left (-X), right (+X).
-    Such a side stays open, with a low seal along the wall; every other side is a fixed pane. So it can stand anywhere, also in the middle of a room. has_shower = whether the shower hangs on it."""
+    Such a side stays open, with a low seal along the wall; every other side is a fixed pane. So it can stand anywhere, also in the middle of a room. has_shower = whether the shower hangs on it.
+    opaque = the sides, of those with a pane, where it isn't clear."""
     left, back, right, top = low.x, low.y, high.x, high.z
     front, foot, head = high.y - FRONT, FOOT, HEAD  # only the handle of the door reaches further forward
     up, down, inset, thin = foot - GLASS_INSET, top - head + GLASS_INSET, GLASS_INSET, .0005
@@ -447,7 +451,7 @@ def screen(shape, low, high, walls, has_shower=True):
         chrome((x0, back, 0), (x1, behind, top), 2)
         for z0, z1 in ((0, foot), (top - head, top - .001)):
             chrome((x0 + thin, behind - .002, z0), (x1 - thin, y + .002, z1), 1)
-        shape.glass((behind - inset, up), (y + inset, down), 0, (x0 + x1) / 2)
+        shape.glass((behind - inset, up), (y + inset, down), 0, (x0 + x1) / 2, PANEL if side in opaque else GLASS)
 
     # The back: the same between the posts of the sides, or thin ones on the walls there.
     x0, x1 = [sides[side][n] if side not in walls else edge for side, n, edge in (('left', 1, left), ('right', 0, right))]
@@ -460,7 +464,7 @@ def screen(shape, low, high, walls, has_shower=True):
             x0, x1 = (edge[1], x1) if side == 'left' else (x0, edge[0])
         for z0, z1 in ((0, foot), (top - head, top - .001)):
             chrome((x0 - .002, back + thin, z0), (x1 + .002, back + POST - thin, z1), 0)
-        shape.glass((x0 - inset, up), (x1 + inset, down), 1, back + POST / 2)
+        shape.glass((x0 - inset, up), (x1 + inset, down), 1, back + POST / 2, PANEL if 'back' in opaque else GLASS)
 
     # The front: rails and a fixed pane at +X. The door slides in front of it.
     x0, x1 = begin['left'], begin['right']
@@ -589,13 +593,33 @@ def curtain(shape, low, high, walls):
             shape.lathe('rail', [(0, 0, NONE), (.0125, 0, CORNER), (.0125, .004, EDGE), (.0105, .006, EDGE), (0, .006, NONE)], 12, corner(.371, 0), flat=True, seam=-Z)
 
 
-def cabin(shape, low, high):
-    """A tray, glass all around with the place of a door in front, and a column at the back that carries the shower and a second shower head. Open at the top."""
+def shelf(shape, side):
+    """A shelf for bottles in a back corner of a cabin, held by the post there, with a low edge around it. Only its corner toward the middle of the cabin is round.
+    side = 1 at +X, -1 at -X."""
+    size = Vector(((SHELF_HIGH[0] - SHELF_LOW[0]) / 2, (SHELF_HIGH[1] - SHELF_LOW[1]) / 2))
+
+    def ring(inset, z, mark=NONE):
+        points = []
+        for corner, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            radius, parts = (SHELF_ROUND - inset, 4) if (sx, sy) == (-side, 1) else (.007 - inset, 1)
+            for i in range(parts + 1):
+                t = math.radians(90 * (corner + i / parts))
+                points.append(Vector((sx * (size.x - inset - radius) + radius * math.cos(t), sy * (size.y - inset - radius) + radius * math.sin(t), z)))
+        return points, mark
+    before = shape.shift
+    shape.shift = Vector((side * (SHELF_LOW[0] + SHELF_HIGH[0]) / 2, (SHELF_LOW[1] + SHELF_HIGH[1]) / 2, SHELF_TOP))
+    shape.basin('body', [ring(.003, -.014, EDGE), ring(0, -.011, EDGE), ring(0, .0025, EDGE), ring(.002, .004, EDGE), ring(.005, 0, CORNER)])
+    shape.shift = before
+
+
+def cabin(shape, low, high, walls):
+    """A tray, panes all around with the place of a door in front, a column at the back that carries the shower and a second shower head, and a shelf in each corner
+    beside it. Open at the top. walls = the sides where a wall stands; the panes there are opaque, as clear ones would show the wall right behind them."""
     rim = .15
-    tray(shape, high.x, rim, 4)
+    tray(shape, high.x, rim, 3)
     shape.shift = Z * rim
     back, top = low.y + .01, high.z - rim
-    screen(shape, Vector((low.x + .01, back, 0)), Vector((high.x - .01, high.y, top)), set(), False)
+    screen(shape, Vector((low.x + .01, back, 0)), Vector((high.x - .01, high.y, top)), set(), False, walls)
     front = back + POST + .03
     shape.fineness = .7
     shape.beam('body', (-.095, back + POST - .002, -.001), (.095, front, top - .001), 2, -Y)
@@ -603,10 +627,12 @@ def cabin(shape, low, high):
     # The second shower head, flat and round, on a pipe that comes out of the column and bends down.
     pipe, face, y = top - .07, top - .15, -.27
     shape.lathe('frame', [(0, 0, NONE), (.025, 0, CORNER), (.025, .005, EDGE), (.022, .008, EDGE), (.009, .01, CORNER), (0, .01, NONE)], 16, Vector((0, front, pipe)), Y, flat=True, seam=-Y)
-    shape.tube('frame', [Vector((0, front + .002, pipe)), *bend([Vector((0, y - .045, pipe)), Vector((0, y - .02, pipe)), Vector((0, y, pipe - .02)), Vector((0, y, pipe - .045))], 6)], .009, 14, seam=-Z)
+    shape.tube('frame', [Vector((0, front + .002, pipe)), *bend([Vector((0, y - .045, pipe)), Vector((0, y - .02, pipe)), Vector((0, y, pipe - .02)), Vector((0, y, pipe - .045))], 5)], .009, 14, seam=-Z)
     shape.lathe('frame', [(0, face, NONE), (.082, face, EDGE), (.09, face + .006, EDGE), (.09, face + .01, EDGE), (.083, face + .015, NONE), (.02, face + .021, CORNER), (.013, face + .026, EDGE),
                           (.013, face + .04, EDGE), (0, face + .04, NONE)], 24, Vector((0, y, 0)), flat=True, cut=3,  # above its edge
                 places={0: (FITTINGS, FACE)}, repeat=REPEAT)
+    for side in (-1, 1):
+        shelf(shape, side)
     shape.shift = Vector()
 
 
@@ -621,8 +647,8 @@ def shape_of(model_id, shape, low, high, needed):
         screen(shape, low, high, walls)
     elif name.startswith('shower_curtain'):
         curtain(shape, low, high, walls)
-    elif name == 'shower_cabin':
-        cabin(shape, low, high)
+    elif name.startswith('shower_cabin'):
+        cabin(shape, low, high, walls)
     else:
         raise ValueError(f'there is no shape for {model_id}')
 

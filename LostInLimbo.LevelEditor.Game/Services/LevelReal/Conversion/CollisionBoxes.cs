@@ -53,7 +53,7 @@ public static class CollisionBoxes
 
     var boxes = new List<CollisionBox>();
     var problems = new List<string>();
-    Dictionary<int, LilPiece> drawn = DrawnEntities(map);
+    DrawnEntities drawn = DrawnEntities.Of(map);
 
     foreach (LilEntity entity in map.Entities)
     {
@@ -66,10 +66,8 @@ public static class CollisionBoxes
       }
       if ((type.Type.Occupancy & (EnOccupancy.Body | EnOccupancy.Surface)) == 0) continue;
 
-      (NumVector3 position, NumQuaternion rotation) = drawn.TryGetValue(entity.Id, out LilPiece? piece)
-        ? (piece.Position, piece.Rotation)
-        : (entity.Position, entity.Rotation);
-      if (!IsFinite(position) || !IsFinite(rotation))
+      (NumVector3 position, NumQuaternion rotation) = drawn.PlaceOf(entity);
+      if (!DrawnEntities.IsFinite(position) || !DrawnEntities.IsFinite(rotation))
       {
         problems.Add($"collision box of entity {entity.Id}: its place {position}, {rotation} is not finite");
         continue;
@@ -94,21 +92,6 @@ public static class CollisionBoxes
   }
 
   /// <summary>
-  /// Finds the pieces drawn for entities.
-  /// </summary>
-  /// <param name="map">The map.</param>
-  /// <returns>The first piece of each entity that has a sound one, by entity id.</returns>
-  private static Dictionary<int, LilPiece> DrawnEntities(LilMap map)
-  {
-    var drawn = new Dictionary<int, LilPiece>();
-    foreach (LilPiece piece in map.Pieces)
-    {
-      if (piece.Source.Kind == EnPieceSource.Entity && PieceTransformCheck.TryCheck(piece, out _)) drawn.TryAdd(piece.Source.Id, piece);
-    }
-    return drawn;
-  }
-
-  /// <summary>
   /// Tells whether a box of a type can't be drawn.
   /// </summary>
   /// <param name="collision">The box.</param>
@@ -116,17 +99,6 @@ public static class CollisionBoxes
   private static bool IsBroken(LilMapCollision collision)
   {
     NumVector3 size = collision.Max - collision.Min;
-    return !IsFinite(collision.Min) || !IsFinite(collision.Max) || !(size.X > 0.0f && size.Y > 0.0f && size.Z > 0.0f);
+    return !DrawnEntities.IsFinite(collision.Min) || !DrawnEntities.IsFinite(collision.Max) || !(size.X > 0.0f && size.Y > 0.0f && size.Z > 0.0f);
   }
-
-  /// <summary>Tells whether every component of a vector is finite.</summary>
-  /// <param name="vector">Vector.</param>
-  /// <returns>True when it is.</returns>
-  private static bool IsFinite(NumVector3 vector) => float.IsFinite(vector.X) && float.IsFinite(vector.Y) && float.IsFinite(vector.Z);
-
-  /// <summary>Tells whether every component of a rotation is finite.</summary>
-  /// <param name="rotation">Rotation.</param>
-  /// <returns>True when it is.</returns>
-  private static bool IsFinite(NumQuaternion rotation) =>
-    float.IsFinite(rotation.X) && float.IsFinite(rotation.Y) && float.IsFinite(rotation.Z) && float.IsFinite(rotation.W);
 }

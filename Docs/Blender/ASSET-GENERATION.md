@@ -35,14 +35,14 @@ Read before the first asset:
 |---|---|
 | `description` of the catalog | Style of the whole theme. |
 | `meta` of the catalog | `triangleBudget`: most triangles a model should have, by tag; tags match exactly, and the highest number counts. It is a limit, not a target (see "Rules"). `textureRes`: pixels per meter of all textures, along each side; the size of an image follows from that of the model. |
-| `meta` of an asset | Metadata for this asset, overriding `meta` of the catalog. `triangles`: comes before the budget of the tags. `textureSize`: longest side of its color images in pixels, for all slots and looks; `textureRes` of the catalog doesn't count then. An asset with a shared material that has a `repeat` needs it. When assets share a model, the highest number counts. `brief` has worked it all out and says where it comes from. |
+| `meta` of an asset | Metadata for this asset, overriding `meta` of the catalog. `triangles`: comes before the budget of the tags. `textureSize`: size of its color images in pixels, for all slots and looks, except those of a texture set, which has an `image` of its own: `[1024, 512]`, or just `1024` for 1024 × 1024. `textureRes` of the catalog doesn't count then. An asset with a shared material that has a `repeat` needs it. When assets share a model, the highest number counts, and the size with the most pixels. `brief` has worked it all out and says where it comes from. |
 | `description` of asset and material | What it looks like. If catalog description contradicts asset description, asset wins. When it contradicts a number, the number is right; report it. |
 | `kind` | Which rules apply: "What each kind of asset demands" in `BLENDER-PIPELINE.md`. |
 | `model` | Id of the model. Assets with the same id share one model, which has to suit all of them. |
 | `box` | Outer size, in meters around the pivot, which is at 0, 0, 0. Everything stays inside, also handles and knobs. |
 | `clear`, `frame`, `depth`, `frameProtrusion` | Give the size of openings, and of their parts without a `box`. `brief` has worked it out. |
 | `topDown` | The outline seen from above, simplified for drawn plans. A strong hint for the shape, but nothing checks it; box and description count more. |
-| `surfaces` | Where other things stand on it. Real, flat faces have to be exactly there, with free space above. |
+| `surfaces` | Where other things stand on it. Real, flat faces have to be exactly there, with free space above. `allowPoi: false` on one keeps points of interest off it; it says nothing about the model. |
 | `holds` | Where another object hangs on it, such as a roll on the bar of a paper holder: the place of that object's pivot. It is an asset of its own. See "Objects that hold others". |
 | `restFaces` | Sides on which it may lie. These have to look right and be flat enough. |
 | `stretch` | Axes along which the model is scaled. Nothing on them may look wrong when stretched. |
@@ -64,7 +64,7 @@ Only an entry that names a `model`. When it is missing, look at the description 
 
 **There has to be a version of every entity that looks right in the middle of a room, seen from all sides**, also of what normally stands against a wall or in a corner, such as a toilet, a wardrobe or a built-in tub. Degeneration can and will put things anywhere.
 
-Often one model does for all places. Where a wall changes the shape, there are several versions, each an asset of its own: one without any wall, and one for each combination of walls that matters. The showers are the example: `home.bath.shower.screen` stands free, `home.bath.shower.screen.back` needs a wall behind it, `home.bath.shower.screen.back.left` another one at its -X side. The old toilet with a high cistern has two: `home.bath.toilet.highcistern` carries its cistern on posts, `.back` on brackets on the wall. So have two sinks: the drains of `home.bath.sink.cabinet` and `home.bath.sink.iron` go into the floor, those of `.back` into the wall, which is seen inside the cabinet, as it has no back there. The built-in tub has versions in the catalog, too, but no models yet.
+Often one model does for all places. Where a wall changes the shape, there are several versions, each an asset of its own: one without any wall, and one for each combination of walls that matters. The showers are the example: `home.bath.shower.screen` stands free, `home.bath.shower.screen.back` needs a wall behind it, `home.bath.shower.screen.back.left` another one at its -X side. The shower cabin has the same versions: it stays closed there, but its panes are opaque instead of clear. The old toilet with a high cistern has two: `home.bath.toilet.highcistern` carries its cistern on posts, `.back` on brackets on the wall. So have two sinks: the drains of `home.bath.sink.cabinet` and `home.bath.sink.iron` go into the floor, those of `.back` into the wall, which is seen inside the cabinet, as it has no back there. The built-in tub has versions in the catalog, too, but no models yet.
 
 Two fields of the catalog make an asset a version, for every kind of furniture:
 
@@ -75,7 +75,7 @@ Two fields of the catalog make an asset a version, for every kind of furniture:
 ```
 
 - **Sides are those of its box**, in the asset's own axes, whichever way it is turned in the level. In the name they are `.back` (`YMinus`), `.left` (`XMinus`) and `.right` (`XPlus`); to somebody looking at the front, +X is on the left.
-- **A version takes exactly the same space as the one without walls** (`box`, `innerBox`, `mapCollisions`, `clearance`, `occupancy`, `mount`, `restFaces`) and has the same `tags`; `check` reports anything else. Description, model, slots, surfaces and moving parts may differ.
+- **A version takes exactly the same space as the one without walls** (`box`, `innerBox`, `clearance`, `occupancy`, `mount`, `restFaces`) and has the same `tags`; `check` reports anything else. Only `mapCollisions` may leave more of it free, such as the rim of a shower tray at a wall, but never less. Description, model, slots, surfaces and moving parts may differ.
 - **The generator picks it.** It draws the asset without walls, finds a place, and takes the version for the walls that the asset touches there. When there is none for exactly these walls, it takes one that needs fewer of them, in the end the one without walls. A wall counts only if it touches the whole side, with no door or window there.
 - So a further version is only a further entry with its model. `brief` names the walls and the other versions, and the guides in the `.blend` show each needed wall as a crossed-out side of the box.
 
@@ -199,13 +199,21 @@ Decide this for each slot before modelling, because texture coordinates depend o
   - Such a slot needs a shared material with images in light grays that suits every color of the set, also when only one model uses it. A model's own material would hide the color. `brief` lists the colors.
   - Not for walls, floors, fillers and seams, and not for what a lamp shines through (`lightThrough`), because the picture of its light has one color. `check` reports these.
   - Use variants if more than the color differs, such as a pattern.
-- **Different pictures at random: a texture set** (`textureSets` in the catalog, such as `label.detergent`), for labels, and later for books, cans or paintings. It lists the pictures in one image, with weights; the parameter `textureSet` of a material names it, next to `material`, which is the shared material with the image. `color` tints it as always, so it is white for a picture with its own colors. The level picks a picture as it picks a color, and independently of it.
+- **Different pictures at random: a texture set** (`textureSets` in the catalog, such as `label.detergent`). It lists the pictures in one image, with weights; the parameter `textureSet` of a material names it, next to `material`, which is the shared material with the image. `color` tints it as always, so it is white for a picture with its own colors. The level picks a picture as it picks a color, and independently of it.
+  - Examples: labels, books, cans or paintings. For labels use `Art/Home/Materials/build-labels.py`.
   - In the set, `image` is the size of the image in pixels, `size` that of a picture on the thing in meters, and `rect` the place of a picture: left, top, width, height in pixels, counted from the upper left corner. Give all pictures of a set the proportions of `size`.
+  - If images in set are small (like labels), you will usually have smaller texture, like 1024x512 or even 512x512.
+  - Each asset gets separate texture. Do NOT mix multiple assets in single texture!
   - **The picture is a slot of its own, and begins at 0, 0 of the texture coordinates with its lower left corner.** Coordinates are in meters as always and end at `size`, where the next picture of the image would begin. `check` reports corners outside.
   - Let the coordinates of the surface around it go on from there, so that wear and corruption run over the edge. Wear does so only if both materials have the same `wear`; a paper label on plastic has its own. Cut the picture into the surface: two faces at the same place flicker. If its corners lie on a round surface, let the edges at their height go all the way around, or the light changes beside it.
   - Leave space between pictures, here 16 pixels, and fill it with the colors of the nearest picture. Otherwise they run into each other from afar.
-  - Several sets may share one image: `label/household` has the labels of detergent and of soap, drawn by `Art/Home/Materials/build-labels.py`.
   - Not for walls, floors, fillers and seams. No `repeat` with it.
+- **Things that are printed themselves, without a label: `printed`**. With `"printed": "true"` the image of a material lies over its `color` instead of being tinted by it: opaque ink hides the color, half-transparent ink mixes with it, and where the image is transparent the color is seen. So white lettering on a dark can is possible. It works with a color set and a texture set in one slot, as in `home.mat.shavingfoam` (`print/cans`).
+  - Examples: spray cans, tins and cardboard boxes.
+  - It is right for what covers a whole surface. A label with its own edge stays a slot of its own, as above.
+  - What has to be read needs opaque ink below it or an outline, as it has to suit every color of the set. Look at all pairs of prints and colors.
+  - Below transparent places, the image needs the color of the nearest ink, or edges get dark from afar. `Art/Home/Materials/build-prints.py` draws such an image, all around a can. Its print begins and ends at the back with a strip without ink, so that no join is seen.
+  - The command `material` makes the right Stride material and texture (with `PremultiplyAlpha` off), and `check` reports others. To change an existing material, delete it and its color texture first. Not together with `opacity` or `glow`.
 - Materials that differ only in color share one. One that also differs in relief or pattern needs images of its own, and so its own shared material. Wear is no such reason: see "Wear and degeneration".
 - `pattern` works only on walls and floors. In the material of a model it does nothing. A model that should look like the wall behind it has a slot with `"from": "Wall"`; the box of the modern toilet is the example. It then has the tiles, paint or wallpaper of the wall it touches all along: the one behind it, otherwise one beside it or in front. Only entities can have such a slot. For the material without a wall, copy the images of the pattern into a shared material, as `tile/mosaic` does for the box of the modern toilet (`tiled_box` in `toilet_parts.py`). A material of an image with its own colors is white in the catalog. Make the sides whole numbers of tiles long, and let the edges lie on joints.
 
@@ -465,7 +473,7 @@ In `Art/AdvPlaceholder/`, below `Models/` unless said otherwise. Most folders al
 | Sanitary ware with sliding doors as moving parts, and one thing built for every combination of walls around it | `props/home/shower_*` in `Art/Home/Models/`, with `Art/Common/bath_parts.py` |
 | Toilets with a lid that opens, what is under it, still water, mats | `props/home/toilet*` in `Art/Home/Models/`, with `Art/Common/toilet_parts.py` |
 | Sinks and bidets: basins with an overflow and a drain, taps, doors of a cabinet | `props/home/sink*`, `handbasin` and `bidet*` in `Art/Home/Models/`, with `Art/Common/sink_parts.py` |
-| Small things of closed rings with any outline, two with labels of a texture set | `props/home/soap*`, `cup` and `detergent` in `Art/Home/Models/`, with `Art/Common/sink_things.py` |
+| Small things of closed rings with any outline, four with labels of a texture set and one printed all around | `props/home/soap*`, `cup`, `detergent`, `showergel`, `shampoo` and `shavingfoam` in `Art/Home/Models/`, with `Art/Common/sink_things.py` |
 | Windows | `windows/debug`; with casement, handle and sill in `Art/Home/Models/windows/home` |
 | Small details of several things on one image: ribs, holes, marks | `Art/Home/Materials/build-fittings-material.py` and `build-drain-material.py`, with `Art/Common/fittings.py` |
 | Drawing the images of a shared material by script | `Materials/wood/plain`, `Materials/metal/plain`; cloth with and without a pattern: `Art/Home/Materials/build-lamp-materials.py` |
@@ -484,10 +492,11 @@ Take the way of working from these examples, not their style. The style is in th
 - **The `.blend` is the source.** Scripts that build a model are kept next to it, but once the `.blend` was changed by hand, don't run its script again: the changes would be lost.
 - Ask before changing a `.blend` that the user has worked on.
 - Don't run the asset tool while the editor is being built.
-- Don't use downloaded models or images without asking. No brands.
+- Don't use downloaded models or images without asking. Use only fictional brands.
 
 ## When it is done
 
+- Add asset to appropriate test file in `%LOCALAPPDATA%\LostInLimbo\LevelEditor\Maps\`. For example, testing of Home theme is in `Home_tests.lilmap`. Find correct rooms in building. If there is no space for asset, add new rooms or expand existing rooms.
 - Description is in line with created asset. Sometimes description is vague and AI will make up missing details. If these details are accepted, description should be updated, so in case of re-generation AI won't create asset that is too different.
 - `export` and `check` report no errors.
 - They don't warn about triangles or textures either. If a model really needs more, propose an exception in the `meta` of its asset instead of leaving the warning. When there is no budget, propose a tag that has one. With a `textureSize`, look at the pixels per meter that both print too: a number far from what the size of the model suggests means that it is badly laid out on its image.

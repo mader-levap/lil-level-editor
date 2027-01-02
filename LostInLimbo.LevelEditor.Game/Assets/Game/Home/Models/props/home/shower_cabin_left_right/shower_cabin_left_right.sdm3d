@@ -1,0 +1,34 @@
+!Model
+Id: 7abb7795-f327-430f-be15-ba54bccbf873
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/shower_cabin_left_right/shower_cabin_left_right.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    63a26f81f2bee03ad3ce41107ab1a721:
+        Name: body
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    75f0d78f27be44fe868ae6de74d58f13:
+        Name: drain
+        MaterialInstance:
+            Material: 84d8238a-7742-45f8-aeda-9b6cb27ce707:Game/Home/Materials/metal/drain/drain
+    aeb9ff4aef95a6322b335ac5dc7fd1a1:
+        Name: frame
+        MaterialInstance:
+            Material: 3023b8d2-d359-476b-96a8-73a92af50853:Game/Home/Materials/metal/chrome/chrome
+    d9d08452514ca5bd47373040d1900405:
+        Name: fittings
+        MaterialInstance:
+            Material: 78d00c81-49b8-4e6c-9edb-f149ea34f743:Game/Home/Materials/metal/fittings/fittings
+    6682fec5062f1ac4248c18ec8f73830b:
+        Name: glass
+        MaterialInstance:
+            Material: 9348cab5-eace-4dd8-af9d-43b166658301:Game/Home/Materials/glass/shower/shower
+            IsShadowCaster: false
+    9051866b75dc10546bf47c087c6558d6:
+        Name: panel
+        MaterialInstance:
+            Material: 291e0a6f-8e53-4631-b077-c92b7be30419:Game/Home/Materials/glass/opaque/opaque
+Modifiers: {}

@@ -7,10 +7,13 @@ namespace LostInLimbo.LevelEditor.AssetGen.Catalog;
 
 /// <summary>
 /// Finds the numbers that a model should keep to, in the <c>meta</c> of its asset and of the catalog. When assets share a model,
-/// each gets its number by the same rule, and the highest counts.
+/// each gets its number by the same rule, and the highest counts; of sizes, the one with the most pixels.
 /// </summary>
 public static class ModelLimits
 {
+  /// <summary>Source of what an asset says itself.</summary>
+  private const string OwnSource = "set for this asset";
+
   /// <summary>
   /// Finds the most triangles a model should have: the asset's own number, or else the highest one that the catalog gives to its
   /// tags. Tags match exactly.
@@ -23,13 +26,21 @@ public static class ModelLimits
     Highest(asset, sharing, asset => asset.Meta?.Triangles, asset => OfTags(asset.Tags, meta));
 
   /// <summary>
-  /// Finds the longest side that a model's color images should have. Only assets give one, not the catalog.
+  /// Finds the size that a model's color images should have. Only assets give one, not the catalog.
   /// </summary>
   /// <param name="asset">Asset.</param>
   /// <param name="sharing">Other assets with the same model, by key.</param>
-  /// <returns>Pixels; null when no asset gives them, and <see cref="TextureResolution"/> counts.</returns>
-  public static ModelLimit? TextureSize(ThmAsset asset, IReadOnlyList<KeyValuePair<string, ThmAsset>> sharing) =>
-    Highest(asset, sharing, asset => asset.Meta?.TextureSize, _ => null);
+  /// <returns>The size with the most pixels, this asset's own of equal ones; null when no asset gives one, and <see cref="TextureResolution"/> counts.</returns>
+  public static SizeLimit? TextureSize(ThmAsset asset, IReadOnlyList<KeyValuePair<string, ThmAsset>> sharing)
+  {
+    ArgumentNullException.ThrowIfNull(asset);
+    ArgumentNullException.ThrowIfNull(sharing);
+    SizeLimit? largest = asset.Meta?.TextureSize is { } own ? new SizeLimit(own, OwnSource) : null;
+    foreach ((string key, ThmAsset other) in sharing)
+      if (other.Meta?.TextureSize is { } size && (largest == null || PixelsOf(size) > PixelsOf(largest.Size)))
+        largest = new SizeLimit(size, SourceOf(key));
+    return largest;
+  }
 
   /// <summary>
   /// Finds the resolution of all textures of the catalog. It doesn't count for models with a <see cref="TextureSize"/>.
@@ -51,16 +62,30 @@ public static class ModelLimits
   {
     ArgumentNullException.ThrowIfNull(asset);
     ArgumentNullException.ThrowIfNull(sharing);
-    ModelLimit? highest = own(asset) is { } number ? new ModelLimit(number, "set for this asset") : general(asset);
+    ModelLimit? highest = own(asset) is { } number ? new ModelLimit(number, OwnSource) : general(asset);
     foreach ((string key, ThmAsset other) in sharing)
     {
       ModelLimit? limit = own(other) is { } set
-        ? new ModelLimit(set, $"set for {key}, same model")
+        ? new ModelLimit(set, SourceOf(key))
         : general(other) is { } found ? found with { Source = $"{found.Source}, of {key}, same model" } : null;
       if (limit != null && (highest == null || limit.Number > highest.Number)) highest = limit;
     }
     return highest;
   }
+
+  /// <summary>
+  /// Names the source of what another asset with the same model says.
+  /// </summary>
+  /// <param name="key">Key of that asset.</param>
+  /// <returns>Text.</returns>
+  private static string SourceOf(string key) => $"set for {key}, same model";
+
+  /// <summary>
+  /// Counts the pixels of an image.
+  /// </summary>
+  /// <param name="size">Its size.</param>
+  /// <returns>Number of pixels.</returns>
+  private static long PixelsOf(ThmPixelSize size) => (long)size.Width * size.Height;
 
   /// <summary>
   /// Finds the highest budget among tags.

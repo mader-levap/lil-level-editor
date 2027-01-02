@@ -64,7 +64,7 @@ public static class BriefText
   /// <returns>Text.</returns>
   private static string Textures(AssetBrief brief) => brief switch
   {
-    { TextureSize: { } size } => $"longest side {size.Number} pixels ({size.Source})",
+    { TextureSize: { } size } => $"{size.Size.Width} x {size.Size.Height} pixels ({size.Source})",
     { TextureResolution: { } resolution } => $"{resolution.Number} pixels per meter ({resolution.Source})",
     _ => "no resolution in the catalog",
   };
@@ -91,12 +91,12 @@ public static class BriefText
   /// <returns>Lines.</returns>
   private static IEnumerable<string> Slot(BriefSlot slot)
   {
-    string material = slot.Material == null ? "material of the place in the level" : Material(slot.Material, LookOf(slot.Color, slot.ColorSet, slot.TextureSet), slot.Shared, slot.Wear, slot.Numbers, slot.Description);
+    string material = slot.Material == null ? "material of the place in the level" : Material(slot.Material, LookOf(slot.Color, slot.ColorSet, slot.TextureSet, slot.Numbers.IsPrinted), slot.Shared, slot.Wear, slot.Numbers, slot.Description);
     yield return $"    {slot.Name}: {material}";
     if (slot.TakesWall)
       yield return "      only where it stands free. At a wall it has the finish of that wall, with any tiles or pattern: texture coordinates in meters, upright, going on around the edges";
     foreach (BriefReplacement other in slot.Replacements)
-      yield return $"      {string.Join(", ", other.UsedBy)}: {Material(other.Material, LookOf(other.Color, other.ColorSet, other.TextureSet), other.Shared, other.Wear, other.Numbers, other.Description)}";
+      yield return $"      {string.Join(", ", other.UsedBy)}: {Material(other.Material, LookOf(other.Color, other.ColorSet, other.TextureSet, other.Numbers.IsPrinted), other.Shared, other.Wear, other.Numbers, other.Description)}";
     if (slot.OtherModels.Count > 0)
     {
       string more = slot.OtherModels.Count > MaxModels ? $" and {slot.OtherModels.Count - MaxModels} more" : string.Empty;
@@ -128,11 +128,12 @@ public static class BriefText
   /// </summary>
   /// <param name="color">Color; null when it has none.</param>
   /// <param name="set">Its color set; null when it names none.</param>
+  /// <param name="isPrinted">Whether its image lies over the color instead of being tinted.</param>
   /// <returns>Text; null when there is no color.</returns>
-  private static string? ColorOf(string? color, BriefColorSet? set) =>
+  private static string? ColorOf(string? color, BriefColorSet? set, bool isPrinted) =>
     set == null ? color == null ? null : $"color {color}"
     : set.Colors.Count == 0 ? $"color set {set.Name}, which the catalog lacks"
-    : $"a color of the set {set.Name}, tinted in the level, so its image has to be light grey ("
+    : $"a color of the set {set.Name}{(isPrinted ? string.Empty : ", tinted in the level, so its image has to be light grey")} ("
       + string.Join(", ", set.Colors.Select(choice => FormattableString.Invariant($"{choice.Color} weight {choice.Weight}"))) + ")";
 
   /// <summary>
@@ -141,10 +142,11 @@ public static class BriefText
   /// <param name="color">Color; null when it has none.</param>
   /// <param name="colors">Its color set; null when it names none.</param>
   /// <param name="pictures">Its texture set; null when it names none.</param>
+  /// <param name="isPrinted">Whether its image lies over the color instead of being tinted.</param>
   /// <returns>Text; null when there is neither.</returns>
-  private static string? LookOf(string? color, BriefColorSet? colors, BriefTextureSet? pictures)
+  private static string? LookOf(string? color, BriefColorSet? colors, BriefTextureSet? pictures, bool isPrinted)
   {
-    string? text = ColorOf(color, colors);
+    string? text = ColorOf(color, colors, isPrinted);
     if (pictures == null) return text;
     string what = pictures.Textures.Count == 0
       ? $"texture set {pictures.Name}, which the catalog lacks"
@@ -161,7 +163,7 @@ public static class BriefText
   /// <param name="color">What it says about its color and pictures (<see cref="LookOf"/>); null when it has none.</param>
   /// <param name="shared">Id of its shared material; null when it names none.</param>
   /// <param name="wear">How it wears out; null when it doesn't say.</param>
-  /// <param name="numbers">Opacity, roughness, frost, glow, metalness and size of the images, as far as it has them.</param>
+  /// <param name="numbers">Opacity, roughness, frost, glow, metalness and size of the images, as far as it has them, and whether it is printed.</param>
   /// <param name="description">What it looks like; null when nobody wrote it.</param>
   /// <returns>Text.</returns>
   private static string Material(string key, string? color, string? shared, string? wear, MaterialNumbers numbers, string? description) =>
@@ -173,6 +175,7 @@ public static class BriefText
     + (numbers.Glow is { } glow ? FormattableString.Invariant($", glow {glow}") : string.Empty)
     + (numbers.Metal is { } metal ? FormattableString.Invariant($", metal {metal}") : string.Empty)
     + (numbers.Repeat is { } repeat ? FormattableString.Invariant($", images of {repeat} m") : string.Empty)
+    + (numbers.IsPrinted ? ", printed: its color shows where the image is transparent, so the image has the real colors of the ink" : string.Empty)
     + (description != null ? $": {description}" : string.Empty);
 
   /// <summary>

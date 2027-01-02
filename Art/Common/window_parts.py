@@ -392,10 +392,16 @@ def show(material, catalog, theme, key):
             links.new(scale.outputs['Vector'], node.inputs['Vector'])
         if kind == 'color':
             tint = nodes.new('ShaderNodeMix')
-            tint.data_type, tint.blend_type, tint.location, tint.label = 'RGBA', 'MULTIPLY', (-300, 300), 'Tint: color of the catalog'
-            tint.inputs[0].default_value = 1
-            tint.inputs[7].default_value = color
-            links.new(output, tint.inputs[6])
+            tint.data_type, tint.location, tint.label = 'RGBA', (-300, 300), 'Tint: color of the catalog'
+            if entry.get('printed') == 'true':  # the image lies over the color
+                tint.inputs[6].default_value = color
+                links.new(node.outputs[1], tint.inputs[0])
+                links.new(output, tint.inputs[7])
+            else:
+                tint.blend_type = 'MULTIPLY'
+                tint.inputs[0].default_value = 1
+                tint.inputs[7].default_value = color
+                links.new(output, tint.inputs[6])
             output = tint.outputs[2]
             nodes.active = node
         else:

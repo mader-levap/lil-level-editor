@@ -159,6 +159,34 @@ public class AssetCatalogTests
     else Assert.Contains(problem, Assert.Single(catalog.Problems).Message);
   }
 
+  /// <summary>A material is printed or not. What is printed is opaque and doesn't glow.</summary>
+  /// <param name="text">Value of the parameter.</param>
+  /// <param name="other">Another parameter that it has; null for none.</param>
+  /// <param name="isPrinted">What is read.</param>
+  /// <param name="problem">Part of the only problem; null for none.</param>
+  [Theory]
+  [InlineData("true", null, true, null)]
+  [InlineData("false", null, false, null)]
+  [InlineData("False", null, false, "printed is \"False\" instead of true or false")]
+  [InlineData("1", null, false, "printed is \"1\" instead of true or false")]
+  [InlineData("true", MaterialNumbers.OpacityParameter, true, "it is printed and has opacity")]
+  [InlineData("true", MaterialNumbers.GlowParameter, true, "it is printed and has glow")]
+  [InlineData("false", MaterialNumbers.GlowParameter, false, null)]
+  public void WrongPrint_IsTold(string text, string? other, bool isPrinted, string? problem)
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(null, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body"))).With((MaterialNumbers.PrintedParameter, text));
+    if (other != null) data = data.With((other, "0.5"));
+
+    // Act
+    var catalog = new AssetCatalog(TestCatalogs.Theme, data);
+
+    // Assert
+    Assert.Equal(isPrinted, Assert.Single(catalog.Brief(TestCatalogs.Chair).Slots).Numbers.IsPrinted);
+    if (problem == null) Assert.Empty(catalog.Problems);
+    else Assert.Contains(problem, Assert.Single(catalog.Problems).Message);
+  }
+
   /// <summary>A material with a texture set needs the image of a shared material, and no size for it.</summary>
   /// <param name="shared">Id of its shared material; null for none.</param>
   /// <param name="repeat">Value of the parameter; null for none.</param>

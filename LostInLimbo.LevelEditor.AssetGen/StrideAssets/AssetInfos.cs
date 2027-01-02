@@ -16,7 +16,7 @@ public sealed record ModelAssetInfo(string Id, string? Source, IReadOnlyList<str
 /// What the checks need to know about a Stride material asset.
 /// </summary>
 /// <param name="Id">Id of the asset.</param>
-/// <param name="IsTintable">Whether its diffuse color is a plain color or a texture times a color, so that the editor can tint it.</param>
+/// <param name="IsTintable">Whether its diffuse color is a plain color, a texture times a color or a print over a color, so that the editor can tint it.</param>
 /// <param name="IsTextured">Whether it has a texture, so that models need texture coordinates.</param>
 /// <param name="HasNormalMap">Whether it has a normal map.</param>
 /// <param name="HasSpecularMap">Whether it has a specular map.</param>
@@ -32,9 +32,11 @@ public sealed record ModelAssetInfo(string Id, string? Source, IReadOnlyList<str
 /// <param name="Metal">Its metalness, 0 to 1; null when that is no plain number, or it has a specular map.</param>
 /// <param name="Repeat">How many meters its images cover along each side; null without images, or when they differ.</param>
 /// <param name="LacksWear">Whether the editor can't damage it although nothing speaks against that: it neither has the setting for it, nor something else in its place (glow, or a clear coat on glass), or it lacks the relief that this needs.</param>
+/// <param name="IsPrinted">Whether its color image is a print that lies over its color, see <see cref="ColorMaps"/>.</param>
 public sealed record MaterialAssetInfo(
   string Id, bool IsTintable, bool IsTextured, bool HasNormalMap, bool HasSpecularMap, bool HasMetalMap, bool HasRoughnessMap,
-  bool HasOcclusionMap, bool HasEmissiveMap, bool IsTransparent, float? Opacity, bool IsFrosted, float? Frost, float? Glow, float? Metal, float? Repeat, bool LacksWear);
+  bool HasOcclusionMap, bool HasEmissiveMap, bool IsTransparent, float? Opacity, bool IsFrosted, float? Frost, float? Glow, float? Metal, float? Repeat, bool LacksWear,
+  bool IsPrinted);
 
 /// <summary>
 /// What the checks need to know about a Stride texture asset.
@@ -43,7 +45,8 @@ public sealed record MaterialAssetInfo(
 /// <param name="Source">Full path of the image; null when there is none.</param>
 /// <param name="IsRightNormalMap">Whether it is imported in the way that normal maps need, see <see cref="NormalMaps"/>.</param>
 /// <param name="HasPlainNumbers">Whether it is imported in the way that specular, metalness, roughness and occlusion maps need, see <see cref="SurfaceMaps"/>.</param>
-public sealed record TextureAssetInfo(string Id, string? Source, bool IsRightNormalMap, bool HasPlainNumbers);
+/// <param name="IsRightForPrint">Whether it is imported in the way that the color image of a print needs, see <see cref="ColorMaps"/>.</param>
+public sealed record TextureAssetInfo(string Id, string? Source, bool IsRightNormalMap, bool HasPlainNumbers, bool IsRightForPrint);
 
 /// <summary>
 /// What the checks need to know about the texture of an image that the editor loads by name: one that it draws on surfaces itself, or a

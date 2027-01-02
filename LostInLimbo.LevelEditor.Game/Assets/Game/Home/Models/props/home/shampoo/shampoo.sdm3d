@@ -1,0 +1,17 @@
+!Model
+Id: 35fdf4eb-2a29-4bd4-8577-392e22a6065f
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../../Resources/Game/Home/Models/props/home/shampoo/shampoo.glb
+Skeleton: null
+PivotPosition: {X: 0.0, Y: 0.0, Z: 0.0}
+Materials:
+    233dbf8a418db338f0a543cf7454692f:
+        Name: body
+        MaterialInstance:
+            Material: b173d230-cf37-4409-89f5-1403219e44f7:Game/Home/Materials/plastic/laminate/laminate
+    c9f768c5e995ad91e4f5c2832445a34c:
+        Name: label
+        MaterialInstance:
+            Material: d9f44e64-ffcc-457d-baf4-03d1f3414a48:Game/Home/Materials/label/bathroom/bathroom
+Modifiers: {}

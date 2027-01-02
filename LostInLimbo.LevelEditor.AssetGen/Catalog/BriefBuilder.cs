@@ -33,7 +33,7 @@ public static class BriefBuilder
     if (topDown != null) TopDownOutline.TryParse(topDown, out outlines, out outlineProblem);
     IReadOnlyList<string> sharing = SharingModel(key, asset, assets);
     KeyValuePair<string, ThmAsset>[] others = [.. sharing.Select(other => KeyValuePair.Create(other, assets[other]))];
-    ModelLimit? size = ModelLimits.TextureSize(asset, others);
+    SizeLimit? size = ModelLimits.TextureSize(asset, others);
     IReadOnlyList<BriefBox> movingParts = MovingPartsOf(asset, assets);
     return new AssetBrief
     {

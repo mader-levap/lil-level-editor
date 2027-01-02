@@ -49,10 +49,11 @@ def prepare(brief):
         material.diffuse_color = colors.get(material.name, guides["parse_color"](None))
     tints = {slot["name"]: slot["color"] for slot in brief["slots"]}
     places = {slot["name"]: place_in_image(slot) for slot in brief["slots"]}
+    printed = {slot["name"] for slot in brief["slots"] if slot["numbers"].get("isPrinted")}
     for entry in brief["images"]:
         material = bpy.data.materials.get(entry["slot"])
         if material is not None:
-            show_image(material, entry["file"], tints[entry["slot"]] if entry["isTinted"] else None, places[entry["slot"]])
+            show_image(material, entry["file"], tints[entry["slot"]] if entry["isTinted"] else None, places[entry["slot"]], entry["slot"] in printed)
 
 
 def place_in_image(slot):
@@ -65,8 +66,8 @@ def place_in_image(slot):
     return scale, (first["left"] / wide, 1 - (first["top"] + first["height"]) / high)  # The image is counted from above, Blender from below.
 
 
-def show_image(material, path, tint, place):
-    """Gives a material a texture, multiplied with a color "#RRGGBB" if there is one. place = scale and offset from texture coordinates
+def show_image(material, path, tint, place, is_printed=False):
+    """Gives a material a texture, multiplied with a color "#RRGGBB" if there is one, or, if it is printed, laid over that color. place = scale and offset from texture coordinates
     to those in the image. Workbench ignores nodes that do that, so the texture coordinates are changed instead: the model is only shown, never saved."""
     image = bpy.data.images.load(path)
     if tint is not None:
@@ -74,7 +75,12 @@ def show_image(material, path, tint, place):
         image.pixels.foreach_get(pixels)
         pixels = pixels.reshape(-1, 4)
         # Multiplied as stored, not as light. The difference is too small to matter for a look.
-        pixels[:, :3] *= [int(tint[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        color = [int(tint[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        if is_printed:
+            pixels[:, :3] = pixels[:, :3] * pixels[:, 3:] + (1 - pixels[:, 3:]) * color
+            pixels[:, 3] = 1
+        else:
+            pixels[:, :3] *= color
         image.pixels.foreach_set(pixels.ravel())
         image.update()
     material.use_nodes = True

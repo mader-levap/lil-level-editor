@@ -264,7 +264,7 @@ public sealed class RepositoryChecks
         }
         else if (place.Images.Any(image => File.Exists(image.File)))
           Error(place.AssetFile, "The image has no material. The command \"assets\" creates it.");
-        CheckTextures(place);
+        CheckTextures(place, slot.Numbers);
       }
       if (File.Exists(place.AssetFile) && asset.EmptySlots.Contains(slot.Name, StringComparer.Ordinal))
         Error(_paths.AssetFile(model.Location), $"Its slot \"{slot.Name}\" is empty, but there is {place.Url} for it. The command \"assets\" corrects it.");
@@ -301,18 +301,18 @@ public sealed class RepositoryChecks
     else if (Try(() => AssetReader.ReadMaterial(file), out string? problem) is not { } asset) Error(file, problem!);
     else
     {
-      if (!asset.IsTintable) Error(file, "It can't be tinted. Its diffuse color has to be a plain color, or a texture times a plain color.");
+      if (!asset.IsTintable) Error(file, "It can't be tinted. Its diffuse color has to be a plain color, a texture times a plain color, or a texture over a plain color.");
       if (asset.LacksWear) Error(file, "The editor can't damage it. The command \"assets\" adds what it needs for that.");
       CheckHasMaps(_paths.SharedMaterial(material), asset);
       CheckNumbers(file, asset, _catalog.NumbersOf(material));
       CheckIsRoot(file, asset.Id, material.Url);
     }
 
-    CheckTextures(_paths.SharedMaterial(material));
+    CheckTextures(_paths.SharedMaterial(material), _catalog.NumbersOf(material));
   }
 
   /// <summary>
-  /// Checks that a material glows, is metal, transparent and frosted exactly as the catalog says, and that its images are as large as it says. Otherwise simple shapes would look different from
+  /// Checks that a material glows, is metal, printed, transparent and frosted exactly as the catalog says, and that its images are as large as it says. Otherwise simple shapes would look different from
   /// models, and nobody would notice that a number was changed in only one place.
   /// </summary>
   /// <param name="file">File of the material.</param>
@@ -326,6 +326,10 @@ public sealed class RepositoryChecks
     CheckNumber(file, MaterialNumbers.GlowParameter, numbers.Glow, material.Glow);
     CheckNumber(file, MaterialNumbers.MetalParameter, numbers.Metal, material.Metal);
     if (numbers.Metal == null && material.Metal > 0f) Error(file, $"It is metal, but the catalog gives it no {MaterialNumbers.MetalParameter}.");
+    // Without an image there is nothing to print; then only a texture is missing, and that is told elsewhere.
+    if (material.IsTextured && numbers.IsPrinted != material.IsPrinted)
+      Error(file, (numbers.IsPrinted ? "Its color tints its image" : "Its image lies over its color like a print")
+        + $", but the catalog {(numbers.IsPrinted ? "says" : "doesn't say")} that it is {MaterialNumbers.PrintedParameter}. Delete it and its color texture, and let the tool create them again.");
     if (material.IsTextured) CheckRepeat(file, numbers.Repeat ?? 1f, material.Repeat);
     if (numbers.IsTransparent && !material.IsTransparent)
       Error(file, $"It is opaque, but the catalog gives it an {MaterialNumbers.OpacityParameter}. Set its transparency in Game Studio, or delete it and let the tool create it again.");
@@ -406,9 +410,11 @@ public sealed class RepositoryChecks
   /// Checks the textures of a material.
   /// </summary>
   /// <param name="place">Files of the material.</param>
-  private void CheckTextures(MaterialPlace place)
+  /// <param name="numbers">What the catalog says about it.</param>
+  private void CheckTextures(MaterialPlace place, MaterialNumbers numbers)
   {
-    CheckTexture(place.Color);
+    if (CheckTexture(place.Color) is { IsRightForPrint: false } && numbers.IsPrinted)
+      Error(place.Color.TextureFile, "It has to be of the type Color, with PremultiplyAlpha off. Otherwise the ink of the print would be too dark where it is half transparent.");
     if (CheckTexture(place.Normal) is { IsRightNormalMap: false })
       Error(place.Normal.TextureFile, "It has to be of the type Normal Map, with InvertY off. Otherwise Stride would show the relief the wrong way round.");
     foreach (ImagePlace image in new[] { place.Specular, place.Metal, place.Roughness, place.Occlusion })

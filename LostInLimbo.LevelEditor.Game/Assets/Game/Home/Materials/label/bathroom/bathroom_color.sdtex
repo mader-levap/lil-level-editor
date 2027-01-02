@@ -1,0 +1,7 @@
+!Texture
+Id: 53aac343-42ed-4c6f-ae66-6636b8f7a077
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/label/bathroom/bathroom_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}

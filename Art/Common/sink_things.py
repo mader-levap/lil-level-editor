@@ -1,4 +1,4 @@
-"""Makes the models of small things on and below sinks: a bar of soap, a bottle of soap with a pump, a cup, and a bottle of detergent.
+"""Makes the models of small things at sinks and in showers: a bar of soap, a bottle of soap with a pump, a cup, bottles of detergent, shower gel and shampoo, and a can of shaving foam.
 
 It replaces the mesh in the .blend, which "new" has made, and shows the shared materials there. Don't run it for a .blend that was changed by hand.
 Nothing here is random.
@@ -10,7 +10,7 @@ Then export each: dotnet run --project LostInLimbo.LevelEditor.AssetGen -- expor
 All of them may lie where somebody looks at them from any side, so they are closed below. Images begin and end at the back, and below; inside the cup in
 front, because its back is what is seen there. They stand on their lower side, and their pivot is in its middle.
 Labels are pictures of a texture set of the catalog ("textureSets"). Each is a slot of its own, flush with the bottle, and its picture begins at 0, 0 of the
-image at its lower left corner. The image of the bottle goes on around it from there, so that corruption runs over its edges.
+image at its lower left corner. The image of the bottle goes on around it from there, so that corruption runs over its edges. A can has no label: its whole side is one picture, which begins and ends at the back.
 
 Vertex colors: red at edges and green in corners, as in window_parts.py.
 """
@@ -49,7 +49,7 @@ def rounded(half, deep, z, mark=NONE, square=2., sides=28):
 class Small(Toilet):
     """A mesh with slots, which can also have closed parts of rings of any outline, with one image around them."""
 
-    def wrap(self, slot, rings, start=None, front=None, inside=None, others={}, cut=None):
+    def wrap(self, slot, rings, start=None, front=None, inside=None, others={}, cut=None, ends=None):
         """A closed part of rings, each counterclockwise from above and from its back, in the order from below over the outside up and then down inside.
         One image goes around it and along it. Its ends have images of their own. It is as wide as the longest ring.
         start = place of the first corner of the first ring on the image; front = instead, the number of a ring, and where on the image the middle of its front is.
@@ -57,7 +57,8 @@ class Small(Toilet):
         others = slots of faces that have another one, by the number of the ring below them and that of their side. Rings at the edges of such a part go all
         the way around: with corners only there, the light would change beside it.
         cut = (number of the ring, number of the side, slot, size, radius): a flat, rectangular face gets a part with another slot and rounded corners, whose
-        lower left corner is at 0, 0 of the image."""
+        lower left corner is at 0, 0 of the image.
+        ends = another slot for the two ends, for those that nobody sees."""
         self.slot, count = slot, len(rings[0][0])
         length = lambda points: sum((q - p).length for p, q in zip(points, points[1:] + points[:1]))
         widest, run, up = max((points for points, _ in rings), key=length), [0.], [0.]
@@ -66,6 +67,7 @@ class Small(Toilet):
         for (a, _), (b, _) in zip(rings, rings[1:]):
             up.append(up[-1] + sum((q - p).length for p, q in zip(a, b)) / count)
         left, low = (front[1][0] - run[-1] / 2, front[1][1] - up[front[0]]) if front else start or (0., 0.)
+        self.slot = ends or slot
         self.face(rings[0][0], -Z, [rings[0][1]] * count, lambda p, i: self.above(p, -Z, X, (left, low)))
         for n, ((a, m0), (b, m1)) in enumerate(zip(rings, rings[1:])):
             first = count // 2 if inside is not None and n >= inside else 0
@@ -78,7 +80,7 @@ class Small(Toilet):
                     self.cut_in(slot, *cut[2:], [a[i], a[j], b[j], b[i]], normal, [m0, m0, m1, m1], places)
                 else:
                     self.face([a[i], a[j], b[j], b[i]], normal, [m0, m0, m1, m1], lambda p, k: places[k])
-        self.slot = slot
+        self.slot = ends or slot
         self.face(rings[-1][0], Z, [rings[-1][1]] * count, lambda p, i: self.above(p, Z, X, (left, low)))
         self.rounded(rings)
 
@@ -159,7 +161,49 @@ def detergent(shape, low, high):
     shape.wrap('cap', [circle(r, .2245, CORNER, 32, middle, tooth), circle(r, .2555, EDGE, 32, middle, tooth), circle(r - .0015, .259, EDGE, 32, middle), circle(r - .0032, high.z, NONE, 32, middle)], (.1, .1))
 
 
-SHAPES = {'soap': soap, 'soap_bottle': soap_bottle, 'cup': cup, 'detergent': detergent}
+def showergel(shape, low, high):
+    """A flat, upright bottle with a label on its front, and a low, wide cap with a lid and a lip for the thumb."""
+    even = lambda half, *rest: block(-half, half, *rest)
+    rings = ((.0345, .0175, .0095, 0, CORNER), (high.x, high.y, .012, .0045, EDGE), (high.x, high.y, .012, .024), (high.x, high.y, .012, .130), (.0371, .0205, .012, .143),
+             (.0340, .0193, .0122, .155), (.0290, .0175, .0125, .165), (.0250, .0158, .0125, .1705, CORNER))
+    wide, tall = label_size(shape.theme, 'label.showergel')
+    below = .047  # height of the lower edge of the label
+    shape.wrap('body', [even(*ring) for ring in rings], front=(2, (wide / 2, rings[2][3] - below)), cut=(2, 8, 'label', (wide, tall), .006))
+    lid = .184  # height of the gap below the lid
+    shape.wrap('cap', [even(*ring) for ring in ((.027, .0170, .0135, .1698, CORNER), (.027, .0170, .0135, lid - .0025), (.027, .0170, .0135, lid - .0004, EDGE), (.0262, .0162, .0127, lid, CORNER), (.0262, .0162, .0127, lid + .0006, CORNER),
+                                                (.027, .0170, .0135, lid + .001, EDGE), (.027, .0170, .0135, lid + .0032), (.027, .0170, .0135, high.z - .0060), (.027, .0170, .0135, high.z - .0036), (.0262, .0162, .0130, high.z - .0011, EDGE), (.0236, .0136, .0115, high.z))], (.1, .1))
+    lip = [([p + Vector((0, .0165, 0)) for p in points], mark) for points, mark in (even(.0070, .0024, .0020, lid + .0012, CORNER), even(.0074, .0032, .0026, lid + .0022, EDGE), even(.0062, .0022, .0018, lid + .0036, EDGE))]
+    shape.wrap('cap', lip, (.3, .3))
+
+
+def shampoo(shape, low, high):
+    """A tall, flat bottle with a label on its front, whose shoulders slope to a round neck, and a round cap of the same color with a disc in its top."""
+    rings = ((.0290, .0190, .0100, 0, CORNER), (high.x, high.y, .0115, .0045, EDGE), (high.x, high.y, .0115, .022), (high.x, high.y, .0115, .126), (.0325, .0222, .0118, .139),
+             (.0304, .0212, .0122, .154), (.0264, .0194, .0128, .170), (.0213, .0173, .0132, .185), (.0168, .0152, .0134, .196), (.0146, .0142, .0137, .2025, CORNER))
+    wide, tall = label_size(shape.theme, 'label.shampoo')
+    below = .050  # height of the lower edge of the label
+    shape.wrap('body', [block(-half, half, *ring) for half, *ring in rings], front=(2, (wide / 2, rings[2][3] - below)), cut=(2, 8, 'label', (wide, tall), .005))
+    top, r = high.z, .0160
+    outline = ((r, .2018, CORNER), (r, .2045), (r, top - .0045), (r - .0004, top - .0016, EDGE), (r - .0022, top, EDGE), (.0116, top, EDGE), (.0113, top - .0008, CORNER), (.0107, top - .0008, CORNER),
+               (.0103, top, EDGE))
+    shape.wrap('body', [circle(r, z, *mark) for r, z, *mark in outline], (.1, .1))
+
+
+def shavingfoam(shape, low, high):
+    """A round can, printed all around, with a metal rim at its foot and below its cap."""
+    wide, tall = label_size(shape.theme, 'print.shavingfoam')
+    r, rim = .0249, high.x  # radius of the can, and of its rim
+    shape.wrap('rim', [circle(*ring) for ring in ((rim - .0015, 0, EDGE), (rim, .0012, EDGE), (rim, .0046, EDGE))])
+    side = [circle(*ring) for ring in ((r, .0042, CORNER), (r, .1345), (r - .0007, .1372, EDGE))]
+    around = 24 * 2 * r * math.sin(math.pi / 24)
+    along = .1345 - .0042 + math.hypot(.1372 - .1345, .0007 * math.cos(math.pi / 24))
+    assert abs(around - wide) < 2e-4 and abs(along - tall) < 2e-4, f'the print is {wide} x {tall} m, but the side of the can {around:.4f} x {along:.4f}'
+    shape.wrap('body', side, start=(0, 0), ends='rim')
+    shape.wrap('rim', [circle(*ring) for ring in ((r - .0011, .1362, CORNER), (rim - .0001, .1369, EDGE), (rim - .0001, .1390, EDGE))], (.1, .1))
+    shape.wrap('cap', [circle(*ring) for ring in ((.0232, .1386, CORNER), (.0232, .1600), (.0225, .1642), (.0201, .1675, EDGE), (.0155, .1699), (.0070, high.z))], (.1, .1))
+
+
+SHAPES = {'soap': soap, 'soap_bottle': soap_bottle, 'cup': cup, 'detergent': detergent, 'showergel': showergel, 'shampoo': shampoo, 'shavingfoam': shavingfoam}
 
 
 def build(theme, model_id):

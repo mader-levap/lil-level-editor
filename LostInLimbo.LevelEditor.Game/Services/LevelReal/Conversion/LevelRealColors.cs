@@ -31,6 +31,9 @@ public static class LevelRealColors
   /// <summary>Color of collision boxes that are kept clear in the debug overlay, fill and edge lines: blue.</summary>
   public static readonly Color ClearCollision = new(60, 120, 255);
 
+  /// <summary>Color of surfaces and holders, where entities can be put on others, in the debug overlay, fill and edge lines: yellow.</summary>
+  public static readonly Color PlacementSpot = new(255, 220, 0);
+
   /// <summary>Color of the debug overlay's marker of the player spawn point: green.</summary>
   public static readonly Color PlayerSpawn = new(60, 220, 60);
 

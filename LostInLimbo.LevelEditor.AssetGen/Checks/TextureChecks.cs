@@ -43,11 +43,11 @@ public static class TextureChecks
       }
       else if (brief.TextureSize is { } size)
       {
-        if (image.LongestSide != size.Number)
+        if (image.Width != size.Size.Width || image.Height != size.Size.Height)
           yield return Finding.Warning(subject,
-            $"On \"{slot}\", {image.Name} has {image.Width} x {image.Height} pixels, but its longest side should have {size.Number} ({size.Source}).");
+            $"On \"{slot}\", {image.Name} has {image.Width} x {image.Height} pixels, but should have {size.Size.Width} x {size.Size.Height} ({size.Source}).");
         else if (IsShared(brief, slot) && MeasureUnstretched(model, brief, slot, image) is { } real
-          && image.LongestSide / (double)(RepeatOf(brief, slot) ?? 1f) is var expected && IsFarFrom(real, expected))
+          && image.MeanSide / (RepeatOf(brief, slot) ?? 1f) is var expected && IsFarFrom(real, expected))
           yield return Finding.Warning(subject, FormattableString.Invariant(
             $"On \"{slot}\", {image.Name} has {real:0} pixels per meter, but for a shared material of its size it should be {expected:0}. Are the texture coordinates in meters?"));
       }

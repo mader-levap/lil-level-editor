@@ -538,6 +538,33 @@ public class RepositoryChecksTests
     AssertFound(repo, true, name, "they should cover 1 m");
   }
 
+  /// <summary>Whether the image tints or lies over the color has to be as the catalog says, and the texture of a print has to keep its colors.</summary>
+  [Fact]
+  public void Print_IsChecked()
+  {
+    // Arrange
+    ThmAssets plain = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+    ThmAssets printed = plain.With((MaterialNumbers.PrintedParameter, "true"));
+    using TestRepo repo = Good();
+    MaterialPlace place = repo.Paths.SharedMaterial(TestRepo.Wood);
+    (string material, string texture) = (Path.GetFileName(place.AssetFile), Path.GetFileName(place.Color.TextureFile));
+
+    // Act, Assert: Material and texture are for an image that is tinted.
+    repo.SetCatalog(printed);
+    AssertFound(repo, true, material, "Its color tints its image, but the catalog says that it is printed");
+    AssertFound(repo, true, texture, "with PremultiplyAlpha off");
+
+    // Act, Assert: Both are made again.
+    File.Delete(place.AssetFile);
+    File.Delete(place.Color.TextureFile);
+    AssetPlanner.Apply(new AssetPlanner(repo.Paths).PlanMaterial(TestRepo.Wood, repo.Catalog().NumbersOf(TestRepo.Wood)));
+    Assert.DoesNotContain(Check(repo), finding => finding.Message.Contains("print") || finding.Message.Contains("tint"));
+
+    // Act, Assert: The other way round.
+    repo.SetCatalog(plain);
+    AssertFound(repo, true, material, "Its image lies over its color like a print, but the catalog doesn't say that it is printed");
+  }
+
   /// <summary>An emissive map that isn't used, or imported in a wrong way.</summary>
   [Fact]
   public void EmissiveMap_IsChecked()

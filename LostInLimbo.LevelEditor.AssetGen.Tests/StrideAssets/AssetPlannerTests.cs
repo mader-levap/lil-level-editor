@@ -551,6 +551,29 @@ public class AssetPlannerTests
     Assert.Equal(images.Length, File.ReadAllText(place.AssetFile).Split("Scale: {X: 4.0, Y: 4.0}").Length - 1);
   }
 
+  /// <summary>A print lies over the color of its material, and its colors aren't multiplied by the opacity. Any other image is tinted.</summary>
+  /// <param name="isPrinted">Whether the catalog says that it is printed.</param>
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void PlanMaterial_OfAPrint_LiesOverTheColor(bool isPrinted)
+  {
+    // Arrange
+    ThmAssets data = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+    using var repo = new TestRepo(data.With((MaterialNumbers.PrintedParameter, isPrinted ? "true" : "false")));
+    MaterialPlace place = repo.Paths.SharedMaterial(TestRepo.Wood);
+    TestRepo.Write(place.Color.File, [0]);
+
+    // Act
+    CreateWood(repo);
+
+    // Assert: The editor can set the color of both, and damage both.
+    MaterialAssetInfo info = AssetReader.ReadMaterial(place.AssetFile);
+    Assert.Equal((isPrinted, true, true, false), (info.IsPrinted, info.IsTintable, info.IsTextured, info.LacksWear));
+    Assert.Equal(isPrinted, AssetReader.ReadTexture(place.Color.TextureFile).IsRightForPrint);
+    Assert.Contains($"DiffuseMap: !ComputeBinaryColor Operator: {(isPrinted ? "Over LeftChild: !ComputeColor" : "Multiply LeftChild: !ComputeTextureColor")}", Squeezed(place.AssetFile));
+  }
+
   /// <summary>Glow and damage take the same place in a material. An image for glow wins, also when it is added later.</summary>
   /// <param name="isNewMaterial">Whether the image is there before the material.</param>
   [Theory]

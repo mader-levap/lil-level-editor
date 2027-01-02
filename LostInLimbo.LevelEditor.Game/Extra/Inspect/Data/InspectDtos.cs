@@ -380,7 +380,7 @@ public sealed record DatInspectLogCleared(int Removed);
 /// <param name="ChunkBorders">Whether the overlay has chunk borders.</param>
 /// <param name="Areas">Whether the overlay has areas and their labels.</param>
 /// <param name="Reservations">Whether the overlay has reservations.</param>
-/// <param name="Collisions">Whether the overlay has the boxes entities collide by when things are placed.</param>
+/// <param name="Collisions">Whether the overlay has the boxes entities collide by when things are placed, and their surfaces and holders.</param>
 /// <param name="Pois">Whether the overlay has points of interest.</param>
 /// <param name="Realizer">Realizer that draws the level.</param>
 /// <param name="ScreenSpaceAo">Whether screen-space ambient occlusion is on.</param>

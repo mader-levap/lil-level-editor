@@ -1,0 +1,8 @@
+!Texture
+Id: 3e83c55f-6984-4c18-92d1-27a9e0c4e72e
+SerializedVersion: {Stride: 2.0.0.0}
+Tags: []
+Source: !file ../../../../../../Resources/Game/Home/Materials/print/cans/cans_color.png
+Type: !ColorTextureType
+    ColorKeyColor: {R: 255, G: 0, B: 255, A: 255}
+    PremultiplyAlpha: false

@@ -19,8 +19,9 @@ public sealed record DebugOverlayParts
   public bool Reservations { get; init; } = true;
 
   /// <summary>
-  /// Whether the boxes entities collide by when things are placed are shown: outlines, translucent boxes for space kept clear. Off at
-  /// first, because every piece of furniture has one.
+  /// Whether the boxes entities collide by when things are placed are shown: outlines, translucent boxes for space kept clear.
+  /// With them come yellow rectangles for the surfaces and holders of entities, where others can be put. Off at first, because every
+  /// piece of furniture has one.
   /// </summary>
   public bool Collisions { get; init; }
 

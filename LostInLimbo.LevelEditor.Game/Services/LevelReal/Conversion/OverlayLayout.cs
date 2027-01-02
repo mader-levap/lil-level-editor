@@ -1,5 +1,6 @@
 using System;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using Stride.Core.Mathematics;
 using NumQuaternion = System.Numerics.Quaternion;
@@ -9,7 +10,7 @@ namespace LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 
 /// <summary>
 /// Boxes of the debug overlay for the shared unit cube and unit wire cube: chunk boundaries and reservation boxes, axis-aligned, and
-/// collision boxes, turned with their entity. Engine-free.
+/// collision boxes, surfaces and holders, turned with their entity. Engine-free.
 /// </summary>
 public static class OverlayLayout
 {
@@ -30,6 +31,21 @@ public static class OverlayLayout
   /// which usually fills the box.
   /// </summary>
   public const float SolidCollisionOffset = 0.005f;
+
+  /// <summary>
+  /// How far the rectangle of a surface is above it, meters, so that it is not hidden by the furniture and is above the lines of a solid
+  /// collision box (<see cref="SolidCollisionOffset"/>) that ends there.
+  /// </summary>
+  public const float SurfaceLift = 0.008f;
+
+  /// <summary>Thickness of the rectangles of surfaces and holders, meters.</summary>
+  public const float SpotThickness = 0.002f;
+
+  /// <summary>
+  /// Side of the square drawn for a holder, meters. A holder is only a point; the square is large enough to be seen around what is
+  /// usually held, such as a paper roll.
+  /// </summary>
+  public const float HolderSize = 0.16f;
 
   /// <summary>
   /// Box of a chunk (<see cref="LilSpace.ChunkBox"/>).
@@ -102,6 +118,45 @@ public static class OverlayLayout
     (float minY, float maxY) = ShrinkAxis(min.Y, max.Y);
     (float minZ, float maxZ) = ShrinkAxis(min.Z, max.Z);
     return LocalFrame.ToStrideBox(position, rotation, new NumVector3(minX, minY, minZ), new NumVector3(maxX, maxY, maxZ));
+  }
+
+  /// <summary>
+  /// Rectangle of a surface: a thin box where things stand on it, which is its side toward its face. The height of a compartment isn't shown.
+  /// </summary>
+  /// <param name="position">Position of the entity as it is drawn, library frame.</param>
+  /// <param name="rotation">Rotation of the entity as it is drawn, library frame.</param>
+  /// <param name="surface">The surface.</param>
+  /// <returns>Stride box.</returns>
+  /// <exception cref="ArgumentException">The face of the surface is not a single one.</exception>
+  public static LevelBox SurfaceRectangle(NumVector3 position, NumQuaternion rotation, LilEntitySurface surface)
+  {
+    (NumVector3 min, NumVector3 max) = (surface.Min, surface.Max);
+    const float near = SurfaceLift;
+    const float far = SurfaceLift + SpotThickness;
+    (min, max) = surface.Face switch
+    {
+      EnRestFaces.Bottom => (min with { Z = min.Z + near }, max with { Z = min.Z + far }),
+      EnRestFaces.Top => (min with { Z = max.Z - far }, max with { Z = max.Z - near }),
+      EnRestFaces.XMinus => (min with { X = min.X + near }, max with { X = min.X + far }),
+      EnRestFaces.XPlus => (min with { X = max.X - far }, max with { X = max.X - near }),
+      EnRestFaces.YMinus => (min with { Y = min.Y + near }, max with { Y = min.Y + far }),
+      EnRestFaces.YPlus => (min with { Y = max.Y - far }, max with { Y = max.Y - near }),
+      _ => throw new ArgumentException($"Surface has the face {surface.Face}, which is not a single one.", nameof(surface)),
+    };
+    return LocalFrame.ToStrideBox(position, rotation, min, max);
+  }
+
+  /// <summary>
+  /// Rectangle of a holder: a thin square of <see cref="HolderSize"/> around its point, level while the entity is upright.
+  /// </summary>
+  /// <param name="position">Position of the entity as it is drawn, library frame.</param>
+  /// <param name="rotation">Rotation of the entity as it is drawn, library frame.</param>
+  /// <param name="hold">Where the held entity is, in the entity's local frame.</param>
+  /// <returns>Stride box.</returns>
+  public static LevelBox HolderRectangle(NumVector3 position, NumQuaternion rotation, NumVector3 hold)
+  {
+    NumVector3 half = new NumVector3(HolderSize, HolderSize, SpotThickness) / 2.0f;
+    return LocalFrame.ToStrideBox(position, rotation, hold - half, hold + half);
   }
 
   /// <summary>

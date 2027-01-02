@@ -139,6 +139,7 @@ Tried 2026-12-25 with Stride 4.4.4: three chairs with one model and one wood mat
 - `ModelComponent.Materials[slot]` replaces the material of one slot for one entity. The model stays shared.
 - **The color set this way has to be linear.** Convert the catalog's `#RRGGBB` first (`Color4.ToLinear`), otherwise it is too light.
 - The result is texture times color, so it is never lighter than the texture.
+- For a print over the color *(2027-01-02)*: `Operator: Over`, with the `!ComputeColor` on the left and the texture on the right. It uses the opacity of the texture, so that needs `PremultiplyAlpha: false`. The color is still set by `MaterialKeys.DiffuseValue`. The material stays opaque.
 
 ## Trying things out
 
