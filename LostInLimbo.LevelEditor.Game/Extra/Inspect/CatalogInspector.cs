@@ -21,7 +21,7 @@ namespace LostInLimbo.LevelEditor.Extra.Inspect;
 internal static class CatalogInspector
 {
   /// <summary>Kinds accepted by <c>catalog/entries</c>.</summary>
-  public static readonly IReadOnlyList<string> Kinds = [AssetsPath, MaterialsPath, BoundaryTypesPath, ColorSetsPath, TextureSetsPath, "themes"];
+  public static readonly IReadOnlyList<string> Kinds = [AssetsPath, MaterialsPath, BoundaryTypesPath, ColorSetsPath, TextureSetsPath, WearSetsPath, "themes"];
 
   /// <summary>Path of the assets.</summary>
   private const string AssetsPath = "assets";
@@ -37,6 +37,9 @@ internal static class CatalogInspector
 
   /// <summary>Path of the texture sets.</summary>
   private const string TextureSetsPath = "textureSets";
+
+  /// <summary>Path of the wear sets.</summary>
+  private const string WearSetsPath = "wearSets";
 
   /// <summary>Path of the degeneration data.</summary>
   private const string DegenerationPath = "degeneration";
@@ -70,6 +73,8 @@ internal static class CatalogInspector
         new DatInspectCatalogItem($"{ColorSetsPath}/{key}", null, null, null)),
       "texturesets" => WorldInspector.Page(request, catalog.Assets.TextureSets.Keys.ToList(), key =>
         new DatInspectCatalogItem($"{TextureSetsPath}/{key}", null, null, null)),
+      "wearsets" => WorldInspector.Page(request, catalog.Assets.WearSets.Keys.ToList(), key =>
+        new DatInspectCatalogItem($"{WearSetsPath}/{key}", null, null, null)),
       "themes" => WorldInspector.Page(request, catalog.Themes.Values.ToList(), theme =>
         new DatInspectCatalogItem(PathOf(theme), theme.Name, null, null)),
       _ => throw new InspectException($"Unknown kind '{kind}'. Kinds: {string.Join(", ", Kinds)}."),
@@ -117,7 +122,7 @@ internal static class CatalogInspector
   /// </summary>
   /// <param name="path">First part of a path.</param>
   /// <returns>True for a table.</returns>
-  private static bool IsTable(string path) => path is AssetsPath or MaterialsPath or BoundaryTypesPath or ColorSetsPath or TextureSetsPath;
+  private static bool IsTable(string path) => path is AssetsPath or MaterialsPath or BoundaryTypesPath or ColorSetsPath or TextureSetsPath or WearSetsPath;
 
   /// <summary>
   /// Follows a path through the JSON of a catalog file.
@@ -192,7 +197,8 @@ internal static class CatalogInspector
       : catalog.Assets.Materials.ContainsKey(key) ? MaterialsPath
       : catalog.Assets.BoundaryTypes.ContainsKey(key) ? BoundaryTypesPath
       : catalog.Assets.ColorSets.ContainsKey(key) ? ColorSetsPath
-      : catalog.Assets.TextureSets.ContainsKey(key) ? TextureSetsPath : null;
+      : catalog.Assets.TextureSets.ContainsKey(key) ? TextureSetsPath
+      : catalog.Assets.WearSets.ContainsKey(key) ? WearSetsPath : null;
     return path == null ? "" : $" Did you mean '{path}/{key}'?";
   }
 

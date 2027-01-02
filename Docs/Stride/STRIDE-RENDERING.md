@@ -424,7 +424,7 @@ Prototype of 2026-12-29, for the idea in "Wear and degeneration" of `Docs/Blende
 - With both numbers at 0 the pictures are those from before the change (difference at most 2/255). With the cuts for vertex colors in the models, single pixels differ by up to 9.
 
 - **Wear is part of the key under which materials are cached** (`LevelMaterials`, `LevelModels`). Two materials of the catalog with the same image and color may wear out differently.
-- The catalog says how a material wears out (`wear` in its `Params`, read by `WearSets.Of`). Every shared `.sdmat` needs the `WearFeature`; the asset tool adds it. Without it the parameters are set but nothing reads them.
+- The catalog says how a material wears out (`wear` in its `Params`, which names one of its `wearSets`; `WearSets.Of` makes the `WearSet` for the shader from it). Only the looks of corruption are in the code, because panel and settings need them without a level. Every shared `.sdmat` needs the `WearFeature`; the asset tool adds it. Without it the parameters are set but nothing reads them.
 
 ### Writing it
 

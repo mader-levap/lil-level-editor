@@ -203,6 +203,7 @@ All in the asset's own frame: Z up, front at +Y. The details are in `UNDERTAKING
 | The model has a Stride asset in the mirrored folder, listed in `RootAssets` | error |
 | No two assets of a folder have the same name | error |
 | The Stride material that a material of the catalog names exists | error |
+| Every `wear` of a material is in `wearSets`, and each set there has its three images, square and with its `textureSize` | error |
 | It can be tinted: its diffuse color is texture times color, or a plain color | error |
 | Slots of catalog, `.sdm3d` and `.glb` are the same (Stride only warns) | error |
 | The model's bounds are the catalog's box, within 5 mm. Frames without a lower edge may reach further down | error outside the box, warning when smaller |

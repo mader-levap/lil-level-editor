@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text;
 using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelGen.Data;
+using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
@@ -131,7 +132,7 @@ internal static class TestCatalogs
   public const string SpawnKey = "debug.ent.spawn.start", StairsKey = "debug.feat.stairs.straight", LadderKey = "debug.feat.ladder";
 
   /// <summary>
-  /// The catalog of <see cref="Surfaces"/> with other parameters for one material.
+  /// The catalog of <see cref="Surfaces"/> with other parameters for one material, and with the <see cref="WearSets"/>.
   /// </summary>
   /// <param name="materialKey">Key of the material; added when the catalog lacks it.</param>
   /// <param name="parameters">All its parameters.</param>
@@ -143,8 +144,39 @@ internal static class TestCatalogs
     {
       [materialKey] = new() { Params = parameters.ToDictionary(parameter => parameter.Name, parameter => parameter.Value) },
     };
-    return ThmCatalog.Create(catalog.Assets with { Materials = materials }, new ThmDegeneration(), []);
+    return ThmCatalog.Create(catalog.Assets with { Materials = materials, WearSets = WearSets }, new ThmDegeneration(), []);
   }
+
+  /// <summary>Keys of the wear sets of <see cref="WearSets"/>.</summary>
+  public const string ClothWear = "cloth", CeramicWear = "ceramic";
+
+  /// <summary>
+  /// Two ways to wear out. Cloth gets darker and yellower, and corruption follows its texture coordinates; ceramic loses little, and it doesn't.
+  /// </summary>
+  public static IReadOnlyDictionary<string, ThmWearSet> WearSets => new Dictionary<string, ThmWearSet>
+  {
+    [ClothWear] = new()
+    {
+      TextureSize = 8, Repeat = 1.5f, CorruptionFollowsImage = true,
+      Loss = new ThmWearLoss { Start = 0.15f, Share = 0.4f, Depth = 0.0006f, Color = "#6B5F4E" },
+      Deposit = new ThmWearDeposit { Start = 0.05f, Share = 0.6f, Softness = 0.5f, Opacity = 0.6f, Color = "#543410", Roughness = 0.9f },
+      Age = new ThmWearAge { Color = "#D4C6A8", Roughness = 0.1f },
+    },
+    [CeramicWear] = new()
+    {
+      TextureSize = 8, Repeat = 1.0f,
+      Loss = new ThmWearLoss { Start = 0.05f, Share = 0.25f, Depth = 0.0015f, Color = "#AF9D84" },
+      Deposit = new ThmWearDeposit { Start = 0.05f, Share = 0.65f, Softness = 0.6f, Opacity = 0.65f, Color = "#6C4814", Roughness = 0.85f },
+      Age = new ThmWearAge { Color = "#E2D4AC", Roughness = 0.3f },
+    },
+  };
+
+  /// <summary>
+  /// One of the <see cref="WearSets"/>, as it is drawn.
+  /// </summary>
+  /// <param name="key">Its key.</param>
+  /// <returns>The set.</returns>
+  public static WearSet Wear(string key) => LostInLimbo.LevelEditor.Services.LevelReal.Conversion.WearSets.Read(key, WearSets[key]);
 
   /// <summary>Key of the color set of <see cref="WithColorSet"/>, and its colors.</summary>
   public const string ColorSetKey = "test.set", FirstColor = "#102030", SecondColor = "#405060";
@@ -333,7 +365,7 @@ internal static class TestCatalogs
   public const string WallKey = "test.wall";
 
   /// <summary>
-  /// <see cref="Surfaces"/> with a boundary type, a color set, a texture set, a theme and degeneration data, each with entries of every sort.
+  /// <see cref="Surfaces"/> with a boundary type, a color set, a texture set, wear sets, a theme and degeneration data, each with entries of every sort.
   /// </summary>
   /// <returns>A new catalog.</returns>
   public static ThmCatalog Themed()
@@ -348,6 +380,7 @@ internal static class TestCatalogs
       },
       ColorSets = new Dictionary<string, IReadOnlyList<ThmColor>> { [ColorSetKey] = [new ThmColor { Color = FirstColor }, new ThmColor { Color = SecondColor, Weight = 3.0f }] },
       TextureSets = new Dictionary<string, ThmTextureSet> { [TextureSetKey] = TextureSet },
+      WearSets = WearSets,
       Materials = new Dictionary<string, ThmMaterial>(assets.Materials) { [Wood] = assets.Materials[Wood] with { Tags = [EveryTag] } },
       Assets = new Dictionary<string, ThmAsset>(assets.Assets) { [ChairKey] = Entity() with { Tags = [EveryTag] } },
     }, new ThmDegeneration

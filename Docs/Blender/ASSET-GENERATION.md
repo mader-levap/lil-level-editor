@@ -347,7 +347,7 @@ Every level has numbers for it, and the editor shows it that way; the button "We
 
 ### How a material wears out
 
-The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is about what the surface is made of, not its color or pattern. The names are the same for all catalogs:
+The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is about what the surface is made of, not its color or pattern. The names are those of the catalog's `wearSets`. All catalogs share the images, so a name means the same in each:
 
 | `wear` | For | Shows |
 |---|---|---|
@@ -375,7 +375,9 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
 
 - **If none fits, leave it out and report it.** The material then has no natural wear, and only corruption can damage it. That is the case for wicker and earth.
 - **A material whose images already show damage names none**, or it would show twice.
-- `check` reports a name without images, and a shared material that lacks the setting to be damaged; `assets` adds that setting. `brief` shows the `wear` of each slot.
+- **Each set is an entry in `wearSets`** of the catalog (`_assets-helpers.json` of Home). It says what the images show (`description`), their size in pixels (`textureSize`) and on a surface (`repeat`, in meters), and the numbers for the three kinds of change, `loss`, `deposit` and `age` (see "How it works"; `ThmWearSet` in the library explains each of them). The same set in another catalog has the same entry.
+- **To add a wear,** write a function for it in `Art/Common/build-wear-sets.py` and the entry in the catalog, run the script, which takes the size from there and prints the average color for `loss`, and then `assets`. No C# is needed. Add it to the table above.
+- The catalog is refused when a material names a wear that isn't in `wearSets`, or when a number there is out of range; a set that no material names is a warning. `check` reports the unknown name too, images that are missing or don't have the size from the catalog, and a shared material that lacks the setting to be damaged; `assets` adds that setting. `brief` shows the `wear` of each slot.
 - It has no effect on a material that belongs to one model.
 
 ### How it works
@@ -392,7 +394,7 @@ The catalog names it in the material's `params`: `"wear": "wood_paint"`. It is a
   - color, normal and roughness of what appears there.
 - **Damage grows, it doesn't fade in.** A pixel changes once the number passes its value in the mask, so chips appear, get larger and merge. The values of a mask are spread evenly: at 0.3, about 30 % of its pixels have changed.
 - **Three kinds of change**, each with its own range of the number: the surface itself (yellowed, faded, dull), what lies on it (dust, grime, limescale, mould, rust), and what is lost (scratches, cracks, chips that show what is beneath).
-- **Wear profiles:** the sets for natural wear are made once per kind of material (painted wood, varnished wood, painted metal, bare metal, chrome, plaster, ceramic, white plastic, colored plastic, soap, cloth, paper, cardboard and so on). A material only names its profile. All images of a set are seamless and shared. They have 1024 × 1024 pixels; 512 × 512 are enough for a set that only small things have, such as `soap`.
+- **Wear profiles:** the sets for natural wear are made once per kind of material (painted wood, varnished wood, painted metal, bare metal, chrome, plaster, ceramic, white plastic, colored plastic, soap, cloth, paper, cardboard and so on). A material only names its profile. All images of a set are seamless and shared. They have 1024 × 1024 pixels; 512 × 512 are enough for a set that only small things have, such as `soap`. The catalog says which (`textureSize`). The sets for corruption are in the code instead (`WearSets.cs`) and have 1024 × 1024.
 - **The pattern sticks to the object**, also when a door opens, and starts at another place on each one.
 - **Damage is uneven**: some places of a wall, and some objects, are worse than others. On walls the pattern is also laid anew from place to place, so that it doesn't show as rows.
 - **The numbers apply to the whole level for now.** The library already allows areas to have their own, but no builder sets any, and the editor doesn't show them. The shader reads them in one place, so that a gradient, such as a corridor that gets worse along its way, can be added later.

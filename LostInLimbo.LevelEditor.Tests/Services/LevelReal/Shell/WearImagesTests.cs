@@ -1,3 +1,4 @@
+using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using Stride.Core.Mathematics;
@@ -12,29 +13,35 @@ public sealed class WearImagesTests
   /// <summary>Values of one color channel.</summary>
   private const int Values = 256;
 
+  /// <summary>Pixels along each side of the images of corruption, which are in no catalog.</summary>
+  private const int CorruptionSize = 1024;
+
+  /// <summary>All sets that have images of their own: those of the editor's own catalogs and corruption, with pixels along each side.</summary>
+  private static readonly IReadOnlyDictionary<string, (WearSet Set, int Size)> All = new[] { ThemeCatalogs.HomeId, ThemeCatalogs.PlaceholderId }
+    .SelectMany(id => CatalogFiles.Load(ThemeCatalogs.Find(id)!).Catalog!.Assets.WearSets)
+    .Select(entry => (Set: WearSets.Read(entry.Key, entry.Value), Size: entry.Value.TextureSize))
+    .Concat(WearSets.Corruptions.Select(set => (Set: set, Size: CorruptionSize)))
+    .Distinct().ToDictionary(entry => entry.Set.Name);
+
   /// <summary>Names of all sets that have images of their own.</summary>
-  public static TheoryData<string> Sets => [.. WearSets.All.Select(set => set.Name)];
+  public static TheoryData<string> Sets => [.. All.Keys];
 
   /// <summary>Reads an image of a set in full size.</summary>
-  private static LevelImage Read(string name, string image) => LevelImage.Read(WearTextures.FileOf(WearSets.All.Single(set => set.Name == name), image));
+  private static LevelImage Read(string name, string image) => LevelImage.Read(WearTextures.FileOf(All[name].Set, image));
 
   /// <summary>
-  /// Every set has its three images, all square and of the same size: the shader asks only the mask for it. Sets that only small things have may be smaller.
+  /// Every set has its three images, all square and of the same size: the shader asks only the mask for it. It is the one that the catalog says.
   /// </summary>
   /// <param name="name">Name of the set.</param>
   [Theory]
   [MemberData(nameof(Sets))]
   public void Images_HaveSameSize(string name)
   {
-    // Arrange
-    int[] allowed = [512, 1024];
-
     // Act
     (int Width, int Height)[] sizes = [.. new[] { WearTextures.Mask, WearTextures.Color, WearTextures.Normal }.Select(image => Read(name, image)).Select(level => (level.Width, level.Height))];
 
     // Assert
-    Assert.Contains(sizes[0].Width, allowed);
-    Assert.All(sizes, size => Assert.Equal((sizes[0].Width, sizes[0].Width), size));
+    Assert.All(sizes, size => Assert.Equal((All[name].Size, All[name].Size), size));
   }
 
   /// <summary>
@@ -48,7 +55,7 @@ public sealed class WearImagesTests
     // Arrange
     double[] light = [.. Enumerable.Range(0, Values).Select(value => (double)new Color3(value / (Values - 1.0f)).ToLinear().R)];
     Color[] pixels = Read(name, WearTextures.Color).Pixels;
-    Color expected = WearSets.All.Single(set => set.Name == name).BeneathColor;
+    Color expected = All[name].Set.BeneathColor;
 
     // Act
     double red = pixels.Average(pixel => light[pixel.R]), green = pixels.Average(pixel => light[pixel.G]), blue = pixels.Average(pixel => light[pixel.B]);

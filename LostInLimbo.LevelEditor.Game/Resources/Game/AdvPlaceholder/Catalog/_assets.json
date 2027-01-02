@@ -32,6 +32,80 @@
       "thickness": 0.5
     }
   },
+  "wearSets": {
+    "wood_paint": {
+      "description": "Painted or varnished wood: chips and cracks along the grain, which runs up, down to grey wood; grime",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.15, "share": 0.45, "depth": 0.0004, "color": "#8A7E6D" },
+      "deposit": { "start": 0.05, "share": 0.75, "softness": 0.6, "opacity": 0.55, "color": "#3A3022", "roughness": 0.9 },
+      "age": { "color": "#E2D0A4", "roughness": 0.25 }
+    },
+    "wood_floor": {
+      "description": "Floorboards with varnish, their grain to the right: trodden off down to grey wood, scratches, black water stains",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.05, "share": 0.55, "depth": 0.0003, "color": "#847766" },
+      "deposit": { "start": 0.15, "share": 0.5, "softness": 0.35, "opacity": 0.7, "color": "#221B14", "roughness": 0.8 },
+      "age": { "color": "#D6C8B0", "roughness": 0.3 }
+    },
+    "plaster": {
+      "description": "Plaster, painted or with wallpaper: hairline cracks, patches that came off, stains",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.05, "share": 0.4, "depth": 0.002, "color": "#A49986" },
+      "deposit": { "start": 0.05, "share": 0.7, "softness": 0.7, "opacity": 0.6, "color": "#463A26", "roughness": 0.95 },
+      "age": { "color": "#DED0AC", "roughness": 0.1 }
+    },
+    "brick": {
+      "description": "Bricks: faces that burst off, crumbling beneath, damp",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.1, "share": 0.4, "depth": 0.006, "color": "#8C563E" },
+      "deposit": { "start": 0.05, "share": 0.7, "softness": 0.7, "opacity": 0.6, "color": "#2C2C22", "roughness": 0.95 },
+      "age": { "color": "#D4CCBC", "roughness": 0.05 }
+    },
+    "concrete": {
+      "description": "Concrete and stone: cracks, pieces that broke off down to the pebbles, damp that ran down",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.05, "share": 0.3, "depth": 0.006, "color": "#867B6E" },
+      "deposit": { "start": 0.05, "share": 0.7, "softness": 0.6, "opacity": 0.6, "color": "#322E26", "roughness": 0.9 },
+      "age": { "color": "#D6D0C0", "roughness": 0.1 }
+    },
+    "concrete_flat": {
+      "description": "Floors, ceilings and steps of concrete or stone: like concrete, but with stains instead of damp that ran down",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.05, "share": 0.3, "depth": 0.006, "color": "#867B6E" },
+      "deposit": { "start": 0.05, "share": 0.7, "softness": 0.6, "opacity": 0.6, "color": "#322E26", "roughness": 0.9 },
+      "age": { "color": "#D6D0C0", "roughness": 0.1 }
+    },
+    "metal_paint": {
+      "description": "Painted or enamelled metal: blisters that burst, rust, brown water that ran down",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.1, "share": 0.45, "depth": 0.0008, "color": "#60331B" },
+      "deposit": { "start": 0.1, "share": 0.6, "softness": 0.5, "opacity": 0.8, "color": "#803A0C", "roughness": 0.85 },
+      "age": { "color": "#DECEA4", "roughness": 0.25 },
+      "corruptionFollowsImage": true
+    },
+    "metal": {
+      "description": "Bare metal: dull stains, pits of rust",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.2, "share": 0.4, "depth": 0.0004, "color": "#5B301A" },
+      "deposit": { "start": 0, "share": 0.8, "softness": 0.7, "opacity": 0.7, "color": "#3E3226", "roughness": 0.75 },
+      "age": { "color": "#BEAC8E", "roughness": 0.3 },
+      "corruptionFollowsImage": true
+    },
+    "glass": {
+      "description": "Transparent glass: dust, smears, dried drops, streaks, fine scratches",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.15, "share": 0.011, "depth": 0, "color": "#D1D5D5" },
+      "deposit": { "start": 0, "share": 1, "softness": 1, "opacity": 0.85, "color": "#786C58", "roughness": 0.9 },
+      "age": { "roughness": 0.05 }
+    },
+    "roof": {
+      "description": "Roofs: cushions of moss, dark lichen",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.1, "share": 0.45, "depth": -0.006, "color": "#454526" },
+      "deposit": { "start": 0.05, "share": 0.6, "softness": 0.5, "opacity": 0.55, "color": "#28281E", "roughness": 0.95 },
+      "age": { "color": "#CCC8B8", "roughness": 0.05 }
+    }
+  },
   "materials": {
     "debug.fin.ceiling": {
       "description": "Plain painted ceiling, matte, with a very faint plaster grain.",

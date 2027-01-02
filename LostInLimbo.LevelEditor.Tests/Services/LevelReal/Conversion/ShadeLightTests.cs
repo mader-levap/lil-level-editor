@@ -1,4 +1,5 @@
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
@@ -9,7 +10,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 public sealed class ShadeLightTests
 {
   /// <summary>A beige lampshade.</summary>
-  private static readonly ShadeMaterial Shade = new(new Color(221, 191, 140), WearSets.Cloth);
+  private static readonly ShadeMaterial Shade = new(new Color(221, 191, 140), TestCatalogs.Wear(TestCatalogs.ClothWear));
 
   /// <summary>Damage that is the same everywhere.</summary>
   private static LevelWear Even(float wear, float corruption, string? set = null) =>
@@ -38,7 +39,7 @@ public sealed class ShadeLightTests
   [Fact]
   public void Through_MoreDamage_IsDarker()
   {
-    foreach ((WearSet? wear, string corruption) in new[] { (WearSets.Cloth, WearSets.Meat.Name), (WearSets.Ceramic, WearSets.Veins.Name) })
+    foreach ((WearSet? wear, string corruption) in new[] { (TestCatalogs.Wear(TestCatalogs.ClothWear), WearSets.Meat.Name), (TestCatalogs.Wear(TestCatalogs.CeramicWear), WearSets.Veins.Name) })
     {
       // Arrange
       ShadeMaterial shade = Shade with { Wear = wear };
@@ -68,7 +69,7 @@ public sealed class ShadeLightTests
   public void Through_IsAverageOfPixels(float strength)
   {
     // Arrange: What the shader does for red, without marks and without the limit, which isn't reached here.
-    WearSet set = WearSets.Cloth;
+    WearSet set = TestCatalogs.Wear(TestCatalogs.ClothWear);
     float clean = Linear(Shade.Color).R, total = 0.0f;
     const int steps = 200;
     for (int i = 0; i < steps; i++)

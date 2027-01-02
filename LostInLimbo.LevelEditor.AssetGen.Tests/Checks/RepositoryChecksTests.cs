@@ -2,6 +2,7 @@ using LostInLimbo.LevelEditor.AssetGen.Catalog;
 using LostInLimbo.LevelEditor.AssetGen.Checks;
 using LostInLimbo.LevelEditor.AssetGen.Repo;
 using LostInLimbo.LevelEditor.AssetGen.StrideAssets;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 
 namespace LostInLimbo.LevelEditor.AssetGen.Tests.Checks;
@@ -340,7 +341,7 @@ public class RepositoryChecksTests
     }
   }
 
-  /// <summary>A shared material that can't be damaged, and a wear without images, also when only its case is wrong.</summary>
+  /// <summary>A shared material that can't be damaged, and a wear that the catalog doesn't have.</summary>
   [Fact]
   public void Wear_IsChecked()
   {
@@ -353,23 +354,63 @@ public class RepositoryChecksTests
     repo.UpdateAssets();
     Assert.Empty(Check(repo));
 
-    // Act, Assert: The catalog names a wear that has no images yet.
-    ThmAssets data = TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
-    ThmMaterial wood = data.Materials["test.wood"];
-    repo.SetCatalog(data with
+    // Act, Assert: A typo.
+    WriteBark(repo);
+    repo.SetCatalog(Worn.WithWear("barc"));
+    AssertFound(repo, true, RepoPaths.AssetsFile, "materials/test.wood: it has the wear \"barc\"");
+
+    // Act, Assert: Upper and lower case make no difference in keys.
+    repo.SetCatalog(Worn.WithWear("BARK"));
+    Assert.DoesNotContain(Check(repo), finding => finding.Message.Contains("wearSets"));
+  }
+
+  /// <summary>Each image of a wear set has to be there, also when only its case is wrong, and to be as large as the catalog says.</summary>
+  /// <param name="ending">End of the name of an image.</param>
+  [Theory]
+  [InlineData("_mask")]
+  [InlineData("_color")]
+  [InlineData("_normal")]
+  public void WearImages_AreChecked(string ending)
+  {
+    // Arrange: A wear set with all its images.
+    using TestRepo repo = Good();
+    repo.SetCatalog(Worn.WithWear());
+    WriteBark(repo);
+    string name = $"bark{ending}.png", file = Path.Combine(BarkFolder(repo), name);
+    Assert.DoesNotContain(Check(repo), IsAboutWear);
+
+    // Act, Assert: Too large, not square, and no image at all.
+    foreach ((int width, int height) in new[] { (32, 32), (16, 8), (8, 16) })
     {
-      Materials = new Dictionary<string, ThmMaterial>
-      {
-        ["test.wood"] = wood with { Params = new Dictionary<string, string>(wood.Params) { [AssetCatalog.WearParameter] = "bark" } },
-      },
-    });
-    string wear = Path.Combine(repo.Paths.ResourcesRoot, "Wear");
-    AssertFound(repo, true, RepoPaths.AssetsFile, "test.wood name(s) the wear \"bark\"");
-    TestRepo.Write(Path.Combine(wear, "Bark", "Bark_mask.png"), [0]);
-    AssertFound(repo, true, RepoPaths.AssetsFile, "\"bark\"");
-    Directory.Delete(wear, recursive: true);
-    TestRepo.Write(Path.Combine(wear, "bark", "bark_mask.png"), [0]);
-    Assert.Empty(Check(repo));
+      TestRepo.Write(file, TestRepo.Png(width, height));
+      AssertFound(repo, true, name, $"has {width} x {height} pixels, but \"textureSize\" of wearSets/bark says 16 x 16");
+    }
+    TestRepo.Write(file, [0]);
+    AssertFound(repo, true, name, "no PNG");
+
+    // Act, Assert: Missing, and there in capitals.
+    File.Delete(file);
+    AssertFound(repo, true, RepoPaths.AssetsFile, "there is no image");
+    TestRepo.Write(Path.Combine(BarkFolder(repo), name.ToUpperInvariant()), TestRepo.Png(16, 16));
+    AssertFound(repo, true, RepoPaths.AssetsFile, name);
+
+    // Act, Assert: No folder.
+    Directory.Delete(BarkFolder(repo), recursive: true);
+    Assert.Equal(3, Check(repo).Count(finding => finding.IsError && finding.Message.Contains("there is no image")));
+
+    static bool IsAboutWear(Finding finding) => finding.Message.Contains("wearSets") || finding.Message.Contains("PNG");
+  }
+
+  /// <summary>Data of <see cref="Good"/>, for a wear.</summary>
+  private static ThmAssets Worn => TestCatalogs.Data(TestCatalogs.Wood, (TestCatalogs.Chair, TestCatalogs.ChairAsset("body")));
+
+  /// <summary>Folder with the images of the wear set <c>bark</c>.</summary>
+  private static string BarkFolder(TestRepo repo) => Path.Combine(repo.Paths.ResourcesRoot, "Wear", "bark");
+
+  /// <summary>Writes the images of the wear set <c>bark</c> as its catalog wants them.</summary>
+  private static void WriteBark(TestRepo repo)
+  {
+    foreach (string ending in new[] { "_mask", "_color", "_normal" }) TestRepo.Write(Path.Combine(BarkFolder(repo), $"bark{ending}.png"), TestRepo.Png(16, 16));
   }
 
   /// <summary>A material that is transparent although the catalog doesn't say so, and the other way round, whether it is shared or not.</summary>

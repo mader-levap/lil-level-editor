@@ -19,9 +19,6 @@ public sealed class AssetCatalog
   /// <summary>Parameter of a material that names its shared Stride material.</summary>
   public const string SharedMaterialParameter = "material";
 
-  /// <summary>Parameter of a material that names how it wears out. The editor has the same name in <c>WearSets</c>.</summary>
-  public const string WearParameter = "wear";
-
   /// <summary>All assets; upper and lower case make no difference.</summary>
   private readonly Dictionary<string, ThmAsset> _assets;
 
@@ -31,7 +28,10 @@ public sealed class AssetCatalog
   /// <summary>Name of the file with each texture set.</summary>
   private readonly Dictionary<string, string> _textureSetFiles = new(StringComparer.OrdinalIgnoreCase);
 
-  /// <summary>The same assets and materials, and the color and texture sets, whose keys may be written in any case too.</summary>
+  /// <summary>Name of the file with each wear set.</summary>
+  private readonly Dictionary<string, string> _wearSetFiles = new(StringComparer.OrdinalIgnoreCase);
+
+  /// <summary>The same assets and materials, and the color, texture and wear sets, whose keys may be written in any case too.</summary>
   private readonly ThmAssets _data;
 
   /// <summary>What holds for all assets; null when nobody wrote it.</summary>
@@ -65,6 +65,7 @@ public sealed class AssetCatalog
       foreach (string key in assets.Assets.Keys) _assetFiles[key] = file;
       foreach (string key in assets.Materials.Keys) _materialFiles[key] = file;
       foreach (string key in assets.TextureSets.Keys) _textureSetFiles[key] = file;
+      foreach (string key in assets.WearSets.Keys) _wearSetFiles[key] = file;
     }
     try
     {
@@ -74,6 +75,7 @@ public sealed class AssetCatalog
       {
         Assets = _assets, Materials = _materials, ColorSets = new Dictionary<string, IReadOnlyList<ThmColor>>(data.ColorSets, StringComparer.OrdinalIgnoreCase),
         TextureSets = new Dictionary<string, ThmTextureSet>(data.TextureSets, StringComparer.OrdinalIgnoreCase),
+        WearSets = new Dictionary<string, ThmWearSet>(data.WearSets, StringComparer.OrdinalIgnoreCase),
       };
     }
     catch (ArgumentException exception)
@@ -82,13 +84,8 @@ public sealed class AssetCatalog
     }
     (Models, IReadOnlyList<CatalogProblem> problems) = FindModels();
     SharedMaterials = FindSharedMaterials();
-    Problems = [.. problems, .. FindWrongNumbers(), .. FindWrongTextureSets()];
-    Wears =
-    [
-      .. _materials.Select(entry => (entry.Key, Name: Wear(entry.Value))).Where(entry => entry.Name != null)
-        .GroupBy(entry => entry.Name!, entry => entry.Key, StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal)
-        .Select(group => (group.Key, (IReadOnlyList<string>)[.. group.Order(StringComparer.Ordinal)])),
-    ];
+    Problems = [.. problems, .. FindWrongNumbers(), .. FindWrongTextureSets(), .. FindUnknownWear()];
+    WearSets = [.. _data.WearSets.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => (entry.Key, entry.Value.TextureSize))];
   }
 
   /// <summary>Folder of the theme.</summary>
@@ -103,10 +100,10 @@ public sealed class AssetCatalog
   /// <summary>Shared materials that materials of the catalog name, sorted by id, with the keys of those materials.</summary>
   public IReadOnlyList<(AssetLocation Location, IReadOnlyList<string> Keys)> SharedMaterials { get; }
 
-  /// <summary>Ways to wear out that materials name, sorted, with the keys of those materials.</summary>
-  public IReadOnlyList<(string Name, IReadOnlyList<string> Keys)> Wears { get; }
+  /// <summary>Ways to wear out, sorted, with the pixels along each side of their images.</summary>
+  public IReadOnlyList<(string Key, int TextureSize)> WearSets { get; }
 
-  /// <summary>Models and materials that aren't written like ids, wrong numbers of materials, and texture sets that can't be drawn.</summary>
+  /// <summary>Models and materials that aren't written like ids, wrong numbers of materials, texture sets that can't be drawn, and unknown wear.</summary>
   public IReadOnlyList<CatalogProblem> Problems { get; }
 
   /// <summary>Name of the file with an asset.</summary>
@@ -118,6 +115,11 @@ public sealed class AssetCatalog
   /// <param name="key">Key of the material, in any case.</param>
   /// <returns>Name; the main file's when it isn't known.</returns>
   public string FileOfMaterial(string key) => _materialFiles.GetValueOrDefault(key, AssetsParts.MainFile);
+
+  /// <summary>Name of the file with a wear set.</summary>
+  /// <param name="key">Key of the set, in any case.</param>
+  /// <returns>Name; the main file's when it isn't known.</returns>
+  public string FileOfWearSet(string key) => _wearSetFiles.GetValueOrDefault(key, AssetsParts.MainFile);
 
   /// <summary>
   /// Reads the catalog of a theme from all its files.
@@ -247,6 +249,15 @@ public sealed class AssetCatalog
     }
   }
 
+  /// <summary>
+  /// Finds materials that wear out in a way the catalog doesn't have.
+  /// </summary>
+  /// <returns>Problems.</returns>
+  private IEnumerable<CatalogProblem> FindUnknownWear() => _materials.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+    .Select(entry => (entry.Key, Set: MaterialWearSets.SetOf(entry.Value)))
+    .Where(user => user.Set != null && !_data.WearSets.ContainsKey(user.Set))
+    .Select(user => new CatalogProblem(FileOfMaterial(user.Key), $"materials/{user.Key}: it has the wear \"{user.Set}\", which isn't in \"wearSets\"."));
+
   /// <summary>Whether two places in an image have pixels in common.</summary>
   private static bool Overlap(ThmPixelRect first, ThmPixelRect second) => first.Left < second.Left + second.Width && second.Left < first.Left + first.Width
     && first.Top < second.Top + second.Height && second.Top < first.Top + first.Height;
@@ -353,7 +364,7 @@ public sealed class AssetCatalog
   /// </summary>
   /// <param name="material">Material of the catalog.</param>
   /// <returns>Name as written; null for none.</returns>
-  internal static string? Wear(ThmMaterial material) => Text(material.Params.GetValueOrDefault(WearParameter));
+  internal static string? Wear(ThmMaterial material) => Text(MaterialWearSets.SetOf(material));
 
   /// <summary>
   /// Text without the difference between empty and missing.

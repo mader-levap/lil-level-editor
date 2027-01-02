@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Api.Map;
 using System.Runtime.CompilerServices;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Objects;
@@ -229,7 +230,7 @@ public sealed class AdvPlaceholderModelTests
     // Arrange: A part of wood, which is opaque, and one of concrete.
     LilMap map = EntityPieceReaderTests.BuildMap().Map;
     AddModel(slots: 2);
-    List<(string, string)> parameters = [(MaterialTransmission.ThroughParameter, through), (WearSets.WearParameter, WearSets.Cloth.Name)];
+    List<(string, string)> parameters = [(MaterialTransmission.ThroughParameter, through), (MaterialWearSets.WearParameter, TestCatalogs.ClothWear)];
     if (isShared) parameters.Add((ModelLook.MaterialParameter, "cloth/shade"));
     ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Concrete, [.. parameters]);
     var assets = new Dictionary<string, ThmAsset>(catalog.Assets.Assets);
@@ -240,14 +241,14 @@ public sealed class AdvPlaceholderModelTests
     };
     catalog = WithModel(TestCatalogs.LampKey, ThmCatalog.Create(catalog.Assets with { Assets = assets }, new ThmDegeneration(), []));
     Color color = MaterialColors.Of(catalog, TestCatalogs.Concrete);
-    _models.Materials[("Game/AdvPlaceholder/Materials/cloth/shade/shade", color, WearSets.Cloth)] = new Material();
+    _models.Materials[("Game/AdvPlaceholder/Materials/cloth/shade/shade", color, TestCatalogs.Wear(TestCatalogs.ClothWear))] = new Material();
 
     // Act
     _realizer.RealizePiece(Context(catalog, map), map, 0, map.Pieces[0], TestCatalogs.LampKey);
 
     // Assert
     LampComponent lamp = Assert.Single(LevelEntities.Find<LampComponent>(_chunk));
-    Assert.Equal(hasShade ? new ShadeMaterial(color, WearSets.Cloth) : null, lamp.Shade);
+    Assert.Equal(hasShade ? new ShadeMaterial(color, TestCatalogs.Wear(TestCatalogs.ClothWear)) : null, lamp.Shade);
   }
 
   /// <summary>
@@ -582,10 +583,10 @@ public sealed class AdvPlaceholderModelTests
     // Arrange
     LilMap map = EntityPieceReaderTests.BuildMap().Map;
     ThmCatalog catalog = WithModel(TestCatalogs.ChairKey, TestCatalogs.WithParams(TestCatalogs.Wood, ("color", "#102030"), (ModelLook.MaterialParameter, "wood"),
-                                                                                      (WearSets.WearParameter, "wood_paint")));
+                                                                                      (MaterialWearSets.WearParameter, TestCatalogs.CeramicWear)));
     AddModel(slots: 2);
     var wood = new Material();
-    _models.Materials[("Game/AdvPlaceholder/Materials/wood/wood", new Color(0x10, 0x20, 0x30), WearSets.WoodPaint)] = wood;
+    _models.Materials[("Game/AdvPlaceholder/Materials/wood/wood", new Color(0x10, 0x20, 0x30), TestCatalogs.Wear(TestCatalogs.CeramicWear))] = wood;
 
     // Act
     _realizer.RealizePiece(Context(catalog, map), map, 0, map.Pieces[0], TestCatalogs.ChairKey);
@@ -624,7 +625,8 @@ public sealed class AdvPlaceholderModelTests
     // Arrange
     LilMap map = EntityPieceReaderTests.BuildMap().Map;
     ThmCatalog catalog = WithModel(TestCatalogs.ChairKey, TestCatalogs.WithParams(TestCatalogs.Wood, ("color", "#102030"), (ModelLook.MaterialParameter, "wood"),
-                                                                                      (WearSets.WearParameter, "marble")));
+                                                                                      (MaterialWearSets.WearParameter, TestCatalogs.CeramicWear)));
+    catalog = TestCatalogs.Broken(catalog, ("\"wear\":\"ceramic\"", "\"wear\":\"granite\""));
     AddModel(slots: 2);
     _models.Materials[("Game/AdvPlaceholder/Materials/wood/wood", new Color(0x10, 0x20, 0x30), null)] = new Material();
 
@@ -633,7 +635,7 @@ public sealed class AdvPlaceholderModelTests
       Assert.Equal(EnPieceOutcome.Drawn, _realizer.RealizePiece(Context(catalog, map), map, 0, map.Pieces[0], TestCatalogs.ChairKey).Outcome);
 
     // Assert
-    Assert.Contains("unknown wear 'marble'", Assert.Single(_warnings));
+    Assert.Contains("unknown wear 'granite'", Assert.Single(_warnings));
   }
 
   /// <summary>

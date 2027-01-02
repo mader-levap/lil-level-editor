@@ -3,19 +3,39 @@
 Each set has a mask (red: when a pixel is lost, green: when something settles on it, blue: roughness of what is beneath), a color and a normal.
 Red and green are evenly spread: at 0.3, 30 % of the pixels are reached. What comes first is dark. Nothing here is random.
 Grain runs up; only in wood_floor it runs to the right, as in the pattern of floors.
-The numbers that go with the images (size, depth, colors) are in Services/LevelReal/Conversion/WearSets.cs.
+The numbers that go with the images are in the catalogs (`wearSets`), also how many pixels they have; those of corruption are in
+Services/LevelReal/Conversion/WearSets.cs.
 
 Usage, from the root of the editor repository, for all sets or some:
   blender --background --factory-startup --python-exit-code 1 --python Art/Common/build-wear-sets.py -- wood_paint meat
 """
-import os, sys
+import glob, json, os, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from seamless import *
 
-OUT = os.path.join(HERE, '../../LostInLimbo.LevelEditor.Game/Resources/Game/Wear')
+GAME = os.path.join(HERE, '../../LostInLimbo.LevelEditor.Game/Resources/Game')
+OUT = os.path.join(GAME, 'Wear')
+CORRUPTION = {'meat': 1024, 'veins': 1024}  # in no catalog
+
+
+def sizes():
+    """Pixels along each side of the images of each set, as the catalogs say. All of them share the images."""
+    found = dict(CORRUPTION)
+    for file in sorted(glob.glob(os.path.join(GAME, '*/Catalog/_assets*.json'))):
+        with open(file, encoding='utf-8-sig') as text:
+            sets = json.load(text).get('wearSets', {})
+        for name, entry in sets.items():
+            if found.setdefault(name, entry['textureSize']) != entry['textureSize']:
+                sys.exit(f'{file}: "textureSize" of {name} is {entry["textureSize"]}, but {found[name]} elsewhere.')
+    for name, size in found.items():
+        if size < 1 or N % size: sys.exit(f'"textureSize" of {name} is {size}, but {N} has to be a multiple of it.')
+    return found
+
+
+SIZES = sizes()
 
 
 def first(values):
@@ -84,8 +104,9 @@ def rings(values, *levels):
     return sum(np.exp(-((values - level) / .05) ** 2) + .45 * step(values, level + .1, .3) for level in levels)
 
 
-def save(name, lost, settled, height, picture, roughness, size=N):
-    """size = pixels along each side; 512 is enough for a set that only small things have. The helpers always reckon with N."""
+def save(name, lost, settled, height, picture, roughness):
+    """The helpers always reckon with N pixels along each side; a set can have fewer."""
+    size = SIZES[name]
     folder = os.path.join(OUT, name)
     normal, slopes = relief(height)
     if size != N:  # before first(), so that the mask stays evenly spread
@@ -95,7 +116,7 @@ def save(name, lost, settled, height, picture, roughness, size=N):
     store(os.path.join(folder, f'{name}_color.png'), picture, size)
     store(os.path.join(folder, f'{name}_normal.png'), normal, size)
     linear = np.where(picture <= .04045, picture / 12.92, ((picture + .055) / 1.055) ** 2.4).reshape(-1, 3).mean(0)
-    print('INFO', name, 'BeneathColor', [int(round(c * 255)) for c in np.where(linear <= .0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - .055)])
+    print('INFO', name, 'color of the loss', '#' + ''.join(f'{int(round(c * 255)):02X}' for c in np.where(linear <= .0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - .055)))
     print('INFO', name, 'steepest slope', round(float(np.degrees(np.arctan(slopes.max()))), 1))
 
 
@@ -350,7 +371,7 @@ def soap():
     # The shader shows neither film nor age on what is beneath, so the image has both: else old soap would be cleanest where it is worn most.
     beneath = color((84, 72, 52), (196, 185, 156), .62 + .12 * waves + .05 * fine - .22 * np.clip(film, -1, 2))
     beneath = over(beneath, (16, 12, 8), step(bubbles, .4, .6))
-    save('soap', hollows + 1.6 * bubbles, film + .5 * np.clip(hollows, 0, None), .03 * fine + .3 * waves - 3.4 * dimples - 2.8 * bubbles, beneath, .78 + .03 * fine, 512)
+    save('soap', hollows + 1.6 * bubbles, film + .5 * np.clip(hollows, 0, None), .03 * fine + .3 * waves - 3.4 * dimples - 2.8 * bubbles, beneath, .78 + .03 * fine)
 
 
 def lino():
@@ -478,5 +499,8 @@ def roof():
 
 ALL = {make.__name__: make for make in (wood_paint, wood_floor, plaster, brick, concrete, concrete_flat, ceramic, ceramic_flat, metal_paint, metal, chrome, plastic, plastic_colored, soap, lino, cloth, paper, cardboard, mirror, glass, roof, meat, veins)}
 wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+for name in wanted or ALL:
+    if name not in ALL: sys.exit(f'There is no way to draw "{name}".')
+    if name not in SIZES: sys.exit(f'No catalog has the wear set "{name}".')
 for name in wanted or ALL:
     ALL[name]()

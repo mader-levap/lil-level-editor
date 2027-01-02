@@ -2,8 +2,11 @@ using LostInLimbo.LevelEditor.Services.LevelGen;
 using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.Degeneration;
+using Stride.Core.Mathematics;
 
 namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.Conversion;
 
@@ -15,23 +18,71 @@ public sealed class WearSetsTests
   /// <summary>Key of the material that the tests give a wear.</summary>
   private const string Material = "test.material";
 
-  /// <summary>Gets the names of all sets that a material can name.</summary>
-  public static TheoryData<string> NaturalNames => new(WearSets.Natural.Select(set => set.Name));
+  /// <summary>Reads one of the editor's own catalogs.</summary>
+  private static ThmCatalog Own(string id)
+  {
+    ThmCatalog? catalog = CatalogFiles.Load(ThemeCatalogs.Find(id)!).Catalog;
+    Assert.NotNull(catalog);
+    return catalog;
+  }
 
   /// <summary>
-  /// A material gets the set that it names.
+  /// A material gets the set that it names, with everything the catalog says about it.
   /// </summary>
-  /// <param name="name">Name of the set.</param>
-  [Theory]
-  [MemberData(nameof(NaturalNames))]
-  public void Of_NamedSet_IsFound(string name)
+  [Fact]
+  public void Of_NamedSet_HasItsNumbers()
   {
+    // Arrange: Another number for everything.
+    ThmAssets assets = TestCatalogs.WithParams(Material, (MaterialWearSets.WearParameter, TestCatalogs.ClothWear)).Assets with
+    {
+      WearSets = new Dictionary<string, ThmWearSet>
+      {
+        [TestCatalogs.ClothWear] = new()
+        {
+          TextureSize = 64, Repeat = 2.5f, CorruptionFollowsImage = true,
+          Loss = new ThmWearLoss { Start = 0.1f, Share = 0.2f, Depth = -0.003f, Color = "#102030", OwnColor = 0.4f },
+          Deposit = new ThmWearDeposit { Start = 0.5f, Share = 0.6f, Softness = 0.7f, Opacity = 0.8f, Color = "#405060", Roughness = 0.9f },
+          Age = new ThmWearAge { Color = "#708090", Roughness = 0.15f },
+        },
+      },
+    };
+    var expected = new WearSet(TestCatalogs.ClothWear, 2.5f)
+    {
+      BeneathColor = new Color(0x10, 0x20, 0x30), OwnColor = 0.4f, LossStart = 0.1f, LossShare = 0.2f, LossDepth = -0.003f,
+      DepositStart = 0.5f, DepositShare = 0.6f, DepositSoftness = 0.7f, DepositOpacity = 0.8f, DepositColor = new Color(0x40, 0x50, 0x60), DepositRoughness = 0.9f,
+      AgeTint = new Color(0x70, 0x80, 0x90), AgeRoughness = 0.15f, CorruptionFollowsImage = true,
+    };
+
     // Act
-    (WearSet? set, string? problem) = WearSets.Of(TestCatalogs.WithParams(Material, (WearSets.WearParameter, name)), Material);
+    (WearSet? set, string? problem) = WearSets.Of(ThmCatalog.Create(assets, new ThmDegeneration(), []), Material);
 
     // Assert
-    Assert.Equal(name, set?.Name);
+    Assert.Equal(expected, set);
     Assert.Null(problem);
+  }
+
+  /// <summary>
+  /// Nothing settles on a surface and it doesn't age when the catalog says nothing about that, with the numbers that a set has by itself.
+  /// </summary>
+  [Fact]
+  public void Read_OnlyLoss_RestIsAsUsual()
+  {
+    // Act
+    WearSet set = WearSets.Read("chips", new ThmWearSet { Repeat = 1.0f, Loss = new ThmWearLoss { Share = 0.3f, Color = "#112233" } });
+
+    // Assert
+    Assert.Equal(new WearSet("chips", 1.0f) { BeneathColor = new Color(0x11, 0x22, 0x33), LossShare = 0.3f }, set);
+  }
+
+  /// <summary>
+  /// A set with errors, which only a map from a file can have, can still be drawn. What is no color stands out.
+  /// </summary>
+  [Fact]
+  public void Read_Faulty_CanBeDrawn()
+  {
+    // Act + Assert
+    Assert.Equal(LevelRealColors.Error, WearSets.Read("bad", new ThmWearSet()).BeneathColor);
+    Assert.Equal(LevelRealColors.Error, WearSets.Read("bad", new ThmWearSet { Age = new ThmWearAge { Color = "brown" } }).AgeTint);
   }
 
   /// <summary>
@@ -50,18 +101,20 @@ public sealed class WearSetsTests
   }
 
   /// <summary>
-  /// A name that isn't one of natural wear, written exactly so, is told along with the material. Corruption is no natural wear.
+  /// A name that isn't in the catalog is told along with the material. Corruption is no natural wear.
   /// </summary>
-  /// <param name="name">Name.</param>
+  /// <param name="name">Name, as long as <see cref="TestCatalogs.ClothWear"/>.</param>
   [Theory]
-  [InlineData("marble")]
-  [InlineData("Plaster")]
-  [InlineData("meat")]
-  [InlineData("")]
+  [InlineData("stone")]
+  [InlineData("meat ")]
+  [InlineData("     ")]
   public void Of_UnknownName_IsReported(string name)
   {
+    // Arrange: Only a catalog from a file can have such an error.
+    ThmCatalog catalog = TestCatalogs.Broken(TestCatalogs.WithParams(Material, (MaterialWearSets.WearParameter, TestCatalogs.ClothWear)), ("\"wear\":\"cloth\"", $"\"wear\":\"{name}\""));
+
     // Act
-    (WearSet? set, string? problem) = WearSets.Of(TestCatalogs.WithParams(Material, (WearSets.WearParameter, name)), Material);
+    (WearSet? set, string? problem) = WearSets.Of(catalog, Material);
 
     // Assert
     Assert.Null(set);
@@ -75,20 +128,20 @@ public sealed class WearSetsTests
   /// <param name="text">What the material says.</param>
   /// <param name="follows">Whether corruption follows the texture coordinates.</param>
   [Theory]
-  [InlineData("wood_paint", "true", true)]
-  [InlineData("wood_paint", "false", false)]
-  [InlineData("ceramic", "false", false)]
+  [InlineData(TestCatalogs.CeramicWear, "true", true)]
+  [InlineData(TestCatalogs.CeramicWear, "false", false)]
+  [InlineData(TestCatalogs.ClothWear, "false", false)]
   public void Of_CorruptionFollowsImage_AsTheMaterialSays(string name, string text, bool follows)
   {
     // Arrange
-    ThmCatalog catalog = TestCatalogs.WithParams(Material, (WearSets.WearParameter, name), (WearSets.CorruptionFollowsImageParameter, text));
+    ThmCatalog catalog = TestCatalogs.WithParams(Material, (MaterialWearSets.WearParameter, name), (WearSets.CorruptionFollowsImageParameter, text));
 
     // Act
     (WearSet? set, string? problem) = WearSets.Of(catalog, Material);
 
     // Assert
     Assert.Null(problem);
-    Assert.Equal(WearSets.Natural.Single(known => known.Name == name) with { CorruptionFollowsImage = follows }, set);
+    Assert.Equal(TestCatalogs.Wear(name) with { CorruptionFollowsImage = follows }, set);
   }
 
   /// <summary>
@@ -98,15 +151,16 @@ public sealed class WearSetsTests
   public void Of_WrongCorruptionFollowsImage_IsReportedAndIgnored()
   {
     // Act
-    (WearSet? set, string? problem) = WearSets.Of(TestCatalogs.WithParams(Material, (WearSets.WearParameter, "wood_paint"), (WearSets.CorruptionFollowsImageParameter, "yes")), Material);
+    (WearSet? set, string? problem) = WearSets.Of(
+      TestCatalogs.WithParams(Material, (MaterialWearSets.WearParameter, TestCatalogs.ClothWear), (WearSets.CorruptionFollowsImageParameter, "yes")), Material);
 
     // Assert
-    Assert.Same(WearSets.WoodPaint, set);
+    Assert.Equal(TestCatalogs.Wear(TestCatalogs.ClothWear), set);
     Assert.Contains($"{Material}: {WearSets.CorruptionFollowsImageParameter} is 'yes'", problem);
   }
 
   /// <summary>
-  /// The editor's own catalogs name only sets that exist.
+  /// The materials of the editor's own catalogs wear out, without problems, and no wear set is there for nothing.
   /// </summary>
   /// <param name="id">Id of the catalog.</param>
   [Theory]
@@ -115,28 +169,32 @@ public sealed class WearSetsTests
   public void Of_OwnCatalog_NoProblem(string id)
   {
     // Arrange
-    ThmCatalog? catalog = CatalogFiles.Load(ThemeCatalogs.Find(id)!).Catalog;
-    Assert.NotNull(catalog);
+    ThmCatalog catalog = Own(id);
 
-    // Act + Assert
-    Assert.All(catalog.Assets.Materials.Keys, key => Assert.Null(WearSets.Of(catalog, key).Problem));
-    Assert.Contains(catalog.Assets.Materials.Keys, key => WearSets.Of(catalog, key).Set != null);
+    // Act
+    (WearSet? Set, string? Problem)[] read = [.. catalog.Assets.Materials.Keys.Select(key => WearSets.Of(catalog, key))];
+
+    // Assert
+    Assert.All(read, result => Assert.Null(result.Problem));
+    Assert.NotEmpty(catalog.Assets.WearSets);
+    Assert.Equal(catalog.Assets.WearSets.Keys.Order(), read.Where(result => result.Set != null).Select(result => result.Set!.Name).Distinct().Order());
   }
 
   /// <summary>
-  /// No set is there for nothing: a material of one of the editor's own catalogs names it.
+  /// The editor's own catalogs share the images of wear, so a set that both have is the same in both.
   /// </summary>
-  /// <param name="name">Name of the set.</param>
-  [Theory]
-  [MemberData(nameof(NaturalNames))]
-  public void Natural_IsUsedByOwnCatalog(string name)
+  [Fact]
+  public void OwnCatalogs_AgreeOnWearSets()
   {
     // Arrange
-    string[] ids = [ThemeCatalogs.PlaceholderId, ThemeCatalogs.HomeId];
-    IEnumerable<ThmMaterial> materials = ids.SelectMany(id => CatalogFiles.Load(ThemeCatalogs.Find(id)!).Catalog!.Assets.Materials.Values);
+    IReadOnlyDictionary<string, ThmWearSet> home = Own(ThemeCatalogs.HomeId).Assets.WearSets, placeholder = Own(ThemeCatalogs.PlaceholderId).Assets.WearSets;
 
-    // Act + Assert
-    Assert.Contains(materials, material => material.Params.GetValueOrDefault(WearSets.WearParameter) == name);
+    // Act
+    string[] shared = [.. home.Keys.Where(placeholder.ContainsKey)];
+
+    // Assert
+    Assert.NotEmpty(shared);
+    Assert.All(shared, key => Assert.Equal(home[key], placeholder[key]));
   }
 
   /// <summary>
@@ -147,19 +205,19 @@ public sealed class WearSetsTests
   {
     // Act + Assert
     Assert.Same(WearSets.Veins, WearSets.FindCorruption("VEINS"));
-    Assert.Null(WearSets.FindCorruption(WearSets.Plaster.Name));
+    Assert.Null(WearSets.FindCorruption(TestCatalogs.ClothWear));
     Assert.Null(WearSets.FindCorruption(null));
   }
 
   /// <summary>
-  /// The looks of corruption; the test picture is none of them, nor any other set of damage.
+  /// The looks of corruption; the test picture is none of them.
   /// </summary>
   [Fact]
   public void Corruptions_HaveNoTestPicture()
   {
     // Act + Assert
     Assert.Equal(["meat", "veins"], WearSets.Corruptions.Select(set => set.Name));
-    Assert.All(WearSets.All, set => Assert.Null(set.Picture));
+    Assert.All(WearSets.Corruptions, set => Assert.Null(set.Picture));
     Assert.Null(WearSets.FindCorruption(WearSets.Debug.Name));
     Assert.NotNull(WearSets.Debug.Picture);
   }
@@ -193,7 +251,7 @@ public sealed class WearSetsTests
   {
     foreach (EnDebugUv debugUv in Enum.GetValues<EnDebugUv>())
     {
-      foreach (WearSet natural in WearSets.Natural)
+      foreach (WearSet natural in TestCatalogs.WearSets.Keys.Select(TestCatalogs.Wear))
       {
         foreach (WearSet look in WearSets.Corruptions)
         {
@@ -241,28 +299,26 @@ public sealed class WearSetsTests
   [InlineData("cardboard", true)]
   [InlineData("wood_paint", false)]
   [InlineData("wood_floor", false)]
-  public void Natural_CorruptionFollowsImageOnRoundThings(string name, bool follows)
+  public void Home_CorruptionFollowsImageOnRoundThings(string name, bool follows)
   {
     // Act + Assert
-    Assert.Equal(follows, WearSets.Natural.Single(set => set.Name == name).CorruptionFollowsImage);
+    Assert.Equal(follows, Own(ThemeCatalogs.HomeId).Assets.WearSets[name].CorruptionFollowsImage);
   }
 
   /// <summary>
-  /// The numbers of every set are ones the shader can use.
+  /// The numbers of corruption are ones the shader can use. Those of natural wear are checked by the library.
   /// </summary>
   [Fact]
-  public void All_HaveUsableNumbers()
+  public void Corruptions_HaveUsableNumbers()
   {
-    // Assert: Names differ, and nothing divides by zero in the shader.
-    Assert.Distinct(WearSets.All.Select(set => set.Name));
-    Assert.All(WearSets.All, set =>
+    // Assert: Nothing divides by zero in the shader.
+    Assert.All(WearSets.Corruptions, set =>
     {
       Assert.True(set.SizeMetres > 0.0f);
       Assert.True(set.DepositSoftness > 0.0f);
       Assert.InRange(set.LossStart, 0.0f, 0.99f);
       Assert.InRange(set.DepositStart, 0.0f, 0.99f);
       Assert.InRange(set.LossShare, 0.0f, 1.0f);
-      Assert.InRange(set.OwnColor, 0.0f, 1.0f);
     });
 
     // Assert: The shader has no number of its own for what corruption lays bare, and the test picture shows its real colors.

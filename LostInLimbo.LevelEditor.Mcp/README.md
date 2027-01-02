@@ -72,7 +72,7 @@ Kinds may also be written with hyphens or underscores, case ignored (`boundary-t
 
 | Path                                                        | Entry                                       |
 |-------------------------------------------------------------|---------------------------------------------|
-| `assets/<key>`, `materials/<key>`, `boundaryTypes/<key>`, `colorSets/<key>`, `textureSets/<key>` | Entry of a shared table.    |
+| `assets/<key>`, `materials/<key>`, `boundaryTypes/<key>`, `colorSets/<key>`, `textureSets/<key>`, `wearSets/<key>` | Entry of a shared table.    |
 | `<theme>`                                                   | Whole theme.                                |
 | `<theme>/zones/<key>`, `<theme>/subthemes/<key>`            | Part of a theme.                            |
 | `<theme>/knobs/<knob>/<value>`                              | Value of a knob.                            |

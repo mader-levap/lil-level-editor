@@ -163,15 +163,17 @@ public sealed class RepoPaths
       .ToArray();
 
   /// <summary>
-  /// Whether the editor has images for a way to wear out.
+  /// The images of a way to wear out: mask, color and normal map. Each set needs all of them.
   /// </summary>
-  /// <param name="wear">Its name, in upper and lower case as the editor needs it.</param>
-  /// <returns>True when its folder has a mask.</returns>
-  public bool HasWear(string wear)
+  /// <param name="wear">Key of the wear set.</param>
+  /// <returns>Paths, and whether there is such a file. The editor needs folder and file in the upper and lower case of the key.</returns>
+  public IReadOnlyList<(string File, bool Exists)> WearImages(string wear)
   {
-    string folder = Path.Combine(ResourcesRoot, WearFolder);
-    return Directory.Exists(folder) && Directory.EnumerateDirectories(folder).Any(entry => Path.GetFileName(entry) == wear)
-      && File.Exists(Path.Combine(folder, wear, $"{wear}{MaskEnding}{ImageExtension}"));
+    string root = Path.Combine(ResourcesRoot, WearFolder), folder = Path.Combine(root, wear);
+    bool hasFolder = Directory.Exists(root) && Directory.EnumerateDirectories(root).Any(entry => Path.GetFileName(entry) == wear);
+    HashSet<string> names = hasFolder ? [.. Directory.EnumerateFiles(folder).Select(file => Path.GetFileName(file))] : [];
+    return [.. new[] { MaskEnding, ColorEnding, NormalEnding }.Select(ending => wear + ending + ImageExtension)
+      .Select(name => (Path.Combine(folder, name), names.Contains(name)))];
   }
 
   /// <summary>

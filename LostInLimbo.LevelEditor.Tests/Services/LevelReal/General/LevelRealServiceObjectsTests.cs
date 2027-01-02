@@ -30,7 +30,7 @@ namespace LostInLimbo.LevelEditor.Tests.Services.LevelReal.General;
 public sealed class LevelRealServiceObjectsTests : IDisposable
 {
   /// <summary>Color of the lampshades.</summary>
-  private static readonly ShadeMaterial Shade = new(new Color(221, 191, 140), WearSets.Cloth);
+  private static readonly ShadeMaterial Shade = new(new Color(221, 191, 140), TestCatalogs.Wear(TestCatalogs.ClothWear));
 
   /// <summary>Realizer that draws every piece as a small box at its pivot, and lamps with their light.</summary>
   private sealed class FakeRealizer : ILevelRealizer

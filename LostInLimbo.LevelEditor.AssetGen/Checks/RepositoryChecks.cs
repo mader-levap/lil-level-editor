@@ -54,9 +54,7 @@ public sealed class RepositoryChecks
     var checks = new RepositoryChecks(paths, catalog);
     checks.ReadPackage();
     foreach (CatalogProblem problem in catalog.Problems) checks._findings.Add(Finding.Error(paths.Show(paths.CatalogFile(catalog.Theme, problem.File)), problem.Message));
-    foreach ((string wear, IReadOnlyList<string> keys) in catalog.Wears)
-      if (!paths.HasWear(wear))
-        checks._findings.Add(Finding.Error(paths.Show(paths.CatalogFile(catalog.Theme, catalog.FileOfMaterial(keys[0]))), $"{string.Join(", ", keys)} name(s) the wear \"{wear}\", but the editor has no images for it."));
+    foreach ((string wear, int size) in catalog.WearSets) checks.CheckWear(wear, size);
     foreach (CatalogModel model in catalog.Models) checks.CheckModel(model);
     foreach ((AssetLocation material, IReadOnlyList<string> keys) in catalog.SharedMaterials) checks.CheckMaterial(material, keys);
     checks.CheckLeftovers();
@@ -121,6 +119,22 @@ public sealed class RepositoryChecks
   }
 
   #region Models and materials
+
+  /// <summary>
+  /// Checks the images of a way to wear out: all are there and as large as the catalog says.
+  /// </summary>
+  /// <param name="wear">Key of the wear set.</param>
+  /// <param name="size">Pixels along each side.</param>
+  private void CheckWear(string wear, int size)
+  {
+    foreach ((string file, bool exists) in _paths.WearImages(wear))
+    {
+      if (!exists) Error(_paths.CatalogFile(_catalog.Theme, _catalog.FileOfWearSet(wear)), $"wearSets/{wear}: there is no image {_paths.Show(file)}, written exactly like this.");
+      else if (ColorImage.Read(file) is not { } image) Error(file, "This is no PNG image.");
+      else if (image.Width != size || image.Height != size)
+        Error(file, $"The image has {image.Width} x {image.Height} pixels, but \"textureSize\" of wearSets/{wear} says {size} x {size}.");
+    }
+  }
 
   /// <summary>
   /// Checks a model that the catalog names.

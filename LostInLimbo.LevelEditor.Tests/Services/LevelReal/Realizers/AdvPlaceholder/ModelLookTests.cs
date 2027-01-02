@@ -3,6 +3,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.AdvPlaceholder;
 using LostInLimbo.LevelEditor.Services.LevelReal.Shell;
 using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using LostInLimbo.LevelGen.Api.Editor;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
@@ -197,7 +198,7 @@ public sealed class ModelLookTests
   public void TryRead_Wall_TakesItsPattern()
   {
     // Arrange: The first slot of the chair takes the finish of a wall, which is concrete with a pattern.
-    ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Concrete, (SurfacePatterns.PatternParameter, "tile.small"), (WearSets.WearParameter, "ceramic"));
+    ThmCatalog catalog = TestCatalogs.WithParams(TestCatalogs.Concrete, (SurfacePatterns.PatternParameter, "tile.small"), (MaterialWearSets.WearParameter, TestCatalogs.CeramicWear));
     ThmAsset chair = Chair(catalog);
     chair = chair with { MaterialSlots = [chair.MaterialSlots[0] with { From = EnThmMaterialSource.Wall }, .. chair.MaterialSlots.Skip(1)] };
     var map = new LilMap();
@@ -224,19 +225,19 @@ public sealed class ModelLookTests
   public void TryRead_Wear_IsThatOfTheMaterial()
   {
     // Arrange: The variant replaces the wood of the first slot by concrete.
-    ThmCatalog wood = TestCatalogs.WithParams(TestCatalogs.Wood, (WearSets.WearParameter, "wood_paint"));
-    ThmCatalog concrete = TestCatalogs.WithParams(TestCatalogs.Concrete, (WearSets.WearParameter, "plaster"));
-    ThmCatalog wrong = TestCatalogs.WithParams(TestCatalogs.Wood, (WearSets.WearParameter, "marble"));
+    ThmCatalog wood = TestCatalogs.WithParams(TestCatalogs.Wood, (MaterialWearSets.WearParameter, TestCatalogs.CeramicWear));
+    ThmCatalog concrete = TestCatalogs.WithParams(TestCatalogs.Concrete, (MaterialWearSets.WearParameter, TestCatalogs.ClothWear));
+    ThmCatalog wrong = TestCatalogs.Broken(wood, ("\"wear\":\"ceramic\"", "\"wear\":\"granite\""));
     var variant = new LilPiece { Variant = 1 };
 
     // Act + Assert
-    Assert.Equal([WearSets.WoodPaint, null], Read(wood, Chair(wood)).Slots.Select(slot => slot.Wear));
+    Assert.Equal([TestCatalogs.Wear(TestCatalogs.CeramicWear), null], Read(wood, Chair(wood)).Slots.Select(slot => slot.Wear));
     Assert.Equal([null, null], Read(wood, Chair(wood), variant).Slots.Select(slot => slot.Wear));
     Assert.Equal([null, null], Read(concrete, Chair(concrete)).Slots.Select(slot => slot.Wear));
-    Assert.Equal([WearSets.Plaster, null], Read(concrete, Chair(concrete), variant).Slots.Select(slot => slot.Wear));
+    Assert.Equal([TestCatalogs.Wear(TestCatalogs.ClothWear), null], Read(concrete, Chair(concrete), variant).Slots.Select(slot => slot.Wear));
     ModelSlotLook told = Read(wrong, Chair(wrong)).Slots[0];
     Assert.Null(told.Wear);
-    Assert.Contains("marble", told.WearProblem);
+    Assert.Contains("granite", told.WearProblem);
   }
 
   /// <summary>

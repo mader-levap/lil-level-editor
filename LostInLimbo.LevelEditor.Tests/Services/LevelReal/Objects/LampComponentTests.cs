@@ -2,6 +2,7 @@ using LostInLimbo.LevelEditor.Services.LevelReal.Conversion;
 using LostInLimbo.LevelEditor.Services.LevelReal.Objects;
 using LostInLimbo.LevelEditor.Services.LevelReal.Realizers.Placeholder;
 using LostInLimbo.LevelEditor.Services.Lighting.Lamps;
+using LostInLimbo.LevelEditor.Tests.Services.LevelGen;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Rendering.Lights;
@@ -17,7 +18,7 @@ public sealed class LampComponentTests
   private static readonly LevelWear Worn = LevelWear.None with { Wear = 0.8f, Unevenness = 0.0f };
 
   /// <summary>Its shade.</summary>
-  private static readonly ShadeMaterial Shade = new(new Color(221, 191, 140), WearSets.Cloth);
+  private static readonly ShadeMaterial Shade = new(new Color(221, 191, 140), TestCatalogs.Wear(TestCatalogs.ClothWear));
 
   /// <summary>Makes a lamp.</summary>
   /// <param name="material">What its light shines through.</param>

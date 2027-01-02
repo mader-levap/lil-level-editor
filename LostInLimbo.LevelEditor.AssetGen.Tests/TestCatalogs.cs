@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Api.Map;
 using System.Numerics;
 using LostInLimbo.LevelEditor.AssetGen.Catalog;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
@@ -127,6 +128,17 @@ internal static class TestCatalogs
       Materials = new Dictionary<string, ThmMaterial>(data.Materials) { [material] = data.Materials[material] with { Params = parameters } },
     };
   }
+
+  /// <summary>
+  /// Gives the material <c>test.wood</c> a wear set, <c>bark</c>, whose images have 16 x 16 pixels.
+  /// </summary>
+  /// <param name="data">Data.</param>
+  /// <param name="wear">What the material names, when it isn't that set.</param>
+  /// <returns>Changed data.</returns>
+  public static ThmAssets WithWear(this ThmAssets data, string wear = "bark") => data.With((MaterialWearSets.WearParameter, wear)) with
+  {
+    WearSets = new Dictionary<string, ThmWearSet> { ["bark"] = new() { TextureSize = 16, Repeat = 1f, Loss = new ThmWearLoss { Color = "#102030" } } },
+  };
 
   /// <summary>
   /// Data with the material <c>test.wood</c>.

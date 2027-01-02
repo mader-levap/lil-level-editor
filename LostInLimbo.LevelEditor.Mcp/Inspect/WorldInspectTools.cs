@@ -240,7 +240,7 @@ public sealed class WorldInspectTools
     "Entries of the theme catalog the world was generated with and is drawn by (paged, in key order), short form: key (a path, as " +
     "catalog_entry takes it), kind of an asset or boundary type, tags, name of a theme. An imported map brings its own catalog; a world made by hand may have none.")]
   public Task<string> CatalogEntries(
-    [Description("assets, materials, boundaryTypes, colorSets, textureSets or themes.")] string kind,
+    [Description("assets, materials, boundaryTypes, colorSets, textureSets, wearSets or themes.")] string kind,
     [Description("First item (default 0).")] int? offset = null,
     [Description("Page size (default 100, max 1000).")] int? limit = null,
     CancellationToken cancellationToken = default) =>
@@ -254,9 +254,10 @@ public sealed class WorldInspectTools
     "One entry of the world's theme catalog in full, in the canonical LevelGen JSON format; empty lists and unset fields are left out. " +
     "Assets and materials may have a description of how they look, for whoever makes them. " +
     "A material whose color (in its params) doesn't start with # names a color set: each room, or each thing, gets one of its colors, drawn by weight. " +
-    "textureSet (in its params) names a texture set in the same way: pictures in one image, such as labels, with their places in pixels.")]
+    "textureSet (in its params) names a texture set in the same way: pictures in one image, such as labels, with their places in pixels. " +
+    "wear names a wear set, which says how the material looks when it is worn: what is lost, what settles on it, how it ages.")]
   public Task<string> CatalogEntry(
-    [Description("Path of the entry: 'assets/<key>', 'materials/<key>', 'boundaryTypes/<key>', 'colorSets/<key>', 'textureSets/<key>', 'degeneration', '<theme>', 'description' (style of all assets and materials), or a part of one " +
+    [Description("Path of the entry: 'assets/<key>', 'materials/<key>', 'boundaryTypes/<key>', 'colorSets/<key>', 'textureSets/<key>', 'wearSets/<key>', 'degeneration', '<theme>', 'description' (style of all assets and materials), or a part of one " +
                  "such as '<theme>/zones/<key>', '<theme>/subthemes/<key>', '<theme>/knobs/<knob>/<value>' or '<theme>/assets/0' (first include). " +
                  "The key of an issue's subject is such a path. Upper and lower case make no difference in keys.")] string key,
     CancellationToken cancellationToken = default) =>

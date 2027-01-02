@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Api.Map;
 using System.Numerics;
 using System.Text.Json;
 using LostInLimbo.LevelEditor.AssetGen.Catalog;
@@ -124,7 +125,7 @@ public class BriefBuilderTests
     {
       Materials = new Dictionary<string, ThmMaterial>(data.Materials)
       {
-        ["test.red"] = new() { Params = new Dictionary<string, string> { [AssetCatalog.WearParameter] = "bark" } },
+        ["test.red"] = new() { Params = new Dictionary<string, string> { [MaterialWearSets.WearParameter] = "bark" } },
       },
     };
 
